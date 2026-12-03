@@ -27,8 +27,7 @@ public class C2cFundsRepository {
                    AND (CAST(? AS uuid) IS NULL OR owner_id=?) ORDER BY updated_at DESC, intent_id DESC LIMIT ? OFFSET ?
                 """, FundIntent.class, status, status, ownerId, ownerId, count, offset);
     }
-    public Intent createOrGet(String ownerType, UUID ownerId, String purpose,
-                              long sourceUserId, long targetUserId, String asset, long units) {
+    public Intent createOrGet(String ownerType, UUID ownerId, String purpose, long sourceUserId, long targetUserId, String asset, long units) {
         if (ownerId == null || sourceUserId <= 0 || targetUserId <= 0 || sourceUserId == targetUserId || units <= 0
                 || asset == null || !asset.matches("[A-Z0-9]{2,20}"))
             throw new IllegalArgumentException("C2C 资金意图无效");
@@ -37,18 +36,15 @@ public class C2cFundsRepository {
                 INSERT INTO c2c_fund_intents(intent_id, transfer_id, owner_type, owner_id, purpose, source_user_id, target_user_id, asset, amount_units)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(owner_type, owner_id, purpose) DO NOTHING
                 """, id, transferId(id), ownerType, ownerId, purpose, sourceUserId, targetUserId, asset, units);
-        var intent = jdbc.queryForObject(INTENT_SELECT + " WHERE owner_type=? AND owner_id=? AND purpose=?",
-                Intent.class, ownerType, ownerId, purpose);
+        var intent = jdbc.queryForObject(INTENT_SELECT + " WHERE owner_type=? AND owner_id=? AND purpose=?", Intent.class, ownerType, ownerId, purpose);
         Guards.rejectStateIf(intent.sourceUserId() != sourceUserId || intent.targetUserId() != targetUserId || !intent.asset().equals(asset) || intent.amountUnits() != units, "C2C 原资金意图参数冲突，不能重新扣款或改收款人");
         return intent;
     }
     public Intent find(String ownerType, UUID ownerId, String purpose) {
-        return jdbc.queryOptional(INTENT_SELECT + " WHERE owner_type=? AND owner_id=? AND purpose=?",
-                Intent.class, ownerType, ownerId, purpose).orElse(null);
+        return jdbc.queryOptional(INTENT_SELECT + " WHERE owner_type=? AND owner_id=? AND purpose=?", Intent.class, ownerType, ownerId, purpose).orElse(null);
     }
     public Intent get(UUID id) {
-        return jdbc.queryOptional(INTENT_SELECT + " WHERE intent_id=?", Intent.class, id)
-                .orElseThrow(() -> new IllegalArgumentException("C2C 资金意图不存在"));
+        return jdbc.queryOptional(INTENT_SELECT + " WHERE intent_id=?", Intent.class, id).orElseThrow(() -> new IllegalArgumentException("C2C 资金意图不存在"));
     }
     public List<Intent> due(int limit) {
         Guards.rejectIf(limit < 1 || limit > 64, "C2C 续办批量无效");
@@ -86,9 +82,7 @@ public class C2cFundsRepository {
                 "SELECT EXISTS(SELECT 1 FROM c2c_fund_intents WHERE (source_user_id=? OR target_user_id=?) AND status NOT IN ('APPLIED','REJECTED'))",
                 Boolean.class, userId, userId));
     }
-    public long pendingCount() {
-        return jdbc.queryForObject("SELECT count(*) FROM c2c_fund_intents WHERE status NOT IN ('APPLIED','REJECTED')", Long.class);
-    }
+    public long pendingCount() { return jdbc.queryForObject("SELECT count(*) FROM c2c_fund_intents WHERE status NOT IN ('APPLIED','REJECTED')", Long.class); }
     public long failedSettlementCount() {
         return jdbc.queryForObject("SELECT count(*) FROM c2c_fund_intents WHERE status='REJECTED' AND purpose NOT IN ('AD_RESERVE','ORDER_RESERVE','MERCHANT_BOND')", Long.class);
     }

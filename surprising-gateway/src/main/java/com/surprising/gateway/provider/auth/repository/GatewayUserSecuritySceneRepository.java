@@ -12,8 +12,7 @@ public class GatewayUserSecuritySceneRepository {
     private final JpaSqlOperations jdbcTemplate;
     public GatewayUserSecuritySceneRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public List<SceneRecord> find(long userId) {
-        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_security_scenes WHERE user_id = ? ORDER BY scene_code",
-                SceneRecord.class, userId);
+        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_security_scenes WHERE user_id = ? ORDER BY scene_code", SceneRecord.class, userId);
     }
     public Optional<SceneRecord> findOne(long userId, String sceneCode) {
         return find(userId).stream().filter(scene -> scene.sceneCode().equals(sceneCode)).findFirst();

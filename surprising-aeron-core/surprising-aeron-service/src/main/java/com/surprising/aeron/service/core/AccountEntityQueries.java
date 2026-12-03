@@ -9,10 +9,7 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.RiskScanner;
-import java.util.Collections;
-import java.util.NavigableSet;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.*;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
@@ -55,16 +52,10 @@ final class AccountEntityQueries {
         AccountPartition lane = riskCursorLane(userId);
         var ids = lane.reservationIds(userId);
         if (ids == null || ids.isEmpty()) return 0;
-        if (ids.size() == 1) {
-            long single = ids.iterator().nextValue();
-            return single > cursor ? single : 0;
-        }
+        if (ids.size() == 1) { long single = ids.iterator().nextValue(); return single > cursor ? single : 0; }
         long selected = 0;
         var iterator = ids.iterator();
-        while (iterator.hasNext()) {
-            long id = iterator.nextValue();
-            if (id > cursor && (selected == 0 || id < selected)) selected = id;
-        }
+        while (iterator.hasNext()) { long id = iterator.nextValue(); if (id > cursor && (selected == 0 || id < selected)) selected = id; }
         return selected;
     }
     long nextRiskPositionKey(long userId, String cursor, IdIndex identities) {
@@ -83,10 +74,7 @@ final class AccountEntityQueries {
             long id = iterator.next();
             String identity = identities.positionKey(userId, id);
             if (!"-".equals(cursor) && identity.compareTo(cursor) <= 0) continue;
-            if (selectedIdentity == null || identity.compareTo(selectedIdentity) < 0) {
-                selected = id;
-                selectedIdentity = identity;
-            }
+            if (selectedIdentity == null || identity.compareTo(selectedIdentity) < 0) { selected = id; selectedIdentity = identity; }
         }
         return selected;
     }
@@ -159,8 +147,7 @@ final class AccountEntityQueries {
     NavigableSet<CoreLeverageKey> leverageKeysForUser(AccountPartition lane, long userId) {
         book.requireLaneAccess(lane, userId);
         Set<CoreLeverageKey> keys = lane.leverageKeys(userId);
-        return keys == null ? Collections.emptyNavigableSet()
-                : Collections.unmodifiableNavigableSet(new TreeSet<>(keys));
+        return keys == null ? Collections.emptyNavigableSet() : Collections.unmodifiableNavigableSet(new TreeSet<>(keys));
     }
     private Order visibleOrder(AccountPartition lane, long orderId, boolean scoped) {
         Order order = lane.order(orderId);
@@ -177,9 +164,7 @@ final class AccountEntityQueries {
         OrderFundsReservation r = lane.reservation(orderId);
         if (r == null || !lane.pendingReservation(orderId)) return r;
         if (scoped && lane.queryScopeActive()) return null;
-        if (!scoped || Thread.currentThread() == book.owner) {
-            return (book.changedReservations.contains(orderId) || book.orderBatchMutationScope) ? r : null;
-        }
+        if (!scoped || Thread.currentThread() == book.owner) { return (book.changedReservations.contains(orderId) || book.orderBatchMutationScope) ? r : null; }
         return r;
     }
     private AccountPartition routedOrderLane(long orderId) {
@@ -193,10 +178,7 @@ final class AccountEntityQueries {
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return visibleOrder(scoped, orderId, true);
         AccountPartition routed = routedOrderLane(orderId);
-        if (routed != null) {
-            routed.assertOwner();
-            if (routed.order(orderId) != null) return visibleOrder(routed, orderId, false);
-        }
+        if (routed != null) { routed.assertOwner(); if (routed.order(orderId) != null) return visibleOrder(routed, orderId, false); }
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();
             Order visible = visibleOrder(lane, orderId, false);
@@ -210,10 +192,7 @@ final class AccountEntityQueries {
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return visibleReservation(scoped, orderId, true);
         AccountPartition routed = routedOrderLane(orderId);
-        if (routed != null) {
-            routed.assertOwner();
-            if (routed.reservation(orderId) != null) return visibleReservation(routed, orderId, false);
-        }
+        if (routed != null) { routed.assertOwner(); if (routed.reservation(orderId) != null) return visibleReservation(routed, orderId, false); }
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();
             OrderFundsReservation visible = visibleReservation(lane, orderId, false);
@@ -277,8 +256,7 @@ final class AccountEntityQueries {
         book.requireAccountReadOwnership();
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();
-            if (lane.anyLiquidation(value -> (symbolId < 0 || value.symbolId() == symbolId)
-                    && value.status() != CoreLiquidationState.Status.COMPLETED
+            if (lane.anyLiquidation(value -> (symbolId < 0 || value.symbolId() == symbolId) && value.status() != CoreLiquidationState.Status.COMPLETED
                     && value.status() != CoreLiquidationState.Status.CANCELED)) return true;
         }
         return false;

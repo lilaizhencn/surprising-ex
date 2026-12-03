@@ -50,8 +50,7 @@ public class C2cMessageService {
         if(!support) conversations.requireSend(user,conversation);
         if(attachment!=null) attachments.message(user,attachment,conversation);
         var activity=messages.activity(user);
-        if(activity.minute()>=60 || activity.day()>=5000) throw new C2cProblem(C2cProblem.Reason.RATE_LIMITED,
-                "C2C_MESSAGE_LIMIT","发送过于频繁，请稍后再试");
+        if(activity.minute()>=60 || activity.day()>=5000) throw new C2cProblem(C2cProblem.Reason.RATE_LIMITED, "C2C_MESSAGE_LIMIT","发送过于频繁，请稍后再试");
         messages.insert(id,user,request,text,attachment,kind);rows.touch(id);
         return view(messages.byRequest(id,request).orElseThrow());
     }
@@ -63,12 +62,8 @@ public class C2cMessageService {
     public C2cChatViews.Page page(long user,UUID id,long after,Long before,long afterEvent,int limit) {
         return page(conversations.get(user,id,false),user,after,before,afterEvent,limit,false);
     }
-    public C2cChatViews.Page latest(long user,UUID id,int limit) {
-        return page(conversations.get(user,id,false),user,0,null,0,limit,true);
-    }
-    public C2cChatViews.Page adminPage(UUID order,long after,Long before,long afterEvent,int limit) {
-        return adminPage(order,after,before,afterEvent,limit,false);
-    }
+    public C2cChatViews.Page latest(long user,UUID id,int limit) { return page(conversations.get(user,id,false),user,0,null,0,limit,true); }
+    public C2cChatViews.Page adminPage(UUID order,long after,Long before,long afterEvent,int limit) { return adminPage(order,after,before,afterEvent,limit,false); }
     public C2cChatViews.Page adminLatest(UUID order,int limit) {return adminPage(order,0,null,0,limit,true);}
     private C2cChatViews.Page adminPage(UUID order,long after,Long before,long afterEvent,int limit,boolean latest) {
         var id=rows.forOrder(order);
@@ -106,13 +101,9 @@ public class C2cMessageService {
     private List<C2cChatViews.Read> reads(C2cConversation conversation) {
         return reads.forConversation(conversation.id()).stream().map(row -> new C2cChatViews.Read(row.userId(),row.messageId(),row.eventId(),row.revision())).toList();
     }
-    private void requireMessage(UUID conversation,long id) {
-        Guards.rejectIf(!messages.exists(conversation,id), "消息位置不属于此会话");
-    }
+    private void requireMessage(UUID conversation,long id) { Guards.rejectIf(!messages.exists(conversation,id), "消息位置不属于此会话"); }
     private void requireEvent(UUID order,long id) { Guards.rejectIf(!events.exists(order,id), "事件位置不属于此订单"); }
-    private C2cChatViews.Message view(C2cMessage message) {
-        return view(message,message.attachment()==null?null:attachments.ready(message.attachment()));
-    }
+    private C2cChatViews.Message view(C2cMessage message) { return view(message,message.attachment()==null?null:attachments.ready(message.attachment())); }
     private C2cChatViews.Message view(C2cMessage message,C2cAttachment file) {
         Guards.rejectIf(message.attachment()!=null && file==null, "文件尚不可用");
         return new C2cChatViews.Message(message.id(),message.conversation(),message.request(),message.sender(),message.kind(),message.text(),

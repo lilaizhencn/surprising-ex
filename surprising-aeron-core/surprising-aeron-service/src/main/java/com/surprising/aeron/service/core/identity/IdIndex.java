@@ -45,8 +45,7 @@ public final class IdIndex {
         String key;
         @Override public int hashCode() { return 31 * Long.hashCode(userId) + key.hashCode(); }
         @Override public boolean equals(Object other) {
-            return other instanceof PositionIdentity identity
-                    && userId == identity.userId() && key.equals(identity.positionKey());
+            return other instanceof PositionIdentity identity && userId == identity.userId() && key.equals(identity.positionKey());
         }
     }
     // 资产、标的正向字典及分配记录只由 Owner 修改。
@@ -77,12 +76,8 @@ public final class IdIndex {
         CoreGuards.rejectStateIf(lane.laneId() != clientTopology.accountLaneId(userId) || clientRuntime == null || clientRuntime.accountLane(lane.laneId()) != lane, "client identity crossed account Lane");
         return lane.clientIdentities();
     }
-    public long prepareClientKeyInCurrentLane(long userId, String name) {
-        return prepareClientKeyInLane(clientLane(userId), userId, name);
-    }
-    public void rollbackClientKeyInCurrentLane(long userId, String name, long key) {
-        rollbackClientKeyInLane(clientLane(userId), userId, name, key);
-    }
+    public long prepareClientKeyInCurrentLane(long userId, String name) { return prepareClientKeyInLane(clientLane(userId), userId, name); }
+    public void rollbackClientKeyInCurrentLane(long userId, String name, long key) { rollbackClientKeyInLane(clientLane(userId), userId, name, key); }
     // 账户 Lane 读取已准备持仓键时，Owner 仍可准备后续命令的身份。
     private final Map<PositionIdentity, Long> positionKeys = new ConcurrentHashMap<>();
     private final Map<PositionMapKey, PositionEntry> positions = new ConcurrentHashMap<>();
@@ -91,8 +86,7 @@ public final class IdIndex {
         final long value;
         @Override public int hashCode() { return Long.hashCode(value); }
         @Override public boolean equals(Object other) {
-            return other instanceof PositionMapKey key && value == key.value
-                    || other instanceof PositionMapLookup lookup && value == lookup.value;
+            return other instanceof PositionMapKey key && value == key.value || other instanceof PositionMapLookup lookup && value == lookup.value;
         }
     }
 
@@ -100,14 +94,10 @@ public final class IdIndex {
     private static final class PositionMapLookup {
         long value;
         @Override public int hashCode() { return Long.hashCode(value); }
-        @Override public boolean equals(Object other) {
-            return other instanceof PositionMapKey key && value == key.value;
-        }
+        @Override public boolean equals(Object other) { return other instanceof PositionMapKey key && value == key.value; }
     }
     private PositionEntry positionEntry(long key) { return positionEntry(lookupScratch(), key); }
-    private PositionEntry positionEntry(AccountPartition lane, long key) {
-        return positionEntry(lane.identityLookupScratch(), key);
-    }
+    private PositionEntry positionEntry(AccountPartition lane, long key) { return positionEntry(lane.identityLookupScratch(), key); }
     private PositionEntry positionEntry(LookupScratch scratch, long key) {
         PositionEntry cached = scratch.positionEntries.get(key);
         if (cached != null && cached.get() >= 0 && cached.identityRegistered) return cached;
@@ -143,9 +133,7 @@ public final class IdIndex {
         }
         boolean matches(long userId, String instrumentId, CorePositionSide side) {
             if (identity.userId() != userId) return false;
-            if (verifiedSide == side && verifiedInstrumentId != null && verifiedInstrumentId.equals(instrumentId)) {
-                return true;
-            }
+            if (verifiedSide == side && verifiedInstrumentId != null && verifiedInstrumentId.equals(instrumentId)) { return true; }
             if (!positionNameEquals(identity.positionKey(), instrumentId, side)) return false;
             verifiedInstrumentId = instrumentId;
             verifiedSide = side;
@@ -188,9 +176,7 @@ public final class IdIndex {
         CoreGuards.rejectIf(asset == null, "unknown runtime asset id: " + assetId);
         return asset;
     }
-    public int symbolId(String instrumentId) {
-        return symbolId(com.surprising.product.api.utils.InstrumentIds.parse(instrumentId));
-    }
+    public int symbolId(String instrumentId) { return symbolId(com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)); }
     public int symbolId(int instrumentId) {
         assertOwner();
         CoreGuards.rejectIf(instrumentId <= 0, "positive instrumentId is required");
@@ -234,9 +220,7 @@ public final class IdIndex {
         ClientOrderIdRegistry table = clientTable(lane, userId);
         if (preparedKey != 0) table.rollback(clientKeyValue(preparedKey), userId, clientOrderId);
     }
-    public static long clientKeyValue(long preparedKey) {
-        return preparedKey < 0 ? Math.negateExact(preparedKey) : preparedKey;
-    }
+    public static long clientKeyValue(long preparedKey) { return preparedKey < 0 ? Math.negateExact(preparedKey) : preparedKey; }
     public long findPositionKeyValueInLane(AccountPartition lane, long userId, CoreInstrument instrument, CorePositionSide side) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(lane.laneId() != clientTopology.accountLaneId(userId) || instrument == null || side == null, "position identity crossed account Lane");
@@ -260,9 +244,7 @@ public final class IdIndex {
         ClientOrderIdRegistry table = clientTable(userId);
         return table.name(clientKey, userId);
     }
-    public void releaseClientKeyInLane(AccountPartition lane, long userId, long clientKey) {
-        clientTable(lane, userId).release(clientKey, userId);
-    }
+    public void releaseClientKeyInLane(AccountPartition lane, long userId, long clientKey) { clientTable(lane, userId).release(clientKey, userId); }
     public long positionKey(long userId, String positionKey) {
         assertOwner();
         CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(positionKey), "invalid position identity");
@@ -367,9 +349,7 @@ public final class IdIndex {
             positions.remove(new PositionMapKey(key), entry);
         }
     }
-    private static long deterministicPositionKey(PositionIdentity identity) {
-        return deterministicKey(identity.userId(), identity.positionKey());
-    }
+    private static long deterministicPositionKey(PositionIdentity identity) { return deterministicKey(identity.userId(), identity.positionKey()); }
     public static long positionIdentityKey(long userId, String instrumentId, CorePositionSide side) {
         if (side == CorePositionSide.NET) return deterministicKey(userId, instrumentId);
         long hash = 0xcbf29ce484222325L;
@@ -457,8 +437,7 @@ public final class IdIndex {
                 hash = hashByte(hash, 0xe0 | (c >>> 12));
                 hash = hashByte(hash, 0x80 | ((c >>> 6) & 0x3f));
                 hash = hashByte(hash, 0x80 | (c & 0x3f));
-            } else if (Character.isHighSurrogate(c) && i + 1 < value.length()
-                    && Character.isLowSurrogate(value.charAt(i + 1))) {
+            } else if (Character.isHighSurrogate(c) && i + 1 < value.length() && Character.isLowSurrogate(value.charAt(i + 1))) {
                 int point = Character.toCodePoint(c, value.charAt(++i));
                 hash = hashByte(hash, 0xf0 | (point >>> 18));
                 hash = hashByte(hash, 0x80 | ((point >>> 12) & 0x3f));
@@ -492,8 +471,7 @@ public final class IdIndex {
 
     /** 用户范围内的原持仓名值。 */
     public record PositionIdentity(long userId, String positionKey) implements Comparable<PositionIdentity> {
-        @Override
-        public int compareTo(PositionIdentity other) {
+        @Override public int compareTo(PositionIdentity other) {
             int result = Long.compare(userId, other.userId);
             return result != 0 ? result : positionKey.compareTo(other.positionKey);
         }

@@ -7,11 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.*;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.*;
@@ -21,16 +17,14 @@ import tools.jackson.databind.*;
 final class ReferenceWebSocketFeed {
     @FunctionalInterface
     interface PayloadHandler {
-        void onPayload(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId, InstrumentResponse instrument,
-                       JsonNode root, Instant receivedAt);
+        void onPayload(MarketMakerProperties.ReferenceMarket.Source source, String instrumentId, InstrumentResponse instrument, JsonNode root, Instant receivedAt);
     }
     private final MarketMakerProperties properties;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
     private final PayloadHandler payloadHandler;
     private final Map<String, WebSocketState> webSockets = new ConcurrentHashMap<>();
-    ReferenceWebSocketFeed(MarketMakerProperties properties, HttpClient httpClient, ObjectMapper objectMapper,
-                           PayloadHandler payloadHandler) {
+    ReferenceWebSocketFeed(MarketMakerProperties properties, HttpClient httpClient, ObjectMapper objectMapper, PayloadHandler payloadHandler) {
         this.properties = properties;
         this.httpClient = httpClient;
         this.objectMapper = objectMapper;
@@ -47,23 +41,19 @@ final class ReferenceWebSocketFeed {
                            InstrumentResponse instrument, Instant now) {
         if (!referenceMarket.isWebSocketEnabled()) { return; }
         for (MarketMakerProperties.ReferenceMarket.Source source : referenceMarket.getSources()) {
-            if (!RestReferenceMarketProvider.matches(source, productLine, instrumentId)
-                    || !RestReferenceMarketProvider.hasText(source.getWebSocketUrl())) {
+            if (!RestReferenceMarketProvider.matches(source, productLine, instrumentId) || !RestReferenceMarketProvider.hasText(source.getWebSocketUrl())) {
                 continue;
             }
             String resolvedUrl = RestReferenceMarketProvider.template(source.getWebSocketUrl(), source);
             WebSocketState state = webSockets.computeIfAbsent(resolvedUrl, ignored -> new WebSocketState());
             String bindingKey = RestReferenceMarketProvider.liveKey(source, instrumentId);
             String subscribeMessage = RestReferenceMarketProvider.hasText(source.getWebSocketSubscribeMessage())
-                    ? RestReferenceMarketProvider.template(source.getWebSocketSubscribeMessage(), source)
-                    : null;
+                    ? RestReferenceMarketProvider.template(source.getWebSocketSubscribeMessage(), source) : null;
             WebSocketBinding binding = new WebSocketBinding(bindingKey, source, instrumentId, instrument, subscribeMessage);
             state.attach(binding);
             WebSocket activeSocket = state.webSocket;
             if (activeSocket != null && !activeSocket.isInputClosed() && !activeSocket.isOutputClosed()) {
-                for (String message : subscriptions(subscribeMessage)) {
-                    if (state.sentSubscriptions.add(message)) activeSocket.sendText(message, true);
-                }
+                for (String message : subscriptions(subscribeMessage)) { if (state.sentSubscriptions.add(message)) activeSocket.sendText(message, true); }
             }
             if (!shouldConnect(state, now)) { continue; }
             synchronized (state) {
@@ -72,10 +62,8 @@ final class ReferenceWebSocketFeed {
                 state.lastAttempt = now;
             }
             try {
-                httpClient.newWebSocketBuilder()
-                        .connectTimeout(timeout())
-                        .buildAsync(URI.create(resolvedUrl), new ReferenceMarketWebSocketListener(resolvedUrl, state))
-                        .whenComplete((webSocket, error) -> {
+                httpClient.newWebSocketBuilder().connectTimeout(timeout())
+                        .buildAsync(URI.create(resolvedUrl), new ReferenceMarketWebSocketListener(resolvedUrl, state)).whenComplete((webSocket, error) -> {
                             if (error != null) {
                                 state.connecting = false;
                                 state.webSocket = null;
@@ -91,9 +79,7 @@ final class ReferenceWebSocketFeed {
     }
     private boolean shouldConnect(WebSocketState state, Instant now) {
         WebSocket webSocket = state.webSocket;
-        if (state.connecting || (webSocket != null && !webSocket.isInputClosed() && !webSocket.isOutputClosed())) {
-            return false;
-        }
+        if (state.connecting || (webSocket != null && !webSocket.isInputClosed() && !webSocket.isOutputClosed())) { return false; }
         return state.lastAttempt.plus(reconnectBackoff()).isBefore(now);
     }
     private List<String> subscriptions(String subscribeMessage) {
@@ -110,9 +96,7 @@ final class ReferenceWebSocketFeed {
     }
     private Duration reconnectBackoff() {
         Duration reconnectBackoff = properties.getReferenceMarket().getReconnectBackoff();
-        return reconnectBackoff == null || reconnectBackoff.isNegative() || reconnectBackoff.isZero()
-                ? Duration.ofSeconds(5)
-                : reconnectBackoff;
+        return reconnectBackoff == null || reconnectBackoff.isNegative() || reconnectBackoff.isZero() ? Duration.ofSeconds(5) : reconnectBackoff;
     }
     private record WebSocketBinding(String key, MarketMakerProperties.ReferenceMarket.Source source,
                                     String instrumentId, InstrumentResponse instrument, String subscribeMessage) {
@@ -130,26 +114,19 @@ final class ReferenceWebSocketFeed {
         private final String url;
         private final WebSocketState state;
         private final StringBuilder text = new StringBuilder();
-        private ReferenceMarketWebSocketListener(String url, WebSocketState state) {
-            this.url = url;
-            this.state = state;
-        }
-        @Override
-        public void onOpen(WebSocket webSocket) {
+        private ReferenceMarketWebSocketListener(String url, WebSocketState state) { this.url = url; this.state = state; }
+        @Override public void onOpen(WebSocket webSocket) {
             if (state.retired) { webSocket.abort(); return; }
             state.sentSubscriptions.clear();
             state.webSocket = webSocket;
             if (state.retired) { webSocket.abort(); return; }
             state.connecting = false;
             for (WebSocketBinding binding : state.bindings.values()) {
-                for (String message : subscriptions(binding.subscribeMessage())) {
-                    if (state.sentSubscriptions.add(message)) webSocket.sendText(message, true);
-                }
+                for (String message : subscriptions(binding.subscribeMessage())) { if (state.sentSubscriptions.add(message)) webSocket.sendText(message, true); }
             }
             webSocket.request(1);
         }
-        @Override
-        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+        @Override public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             if (state.retired) { webSocket.abort(); return CompletableFuture.completedFuture(null); }
             text.append(data);
             if (last) {
@@ -176,15 +153,13 @@ final class ReferenceWebSocketFeed {
                 log.debug("Reference market websocket message ignored url={} error={}", url, ex.getMessage());
             }
         }
-        @Override
-        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+        @Override public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             state.webSocket = null;
             state.connecting = false;
             state.sentSubscriptions.clear();
             return CompletableFuture.completedFuture(null);
         }
-        @Override
-        public void onError(WebSocket webSocket, Throwable error) {
+        @Override public void onError(WebSocket webSocket, Throwable error) {
             state.webSocket = null;
             state.connecting = false;
             state.sentSubscriptions.clear();
@@ -200,20 +175,13 @@ final class ReferenceWebSocketFeed {
         String binanceSymbol = root.path("s").asString("");
         if (!binanceSymbol.isEmpty()) return binanceSymbol;
         String topic = root.path("topic").asString("");
-        if (!topic.isEmpty()) {
-            int dot = topic.lastIndexOf('.');
-            if (dot >= 0 && dot + 1 < topic.length()) return topic.substring(dot + 1);
-        }
+        if (!topic.isEmpty()) { int dot = topic.lastIndexOf('.'); if (dot >= 0 && dot + 1 < topic.length()) return topic.substring(dot + 1); }
         return "";
     }
     private static boolean matchesBinding(WebSocketBinding binding, String externalSymbol, JsonNode root, int totalBindings) {
-        if (externalSymbol != null && !externalSymbol.isEmpty()) {
-            return externalSymbol.equalsIgnoreCase(binding.source().getExternalSymbol());
-        }
+        if (externalSymbol != null && !externalSymbol.isEmpty()) { return externalSymbol.equalsIgnoreCase(binding.source().getExternalSymbol()); }
         String topic = root.path("topic").asString("");
-        if (!topic.isEmpty()) {
-            return topic.toUpperCase(Locale.ROOT).contains(binding.source().getExternalSymbol().toUpperCase(Locale.ROOT));
-        }
+        if (!topic.isEmpty()) { return topic.toUpperCase(Locale.ROOT).contains(binding.source().getExternalSymbol().toUpperCase(Locale.ROOT)); }
         return totalBindings == 1;
     }
 }

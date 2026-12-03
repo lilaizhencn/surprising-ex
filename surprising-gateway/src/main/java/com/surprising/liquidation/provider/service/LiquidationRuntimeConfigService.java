@@ -35,10 +35,8 @@ public class LiquidationRuntimeConfigService {
         var all = settings.current().settings();
         var old = all.liquidation();
         var next = new LifecycleBusinessSettings.Liquidation(LifecycleSettingsSnapshot.coalesce(enabled, old.enabled()),
-                LifecycleSettingsSnapshot.coalesce(feeRatePpm, old.feeRatePpm()),
-                LifecycleSettingsSnapshot.coalesce(delayMs, old.delayMs()),
-                LifecycleSettingsSnapshot.coalesce(workBatchSize, old.workBatchSize()),
-                LifecycleSettingsSnapshot.coalesce(maxPagesPerRun, old.maxPagesPerRun()),
+                LifecycleSettingsSnapshot.coalesce(feeRatePpm, old.feeRatePpm()), LifecycleSettingsSnapshot.coalesce(delayMs, old.delayMs()),
+                LifecycleSettingsSnapshot.coalesce(workBatchSize, old.workBatchSize()), LifecycleSettingsSnapshot.coalesce(maxPagesPerRun, old.maxPagesPerRun()),
                 LifecycleSettingsSnapshot.coalesce(maxWorkBytes, old.maxWorkBytes()));
         settings.save(new LifecycleBusinessSettings(all.funding(), next, all.insurance(), all.adl()), expectedVersion, admin, reason);
         return current();

@@ -11,8 +11,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class EmergencyAlertNotifier {
     private static final Logger log = LoggerFactory.getLogger(EmergencyAlertNotifier.class);
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-            .withZone(ZoneId.of("UTC"));
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("UTC"));
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
     public EmergencyAlertNotifier(TelegramBotClient botClient, TelegramBotProperties properties) {
@@ -41,20 +40,14 @@ public class EmergencyAlertNotifier {
     }
     public void broadcastWithdrawalStoppedAlert(String reason, Instant stoppedAt) {
         String timeStr = TIME_FMT.format(stoppedAt != null ? stoppedAt : Instant.now());
-        String text = "🚨 <b>【提现通道紧急熔断停机通知】</b>\n" +
-                "━━━━━━━━━━━━━━━━━━━━\n" +
-                "⚠️ <b>原因:</b> " + reason + "\n" +
-                "⏱ <b>停机时间:</b> <code>" + timeStr + " UTC</code>\n" +
-                "🛡 <b>防护动作:</b> 所有新提现请求已被全局阻断，防止资金损失风险扩大。";
+        String text = "🚨 <b>【提现通道紧急熔断停机通知】</b>\n" + "━━━━━━━━━━━━━━━━━━━━\n" + "⚠️ <b>原因:</b> " + reason + "\n" +
+                "⏱ <b>停机时间:</b> <code>" + timeStr + " UTC</code>\n" + "🛡 <b>防护动作:</b> 所有新提现请求已被全局阻断，防止资金损失风险扩大。";
         sendTelegramAlert(text);
     }
     public void broadcastWithdrawalResumed(String authorizedBy) {
         String timeStr = TIME_FMT.format(Instant.now());
-        String text = "✅ <b>【提现通道恢复通知】</b>\n" +
-                "━━━━━━━━━━━━━━━━━━━━\n" +
-                "👤 <b>确认操作人:</b> " + authorizedBy + "\n" +
-                "⏱ <b>恢复时间:</b> <code>" + timeStr + " UTC</code>\n" +
-                "🟢 <b>系统状态:</b> 账目核查无误，提现熔断器已复位，充提币通道恢复正常。";
+        String text = "✅ <b>【提现通道恢复通知】</b>\n" + "━━━━━━━━━━━━━━━━━━━━\n" + "👤 <b>确认操作人:</b> " + authorizedBy + "\n" +
+                "⏱ <b>恢复时间:</b> <code>" + timeStr + " UTC</code>\n" + "🟢 <b>系统状态:</b> 账目核查无误，提现熔断器已复位，充提币通道恢复正常。";
         sendTelegramAlert(text);
     }
     private void sendTelegramAlert(String htmlMessage) {

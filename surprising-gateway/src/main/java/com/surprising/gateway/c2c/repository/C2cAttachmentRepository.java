@@ -3,11 +3,7 @@ package com.surprising.gateway.c2c.repository;
 import com.surprising.gateway.c2c.model.C2cChatRows.UploadUsage;
 import com.surprising.gateway.c2c.model.C2cModels.C2cAttachment;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_attachments；对象存储IO和授权由Service负责。 */
@@ -26,17 +22,13 @@ public class C2cAttachmentRepository {
                 "SELECT EXISTS(SELECT 1 FROM c2c_attachments WHERE attachment_id=? AND user_id=? AND purpose='PAYMENT_QR' AND status='READY')",
                 Boolean.class, attachmentId, owner));
     }
-    public Optional<C2cAttachment> find(UUID id) {
-        return jdbc.queryOptional(SELECT + " WHERE attachment_id=?", C2cAttachment.class, id);
-    }
+    public Optional<C2cAttachment> find(UUID id) { return jdbc.queryOptional(SELECT + " WHERE attachment_id=?", C2cAttachment.class, id); }
     public List<C2cAttachment> readyByIds(Collection<UUID> ids) {
         var distinct = ids.stream().distinct().toList();
         if (distinct.isEmpty()) return List.of();
         return jdbc.query(SELECT + " WHERE status='READY' AND attachment_id IN (:ids)", Map.of("ids", distinct), C2cAttachment.class);
     }
-    public void markReady(UUID id) {
-        jdbc.update("UPDATE c2c_attachments SET status='READY' WHERE attachment_id=? AND status='UPLOADING'", id);
-    }
+    public void markReady(UUID id) { jdbc.update("UPDATE c2c_attachments SET status='READY' WHERE attachment_id=? AND status='UPLOADING'", id); }
     public UploadUsage usage(long user) {
         return jdbc.queryForObject(
                 "SELECT count(*) AS files, COALESCE(sum(byte_count), 0) AS bytes FROM c2c_attachments WHERE user_id=? AND created_at>now()-interval '24 hours'",

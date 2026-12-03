@@ -35,10 +35,8 @@ public record CoreAlgoOrderState(long algoOrderId, long userId, String clientAlg
         instrumentId = InstrumentId.requireValid(instrumentId);
         rejectReason = Objects.requireNonNullElse(rejectReason, "");
         childOrderIds = List.copyOf(childOrderIds);
-        if (algoOrderId <= 0 || userId <= 0 || algoTypeCode < 0 || side == null || quantitySteps <= 0
-                || childQuantitySteps <= 0
-                || algoTypeCode != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE && intervalSeconds <= 0
-                || durationSeconds <= 0 || marginMode == null
+        if (algoOrderId <= 0 || userId <= 0 || algoTypeCode < 0 || side == null || quantitySteps <= 0 || childQuantitySteps <= 0
+                || algoTypeCode != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE && intervalSeconds <= 0 || durationSeconds <= 0 || marginMode == null
                 || positionSide == null || timeInForce == null || statusCode < 0 || startAtEpochMillis <= 0
                 || createdAtEpochMillis <= 0 || updatedAtEpochMillis <= 0 || revision < 0
                 || retiredExecutedQuantitySteps < 0 || retiredExecutedQuantitySteps > quantitySteps || pendingClosedChildId < 0) {

@@ -3,9 +3,7 @@ package com.surprising.gateway.provider.subaccount.repository;
 import com.surprising.gateway.provider.subaccount.model.SubAccountModels.SubAccountRecord;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -44,7 +42,6 @@ public class SubAccountRepository {
                 status, parentUserId, subUserId) > 0;
     }
     public boolean updateStatusBySubUserId(long subUserId, String status) {
-        return jdbc.update("UPDATE gateway_sub_account_relations SET status = ?, updated_at = now() WHERE sub_user_id = ?",
-                status, subUserId) > 0;
+        return jdbc.update("UPDATE gateway_sub_account_relations SET status = ?, updated_at = now() WHERE sub_user_id = ?", status, subUserId) > 0;
     }
 }

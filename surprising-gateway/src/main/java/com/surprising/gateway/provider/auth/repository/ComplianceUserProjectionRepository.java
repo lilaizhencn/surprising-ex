@@ -9,8 +9,7 @@ import org.springframework.stereotype.Repository;
 /** 提供合规控制台的用户列表投影。 */
 @Repository
 public class ComplianceUserProjectionRepository {
-    private static final List<AdminCursorPage.SortSpec> SORTS = List.of(
-            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "user_id", true),
+    private static final List<AdminCursorPage.SortSpec> SORTS = List.of(new AdminCursorPage.SortSpec("updatedAt", "updated_at", "user_id", true),
             new AdminCursorPage.SortSpec("updatedAt", "updated_at", "user_id", false));
     private static final String BASE_SQL = """
             SELECT * FROM (
@@ -26,8 +25,7 @@ public class ComplianceUserProjectionRepository {
             ) q WHERE TRUE""";
     private final JpaSqlOperations jdbcTemplate;
     public ComplianceUserProjectionRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public AdminCursorPage.CursorPage<ComplianceUserSummary> usersPage(Long userId, String kycStatus,
-                                                                       String tagCode, AuthPageQuery pageQuery) {
+    public AdminCursorPage.CursorPage<ComplianceUserSummary> usersPage(Long userId, String kycStatus, String tagCode, AuthPageQuery pageQuery) {
         return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, AuthCursorQueries.resolveSort(SORTS, pageQuery),
                 pageQuery.after(), pageQuery.limit(), ComplianceUserSummary.class,
                 ComplianceUserSummary::updatedAt, ComplianceUserSummary::userId, userId, userId, kycStatus, kycStatus, tagCode, tagCode);

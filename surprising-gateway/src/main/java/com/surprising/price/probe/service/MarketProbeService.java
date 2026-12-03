@@ -6,11 +6,7 @@ import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.service.LatestIndexPriceCache;
 import com.surprising.price.mark.service.MarkPriceQueryService;
 import java.time.*;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.stereotype.Service;
 
@@ -29,9 +25,7 @@ public class MarketProbeService {
         this.webSocketManager = webSocketManager;
         this.indexPriceProperties = indexPriceProperties;
     }
-    public MarketProbeSnapshot snapshot(String instrumentId) {
-        return snapshot(instrumentId, SourceMode.PUBLIC_WEBSOCKET_ONLY);
-    }
+    public MarketProbeSnapshot snapshot(String instrumentId) { return snapshot(instrumentId, SourceMode.PUBLIC_WEBSOCKET_ONLY); }
     public MarketProbeSnapshot snapshot(String instrumentId, SourceMode sourceMode) {
         Instant observedAt = Instant.now();
         IndexPriceResponse index = indexPriceCache.requireFresh(instrumentId);
@@ -41,42 +35,27 @@ public class MarketProbeService {
         int freshSourceCount = freshSourceCount(index.components(), sourceHealth, sourceMode, observedAt);
         int requiredSourceQuorum = indexPriceProperties.getCalculation().getMinValidSources();
         CadenceWindows cadence = cadenceBySymbol.computeIfAbsent(index.instrumentId(), ignored -> new CadenceWindows());
-        CadenceSummary indexCadence = cadence.index().observe(index.eventTime(), observedAt,
-                indexPriceProperties.getCalculation().getMaxSourceAge());
-        CadenceSummary markCadence = cadence.mark().observe(mark.eventTime(), observedAt,
-                indexPriceProperties.getCalculation().getMaxSourceAge());
+        CadenceSummary indexCadence = cadence.index().observe(index.eventTime(), observedAt, indexPriceProperties.getCalculation().getMaxSourceAge());
+        CadenceSummary markCadence = cadence.mark().observe(mark.eventTime(), observedAt, indexPriceProperties.getCalculation().getMaxSourceAge());
         boolean timestampRegressed = indexCadence.timestampRegressed() || markCadence.timestampRegressed();
         return new MarketProbeSnapshot(observedAt, index, mark, sourceMode, freshSourceCount, requiredSourceQuorum,
-                freshSourceCount >= requiredSourceQuorum && !timestampRegressed, timestampRegressed,
-                sourceHealth, indexCadence, markCadence, webSockets);
+                freshSourceCount >= requiredSourceQuorum && !timestampRegressed, timestampRegressed, sourceHealth, indexCadence, markCadence, webSockets);
     }
-    private int freshSourceCount(List<IndexComponentSnapshot> components, List<SourceHealth> sourceHealth,
-                                 SourceMode sourceMode, Instant observedAt) {
+    private int freshSourceCount(List<IndexComponentSnapshot> components, List<SourceHealth> sourceHealth, SourceMode sourceMode, Instant observedAt) {
         Duration maxAge = indexPriceProperties.getCalculation().getMaxSourceAge();
-        return (int) components.stream()
-                .filter(component -> component.status() == SourceStatus.HEALTHY)
-                .filter(component -> component.receivedAt() != null)
+        return (int) components.stream().filter(component -> component.status() == SourceStatus.HEALTHY).filter(component -> component.receivedAt() != null)
                 .filter(component -> !component.receivedAt().isAfter(observedAt.plusSeconds(1)))
-                .filter(component -> !component.receivedAt().isBefore(observedAt.minus(maxAge)))
-                .filter(sourceMode::matches)
+                .filter(component -> !component.receivedAt().isBefore(observedAt.minus(maxAge))).filter(sourceMode::matches)
                 .filter(component -> component.transport() != QuoteTransport.PUBLIC_WEBSOCKET
                         || sourceHealth.stream().anyMatch(health -> health.exchange().equalsIgnoreCase(component.source())
-                        && health.connected() && health.frameAgeMillis() <= maxAge.toMillis()))
-                .filter(component -> component.source() != null)
-                .map(component -> component.source().toUpperCase(Locale.ROOT))
-                .distinct()
-                .count();
+                        && health.connected() && health.frameAgeMillis() <= maxAge.toMillis())).filter(component -> component.source() != null)
+                .map(component -> component.source().toUpperCase(Locale.ROOT)).distinct().count();
     }
-    private List<SourceHealth> sourceHealth(List<IndexComponentSnapshot> components,
-                                             List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
-        return components.stream().map(component -> webSockets.stream()
-                        .filter(socket -> socket.sources().stream().anyMatch(
-                                source -> source.exchange().equalsIgnoreCase(component.source())))
-                        .findFirst()
-                        .map(socket -> new SourceHealth(component.source(), transportName(component.transport()),
-                                socket.connected(), socket.frameAgeMillis()))
-                        .orElseGet(() -> new SourceHealth(component.source(), transportName(component.transport()), false, Long.MAX_VALUE)))
-                .toList();
+    private List<SourceHealth> sourceHealth(List<IndexComponentSnapshot> components, List<ExternalSpotWebSocketManager.WebSocketHealth> webSockets) {
+        return components.stream().map(component -> webSockets.stream().filter(socket -> socket.sources().stream().anyMatch(
+                                source -> source.exchange().equalsIgnoreCase(component.source()))).findFirst()
+                        .map(socket -> new SourceHealth(component.source(), transportName(component.transport()), socket.connected(), socket.frameAgeMillis()))
+                        .orElseGet(() -> new SourceHealth(component.source(), transportName(component.transport()), false, Long.MAX_VALUE))).toList();
     }
     private String transportName(QuoteTransport transport) { return transport == null ? "MISSING" : transport.name(); }
     public record MarketProbeSnapshot(Instant observedAt, IndexPriceResponse index, MarkPriceResponse mark,
@@ -86,23 +65,17 @@ public class MarketProbeService {
     }
     public enum SourceMode {
         OKX_PUBLIC_WEBSOCKET_ONLY {
-            @Override
-            boolean matches(IndexComponentSnapshot component) {
-                return "OKX".equalsIgnoreCase(component.source())
-                        && component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
+            @Override boolean matches(IndexComponentSnapshot component) {
+                return "OKX".equalsIgnoreCase(component.source()) && component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
             }
         }, PUBLIC_WEBSOCKET_ONLY {
-            @Override
-            boolean matches(IndexComponentSnapshot component) {
-                return component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
-            }
+            @Override boolean matches(IndexComponentSnapshot component) { return component.transport() == QuoteTransport.PUBLIC_WEBSOCKET; }
         };
         abstract boolean matches(IndexComponentSnapshot component);
     }
     public record SourceHealth(String exchange, String transport, boolean connected, long frameAgeMillis) {
     }
-    public record CadenceSummary(int sampleCount, Long intervalP50Millis, Long intervalP99Millis,
-                                 Long jitterMillis, boolean stale, boolean timestampRegressed) {
+    public record CadenceSummary(int sampleCount, Long intervalP50Millis, Long intervalP99Millis, Long jitterMillis, boolean stale, boolean timestampRegressed) {
     }
     private static class CadenceWindows {
         private final CadenceWindow index = new CadenceWindow();
@@ -114,8 +87,7 @@ public class MarketProbeService {
         private final ArrayDeque<Long> intervals = new ArrayDeque<>();
         private Instant lastEventTime;
         private synchronized CadenceSummary observe(Instant eventTime, Instant observedAt, Duration maxAge) {
-            boolean stale = eventTime == null || eventTime.isBefore(observedAt.minus(maxAge))
-                    || eventTime.isAfter(observedAt.plusSeconds(1));
+            boolean stale = eventTime == null || eventTime.isBefore(observedAt.minus(maxAge)) || eventTime.isAfter(observedAt.plusSeconds(1));
             boolean regressed = lastEventTime != null && eventTime != null && eventTime.isBefore(lastEventTime);
             if (eventTime != null && (lastEventTime == null || eventTime.isAfter(lastEventTime))) {
                 if (lastEventTime != null) { addInterval(Duration.between(lastEventTime, eventTime).toMillis()); }

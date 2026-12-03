@@ -20,18 +20,15 @@ public class ProductTransferSecurityService {
     private final SensitiveActionVerificationService verificationService;
     private final AssetRepository assets;
     public void requireIfNeeded(long userId, ProductTransferAmount transfer, String emailCode, String totpCode, Instant now) {
-        var asset = assets.byAccountingCode(transfer.asset())
-                .orElseThrow(() -> new IllegalArgumentException("transfer asset is not supported"));
+        var asset = assets.byAccountingCode(transfer.asset()).orElseThrow(() -> new IllegalArgumentException("transfer asset is not supported"));
         Guards.rejectIf(!asset.listed() || !asset.transferEnabled(), "asset transfer is disabled");
         BigDecimal threshold = properties.getProductTransfer().getVerificationThresholdUsdt();
         if (threshold.signum() > 0) {
             BigDecimal usdtValue;
             try {
-                usdtValue = valuationClient.toUsdt(transfer.asset(),
-                        BigDecimal.valueOf(transfer.amountUnits()).divide(BigDecimal.valueOf(asset.scaleUnits())));
+                usdtValue = valuationClient.toUsdt(transfer.asset(), BigDecimal.valueOf(transfer.amountUnits()).divide(BigDecimal.valueOf(asset.scaleUnits())));
             } catch (WithdrawalValuationClient.ValuationUnavailableException ex) {
-                throw new ProductTransferSecurityException(ProductTransferSecurityException.Reason.VALUATION_UNAVAILABLE,
-                        "transfer valuation is unavailable", ex);
+                throw new ProductTransferSecurityException(ProductTransferSecurityException.Reason.VALUATION_UNAVAILABLE, "transfer valuation is unavailable", ex);
             }
             if (usdtValue.compareTo(threshold) < 0) return;
         }

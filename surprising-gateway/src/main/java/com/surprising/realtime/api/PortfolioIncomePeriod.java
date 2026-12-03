@@ -11,10 +11,7 @@ public final class PortfolioIncomePeriod {
     private static final long OFFSET_MILLIS = 28_800_000;
     private PortfolioIncomePeriod() {}
     public static long dayStart(long epochMillis) {
-        return Math.subtractExact(Math.multiplyExact(Math.floorDiv(Math.addExact(epochMillis, OFFSET_MILLIS),
-                DAY_MILLIS), DAY_MILLIS), OFFSET_MILLIS);
+        return Math.subtractExact(Math.multiplyExact(Math.floorDiv(Math.addExact(epochMillis, OFFSET_MILLIS), DAY_MILLIS), DAY_MILLIS), OFFSET_MILLIS);
     }
-    public static long minuteStart(long epochMillis) {
-        return Math.multiplyExact(Math.floorDiv(epochMillis, MINUTE_MILLIS), MINUTE_MILLIS);
-    }
+    public static long minuteStart(long epochMillis) { return Math.multiplyExact(Math.floorDiv(epochMillis, MINUTE_MILLIS), MINUTE_MILLIS); }
 }

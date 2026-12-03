@@ -28,8 +28,7 @@ public final class OfflineReplayMain {
                 CoreGuards.rejectIf(length <= 0 || length > MAX_MESSAGE_LENGTH, "invalid replay message length: " + length);
                 byte[] encoded = input.readNBytes(length);
                 if (encoded.length != length) {
-                    throw new EOFException("truncated replay message: expected=" + length
-                            + ", actual=" + encoded.length);
+                    throw new EOFException("truncated replay message: expected=" + length + ", actual=" + encoded.length);
                 }
                 CoreMessage message = CoreMessageCodec.decode(encoded);
                 int pendingBefore = state.pendingMatching().size();
@@ -42,8 +41,7 @@ public final class OfflineReplayMain {
                     if (response == null) java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
                 }
                 CoreGuards.rejectStateIf(response == null, "replay command has no response");
-                if (response.resultCode() == CoreResultCode.MATCHING_PENDING
-                        || state.pendingMatching().size() > pendingBefore) {
+                if (response.resultCode() == CoreResultCode.MATCHING_PENDING || state.pendingMatching().size() > pendingBefore) {
                     drainMatching(state, pendingBefore, message, position);
                 }
                 if (response.resultCode() == CoreResultCode.MATCHING_PENDING) {
@@ -61,8 +59,7 @@ public final class OfflineReplayMain {
         while (state.pendingMatching().size() > pendingBefore) {
             // Reuse the live Owner's ordered completion path, including admission rejection,
             // Lane receipts and asynchronous Ledger publication.
-            int completed = state.commits.commitReadyMatching(64,
-                    message.header().submittedAtEpochMillis(), position, false, (sequence, response) -> {});
+            int completed = state.commits.commitReadyMatching(64, message.header().submittedAtEpochMillis(), position, false, (sequence, response) -> {});
             CoreGuards.rejectStateIf(System.nanoTime() >= deadline || Thread.currentThread().isInterrupted(), "matching replay did not complete");
             if (completed == 0) java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
         }

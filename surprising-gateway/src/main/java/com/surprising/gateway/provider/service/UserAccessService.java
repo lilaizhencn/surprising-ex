@@ -21,8 +21,7 @@ public class UserAccessService {
     private final SensitiveActionVerificationService verification;
     private final UserSecurityService security;
     public UserAccessService(LoginSessionRepository sessions, GatewayLoginLogRepository logins,
-                             GatewayUserAccessBlockRepository blocks, SensitiveActionVerificationService verification,
-                             UserSecurityService security) {
+                             GatewayUserAccessBlockRepository blocks, SensitiveActionVerificationService verification, UserSecurityService security) {
         this.sessions = sessions;
         this.logins = logins;
         this.blocks = blocks;
@@ -44,8 +43,7 @@ public class UserAccessService {
     public List<UserIpStatus> ips(long userId, int limit, int offset) {
         var ips = logins.knownIps(userId, limit, offset);
         var blocked = blocks.activeValues(userId, "IP", ips.stream().map(GatewayLoginLogRepository.KnownIp::ipAddress).toList());
-        return ips.stream().map(ip -> new UserIpStatus(ip.ipAddress(), ip.loginCount(), ip.lastSeen(),
-                blocked.contains(ip.ipAddress()))).toList();
+        return ips.stream().map(ip -> new UserIpStatus(ip.ipAddress(), ip.loginCount(), ip.lastSeen(), blocked.contains(ip.ipAddress()))).toList();
     }
     public AdminSessionRevokeResponse revokeDevice(long userId, String deviceId) {
         Instant now = Instant.now();

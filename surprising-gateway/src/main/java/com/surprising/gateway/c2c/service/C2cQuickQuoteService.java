@@ -17,8 +17,7 @@ public class C2cQuickQuoteService {
     }
     public C2cQuote quote(JwtPrincipal user,C2cQuickQuoteSpec request) {
         access.requireTrading(user,markets.market(request.marketId(),true));
-        var filter=new C2cOfferFilter(request.marketId(),request.side(),request.amount(),request.methodCode(),
-                null,false,0,0,3600,C2cOfferFilter.Sort.PRICE,20,0);
+        var filter=new C2cOfferFilter(request.marketId(),request.side(),request.amount(),request.methodCode(), null,false,0,0,3600,C2cOfferFilter.Sort.PRICE,20,0);
         for(var candidate:queries.candidates(filter,user)) {
             var ad=candidate.ad();
             var accountId=request.paymentAccountId();

@@ -32,9 +32,7 @@ public final class CoreOpenInterestCodec {
             List<CoreOpenInterestView> values = new ArrayList<>(count);
             for (int index = 0; index < count; index++) {
                 int length = buffer.getInt();
-                if (length < 1 || length > 64 || length > buffer.remaining() - Long.BYTES * 2) {
-                    throw new ProtocolException("invalid open interest instrumentId");
-                }
+                if (length < 1 || length > 64 || length > buffer.remaining() - Long.BYTES * 2) { throw new ProtocolException("invalid open interest instrumentId"); }
                 String instrumentId = new String(source, buffer.position(), length, StandardCharsets.UTF_8);
                 buffer.position(buffer.position() + length);
                 values.add(new CoreOpenInterestView(instrumentId, buffer.getLong(), buffer.getLong()));

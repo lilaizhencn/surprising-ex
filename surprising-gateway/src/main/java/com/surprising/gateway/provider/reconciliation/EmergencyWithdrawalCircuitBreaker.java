@@ -36,10 +36,7 @@ public class EmergencyWithdrawalCircuitBreaker {
         try {
             if (redis != null) {
                 String val = redis.opsForValue().get(REDIS_CIRCUIT_BREAKER_KEY);
-                if ("true".equalsIgnoreCase(val)) {
-                    emergencyStopped.set(true);
-                    return false;
-                }
+                if ("true".equalsIgnoreCase(val)) { emergencyStopped.set(true); return false; }
             }
         } catch (Exception ex) {
             log.error("Failed to check Redis emergency stop key; failing closed for withdrawal safety: {}", ex.getMessage());
@@ -76,10 +73,7 @@ public class EmergencyWithdrawalCircuitBreaker {
         this.stoppedAt = null;
         log.info("✅ [EMERGENCY RESUME] 平台提现通道已由 [{}] 确认并恢复正常！", authorizedBy);
         try {
-            if (redis != null) {
-                redis.opsForValue().set(REDIS_CIRCUIT_BREAKER_KEY, "false");
-                redis.delete(REDIS_STOP_REASON_KEY);
-            }
+            if (redis != null) { redis.opsForValue().set(REDIS_CIRCUIT_BREAKER_KEY, "false"); redis.delete(REDIS_STOP_REASON_KEY); }
         } catch (Exception ex) {
             log.error("Failed to clear emergency stop flag in Redis: {}", ex.getMessage());
         }

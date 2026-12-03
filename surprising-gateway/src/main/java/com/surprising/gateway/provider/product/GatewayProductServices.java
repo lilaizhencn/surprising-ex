@@ -36,8 +36,7 @@ public final class GatewayProductServices implements AutoCloseable {
     private final AeronClusterTopologyProvider topologyProvider;
     private volatile boolean closed;
     @Autowired
-    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration,
-            GatewayProductSettings settings,
+    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration, GatewayProductSettings settings,
             @Autowired(required = false) AeronClusterTopologyProvider topologyProvider,
             @Autowired(required = false) @Qualifier("productCommandMediaDriver") io.aeron.driver.MediaDriver commandMediaDriver) {
         this.parent = parent;
@@ -49,16 +48,13 @@ public final class GatewayProductServices implements AutoCloseable {
             GatewayProductSettings settings, AeronClusterTopologyProvider topologyProvider) {
         this(parent, configuration, settings, topologyProvider, null);
     }
-    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration,
-                                  GatewayProductSettings settings) {
+    public GatewayProductServices(ConfigurableApplicationContext parent, GatewayProductsProperties configuration, GatewayProductSettings settings) {
         this(parent, configuration, settings, null);
     }
     public synchronized void reload() {
         if (closed) return;
-        var pending = settings.list().stream()
-                .filter(setting -> setting.enabled() && !products.containsKey(setting.productLine()))
-                .map(setting -> setting.productLine())
-                .toList();
+        var pending = settings.list().stream().filter(setting -> setting.enabled() && !products.containsKey(setting.productLine()))
+                .map(setting -> setting.productLine()).toList();
         var failures = new EnumMap<ProductLine, String>(ProductLine.class);
         if (!pending.isEmpty()) {
             var updated = new EnumMap<ProductLine, Runtime>(ProductLine.class);
@@ -100,13 +96,10 @@ public final class GatewayProductServices implements AutoCloseable {
             child.setId(parent.getId() + "/" + product.name());
             child.setParent(parent);
             child.getEnvironment().merge(parent.getEnvironment());
-            child.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
-                    "gateway-product-" + product, productProperties(product)));
+            child.getEnvironment().getPropertySources().addFirst(new MapPropertySource("gateway-product-" + product, productProperties(product)));
             org.springframework.boot.context.properties.source.ConfigurationPropertySources.attach(child.getEnvironment());
             child.register(com.surprising.gateway.config.ProductBusinessConfiguration.class);
-            if (product.isDerivative()) {
-                child.register(com.surprising.gateway.config.DerivativesBusinessConfiguration.class);
-            }
+            if (product.isDerivative()) { child.register(com.surprising.gateway.config.DerivativesBusinessConfiguration.class); }
             child.refresh();
             var mapping = new RequestMappingHandlerMapping();
             mapping.setApplicationContext(child);
@@ -164,36 +157,25 @@ public final class GatewayProductServices implements AutoCloseable {
         var listeners = child.getBean(org.springframework.kafka.config.KafkaListenerEndpointRegistry.class)
                 .getListenerContainers().stream().filter(org.springframework.kafka.listener.MessageListenerContainer::isAutoStartup).toList();
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
-        while (listeners.stream().anyMatch(listener -> !listener.isRunning()
-                || Guards.isEmpty(listener.getAssignedPartitions()))) {
+        while (listeners.stream().anyMatch(listener -> !listener.isRunning() || Guards.isEmpty(listener.getAssignedPartitions()))) {
             requireActivationOpen(child);
             Guards.rejectStateIf(System.nanoTime() >= deadline, "Kafka consumers are not assigned");
             try { java.util.concurrent.TimeUnit.MILLISECONDS.sleep(25); }
-            catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("Product activation interrupted", ex);
-            }
+            catch (InterruptedException ex) { Thread.currentThread().interrupt(); throw new IllegalStateException("Product activation interrupted", ex); }
         }
     }
     public List<ProductLine> enabled() { return List.copyOf(products.keySet()); }
     public Map<ProductLine, String> errors() { return errors; }
     /** 只有数据库明确未启用的产品可按零资产展示；连接失败与初始化中不能归为零。 */
     public List<ProductLine> disabled() {
-        return settings.list().stream().filter(setting -> !setting.enabled())
-                .map(GatewayProductSetting::productLine).toList();
+        return settings.list().stream().filter(setting -> !setting.enabled()).map(GatewayProductSetting::productLine).toList();
     }
     public void requireEnabled(ProductLine product) {
         if (product == null || !products.containsKey(product))
             throw new ProductUnavailableException(product);
     }
-    public <T> T service(ProductLine product, Class<T> type) {
-        requireEnabled(product);
-        return products.get(product).context().getBean(type);
-    }
-    public RequestMappingHandlerMapping internalMapping(ProductLine product) {
-        requireEnabled(product);
-        return products.get(product).mapping();
-    }
+    public <T> T service(ProductLine product, Class<T> type) { requireEnabled(product); return products.get(product).context().getBean(type); }
+    public RequestMappingHandlerMapping internalMapping(ProductLine product) { requireEnabled(product); return products.get(product).mapping(); }
     Map<String, Object> productProperties(ProductLine product) {
         var core = configuration.coreFor(product);
         Map<String, Object> values = new HashMap<>();
@@ -202,13 +184,10 @@ public final class GatewayProductServices implements AutoCloseable {
                 "surprising.price.index.kafka", "surprising.price.mark.kafka", "surprising.candlestick.kafka",
                 "surprising.risk", "surprising.insurance", "surprising.funding.kafka"))
             values.put(prefix + ".product-line", product.name());
-        List<String> hosts = (topologyProvider != null)
-                ? topologyProvider.lookupHostnames(product)
-                : core.getHostnames();
+        List<String> hosts = (topologyProvider != null) ? topologyProvider.lookupHostnames(product) : core.getHostnames();
         if (Guards.isEmpty(hosts)) { hosts = core.getHostnames(); }
         String joinedHosts = String.join(",", hosts);
-        for (String prefix : List.of("surprising.account.aeron", "surprising.trading.order.aeron",
-                "surprising.trading.trigger.aeron", "surprising.risk.aeron")) {
+        for (String prefix : List.of("surprising.account.aeron", "surprising.trading.order.aeron", "surprising.trading.trigger.aeron", "surprising.risk.aeron")) {
             values.put(prefix + ".hostnames", joinedHosts);
             values.put(prefix + ".egress-hostname", core.getEgressHostname());
             values.put(prefix + ".response-timeout", core.getResponseTimeout().toMillis() + "ms");
@@ -218,12 +197,9 @@ public final class GatewayProductServices implements AutoCloseable {
         values.put("surprising.price.mark.aeron.egress-hostname", core.getEgressHostname());
         values.put("surprising.price.mark.aeron.response-timeout", core.getResponseTimeout().toMillis() + "ms");
         var env = parent != null ? parent.getEnvironment() : null;
-        String baseStateDir = env != null
-                ? env.getProperty("surprising.candlestick.stream.state-dir", "data/kafka-streams")
-                : "data/kafka-streams";
+        String baseStateDir = env != null ? env.getProperty("surprising.candlestick.stream.state-dir", "data/kafka-streams") : "data/kafka-streams";
         values.put("surprising.candlestick.stream.state-dir", Path.of(baseStateDir, product.name().toLowerCase(Locale.ROOT)).toString());
-        String baseMarketChannel = env != null
-                ? env.getProperty("surprising.price.mark.market-channel", "aeron:udp?endpoint=127.0.0.1:21407")
+        String baseMarketChannel = env != null ? env.getProperty("surprising.price.mark.market-channel", "aeron:udp?endpoint=127.0.0.1:21407")
                 : "aeron:udp?endpoint=127.0.0.1:21407";
         values.put("surprising.price.mark.market-channel", perProductChannel(baseMarketChannel, product));
         return values;
@@ -252,10 +228,7 @@ public final class GatewayProductServices implements AutoCloseable {
             RuntimeException failure = null;
             for (var child : contexts) {
                 try { child.context().close(); }
-                catch (RuntimeException ex) {
-                    if (failure == null) failure = ex;
-                    else if (failure != ex) failure.addSuppressed(ex);
-                }
+                catch (RuntimeException ex) { if (failure == null) failure = ex; else if (failure != ex) failure.addSuppressed(ex); }
             }
             products = Map.of();
             errors = Map.of();

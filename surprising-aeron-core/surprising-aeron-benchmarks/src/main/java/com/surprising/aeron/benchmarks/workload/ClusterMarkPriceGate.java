@@ -9,9 +9,7 @@ public final class ClusterMarkPriceGate {
     private long publishedMillis;
     public synchronized CompletableFuture<Void> refresh(long now, LongFunction<CompletableFuture<Void>> publish) {
         if (pending != null && !pending.isDone()) return pending;
-        if (publishedMillis != 0 && now >= publishedMillis && now - publishedMillis < 1_000) {
-            return CompletableFuture.completedFuture(null);
-        }
+        if (publishedMillis != 0 && now >= publishedMillis && now - publishedMillis < 1_000) { return CompletableFuture.completedFuture(null); }
         pending = publish.apply(now).thenRun(() -> published(now));
         return pending;
     }

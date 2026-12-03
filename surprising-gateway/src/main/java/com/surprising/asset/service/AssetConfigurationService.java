@@ -4,10 +4,7 @@ import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.asset.repository.*;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 import org.springframework.stereotype.Service;
@@ -22,8 +19,7 @@ public class AssetConfigurationService {
     private final AssetNetworkRepository networks;
     private final AssetConfigurationChangeRepository changes;
     private final ObjectMapper json;
-    public AssetConfigurationService(AssetRepository assets, AssetNetworkRepository networks,
-                                     AssetConfigurationChangeRepository changes, ObjectMapper json) {
+    public AssetConfigurationService(AssetRepository assets, AssetNetworkRepository networks, AssetConfigurationChangeRepository changes, ObjectMapper json) {
         this.assets = assets;
         this.networks = networks;
         this.changes = changes;
@@ -31,15 +27,10 @@ public class AssetConfigurationService {
     }
     public List<Asset> list(boolean listedOnly) { return assets.list(listedOnly); }
     public Optional<Network> findRoute(String assetCode, String chain) {
-        return assets.byAccountingCode(assetCode)
-                .flatMap(asset -> networks.list(asset.assetId()).stream()
-                        .filter(network -> network.networkCode().equals(chain))
+        return assets.byAccountingCode(assetCode).flatMap(asset -> networks.list(asset.assetId()).stream().filter(network -> network.networkCode().equals(chain))
                         .findFirst());
     }
-    public List<Network> networks(int assetId) {
-        requireAsset(assetId);
-        return networks.list(assetId);
-    }
+    public List<Network> networks(int assetId) { requireAsset(assetId); return networks.list(assetId); }
     @Transactional
     public Asset save(AssetRequest request, long operatorId) {
         requireOperator(operatorId);
@@ -47,10 +38,8 @@ public class AssetConfigurationService {
         Guards.rejectIf(!VALID_ASSET_TYPES.contains(request.assetType()), "unsupported assetType: " + request.assetType());
         Guards.rejectIf(request.displayDecimals() == null || request.displayDecimals() < 0 || request.displayDecimals() > 18, "displayDecimals must be between 0 and 18");
         Guards.rejectIf(request.collateralHaircutPpm() == null || request.collateralHaircutPpm() < 0 || request.collateralHaircutPpm() > 1_000_000L, "collateralHaircutPpm must be between 0 and 1000000");
-        if (!request.listed() && (request.tradingEnabled() || request.depositEnabled()
-                || request.withdrawalEnabled() || request.transferEnabled()
-                || Boolean.TRUE.equals(request.internalTransferEnabled())
-                || Boolean.TRUE.equals(request.c2cEnabled())
+        if (!request.listed() && (request.tradingEnabled() || request.depositEnabled() || request.withdrawalEnabled() || request.transferEnabled()
+                || Boolean.TRUE.equals(request.internalTransferEnabled()) || Boolean.TRUE.equals(request.c2cEnabled())
                 || Boolean.TRUE.equals(request.collateralEnabled()))) {
             throw new IllegalArgumentException("unlisted asset cannot enable trading, deposit, withdrawal, transfer, c2c or collateral");
         }
@@ -59,8 +48,7 @@ public class AssetConfigurationService {
             before = assets.lock(request.assetId()).orElseThrow(() -> new IllegalArgumentException("asset not found"));
             requireRevision(request.revision(), before.revision());
             Guards.rejectIf(!before.asset().equals(request.asset()) || before.scaleUnits() != request.scaleUnits(), "accounting code and scale cannot change for an existing asset");
-            if (!request.listed() && networks.list(before.assetId()).stream()
-                    .anyMatch(n -> n.depositEnabled() || n.withdrawalEnabled())) {
+            if (!request.listed() && networks.list(before.assetId()).stream().anyMatch(n -> n.depositEnabled() || n.withdrawalEnabled())) {
                 throw new IllegalStateException("disable deposit and withdrawal networks before unlisting the asset");
             }
             if (!request.depositEnabled()) { networks.disableDepositByAsset(before.assetId()); }
@@ -96,17 +84,13 @@ public class AssetConfigurationService {
             Guards.rejectIf(request.dailyMaxWithdrawal().compareTo(request.minWithdrawal()) < 0, "dailyMaxWithdrawal must be >= minWithdrawal");
             Guards.rejectIf(request.maxWithdrawal() != null && request.dailyMaxWithdrawal().compareTo(request.maxWithdrawal()) < 0, "dailyMaxWithdrawal must be >= maxWithdrawal");
         }
-        if (request.autoAuditMaxAmount() != null) {
-            requireAmount(request.autoAuditMaxAmount(), asset.scaleUnits(), request.chainDecimals(), true);
-        }
+        if (request.autoAuditMaxAmount() != null) { requireAmount(request.autoAuditMaxAmount(), asset.scaleUnits(), request.chainDecimals(), true); }
         Guards.rejectIf(request.withdrawalFee().compareTo(request.minWithdrawal()) >= 0, "withdrawal fee must be below minimum withdrawal");
         Network before = null;
         if (request.networkId() != null) {
-            before = networks.lock(assetId, request.networkId())
-                    .orElseThrow(() -> new IllegalArgumentException("network not found for asset"));
+            before = networks.lock(assetId, request.networkId()).orElseThrow(() -> new IllegalArgumentException("network not found for asset"));
             requireRevision(request.revision(), before.revision());
-            if (!before.networkCode().equals(request.networkCode())
-                    || !Objects.equals(before.contractAddress(), request.contractAddress())
+            if (!before.networkCode().equals(request.networkCode()) || !Objects.equals(before.contractAddress(), request.contractAddress())
                     || before.nativeAsset() != request.nativeAsset() || before.chainDecimals() != request.chainDecimals()) {
                 throw new IllegalArgumentException("network identity, contract and chain units cannot change");
             }
@@ -121,17 +105,14 @@ public class AssetConfigurationService {
     /** Platform fee is deducted from the requested gross amount. Chain Gas is accounted by custody separately. */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public WithdrawalQuote lockWithdrawalQuote(String assetCode, String chain, String amount) {
-        Asset asset = assets.byAccountingCode(assetCode)
-                .orElseThrow(() -> new IllegalArgumentException("asset is not listed for withdrawal"));
+        Asset asset = assets.byAccountingCode(assetCode).orElseThrow(() -> new IllegalArgumentException("asset is not listed for withdrawal"));
         assets.lock(asset.assetId()).orElseThrow(() -> new IllegalArgumentException("asset is not listed for withdrawal"));
         return withdrawalQuote(assetCode,chain,amount);
     }
     public WithdrawalQuote withdrawalQuote(String assetCode, String chain, String amount) {
-        Asset asset = assets.byAccountingCode(assetCode)
-                .filter(a -> a.listed() && a.withdrawalEnabled())
+        Asset asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.withdrawalEnabled())
                 .orElseThrow(() -> new IllegalArgumentException("asset is not listed for withdrawal"));
-        Network route = networks.list(asset.assetId()).stream()
-                .filter(network -> network.networkCode().equals(chain)
+        Network route = networks.list(asset.assetId()).stream().filter(network -> network.networkCode().equals(chain)
                         && network.enabled() && network.withdrawalEnabled())
                 .findFirst().orElseThrow(() -> new IllegalArgumentException("withdrawal network is disabled for this asset"));
         Guards.rejectIf(route.maintenanceMode(), "withdrawal network is currently under maintenance");
@@ -147,8 +128,7 @@ public class AssetConfigurationService {
         Guards.rejectIf(receivedUnits <= 0, "withdrawal amount must exceed the platform fee");
         return new WithdrawalQuote(asset.asset(), chain, gross.stripTrailingZeros().toPlainString(), grossUnits,
                 route.withdrawalFee().stripTrailingZeros().toPlainString(), feeUnits,
-                gross.subtract(route.withdrawalFee()).stripTrailingZeros().toPlainString(), receivedUnits,
-                route.networkId(), route.revision());
+                gross.subtract(route.withdrawalFee()).stripTrailingZeros().toPlainString(), receivedUnits, route.networkId(), route.revision());
     }
     public record WithdrawalQuote(String asset, String chain, String amount,
                                   @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) long amountUnits,
@@ -158,8 +138,7 @@ public class AssetConfigurationService {
                                   @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING) long receivedUnits,
                                   int networkId, long networkRevision) { }
     public long amountUnits(String accountingCode, String amount) {
-        Asset asset = assets.byAccountingCode(accountingCode)
-                .orElseThrow(() -> new IllegalArgumentException("asset not found"));
+        Asset asset = assets.byAccountingCode(accountingCode).orElseThrow(() -> new IllegalArgumentException("asset not found"));
         try {
             BigDecimal value = new BigDecimal(amount);
             Guards.rejectIf(value.signum() <= 0, "amount must be positive");
@@ -168,9 +147,7 @@ public class AssetConfigurationService {
             throw new IllegalArgumentException("amount is not an exact accounting unit amount", ex);
         }
     }
-    private Asset requireAsset(int assetId) {
-        return assets.find(assetId).orElseThrow(() -> new IllegalArgumentException("asset not found"));
-    }
+    private Asset requireAsset(int assetId) { return assets.find(assetId).orElseThrow(() -> new IllegalArgumentException("asset not found")); }
     private static void requireScale(long scale) {
         Guards.rejectIf(scale <= 0, "invalid accounting scale");
         while (scale > 1 && scale % 10 == 0) scale /= 10;
@@ -188,9 +165,7 @@ public class AssetConfigurationService {
     private static void requireRevision(long expected, long current) {
         if (expected != current) throw new IllegalStateException("configuration changed; reload before saving");
     }
-    private static void requireOperator(long operatorId) {
-        Guards.rejectIf(operatorId <= 0, "authenticated administrator is required");
-    }
+    private static void requireOperator(long operatorId) { Guards.rejectIf(operatorId <= 0, "authenticated administrator is required"); }
     private static void requireRegex(String regex, String field) {
         if (Guards.isEmpty(regex)) return;
         Guards.rejectIf(regex.length() > 300, field + " is too long");

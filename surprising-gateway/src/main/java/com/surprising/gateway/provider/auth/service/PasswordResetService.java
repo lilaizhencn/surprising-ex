@@ -52,8 +52,7 @@ public class PasswordResetService {
             return new ResetResult(false);
         }
         String email = credential.email().toLowerCase(Locale.ROOT);
-        AuthChallenge challenge = challenges
-                .findActive(credential.userId(), PURPOSE, email, now).orElse(null);
+        AuthChallenge challenge = challenges.findActive(credential.userId(), PURPOSE, email, now).orElse(null);
         if (challenge == null || challenge.attempts() >= 5) { return new ResetResult(false); }
         String expected = digest(code, PURPOSE, email);
         if (!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, challenge.codeHash())) {
@@ -67,9 +66,7 @@ public class PasswordResetService {
     }
     private Optional<GatewayUserRepository.UserCredential> credential(String identifier) {
         if (identifier.contains("@")) { return persistence.credentialByEmail(identifier); }
-        if (identifier.startsWith("+") && properties.getSecurity().isPhoneRegistrationEnabled()) {
-            return persistence.credentialByPhone(identifier);
-        }
+        if (identifier.startsWith("+") && properties.getSecurity().isPhoneRegistrationEnabled()) { return persistence.credentialByPhone(identifier); }
         return Optional.empty();
     }
     private String normalizeIdentifier(String identifier) {

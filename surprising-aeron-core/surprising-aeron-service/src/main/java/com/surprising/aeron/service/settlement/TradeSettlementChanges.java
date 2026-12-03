@@ -26,12 +26,10 @@ public final class TradeSettlementChanges {
     private static final AccountTransactionRollback.BalancePatches EMPTY_BALANCE_PATCHES = new AccountTransactionRollback.BalancePatches();
     private static final FundsTotal EMPTY_FUNDS_DELTA = new FundsTotal();
     private static final LongLongHashMap EMPTY_USER_REVISIONS = new LongLongHashMap();
-    @Getter
-    boolean directPositionIdentities;
+    @Getter boolean directPositionIdentities;
     @Getter @Setter
     boolean inUse;
-    @Getter
-    final int ringIndex;
+    @Getter final int ringIndex;
     @Getter @Setter
     long activeLaneMask;
     final AccountPartitionCommit.Delta[] laneDeltas;
@@ -60,9 +58,7 @@ public final class TradeSettlementChanges {
             if (userRevisionDeltas[laneId] == EMPTY_USER_REVISIONS) userRevisionDeltas[laneId] = new LongLongHashMap();
         }
     }
-    public void addUserRevision(int laneId, long userId, long count) {
-        userRevisionDeltas[laneId].addToValue(userId, count);
-    }
+    public void addUserRevision(int laneId, long userId, long count) { userRevisionDeltas[laneId].addToValue(userId, count); }
     void applyUserRevisions(int laneId, AccountPartition lane) {
         LongLongHashMap deltas = userRevisionDeltas[laneId];
         if (deltas.isEmpty()) return;
@@ -104,10 +100,7 @@ public final class TradeSettlementChanges {
             if (order.status() == CoreOrderStatus.REJECTED) continue;
             lane.retireAlgoChild(identities, order, changes);
             Order removed = lane.removeOrder(orderId);
-            if (removed != null) {
-                changes.removeOrderRoute(orderId);
-                if (removed.retireForReuse(sequence)) changes.retiredOrder(removed);
-            }
+            if (removed != null) { changes.removeOrderRoute(orderId); if (removed.retireForReuse(sequence)) changes.retiredOrder(removed); }
             lane.releaseOrderClientIdentities(identities, orderId, order.userId());
             lane.removeClientOrdersForOrder(order.userId(), orderId);
         }
@@ -121,10 +114,8 @@ public final class TradeSettlementChanges {
                     while (iterator.hasNext()) {
                         long id = iterator.next();
                         CoreTriggerOrderState trigger = lane.triggerOrder(id);
-                        if (trigger == null || trigger.status() != CoreTriggerOrderStatus.PENDING
-                                || trigger.positionSide() != position.positionSide()
-                                || trigger.marginMode() != position.marginMode()
-                                || !instrumentId.equals(trigger.instrumentId())) continue;
+                        if (trigger == null || trigger.status() != CoreTriggerOrderStatus.PENDING || trigger.positionSide() != position.positionSide()
+                                || trigger.marginMode() != position.marginMode() || !instrumentId.equals(trigger.instrumentId())) continue;
                         CoreTriggerOrderState canceled = trigger.toPendingCancellation();
                         lane.putTrigger(canceled);
                         changes.putTrigger(id, canceled);
@@ -137,9 +128,7 @@ public final class TradeSettlementChanges {
         changes.preparePublication();
         AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]);
     }
-    public void prepareOrderCheckLane(int laneId) {
-        AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]);
-    }
+    public void prepareOrderCheckLane(int laneId) { AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]); }
     public void copyBalanceBeforeTo(AccountTransactionRollback.BalancePatches target) {
         CoreGuards.rejectIf(target == null, "balance capture target is required");
         for (int laneId = 0; laneId < balancePatches.length; laneId++) {

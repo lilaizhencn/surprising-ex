@@ -9,10 +9,7 @@ import org.springframework.stereotype.Service;
 public class TelegramIdentityService {
     private final AuthState state;
     private final TelegramIdentityBinder binder;
-    public TelegramIdentityService(AuthState state, TelegramIdentityBinder binder) {
-        this.state = state;
-        this.binder = binder;
-    }
+    public TelegramIdentityService(AuthState state, TelegramIdentityBinder binder) { this.state = state; this.binder = binder; }
     public long resolve(String subject) { return resolve(subject, null); }
     public long resolve(String subject, String nicknameIfNew) {
         Long userId = state.telegramUserId(subject);

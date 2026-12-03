@@ -11,8 +11,7 @@ public final class MarkPriceModels {
     }
     public record MarkPriceEncoding(long instrumentChangeId, long quoteScaleUnits, long priceTickUnits, long baseScaleUnits,
             long quantityStepUnits, java.time.Instant expiryTime) {
-        public MarkPriceEncoding(long instrumentChangeId, long quoteScaleUnits, long priceTickUnits,
-                long baseScaleUnits, long quantityStepUnits) {
+        public MarkPriceEncoding(long instrumentChangeId, long quoteScaleUnits, long priceTickUnits, long baseScaleUnits, long quantityStepUnits) {
             this(instrumentChangeId, quoteScaleUnits, priceTickUnits, baseScaleUnits, quantityStepUnits, null);
         }
         public MarkPriceEncoding {

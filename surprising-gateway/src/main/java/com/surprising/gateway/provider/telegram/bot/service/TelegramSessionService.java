@@ -18,12 +18,8 @@ public class TelegramSessionService {
     }
     public void setState(long telegramId, TelegramSessionState.Step step) { setState(telegramId, step, null); }
     public void setState(long telegramId, TelegramSessionState.Step step, TelegramSessionState previousState) {
-        sessions.put(telegramId, new TelegramSessionState(
-                step, previousState != null ? previousState.getData() : null, Instant.now().plus(DEFAULT_TTL)));
+        sessions.put(telegramId, new TelegramSessionState(step, previousState != null ? previousState.getData() : null, Instant.now().plus(DEFAULT_TTL)));
     }
     public void clearState(long telegramId) { sessions.remove(telegramId); }
-    public void cleanupExpired() {
-        Instant now = Instant.now();
-        sessions.entrySet().removeIf(e -> e.getValue().isExpired(now));
-    }
+    public void cleanupExpired() { Instant now = Instant.now(); sessions.entrySet().removeIf(e -> e.getValue().isExpired(now)); }
 }

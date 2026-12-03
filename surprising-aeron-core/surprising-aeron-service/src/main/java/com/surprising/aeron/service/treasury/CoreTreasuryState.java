@@ -14,11 +14,9 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         Map<String, Long> clearingPnlBalances, Map<String, Long> fundingSettlements, Map<String, Long> lifecycleSettlements,
         Map<String, FundingProgress> fundingProgress, Map<String, LifecycleProgress> lifecycleProgress) {
     public CoreTreasuryState {
-        if (feeBalances == null || insuranceBalances == null || insuranceDeficits == null
-                || liquidationFeeBalances == null || fundingResidualBalances == null
+        if (feeBalances == null || insuranceBalances == null || insuranceDeficits == null || liquidationFeeBalances == null || fundingResidualBalances == null
                 || roundingResidualBalances == null || clearingPnlBalances == null
-                || fundingSettlements == null || lifecycleSettlements == null || fundingProgress == null
-                || lifecycleProgress == null) {
+                || fundingSettlements == null || lifecycleSettlements == null || fundingProgress == null || lifecycleProgress == null) {
             throw new IllegalArgumentException("invalid treasury state");
         }
         feeBalances = normalized(feeBalances);
@@ -34,8 +32,7 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
         lifecycleProgress = lifecycleProgresses(lifecycleProgress);
     }
     public static CoreTreasuryState empty() {
-        return new CoreTreasuryState(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+        return new CoreTreasuryState(Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
     }
     private static Map<String, Long> normalized(Map<String, Long> source) {
         if (StateMapSupport.isFrozen(source)) return source;
@@ -94,10 +91,8 @@ public record CoreTreasuryState(Map<String, Long> feeBalances, Map<String, Long>
     public record LifecycleProgress(long settlementId, long settlementPriceTicks,
             boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
         public LifecycleProgress {
-            if (settlementId <= 0 || settlementPriceTicks < 0
-                    || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
-                    || nextCursorOrderId < 0 || nextCursorUserId < 0
-                    || (!ordersComplete && nextCursorUserId != 0) || (ordersComplete && nextCursorOrderId != 0)) {
+            if (settlementId <= 0 || settlementPriceTicks < 0 || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
+                    || nextCursorOrderId < 0 || nextCursorUserId < 0 || (!ordersComplete && nextCursorUserId != 0) || (ordersComplete && nextCursorOrderId != 0)) {
                 throw new IllegalArgumentException("invalid lifecycle progress");
             }
         }

@@ -58,8 +58,7 @@ public class ProjectionWatermarkWaiter {
                 observed = observed(productLine);
             }
         }
-        return observed >= requiredExportSequence
-                ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence)
+        return observed >= requiredExportSequence ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence)
                 : ProjectionReadResult.lag(observed, requiredExportSequence);
     }
     long observed(ProductLine productLine) {

@@ -9,9 +9,7 @@ import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApproval
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
+import java.util.*;
 import java.util.regex.Pattern;
 import org.springframework.http.*;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,9 +23,7 @@ public final class GatewayAccessSupport {
     private static final Pattern ADMIN_SERVICE_PATTERN = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
     private static final byte[] EMPTY_BYTES = new byte[0];
     public record GatewayIdentity(String userId, String username, String status, List<String> roles, boolean admin) {
-        public static GatewayIdentity user(String userId) {
-            return userId == null ? null : new GatewayIdentity(userId, null, null, List.of(), false);
-        }
+        public static GatewayIdentity user(String userId) { return userId == null ? null : new GatewayIdentity(userId, null, null, List.of(), false); }
     }
     private GatewayAccessSupport() {
     }
@@ -43,9 +39,7 @@ public final class GatewayAccessSupport {
         }
     }
     public static JwtPrincipal authenticateBearerPrincipal(AuthService authService, String authorization) {
-        if (authService == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user auth service is not configured");
-        }
+        if (authService == null) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user auth service is not configured"); }
         try {
             return resolveBearerPrincipal(authService, authorization);
         } catch (IllegalArgumentException ex) {
@@ -56,19 +50,16 @@ public final class GatewayAccessSupport {
     }
     public static GatewayIdentity authenticateBearerUser(AuthService authService, String authorization) {
         JwtPrincipal principal = authenticateBearerPrincipal(authService, authorization);
-        return new GatewayIdentity(Long.toString(principal.operatingUserId()), principal.username(),
-                principal.status(), principal.roles(), false);
+        return new GatewayIdentity(Long.toString(principal.operatingUserId()), principal.username(), principal.status(), principal.roles(), false);
     }
-    public static GatewayIdentity authenticateAdmin(AuthService authService, GatewayProperties properties, HttpServletRequest request,
-            String missingAuthMessage) {
+    public static GatewayIdentity authenticateAdmin(AuthService authService, GatewayProperties properties, HttpServletRequest request, String missingAuthMessage) {
         if (authService == null) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, missingAuthMessage); }
         try {
             JwtPrincipal principal = resolveBearerPrincipal(authService, request.getHeader(HttpHeaders.AUTHORIZATION));
             if (principal.roles().stream().noneMatch(properties.getSecurity().getAdminRoles()::contains)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin role required");
             }
-            return new GatewayIdentity(Long.toString(principal.userId()), principal.username(),
-                    principal.status(), principal.roles(), true);
+            return new GatewayIdentity(Long.toString(principal.userId()), principal.username(), principal.status(), principal.roles(), true);
         } catch (ResponseStatusException ex) {
             throw ex;
         } catch (IllegalArgumentException ex) {
@@ -86,13 +77,9 @@ public final class GatewayAccessSupport {
         return authService.authenticateBearer(authorization);
     }
     public static void enforceAdminPermission(AuthService authService, String service, boolean readMethod, GatewayIdentity identity) {
-        if (identity == null || !identity.admin()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity required");
-        }
+        if (identity == null || !identity.admin()) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity required"); }
         String normalizedService = service == null ? "" : service.trim().toLowerCase(Locale.ROOT);
-        if (!ADMIN_SERVICE_PATTERN.matcher(normalizedService).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid admin gateway service");
-        }
+        if (!ADMIN_SERVICE_PATTERN.matcher(normalizedService).matches()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid admin gateway service");
         String permission = "admin.gateway." + normalizedService + "." + (readMethod ? "read" : "write");
         try {
             authService.requireAdminPermission(Long.parseLong(identity.userId()), identity.roles(), permission);
@@ -104,16 +91,10 @@ public final class GatewayAccessSupport {
     }
     public static void consumeAdminApproval(AdminApprovalService adminOperations, GatewayProperties properties, String service,
             String method, HttpServletRequest request, String bodyHash, GatewayIdentity identity) {
-        if (identity == null || !identity.admin()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity required");
-        }
-        if (adminOperations == null) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available");
-        }
+        if (identity == null || !identity.admin()) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity required"); }
+        if (adminOperations == null) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available"); }
         String approvalHeader = request.getHeader(properties.getSecurity().getAdminApprovalHeader());
-        if (Guards.isBlank(approvalHeader)) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval required");
-        }
+        if (Guards.isBlank(approvalHeader)) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval required"); }
         long approvalId;
         try {
             approvalId = Long.parseLong(approvalHeader.trim());
@@ -160,10 +141,7 @@ public final class GatewayAccessSupport {
             if (haystack[i] != first) { continue; }
             boolean match = true;
             for (int j = 1; j < needle.length; j++) {
-                if (haystack[i + j] != needle[j]) {
-                    match = false;
-                    break;
-                }
+                if (haystack[i + j] != needle[j]) { match = false; break; }
             }
             if (match) { return true; }
         }

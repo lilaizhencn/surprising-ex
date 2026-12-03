@@ -24,15 +24,11 @@ public final class GatewayUserIdentity {
         return queryUserId;
     }
     public static long requireHeaderUserId(String headerUserId) {
-        if (Guards.isBlank(headerUserId)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "X-User-Id is required");
-        }
+        if (Guards.isBlank(headerUserId)) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "X-User-Id is required"); }
         return parseUserId(headerUserId);
     }
     public static String requireAdminUserId(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin identity is required");
-        }
+        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, "admin identity is required"); }
         return adminUserId;
     }
     private static long parseUserId(String value) {

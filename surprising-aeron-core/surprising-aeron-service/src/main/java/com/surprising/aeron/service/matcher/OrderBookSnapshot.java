@@ -5,12 +5,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.processors.journaling.ISerializationProcessor.SerializedModuleType;
 import exchange.core2.core.processors.journaling.InMemorySerializationProcessor.SerializedModule;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 
 /** 原生订单簿快照清单，配对产品线、拓扑、Core 水位与业务哈希、引擎哈希、注册表和序列化模块。账户和原生订单簿的逐项核对仍由恢复引擎负责。 */
 public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, long snapshotId, long coreSequence, long matcherSequence,
@@ -50,12 +45,9 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
         CoreGuards.rejectIf(modules.size() != topology.matchingEngineCount() || maximumModuleSequence != matcherSequence, "incomplete matcher snapshot modules");
     }
     public void verifyCoreManifest(ProductLine expectedProductLine, long expectedCoreSequence, long expectedBusinessStateHash) {
-        if (expectedProductLine != productLine || expectedCoreSequence != coreSequence
-                || expectedBusinessStateHash != coreBusinessStateHash) {
-            throw new IllegalStateException("Core and matcher snapshot manifests do not match"
-                    + " (productLine=" + productLine + '/' + expectedProductLine
-                    + ", coreSequence=" + coreSequence + '/' + expectedCoreSequence
-                    + ", businessStateHash=" + coreBusinessStateHash + '/'
+        if (expectedProductLine != productLine || expectedCoreSequence != coreSequence || expectedBusinessStateHash != coreBusinessStateHash) {
+            throw new IllegalStateException("Core and matcher snapshot manifests do not match" + " (productLine=" + productLine + '/' + expectedProductLine
+                    + ", coreSequence=" + coreSequence + '/' + expectedCoreSequence + ", businessStateHash=" + coreBusinessStateHash + '/'
                     + expectedBusinessStateHash + ')');
         }
     }

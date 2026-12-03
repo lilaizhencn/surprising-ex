@@ -45,8 +45,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
         directory = new ValkeyRouteDirectory(redis);
         requests = new ValkeySnapshotRequests(redis);
         receiver = new AeronRealtimeReceiver(env.getRequiredProperty("surprising.realtime.directory"),
-                endpoint, env.getProperty("surprising.realtime.ws.stream", Integer.class, 2103), this::receive,
-                failure -> prices.marketContinuityLost());
+                endpoint, env.getProperty("surprising.realtime.ws.stream", Integer.class, 2103), this::receive, failure -> prices.marketContinuityLost());
     }
     MarkPriceMarketSubscription(MarkPriceProperties properties, MarkPriceService prices, MarkPriceEncodingService encodings) {
         this.properties = properties;
@@ -64,10 +63,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
             prices.resetMarketInputs();
             receiver.resumeAfterRecovery(version);
         }
-        if (!receiver.ready()) {
-            directory.removeNode(node);
-            return;
-        }
+        if (!receiver.ready()) { directory.removeNode(node); return; }
         long now = System.currentTimeMillis();
         var product = properties.getProductLine();
         directory.heartbeat(node, endpoint, Duration.ofSeconds(15));
@@ -109,8 +105,7 @@ public final class MarkPriceMarketSubscription implements AutoCloseable {
                 .divide(BigDecimal.valueOf(encoding.quoteScaleUnits()), 18, RoundingMode.HALF_UP);
     }
     @Override
-    @PreDestroy
-    public void close() {
+    @PreDestroy public void close() {
         try { if (receiver != null) receiver.close(); }
         finally { if (directory != null) directory.removeNode(node); }
     }

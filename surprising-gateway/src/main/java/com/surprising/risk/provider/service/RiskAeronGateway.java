@@ -23,8 +23,7 @@ public class RiskAeronGateway {
     }
     public CoreUserStateView userState(long userId) {
         var response = query(CoreMessageType.USER_STATE_QUERY, userId);
-        if (response.status() == ResponseStatus.REJECTED
-                && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
             return null;
         }
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode() + ": Aeron user state query failed");
@@ -38,8 +37,7 @@ public class RiskAeronGateway {
     public CoreRiskScanControlView updateRiskScanControl(UpdateRiskScanControlCommand command) {
         byte[] payload = CoreRiskScanControlCodec.encodeCommand(command);
         var response = clients.command(CoreMessageType.UPDATE_RISK_SCAN_CONTROL, UUID.nameUUIDFromBytes(payload), 0, payload);
-        if (response.commandStatus() == ResponseStatus.REJECTED
-                && response.resultCode() == CoreResultCode.STALE_RISK_SCAN_CONTROL_VERSION) {
+        if (response.commandStatus() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.STALE_RISK_SCAN_CONTROL_VERSION) {
             throw new RiskScanControlConflictException("risk scan control version is stale");
         }
         Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && response.commandStatus() != ResponseStatus.DUPLICATE, response.resultCode() + ": Aeron risk scan control update failed");

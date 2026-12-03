@@ -4,9 +4,7 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
 
 public final class TradingCommandCodec {
     private static final int PLACE_ORDER_VERSION = 4;
@@ -19,18 +17,12 @@ public final class TradingCommandCodec {
     private static final class CachedSymbol {
         final byte[] bytes;
         final String value;
-        CachedSymbol(byte[] bytes, String value) {
-            this.bytes = bytes;
-            this.value = value;
-        }
+        CachedSymbol(byte[] bytes, String value) { this.bytes = bytes; this.value = value; }
     }
     private static final CachedSymbol[] SYMBOL_CACHE = new CachedSymbol[SYMBOL_CACHE_SIZE];
-    private static final java.lang.invoke.VarHandle INT_LE =
-            java.lang.invoke.MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
-    private static final java.lang.invoke.VarHandle LONG_LE =
-            java.lang.invoke.MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
-    private static final java.lang.invoke.VarHandle SHORT_LE =
-            java.lang.invoke.MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final java.lang.invoke.VarHandle INT_LE = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(int[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final java.lang.invoke.VarHandle LONG_LE = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final java.lang.invoke.VarHandle SHORT_LE = java.lang.invoke.MethodHandles.byteArrayViewVarHandle(short[].class, ByteOrder.LITTLE_ENDIAN);
     static String decodeAsciiSymbol(byte[] bytes, int offset, int length) {
         if (length == 0) return "";
         // Cache the exact wire text for every ID range; canonicalization belongs to admission.
@@ -41,10 +33,7 @@ public final class TradingCommandCodec {
         if (cached != null && cached.bytes.length == length) {
             boolean match = true;
             for (int i = 0; i < length; i++) {
-                if (cached.bytes[i] != bytes[offset + i]) {
-                    match = false;
-                    break;
-                }
+                if (cached.bytes[i] != bytes[offset + i]) { match = false; break; }
             }
             if (match) return cached.value;
         }
@@ -56,11 +45,8 @@ public final class TradingCommandCodec {
     private TradingCommandCodec() {}
     public static byte[] encodeBalanceAdjustment(BalanceAdjustmentCommand command) {
         byte[] asset = text(command.asset());
-        return ByteBuffer.allocate(Short.BYTES + asset.length + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN)
-                .putShort((short) asset.length)
-                .put(asset)
-                .putLong(command.deltaUnits())
-                .array();
+        return ByteBuffer.allocate(Short.BYTES + asset.length + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN).putShort((short) asset.length).put(asset)
+                .putLong(command.deltaUnits()).array();
     }
     public static BalanceAdjustmentCommand decodeBalanceAdjustment(byte[] payload) {
         ByteBuffer buffer = readable(payload);
@@ -77,32 +63,20 @@ public final class TradingCommandCodec {
         byte[] reference = transferText(command.referenceId(), 128, false);
         byte[] reason = transferText(command.reason(), 256, true);
         return ByteBuffer.allocate(Integer.BYTES * 3 + Long.BYTES * 4 + Short.BYTES * 5
-                        + sourceAccount.length + targetAccount.length + asset.length + reference.length + reason.length)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(TRANSFER_FUNDS_VERSION)
-                .putLong(command.transferId())
-                .putLong(command.sourceUserId()).putLong(command.targetUserId())
-                .putInt(ProductLineWireCode.encode(command.sourceProductLine()))
-                .putInt(ProductLineWireCode.encode(command.targetProductLine()))
-                .putShort((short) sourceAccount.length).put(sourceAccount)
-                .putShort((short) targetAccount.length).put(targetAccount)
-                .putShort((short) asset.length).put(asset)
-                .putLong(command.amountUnits())
-                .putShort((short) reference.length).put(reference)
-                .putShort((short) reason.length).put(reason)
-                .array();
+                        + sourceAccount.length + targetAccount.length + asset.length + reference.length + reason.length).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(TRANSFER_FUNDS_VERSION).putLong(command.transferId()).putLong(command.sourceUserId()).putLong(command.targetUserId())
+                .putInt(ProductLineWireCode.encode(command.sourceProductLine())).putInt(ProductLineWireCode.encode(command.targetProductLine()))
+                .putShort((short) sourceAccount.length).put(sourceAccount).putShort((short) targetAccount.length).put(targetAccount)
+                .putShort((short) asset.length).put(asset).putLong(command.amountUnits()).putShort((short) reference.length).put(reference)
+                .putShort((short) reason.length).put(reason).array();
     }
-    public static TransferFundsCommand decodeTransferFunds(byte[] payload) {
-        return decodeTransferFunds(payload, 0, payload == null ? 0 : payload.length);
-    }
+    public static TransferFundsCommand decodeTransferFunds(byte[] payload) { return decodeTransferFunds(payload, 0, payload == null ? 0 : payload.length); }
     static TransferFundsCommand decodeTransferFunds(byte[] payload, int offset, int length) {
         requireRange(payload, offset, length);
         ByteBuffer buffer = ByteBuffer.wrap(payload, offset, length).order(ByteOrder.LITTLE_ENDIAN);
         requireRemaining(buffer, Integer.BYTES + Long.BYTES + Integer.BYTES * 2);
         int version = buffer.getInt();
-        if (version != TRANSFER_FUNDS_VERSION) {
-            throw new ProtocolException("unsupported transfer funds version: " + version);
-        }
+        if (version != TRANSFER_FUNDS_VERSION) { throw new ProtocolException("unsupported transfer funds version: " + version); }
         long transferId = buffer.getLong();
         requireRemaining(buffer, Long.BYTES * 2 + Integer.BYTES * 2);
         long sourceUserId = buffer.getLong();
@@ -117,8 +91,7 @@ public final class TradingCommandCodec {
         String reference = readTransferText(buffer, 128, false);
         String reason = readTransferText(buffer, 256, true);
         requireConsumed(buffer);
-        return new TransferFundsCommand(transferId, source, target, sourceAccount, targetAccount,
-                asset, amount, reference, reason, sourceUserId, targetUserId);
+        return new TransferFundsCommand(transferId, source, target, sourceAccount, targetAccount, asset, amount, reference, reason, sourceUserId, targetUserId);
     }
     public static byte[] encodeCompleteTransfer(CompleteTransferCommand command) {
         return ByteBuffer.allocate(Long.BYTES).order(ByteOrder.LITTLE_ENDIAN).putLong(command.transferId()).array();
@@ -132,8 +105,7 @@ public final class TradingCommandCodec {
     }
     public static byte[] encodeAdjustInsuranceFund(AdjustInsuranceFundCommand command) {
         byte[] asset = text(command.asset());
-        return ByteBuffer.allocate(Short.BYTES + asset.length + Long.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN).putShort((short) asset.length).put(asset)
+        return ByteBuffer.allocate(Short.BYTES + asset.length + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN).putShort((short) asset.length).put(asset)
                 .putLong(command.deltaUnits()).array();
     }
     public static AdjustInsuranceFundCommand decodeAdjustInsuranceFund(byte[] payload) {
@@ -145,8 +117,7 @@ public final class TradingCommandCodec {
         return command;
     }
     public static byte[] encodeUpdatePositionMode(UpdatePositionModeCommand command) {
-        return ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(command.positionMode().wireCode()).array();
+        return ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(command.positionMode().wireCode()).array();
     }
     public static UpdatePositionModeCommand decodeUpdatePositionMode(byte[] payload) {
         ByteBuffer buffer = readable(payload);
@@ -157,28 +128,21 @@ public final class TradingCommandCodec {
     }
     public static byte[] encodeAdjustPositionMargin(AdjustPositionMarginCommand command) {
         byte[] instrumentId = text(command.instrumentId());
-        return ByteBuffer.allocate(Short.BYTES + instrumentId.length + Integer.BYTES + Long.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putShort((short) instrumentId.length).put(instrumentId)
-                .putInt(command.positionSide().wireCode())
-                .putLong(command.amountUnits()).array();
+        return ByteBuffer.allocate(Short.BYTES + instrumentId.length + Integer.BYTES + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN)
+                .putShort((short) instrumentId.length).put(instrumentId).putInt(command.positionSide().wireCode()).putLong(command.amountUnits()).array();
     }
     public static AdjustPositionMarginCommand decodeAdjustPositionMargin(byte[] payload) {
         ByteBuffer buffer = readable(payload);
         String instrumentId = readText(buffer);
         requireRemaining(buffer, Integer.BYTES + Long.BYTES);
-        AdjustPositionMarginCommand command = new AdjustPositionMarginCommand(instrumentId,
-                CorePositionSide.fromWireCode(buffer.getInt()), buffer.getLong());
+        AdjustPositionMarginCommand command = new AdjustPositionMarginCommand(instrumentId, CorePositionSide.fromWireCode(buffer.getInt()), buffer.getLong());
         requireConsumed(buffer);
         return command;
     }
     public static byte[] encodeUpdateLeverage(UpdateLeverageCommand command) {
         byte[] instrumentId = text(command.instrumentId());
-        ByteBuffer buffer = ByteBuffer.allocate(Short.BYTES + instrumentId.length + Integer.BYTES + Long.BYTES
-                        + (command.repriceCrossMargin() ? Integer.BYTES : 0))
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putShort((short) instrumentId.length).put(instrumentId)
-                .putInt(command.marginMode().wireCode())
+        ByteBuffer buffer = ByteBuffer.allocate(Short.BYTES + instrumentId.length + Integer.BYTES + Long.BYTES + (command.repriceCrossMargin() ? Integer.BYTES : 0))
+                .order(ByteOrder.LITTLE_ENDIAN).putShort((short) instrumentId.length).put(instrumentId).putInt(command.marginMode().wireCode())
                 .putLong(command.leveragePpm());
         // Existing journal payloads retain their original exposure-blocking semantics.
         if (command.repriceCrossMargin()) buffer.putInt(2);
@@ -191,10 +155,7 @@ public final class TradingCommandCodec {
         CoreMarginMode marginMode = CoreMarginMode.fromWireCode(buffer.getInt());
         long leveragePpm = buffer.getLong();
         boolean reprice = buffer.hasRemaining();
-        if (reprice) {
-            requireRemaining(buffer, Integer.BYTES);
-            CoreGuards.rejectIf(buffer.getInt() != 2, "unsupported leverage command version");
-        }
+        if (reprice) { requireRemaining(buffer, Integer.BYTES); CoreGuards.rejectIf(buffer.getInt() != 2, "unsupported leverage command version"); }
         UpdateLeverageCommand command = new UpdateLeverageCommand(instrumentId, marginMode, leveragePpm, reprice);
         requireConsumed(buffer);
         return command;
@@ -219,11 +180,8 @@ public final class TradingCommandCodec {
         putCommandText(output, command.clientOrderId(), true);
     }
     static int encodedAmendOrderLength(AmendOrderCommand command) {
-        return Integer.BYTES * 2 + Long.BYTES * 2 + (command.hasPriceTicks() ? Long.BYTES : 0)
-                + (command.hasQuantitySteps() ? Long.BYTES : 0)
-                + (command.timeInForce() == null ? 0 : Integer.BYTES)
-                + (command.hasPostOnly() ? Byte.BYTES : 0)
-                + (command.newClientOrderId() == null ? 0
+        return Integer.BYTES * 2 + Long.BYTES * 2 + (command.hasPriceTicks() ? Long.BYTES : 0) + (command.hasQuantitySteps() ? Long.BYTES : 0)
+                + (command.timeInForce() == null ? 0 : Integer.BYTES) + (command.hasPostOnly() ? Byte.BYTES : 0) + (command.newClientOrderId() == null ? 0
                 : Short.BYTES + commandTextLength(command.newClientOrderId(), true));
     }
     static void writeAmendOrder(ByteBuffer output, AmendOrderCommand command) {
@@ -231,8 +189,7 @@ public final class TradingCommandCodec {
                 | (command.timeInForce() == null ? 0 : 4)
                 | (command.hasPostOnly() ? 8 : 0)
                 | (command.newClientOrderId() == null ? 0 : 16);
-        output.putInt(AMEND_ORDER_V1_MARKER).putLong(command.originalOrderId())
-                .putLong(command.replacementOrderId()).putInt(mask);
+        output.putInt(AMEND_ORDER_V1_MARKER).putLong(command.originalOrderId()).putLong(command.replacementOrderId()).putInt(mask);
         if ((mask & 1) != 0) output.putLong(command.rawPriceTicks());
         if ((mask & 2) != 0) output.putLong(command.rawQuantitySteps());
         if ((mask & 4) != 0) output.putInt(command.timeInForce().wireCode());
@@ -252,12 +209,8 @@ public final class TradingCommandCodec {
         CoreGuards.rejectIf(length > MAX_TEXT_BYTES || !optional && length == 0, "invalid command text length");
         output.putShort(start, (short) length);
     }
-    public static PlaceOrderCommand decodePlaceOrder(byte[] payload) {
-        return decodePlaceOrder(payload, 0, payload == null ? 0 : payload.length);
-    }
-    static PlaceOrderCommand decodePlaceOrder(byte[] payload, int start, int length) {
-        return decodePlaceOrderInto(payload, start, length, null);
-    }
+    public static PlaceOrderCommand decodePlaceOrder(byte[] payload) { return decodePlaceOrder(payload, 0, payload == null ? 0 : payload.length); }
+    static PlaceOrderCommand decodePlaceOrder(byte[] payload, int start, int length) { return decodePlaceOrderInto(payload, start, length, null); }
     public static PlaceOrderCommand decodePlaceOrderInto(byte[] payload, int start, int length, PlaceOrderCommand target) {
         requireRange(payload, start, length);
         int limit = start + length;
@@ -271,14 +224,11 @@ public final class TradingCommandCodec {
         requireRange(offset, Short.BYTES, limit);
         int symbolLength = getUnsignedShort(payload, offset);
         offset += Short.BYTES;
-        if (symbolLength == 0 || symbolLength > MAX_TEXT_BYTES) {
-            throw new ProtocolException("invalid text length: " + symbolLength);
-        }
+        if (symbolLength == 0 || symbolLength > MAX_TEXT_BYTES) { throw new ProtocolException("invalid text length: " + symbolLength); }
         requireRange(offset, symbolLength, limit);
         String instrumentId = decodeAsciiSymbol(payload, offset, symbolLength);
         offset += symbolLength;
-        requireRange(offset, Integer.BYTES + Long.BYTES * 2 + Byte.BYTES + Integer.BYTES * 4
-                + Byte.BYTES + Short.BYTES, limit);
+        requireRange(offset, Integer.BYTES + Long.BYTES * 2 + Byte.BYTES + Integer.BYTES * 4 + Byte.BYTES + Short.BYTES, limit);
         CoreOrderSide side = CoreOrderSide.fromWireCode(getInt(payload, offset));
         offset += Integer.BYTES;
         long limitPriceTicks = getLong(payload, offset);
@@ -286,9 +236,7 @@ public final class TradingCommandCodec {
         long quantitySteps = getLong(payload, offset);
         offset += Long.BYTES;
         byte reduceOnlyCode = payload[offset++];
-        if (reduceOnlyCode != 0 && reduceOnlyCode != 1) {
-            throw new ProtocolException("invalid reduceOnly flag: " + reduceOnlyCode);
-        }
+        if (reduceOnlyCode != 0 && reduceOnlyCode != 1) { throw new ProtocolException("invalid reduceOnly flag: " + reduceOnlyCode); }
         CoreMarginMode marginMode = CoreMarginMode.fromWireCode(getInt(payload, offset));
         offset += Integer.BYTES;
         CorePositionSide positionSide = CorePositionSide.fromWireCode(getInt(payload, offset));
@@ -298,15 +246,12 @@ public final class TradingCommandCodec {
         CoreTimeInForce timeInForce = CoreTimeInForce.fromWireCode(getInt(payload, offset));
         offset += Integer.BYTES;
         byte postOnlyCode = payload[offset++];
-        if (postOnlyCode != 0 && postOnlyCode != 1) {
-            throw new ProtocolException("invalid postOnly flag: " + postOnlyCode);
-        }
+        if (postOnlyCode != 0 && postOnlyCode != 1) { throw new ProtocolException("invalid postOnly flag: " + postOnlyCode); }
         int clientLength = getUnsignedShort(payload, offset);
         offset += Short.BYTES;
         if (clientLength > MAX_TEXT_BYTES) throw new ProtocolException("invalid optional text length: " + clientLength);
         requireRange(offset, clientLength, limit);
-        String clientOrderId = clientLength == 0 ? ""
-                : target == null ? new String(payload, offset, clientLength, StandardCharsets.UTF_8)
+        String clientOrderId = clientLength == 0 ? "" : target == null ? new String(payload, offset, clientLength, StandardCharsets.UTF_8)
                 : target.decodeClientOrderId(payload, offset, clientLength);
         offset += clientLength;
         if (offset != limit) throw new ProtocolException("trailing bytes in trading command payload");
@@ -318,20 +263,10 @@ public final class TradingCommandCodec {
     }
     public static byte[] encodeUpsertFeePolicy(UpsertFeePolicyCommand command) {
         byte[] instrumentId = optionalText(command.instrumentId());
-        return ByteBuffer.allocate(Long.BYTES * 7 + Integer.BYTES + Byte.BYTES + Short.BYTES + instrumentId.length)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putLong(command.policyId())
-                .putLong(command.policyRevision())
-                .putLong(command.userId())
-                .putShort((short) instrumentId.length)
-                .put(instrumentId)
-                .putLong(command.makerFeeRatePpm())
-                .putLong(command.takerFeeRatePpm())
-                .putInt(command.sourcePriority())
-                .put((byte) (command.active() ? 1 : 0))
-                .putLong(command.effectiveFromEpochMillis())
-                .putLong(command.expireAtEpochMillis())
-                .array();
+        return ByteBuffer.allocate(Long.BYTES * 7 + Integer.BYTES + Byte.BYTES + Short.BYTES + instrumentId.length).order(ByteOrder.LITTLE_ENDIAN)
+                .putLong(command.policyId()).putLong(command.policyRevision()).putLong(command.userId()).putShort((short) instrumentId.length).put(instrumentId)
+                .putLong(command.makerFeeRatePpm()).putLong(command.takerFeeRatePpm()).putInt(command.sourcePriority()).put((byte) (command.active() ? 1 : 0))
+                .putLong(command.effectiveFromEpochMillis()).putLong(command.expireAtEpochMillis()).array();
     }
     public static UpsertFeePolicyCommand decodeUpsertFeePolicy(byte[] payload) {
         ByteBuffer buffer = readable(payload);
@@ -345,9 +280,7 @@ public final class TradingCommandCodec {
         long takerFeeRatePpm = buffer.getLong();
         int sourcePriority = buffer.getInt();
         byte activeCode = buffer.get();
-        if (activeCode != 0 && activeCode != 1) {
-            throw new ProtocolException("invalid fee policy active flag: " + activeCode);
-        }
+        if (activeCode != 0 && activeCode != 1) { throw new ProtocolException("invalid fee policy active flag: " + activeCode); }
         long effectiveFromEpochMillis = buffer.getLong();
         long expireAtEpochMillis = buffer.getLong();
         requireConsumed(buffer);
@@ -359,12 +292,8 @@ public final class TradingCommandCodec {
     public static byte[] encodeCancelOrder(CancelOrderCommand command) {
         return ByteBuffer.allocate(Long.BYTES).order(ByteOrder.LITTLE_ENDIAN).putLong(command.orderId()).array();
     }
-    public static CancelOrderCommand decodeCancelOrder(byte[] payload) {
-        return decodeCancelOrder(payload, 0, payload == null ? 0 : payload.length);
-    }
-    static CancelOrderCommand decodeCancelOrder(byte[] payload, int offset, int length) {
-        return decodeCancelOrderInto(payload, offset, length, null);
-    }
+    public static CancelOrderCommand decodeCancelOrder(byte[] payload) { return decodeCancelOrder(payload, 0, payload == null ? 0 : payload.length); }
+    static CancelOrderCommand decodeCancelOrder(byte[] payload, int offset, int length) { return decodeCancelOrderInto(payload, offset, length, null); }
     public static CancelOrderCommand decodeCancelOrderInto(byte[] payload, int offset, int length, CancelOrderCommand target) {
         requireRange(payload, offset, length);
         if (length != Long.BYTES) throw new ProtocolException("cancel order payload must be 8 bytes");
@@ -375,15 +304,10 @@ public final class TradingCommandCodec {
     }
     public static byte[] encodeReplaceOrder(ReplaceOrderCommand command) {
         byte[] replacement = encodePlaceOrder(command.replacement());
-        return ByteBuffer.allocate(Long.BYTES + Integer.BYTES + replacement.length).order(ByteOrder.LITTLE_ENDIAN)
-                .putLong(command.originalOrderId())
-                .putInt(replacement.length)
-                .put(replacement)
-                .array();
+        return ByteBuffer.allocate(Long.BYTES + Integer.BYTES + replacement.length).order(ByteOrder.LITTLE_ENDIAN).putLong(command.originalOrderId())
+                .putInt(replacement.length).put(replacement).array();
     }
-    public static ReplaceOrderCommand decodeReplaceOrder(byte[] payload) {
-        return decodeReplaceOrderInto(payload, 0, payload == null ? 0 : payload.length, null);
-    }
+    public static ReplaceOrderCommand decodeReplaceOrder(byte[] payload) { return decodeReplaceOrderInto(payload, 0, payload == null ? 0 : payload.length, null); }
     public static ReplaceOrderCommand decodeReplaceOrderInto(byte[] payload, int offset, int length, ReplaceOrderCommand target) {
         requireRange(payload, offset, length);
         if (length < Long.BYTES + Integer.BYTES) throw new ProtocolException("truncated replacement payload");
@@ -411,10 +335,8 @@ public final class TradingCommandCodec {
         if ((mask & (1 << 2)) != 0) length += Integer.BYTES;
         if ((mask & (1 << 3)) != 0) length += Byte.BYTES;
         if ((mask & (1 << 4)) != 0) length += Short.BYTES + clientOrderId.length;
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN).putInt(AMEND_ORDER_V1_MARKER)
-                .putLong(command.originalOrderId())
-                .putLong(command.replacementOrderId())
-                .putInt(mask);
+        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN).putInt(AMEND_ORDER_V1_MARKER).putLong(command.originalOrderId())
+                .putLong(command.replacementOrderId()).putInt(mask);
         if ((mask & 1) != 0) buffer.putLong(command.rawPriceTicks());
         if ((mask & (1 << 1)) != 0) buffer.putLong(command.rawQuantitySteps());
         if ((mask & (1 << 2)) != 0) buffer.putInt(command.timeInForce().wireCode());
@@ -422,12 +344,8 @@ public final class TradingCommandCodec {
         if ((mask & (1 << 4)) != 0) buffer.putShort((short) clientOrderId.length).put(clientOrderId);
         return buffer.array();
     }
-    public static AmendOrderCommand decodeAmendOrder(byte[] payload) {
-        return decodeAmendOrder(payload, 0, payload == null ? 0 : payload.length);
-    }
-    static AmendOrderCommand decodeAmendOrder(byte[] payload, int offset, int length) {
-        return decodeAmendOrderInto(payload, offset, length, null);
-    }
+    public static AmendOrderCommand decodeAmendOrder(byte[] payload) { return decodeAmendOrder(payload, 0, payload == null ? 0 : payload.length); }
+    static AmendOrderCommand decodeAmendOrder(byte[] payload, int offset, int length) { return decodeAmendOrderInto(payload, offset, length, null); }
     public static AmendOrderCommand decodeAmendOrderInto(byte[] payload, int offset, int length, AmendOrderCommand target) {
         requireRange(payload, offset, length);
         int limit = offset + length;
@@ -476,8 +394,7 @@ public final class TradingCommandCodec {
             offset += textLength;
         }
         if (offset != limit) throw new ProtocolException("trailing bytes in trading command payload");
-        if (target == null) return new AmendOrderCommand(originalOrderId, replacementOrderId, clientOrderId,
-                priceTicks, quantitySteps, timeInForce, postOnly);
+        if (target == null) return new AmendOrderCommand(originalOrderId, replacementOrderId, clientOrderId, priceTicks, quantitySteps, timeInForce, postOnly);
         target.decodeInto(originalOrderId, replacementOrderId, clientOrderId, priceTicks, quantitySteps, timeInForce, postOnly);
         return target;
     }
@@ -490,25 +407,18 @@ public final class TradingCommandCodec {
         boolean expiring = productLine.isDeliveryProduct();
         CoreGuards.rejectIf(spot != (command.riskLimits() == null), "risk limits are required only for derivative instruments");
         CoreInstrumentRiskLimits risk = spot ? null : command.riskLimits().forProduct(productLine);
-        CoreOrderProtection protection = spot ? null
-                : java.util.Objects.requireNonNull(command.orderProtection(), "orderProtection");
+        CoreOrderProtection protection = spot ? null : java.util.Objects.requireNonNull(command.orderProtection(), "orderProtection");
         byte[] instrumentId = text(command.instrumentId());
         byte[] base = text(command.baseAsset());
         byte[] quote = text(command.quoteAsset());
         byte[] settle = text(command.settleAsset());
-        int riskBytes = spot ? 0 : Long.BYTES * (option ? 4 : 5) + Integer.BYTES
-                + risk.riskLimitBrackets().size() * Long.BYTES * 4;
-        int productBytes = (inverse ? Long.BYTES * 2 : 0) + (expiring ? Long.BYTES : 0)
-                + (option ? Integer.BYTES + Long.BYTES : 0)
+        int riskBytes = spot ? 0 : Long.BYTES * (option ? 4 : 5) + Integer.BYTES + risk.riskLimitBrackets().size() * Long.BYTES * 4;
+        int productBytes = (inverse ? Long.BYTES * 2 : 0) + (expiring ? Long.BYTES : 0) + (option ? Integer.BYTES + Long.BYTES : 0)
                 + (spot ? Long.BYTES : Long.BYTES * 4 + Byte.BYTES);
         ByteBuffer buffer = ByteBuffer.allocate(Short.BYTES * 4 + instrumentId.length + base.length + quote.length
-                        + settle.length + Integer.BYTES * 4 + Long.BYTES * 3 + Byte.BYTES * 3 + productBytes + riskBytes)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putShort((short) instrumentId.length).put(instrumentId)
-                .putShort((short) base.length).put(base)
-                .putShort((short) quote.length).put(quote)
-                .putShort((short) settle.length).put(settle)
-                .putLong(command.notionalMultiplierUnits());
+                        + settle.length + Integer.BYTES * 4 + Long.BYTES * 3 + Byte.BYTES * 3 + productBytes + riskBytes).order(ByteOrder.LITTLE_ENDIAN)
+                .putShort((short) instrumentId.length).put(instrumentId).putShort((short) base.length).put(base).putShort((short) quote.length).put(quote)
+                .putShort((short) settle.length).put(settle).putLong(command.notionalMultiplierUnits());
         if (inverse) buffer.putLong(command.priceTickUnits()).putLong(command.settleScaleUnits());
         buffer.putLong(command.makerFeeRatePpm()).putLong(command.takerFeeRatePpm());
         if (expiring) buffer.putLong(command.expiryEpochMillis());
@@ -526,10 +436,8 @@ public final class TradingCommandCodec {
                 if (option) buffer.putLong(bracket.optionMarginFactorPpm());
             }
         }
-        buffer.putInt(command.instrumentStatusCode()).put((byte) (command.marketOrderEnabled() ? 1 : 0))
-                .put((byte) (command.postOnlyEnabled() ? 1 : 0))
-                .put((byte) (command.reduceOnlyEnabled() ? 1 : 0))
-                .putInt(command.supportedOrderTypeMask()).putInt(command.supportedTimeInForceMask());
+        buffer.putInt(command.instrumentStatusCode()).put((byte) (command.marketOrderEnabled() ? 1 : 0)).put((byte) (command.postOnlyEnabled() ? 1 : 0))
+                .put((byte) (command.reduceOnlyEnabled() ? 1 : 0)).putInt(command.supportedOrderTypeMask()).putInt(command.supportedTimeInForceMask());
         if (spot) buffer.putLong(command.quantityStepUnits());
         if (!spot) {
             buffer.putLong(protection.marketMaxSlippagePpm()).putLong(protection.marketMaxMarkAgeMs())
@@ -550,8 +458,7 @@ public final class TradingCommandCodec {
         String base = readText(buffer);
         String quote = readText(buffer);
         String settle = readText(buffer);
-        requireRemaining(buffer, Long.BYTES * (3 + (inverse ? 2 : 0) + (expiring ? 1 : 0) + (option ? 1 : 0))
-                + Integer.BYTES * (option ? 2 : 1));
+        requireRemaining(buffer, Long.BYTES * (3 + (inverse ? 2 : 0) + (expiring ? 1 : 0) + (option ? 1 : 0)) + Integer.BYTES * (option ? 2 : 1));
         long multiplier = buffer.getLong();
         long priceTick = inverse ? buffer.getLong() : 1;
         long settleScale = inverse ? buffer.getLong() : 1;
@@ -581,11 +488,9 @@ public final class TradingCommandCodec {
                 long factor = option ? buffer.getLong() : 0;
                 brackets.add(new CoreRiskLimitBracket(cap, bracketLeverage, initial, maintenance, factor));
             }
-            risk = new CoreInstrumentRiskLimits(initialMargin, maxLeverage, maxPosition, openInterestRate,
-                    openInterestFloor, brackets).forProduct(productLine);
+            risk = new CoreInstrumentRiskLimits(initialMargin, maxLeverage, maxPosition, openInterestRate, openInterestFloor, brackets).forProduct(productLine);
         }
-        requireRemaining(buffer, Integer.BYTES * 3 + Byte.BYTES * 3
-                + (spot ? Long.BYTES : Long.BYTES * 4 + Byte.BYTES));
+        requireRemaining(buffer, Integer.BYTES * 3 + Byte.BYTES * 3 + (spot ? Long.BYTES : Long.BYTES * 4 + Byte.BYTES));
         int statusCode = buffer.getInt();
         boolean marketOrderEnabled = readBoolean(buffer);
         boolean postOnlyEnabled = readBoolean(buffer);
@@ -610,8 +515,7 @@ public final class TradingCommandCodec {
                 .order(ByteOrder.LITTLE_ENDIAN).putShort((short) instrumentId.length).put(instrumentId)
                 .putLong(command.markPriceTicks()).putLong(command.indexPriceTicks());
         if (option) buffer.putLong(command.forwardPriceTicks());
-        return buffer.putLong(command.priceSequence()).putLong(command.generatedAtEpochMillis())
-                .putLong(command.lastPriceTicks()).array();
+        return buffer.putLong(command.priceSequence()).putLong(command.generatedAtEpochMillis()).putLong(command.lastPriceTicks()).array();
     }
     public static ApplyMarkPriceCommand decodeApplyMarkPrice(byte[] payload, com.surprising.product.api.ProductLine productLine) {
         if (productLine == null) throw new ProtocolException("mark price product line is required");
@@ -630,10 +534,8 @@ public final class TradingCommandCodec {
     public static byte[] encodeApplyFunding(ApplyFundingCommand command) {
         byte[] instrumentId = text(command.instrumentId());
         return ByteBuffer.allocate(Short.BYTES + instrumentId.length + Long.BYTES * 3 + Integer.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN).putShort((short) instrumentId.length).put(instrumentId)
-                .putLong(command.settlementId())
-                .putLong(command.fundingRatePpm()).putLong(command.cursorUserId())
-                .putInt(command.maxUsers()).array();
+                .order(ByteOrder.LITTLE_ENDIAN).putShort((short) instrumentId.length).put(instrumentId).putLong(command.settlementId())
+                .putLong(command.fundingRatePpm()).putLong(command.cursorUserId()).putInt(command.maxUsers()).array();
     }
     public static ApplyFundingCommand decodeApplyFunding(byte[] payload) {
         ByteBuffer buffer = readable(payload);
@@ -651,10 +553,8 @@ public final class TradingCommandCodec {
     public static byte[] encodeSettleInstrument(SettleInstrumentCommand command) {
         byte[] instrumentId = text(command.instrumentId());
         return ByteBuffer.allocate(Short.BYTES + instrumentId.length + Long.BYTES * 4 + Integer.BYTES * 2)
-                .order(ByteOrder.LITTLE_ENDIAN).putShort((short) instrumentId.length).put(instrumentId)
-                .putLong(command.settlementId())
-                .putLong(command.settlementPriceTicks())
-                .putLong(command.cursorUserId()).putInt(command.maxUsers())
+                .order(ByteOrder.LITTLE_ENDIAN).putShort((short) instrumentId.length).put(instrumentId).putLong(command.settlementId())
+                .putLong(command.settlementPriceTicks()).putLong(command.cursorUserId()).putInt(command.maxUsers())
                 .putLong(command.cursorOrderId()).putInt(command.maxOrders()).array();
     }
     public static SettleInstrumentCommand decodeSettleInstrument(byte[] payload) {
@@ -680,8 +580,7 @@ public final class TradingCommandCodec {
         requireRemaining(buffer, Long.BYTES * 5 + Integer.BYTES);
         ExecuteLiquidationCommand command;
         try {
-            command = new ExecuteLiquidationCommand(buffer.getLong(), buffer.getLong(),
-                    buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getInt());
+            command = new ExecuteLiquidationCommand(buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getInt());
         } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
         requireConsumed(buffer);
         return command;
@@ -699,22 +598,17 @@ public final class TradingCommandCodec {
             continuationSymbol = text(command.riskScanContinuation().instrumentId());
             length = Math.addExact(length, Short.BYTES + continuationSymbol.length + Long.BYTES * 2);
         }
-        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(ExecuteLiquidationBatchCommand.WIRE_VERSION)
+        ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN).putInt(ExecuteLiquidationBatchCommand.WIRE_VERSION)
                 .putInt(command.actions().size());
         for (int index = 0; index < command.actions().size(); index++) {
             ExecuteLiquidationBatchAction action = command.actions().get(index);
             byte[] instrumentId = symbols.get(index);
-            buffer.putLong(action.liquidationId()).putLong(action.userId())
-                    .putShort((short) instrumentId.length).put(instrumentId)
-                    .putLong(action.triggerPriceSequence())
-                    .putLong(action.executionPriceTicks()).putLong(action.cursorOrderId());
+            buffer.putLong(action.liquidationId()).putLong(action.userId()).putShort((short) instrumentId.length).put(instrumentId)
+                    .putLong(action.triggerPriceSequence()).putLong(action.executionPriceTicks()).putLong(action.cursorOrderId());
         }
-        buffer.putInt(command.maxCancelOrders()).putLong(command.liquidationFeeRatePpm())
-                .put((byte) (command.riskScanContinuation() == null ? 0 : 1));
+        buffer.putInt(command.maxCancelOrders()).putLong(command.liquidationFeeRatePpm()).put((byte) (command.riskScanContinuation() == null ? 0 : 1));
         if (command.riskScanContinuation() != null) {
-            buffer.putShort((short) continuationSymbol.length).put(continuationSymbol)
-                    .putLong(command.riskScanContinuation().priceSequence())
+            buffer.putShort((short) continuationSymbol.length).put(continuationSymbol).putLong(command.riskScanContinuation().priceSequence())
                     .putLong(command.riskScanContinuation().lastUserId());
         }
         return buffer.putInt(command.maxRiskScanUsers()).array();
@@ -723,13 +617,9 @@ public final class TradingCommandCodec {
         ByteBuffer buffer = readable(payload);
         requireRemaining(buffer, Integer.BYTES * 2);
         int version = buffer.getInt();
-        if (version != ExecuteLiquidationBatchCommand.WIRE_VERSION) {
-            throw new ProtocolException("unsupported liquidation batch version: " + version);
-        }
+        if (version != ExecuteLiquidationBatchCommand.WIRE_VERSION) { throw new ProtocolException("unsupported liquidation batch version: " + version); }
         int count = buffer.getInt();
-        if (count < 0 || count > ExecuteLiquidationBatchCommand.MAX_ACTIONS) {
-            throw new ProtocolException("invalid liquidation batch action count");
-        }
+        if (count < 0 || count > ExecuteLiquidationBatchCommand.MAX_ACTIONS) { throw new ProtocolException("invalid liquidation batch action count"); }
         List<ExecuteLiquidationBatchAction> actions = new ArrayList<>(count);
         try {
             for (int index = 0; index < count; index++) {
@@ -738,8 +628,7 @@ public final class TradingCommandCodec {
                 long userId = buffer.getLong();
                 String instrumentId = readText(buffer);
                 requireRemaining(buffer, Long.BYTES * 3);
-                actions.add(new ExecuteLiquidationBatchAction(liquidationId, userId, instrumentId,
-                        buffer.getLong(), buffer.getLong(), buffer.getLong()));
+                actions.add(new ExecuteLiquidationBatchAction(liquidationId, userId, instrumentId, buffer.getLong(), buffer.getLong(), buffer.getLong()));
             }
             requireRemaining(buffer, Integer.BYTES + Long.BYTES + Byte.BYTES);
             int maxCancelOrders = buffer.getInt();
@@ -759,14 +648,11 @@ public final class TradingCommandCodec {
     }
     public static byte[] encodeExecuteAdl(ExecuteAdlCommand command) {
         byte[] instrumentId = text(command.instrumentId());
-        return ByteBuffer.allocate(Long.BYTES * 7 + Integer.BYTES * 2 + Short.BYTES + instrumentId.length)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putLong(command.liquidationId()).putLong(command.targetUserId())
-                .putShort((short) instrumentId.length).put(instrumentId)
+        return ByteBuffer.allocate(Long.BYTES * 7 + Integer.BYTES * 2 + Short.BYTES + instrumentId.length).order(ByteOrder.LITTLE_ENDIAN)
+                .putLong(command.liquidationId()).putLong(command.targetUserId()).putShort((short) instrumentId.length).put(instrumentId)
                 .putInt(command.marginMode().wireCode()).putInt(command.positionSide().wireCode())
                 .putLong(command.expectedSignedQuantitySteps()).putLong(command.expectedEntryPriceTicks())
-                .putLong(command.markPriceSequence()).putLong(command.closeQuantitySteps())
-                .putLong(command.coveredUnits()).array();
+                .putLong(command.markPriceSequence()).putLong(command.closeQuantitySteps()).putLong(command.coveredUnits()).array();
     }
     public static ExecuteAdlCommand decodeExecuteAdl(byte[] payload) {
         ByteBuffer buffer = readable(payload);
@@ -783,21 +669,16 @@ public final class TradingCommandCodec {
     }
     public static byte[] encodeResolveLiquidation(ResolveLiquidationCommand command) {
         return ByteBuffer.allocate(Long.BYTES * 2 + Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN)
-                .putLong(command.liquidationId()).putInt(command.resolution().ordinal())
-                .putLong(command.coveredUnits()).array();
+                .putLong(command.liquidationId()).putInt(command.resolution().ordinal()).putLong(command.coveredUnits()).array();
     }
-    private static final ResolveLiquidationCommand.Resolution[] LIQUIDATION_RESOLUTIONS =
-            ResolveLiquidationCommand.Resolution.values();
+    private static final ResolveLiquidationCommand.Resolution[] LIQUIDATION_RESOLUTIONS = ResolveLiquidationCommand.Resolution.values();
     public static ResolveLiquidationCommand decodeResolveLiquidation(byte[] payload) {
         ByteBuffer buffer = readable(payload);
         requireRemaining(buffer, Long.BYTES + Integer.BYTES + Long.BYTES);
         long liquidationId = buffer.getLong();
         int resolutionCode = buffer.getInt();
-        if (resolutionCode < 0 || resolutionCode >= LIQUIDATION_RESOLUTIONS.length) {
-            throw new ProtocolException("invalid liquidation resolution: " + resolutionCode);
-        }
-        ResolveLiquidationCommand command = new ResolveLiquidationCommand(liquidationId,
-                LIQUIDATION_RESOLUTIONS[resolutionCode], buffer.getLong());
+        if (resolutionCode < 0 || resolutionCode >= LIQUIDATION_RESOLUTIONS.length) throw new ProtocolException("invalid liquidation resolution: " + resolutionCode);
+        ResolveLiquidationCommand command = new ResolveLiquidationCommand(liquidationId, LIQUIDATION_RESOLUTIONS[resolutionCode], buffer.getLong());
         requireConsumed(buffer);
         return command;
     }
@@ -811,18 +692,14 @@ public final class TradingCommandCodec {
         requireConsumed(buffer);
         return command;
     }
-    public static byte[] encodeOrderStateQuery(long orderId) {
-        return encodeCancelOrder(new CancelOrderCommand(orderId));
-    }
+    public static byte[] encodeOrderStateQuery(long orderId) { return encodeCancelOrder(new CancelOrderCommand(orderId)); }
     public static long decodeOrderStateQuery(byte[] payload) { return decodeCancelOrder(payload).orderId(); }
     private static ByteBuffer readable(byte[] payload) {
         if (payload == null) throw new ProtocolException("payload is required");
         return ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
     }
     private static byte[] text(String value) { return transferText(value, MAX_TEXT_BYTES, false); }
-    private static byte[] optionalText(String value) {
-        return (value == null || value.isEmpty()) ? new byte[0] : transferText(value, MAX_TEXT_BYTES, true);
-    }
+    private static byte[] optionalText(String value) { return (value == null || value.isEmpty()) ? new byte[0] : transferText(value, MAX_TEXT_BYTES, true); }
     private static String readText(ByteBuffer buffer) { return readTransferText(buffer, MAX_TEXT_BYTES, false); }
     private static String readOptionalText(ByteBuffer buffer) { return readTransferText(buffer, MAX_TEXT_BYTES, true); }
     private static byte[] transferText(String value, int maximumLength, boolean optional) {
@@ -849,23 +726,15 @@ public final class TradingCommandCodec {
     private static void requireRemaining(ByteBuffer buffer, int length) {
         if (buffer.remaining() < length) throw new ProtocolException("truncated trading command payload");
     }
-    private static void requireConsumed(ByteBuffer buffer) {
-        if (buffer.hasRemaining()) throw new ProtocolException("trailing bytes in trading command payload");
-    }
+    private static void requireConsumed(ByteBuffer buffer) { if (buffer.hasRemaining()) throw new ProtocolException("trailing bytes in trading command payload"); }
     private static void requireRange(byte[] payload, int offset, int length) {
         if (payload == null) throw new ProtocolException("payload is required");
-        if (offset < 0 || length < 0 || offset > payload.length - length) {
-            throw new ProtocolException("truncated trading command payload");
-        }
+        if (offset < 0 || length < 0 || offset > payload.length - length) { throw new ProtocolException("truncated trading command payload"); }
     }
     private static void requireRange(int offset, int length, int limit) {
-        if (length < 0 || offset < 0 || offset > limit - length) {
-            throw new ProtocolException("truncated trading command payload");
-        }
+        if (length < 0 || offset < 0 || offset > limit - length) { throw new ProtocolException("truncated trading command payload"); }
     }
-    private static int getUnsignedShort(byte[] source, int offset) {
-        return Short.toUnsignedInt((short) SHORT_LE.get(source, offset));
-    }
+    private static int getUnsignedShort(byte[] source, int offset) { return Short.toUnsignedInt((short) SHORT_LE.get(source, offset)); }
     private static int getInt(byte[] source, int offset) { return (int) INT_LE.get(source, offset); }
     private static long getLong(byte[] source, int offset) { return (long) LONG_LE.get(source, offset); }
 }

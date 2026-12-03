@@ -62,13 +62,11 @@ public final class GatewayTradingModels {
     public record EffectiveTradingFeeResponse(long userId, ProductLine productLine, String instrumentId, long changeId,
             long makerFeeRatePpm, long takerFeeRatePpm, String source, Instant resolvedAt) {
     }
-    public record FeeScheduleQueryResponse(int count, List<FeeScheduleResponse> schedules, String nextCursor, boolean hasMore, String sort,
-            int limit) {
+    public record FeeScheduleQueryResponse(int count, List<FeeScheduleResponse> schedules, String nextCursor, boolean hasMore, String sort, int limit) {
     }
 
     /** 费率模块提供给其他模块初始化 JVM 快照的完整响应。 */
-    public record FeeScheduleSnapshotResponse(ProductLine productLine, long snapshotSequence, String checksum,
-            List<FeeScheduleResponse> schedules) {
+    public record FeeScheduleSnapshotResponse(ProductLine productLine, long snapshotSequence, String checksum, List<FeeScheduleResponse> schedules) {
         public FeeScheduleSnapshotResponse {
             Guards.requireNonNull(productLine, "productLine is required");
             schedules = schedules == null ? List.of() : schedules.stream().filter(java.util.Objects::nonNull).toList();
@@ -78,8 +76,7 @@ public final class GatewayTradingModels {
     public record FeeScheduleUpsertRequest(
             @NotNull @Positive Long feeScheduleId,
             ProductLine productLine, long userId, String instrumentId, long makerFeeRatePpm, long takerFeeRatePpm,
-            FeeScheduleSourceType sourceType, String tierCode, String reason, FeeScheduleStatus status, Instant effectiveTime,
-            Instant expireTime) {
+            FeeScheduleSourceType sourceType, String tierCode, String reason, FeeScheduleStatus status, Instant effectiveTime, Instant expireTime) {
     }
     public record LeverageSettingRequest(
             @Positive long userId,
@@ -89,8 +86,7 @@ public final class GatewayTradingModels {
             @Positive long leveragePpm,
             @Size(max = 256) String reason,
             Boolean repriceCrossMargin) {
-        public LeverageSettingRequest(long userId, ProductLine productLine, String instrumentId,
-                MarginMode marginMode, long leveragePpm, String reason) {
+        public LeverageSettingRequest(long userId, ProductLine productLine, String instrumentId, MarginMode marginMode, long leveragePpm, String reason) {
             this(userId, productLine, instrumentId, marginMode, leveragePpm, reason, false);
         }
         public LeverageSettingRequest {
@@ -112,7 +108,6 @@ public final class GatewayTradingModels {
             results = results == null ? List.of() : List.copyOf(results);
         }
     }
-    public record TriggerOrderQueryResponse(int count, List<TriggerOrderResponse> orders, String nextCursor, boolean hasMore, String sort,
-            int limit) {
+    public record TriggerOrderQueryResponse(int count, List<TriggerOrderResponse> orders, String nextCursor, boolean hasMore, String sort, int limit) {
     }
 }

@@ -29,20 +29,14 @@ public final class TradeSettlementPlan {
         rejectedTaker = rejected;
         return this;
     }
-    @Getter
-    private long coreSequence;
-    @Getter
-    private long takerOrderId;
-    @Getter
-    private long activeUserId;
-    @Getter
-    private long requiredLaneMask;
+    @Getter private long coreSequence;
+    @Getter private long takerOrderId;
+    @Getter private long activeUserId;
+    @Getter private long requiredLaneMask;
     private long[] orderIds;
-    @Getter
-    private int orderCount;
+    @Getter private int orderCount;
     private List<MatcherEvent> matcherEvents;
-    @Getter
-    private int tradeCount;
+    @Getter private int tradeCount;
     private long[] preCancellationOrderIds;
     private int preCancellationSize;
     private long[] preCancellationStorage;
@@ -67,8 +61,7 @@ public final class TradeSettlementPlan {
         directTakerSymbolId = 0;
         directTakerInstrument = null;
     }
-    void buildDirectNative(long sequence, Order taker, CoreInstrument instrument,
-                           exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
+    void buildDirectNative(long sequence, Order taker, CoreInstrument instrument, exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
         buildDirectNative(sequence, taker.orderId(), taker.userId(), taker.side(), taker.symbolId(),
                 taker.instrument(), taker.remainingQuantitySteps(), taker, result, accountBook);
@@ -76,11 +69,9 @@ public final class TradeSettlementPlan {
     void buildDirectNative(long sequence, long userId, ResolvedPlaceOrder taker, CoreInstrument instrument,
                            exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(userId <= 0 || taker == null || instrument == null || result == null || instrument != taker.instrument(), "invalid direct native matcher fact");
-        buildDirectNative(sequence, taker.orderId(), userId, taker.side(), taker.symbolId(),
-                taker.instrument(), taker.quantitySteps(), null, result, accountBook);
+        buildDirectNative(sequence, taker.orderId(), userId, taker.side(), taker.symbolId(), taker.instrument(), taker.quantitySteps(), null, result, accountBook);
     }
-    private void buildDirectNative(long sequence, long orderId, long userId,
-                                   com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, int symbolId,
+    private void buildDirectNative(long sequence, long orderId, long userId, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side, int symbolId,
                                    CoreInstrument takerInstrument, long remainingQuantity, Order taker,
                                    exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         clearReferences();
@@ -149,8 +140,7 @@ public final class TradeSettlementPlan {
         values[size] = value;
         return size + 1;
     }
-    void buildDirectNativeCancellation(long sequence, long userId, long orderId, exchange.core2.core.common.MatcherResult result,
-                                       AccountBook accountBook) {
+    void buildDirectNativeCancellation(long sequence, long userId, long orderId, exchange.core2.core.common.MatcherResult result, AccountBook accountBook) {
         CoreGuards.rejectIf(orderId <= 0 || result == null, "invalid direct cancellation fact");
         for (int index = 0; index < result.events().size(); index++) {
             MatcherEvent event = result.events().get(index);
@@ -191,13 +181,11 @@ public final class TradeSettlementPlan {
         for (int index = firstMatcherEvent(lane.laneId()); index >= 0;
                 index = nextMatcherEvent(index, lane.laneId())) {
             MatcherEvent event = matcherEvents.get(index);
-            if (event.eventType() != MatcherEventType.TRADE
-                    || !matcherEventTouchesLane(index, lane.laneId(), accountBook)
+            if (event.eventType() != MatcherEventType.TRADE || !matcherEventTouchesLane(index, lane.laneId(), accountBook)
                     || accountBook.topology().accountLaneId(event.matchedOrderUid()) != lane.laneId()) continue;
             Order maker = lane.order(event.matchedOrderId());
             requireDirectOrder(maker, event.matchedOrderUid(), directTakerSide
-                    == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
-                    ? com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL
+                    == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY ? com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL
                     : com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY);
             CoreGuards.rejectStateIf(maker.remainingQuantitySteps() < event.size(), "fill exceeds Lane maker remaining quantity");
             accountBook.retainDirectPositionIdentity(lane, identities, instrument, maker);
@@ -206,12 +194,10 @@ public final class TradeSettlementPlan {
     private void requireDirectOrder(Order order, long userId, com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side) {
         CoreGuards.rejectStateIf(order == null || order.status() != CoreOrderStatus.OPEN || order.userId() != userId || order.symbolId() != directTakerSymbolId || order.side() != side || order.instrument() != directTakerInstrument, "matcher fact does not match Lane-owned order");
     }
-    @Getter
-    private com.surprising.aeron.model.CoreTriggerOrderState completedTrigger;
+    @Getter private com.surprising.aeron.model.CoreTriggerOrderState completedTrigger;
     public TradeSettlementPlan completeTrigger(com.surprising.aeron.model.CoreTriggerOrderState value) {
         if (value == null || value.userId() != activeUserId || (rejectedTaker
-                ? value.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.TRIGGER_FAILED
-                        || value.placedOrderId() != 0
+                ? value.status() != com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus.TRIGGER_FAILED || value.placedOrderId() != 0
                 : value.placedOrderId() != takerOrderId) || completedTrigger != null)
             throw new IllegalArgumentException("invalid settlement trigger completion");
         completedTrigger = value;

@@ -18,14 +18,12 @@ public class BrowserSessionResponseAdvice implements ResponseBodyAdvice<Object> 
     @Override public boolean supports(MethodParameter method, Class<? extends HttpMessageConverter<?>> converter) { return true; }
     @Override public Object beforeBodyWrite(Object body, MethodParameter method, MediaType type,
             Class<? extends HttpMessageConverter<?>> converter, ServerHttpRequest request, ServerHttpResponse response) {
-        if (!(body instanceof AuthResponse session) || session.accessToken() == null
-                || !(request instanceof ServletServerHttpRequest servlet)) return body;
+        if (!(body instanceof AuthResponse session) || session.accessToken() == null || !(request instanceof ServletServerHttpRequest servlet)) return body;
         var http = servlet.getServletRequest();
         String client = BrowserSessionCookies.client(http);
         if (client == null || !"cookie".equals(http.getHeader("X-Auth-Transport"))) return body;
         response.getHeaders().add(HttpHeaders.SET_COOKIE, BrowserSessionCookies.sessionCookie(properties, client,
                 session.accessToken(), properties.getSecurity().getSessionTokenMaxLifetime()).toString());
-        return new AuthResponse(session.user(), null, session.sessionExpiresAt(),
-                session.requiresEmailVerification(), true, session.operatingAccount());
+        return new AuthResponse(session.user(), null, session.sessionExpiresAt(), session.requiresEmailVerification(), true, session.operatingAccount());
     }
 }

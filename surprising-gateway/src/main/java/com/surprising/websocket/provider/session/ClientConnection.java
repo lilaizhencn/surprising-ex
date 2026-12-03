@@ -37,8 +37,7 @@ public class ClientConnection implements AutoCloseable {
         this.clientIp = session.clientIp();
         this.authenticatedUserId.set(authenticatedUserId);
     }
-    public ClientConnection(WsTransportSession session, Long authenticatedUserId, int ignoredOutboundQueueCapacity,
-                            Duration ignoredSendTimeout) {
+    public ClientConnection(WsTransportSession session, Long authenticatedUserId, int ignoredOutboundQueueCapacity, Duration ignoredSendTimeout) {
         this(session, authenticatedUserId);
     }
     public String id() { return session.id(); }
@@ -83,20 +82,14 @@ public class ClientConnection implements AutoCloseable {
         authorization.set(authorization(null, key, java.time.Instant.now().plusSeconds(900)));
         if (!open.get()) { authorization.set(null); throw new IllegalStateException("websocket session is closed"); }
     }
-    public void onClosed(Runnable cleanup) {
-        closedCallback = Objects.requireNonNull(cleanup, "cleanup");
-        if (!open.get()) cleanup.run();
-    }
+    public void onClosed(Runnable cleanup) { closedCallback = Objects.requireNonNull(cleanup, "cleanup"); if (!open.get()) cleanup.run(); }
     public boolean isOpen() { return open.get() && session.isOpen(); }
     public void authenticate(long userId, String token, java.time.Instant expiresAt) {
         Guards.rejectIf(apiKey() != null, "reconnect to change websocket authentication");
         authenticate(userId);
         apiChallenge = null;
         authorization.set(authorization(Objects.requireNonNull(token, "token"), null, expiresAt));
-        if (!open.get()) {
-            authorization.set(null);
-            throw new IllegalStateException("websocket session is closed");
-        }
+        if (!open.get()) { authorization.set(null); throw new IllegalStateException("websocket session is closed"); }
     }
 
     /** One immutable cold-path publication; senders never observe a new token with an old deadline. */
@@ -117,21 +110,12 @@ public class ClientConnection implements AutoCloseable {
         Authorization next = open.get() ? authorization(null, checkedKey, current.expiresAt()) : null;
         authorization.compareAndSet(current, next);
     }
-    public boolean authorizationRefreshDue(long now) {
-        var current = authorization.get();
-        return current != null && now >= current.refreshAtMillis();
-    }
-    public boolean authorizationExpired(long now) {
-        var current = authorization.get();
-        return current != null && now >= current.deadlineMillis();
-    }
+    public boolean authorizationRefreshDue(long now) { var current = authorization.get(); return current != null && now >= current.refreshAtMillis(); }
+    public boolean authorizationExpired(long now) { var current = authorization.get(); return current != null && now >= current.deadlineMillis(); }
     public void authenticate(long userId) {
         Guards.rejectIf(userId <= 0L, "websocket userId must be positive");
         Long existing = authenticatedUserId.get();
-        if (existing != null) {
-            Guards.rejectIf(existing != userId, "websocket session is already authenticated");
-            return;
-        }
+        if (existing != null) { Guards.rejectIf(existing != userId, "websocket session is already authenticated"); return; }
         if (!authenticatedUserId.compareAndSet(null, userId)) {
             Long current = authenticatedUserId.get();
             Guards.rejectIf(current != null && current != userId, "websocket session is already authenticated");
@@ -144,10 +128,7 @@ public class ClientConnection implements AutoCloseable {
         if (Guards.isEmpty(payloads)) return true;
         for (String payload : payloads) Objects.requireNonNull(payload, "payload");
         if (!preSendCheck()) return false;
-        if (!session.sendBatch(payloads)) {
-            close(WsCloseStatus.SERVICE_OVERLOAD);
-            return false;
-        }
+        if (!session.sendBatch(payloads)) { close(WsCloseStatus.SERVICE_OVERLOAD); return false; }
         return true;
     }
     public boolean supportsZeroCopyFrames() { return session.supportsZeroCopyFrames(); }
@@ -156,18 +137,12 @@ public class ClientConnection implements AutoCloseable {
     public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
         if (Guards.isEmpty(sharedFrames)) return true;
         if (!preSendCheck()) return false;
-        if (!session.sendFrames(sharedFrames, fallbackPayloads)) {
-            close(WsCloseStatus.SERVICE_OVERLOAD);
-            return false;
-        }
+        if (!session.sendFrames(sharedFrames, fallbackPayloads)) { close(WsCloseStatus.SERVICE_OVERLOAD); return false; }
         return true;
     }
     private boolean preSendCheck() {
         if (!open.get() || !session.isOpen()) return false;
-        if (limitLeaseExpired(System.nanoTime())) {
-            close(WsCloseStatus.SERVICE_OVERLOAD.withReason("websocket limit lease expired"));
-            return false;
-        }
+        if (limitLeaseExpired(System.nanoTime())) { close(WsCloseStatus.SERVICE_OVERLOAD.withReason("websocket limit lease expired")); return false; }
         if (authorizationExpired(System.currentTimeMillis())) {
             close(WsCloseStatus.POLICY_VIOLATION.withReason("websocket authorization expired"));
             return false;
@@ -176,8 +151,7 @@ public class ClientConnection implements AutoCloseable {
     }
     public int queuedMessages() { return session.queuedMessages(); }
     public int queueCapacity() { return session.queueCapacity(); }
-    @Override
-    public void close() { close(WsCloseStatus.NORMAL); }
+    @Override public void close() { close(WsCloseStatus.NORMAL); }
     public void close(WsCloseStatus status) {
         if (!open.compareAndSet(true, false)) { return; }
         authorization.set(null);

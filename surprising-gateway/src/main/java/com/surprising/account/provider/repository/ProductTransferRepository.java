@@ -13,8 +13,7 @@ import org.springframework.stereotype.Repository;
 public class ProductTransferRepository {
     private final JpaSqlOperations jdbcTemplate;
     public ProductTransferRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(Long userId, AccountType accountType, String asset,
-                                                                          AccountHistoryPageQuery pageQuery) {
+    public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(Long userId, AccountType accountType, String asset, AccountHistoryPageQuery pageQuery) {
         String normalizedAccountType = accountType == null ? null : accountType.name();
         int safeLimit = pageQuery.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "transfer_id", pageQuery.descending());
@@ -32,8 +31,7 @@ public class ProductTransferRepository {
                  WHERE (CAST(? AS text) IS NULL OR user_id = ?)
                    AND (CAST(? AS text) IS NULL OR source_account_type = ? OR target_account_type = ?)
                    AND (CAST(? AS text) IS NULL OR asset = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                        sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
                 JpaSqlOperations.mapperFor(ProductTransferRecordResponse.class), args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, ProductTransferRecordResponse::createdAt, ProductTransferRecordResponse::transferId);
     }

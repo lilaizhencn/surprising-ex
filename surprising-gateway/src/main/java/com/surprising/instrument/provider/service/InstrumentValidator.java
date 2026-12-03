@@ -3,9 +3,7 @@ package com.surprising.instrument.provider.service;
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.trading.api.utils.Guards;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import org.springframework.stereotype.Component;
 
 /** 校验产品、资金、风险档位和指数源间的业务不变量；原始格式由入口负责。 */
@@ -78,8 +76,7 @@ public class InstrumentValidator {
         Guards.requireNonNull(request.optionType(), "option instruments require optionType");
         Guards.requireNonNull(request.optionExerciseStyle(), "option instruments require optionExerciseStyle");
         for (var source : request.indexSources()) {
-            if (!"OPTION_RISK_TICKER".equals(source.parser())
-                    || source.websocketEnabled() && !"OPTION_RISK_TICKER".equals(source.websocketParser())
+            if (!"OPTION_RISK_TICKER".equals(source.parser()) || source.websocketEnabled() && !"OPTION_RISK_TICKER".equals(source.websocketParser())
                     || !source.quoteCurrency().equalsIgnoreCase(source.targetQuoteCurrency()))
                 throw new IllegalArgumentException("option sources require OPTION_RISK_TICKER with premium, index and same-expiry forward in the contract quote currency");
         }
@@ -105,8 +102,7 @@ public class InstrumentValidator {
     }
     private void validateFundingRules(InstrumentUpsertRequest request) {
         if (request.instrumentType() == InstrumentType.PERPETUAL) {
-            if (request.fundingIntervalHours() <= 0 || request.fundingIntervalHours() > 24
-                    || 24 % request.fundingIntervalHours() != 0) {
+            if (request.fundingIntervalHours() <= 0 || request.fundingIntervalHours() > 24 || 24 % request.fundingIntervalHours() != 0) {
                 throw new IllegalArgumentException("fundingIntervalHours must be one of 1, 2, 3, 4, 6, 8, 12, 24");
             }
             requireFeeRate("interestRatePpm", request.interestRatePpm());
@@ -161,13 +157,7 @@ public class InstrumentValidator {
         Guards.rejectIf(max < min, "max " + name + " must be greater than or equal to min " + name);
     }
     private void requirePositive(String name, long value) { Guards.rejectIf(value <= 0, name + " must be positive"); }
-    private void requirePositive(String name, Long value) {
-        Guards.rejectIf(value == null || value <= 0, name + " must be positive");
-    }
-    private void requireNonNegative(String name, long value) {
-        Guards.rejectIf(value < 0, name + " must be non-negative");
-    }
-    private void requireFeeRate(String name, long value) {
-        Guards.rejectIf(value < -1_000_000L || value > 1_000_000L, name + " must be within +/- 100%");
-    }
+    private void requirePositive(String name, Long value) { Guards.rejectIf(value == null || value <= 0, name + " must be positive"); }
+    private void requireNonNegative(String name, long value) { Guards.rejectIf(value < 0, name + " must be non-negative"); }
+    private void requireFeeRate(String name, long value) { Guards.rejectIf(value < -1_000_000L || value > 1_000_000L, name + " must be within +/- 100%"); }
 }

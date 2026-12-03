@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.telegram.bot.broadcast.TelegramBroadcastR
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.handler.*;
 import com.surprising.gateway.provider.telegram.bot.model.*;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -56,24 +54,18 @@ public class TelegramUpdateDispatcher {
         this.affiliateHandler = affiliateHandler;
         this.marketHandler = marketHandler;
         this.chats = chats;
-        this.exactCallbacks = Map.ofEntries(Map.entry("menu:main", authHandler::renderMainMenu),
-                Map.entry("menu:assets", assetHandler::renderAssets),
+        this.exactCallbacks = Map.ofEntries(Map.entry("menu:main", authHandler::renderMainMenu), Map.entry("menu:assets", assetHandler::renderAssets),
                 Map.entry("menu:market", (c, m, u) -> marketHandler.renderMarketOverview(c, m, "BTC-USDT")),
                 Map.entry("menu:positions", positionHandler::renderPositions), Map.entry("menu:orders", orderHandler::renderOpenOrders),
                 Map.entry("menu:trade", tradeHandler::renderTradeCenter), Map.entry("menu:deposit", depositHandler::renderChainSelection),
-                Map.entry("menu:withdraw", withdrawHandler::renderChainSelection),
-                Map.entry("menu:transfer", transferHandler::renderDirectionSelection),
-                Map.entry("menu:settings", settingsHandler::renderSettings),
-                Map.entry("kol:dashboard", affiliateHandler::renderKolDashboard),
-                Map.entry("kol:poster", (c, m, u) -> affiliateHandler.renderReferralPoster(c, u)),
-                Map.entry("kol:members", affiliateHandler::renderTeamMembers),
-                Map.entry("kol:hierarchy", affiliateHandler::renderHierarchy),
-                Map.entry("kol:create_code", affiliateHandler::renderCreateCustomInvitation),
+                Map.entry("menu:withdraw", withdrawHandler::renderChainSelection), Map.entry("menu:transfer", transferHandler::renderDirectionSelection),
+                Map.entry("menu:settings", settingsHandler::renderSettings), Map.entry("kol:dashboard", affiliateHandler::renderKolDashboard),
+                Map.entry("kol:poster", (c, m, u) -> affiliateHandler.renderReferralPoster(c, u)), Map.entry("kol:members", affiliateHandler::renderTeamMembers),
+                Map.entry("kol:hierarchy", affiliateHandler::renderHierarchy), Map.entry("kol:create_code", affiliateHandler::renderCreateCustomInvitation),
                 Map.entry("orders:cancel_all", orderHandler::executeCancelAll),
                 Map.entry("trade:confirm_execute", (c, m, u) -> sessionService.getState(u.id()).ifPresent(s -> tradeHandler.executeTrade(c, m, u, s))),
                 Map.entry("withdraw:confirm_execute", (c, m, u) -> sessionService.getState(u.id()).ifPresent(s -> withdrawHandler.executeWithdrawal(c, m, u, s))),
-                Map.entry("settings:begin_pin", settingsHandler::startPinSetupStep),
-                Map.entry("settings:lang:menu", settingsHandler::renderLanguageSettings));
+                Map.entry("settings:begin_pin", settingsHandler::startPinSetupStep), Map.entry("settings:lang:menu", settingsHandler::renderLanguageSettings));
         this.prefixCallbacks = List.of(
                 new PrefixRoute("kol:do_create_code:", (c, m, u, d, p) -> affiliateHandler.executeCreateCustomInvitation(c, m, u, Integer.parseInt(p[2]))),
                 new PrefixRoute("kol:member:", (c, m, u, d, p) -> affiliateHandler.renderMemberDetail(c, m, u, Long.parseLong(p[2]))),
@@ -143,10 +135,7 @@ public class TelegramUpdateDispatcher {
         else authHandler.resolveUserId(tgUser);
         rememberChat(tgUser, chatId);
         if (handleSessionInput(chatId, tgUser, text)) return;
-        if (QUICK_SYMBOLS.contains(text.toLowerCase())) {
-            marketHandler.renderMarketOverview(chatId, null, text.toUpperCase() + "-USDT");
-            return;
-        }
+        if (QUICK_SYMBOLS.contains(text.toLowerCase())) { marketHandler.renderMarketOverview(chatId, null, text.toUpperCase() + "-USDT"); return; }
         for (TextRoute route : textRoutes) {
             if (route.matches(text)) { route.action().run(chatId, tgUser, text); return; }
         }
@@ -174,8 +163,5 @@ public class TelegramUpdateDispatcher {
         try { chats.rememberChat(String.valueOf(user.id()), chatId); }
         catch (RuntimeException ex) { log.warn("Failed to remember Telegram chat for subject {}: {}", user.id(), ex.getMessage()); }
     }
-    private static String secondToken(String text) {
-        String[] parts = text.split("\\s+");
-        return parts.length > 1 ? parts[1] : "BTC-USDT";
-    }
+    private static String secondToken(String text) { String[] parts = text.split("\\s+"); return parts.length > 1 ? parts[1] : "BTC-USDT"; }
 }

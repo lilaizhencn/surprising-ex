@@ -27,12 +27,6 @@ public final class StrategyRuntimeState {
     public long skippedCycles() { return skippedCycles.get(); }
     public String lastError() { return lastError; }
     public Instant lastCycleTime() { return lastCycleTime; }
-    public void markSuccess(Instant now) {
-        this.lastError = null;
-        this.lastCycleTime = now;
-    }
-    public void markFailure(String error, Instant now) {
-        this.lastError = error;
-        this.lastCycleTime = now;
-    }
+    public void markSuccess(Instant now) { this.lastError = null; this.lastCycleTime = now; }
+    public void markFailure(String error, Instant now) { this.lastError = error; this.lastCycleTime = now; }
 }

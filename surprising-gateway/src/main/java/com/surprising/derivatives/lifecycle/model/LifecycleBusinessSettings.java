@@ -7,8 +7,7 @@ public record LifecycleBusinessSettings(Funding funding, Liquidation liquidation
         Guards.rejectIf(funding == null || liquidation == null || insurance == null || adl == null, "complete lifecycle business settings are required");
     }
     public record Funding(boolean calculationEnabled, boolean settlementEnabled, boolean coordinationEnabled,
-            long publishDelayMs, long maxMarkAgeMs, long maxRateAgeMs, long settleDelayMs, int batchSize, int maxPagesPerRun,
-            long leaseDurationMs) {
+            long publishDelayMs, long maxMarkAgeMs, long maxRateAgeMs, long settleDelayMs, int batchSize, int maxPagesPerRun, long leaseDurationMs) {
         public Funding {
             range("funding.publishDelayMs", publishDelayMs, 25, 3_600_000);
             range("funding.maxMarkAgeMs", maxMarkAgeMs, 1, 600_000);

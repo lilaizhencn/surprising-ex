@@ -4,11 +4,7 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import io.aeron.Publication;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.SequencedCollection;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
@@ -45,10 +41,7 @@ final class AeronAgentLane {
         this.maxInFlight = maxInFlight;
         this.sourceId = sourceId;
     }
-    boolean sessionConnected() {
-        AeronClientPool.Session current = session;
-        return current != null && current.connected();
-    }
+    boolean sessionConnected() { AeronClientPool.Session current = session; return current != null && current.connected(); }
     AeronPoolRequest commandOutcomeRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         return commandRequest(type, commandId, userId, payload, AeronPoolRequest.Mode.COMMAND_OUTCOME, null);
     }
@@ -58,8 +51,7 @@ final class AeronAgentLane {
     AeronPoolRequest oneWayFutureRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         return commandRequest(type, commandId, userId, payload, AeronPoolRequest.Mode.ONE_WAY_FUTURE, null);
     }
-    AeronPoolRequest oneWayCallbackRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload,
-                                           AeronClientPool.CommandOrderCheckCallback callback) {
+    AeronPoolRequest oneWayCallbackRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload, AeronClientPool.CommandOrderCheckCallback callback) {
         return commandRequest(type, commandId, userId, payload, AeronPoolRequest.Mode.ONE_WAY_CALLBACK, callback);
     }
     private AeronPoolRequest commandRequest(CoreMessageType type, UUID commandId, long userId, byte[] payload,
@@ -100,20 +92,11 @@ final class AeronAgentLane {
             request.correlationClaimed = true;
         }
         RuntimeException failure = pool.dispatcherFailure.get();
-        if (failure != null) {
-            request.fail(failure);
-            return true;
-        }
-        if (pool.closed.get() || pool.dispatcherStopped.get()) {
-            request.notAccepted(CoreCommandOutcome.notAccepted(Publication.CLOSED));
-            return true;
-        }
+        if (failure != null) { request.fail(failure); return true; }
+        if (pool.closed.get() || pool.dispatcherStopped.get()) { request.notAccepted(CoreCommandOutcome.notAccepted(Publication.CLOSED)); return true; }
         request.startQueueTimeout(pool.responseTimeout.toNanos());
         AeronClientPool.ClientTransportBoundary.record("queued", request.operationId);
-        if (!mailbox.offer(request)) {
-            request.releaseCorrelation();
-            return false;
-        }
+        if (!mailbox.offer(request)) { request.releaseCorrelation(); return false; }
         if (pool.egressDispatcher.parked) LockSupport.unpark(pool.egressDispatcher.thread);
         failure = pool.dispatcherFailure.get();
         if ((pool.closed.get() || pool.dispatcherStopped.get() || failure != null) && mailbox.remove(request)) {
@@ -123,22 +106,17 @@ final class AeronAgentLane {
         }
         return true;
     }
-    void rejectUnqueued(AeronPoolRequest request, CoreCommandOutcome.NotAccepted rejection) {
-        request.notAccepted(rejection);
-    }
+    void rejectUnqueued(AeronPoolRequest request, CoreCommandOutcome.NotAccepted rejection) { request.notAccepted(rejection); }
     void recycleUnqueued(AeronPoolRequest request) { request.recycle(); }
     void recycle(AeronPoolRequest request) {
         request.releaseCorrelation();
         request.clear();
-        if (!availableRequests.offer(request)) {
-            pool.dispatcherFailure.compareAndSet(null, new IllegalStateException("Aeron request slot returned twice"));
-        }
+        if (!availableRequests.offer(request)) { pool.dispatcherFailure.compareAndSet(null, new IllegalStateException("Aeron request slot returned twice")); }
     }
     void connected() {
         reconnectAtNanos = 0;
         reconnectMillis = AeronClientPool.MIN_RECONNECT_MILLIS;
-        keepAliveAtNanos = System.nanoTime()
-                + TimeUnit.MILLISECONDS.toNanos(AeronClientPool.KEEP_ALIVE_INTERVAL_MILLIS);
+        keepAliveAtNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(AeronClientPool.KEEP_ALIVE_INTERVAL_MILLIS);
     }
     void reconnectLater() {
         reconnectAtNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(reconnectMillis);

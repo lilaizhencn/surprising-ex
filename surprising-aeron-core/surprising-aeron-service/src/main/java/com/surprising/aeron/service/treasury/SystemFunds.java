@@ -55,9 +55,7 @@ public final class SystemFunds {
         orderBatchMutationScope = true;
     }
     public void endOrderBatchMutationScope() { assertOwner(); orderBatchMutationScope = false; }
-    private void rejectNonAssetOrderBatchMutation(String domain) {
-        CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain);
-    }
+    private void rejectNonAssetOrderBatchMutation(String domain) { CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain); }
     public int assetLedgerEntryCount() {
         assertOwner();
         return Math.addExact(Math.addExact(Math.addExact(feeBalances.size(), insuranceBalances.size()),
@@ -107,8 +105,7 @@ public final class SystemFunds {
         CoreGuards.rejectIf(symbolId < 0 || settlementId <= 0, "invalid runtime funding settlement");
         captureFundingBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
-        publishSettlementStatus(symbolId, new SettlementStatus(settlementId, null,
-                previous.lifecycleSettlementId(), previous.lifecycleProgress()));
+        publishSettlementStatus(symbolId, new SettlementStatus(settlementId, null, previous.lifecycleSettlementId(), previous.lifecycleProgress()));
         changedFundingSymbols.add(symbolId);
     }
     public void setFundingProgress(int symbolId, FundingProgressRuntime progress) {
@@ -127,8 +124,7 @@ public final class SystemFunds {
         CoreGuards.rejectIf(symbolId < 0 || settlementId <= 0, "invalid lifecycle settlement");
         captureLifecycleBefore(symbolId);
         SettlementStatus previous = settlementStatus(symbolId);
-        publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(),
-                previous.fundingProgress(), settlementId, null));
+        publishSettlementStatus(symbolId, new SettlementStatus(previous.fundingSettlementId(), previous.fundingProgress(), settlementId, null));
         changedLifecycleSymbols.add(symbolId);
     }
     public void setLifecycleProgress(int symbolId, LifecycleProgressRuntime progress) {
@@ -325,18 +321,14 @@ public final class SystemFunds {
         SettlementStatus current = settlementStatus(symbolId);
         long settlementId = current.fundingSettlementId();
         FundingProgressRuntime progress = current.fundingProgress();
-        if (settlementId != 0 || progress != null) {
-            patchFundingBefore.put(symbolId, new FundingState(settlementId, progress));
-        }
+        if (settlementId != 0 || progress != null) { patchFundingBefore.put(symbolId, new FundingState(settlementId, progress)); }
     }
     private void captureLifecycleBefore(int symbolId) {
         if (changedLifecycleSymbols.contains(symbolId)) return;
         SettlementStatus current = settlementStatus(symbolId);
         long settlementId = current.lifecycleSettlementId();
         LifecycleProgressRuntime progress = current.lifecycleProgress();
-        if (settlementId != 0 || progress != null) {
-            patchLifecycleBefore.put(symbolId, new LifecycleState(settlementId, progress));
-        }
+        if (settlementId != 0 || progress != null) { patchLifecycleBefore.put(symbolId, new LifecycleState(settlementId, progress)); }
     }
 
     /** 当前控制范围首次修改前的资金费完成编号及可空分页进度。 */
@@ -346,8 +338,7 @@ public final class SystemFunds {
     record LifecycleState(long settlementId, LifecycleProgressRuntime progress) { }
 
     /** 资金费续页的固定费率、用户游标和计算价格。 */
-    public record FundingProgressRuntime(long settlementId, CoreInstrument instrument, long fundingRatePpm,
-            long nextCursorUserId, long markPriceTicks) {
+    public record FundingProgressRuntime(long settlementId, CoreInstrument instrument, long fundingRatePpm, long nextCursorUserId, long markPriceTicks) {
         public FundingProgressRuntime {
             CoreGuards.rejectIf(settlementId <= 0 || instrument == null || Math.absExact(fundingRatePpm) > 1_000_000 || nextCursorUserId < 0 || markPriceTicks <= 0, "invalid funding progress");
         }
@@ -357,10 +348,8 @@ public final class SystemFunds {
     public record LifecycleProgressRuntime(long settlementId, long settlementPriceTicks,
             boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId, long requiredInsuranceUnits) {
         public LifecycleProgressRuntime {
-            if (settlementId <= 0 || settlementPriceTicks < 0
-                    || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
-                    || nextCursorOrderId < 0 || nextCursorUserId < 0
-                    || (!ordersComplete && nextCursorUserId != 0) || (ordersComplete && nextCursorOrderId != 0)) {
+            if (settlementId <= 0 || settlementPriceTicks < 0 || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && !ordersComplete
+                    || nextCursorOrderId < 0 || nextCursorUserId < 0 || (!ordersComplete && nextCursorUserId != 0) || (ordersComplete && nextCursorOrderId != 0)) {
                 throw new IllegalArgumentException("invalid lifecycle progress");
             }
         }
@@ -396,10 +385,7 @@ public final class SystemFunds {
             if (laneMaskProvider != null) laneMask |= laneMaskProvider.applyAsLong(entry.getValue());
             index++;
         }
-        if (index != count) {
-            ids = java.util.Arrays.copyOf(ids, index);
-            users = java.util.Arrays.copyOf(users, index);
-        }
+        if (index != count) { ids = java.util.Arrays.copyOf(ids, index); users = java.util.Arrays.copyOf(users, index); }
         return new PendingTransferRoutes(ids, users, laneMask);
     }
     public void completePendingTransferPage(long lastId) { pendingTransferQueryAfterId = lastId; }

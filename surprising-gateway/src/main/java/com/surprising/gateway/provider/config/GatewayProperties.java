@@ -7,10 +7,7 @@ import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -114,14 +111,12 @@ public class GatewayProperties implements EnvironmentAware {
     private static boolean isPositive(Duration v) { return v != null && !v.isNegative() && !v.isZero(); }
     private static void requireNonBlank(List<String> f, String name, String v) { check(f, Guards.hasText(v), name + " must be configured"); }
     private static void requireSecret(List<String> f, String name, String v, int minLen, String forbidden) {
-        check(f, Guards.hasText(v) && v.length() >= minLen && !v.equals(forbidden),
-                name + " must be a non-default secret of at least " + minLen + " characters");
+        check(f, Guards.hasText(v) && v.length() >= minLen && !v.equals(forbidden), name + " must be a non-default secret of at least " + minLen + " characters");
     }
     private static void validateIpAllowlist(List<String> f, String name, List<String> rules) {
         if (Guards.isEmpty(rules)) { f.add(name + " must not be empty"); return; }
         check(f, rules.stream().noneMatch(r -> Guards.isBlank(r)), name + " must not contain blank rules");
-        check(f, rules.stream().noneMatch(r -> r != null && ("0.0.0.0/0".equals(r.trim()) || "::/0".equals(r.trim()))),
-                name + " must not allow all addresses");
+        check(f, rules.stream().noneMatch(r -> r != null && ("0.0.0.0/0".equals(r.trim()) || "::/0".equals(r.trim()))), name + " must not allow all addresses");
     }
     private static void requireHttpsUrl(List<String> f, String name, String v) {
         try {
@@ -182,8 +177,7 @@ public class GatewayProperties implements EnvironmentAware {
         private Duration connectTimeout = Duration.ofSeconds(1);
         private Duration readTimeout = Duration.ofSeconds(5);
     }
-    @Getter
-    public static class BackendRoute {
+    @Getter public static class BackendRoute {
         @Setter private String baseUrl;
         @Setter private String targetPrefix;
         @Setter private boolean privateRoute;
@@ -195,19 +189,15 @@ public class GatewayProperties implements EnvironmentAware {
             this.baseUrl = baseUrl; this.targetPrefix = targetPrefix; this.privateRoute = privateRoute;
         }
         public boolean hasBasicAuth() {
-            return Guards.hasText(basicAuthUsername)
-                    && Guards.hasText(basicAuthPassword);
+            return Guards.hasText(basicAuthUsername) && Guards.hasText(basicAuthPassword);
         }
-        public void setProductRoutes(Map<ProductLine, ProductRoute> routes) {
-            this.productRoutes = routes == null ? Map.of() : Map.copyOf(routes);
-        }
+        public void setProductRoutes(Map<ProductLine, ProductRoute> routes) { this.productRoutes = routes == null ? Map.of() : Map.copyOf(routes); }
         public boolean hasProductRoutes() { return productRoutes != null && !productRoutes.isEmpty(); }
         public BackendRoute resolve(ProductLine productLine) {
             if (productLine == null || !hasProductRoutes()) return this;
             ProductRoute pr = productRoutes.get(productLine);
             if (pr == null) return null;
-            BackendRoute r = new BackendRoute(
-                    nonBlank(pr.getBaseUrl(), baseUrl), nonBlank(pr.getTargetPrefix(), targetPrefix), privateRoute);
+            BackendRoute r = new BackendRoute(nonBlank(pr.getBaseUrl(), baseUrl), nonBlank(pr.getTargetPrefix(), targetPrefix), privateRoute);
             r.setBasicAuthUsername(pr.getBasicAuthUsername() != null ? pr.getBasicAuthUsername() : basicAuthUsername);
             r.setBasicAuthPassword(pr.getBasicAuthPassword() != null ? pr.getBasicAuthPassword() : basicAuthPassword);
             return r;

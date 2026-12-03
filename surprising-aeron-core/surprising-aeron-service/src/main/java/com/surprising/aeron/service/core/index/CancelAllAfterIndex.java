@@ -4,11 +4,7 @@ import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableSet;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.function.Function;
 
 /** 延时全撤计时器的 Owner 调度索引。 */
@@ -29,8 +25,7 @@ public final class CancelAllAfterIndex {
         for (TimerKey timer : dueCandidates) {
             CoreCancelAllAfterKey key = new CoreCancelAllAfterKey(timer.userId(), timer.symbolScope());
             CoreCancelAllAfterState value = lookup.apply(key);
-            if (value == null || (userId != 0 && value.userId() != userId)
-                    || (!symbolScope.isEmpty() && !value.symbolScope().equals(symbolScope))
+            if (value == null || (userId != 0 && value.userId() != userId) || (!symbolScope.isEmpty() && !value.symbolScope().equals(symbolScope))
                     || (dueAtEpochMillis != 0 && !value.claimableAt(dueAtEpochMillis))) {
                 continue;
             }
@@ -69,8 +64,7 @@ public final class CancelAllAfterIndex {
     /** 全撤计时器调度排序键，以毫秒时间、用户及范围文本共同打破并列。 */
     private record TimerKey(long triggerAtEpochMillis, long userId, String symbolScope)
             implements Comparable<TimerKey> {
-        @Override
-        public int compareTo(TimerKey other) {
+        @Override public int compareTo(TimerKey other) {
             int due = Long.compare(triggerAtEpochMillis, other.triggerAtEpochMillis);
             if (due != 0) return due;
             int user = Long.compare(userId, other.userId);

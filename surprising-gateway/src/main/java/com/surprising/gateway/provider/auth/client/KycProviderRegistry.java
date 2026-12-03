@@ -3,10 +3,7 @@ package com.surprising.gateway.provider.auth.client;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
@@ -17,8 +14,7 @@ public class KycProviderRegistry {
     private final GatewayProperties properties;
     public KycProviderRegistry(List<KycProvider> providers, GatewayProperties properties) {
         this.properties = properties;
-        this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(
-                provider -> normalize(provider.code()), Function.identity()));
+        this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(provider -> normalize(provider.code()), Function.identity()));
     }
     public KycProviderSession start(long userId, KycSubmissionRequest request, List<KycDocument> documents) {
         Guards.rejectIf(!verificationOptions().contains(new KycVerificationOption(request.applicantType(), request.kycLevel())), "the requested KYC applicant type and level are not supported by the configured provider");
@@ -35,17 +31,14 @@ public class KycProviderRegistry {
     public boolean simulationEnabled() { return properties.getKyc().isSimulationEnabled(); }
     public java.time.Duration verificationValidity() { return properties.getKyc().getValidity(); }
     public List<KycVerificationOption> verificationOptions() {
-        return java.util.stream.Stream.of("INDIVIDUAL", "BUSINESS")
-                .flatMap(applicant -> java.util.stream.Stream.of("BASIC", "STANDARD", "ENHANCED")
-                        .map(level -> new KycVerificationOption(applicant, level)))
-                .filter(option -> switch (selectedProvider()) {
+        return java.util.stream.Stream.of("INDIVIDUAL", "BUSINESS").flatMap(applicant -> java.util.stream.Stream.of("BASIC", "STANDARD", "ENHANCED")
+                        .map(level -> new KycVerificationOption(applicant, level))).filter(option -> switch (selectedProvider()) {
                     case "SELF" -> true;
                     case "SUMSUB" -> {
                         String level = properties.getKyc().getSumsub().getLevelNames().get(option.applicantType() + "_" + option.kycLevel());
                         yield Guards.hasText(level);
                     }
-                    case "VERIFF" -> "INDIVIDUAL".equals(option.applicantType())
-                            && properties.getKyc().getVeriff().getKycLevel().equals(option.kycLevel());
+                    case "VERIFF" -> "INDIVIDUAL".equals(option.applicantType()) && properties.getKyc().getVeriff().getKycLevel().equals(option.kycLevel());
                     default -> false;
                 }).toList();
     }
@@ -62,7 +55,5 @@ public class KycProviderRegistry {
         Guards.rejectStateIf(!simulationEnabled(), "KYC simulation is disabled");
         return new KycProviderSession(selectedProvider(), "SIM-" + selectedProvider() + "-" + userId, null, null, "PENDING", true);
     }
-    private static String normalize(String code) {
-        return code == null ? "SELF" : code.trim().toUpperCase(Locale.ROOT);
-    }
+    private static String normalize(String code) { return code == null ? "SELF" : code.trim().toUpperCase(Locale.ROOT); }
 }

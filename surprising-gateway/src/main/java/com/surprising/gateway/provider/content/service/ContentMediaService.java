@@ -34,10 +34,8 @@ public class ContentMediaService {
     /** Caller writes the article and these references in the same transaction. */
     @org.springframework.transaction.annotation.Transactional
     public void retainArticleMedia(String ownerType, long ownerId, java.util.List<String> articles) {
-        var ids = articles.stream().filter(java.util.Objects::nonNull)
-                .flatMap(html -> Jsoup.parseBodyFragment(html).select("img,audio,video").stream())
-                .map(element -> UUID.fromString(element.attr("src").substring(RichArticle.MEDIA_PATH.length())))
-                .distinct().sorted().toList();
+        var ids = articles.stream().filter(java.util.Objects::nonNull).flatMap(html -> Jsoup.parseBodyFragment(html).select("img,audio,video").stream())
+                .map(element -> UUID.fromString(element.attr("src").substring(RichArticle.MEDIA_PATH.length()))).distinct().sorted().toList();
         if (repository.lockForReference(ids).size() != ids.size()) throw badRequest("article contains expired media; upload the file again");
         references.replace(ownerType,ownerId,ids);
     }

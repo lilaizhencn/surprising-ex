@@ -8,11 +8,9 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 /** Nodes use a fresh boot UUID. Membership is a lease, never a list of user sessions. */
 public final class ValkeyRouteDirectory {
     private final StringRedisTemplate redis;
-    private final java.util.concurrent.atomic.AtomicLong version =
-            new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong version = new java.util.concurrent.atomic.AtomicLong();
     private static final org.springframework.data.redis.core.script.DefaultRedisScript<Long>
-            MEMBERSHIP =
-                    new org.springframework.data.redis.core.script.DefaultRedisScript<>("""
+            MEMBERSHIP = new org.springframework.data.redis.core.script.DefaultRedisScript<>("""
                             local prior=redis.call('HGET',KEYS[2],ARGV[1])
                             if prior and prior>=ARGV[2] then return 0 end
                             redis.call('HSET',KEYS[2],ARGV[1],ARGV[2])
@@ -27,18 +25,14 @@ public final class ValkeyRouteDirectory {
         Guards.rejectIf(!endpoint.startsWith("aeron:udp?endpoint="), "UDP node endpoint required");
         redis.opsForValue().set("rt:node:" + node, endpoint, lease);
     }
-    public void register(RealtimeRoute route, String node, long expiresAt) {
-        membership(route, node, expiresAt, version.incrementAndGet());
-    }
+    public void register(RealtimeRoute route, String node, long expiresAt) { membership(route, node, expiresAt, version.incrementAndGet()); }
     public void unregister(RealtimeRoute route, String node) { membership(route, node, 0, version.incrementAndGet()); }
     void membership(RealtimeRoute route, String node, long expiresAt, long updateVersion) {
         requireNode(node);
         String key = "rt:route:{" + route.key() + "}";
         redis.execute(MEMBERSHIP, List.of(key, key + ":versions"), node, RealtimeVersion.of(updateVersion, 0), Long.toString(expiresAt));
     }
-    public Map<String, String> targets(RealtimeRoute route, long now) {
-        return targets(List.of(route), now).get(route);
-    }
+    public Map<String, String> targets(RealtimeRoute route, long now) { return targets(List.of(route), now).get(route); }
 
     /** One bounded router drain reads fresh leases in two pipelined round trips. No lease cache. */
     public Map<RealtimeRoute, Map<String, String>> targets(Collection<RealtimeRoute> requested, long now) {
@@ -65,8 +59,7 @@ public final class ValkeyRouteDirectory {
             nodeIds.addAll(nodes);
         }
         var nodes = new ArrayList<>(nodeIds);
-        var endpoints = nodes.isEmpty() ? List.of() : redis.executePipelined(
-                (org.springframework.data.redis.core.RedisCallback<Object>) connection -> {
+        var endpoints = nodes.isEmpty() ? List.of() : redis.executePipelined((org.springframework.data.redis.core.RedisCallback<Object>) connection -> {
                     for (String node : nodes) connection.stringCommands().get(bytes("rt:node:" + node));
                     return null;
                 });

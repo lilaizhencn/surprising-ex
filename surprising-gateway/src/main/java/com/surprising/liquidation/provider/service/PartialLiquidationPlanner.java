@@ -27,26 +27,18 @@ public class PartialLiquidationPlanner {
                                         long settleScale, List<RiskLimitBracket> brackets) {
         if (currentQuantitySteps <= 0 || markPriceTicks <= 0 || Guards.isEmpty(brackets)) return currentQuantitySteps;
         // 计算当前持仓的总名义价值 notional
-        long currentNotional = calculateNotional(currentQuantitySteps, markPriceTicks,
-                notionalMultiplierUnits, priceTickUnits, settleScale);
+        long currentNotional = calculateNotional(currentQuantitySteps, markPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScale);
         // 升序排列梯度
-        List<RiskLimitBracket> sorted = brackets.stream()
-                .sorted(Comparator.comparingInt(RiskLimitBracket::bracketNo))
-                .toList();
+        List<RiskLimitBracket> sorted = brackets.stream().sorted(Comparator.comparingInt(RiskLimitBracket::bracketNo)).toList();
         // 寻找当前处于哪一个梯度
         RiskLimitBracket currentBracket = null;
         RiskLimitBracket lowerBracket = null;
         for (int i = 0; i < sorted.size(); i++) {
             RiskLimitBracket b = sorted.get(i);
-            if (currentNotional >= b.notionalFloorUnits()) {
-                currentBracket = b;
-                lowerBracket = i > 0 ? sorted.get(i - 1) : null;
-            }
+            if (currentNotional >= b.notionalFloorUnits()) { currentBracket = b; lowerBracket = i > 0 ? sorted.get(i - 1) : null; }
         }
         // 如果在最低档 (Tier 1) 或没有更低档，必须全额减仓
-        if (lowerBracket == null || currentBracket == null || currentBracket.bracketNo() <= 1) {
-            return currentQuantitySteps;
-        }
+        if (lowerBracket == null || currentBracket == null || currentBracket.bracketNo() <= 1) { return currentQuantitySteps; }
         // 目标是将名义价值降到 lowerBracket 的上限 notionalCapUnits
         long targetCap = lowerBracket.notionalCapUnits();
         if (targetCap >= currentNotional) { return currentQuantitySteps; }
@@ -58,8 +50,7 @@ public class PartialLiquidationPlanner {
         long reduction = currentQuantitySteps - targetSteps;
         return Math.max(1L, reduction);
     }
-    private long calculateNotional(long quantitySteps, long priceTicks,
-                                  long notionalMultiplierUnits, long priceTickUnits, long settleScale) {
+    private long calculateNotional(long quantitySteps, long priceTicks, long notionalMultiplierUnits, long priceTickUnits, long settleScale) {
         if (priceTickUnits <= 0 || settleScale <= 0) { return quantitySteps * priceTicks; }
         return Math.multiplyExact(Math.multiplyExact(quantitySteps, priceTicks), notionalMultiplierUnits)
                 / (priceTickUnits * settleScale);

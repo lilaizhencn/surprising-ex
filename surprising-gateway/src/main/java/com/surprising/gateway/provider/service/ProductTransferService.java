@@ -34,8 +34,7 @@ public final class ProductTransferService {
     public ProductTransferResult transfer(ProductTransferCommand command) {
         validate(command);
         if (command.recipientUserId() != command.userId()) {
-            if (users == null || users.find(command.userId())
-                    .filter(u -> "NORMAL".equals(u.status()) || "TRADE_DISABLED".equals(u.status())).isEmpty())
+            if (users == null || users.find(command.userId()).filter(u -> "NORMAL".equals(u.status()) || "TRADE_DISABLED".equals(u.status())).isEmpty())
                 throw new IllegalArgumentException("sender is unavailable or transfers are disabled");
             if (users.find(command.recipientUserId()).filter(u -> "NORMAL".equals(u.status())).isEmpty())
                 throw new IllegalArgumentException("recipient is unavailable");
@@ -64,8 +63,7 @@ public final class ProductTransferService {
             int allowance = Math.min(256, Math.max(1, (limit - processed) / (lines.length - offset)));
             List<ProductTransferOperationRequest> pending;
             try {
-                pending = products.enabled().contains(line)
-                        ? products.service(line, AccountCommandGateway.class).pendingTransfers(allowance) : List.of();
+                pending = products.enabled().contains(line) ? products.service(line, AccountCommandGateway.class).pendingTransfers(allowance) : List.of();
             } catch (RuntimeException ex) { log.warn("Pending transfer scan failed productLine={}", line, ex); continue; }
             for (var op : pending) {
                 if (processed == limit) break;

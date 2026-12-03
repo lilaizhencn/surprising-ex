@@ -13,9 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class ExchangeRateController {
     private final ExchangeRateService exchangeRateService;
-    public ExchangeRateController(ExchangeRateService exchangeRateService) {
-        this.exchangeRateService = exchangeRateService;
-    }
+    public ExchangeRateController(ExchangeRateService exchangeRateService) { this.exchangeRateService = exchangeRateService; }
     @GetMapping(PriceApiPaths.EXCHANGE_RATE_BASE_PATH + "/latest")
     public ExchangeRateResponse latest(@RequestParam("baseCurrency") String baseCurrency,
                                        @RequestParam("quoteCurrency") String quoteCurrency) {

@@ -10,8 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** 新建广告/订单的持久接收凭据；GET 不重发资金命令，停止操作与业务提交争用同一行锁。 */
 @Repository
 public class C2cSubmissions {
-    public record Submission(long userId, String key, String kind, String hash, String status,
-                             UUID resultId, String errorCode, String errorMessage) {}
+    public record Submission(long userId, String key, String kind, String hash, String status, UUID resultId, String errorCode, String errorMessage) {}
     private final JpaSqlOperations jdbc;
     public C2cSubmissions(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     @Transactional
@@ -25,9 +24,7 @@ public class C2cSubmissions {
                 "SELECT user_id, request_key AS key, kind, request_hash AS hash, status, result_id, error_code, error_message FROM c2c_submissions WHERE user_id=? AND request_key=?" + (lock ? " FOR UPDATE" : ""),
                 Submission.class, userId, key).orElse(null);
     }
-    public Submission lookup(long userId, String key, String kind, String hash) {
-        return matching(get(userId, key, false), kind, hash);
-    }
+    public Submission lookup(long userId, String key, String kind, String hash) { return matching(get(userId, key, false), kind, hash); }
     public Submission begin(long userId, String key, String kind, String hash) {
         var value = matching(get(userId, key, true), kind, hash);
         Guards.rejectStateIf(value == null, "原请求尚未持久接收");

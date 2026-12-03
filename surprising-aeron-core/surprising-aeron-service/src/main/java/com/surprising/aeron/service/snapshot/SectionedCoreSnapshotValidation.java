@@ -18,9 +18,7 @@ final class SectionedCoreSnapshotValidation {
     static HeaderManifest parseHeader(byte[] encoded, ProductLine expectedProductLine) {
         ByteBuffer header = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
         ProductLine productLine = ProductLineWireCode.decode(Byte.toUnsignedInt(header.get()));
-        if (productLine != expectedProductLine) {
-            throw new ProtocolException("snapshot product line mismatch: " + productLine);
-        }
+        if (productLine != expectedProductLine) { throw new ProtocolException("snapshot product line mismatch: " + productLine); }
         long appliedCommandCount = header.getLong();
         long snapshotId = header.getLong();
         long projectionSequence = header.getLong();
@@ -33,9 +31,7 @@ final class SectionedCoreSnapshotValidation {
         long sourceSequenceDigest = header.getLong();
         if (header.hasRemaining()) throw new ProtocolException("snapshot header section has trailing garbage");
         if (snapshotId <= 0) throw new ProtocolException("snapshot id mismatch");
-        if (projectionSequenceComplement != ~projectionSequence) {
-            throw new ProtocolException("snapshot projection sequence mismatch");
-        }
+        if (projectionSequenceComplement != ~projectionSequence) { throw new ProtocolException("snapshot projection sequence mismatch"); }
         if (appliedCommandCount < 0 || projectionSequence < 0 || clusterTimestamp < 0 || clusterPosition < 0) {
             throw new ProtocolException("invalid snapshot sequence or position");
         }
@@ -43,15 +39,12 @@ final class SectionedCoreSnapshotValidation {
                 clusterTimestamp, clusterPosition, appliedCommandCount, businessStateHash, globalFundsHash, sourceSequenceDigest);
     }
     static void validatePairing(HeaderManifest manifest, Map<TradingCore.SourceKey, Long> sourceSequences,
-            OrderBookSnapshot matcherSnapshot, TradingCoreState tradingState,
-            Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
+            OrderBookSnapshot matcherSnapshot, TradingCoreState tradingState, Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies,
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers) {
-        requireMatch(manifest.productLine() == matcherSnapshot.productLine()
-                && manifest.productLine() == tradingState.productLine(), "product line");
+        requireMatch(manifest.productLine() == matcherSnapshot.productLine() && manifest.productLine() == tradingState.productLine(), "product line");
         requireMatch(manifest.snapshotId() == matcherSnapshot.snapshotId(), "snapshot id");
         requireMatch(manifest.appliedCommandCount() == matcherSnapshot.coreSequence(), "core sequence");
-        requireMatch(manifest.businessStateHash() == TradingCore.canonicalBusinessStateHash(
-                tradingState.businessStateHash(), feePolicies, pendingTransfers)
+        requireMatch(manifest.businessStateHash() == TradingCore.canonicalBusinessStateHash(tradingState.businessStateHash(), feePolicies, pendingTransfers)
                 && manifest.businessStateHash() == matcherSnapshot.coreBusinessStateHash(), "business state hash");
         requireMatch(manifest.globalFundsHash()
                 == com.surprising.aeron.service.snapshot.state.FundsStateHash.compute(tradingState), "funds hash");
@@ -75,12 +68,9 @@ final class SectionedCoreSnapshotValidation {
         return hash;
     }
     private static long mix(long hash, long value) { return (hash ^ value) * 0x100000001b3L; }
-    private static void requireMatch(boolean matches, String field) {
-        if (!matches) throw new ProtocolException("snapshot " + field + " mismatch");
-    }
+    private static void requireMatch(boolean matches, String field) { if (!matches) throw new ProtocolException("snapshot " + field + " mismatch"); }
 
     /** 从固定元数据段读取的内部清单，额外保留投影水位与 Lane 摘要供恢复核对。 */
     record HeaderManifest(ProductLine productLine, long snapshotId, long projectionSequence, long accountLaneDigest,
-            long clusterTimestamp, long clusterPosition, long appliedCommandCount, long businessStateHash, long globalFundsHash,
-            long sourceSequenceDigest) {}
+            long clusterTimestamp, long clusterPosition, long appliedCommandCount, long businessStateHash, long globalFundsHash, long sourceSequenceDigest) {}
 }

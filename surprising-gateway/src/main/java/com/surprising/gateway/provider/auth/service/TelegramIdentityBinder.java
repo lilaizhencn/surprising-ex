@@ -65,10 +65,7 @@ public class TelegramIdentityBinder {
         var userId = identities.revoke(subject, Instant.now());
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() {
-                    authState.deleteTelegramIdentity(subject);
-                    userId.ifPresent(sync::reloadCommittedUser);
-                }
+                @Override public void afterCommit() { authState.deleteTelegramIdentity(subject); userId.ifPresent(sync::reloadCommittedUser); }
             });
         } else userId.ifPresent(sync::reloadCommittedUser);
     }
@@ -88,11 +85,7 @@ public class TelegramIdentityBinder {
     private void rememberAfterCommit(String subject, long userId) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    sync.reloadCommittedUser(userId);
-                    authState.putTelegramIdentity(subject, userId);
-                }
+                @Override public void afterCommit() { sync.reloadCommittedUser(userId); authState.putTelegramIdentity(subject, userId); }
             });
             return;
         }

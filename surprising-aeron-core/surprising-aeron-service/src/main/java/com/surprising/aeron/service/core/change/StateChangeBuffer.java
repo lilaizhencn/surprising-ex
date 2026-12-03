@@ -16,8 +16,7 @@ public class StateChangeBuffer<V> {
     private int[] indexGenerations = new int[16];
     private int indexGeneration = 1;
     @Accessors(fluent = true, chain = false)
-    @Getter
-    int size;
+    @Getter int size;
     void swapStorage(StateChangeBuffer<V> other) {
         long[] k = keys; keys = other.keys; other.keys = k;
         Object[] v = values; values = other.values; other.values = v;
@@ -31,10 +30,7 @@ public class StateChangeBuffer<V> {
         if (expectedSize <= 0) return;
         int valueCapacity = keys.length;
         while (valueCapacity < expectedSize) valueCapacity = Math.multiplyExact(valueCapacity, 2);
-        if (valueCapacity != keys.length) {
-            keys = java.util.Arrays.copyOf(keys, valueCapacity);
-            values = java.util.Arrays.copyOf(values, valueCapacity);
-        }
+        if (valueCapacity != keys.length) { keys = java.util.Arrays.copyOf(keys, valueCapacity); values = java.util.Arrays.copyOf(values, valueCapacity); }
         int indexCapacity = indexSlots.length;
         while (indexCapacity < expectedSize * 2) indexCapacity = Math.multiplyExact(indexCapacity, 2);
         if (indexCapacity == indexSlots.length) return;
@@ -81,19 +77,10 @@ public class StateChangeBuffer<V> {
         return size++;
     }
     public boolean isEmpty() { return size == 0; }
-    public long keyAt(int index) {
-        if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
-        return keys[index];
-    }
+    public long keyAt(int index) { if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index); return keys[index]; }
     public @SuppressWarnings("unchecked")
-    V valueAt(int index) {
-        if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
-        return (V) values[index];
-    }
-    protected void replaceAt(int slot, V value) {
-        if (slot < 0 || slot >= size) throw new IndexOutOfBoundsException(slot);
-        values[slot] = value;
-    }
+    V valueAt(int index) { if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index); return (V) values[index]; }
+    protected void replaceAt(int slot, V value) { if (slot < 0 || slot >= size) throw new IndexOutOfBoundsException(slot); values[slot] = value; }
     public @SuppressWarnings("unchecked")
     V get(long key) { int slot = indexOf(key); return slot < 0 ? null : (V) values[slot]; }
     public boolean containsKey(long key) { return indexOf(key) >= 0; }
@@ -120,10 +107,7 @@ public class StateChangeBuffer<V> {
     }
     private void resetIndex() {
         size = 0;
-        if (++indexGeneration == 0) {
-            java.util.Arrays.fill(indexGenerations, 0);
-            indexGeneration = 1;
-        }
+        if (++indexGeneration == 0) { java.util.Arrays.fill(indexGenerations, 0); indexGeneration = 1; }
     }
     public int indexOf(long key) {
         if (size == 0) return -1;
@@ -171,10 +155,7 @@ public static class Indexed<V, I> extends StateChangeBuffer<V> {
         if (slot < prepared.length) prepared[slot] = null;
         return slot;
     }
-    @Override protected void replaceAt(int slot, V value) {
-        super.replaceAt(slot, value);
-        if (slot < prepared.length) prepared[slot] = null;
-    }
+    @Override protected void replaceAt(int slot, V value) { super.replaceAt(slot, value); if (slot < prepared.length) prepared[slot] = null; }
     void putPrepared(long key, I value) {
         int slot = indexOf(key);
         CoreGuards.rejectStateIf(slot < 0, "prepared index has no state change");
@@ -203,10 +184,7 @@ public static class Indexed<V, I> extends StateChangeBuffer<V> {
             target.putIndexed(keyAt(slot), valueAt(slot), hasPreparedAt(slot), preparedAt(slot));
         clear();
     }
-    @Override void drainTo(org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<V> consumer) {
-        forEach(consumer);
-        clear();
-    }
+    @Override void drainTo(org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<V> consumer) { forEach(consumer); clear(); }
     public @Override void clear() {
         if (size == 0) return;
         int length = Math.min(size, prepared.length);
@@ -221,17 +199,11 @@ public static final class OwnerIndexed<V, I> {
     private final Indexed<V, I>[] lanes;
     private long laneMask;
     public @SuppressWarnings("unchecked")
-    OwnerIndexed(Indexed<V, I> direct) {
-        this.direct = direct;
-        lanes = new Indexed[Long.SIZE];
-    }
+    OwnerIndexed(Indexed<V, I> direct) { this.direct = direct; lanes = new Indexed[Long.SIZE]; }
     public void adopt(int laneId, Indexed<V, I> source) {
         CoreGuards.rejectIf(laneId < 0 || laneId >= lanes.length, "invalid change Lane");
         if (source.isEmpty()) return;
-        if (!direct.isEmpty()) {
-            source.drainIndexedTo(direct);
-            return;
-        }
+        if (!direct.isEmpty()) { source.drainIndexedTo(direct); return; }
         var target = lanes[laneId];
         if (target == null) lanes[laneId] = target = source.emptyLike();
         if (target.isEmpty()) target.swapWith(source);
@@ -302,10 +274,7 @@ public static final class OwnerIndexed<V, I> {
                 }
                 return offset < current.size();
             }
-            public long next() {
-                if (!hasNext()) throw new java.util.NoSuchElementException();
-                return current.keyAt(offset++);
-            }
+            public long next() { if (!hasNext()) throw new java.util.NoSuchElementException(); return current.keyAt(offset++); }
         };
     }
     public void clear() {

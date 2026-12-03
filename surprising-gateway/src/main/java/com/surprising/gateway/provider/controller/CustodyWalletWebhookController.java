@@ -16,9 +16,7 @@ public class CustodyWalletWebhookController {
                         @RequestHeader("X-Custody-Signature") String signature,
                         @RequestBody byte[] body) {
         try {
-            if ("WEBHOOK.VERIFICATION".equals(eventType)) {
-                return ResponseEntity.ok(service.verificationChallenge(eventId, eventType, timestamp, signature, body));
-            }
+            if ("WEBHOOK.VERIFICATION".equals(eventType)) return ResponseEntity.ok(service.verificationChallenge(eventId, eventType, timestamp, signature, body));
             service.handle(eventId, eventType, timestamp, signature, body);
             return ResponseEntity.noContent().build();
         } catch (IllegalArgumentException ex) {

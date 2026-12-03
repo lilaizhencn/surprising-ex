@@ -39,9 +39,7 @@ public class C2cMerchantBondService {
         this.assets=assets;this.configuration=configuration;this.policies=policies;this.bonds=bonds;
         this.merchants=merchants;this.ads=ads;this.orders=orders;
     }
-    public Map<String,Object> policy() {
-        return policies.find().map(this::policyView).orElse(Map.of("configured",false,"revision","0"));
-    }
+    public Map<String,Object> policy() { return policies.find().map(this::policyView).orElse(Map.of("configured",false,"revision","0")); }
     private Map<String,Object> policyView(C2cBondPolicy policy) {
         return Map.of("configured",true,"asset",policy.asset(),"amountUnits",Long.toString(policy.amountUnits()),
                 "amount",C2cViews.quantity(policy.amountUnits(),policy.assetScale()),"revision",Long.toString(policy.revision()));
@@ -67,8 +65,7 @@ public class C2cMerchantBondService {
         lockUser(user.userId());
         if(bonds.requestExists(user.userId(),input.requestId())) return mine(user.userId(),input.requestId());
         products.requireEnabled(ProductLine.SPOT);configuration.get(true);
-        var policy=policies.find().filter(value -> value.revision()==input.policyRevision())
-                .orElseThrow(() -> C2cProblem.conflict("请刷新当前质押规则"));
+        var policy=policies.find().filter(value -> value.revision()==input.policyRevision()).orElseThrow(() -> C2cProblem.conflict("请刷新当前质押规则"));
         if(merchants.find(user.userId(),false).filter(value -> List.of("PENDING","APPROVED").contains(value.status())).isEmpty())
             throw C2cProblem.conflict("请先提交有效商家申请");
         access.requireCounterparty(user.userId(),markets.markets(true).stream().filter(value -> value.asset().equals(policy.asset()))

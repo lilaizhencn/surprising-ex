@@ -12,7 +12,6 @@ public final class CommittedProjectionRows {
     public record FundingCursor(long current, long next, long rate, boolean complete) {}
     public record OrderWrite(CoreOrderStateView order, byte[] raw) {}
     public record DeliveryLedgerEntry(long userId, String account, String asset, long amountUnits,
-            long balanceAfterUnits, String referenceType, String reference, String instrumentId,
-            String reason, java.sql.Timestamp occurred) { }
+            long balanceAfterUnits, String referenceType, String reference, String instrumentId, String reason, java.sql.Timestamp occurred) { }
     public record FundingTotals(java.math.BigDecimal longPayment, java.math.BigDecimal shortPayment, int positions) { }
 }

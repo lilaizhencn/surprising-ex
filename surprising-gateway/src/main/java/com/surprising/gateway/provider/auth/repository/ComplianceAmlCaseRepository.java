@@ -13,10 +13,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ComplianceAmlCaseRepository {
     private static final String COLS = "case_id, user_id, status, risk_score, source, summary, assigned_admin_user_id, created_by_user_id, reviewed_by_user_id, reviewed_at, closed_at, created_at, updated_at";
-    private static final List<AdminCursorPage.SortSpec> SORTS = List.of(
-            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "case_id", true),
-            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "case_id", false),
-            new AdminCursorPage.SortSpec("createdAt", "created_at", "case_id", true),
+    private static final List<AdminCursorPage.SortSpec> SORTS = List.of(new AdminCursorPage.SortSpec("updatedAt", "updated_at", "case_id", true),
+            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "case_id", false), new AdminCursorPage.SortSpec("createdAt", "created_at", "case_id", true),
             new AdminCursorPage.SortSpec("createdAt", "created_at", "case_id", false));
     private final JpaSqlOperations jdbcTemplate;
     public ComplianceAmlCaseRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }

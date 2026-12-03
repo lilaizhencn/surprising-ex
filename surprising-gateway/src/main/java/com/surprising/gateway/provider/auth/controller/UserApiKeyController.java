@@ -37,8 +37,7 @@ public class UserApiKeyController {
                        @RequestHeader(value = "X-Security-Email-Code", required = false) String emailCode,
                        @RequestHeader(value = "X-Security-TOTP-Code", required = false) String totpCode,
                        @RequestBody RevokeApiKeyRequest req, HttpServletRequest httpReq) {
-        runVoid(HttpStatus.BAD_REQUEST, null,
-                () -> service.revoke(auth, binding.requireApiKey(req.apiKey()), emailCode, totpCode, httpReq.getRemoteAddr()));
+        runVoid(HttpStatus.BAD_REQUEST, null, () -> service.revoke(auth, binding.requireApiKey(req.apiKey()), emailCode, totpCode, httpReq.getRemoteAddr()));
     }
     @PatchMapping
     public void update(@RequestHeader("Authorization") String auth,

@@ -38,8 +38,7 @@ public class GoogleLoginController {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
                     login.login(request.credential(), request.nonce(), request.platform(), request.inviteCode(), clients.bind(http)));
         } catch (IllegalStateException failure) {
-            throw new com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException(
-                    properties.enabled() ? 403 : 503,
+            throw new com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException(properties.enabled() ? 403 : 503,
                     properties.enabled() ? "Google login is not permitted" : "Google login is not configured");
         }
     }

@@ -90,8 +90,7 @@ public class AdminAnnouncementController {
         return service.audit(authorization, announcementId);
     }
     private AdminRequestMetadata requestMetadata(HttpServletRequest request) {
-        return new AdminRequestMetadata(
-                AdminApprovalRequestBinding.reference(request.getHeader(approvals.approvalHeaderName())), request.getMethod(),
+        return new AdminRequestMetadata(AdminApprovalRequestBinding.reference(request.getHeader(approvals.approvalHeaderName())), request.getMethod(),
                 request.getRequestURI(), request.getQueryString());
     }
     private <T> T readBody(byte[] body, Class<T> type) {

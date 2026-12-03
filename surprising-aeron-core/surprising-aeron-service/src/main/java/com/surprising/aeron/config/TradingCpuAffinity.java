@@ -16,9 +16,7 @@ public final class TradingCpuAffinity {
     private final boolean enabled;
     private final boolean parkOnIdle;
     private final int[] cpus;
-    public TradingCpuAffinity(boolean enabled, int owner, int matcher, int lane0, int lane1) {
-        this(enabled, false, owner, matcher, lane0, lane1);
-    }
+    public TradingCpuAffinity(boolean enabled, int owner, int matcher, int lane0, int lane1) { this(enabled, false, owner, matcher, lane0, lane1); }
     private TradingCpuAffinity(boolean enabled, boolean parkOnIdle, int owner, int matcher, int lane0, int lane1) {
         this.enabled = enabled;
         this.parkOnIdle = parkOnIdle;
@@ -30,10 +28,7 @@ public final class TradingCpuAffinity {
     public boolean parkOnIdle() { return parkOnIdle; }
     public void validateConfiguration(LaneTopology topology) {
         if (!enabled) return;
-        if (isMac()) {
-            LOG.info("Trading CPU affinity skipped on macOS");
-            return;
-        }
+        if (isMac()) { LOG.info("Trading CPU affinity skipped on macOS"); return; }
         requireLinux();
         validateCpuIds(cpus);
         validateAllowedCpus(cpus, Affinity.getAffinity());
@@ -86,7 +81,6 @@ public final class TradingCpuAffinity {
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class Binding implements AutoCloseable {
         private final BitSet previous;
-        @Override
-        public void close() { if (previous != null) Affinity.setAffinity(previous); }
+        @Override public void close() { if (previous != null) Affinity.setAffinity(previous); }
     }
 }

@@ -24,8 +24,7 @@ final class TelegramAffiliatePosterRenderer {
             "Source Han Sans SC", "Microsoft YaHei", "WenQuanYi Micro Hei", "Helvetica Neue", "Inter", Font.SANS_SERIF);
     private static final String MONO = pickFont("JetBrains Mono", "SF Mono", "Menlo", "DejaVu Sans Mono", Font.MONOSPACED);
     private TelegramAffiliatePosterRenderer() {}
-    static byte[] renderPng(String inviteCode, String inviteLink, double rebateRatePercent,
-                            long userId, BufferedImage qrImage) throws IOException {
+    static byte[] renderPng(String inviteCode, String inviteLink, double rebateRatePercent, long userId, BufferedImage qrImage) throws IOException {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = image.createGraphics();
         try {
@@ -126,8 +125,7 @@ final class TelegramAffiliatePosterRenderer {
     }
     private static String pickFont(String... candidates) {
         try {
-            Set<String> available = new HashSet<>(Arrays.asList(
-                    GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+            Set<String> available = new HashSet<>(Arrays.asList(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
             for (String c : candidates) if (available.contains(c)) return c;
         } catch (Throwable ignored) {}
         return candidates[candidates.length - 1];

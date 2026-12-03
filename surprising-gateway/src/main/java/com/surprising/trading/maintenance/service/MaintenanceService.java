@@ -12,9 +12,7 @@ import com.surprising.trading.maintenance.repository.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -84,8 +82,7 @@ public class MaintenanceService {
     }
     public record Position(String userId, String instrumentId, String marginMode, String positionSide,
                            String signedQuantitySteps, String entryPriceTicks, String positionMarginUnits) { }
-    public record Preview(ProductLine productLine, String instrumentId, String gateMode, String gateTaskId,
-                          List<Position> positions, List<String> orderIds,
+    public record Preview(ProductLine productLine, String instrumentId, String gateMode, String gateTaskId, List<Position> positions, List<String> orderIds,
                           List<String> triggerOrderIds, boolean moreUsers, String nextUserId, boolean moreOrders, boolean moreTriggers) { }
     public Preview preview(String instrumentId, long userId, long afterUserId) {
         var page = core.maintenance(instrumentId,afterUserId,8);
@@ -108,9 +105,7 @@ public class MaintenanceService {
             var task = repository.next(line);
             if (task == null) return;
             try { step(task); }
-            catch (RuntimeException failure) {
-                repository.block(task,failure.getClass().getSimpleName()+": "+String.valueOf(failure.getMessage()));
-            }
+            catch (RuntimeException failure) { repository.block(task,failure.getClass().getSimpleName()+": "+String.valueOf(failure.getMessage())); }
         });
     }
     private void step(MaintenanceTask task) {
@@ -173,8 +168,7 @@ public class MaintenanceService {
             String clientId = "maint-"+stable(task,key);
             var order = new PlaceOrderCommand(StableOrderIdentity.orderId(line,owner,clientId),task.request().instrumentId(),position.signedQuantitySteps() > 0 ? CoreOrderSide.SELL : CoreOrderSide.BUY,
                     task.priceTicks(),Math.absExact(position.signedQuantitySteps()),true,position.marginMode(),position.positionSide(),
-                    task.request().mode() == MaintenanceCommand.Mode.LIMIT ? CoreOrderType.LIMIT : CoreOrderType.MARKET,
-                    CoreTimeInForce.IOC,false,clientId);
+                    task.request().mode() == MaintenanceCommand.Mode.LIMIT ? CoreOrderType.LIMIT : CoreOrderType.MARKET, CoreTimeInForce.IOC,false,clientId);
             plan(task,key,new MaintenanceActionPlan("CLOSE",owner,0,TradingCommandCodec.encodePlaceOrder(order)));
         }
         repository.update(task,"RUNNING","CLOSE",owner,task.roundNo(),null);
@@ -201,8 +195,7 @@ public class MaintenanceService {
                 } else result = current == null ? java.util.Map.of("state","NOT_ACTIVE","triggerOrderId",Long.toString(action.entityId())) : current;
             }
             case "CLOSE" -> {
-                var outcome = core.commandOutcome(CoreMessageType.PLACE_ORDER,stable(task,stored.key()),action.userId(),
-                        action.commandPayload());
+                var outcome = core.commandOutcome(CoreMessageType.PLACE_ORDER,stable(task,stored.key()),action.userId(), action.commandPayload());
                 if (!(outcome instanceof com.surprising.aeron.client.CoreCommandOutcome.Terminal terminal)
                         || terminal.response().resultCode() == CoreResultCode.MATCHING_PENDING) {
                     throw new IllegalStateException("close outcome is not terminal; retry preserves the exact command");
@@ -233,8 +226,7 @@ public class MaintenanceService {
         if (!state.orderIds().isEmpty() || !state.triggerOrderIds().isEmpty()) {
             repository.block(task,"Residual orders remain; retry cancellation before completion"); return;
         }
-        if (task.request().mode() != MaintenanceCommand.Mode.CANCEL
-                && (!state.positions().isEmpty() || state.moreUsers())) {
+        if (task.request().mode() != MaintenanceCommand.Mode.CANCEL && (!state.positions().isEmpty() || state.moreUsers())) {
             repository.block(task,"BLOCKED_LIQUIDITY: positions remain; inspect the executed orders and retry or release maintenance"); return;
         }
         if (task.request().mode() == MaintenanceCommand.Mode.SETTLEMENT) {

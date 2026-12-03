@@ -9,13 +9,7 @@ import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.concurrent.atomic.LongAdder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -26,23 +20,18 @@ public class CandleQueryService {
     private final CandlestickProperties properties;
     private final CandleHotCache hotCache;
     private final LongAdder databaseFallbacks = new LongAdder();
-    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties) {
-        this(candleQueryRepository, properties, null, null);
-    }
+    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties) { this(candleQueryRepository, properties, null, null); }
     public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache) {
         this(candleQueryRepository, properties, hotCache, null);
     }
     @Autowired
-    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache,
-                              MeterRegistry meterRegistry) {
+    public CandleQueryService(CandleQueryRepository candleQueryRepository, CandlestickProperties properties, CandleHotCache hotCache, MeterRegistry meterRegistry) {
         this.candleQueryRepository = candleQueryRepository;
         this.properties = properties;
         this.hotCache = hotCache;
         if (meterRegistry != null) {
             Gauge.builder("surprising.candlestick.query.database-fallbacks", databaseFallbacks, LongAdder::sum)
-                    .tag("productLine", properties.getProductLine().name())
-                    .description("K 线查询回退数据库次数")
-                    .register(meterRegistry);
+                    .tag("productLine", properties.getProductLine().name()).description("K 线查询回退数据库次数").register(meterRegistry);
         }
     }
     public CandleQueryResponse query(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
@@ -50,21 +39,16 @@ public class CandleQueryService {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
         validateRange(startTime, endTime);
         int safeLimit = Math.min(limit, properties.getQuery().getMaxLimit());
-        List<CandleResponse> hotCandles = hotCache == null ? List.of() : hotCache.range(
-                normalizedSymbol, candlePeriod.code(), startTime, endTime, safeLimit);
+        List<CandleResponse> hotCandles = hotCache == null ? List.of() : hotCache.range(normalizedSymbol, candlePeriod.code(), startTime, endTime, safeLimit);
         // 已关闭分钟也组成当前大周期的持久部分，再与最新实时完整快照合并。
         Instant now = Instant.now();
         Instant closedEnd = endTime.isBefore(now) ? endTime : now;
         List<CandleResponse> persistedCandles = startTime.isBefore(closedEnd)
-                ? loadPersistedRange(normalizedSymbol, candlePeriod.code(), startTime, closedEnd, safeLimit)
-                : List.of();
+                ? loadPersistedRange(normalizedSymbol, candlePeriod.code(), startTime, closedEnd, safeLimit) : List.of();
         Map<Instant, CandleResponse> merged = new LinkedHashMap<>();
         persistedCandles.forEach(candle -> merged.put(candle.openTime(), candle));
         hotCandles.forEach(candle -> merged.put(candle.openTime(), candle));
-        List<CandleResponse> actualCandles = merged.values().stream()
-                .sorted(Comparator.comparing(CandleResponse::openTime))
-                .limit(safeLimit)
-                .toList();
+        List<CandleResponse> actualCandles = merged.values().stream().sorted(Comparator.comparing(CandleResponse::openTime)).limit(safeLimit).toList();
         Instant firstOpen = candlePeriod.floor(startTime);
         if (firstOpen.isBefore(startTime)) firstOpen = candlePeriod.closeTime(firstOpen);
         CandleResponse previous = actualCandles.isEmpty() || actualCandles.getFirst().openTime().isAfter(firstOpen)
@@ -80,10 +64,7 @@ public class CandleQueryService {
         Map<Instant, CandleResponse> byOpenTime = new TreeMap<>();
         actual.forEach(candle -> byOpenTime.put(candle.openTime(), candle));
         List<CandleResponse> result = new ArrayList<>(limit);
-        if (previous == null) {
-            previous = actual.getFirst();
-            start = previous.openTime();
-        }
+        if (previous == null) { previous = actual.getFirst(); start = previous.openTime(); }
         for (Instant open = start; open.isBefore(through) && result.size() < limit;
              open = period.closeTime(open)) {
             CandleResponse real = byOpenTime.get(open);

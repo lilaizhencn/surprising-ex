@@ -19,8 +19,7 @@ import org.springframework.stereotype.Repository;
 /** 写入和锁仅访问instruments表；current/list/page以同SQL的assets标量子查询补充资产名称。 */
 @Repository
 public class InstrumentRepository {
-    private static final String SELECT_INSTRUMENT_SQL =
-            "SELECT i.*, (SELECT a.asset FROM assets a WHERE a.asset_id=i.base_asset_id) AS base_asset,"
+    private static final String SELECT_INSTRUMENT_SQL = "SELECT i.*, (SELECT a.asset FROM assets a WHERE a.asset_id=i.base_asset_id) AS base_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.quote_asset_id) AS quote_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.settle_asset_id) AS settle_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.contract_value_asset_id) AS contract_value_asset FROM instruments i";
@@ -42,15 +41,12 @@ public class InstrumentRepository {
     public InstrumentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public void saveCurrent(int instrumentId, String symbol, long changeId, long lastChangeId, InstrumentUpsertRequest r, Instant now) {
         Timestamp nowTs = Timestamp.from(now);
-        jdbcTemplate.update(INSERT_INSTRUMENT_SQL,
-                instrumentId, symbol, changeId, lastChangeId, enumName(r.instrumentType()), enumName(r.contractType()),
+        jdbcTemplate.update(INSERT_INSTRUMENT_SQL, instrumentId, symbol, changeId, lastChangeId, enumName(r.instrumentType()), enumName(r.contractType()),
                 r.baseAssetId(), r.quoteAssetId(), r.settleAssetId(), r.contractMultiplierPpm(), r.contractValueAssetId(),
                 r.priceTickUnits(), r.quantityStepUnits(), r.minQuantitySteps(), r.maxQuantitySteps(),
                 r.minNotionalUnits(), r.maxNotionalUnits(), r.notionalMultiplierUnits(), r.pricePrecision(), r.quantityPrecision(),
-                csv(r.supportedOrderTypes()), csv(r.supportedTimeInForce()),
-                r.postOnlyEnabled(), r.reduceOnlyEnabled(), r.marketOrderEnabled(),
-                r.maxLeveragePpm(), r.initialMarginRatePpm(), r.maintenanceMarginRatePpm(),
-                r.makerFeeRatePpm(), r.takerFeeRatePpm(), r.maxPositionNotionalUnits(),
+                csv(r.supportedOrderTypes()), csv(r.supportedTimeInForce()), r.postOnlyEnabled(), r.reduceOnlyEnabled(), r.marketOrderEnabled(),
+                r.maxLeveragePpm(), r.initialMarginRatePpm(), r.maintenanceMarginRatePpm(), r.makerFeeRatePpm(), r.takerFeeRatePpm(), r.maxPositionNotionalUnits(),
                 r.userOpenInterestLimitRatePpm(), r.userOpenInterestLimitFloorUnits(),
                 r.fundingIntervalHours(), r.interestRatePpm(), r.fundingRateCapPpm(), r.fundingRateFloorPpm(),
                 r.impactNotionalUnits(), r.minValidIndexSources(), ts(r.expiryTime()), ts(r.deliveryTime()),
@@ -151,8 +147,7 @@ public class InstrumentRepository {
                 rs.getString("underlying_instrument_id"), JpaSqlOperations.getEnum(rs, "underlying_product_line", ProductLine.class),
                 JpaSqlOperations.getNullableLong(rs, "strike_price_units"), JpaSqlOperations.getEnum(rs, "option_type", OptionType.class),
                 JpaSqlOperations.getEnum(rs, "option_exercise_style", OptionExerciseStyle.class),
-                JpaSqlOperations.getEnum(rs, "settlement_method", ContractSettlementMethod.class),
-                InstrumentStatus.valueOf(rs.getString("status")),
+                JpaSqlOperations.getEnum(rs, "settlement_method", ContractSettlementMethod.class), InstrumentStatus.valueOf(rs.getString("status")),
                 rs.getTimestamp("effective_time").toInstant(), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("updated_at").toInstant(), List.of(), List.of(), rs.getLong("last_change_id"));
     }

@@ -8,10 +8,7 @@ import java.util.Deque;
 
 public class BasisWindow {
     private final Deque<BasisSample> samples = new ArrayDeque<>();
-    public synchronized void add(Instant now, BigDecimal basis, Duration window) {
-        samples.addLast(new BasisSample(now, basis));
-        evict(now, window);
-    }
+    public synchronized void add(Instant now, BigDecimal basis, Duration window) { samples.addLast(new BasisSample(now, basis)); evict(now, window); }
     public synchronized BigDecimal average(Instant now, Duration window, int scale) {
         evict(now, window);
         if (samples.isEmpty()) { return BigDecimal.ZERO; }

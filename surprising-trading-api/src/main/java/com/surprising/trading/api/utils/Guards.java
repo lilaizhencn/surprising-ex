@@ -17,22 +17,11 @@ public final class Guards {
         return t.isEmpty() ? null : t;
     }
     public static <T> T orElse(T value, T fallback) { return value != null ? value : fallback; }
-    public static void check(boolean condition, String message) {
-        if (!condition) throw new IllegalArgumentException(message);
-    }
-    public static void rejectIf(boolean condition, String message) {
-        if (condition) throw new IllegalArgumentException(message);
-    }
-    public static void checkState(boolean condition, String message) {
-        if (!condition) throw new IllegalStateException(message);
-    }
-    public static void rejectStateIf(boolean condition, String message) {
-        if (condition) throw new IllegalStateException(message);
-    }
-    public static <T> T requireNonNull(T value, String message) {
-        if (value == null) throw new IllegalArgumentException(message);
-        return value;
-    }
+    public static void check(boolean condition, String message) { if (!condition) throw new IllegalArgumentException(message); }
+    public static void rejectIf(boolean condition, String message) { if (condition) throw new IllegalArgumentException(message); }
+    public static void checkState(boolean condition, String message) { if (!condition) throw new IllegalStateException(message); }
+    public static void rejectStateIf(boolean condition, String message) { if (condition) throw new IllegalStateException(message); }
+    public static <T> T requireNonNull(T value, String message) { if (value == null) throw new IllegalArgumentException(message); return value; }
     public static String requireNonBlank(String value, String message) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(message);
         return value;
@@ -41,20 +30,8 @@ public final class Guards {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(message);
         return value.trim();
     }
-    public static long requirePositive(long value, String message) {
-        if (value <= 0L) throw new IllegalArgumentException(message);
-        return value;
-    }
-    public static int requirePositive(int value, String message) {
-        if (value <= 0) throw new IllegalArgumentException(message);
-        return value;
-    }
-    public static long requireNonNegative(long value, String message) {
-        if (value < 0L) throw new IllegalArgumentException(message);
-        return value;
-    }
-    public static int requireNonNegative(int value, String message) {
-        if (value < 0) throw new IllegalArgumentException(message);
-        return value;
-    }
+    public static long requirePositive(long value, String message) { if (value <= 0L) throw new IllegalArgumentException(message); return value; }
+    public static int requirePositive(int value, String message) { if (value <= 0) throw new IllegalArgumentException(message); return value; }
+    public static long requireNonNegative(long value, String message) { if (value < 0L) throw new IllegalArgumentException(message); return value; }
+    public static int requireNonNegative(int value, String message) { if (value < 0) throw new IllegalArgumentException(message); return value; }
 }

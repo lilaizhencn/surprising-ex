@@ -8,8 +8,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @Getter
-@Setter
-public class CandleRollupAccumulator {
+@Setter public class CandleRollupAccumulator {
     private String instrumentId;
     private String period;
     private Instant openTime;
@@ -67,8 +66,7 @@ public class CandleRollupAccumulator {
             boolean empty = firstMinute == null;
             return new CandleUpdatedEvent(instrumentId, period, openTime, closeTime, empty ? activeMinute.openPrice() : openPrice,
                     empty ? activeMinute.highPrice() : highPrice.max(activeMinute.highPrice()),
-                    empty ? activeMinute.lowPrice() : lowPrice.min(activeMinute.lowPrice()),
-                    activeMinute.closePrice(), baseVolume.add(activeMinute.baseVolume()),
+                    empty ? activeMinute.lowPrice() : lowPrice.min(activeMinute.lowPrice()), activeMinute.closePrice(), baseVolume.add(activeMinute.baseVolume()),
                     quoteVolume.add(activeMinute.quoteVolume()), Math.addExact(tradeCount, activeMinute.tradeCount()),
                     empty ? activeMinute.firstTradeId() : firstTradeId, activeMinute.lastTradeId(),
                     empty ? activeMinute.firstSequence() : firstSequence, activeMinute.lastSequence(),

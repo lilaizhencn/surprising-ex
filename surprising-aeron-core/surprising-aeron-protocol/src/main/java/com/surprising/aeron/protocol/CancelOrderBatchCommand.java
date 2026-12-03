@@ -25,10 +25,7 @@ public final class CancelOrderBatchCommand {
     public List<CancelOrderCommand> orders() { return orders; }
     public int size() { return orders.size(); }
     public CancelOrderCommand orderAt(int index) { return orders.get(index); }
-    void activeCount(int count) {
-        CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot");
-        slots.count = count;
-    }
+    void activeCount(int count) { CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot"); slots.count = count; }
     CancelOrderCommand orderSlot(int index) {
         CoreGuards.rejectStateIf(slots == null || index < 0 || index >= slots.count, "invalid cancel decoder item");
         if (slots.values[index] == null) slots.values[index] = CancelOrderCommand.commandSlot();
@@ -50,9 +47,7 @@ public final class CancelOrderBatchCommand {
         }
         @Override public int size() { return count; }
     }
-    @Override public boolean equals(Object other) {
-        return other instanceof CancelOrderBatchCommand value && orders.equals(value.orders);
-    }
+    @Override public boolean equals(Object other) { return other instanceof CancelOrderBatchCommand value && orders.equals(value.orders); }
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "CancelOrderBatchCommand[orders=" + orders + "]"; }
     public List<CancelOrderCommand> items() { return orders; }

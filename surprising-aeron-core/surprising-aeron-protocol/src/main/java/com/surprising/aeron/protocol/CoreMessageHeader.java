@@ -22,8 +22,7 @@ public final class CoreMessageHeader {
     public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, long commandIdMsb, long commandIdLsb, ProductLine productLine,
         CommandSource source, long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
         decoderOwner = null;
-        assign(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId,
-                submittedAtEpochMillis, correlationId);
+        assign(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
     public CoreMessageHeader(int schemaVersion, CoreMessageType messageType, UUID commandId, ProductLine productLine, CommandSource source,
         long sourceId, long sourceSequence, long userId, long submittedAtEpochMillis, long correlationId) {
@@ -67,10 +66,7 @@ public final class CoreMessageHeader {
     public boolean hasCommandId() { return (commandIdMsb != 0L || commandIdLsb != 0L) || cachedCommandId != null; }
     public UUID commandId() {
         UUID id = cachedCommandId;
-        if (id == null) {
-            id = new UUID(commandIdMsb, commandIdLsb);
-            cachedCommandId = id;
-        }
+        if (id == null) { id = new UUID(commandIdMsb, commandIdLsb); cachedCommandId = id; }
         return id;
     }
     public ProductLine productLine() { return productLine; }
@@ -123,17 +119,10 @@ public final class CoreMessageHeader {
                 sourceSequence, userId, submittedAtEpochMillis, correlationId);
     }
     @Override public boolean equals(Object other) {
-        return other instanceof CoreMessageHeader value && schemaVersion == value.schemaVersion
-                && messageType == value.messageType
-                && commandIdMsb == value.commandIdMsb
-                && commandIdLsb == value.commandIdLsb
-                && productLine == value.productLine
-                && source == value.source
-                && sourceId == value.sourceId
-                && sourceSequence == value.sourceSequence
-                && userId == value.userId
-                && submittedAtEpochMillis == value.submittedAtEpochMillis
-                && correlationId == value.correlationId;
+        return other instanceof CoreMessageHeader value && schemaVersion == value.schemaVersion && messageType == value.messageType
+                && commandIdMsb == value.commandIdMsb && commandIdLsb == value.commandIdLsb && productLine == value.productLine && source == value.source
+                && sourceId == value.sourceId && sourceSequence == value.sourceSequence && userId == value.userId
+                && submittedAtEpochMillis == value.submittedAtEpochMillis && correlationId == value.correlationId;
     }
     @Override public int hashCode() {
         return Objects.hash(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine,

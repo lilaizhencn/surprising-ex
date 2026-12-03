@@ -21,8 +21,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         Map<Long, CoreTriggerOrderState> triggerOrders) {
     public TradingCoreState {
         if (productLine == null || revision < 0 || users == null || orders == null
-                || instruments == null || riskState == null || treasuryState == null || leverages == null
-                || algoOrders == null || cancelAllAfterTimers == null
+                || instruments == null || riskState == null || treasuryState == null || leverages == null || algoOrders == null || cancelAllAfterTimers == null
                 || triggerOrders == null) {
             throw new IllegalArgumentException("invalid trading core state");
         }
@@ -56,8 +55,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
     public TradingCoreState(ProductLine productLine, long revision, Map<Long, UserAccountSnapshot> users, Map<Long, CoreOrderState> orders,
                             Map<String, CoreInstrument> instruments, CoreRiskState riskState,
                             CoreTreasuryState treasuryState, Map<CoreLeverageKey, Long> leverages, Map<Long, CoreAlgoOrderState> algoOrders,
-                            Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers,
-                            Map<Long, CoreTriggerOrderState> triggerOrders) {
+                            Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimers, Map<Long, CoreTriggerOrderState> triggerOrders) {
         this(productLine, revision, users, orders, instruments, riskState, treasuryState,
                 leverages, algoOrders, cancelAllAfterTimers, deriveClientOrderIndex(orders), triggerOrders);
     }
@@ -74,18 +72,14 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
     private static void validateTimer(CoreCancelAllAfterKey key, CoreCancelAllAfterState timer) {
         CoreGuards.rejectIf(!key.equals(timer.key()), "cancel-all-after key does not match authoritative timer");
     }
-    private static void validateTrigger(ProductLine productLine, Map<Long, UserAccountSnapshot> users,
-                                         Object id, CoreTriggerOrderState trigger) {
+    private static void validateTrigger(ProductLine productLine, Map<Long, UserAccountSnapshot> users, Object id, CoreTriggerOrderState trigger) {
         CoreGuards.rejectIf(!id.equals(trigger.triggerOrderId()) || trigger.productLine() != productLine || !users.containsKey(trigger.userId()), "trigger order state belongs to another partition");
     }
     public long businessStateHash() {
         long hash = CoreStateHash.mix(CoreStateHash.start(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(productLine));
         hash = CoreStateHash.mix(hash, revision);
         for (UserAccountSnapshot user : users.values()) hash = hashUser(hash, user);
-        for (CoreOrderState order : orders.values()) {
-            if (order.status().terminal()) continue;
-            hash = hashOrder(hash, order);
-        }
+        for (CoreOrderState order : orders.values()) { if (order.status().terminal()) continue; hash = hashOrder(hash, order); }
         for (Map.Entry<CoreLeverageKey, Long> entry : leverages.entrySet()) {
             hash = CoreStateHash.mix(hash, entry.getKey().userId());
             hash = CoreStateHash.mix(hash, entry.getKey().instrumentId());
@@ -144,8 +138,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
             hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, s.instrumentId()), s.accountLaneId(), s.priceSequence(),
                     s.scanStartPriceSequence(), s.riskComplete() ? 1 : 0, s.triggerComplete() ? 1 : 0, s.triggerPhase(),
                     s.triggerPriceCursor(), s.triggerOrderCursor(), s.triggerUpperId(), s.triggerMarkPriceTicks(),
-                    s.triggerGeneratedAtEpochMillis(), s.triggerOcoOrderId(), s.triggerOcoCursor(),
-                    s.lastScheduledRevision(), s.laneProgress().size());
+                    s.triggerGeneratedAtEpochMillis(), s.triggerOcoOrderId(), s.triggerOcoCursor(), s.lastScheduledRevision(), s.laneProgress().size());
             for (RiskLaneProgress p : s.laneProgress()) {
                 hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mixAll(hash,
                         p.lastUserId(), p.complete() ? 1 : 0, p.userId(), p.phase()), p.positionCursor()),
@@ -169,8 +162,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         hash = CoreStateHash.mix(hash, "treasuryFundingProgress");
         for (var e : treasuryState.fundingProgress().entrySet()) {
             var p = e.getValue();
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, e.getKey()),
-                    p.settlementId(), p.fundingRatePpm(), p.markPriceTicks(), p.nextCursorUserId());
+            hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, e.getKey()), p.settlementId(), p.fundingRatePpm(), p.markPriceTicks(), p.nextCursorUserId());
         }
         hash = CoreStateHash.mixMap(hash, "treasuryLifecycleSettlement", treasuryState.lifecycleSettlements());
         hash = CoreStateHash.mix(hash, "treasuryLifecycleProgress");
@@ -182,11 +174,8 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         return hash;
     }
     static long hashUser(long initial, UserAccountSnapshot user) {
-        long hash = CoreStateHash.mixAll(initial, SnapshotEnumCodes.encode(user.productLine()),
-                user.userId(), user.revision(), user.positionMode().wireCode());
-        for (AssetBalance b : user.balances().values()) {
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, b.asset()), b.availableUnits(), b.lockedUnits());
-        }
+        long hash = CoreStateHash.mixAll(initial, SnapshotEnumCodes.encode(user.productLine()), user.userId(), user.revision(), user.positionMode().wireCode());
+        for (AssetBalance b : user.balances().values()) { hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, b.asset()), b.availableUnits(), b.lockedUnits()); }
         for (Snapshot r : user.reservations().values()) {
             if (r.remainingUnits() == 0) continue;
             hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(CoreStateHash.mix(
@@ -205,12 +194,9 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
                 o.orderId(), SnapshotEnumCodes.encode(o.productLine()), o.userId()), o.instrumentId()),
                 o.side().wireCode(), o.priceTicks(), o.matchingPriceTicks(), o.quantitySteps(),
                 o.executedQuantitySteps(), o.remainingQuantitySteps(), o.reduceOnly() ? 1 : 0,
-                o.marginMode().wireCode(), o.positionSide().wireCode(), o.orderType().wireCode(),
-                o.timeInForce().wireCode(), o.postOnly() ? 1 : 0);
-        return CoreStateHash.mixAll(CoreStateHash.mix(h, o.clientOrderId()),
-                o.commandId().getMostSignificantBits(), o.commandId().getLeastSignificantBits(),
-                o.makerFeeRatePpm(), o.takerFeeRatePpm(), o.cumulativeFeeUnits(),
-                o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(),
+                o.marginMode().wireCode(), o.positionSide().wireCode(), o.orderType().wireCode(), o.timeInForce().wireCode(), o.postOnly() ? 1 : 0);
+        return CoreStateHash.mixAll(CoreStateHash.mix(h, o.clientOrderId()), o.commandId().getMostSignificantBits(), o.commandId().getLeastSignificantBits(),
+                o.makerFeeRatePpm(), o.takerFeeRatePpm(), o.cumulativeFeeUnits(), o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(),
                 o.updatedAtEpochMillis(), o.clusterPosition(), SnapshotEnumCodes.encode(o.status()), o.revision());
     }
     private static Map<ClientOrderKey, Long> deriveClientOrderIndex(Map<Long, CoreOrderState> orders) {
@@ -231,8 +217,7 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         public ClientOrderKey {
             CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(clientOrderId), "invalid client order key");
         }
-        @Override
-        public int compareTo(ClientOrderKey other) {
+        @Override public int compareTo(ClientOrderKey other) {
             int userComparison = Long.compare(userId, other.userId);
             return userComparison != 0 ? userComparison : clientOrderId.compareTo(other.clientOrderId);
         }

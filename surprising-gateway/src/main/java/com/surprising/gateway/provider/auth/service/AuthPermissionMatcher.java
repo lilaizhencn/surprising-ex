@@ -12,9 +12,7 @@ final class AuthPermissionMatcher {
     static boolean matches(List<String> permissions, String required) {
         if (Guards.isEmpty(permissions)) { return false; }
         if (permissions.contains("*") || permissions.contains(required)) { return true; }
-        for (String permission : permissions) {
-            if (permission != null && permission.contains("*") && wildcardMatches(permission, required)) return true;
-        }
+        for (String permission : permissions) { if (permission != null && permission.contains("*") && wildcardMatches(permission, required)) return true; }
         String current = required;
         while (current.contains(".")) {
             current = current.substring(0, current.lastIndexOf('.'));
@@ -46,7 +44,5 @@ final class AuthPermissionMatcher {
         while (pi < pLen && pattern.charAt(pi) == '*') { pi++; }
         return pi == pLen;
     }
-    private static boolean isPermissionTokenChar(char c) {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
-    }
+    private static boolean isPermissionTokenChar(char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'; }
 }

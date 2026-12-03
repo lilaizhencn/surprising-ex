@@ -36,8 +36,7 @@ public class InstrumentCoreSyncService {
             CoreOrderProtection protection=properties.getRisk().protection();
             for (var value : cache.current(line)) {
                 var attempt=attempts.get(Integer.toString(value.instrumentId()));
-                if (attempt!=null && attempt.lastChangeId()==value.lastChangeId()
-                        && Objects.equals(attempt.protection(), protection)
+                if (attempt!=null && attempt.lastChangeId()==value.lastChangeId() && Objects.equals(attempt.protection(), protection)
                         && (attempt.applied() || now < attempt.retryAfterNanos())) continue;
                 RegisterInstrumentCommand configuration;
                 try {
@@ -48,8 +47,7 @@ public class InstrumentCoreSyncService {
                             now+java.util.concurrent.TimeUnit.SECONDS.toNanos(5),error(failure)));
                     continue;
                 }
-                if (attempt!=null && configuration.equals(attempt.configuration())
-                        && (attempt.applied() || now < attempt.retryAfterNanos())) {
+                if (attempt!=null && configuration.equals(attempt.configuration()) && (attempt.applied() || now < attempt.retryAfterNanos())) {
                     attempts.put(configuration.instrumentId(), new Attempt(value.lastChangeId(), protection, configuration,
                             attempt.commandId(), attempt.outcomeUnknown(), attempt.applied(), attempt.retryAfterNanos(), attempt.error()));
                     continue;
@@ -60,16 +58,14 @@ public class InstrumentCoreSyncService {
             reconciling.set(false);
         }
     }
-    private void applyConfiguration(long lastChangeId, CoreOrderProtection protection,
-                                    RegisterInstrumentCommand configuration, Attempt previous) {
+    private void applyConfiguration(long lastChangeId, CoreOrderProtection protection, RegisterInstrumentCommand configuration, Attempt previous) {
         String error=null;
         UUID id=previous!=null && configuration.equals(previous.configuration()) && previous.outcomeUnknown()
                 ?previous.commandId():UUID.randomUUID();
         boolean outcomeUnknown=false;
         boolean applied=false;
         try {
-            var outcome=gateway.commandOutcome(CoreMessageType.REGISTER_INSTRUMENT,id,0,
-                    TradingCommandCodec.encodeRegisterInstrument(configuration, line));
+            var outcome=gateway.commandOutcome(CoreMessageType.REGISTER_INSTRUMENT,id,0, TradingCommandCodec.encodeRegisterInstrument(configuration, line));
             if (outcome instanceof CoreCommandOutcome.Terminal terminal) {
                 applied=terminal.response().commandStatus()==ResponseStatus.APPLIED;
                 if (!applied) error=terminal.response().resultCode().name();
@@ -99,13 +95,10 @@ public class InstrumentCoreSyncService {
         }
         boolean currentAttempt=attempt!=null && configuration.equals(attempt.configuration());
         boolean applied=currentAttempt && attempt.applied();
-        return new SyncState(line.name(),Integer.toString(instrument.instrumentId()),
-                applied?"APPLIED":currentAttempt && attempt.error()!=null?"BLOCKED":"PENDING",
+        return new SyncState(line.name(),Integer.toString(instrument.instrumentId()), applied?"APPLIED":currentAttempt && attempt.error()!=null?"BLOCKED":"PENDING",
                 currentAttempt?attempt.error():null, applied?instrument.lastChangeId():0);
     }
-    RegisterInstrumentCommand command(InstrumentResponse value) {
-        return command(value, properties.getRisk().protection());
-    }
+    RegisterInstrumentCommand command(InstrumentResponse value) { return command(value, properties.getRisk().protection()); }
     private RegisterInstrumentCommand command(InstrumentResponse value, CoreOrderProtection protection) {
         long settleScale=value.contractType().isInverse()
                 ?cache.scale(line,value.settleAsset()).orElseThrow(()->new IllegalStateException("settlement asset scale is missing")):1L;
@@ -133,11 +126,9 @@ public class InstrumentCoreSyncService {
         CoreInstrumentRiskLimits riskLimits = value.contractType() == ContractType.SPOT ? null : new CoreInstrumentRiskLimits(
                         value.initialMarginRatePpm(), option?0:value.maxLeveragePpm(), value.maxPositionNotionalUnits(),
                         value.userOpenInterestLimitRatePpm(), value.userOpenInterestLimitFloorUnits(), value.riskLimitBrackets().stream()
-                                .map(b -> new CoreRiskLimitBracket(
-                                        b.notionalCapUnits(), option?0:b.maxLeveragePpm(), b.initialMarginRatePpm(),
+                                .map(b -> new CoreRiskLimitBracket(b.notionalCapUnits(), option?0:b.maxLeveragePpm(), b.initialMarginRatePpm(),
                                         b.maintenanceMarginRatePpm(), option?b.optionMarginFactorPpm():0)).toList());
-        return new RegisterInstrumentCommand(
-                Integer.toString(value.instrumentId()), value.baseAsset(), value.quoteAsset(), value.settleAsset(),
+        return new RegisterInstrumentCommand(Integer.toString(value.instrumentId()), value.baseAsset(), value.quoteAsset(), value.settleAsset(),
                 value.notionalMultiplierUnits(), value.contractType().isInverse()?value.priceTickUnits():1L, settleScale, riskLimits,
                 value.makerFeeRatePpm(), value.takerFeeRatePpm(),
                 (value.contractType().isDelivery() || option) && value.expiryTime()!=null?value.expiryTime().toEpochMilli():0,
@@ -146,7 +137,5 @@ public class InstrumentCoreSyncService {
                 supportedTimeInForce, value.contractType() == ContractType.SPOT ? value.quantityStepUnits() : 1L,
                 value.contractType() == ContractType.SPOT ? null : protection);
     }
-    private static String error(RuntimeException failure) {
-        return failure.getMessage()==null?failure.getClass().getSimpleName():failure.getMessage();
-    }
+    private static String error(RuntimeException failure) { return failure.getMessage()==null?failure.getClass().getSimpleName():failure.getMessage(); }
 }

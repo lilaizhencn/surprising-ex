@@ -6,10 +6,7 @@ import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.risk.RiskScanner;
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
@@ -17,18 +14,14 @@ import lombok.RequiredArgsConstructor;
 /** 按结算资产共享保险预算的确定性比例分配。先按触发价格序号、用户、合约、持仓方向及强平编号排序，以大整数计算各缺口比例，整除后的余数按该固定顺序逐项补一。候选唯一性及跨线程引用生命周期由调用方保证。构造约定：只提供保险索赔分组和分配静态入口，不允许单独实例化。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class InsuranceAllocationPolicy {
-    private static final Comparator<RiskScanner.LiquidationOrder> CLAIM_ORDER = Comparator
-            .comparingLong(RiskScanner.LiquidationOrder::triggerPriceSequence)
-            .thenComparingLong(RiskScanner.LiquidationOrder::userId)
-            .thenComparing(value -> value.instrument().instrumentId())
-            .thenComparingInt(value -> value.positionSide().ordinal())
-            .thenComparingLong(RiskScanner.LiquidationOrder::liquidationId);
+    private static final Comparator<RiskScanner.LiquidationOrder> CLAIM_ORDER = Comparator.comparingLong(RiskScanner.LiquidationOrder::triggerPriceSequence)
+            .thenComparingLong(RiskScanner.LiquidationOrder::userId).thenComparing(value -> value.instrument().instrumentId())
+            .thenComparingInt(value -> value.positionSide().ordinal()).thenComparingLong(RiskScanner.LiquidationOrder::liquidationId);
     @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
     public static final class AllocationInputs {
         private final Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset;
     }
-    public static AllocationInputs prepareLaneAllocations(AccountBook accountBook, long[] ids,
-            int[] assetIds, CoreInstrument[] instruments) {
+    public static AllocationInputs prepareLaneAllocations(AccountBook accountBook, long[] ids, int[] assetIds, CoreInstrument[] instruments) {
         CoreGuards.rejectStateIf(accountBook.currentLaneCommandScope() == null, "insurance claim read requires Lane ownership");
         Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset = new HashMap<>();
         for (int index = 0; index < ids.length; index++) {
@@ -83,10 +76,7 @@ public final class InsuranceAllocationPolicy {
         BigInteger total = BigInteger.ZERO;
         for (RiskScanner.LiquidationOrder claim : claims) total = total.add(BigInteger.valueOf(claim.deficitUnits()));
         BigInteger available = BigInteger.valueOf(Math.max(0, availableUnits)).min(total);
-        if (available.signum() == 0) {
-            for (RiskScanner.LiquidationOrder claim : claims) result.put(claim.liquidationId(), 0L);
-            return;
-        }
+        if (available.signum() == 0) { for (RiskScanner.LiquidationOrder claim : claims) result.put(claim.liquidationId(), 0L); return; }
         long[] base = new long[claims.size()];
         BigInteger allocated = BigInteger.ZERO;
         for (int index = 0; index < claims.size(); index++) {

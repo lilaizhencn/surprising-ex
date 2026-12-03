@@ -23,9 +23,7 @@ public class AdminComplianceController {
     private final ProofOfReservesService porService;
     private final AuthService authService;
     private final AdminApprovalService approvalService;
-    public AdminComplianceController(ComplianceService complianceService, ObjectMapper objectMapper) {
-        this(complianceService, objectMapper, null, null, null);
-    }
+    public AdminComplianceController(ComplianceService complianceService, ObjectMapper objectMapper) { this(complianceService, objectMapper, null, null, null); }
     @Autowired
     public AdminComplianceController(ComplianceService complianceService, ObjectMapper objectMapper,
                                      @Autowired(required = false) ProofOfReservesService porService,
@@ -145,9 +143,7 @@ public class AdminComplianceController {
             return res;
         });
     }
-    private AdminRequestMetadata meta(HttpServletRequest req) {
-        return adminMetadata(req, complianceService.approvalHeaderName());
-    }
+    private AdminRequestMetadata meta(HttpServletRequest req) { return adminMetadata(req, complianceService.approvalHeaderName()); }
     private void requirePorRead(String auth) {
         if (porService == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "PoR service unavailable");
         if (authService != null) runVoid(() -> authService.requireAdminPermission(auth, "admin.compliance.read"));

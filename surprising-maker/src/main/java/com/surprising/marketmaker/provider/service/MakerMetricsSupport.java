@@ -17,26 +17,21 @@ import java.util.List;
 final class MakerMetricsSupport {
     private MakerMetricsSupport() {
     }
-    static MarketMakerLiquidityMetric linearLiquidity(MarketMakerProperties properties, InstrumentResponse instrument,
-                                                      OrderBookSnapshotResponse book, Instant now) {
-        if (instrument.contractType() != ContractType.LINEAR_PERPETUAL
-                && instrument.contractType() != ContractType.LINEAR_DELIVERY) {
+    static MarketMakerLiquidityMetric linearLiquidity(MarketMakerProperties properties, InstrumentResponse instrument, OrderBookSnapshotResponse book, Instant now) {
+        if (instrument.contractType() != ContractType.LINEAR_PERPETUAL && instrument.contractType() != ContractType.LINEAR_DELIVERY) {
             return null;
         }
         long ppm = properties.getQuoting().getLiquiditySlippagePpm();
         boolean fresh = book.eventTime() != null && !book.eventTime().isAfter(now)
-                && !book.eventTime().plus(properties.getReferenceMarket().getMaxAge()).isBefore(now)
-                && MakerSimulatedTradeSupport.bestBid(book) > 0
+                && !book.eventTime().plus(properties.getReferenceMarket().getMaxAge()).isBefore(now) && MakerSimulatedTradeSupport.bestBid(book) > 0
                 && MakerSimulatedTradeSupport.bestAsk(book) > MakerSimulatedTradeSupport.bestBid(book);
         return new MarketMakerLiquidityMetric(ppm, properties.getQuoting().getLinearLiquidityTargetNotionalUnits(),
                 bandNotional(book.bids(), OrderSide.SELL, ppm, instrument.notionalMultiplierUnits()),
-                bandNotional(book.asks(), OrderSide.BUY, ppm, instrument.notionalMultiplierUnits()),
-                book.sequence(), book.eventTime(), fresh);
+                bandNotional(book.asks(), OrderSide.BUY, ppm, instrument.notionalMultiplierUnits()), book.sequence(), book.eventTime(), fresh);
     }
     static long bandNotional(List<OrderBookLevel> levels, OrderSide takingSide, long ppm, long multiplier) {
         if (Guards.isEmpty(levels)) return 0;
-        levels = levels.stream().sorted(takingSide == OrderSide.SELL
-                ? Comparator.comparingLong(OrderBookLevel::priceTicks).reversed()
+        levels = levels.stream().sorted(takingSide == OrderSide.SELL ? Comparator.comparingLong(OrderBookLevel::priceTicks).reversed()
                 : Comparator.comparingLong(OrderBookLevel::priceTicks)).toList();
         long best = levels.getFirst().priceTicks();
         Guards.rejectStateIf(best <= 0 || multiplier <= 0, "invalid linear liquidity units");
@@ -47,19 +42,14 @@ final class MakerMetricsSupport {
             long price = level.priceTicks();
             Guards.rejectStateIf(price <= 0 || level.quantitySteps() < 0 || takingSide == OrderSide.BUY && price < previous || takingSide == OrderSide.SELL && price > previous, "invalid liquidity book ordering or amount");
             previous = price;
-            var distance = BigInteger.valueOf(takingSide == OrderSide.BUY ? price - best : best - price)
-                    .multiply(BigInteger.valueOf(1_000_000L));
+            var distance = BigInteger.valueOf(takingSide == OrderSide.BUY ? price - best : best - price).multiply(BigInteger.valueOf(1_000_000L));
             if (distance.compareTo(threshold) > 0) break;
-            notional = notional.add(BigInteger.valueOf(price)
-                    .multiply(BigInteger.valueOf(level.quantitySteps()))
-                    .multiply(BigInteger.valueOf(multiplier)));
+            notional = notional.add(BigInteger.valueOf(price).multiply(BigInteger.valueOf(level.quantitySteps())).multiply(BigInteger.valueOf(multiplier)));
         }
         return notional.longValueExact();
     }
-    static MarketMakerMetricsTotals totals(List<MarketMakerStrategyResponse> strategies, List<MarketMakerStrategyMetric> rows,
-                                           List<MarketMakerAnomaly> anomalies) {
-        return new MarketMakerMetricsTotals(strategies.size(),
-                strategies.stream().filter(MarketMakerStrategyResponse::configuredEnabled).count(),
+    static MarketMakerMetricsTotals totals(List<MarketMakerStrategyResponse> strategies, List<MarketMakerStrategyMetric> rows, List<MarketMakerAnomaly> anomalies) {
+        return new MarketMakerMetricsTotals(strategies.size(), strategies.stream().filter(MarketMakerStrategyResponse::configuredEnabled).count(),
                 strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.RUNNING).count(),
                 strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.DEGRADED).count(),
                 strategies.stream().filter(item -> item.status() == MarketMakerStrategyStatus.PAUSED).count(),

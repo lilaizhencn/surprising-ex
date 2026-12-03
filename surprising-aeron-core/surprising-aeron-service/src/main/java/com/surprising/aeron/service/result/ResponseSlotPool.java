@@ -29,8 +29,7 @@ public final class ResponseSlotPool {
     /** 一次响应编码可使用的数组描述符，保存池归属和槽号。 */
     public static final class Slot {
         @Accessors(fluent = true, chain = false)
-        @Getter
-        byte[] storage;
+        @Getter byte[] storage;
         final boolean 槽池Backed;
         final int slotIndex;
         private java.nio.ByteBuffer writer;
@@ -116,10 +115,7 @@ public final class ResponseSlotPool {
             probe = (probe + 1) & mask;
         }
     }
-    public void release(Slot slot) {
-        if (slot == null || !slot.槽池Backed || slot.slotIndex < 0) return;
-        releaseSlot(slot.slotIndex);
-    }
+    public void release(Slot slot) { if (slot == null || !slot.槽池Backed || slot.slotIndex < 0) return; releaseSlot(slot.slotIndex); }
     public void release(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);

@@ -26,12 +26,9 @@ public class FundingRuntimeConfigService {
         var next = new LifecycleBusinessSettings.Funding(LifecycleSettingsSnapshot.coalesce(calculationEnabled, old.calculationEnabled()),
                 LifecycleSettingsSnapshot.coalesce(settlementEnabled, old.settlementEnabled()),
                 LifecycleSettingsSnapshot.coalesce(coordinationEnabled, old.coordinationEnabled()),
-                LifecycleSettingsSnapshot.coalesce(publishDelayMs, old.publishDelayMs()),
-                LifecycleSettingsSnapshot.coalesce(maxMarkAgeMs, old.maxMarkAgeMs()),
-                LifecycleSettingsSnapshot.coalesce(maxRateAgeMs, old.maxRateAgeMs()),
-                LifecycleSettingsSnapshot.coalesce(settleDelayMs, old.settleDelayMs()),
-                LifecycleSettingsSnapshot.coalesce(batchSize, old.batchSize()),
-                LifecycleSettingsSnapshot.coalesce(maxPagesPerRun, old.maxPagesPerRun()),
+                LifecycleSettingsSnapshot.coalesce(publishDelayMs, old.publishDelayMs()), LifecycleSettingsSnapshot.coalesce(maxMarkAgeMs, old.maxMarkAgeMs()),
+                LifecycleSettingsSnapshot.coalesce(maxRateAgeMs, old.maxRateAgeMs()), LifecycleSettingsSnapshot.coalesce(settleDelayMs, old.settleDelayMs()),
+                LifecycleSettingsSnapshot.coalesce(batchSize, old.batchSize()), LifecycleSettingsSnapshot.coalesce(maxPagesPerRun, old.maxPagesPerRun()),
                 LifecycleSettingsSnapshot.coalesce(leaseDurationMs, old.leaseDurationMs()));
         settings.save(new LifecycleBusinessSettings(next, all.liquidation(), all.insurance(), all.adl()), expectedVersion, admin, reason);
         return current();

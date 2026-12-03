@@ -39,13 +39,10 @@ public class FundingRateInputRepository {
         List<FundingRateInput> result = new ArrayList<>(markPrices.size());
         for (MarkPriceEvent mark : markPrices) {
             var instrument = snapshotCache.current(productLine, InstrumentIds.parse(mark.instrumentId()), mark.instrumentChangeId()).orElse(null);
-            if (instrument == null || instrument.status() != InstrumentStatus.TRADING
-                    || instrument.fundingIntervalHours() <= 0 || mark.markPrice() == null
+            if (instrument == null || instrument.status() != InstrumentStatus.TRADING || instrument.fundingIntervalHours() <= 0 || mark.markPrice() == null
                     || mark.indexPrice() == null || mark.indexPrice().signum() <= 0) continue;
-            long premium = mark.markPrice().subtract(mark.indexPrice()).multiply(MILLION)
-                    .divide(mark.indexPrice(), 0, RoundingMode.HALF_UP).longValueExact();
-            result.add(new FundingRateInput(mark.instrumentId(), mark.sequence(), premium,
-                    instrument.interestRatePpm(), instrument.fundingRateFloorPpm(),
+            long premium = mark.markPrice().subtract(mark.indexPrice()).multiply(MILLION).divide(mark.indexPrice(), 0, RoundingMode.HALF_UP).longValueExact();
+            result.add(new FundingRateInput(mark.instrumentId(), mark.sequence(), premium, instrument.interestRatePpm(), instrument.fundingRateFloorPpm(),
                     instrument.fundingRateCapPpm(), instrument.fundingIntervalHours(), mark.eventTime()));
         }
         return List.copyOf(result);

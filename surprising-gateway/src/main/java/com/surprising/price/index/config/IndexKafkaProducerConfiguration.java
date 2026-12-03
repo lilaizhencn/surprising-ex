@@ -21,22 +21,18 @@ import org.springframework.util.backoff.FixedBackOff;
 public class IndexKafkaProducerConfiguration {
     @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String defaultBootstrapServers = "localhost:9092";
-    @Bean
-    public ProducerFactory<String, Object> indexProducerFactory(
+    @Bean public ProducerFactory<String, Object> indexProducerFactory(
             @Qualifier("gatewaySharedJsonProducerFactory") ProducerFactory<String, Object> shared) {
         return KafkaBootstrapServers.nonDisposableDelegate(shared);
     }
-    @Bean
-    public KafkaTemplate<String, Object> indexKafkaTemplate(
+    @Bean public KafkaTemplate<String, Object> indexKafkaTemplate(
             @Qualifier("indexProducerFactory") ProducerFactory<String, Object> indexProducerFactory) {
         return new KafkaTemplate<>(indexProducerFactory);
     }
-    @Bean
-    public ConsumerFactory<String, String> indexAuditConsumerFactory(IndexPriceProperties properties) {
+    @Bean public ConsumerFactory<String, String> indexAuditConsumerFactory(IndexPriceProperties properties) {
         return consumerFactory(properties, properties.getKafka().getGroupId() + "-audit-writer", "earliest");
     }
-    @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> indexAuditKafkaListenerContainerFactory(
+    @Bean public ConcurrentKafkaListenerContainerFactory<String, String> indexAuditKafkaListenerContainerFactory(
             @Qualifier("indexAuditConsumerFactory") ConsumerFactory<String, String> consumerFactory,
             IndexPriceProperties properties) {
         ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
@@ -49,8 +45,7 @@ public class IndexKafkaProducerConfiguration {
     }
     private ConsumerFactory<String, String> consumerFactory(IndexPriceProperties properties, String groupId, String autoOffsetReset) {
         Map<String, Object> config = new HashMap<>();
-        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
         config.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);

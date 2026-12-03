@@ -11,8 +11,7 @@ public class GatewayAuthChallengeRepository {
     private static final String COLS = "challenge_id, user_id, purpose, channel, destination, code_hash, expires_at, attempts, consumed_at";
     private final JpaSqlOperations jdbcTemplate;
     public GatewayAuthChallengeRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public AuthChallenge create(long userId, String purpose, String channel, String destination,
-                                String codeHash, Instant expiresAt, String requestIp, Instant now) {
+    public AuthChallenge create(long userId, String purpose, String channel, String destination, String codeHash, Instant expiresAt, String requestIp, Instant now) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO gateway_auth_challenges (user_id, purpose, channel, destination, code_hash, expires_at, attempts, request_ip, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, 0, CAST(? AS inet), ?) RETURNING """ + " " + COLS, AuthChallenge.class, userId, purpose, channel, destination, codeHash, expiresAt, requestIp, now);

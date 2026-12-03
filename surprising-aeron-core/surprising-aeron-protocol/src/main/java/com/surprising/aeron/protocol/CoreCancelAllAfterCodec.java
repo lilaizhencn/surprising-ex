@@ -2,9 +2,7 @@ package com.surprising.aeron.protocol;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 public final class CoreCancelAllAfterCodec {
     private static final int VERSION = 3;
@@ -33,8 +31,7 @@ public final class CoreCancelAllAfterCodec {
         return command;
     }
     public static byte[] encodeQuery(long userId, String symbolScope, long dueAtEpochMillis, int limit) {
-        return new Writer(64).intValue(VERSION).longValue(userId)
-                .text(Objects.requireNonNullElse(symbolScope, ""), MAX_TEXT_BYTES, true)
+        return new Writer(64).intValue(VERSION).longValue(userId).text(Objects.requireNonNullElse(symbolScope, ""), MAX_TEXT_BYTES, true)
                 .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
     public static Query decodeQuery(byte[] payload) {
@@ -47,8 +44,7 @@ public final class CoreCancelAllAfterCodec {
     public static byte[] encodeList(List<CoreCancelAllAfterView> values) {
         Writer w = new Writer(8 + values.size() * 48).intValue(VERSION).intValue(values.size());
         for (CoreCancelAllAfterView v : values) {
-            w.longValue(v.userId()).text(v.symbolScope(), MAX_TEXT_BYTES, true)
-                    .intValue(v.status().wireCode()).longValue(v.triggerAtEpochMillis())
+            w.longValue(v.userId()).text(v.symbolScope(), MAX_TEXT_BYTES, true).intValue(v.status().wireCode()).longValue(v.triggerAtEpochMillis())
                     .longValue(v.updatedAtEpochMillis()).longValue(v.revision());
         }
         return w.toByteArray();

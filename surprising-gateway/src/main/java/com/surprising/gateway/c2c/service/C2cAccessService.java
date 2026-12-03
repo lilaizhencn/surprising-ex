@@ -50,8 +50,7 @@ public class C2cAccessService {
         compliance.requireWithdrawalEligibility(userId);
         if (market.requireKyc()) {
             var kyc = compliance.kyc(userId);
-            if (kyc == null || !"VERIFIED".equals(kyc.status())
-                    || (kyc.expiresAt() != null && !kyc.expiresAt().isAfter(Instant.now())))
+            if (kyc == null || !"VERIFIED".equals(kyc.status()) || (kyc.expiresAt() != null && !kyc.expiresAt().isAfter(Instant.now())))
                 throw C2cProblem.conflict("请先完成有效身份认证");
         }
     }

@@ -34,7 +34,5 @@ public class LoginChallengeRepository {
     public void failed(String tokenHash) {
         jdbc.update("UPDATE gateway_login_challenges SET attempts = attempts + 1 WHERE token_hash = ? AND attempts < 5", tokenHash);
     }
-    public void consume(String tokenHash) {
-        jdbc.update("UPDATE gateway_login_challenges SET consumed = true WHERE token_hash = ?", tokenHash);
-    }
+    public void consume(String tokenHash) { jdbc.update("UPDATE gateway_login_challenges SET consumed = true WHERE token_hash = ?", tokenHash); }
 }

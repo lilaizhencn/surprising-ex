@@ -28,17 +28,11 @@ public class GoogleIdentityClient {
         factory.setReadTimeout(Duration.ofSeconds(10));
         decoder = decoder("https://www.googleapis.com/oauth2/v3/certs", RestClient.builder().requestFactory(factory).build());
     }
-    GoogleIdentityClient(GoogleLoginProperties properties, JwtDecoder decoder) {
-        this.properties = properties;
-        this.decoder = decoder;
-    }
+    GoogleIdentityClient(GoogleLoginProperties properties, JwtDecoder decoder) { this.properties = properties; this.decoder = decoder; }
     public static NimbusJwtDecoder decoder(String jwksUri, RestClient http) {
-        var decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).restOperations(JwkRestOperations.adapt(http))
-                .jwsAlgorithm(SignatureAlgorithm.RS256).build();
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(), token ->
-                isGoogleIssuer(token.getClaimAsString("iss"))
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
+        var decoder = NimbusJwtDecoder.withJwkSetUri(jwksUri).restOperations(JwkRestOperations.adapt(http)).jwsAlgorithm(SignatureAlgorithm.RS256).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(new JwtTimestampValidator(), token -> isGoogleIssuer(token.getClaimAsString("iss"))
+                        ? OAuth2TokenValidatorResult.success() : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return decoder;
     }
     public Profile verify(String credential, String nonce, String platform) {
@@ -53,15 +47,12 @@ public class GoogleIdentityClient {
     public static Profile validate(Jwt token, GoogleLoginProperties properties, String nonce, String platform, Instant now) {
         String presenter = token.getClaimAsString("azp");
         boolean validPresenter = switch (platform) {
-            case "WEB" -> (presenter == null || presenter.equals(properties.getWebClientId()))
-                    && nonce != null && nonce.equals(token.getClaimAsString("nonce"));
-            case "ANDROID" -> properties.androidEnabled() && presenter != null
-                    && properties.getAndroidClientIds().contains(presenter);
+            case "WEB" -> (presenter == null || presenter.equals(properties.getWebClientId())) && nonce != null && nonce.equals(token.getClaimAsString("nonce"));
+            case "ANDROID" -> properties.androidEnabled() && presenter != null && properties.getAndroidClientIds().contains(presenter);
             case "IOS" -> properties.iosEnabled() && properties.getIosClientId().equals(presenter);
             default -> false;
         };
-        if (!properties.enabled() || !validPresenter
-                || !isGoogleIssuer(token.getClaimAsString("iss"))
+        if (!properties.enabled() || !validPresenter || !isGoogleIssuer(token.getClaimAsString("iss"))
                 || !List.of(properties.getWebClientId()).equals(token.getAudience())
                 || token.getSubject() == null || !GOOGLE_SUBJECT.matcher(token.getSubject()).matches()
                 || token.getIssuedAt() == null || token.getIssuedAt().isAfter(now.plusSeconds(30))

@@ -38,10 +38,7 @@ public interface OrderResultTarget {
         for (int index = 0; index < target.resultCount(); index++) {
             if (target.resultPrepared(index)) continue;
             Order order = lane.order(target.resultOrderId(index));
-            if (order == null) {
-                long original = target.resultOriginalOrderId(index);
-                if (original > 0) order = lane.order(original);
-            }
+            if (order == null) { long original = target.resultOriginalOrderId(index); if (original > 0) order = lane.order(original); }
             target.resultOrder(index, order, order == null ? null : identities.instrumentId(order.symbolId()));
         }
     }

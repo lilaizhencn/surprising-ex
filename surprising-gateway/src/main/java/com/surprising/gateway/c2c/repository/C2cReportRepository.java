@@ -2,9 +2,7 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cAdminRows.Report;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_reports。 */
@@ -16,8 +14,7 @@ public class C2cReportRepository {
         return jdbc.queryOptional("SELECT * FROM c2c_reports WHERE report_id=?" + (lock ? " FOR UPDATE" : ""), Report.class, id);
     }
     public void decide(UUID id, String status, String reason, long reviewer) {
-        jdbc.update("UPDATE c2c_reports SET status=?, review_reason=?, reviewed_by=?, reviewed_at=now() WHERE report_id=?",
-                status, reason, reviewer, id);
+        jdbc.update("UPDATE c2c_reports SET status=?, review_reason=?, reviewed_by=?, reviewed_at=now() WHERE report_id=?", status, reason, reviewer, id);
     }
     public List<Report> adminPage(String status, Long userId, int count, int offset) {
         return jdbc.query("""

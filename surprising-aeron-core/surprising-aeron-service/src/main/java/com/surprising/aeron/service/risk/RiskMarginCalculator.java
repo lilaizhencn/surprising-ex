@@ -23,11 +23,9 @@ public final class RiskMarginCalculator {
         }
         requireOptionRiskPrices(instrument, command.indexPriceTicks(), command.forwardPriceTicks());
         accountBook.putMarkPrice(new MarkPrice(symbolId, instrument, command.markPriceTicks(),
-                command.indexPriceTicks(), command.forwardPriceTicks(), command.priceSequence(),
-                command.generatedAtEpochMillis(), command.lastPriceTicks()));
+                command.indexPriceTicks(), command.forwardPriceTicks(), command.priceSequence(), command.generatedAtEpochMillis(), command.lastPriceTicks()));
         RiskScanner.State currentScan = accountBook.riskScan(symbolId);
-        long scanStart = currentScan != null && !currentScan.riskComplete()
-                ? currentScan.scanStartPriceSequence() : command.priceSequence();
+        long scanStart = currentScan != null && !currentScan.riskComplete() ? currentScan.scanStartPriceSequence() : command.priceSequence();
         int accountLaneId = currentScan != null && !currentScan.riskComplete() ? currentScan.accountLaneId() : 0;
         boolean disabled = !accountBook.riskScanControl().enabled();
         var progress = !disabled && currentScan != null && !currentScan.riskComplete()
@@ -46,8 +44,7 @@ public final class RiskMarginCalculator {
     public static boolean canLiquidate(com.surprising.instrument.api.model.InstrumentApiModels.ContractType type, long quantity) {
         return quantity != 0 && !(type.isOption() && quantity > 0);
     }
-    public record Snapshot(long userId, int symbolId, CorePositionSide positionSide,
-                                  long priceSequence, long equityUnits, long unrealizedPnlUnits,
+    public record Snapshot(long userId, int symbolId, CorePositionSide positionSide, long priceSequence, long equityUnits, long unrealizedPnlUnits,
                                   long maintenanceMarginUnits, long marginRatioPpm) {
     public Snapshot {
         CoreGuards.rejectIf(userId <= 0 || symbolId < 0 || positionSide == null || priceSequence <= 0 || maintenanceMarginUnits < 0 || marginRatioPpm < 0, "invalid runtime risk snapshot");

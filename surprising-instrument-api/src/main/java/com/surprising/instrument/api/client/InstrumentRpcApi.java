@@ -13,9 +13,7 @@ public interface InstrumentRpcApi {
     InstrumentResponse latest(@RequestParam("instrumentId") int instrumentId,
                               @RequestParam("productLine") ProductLine productLine);
 
-    default InstrumentQueryResponse list(InstrumentType type, InstrumentStatus status) {
-        return list(null, type, status);
-    }
+    default InstrumentQueryResponse list(InstrumentType type, InstrumentStatus status) { return list(null, type, status); }
 
     @GetMapping("/internal/v1/instruments/list")
     InstrumentQueryResponse list(@RequestParam(value = "productLine", required = false) ProductLine productLine,

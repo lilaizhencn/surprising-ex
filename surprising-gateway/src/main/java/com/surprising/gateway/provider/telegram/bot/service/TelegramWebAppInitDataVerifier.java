@@ -5,10 +5,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,9 +17,7 @@ public class TelegramWebAppInitDataVerifier {
     private static final Logger log = LoggerFactory.getLogger(TelegramWebAppInitDataVerifier.class);
     private static final Duration MAX_AUTH_AGE = Duration.ofHours(24);
     private final ObjectMapper objectMapper;
-    public TelegramWebAppInitDataVerifier(ObjectMapper objectMapper) {
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
-    }
+    public TelegramWebAppInitDataVerifier(ObjectMapper objectMapper) { this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper"); }
     public record VerifiedUser(long telegramId, String firstName, String lastName, String username, String languageCode) {
         public String getDisplayName() {
             if (firstName != null && lastName != null) return firstName + " " + lastName;
@@ -43,10 +38,8 @@ public class TelegramWebAppInitDataVerifier {
                 if ("hash".equals(k)) receivedHash = v; else params.put(k, v);
             }
             if (Guards.isBlank(receivedHash) || !isFreshAuthDate(params.get("auth_date"))) { return Optional.empty(); }
-            String dataCheck = params.entrySet().stream()
-                    .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("\n"));
-            byte[] secretKey = Sha256Digests.hmacSha256(
-                    "WebAppData".getBytes(StandardCharsets.UTF_8), botToken.getBytes(StandardCharsets.UTF_8));
+            String dataCheck = params.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("\n"));
+            byte[] secretKey = Sha256Digests.hmacSha256("WebAppData".getBytes(StandardCharsets.UTF_8), botToken.getBytes(StandardCharsets.UTF_8));
             String calcHex = Sha256Digests.hmacSha256Hex(secretKey, dataCheck.getBytes(StandardCharsets.UTF_8));
             if (!Sha256Digests.constantTimeEquals(calcHex, receivedHash.toLowerCase())) {
                 log.warn("Telegram WebApp initData hash mismatch!");
@@ -55,8 +48,7 @@ public class TelegramWebAppInitDataVerifier {
             String userJson = params.get("user");
             if (Guards.isBlank(userJson)) return Optional.empty();
             Map<?, ?> u = objectMapper.readValue(userJson, Map.class);
-            return Optional.of(new VerifiedUser(((Number) u.get("id")).longValue(),
-                    (String) u.get("first_name"), (String) u.get("last_name"),
+            return Optional.of(new VerifiedUser(((Number) u.get("id")).longValue(), (String) u.get("first_name"), (String) u.get("last_name"),
                     (String) u.get("username"), (String) u.get("language_code")));
         } catch (Exception ex) {
             log.error("Failed to verify Telegram WebApp initData: {}", ex.getMessage());

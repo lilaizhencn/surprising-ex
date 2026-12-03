@@ -13,15 +13,11 @@ import org.jsoup.safety.Safelist;
 public final class RichArticle {
     public static final int MAX_HTML_LENGTH = 64_000;
     public static final String MEDIA_PATH = "/api/v1/content/media/";
-    private static final Pattern MEDIA = Pattern.compile(Pattern.quote(MEDIA_PATH)
-            + "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    private static final Cleaner CLEANER = new Cleaner(new Safelist()
-            .addTags("p", "br", "h2", "h3", "strong", "b", "em", "i", "u", "s", "blockquote",
+    private static final Pattern MEDIA = Pattern.compile(Pattern.quote(MEDIA_PATH) + "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    private static final Cleaner CLEANER = new Cleaner(new Safelist().addTags("p", "br", "h2", "h3", "strong", "b", "em", "i", "u", "s", "blockquote",
                     "ul", "ol", "li", "hr", "code", "pre", "a", "img", "audio", "video")
-            .addAttributes("a", "href", "title").addProtocols("a", "href", "https", "mailto")
-            .addAttributes("img", "src", "alt", "title")
-            .addAttributes("audio", "src").addAttributes("video", "src")
-            .addEnforcedAttribute("a", "rel", "noopener noreferrer nofollow"));
+            .addAttributes("a", "href", "title").addProtocols("a", "href", "https", "mailto").addAttributes("img", "src", "alt", "title")
+            .addAttributes("audio", "src").addAttributes("video", "src").addEnforcedAttribute("a", "rel", "noopener noreferrer nofollow"));
     private RichArticle() { }
     public record Article(String html, String text, List<UUID> mediaIds) { }
     public static Article clean(String value) { return clean(value,12_000); }

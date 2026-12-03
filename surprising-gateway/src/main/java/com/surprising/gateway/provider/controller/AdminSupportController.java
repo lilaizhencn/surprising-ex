@@ -18,9 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminSupportController {
     private static final int DEFAULT_LIMIT = 25;
     private final SupportTicketService supportTicketService;
-    public AdminSupportController(SupportTicketService supportTicketService) {
-        this.supportTicketService = supportTicketService;
-    }
+    public AdminSupportController(SupportTicketService supportTicketService) { this.supportTicketService = supportTicketService; }
     @GetMapping("/users/{userId}/overview")
     public SupportUserOverviewResponse overview(@RequestHeader("Authorization") String authorization,
                                                 @PathVariable("userId") long userId) {
@@ -39,8 +37,7 @@ public class AdminSupportController {
         return execute(() -> {
             var page = supportTicketService.adminTicketsPage(
                     authorization, userId, SupportRequestBinding.optionalStatus(status), SupportRequestBinding.tickets(limit, cursor, sort));
-            return new SupportTicketQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                    page.hasMore(), page.sort(), page.limit());
+            return new SupportTicketQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
         });
     }
     @PostMapping("/users/{userId}/tickets")
@@ -48,15 +45,11 @@ public class AdminSupportController {
             @RequestHeader("Authorization") String authorization,
             @PathVariable("userId") long userId,
             @RequestBody(required = false) CreateSupportTicketRequest request) {
-        CreateSupportTicketRequest body = request == null
-                ? new CreateSupportTicketRequest(null, null, null, null, null)
-                : request;
+        CreateSupportTicketRequest body = request == null ? new CreateSupportTicketRequest(null, null, null, null, null) : request;
         return execute(() -> {
-            var mutation = supportTicketService.adminCreateTicket(authorization, userId,
-                    SupportRequestBinding.requireText(body.title(), "title", 160),
+            var mutation = supportTicketService.adminCreateTicket(authorization, userId, SupportRequestBinding.requireText(body.title(), "title", 160),
                     SupportRequestBinding.normalizeCode(body.category(), "GENERAL", "category"),
-                    SupportRequestBinding.normalizePriority(body.priority()), body.assignedAdminUserId(),
-                    SupportRequestBinding.initialNote(body.initialNote()));
+                    SupportRequestBinding.normalizePriority(body.priority()), body.assignedAdminUserId(), SupportRequestBinding.initialNote(body.initialNote()));
             return new SupportTicketDetailResponse(mutation.ticket(), mutation.notes().size(), mutation.notes());
         });
     }
@@ -68,19 +61,15 @@ public class AdminSupportController {
                                             @RequestParam(value = "sort", required = false) String sort) {
         return execute(() -> {
             var page = supportTicketService.adminNotesPage(authorization, ticketId, SupportRequestBinding.notes(limit, cursor, sort));
-            return new SupportTicketNotesResponse(page.items().size(), page.items(), page.nextCursor(),
-                    page.hasMore(), page.sort(), page.limit());
+            return new SupportTicketNotesResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
         });
     }
     @PostMapping("/tickets/{ticketId}/notes")
     public SupportTicketNote addNote(@RequestHeader("Authorization") String authorization,
                                      @PathVariable("ticketId") long ticketId,
                                      @RequestBody(required = false) SupportTicketNoteRequest request) {
-        SupportTicketNoteRequest body = request == null
-                ? new SupportTicketNoteRequest(null, null, null)
-                : request;
-        return execute(() -> supportTicketService.adminAddNote(
-                authorization, ticketId, SupportRequestBinding.normalizeNoteType(body.noteType()),
+        SupportTicketNoteRequest body = request == null ? new SupportTicketNoteRequest(null, null, null) : request;
+        return execute(() -> supportTicketService.adminAddNote(authorization, ticketId, SupportRequestBinding.normalizeNoteType(body.noteType()),
                 SupportRequestBinding.normalizeVisibility(body.visibility()), SupportRequestBinding.requireText(body.body(), "body", 2000)));
     }
     @PostMapping("/tickets/{ticketId}/status")
@@ -88,12 +77,9 @@ public class AdminSupportController {
             @RequestHeader("Authorization") String authorization,
             @PathVariable("ticketId") long ticketId,
             @RequestBody(required = false) SupportTicketStatusRequest request) {
-        SupportTicketStatusRequest body = request == null
-                ? new SupportTicketStatusRequest(null, null)
-                : request;
+        SupportTicketStatusRequest body = request == null ? new SupportTicketStatusRequest(null, null) : request;
         return execute(() -> {
-            var mutation = supportTicketService.adminUpdateStatus(
-                    authorization, ticketId, SupportRequestBinding.normalizeTicketStatus(body.status()),
+            var mutation = supportTicketService.adminUpdateStatus(authorization, ticketId, SupportRequestBinding.normalizeTicketStatus(body.status()),
                     SupportRequestBinding.requireText(body.reason(), "reason", 2000));
             return new SupportTicketDetailResponse(mutation.ticket(), mutation.notes().size(), mutation.notes());
         });
@@ -113,19 +99,13 @@ public class AdminSupportController {
     }
     public record SupportUserOverviewResponse(Instant generatedAt, SupportUserSummary user, SupportComplianceSummary compliance) {
     }
-    public record SupportTicketQueryResponse(int ticketCount, List<SupportTicket> tickets, String nextCursor, boolean hasMore, String sort,
-                                             int limit) {
-        public SupportTicketQueryResponse(int ticketCount, List<SupportTicket> tickets) {
-            this(ticketCount, tickets, null, false, null, ticketCount);
-        }
+    public record SupportTicketQueryResponse(int ticketCount, List<SupportTicket> tickets, String nextCursor, boolean hasMore, String sort, int limit) {
+        public SupportTicketQueryResponse(int ticketCount, List<SupportTicket> tickets) { this(ticketCount, tickets, null, false, null, ticketCount); }
     }
     public record SupportTicketDetailResponse(SupportTicket ticket, int noteCount, List<SupportTicketNote> notes) {
     }
-    public record SupportTicketNotesResponse(int noteCount, List<SupportTicketNote> notes, String nextCursor, boolean hasMore, String sort,
-                                             int limit) {
-        public SupportTicketNotesResponse(int noteCount, List<SupportTicketNote> notes) {
-            this(noteCount, notes, null, false, "createdAt.asc", noteCount);
-        }
+    public record SupportTicketNotesResponse(int noteCount, List<SupportTicketNote> notes, String nextCursor, boolean hasMore, String sort, int limit) {
+        public SupportTicketNotesResponse(int noteCount, List<SupportTicketNote> notes) { this(noteCount, notes, null, false, "createdAt.asc", noteCount); }
     }
     public record CreateSupportTicketRequest(String title, String category, String priority, Long assignedAdminUserId, String initialNote) {
     }

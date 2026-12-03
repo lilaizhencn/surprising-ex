@@ -24,12 +24,9 @@ public final class CoreAdlQueryCodec {
     public static byte[] encodeCandidates(List<CoreAdlCandidateView> candidates) {
         Writer w = new Writer(4 + candidates.size() * 128).intValue(candidates.size());
         for (var v : candidates) {
-            w.longValue(v.userId()).text(v.instrumentId()).text(v.asset())
-                    .intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode())
-                    .longValue(v.signedQuantitySteps()).longValue(v.entryPriceTicks())
-                    .longValue(v.markPriceTicks()).longValue(v.markPriceSequence())
-                    .longValue(v.notionalUnits()).longValue(v.unrealizedProfitUnits())
-                    .longValue(v.marginUnits()).longValue(v.profitRatePpm())
+            w.longValue(v.userId()).text(v.instrumentId()).text(v.asset()).intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode())
+                    .longValue(v.signedQuantitySteps()).longValue(v.entryPriceTicks()).longValue(v.markPriceTicks()).longValue(v.markPriceSequence())
+                    .longValue(v.notionalUnits()).longValue(v.unrealizedProfitUnits()).longValue(v.marginUnits()).longValue(v.profitRatePpm())
                     .longValue(v.effectiveLeveragePpm()).longValue(v.priorityScorePpm());
         }
         return w.toByteArray();

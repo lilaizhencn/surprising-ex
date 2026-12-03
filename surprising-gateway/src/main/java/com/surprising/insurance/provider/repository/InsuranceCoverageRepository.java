@@ -14,8 +14,7 @@ import org.springframework.stereotype.Repository;
 public class InsuranceCoverageRepository {
     private final JpaSqlOperations jdbcTemplate;
     public InsuranceCoverageRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public void insertCompleted(long coverageId, String accountType, CoreLiquidationProjection deficit,
-                                long coveredUnits, long remainingDeficit, Instant now) {
+    public void insertCompleted(long coverageId, String accountType, CoreLiquidationProjection deficit, long coveredUnits, long remainingDeficit, Instant now) {
         String cmdId = "AERON:" + deficit.liquidationId();
         int inserted = jdbcTemplate.update("""
                 INSERT INTO insurance_deficit_coverages (
@@ -28,8 +27,7 @@ public class InsuranceCoverageRepository {
         Guards.rejectStateIf(inserted != 0 && inserted != 1, "failed to write Aeron insurance coverage audit");
     }
 
-    public AdminCursorPage.CursorPage<InsuranceCoverageResponse> page(String accountType, Long userId, String asset,
-                                                                      InsuranceHistoryPageQuery query) {
+    public AdminCursorPage.CursorPage<InsuranceCoverageResponse> page(String accountType, Long userId, String asset, InsuranceHistoryPageQuery query) {
         int safeLimit = query.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "coverage_id", query.descending());
         AdminCursorPage.Cursor decodedCursor = query.afterTime() == null ? null : new AdminCursorPage.Cursor(query.afterTime(), query.afterId());
@@ -42,8 +40,7 @@ public class InsuranceCoverageRepository {
         List<InsuranceCoverageResponse> rows = jdbcTemplate.query("""
                 SELECT * FROM insurance_deficit_coverages
                  WHERE account_type = ? AND (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR asset = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                        sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
                 InsuranceCoverageResponse.class, args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, InsuranceCoverageResponse::createdAt, InsuranceCoverageResponse::coverageId);
     }

@@ -10,8 +10,7 @@ public final class AuthModels {
     private AuthModels() {}
 
     /** Controller 已绑定的创建审批命令，不包含身份、有效期或持久化状态。 */
-    public record AdminApprovalCommand(String service, String httpMethod, String requestPath,
-                                       String queryString, String requestBodySha256, String reason) {
+    public record AdminApprovalCommand(String service, String httpMethod, String requestPath, String queryString, String requestBodySha256, String reason) {
     }
     public record AdminApprovalCreateRequest(
             @NotBlank String service,
@@ -23,8 +22,7 @@ public final class AuthModels {
     public record AdminApprovalDecisionRequest(
             @Size(max = 1000) String reason) {
     }
-    public record AdminApprovalQueryResponse(int count, List<AdminApprovalResponse> approvals, String nextCursor, boolean hasMore,
-            String sort, int limit) {
+    public record AdminApprovalQueryResponse(int count, List<AdminApprovalResponse> approvals, String nextCursor, boolean hasMore, String sort, int limit) {
     }
 
     /** HTTP 绑定结果；格式错误保留为事实，由业务开关决定是否要求审批，不保留原始 Header。 */
@@ -32,8 +30,7 @@ public final class AuthModels {
     }
     public record AdminApprovalResponse(long approvalId, long requesterUserId, String requesterUsername, Long approverUserId,
             String approverUsername, String service, String httpMethod, String requestPath, String queryString, String requestBodySha256,
-            String reason, String decisionReason, String status, Instant requestedAt, Instant expiresAt, Instant decidedAt,
-            Instant consumedAt) {
+            String reason, String decisionReason, String status, Instant requestedAt, Instant expiresAt, Instant decidedAt, Instant consumedAt) {
     }
     public record AdminMfaEnrollmentResponse(boolean enabled, String secret, String otpauthUri, Instant generatedAt) {
     }
@@ -42,13 +39,11 @@ public final class AuthModels {
     public record AdminMfaVerificationRequest(
             @NotBlank String totpCode) {
     }
-    public record AdminOperationLogQueryResponse(int count, List<AdminOperationLogResponse> logs, String nextCursor, boolean hasMore,
-            String sort, int limit) {
+    public record AdminOperationLogQueryResponse(int count, List<AdminOperationLogResponse> logs, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record AdminOperationLogResponse(long operationId, Long adminUserId, String adminUsername, List<String> adminRoles,
             String service, String httpMethod, String requestPath, String queryString, String targetUri, String requestBodySha256,
-            Integer responseStatus, Long durationMs, boolean success, String errorMessage, String userAgent, String ipAddress,
-            Instant createdAt) {
+            Integer responseStatus, Long durationMs, boolean success, String errorMessage, String userAgent, String ipAddress, Instant createdAt) {
     }
 
     /** 后台操作的原生审计事实；协议元数据由入口提供。 */
@@ -72,8 +67,7 @@ public final class AuthModels {
     }
     public record AdminRoleResponse(String roleCode, String roleName, int permissionCount, Instant createdAt) {
     }
-    public record AdminSessionQueryResponse(int count, List<AdminSessionResponse> sessions, String nextCursor, boolean hasMore, String sort,
-            int limit) {
+    public record AdminSessionQueryResponse(int count, List<AdminSessionResponse> sessions, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record AdminSessionResponse(long sessionId, long userId, boolean active, Instant expiresAt, Instant revokedAt, String userAgent,
             String ipAddress, String deviceId, Instant createdAt, Instant updatedAt) {
@@ -84,8 +78,7 @@ public final class AuthModels {
     }
     public record AdminSessionRevokeResponse(int revoked, Instant revokedAt) {
     }
-    public record AdminUserQueryResponse(int count, List<AuthenticatedUser> users, String nextCursor, boolean hasMore, String sort,
-            int limit) {
+    public record AdminUserQueryResponse(int count, List<AuthenticatedUser> users, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record AdminUserRolesRequest(List<@NotBlank String> roles) {
     }
@@ -102,8 +95,7 @@ public final class AuthModels {
     }
 
     /** HTTP绑定后的精确时间戳、窗口与原始签名载荷；不携带Servlet请求。 */
-    public record ApiKeyAuthenticationRequest(String apiKey, String ipAddress, long timestamp,
-                                               long recvWindow, String signature, String canonical) {
+    public record ApiKeyAuthenticationRequest(String apiKey, String ipAddress, long timestamp, long recvWindow, String signature, String canonical) {
     }
     public record AuthChallenge(long challengeId, long userId, String purpose, String channel, String destination, String codeHash,
                 Instant expiresAt, int attempts, Instant consumedAt) {
@@ -119,15 +111,11 @@ public final class AuthModels {
     /** HTTP绑定后的原生分页；排序只表示业务字段/方向，不包含SQL列名。 */
     public record AuthPageQuery(int limit, Cursor after, Order order) {
         public enum Order {
-            CREATED_DESC("createdAt", true), CREATED_ASC("createdAt", false),
-            UPDATED_DESC("updatedAt", true), UPDATED_ASC("updatedAt", false),
+            CREATED_DESC("createdAt", true), CREATED_ASC("createdAt", false), UPDATED_DESC("updatedAt", true), UPDATED_ASC("updatedAt", false),
             REQUESTED_DESC("requestedAt", true), REQUESTED_ASC("requestedAt", false);
             private final String field;
             private final boolean descending;
-            Order(String field, boolean descending) {
-                this.field = field;
-                this.descending = descending;
-            }
+            Order(String field, boolean descending) { this.field = field; this.descending = descending; }
             public String field() { return field; }
             public boolean descending() { return descending; }
             public String token() { return field + (descending ? ".desc" : ".asc"); }
@@ -137,17 +125,14 @@ public final class AuthModels {
     /** 登录结果：accessToken 是登录令牌（JWT），有效性由 Valkey 会话决定；浏览器登录时令牌只放在 Cookie 里，body 里为空。 */
     public record AuthResponse(AuthenticatedUser user, String accessToken, Instant sessionExpiresAt, boolean requiresEmailVerification,
             boolean browserSession, OperatingAccount operatingAccount) implements LoginResult {
-        public AuthResponse(AuthenticatedUser user, String accessToken, Instant sessionExpiresAt) {
-            this(user, accessToken, sessionExpiresAt, false, false, null);
-        }
+        public AuthResponse(AuthenticatedUser user, String accessToken, Instant sessionExpiresAt) { this(user, accessToken, sessionExpiresAt, false, false, null); }
     }
     public record AuthenticatedUser(long userId, String username, String email, String status, List<String> roles, Instant createdAt,
             String displayName, String statusReason, Instant frozenUntil) {
         public AuthenticatedUser(long userId, String username, String email, String status, List<String> roles, Instant createdAt) {
             this(userId, username, email, status, roles, createdAt, null, null, null);
         }
-        public AuthenticatedUser(long userId, String username, String email, String status,
-                                 List<String> roles, Instant createdAt, String displayName) {
+        public AuthenticatedUser(long userId, String username, String email, String status, List<String> roles, Instant createdAt, String displayName) {
             this(userId, username, email, status, roles, createdAt, displayName, null, null);
         }
     }
@@ -170,8 +155,7 @@ public final class AuthModels {
             @NotBlank @Size(max = 254) String email,
             @NotBlank @Size(min = 6, max = 6) String code) {
     }
-    public record JwtPrincipal(long userId, String username, String status, List<String> roles, Instant expiresAt, long sessionId,
-            long operatingUserId) {
+    public record JwtPrincipal(long userId, String username, String status, List<String> roles, Instant expiresAt, long sessionId, long operatingUserId) {
         public JwtPrincipal {
             if (operatingUserId <= 0) operatingUserId = userId;
         }
@@ -197,10 +181,8 @@ public final class AuthModels {
     }
     public record KycProviderInfo(String provider, boolean simulationEnabled, List<KycVerificationOption> verificationOptions) {}
     public record KycProviderResult(String providerReference, String externalUserId, String eventKey,
-                                    String status, String rejectionReason, Instant occurredAt, String levelName,
-                                    Instant evidenceExpiresAt) {}
-    public record KycProviderSession(String provider, String providerReference, String launchToken,
-                                     String redirectUrl, String status, boolean simulated) {}
+                                    String status, String rejectionReason, Instant occurredAt, String levelName, Instant evidenceExpiresAt) {}
+    public record KycProviderSession(String provider, String providerReference, String launchToken, String redirectUrl, String status, boolean simulated) {}
     public record KycSimulationRequest(@NotBlank @Size(max = 20) String decision) {}
     public record KycSubmissionRequest(
             @NotBlank @Size(max = 20) String applicantType,
@@ -214,10 +196,8 @@ public final class AuthModels {
             @Size(max = 10) List<Long> documentIds,
             LocalDate documentExpiresOn, LocalDate addressIssuedOn, LocalDate documentIssuedOn) {
         public KycSubmissionRequest(String applicantType, String kycLevel, String country, String documentType,
-                String provider, String providerReference, String submittedDocuments, String faceVerificationStatus,
-                List<Long> documentIds) {
-            this(applicantType,kycLevel,country,documentType,provider,providerReference,submittedDocuments,
-                    faceVerificationStatus,documentIds,null,null,null);
+                String provider, String providerReference, String submittedDocuments, String faceVerificationStatus, List<Long> documentIds) {
+            this(applicantType,kycLevel,country,documentType,provider,providerReference,submittedDocuments, faceVerificationStatus,documentIds,null,null,null);
         }
     }
     public record KycSubmissionResponse(KycProfile profile, KycProviderSession verificationSession) {}
@@ -225,11 +205,9 @@ public final class AuthModels {
             String providerReference, String rejectionReason, Instant expiresAt) {
     }
     public record KycVerificationOption(String applicantType, String kycLevel) {}
-    public record LoginLogQueryResponse(int count, List<LoginLogResponse> logs, String nextCursor, boolean hasMore, String sort,
-            int limit) {
+    public record LoginLogQueryResponse(int count, List<LoginLogResponse> logs, String nextCursor, boolean hasMore, String sort, int limit) {
     }
-    public record LoginLogResponse(long loginId, Long userId, String result, String reason, String userAgent, String ipAddress,
-            Instant createdAt) {
+    public record LoginLogResponse(long loginId, Long userId, String result, String reason, String userAgent, String ipAddress, Instant createdAt) {
     }
     public record LoginRequest(
             @NotBlank @JsonAlias({"username", "email", "phone"}) String identifier,
@@ -258,12 +236,8 @@ public final class AuthModels {
             @Size(max = 254) String email,
             @Size(max = 32) String phone,
             @Size(max = 64) String inviteCode) {
-        public RegisterRequest(String username, String password, String email, String phone) {
-            this(username, password, email, phone, null);
-        }
-        public RegisterRequest(String username, String password, String email) {
-            this(username, password, email, null, null);
-        }
+        public RegisterRequest(String username, String password, String email, String phone) { this(username, password, email, phone, null); }
+        public RegisterRequest(String username, String password, String email) { this(username, password, email, null, null); }
     }
     public record RiskTag(long tagId, long userId, String tagCode, String severity, String status, String source, String reason,
             Long createdByUserId, Long resolvedByUserId, Instant createdAt, Instant resolvedAt, Instant updatedAt) {
@@ -285,8 +259,7 @@ public final class AuthModels {
     public record SupportTicket(long ticketId, long userId, String status, String priority, String category, String title,
             Long assignedAdminUserId, long createdByUserId, Long resolvedByUserId, Instant createdAt, Instant updatedAt, Instant closedAt) {
     }
-    public record SupportTicketNote(long noteId, long ticketId, long adminUserId, String noteType, String visibility, String body,
-            Instant createdAt) {
+    public record SupportTicketNote(long noteId, long ticketId, long adminUserId, String noteType, String visibility, String body, Instant createdAt) {
     }
     public record SupportUserSummary(long userId, String username, String email, String status, Instant createdAt) {
     }

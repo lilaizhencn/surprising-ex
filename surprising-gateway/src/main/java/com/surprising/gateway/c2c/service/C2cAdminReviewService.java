@@ -76,8 +76,7 @@ public class C2cAdminReviewService {
         merchants.updateAttributes(userId,input.premiumVerified(),input.freezeCompensation(),bd);
         access.audit(administrator,request,body);
         return Map.of("userId",Long.toString(userId),"premiumVerified",input.premiumVerified(),
-                "freezeCompensation",input.freezeCompensation(),"bdContact",Objects.requireNonNullElse(bd, ""),
-                "revision",Long.toString(current.revision()+1));
+                "freezeCompensation",input.freezeCompensation(),"bdContact",Objects.requireNonNullElse(bd, ""), "revision",Long.toString(current.revision()+1));
     }
     @Transactional
     public Map<String,Object> payment(String authorization,C2cAdminRequest request,byte[] body,UUID id,PaymentDecision input) {

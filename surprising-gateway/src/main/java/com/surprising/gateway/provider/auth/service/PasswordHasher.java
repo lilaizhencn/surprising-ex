@@ -25,8 +25,7 @@ public class PasswordHasher {
         byte[] salt = new byte[SALT_LENGTH_BYTES];
         AuthCodeFormats.SECURE_RANDOM.nextBytes(salt);
         byte[] derived = derive(password, salt, ITERATIONS);
-        return FORMAT + "$" + ITERATIONS + "$" + Base64.getEncoder().encodeToString(salt)
-                + "$" + Base64.getEncoder().encodeToString(derived);
+        return FORMAT + "$" + ITERATIONS + "$" + Base64.getEncoder().encodeToString(salt) + "$" + Base64.getEncoder().encodeToString(derived);
     }
     public boolean matches(String password, String storedHash) {
         if (password == null || password.length() > 128) { return false; }
@@ -38,8 +37,7 @@ public class PasswordHasher {
             byte[] salt = Base64.getDecoder().decode(parts[2]);
             byte[] expected = Base64.getDecoder().decode(parts[3]);
             if (salt.length != SALT_LENGTH_BYTES || expected.length != KEY_LENGTH_BITS / 8) return false;
-            boolean matches = com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                    expected, derive(password, salt, ITERATIONS));
+            boolean matches = com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, derive(password, salt, ITERATIONS));
             return !missing && matches;
         } catch (IllegalArgumentException invalidHash) { return false; }
     }

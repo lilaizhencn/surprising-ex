@@ -3,8 +3,7 @@ package com.surprising.trading.maintenance.model;
 import com.surprising.product.api.ProductLine;
 
 /** HTTP identifiers and quantities are strings to preserve all 64 bits in browsers. */
-public record MaintenanceTask(String id, ProductLine productLine, MaintenanceCommand request,
-                              String adminUserId, String status, String phase,
+public record MaintenanceTask(String id, ProductLine productLine, MaintenanceCommand request, String adminUserId, String status, String phase,
                               @com.fasterxml.jackson.annotation.JsonIgnore long cursorUserId,
                               @com.fasterxml.jackson.annotation.JsonIgnore int roundNo,
                               @com.fasterxml.jackson.annotation.JsonIgnore long step, String error,

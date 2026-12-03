@@ -8,14 +8,12 @@ public final class BenchmarkMatchingAwait {
     public static com.surprising.aeron.service.matcher.OrderMatchingResult awaitMatchingResult(TradingCore state, long sequence) {
         return awaitMatchingResult(state, sequence, TradingCore.Limits.MATCHING_AWAIT_TIMEOUT_NANOS);
     }
-    public static com.surprising.aeron.service.matcher.OrderMatchingResult awaitMatchingResult(
-            TradingCore state, long sequence, long timeoutNanos) {
+    public static com.surprising.aeron.service.matcher.OrderMatchingResult awaitMatchingResult(TradingCore state, long sequence, long timeoutNanos) {
         if (state.fatalFailure() != null) return null;
         if (timeoutNanos <= 0) return null;
         long deadline = System.nanoTime() + timeoutNanos;
         OrderCommand pending = state.pendingMatching().get(sequence);
-        while (pending != null && placeOrderCheckOutstanding(pending)
-                && !state.matchingFlow.hasPendingMatchingRejection(sequence) && System.nanoTime() < deadline) {
+        while (pending != null && placeOrderCheckOutstanding(pending) && !state.matchingFlow.hasPendingMatchingRejection(sequence) && System.nanoTime() < deadline) {
             state.matchingProgress.progressPlaceBatchOrderChecks();
             if (placeOrderCheckOutstanding(pending)) Thread.onSpinWait();
         }
@@ -44,8 +42,7 @@ public final class BenchmarkMatchingAwait {
         if (pending.matchingResult() != null) return pending.matchingResult();
         var direct = pending.settlementEvent();
         if (direct == null && pending.orderBatch != null) {
-            direct = pending.orderBatch.itemSettlementEvent != null
-                    ? pending.orderBatch.itemSettlementEvent : pending.orderBatch.settlementEvent;
+            direct = pending.orderBatch.itemSettlementEvent != null ? pending.orderBatch.itemSettlementEvent : pending.orderBatch.settlementEvent;
         }
         if (direct != null && direct.direct()) return direct.ready() ? direct.directResult() : null;
         return pending.takeMatchingCompletion();

@@ -26,8 +26,7 @@ public final class GatewayLimitFilter extends OncePerRequestFilter {
     private final ObjectMapper json;
     private final CorsConfigurationSource cors;
     private final DefaultCorsProcessor corsProcessor = new DefaultCorsProcessor();
-    public GatewayLimitFilter(GatewayRequestLimits limits, GatewayLimitRequestBinding requests,
-                              GatewayProperties properties, ObjectMapper json,
+    public GatewayLimitFilter(GatewayRequestLimits limits, GatewayLimitRequestBinding requests, GatewayProperties properties, ObjectMapper json,
                               @Qualifier("gatewayCorsSource") CorsConfigurationSource cors) {
         this.limits = limits; this.requests = requests; this.addresses = new ClientIpResolver(properties); this.json = json;
         this.cors = cors;
@@ -61,10 +60,7 @@ public final class GatewayLimitFilter extends OncePerRequestFilter {
             response.setContentType("application/json");
             json.writeValue(response.getOutputStream(), result.getBody());
         } finally {
-            if (admission != null) {
-                if (request.isAsyncStarted()) releaseOnCompletion(request.getAsyncContext(), admission);
-                else release(admission);
-            }
+            if (admission != null) { if (request.isAsyncStarted()) releaseOnCompletion(request.getAsyncContext(), admission); else release(admission); }
         }
     }
     private boolean corsError(HttpServletRequest request, HttpServletResponse response) throws IOException {

@@ -30,7 +30,6 @@ public class InstrumentSnapshotRuleLookup {
                 value.supportedTimeInForce() == null ? Set.of() : Set.copyOf(value.supportedTimeInForce()),
                 value.marketOrderEnabled(), value.postOnlyEnabled(), value.reduceOnlyEnabled(),
                 value.quantityStepUnits(), value.minQuantitySteps(), value.maxQuantitySteps(),
-                value.minNotionalUnits(), value.maxNotionalUnits(), value.notionalMultiplierUnits(),
-                value.maxLeveragePpm(), value.initialMarginRatePpm());
+                value.minNotionalUnits(), value.maxNotionalUnits(), value.notionalMultiplierUnits(), value.maxLeveragePpm(), value.initialMarginRatePpm());
     }
 }

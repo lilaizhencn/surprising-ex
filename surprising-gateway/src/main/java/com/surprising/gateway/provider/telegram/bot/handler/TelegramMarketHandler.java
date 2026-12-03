@@ -37,8 +37,7 @@ public class TelegramMarketHandler {
                 • <b>盘口买一/卖一:</b> <code>%s / %s</code>
                 %s%s
                 ⏱ <i>更新时间: %s (UTC+8)</i>
-                """.formatted(sym, DIV_LONG, formatUsd(priceFmt, snap.lastPrice),
-                formatUsd(priceFmt, snap.bid1), formatUsd(priceFmt, snap.ask1), statusLine, DIV_LONG, nowTime());
+                """.formatted(sym, DIV_LONG, formatUsd(priceFmt, snap.lastPrice), formatUsd(priceFmt, snap.bid1), formatUsd(priceFmt, snap.ask1), statusLine, DIV_LONG, nowTime());
         render(botClient, chatId, messageId, text, kb(row(cb("BTC", "market:view:BTC-USDT"), cb("ETH", "market:view:ETH-USDT"),
                         cb("SOL", "market:view:SOL-USDT"), cb("DOGE", "market:view:DOGE-USDT"), cb("XRP", "market:view:XRP-USDT")),
                 row(cb("📖 查看买卖5档盘口", "market:depth:" + sym), cb("🔄 刷新行情", "market:view:" + sym)),
@@ -63,12 +62,10 @@ public class TelegramMarketHandler {
             for (int i = 0; i < snap.bids.size(); i++) appendDepthRow(sb, "买", i + 1, snap.bids.get(i), priceFmt, qtyFmt, snap.maxDepthQty);
             sb.append("</pre>\n💡 <i>提示: 绿色代表买方挂单厚度，红色代表卖方挂单厚度</i>\n");
         }
-        render(botClient, chatId, messageId, sb.toString(), kb(
-                row(cb("📊 切换行情概览", "market:view:" + sym), cb("🔄 刷新盘口", "market:depth:" + sym)),
+        render(botClient, chatId, messageId, sb.toString(), kb(row(cb("📊 切换行情概览", "market:view:" + sym), cb("🔄 刷新盘口", "market:depth:" + sym)),
                 row(cb("🟢 闪电买多", "trade:fast:" + sym + ":BUY"), cb("🔴 闪电做空", "trade:fast:" + sym + ":SELL")), row(backMain())));
     }
-    private static void appendDepthRow(StringBuilder sb, String side, int idx, DepthLevel lvl,
-                                       DecimalFormat pf, DecimalFormat qf, BigDecimal max) {
+    private static void appendDepthRow(StringBuilder sb, String side, int idx, DepthLevel lvl, DecimalFormat pf, DecimalFormat qf, BigDecimal max) {
         int blocks = max == null || max.compareTo(BigDecimal.ZERO) <= 0 ? 1
                 : Math.min(6, Math.max(1, (int) Math.round(lvl.quantity.divide(max, 2, RoundingMode.HALF_UP).doubleValue() * 6)));
         sb.append(String.format("%s%d  %10s  %10s  %s\n", side, idx, pf.format(lvl.price), qf.format(lvl.quantity), "█".repeat(blocks)));
@@ -89,8 +86,7 @@ public class TelegramMarketHandler {
             appendLevels(book.asks(), snap.asks, snap);
             snap.bid1 = snap.bids.isEmpty() ? null : snap.bids.getFirst().price;
             snap.ask1 = snap.asks.isEmpty() ? null : snap.asks.getFirst().price;
-            snap.lastPrice = snap.bid1 != null && snap.ask1 != null
-                    ? snap.bid1.add(snap.ask1).divide(BigDecimal.TWO, 2, RoundingMode.HALF_UP)
+            snap.lastPrice = snap.bid1 != null && snap.ask1 != null ? snap.bid1.add(snap.ask1).divide(BigDecimal.TWO, 2, RoundingMode.HALF_UP)
                     : (snap.bid1 != null ? snap.bid1 : snap.ask1);
         } catch (Exception ex) {
             log.debug("Live book not available for {}: {}", symbol, ex.getMessage());

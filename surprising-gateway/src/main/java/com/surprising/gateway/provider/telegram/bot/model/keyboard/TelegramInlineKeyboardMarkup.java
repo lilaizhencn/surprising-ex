@@ -12,14 +12,8 @@ public record TelegramInlineKeyboardMarkup(
     public static Builder builder() { return new Builder(); }
     public static class Builder {
         private final List<List<TelegramInlineKeyboardButton>> rows = new ArrayList<>();
-        public Builder addRow(TelegramInlineKeyboardButton... buttons) {
-            rows.add(List.of(buttons));
-            return this;
-        }
-        public Builder addRow(List<TelegramInlineKeyboardButton> buttons) {
-            rows.add(new ArrayList<>(buttons));
-            return this;
-        }
+        public Builder addRow(TelegramInlineKeyboardButton... buttons) { rows.add(List.of(buttons)); return this; }
+        public Builder addRow(List<TelegramInlineKeyboardButton> buttons) { rows.add(new ArrayList<>(buttons)); return this; }
         public TelegramInlineKeyboardMarkup build() { return new TelegramInlineKeyboardMarkup(rows); }
     }
 }

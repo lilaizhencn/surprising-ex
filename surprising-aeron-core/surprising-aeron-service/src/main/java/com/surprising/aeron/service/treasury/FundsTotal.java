@@ -23,15 +23,13 @@ public final class FundsTotal {
         subledgers = new byte[initialCapacity];
         units = new long[initialCapacity];
     }
-    public void add(int assetId, TradeSettlementPosting.OwnerKind ownerKind, long ownerId,
-             TradeSettlementPosting.Subledger subledger, long deltaUnits) {
+    public void add(int assetId, TradeSettlementPosting.OwnerKind ownerKind, long ownerId, TradeSettlementPosting.Subledger subledger, long deltaUnits) {
         if (deltaUnits == 0) return;
         CoreGuards.rejectIf(assetId < 0 || ownerKind == null || subledger == null, "invalid runtime funds posting");
         byte ownerKindCode = (byte) ownerKind.ordinal();
         byte subledgerCode = (byte) subledger.ordinal();
         for (int index = 0; index < size; index++) {
-            if (assetIds[index] != assetId || ownerKinds[index] != ownerKindCode
-                    || ownerIds[index] != ownerId || subledgers[index] != subledgerCode) continue;
+            if (assetIds[index] != assetId || ownerKinds[index] != ownerKindCode || ownerIds[index] != ownerId || subledgers[index] != subledgerCode) continue;
             long merged = Math.addExact(units[index], deltaUnits);
             if (merged == 0) removeAt(index);
             else units[index] = merged;
@@ -48,8 +46,7 @@ public final class FundsTotal {
     public void add(FundsTotal other) {
         if (other == null) return;
         for (int index = 0; index < other.size; index++) {
-            add(other.assetIds[index], OWNER_KINDS[other.ownerKinds[index]], other.ownerIds[index],
-                    SUBLEDGERS[other.subledgers[index]], other.units[index]);
+            add(other.assetIds[index], OWNER_KINDS[other.ownerKinds[index]], other.ownerIds[index], SUBLEDGERS[other.subledgers[index]], other.units[index]);
         }
     }
     public void requireConserved(boolean externalAdjustment) {
@@ -58,10 +55,7 @@ public final class FundsTotal {
             int assetId = assetIds[index];
             boolean first = true;
             for (int previous = 0; previous < index; previous++) {
-                if (assetIds[previous] == assetId) {
-                    first = false;
-                    break;
-                }
+                if (assetIds[previous] == assetId) { first = false; break; }
             }
             if (!first) continue;
             long total = 0;

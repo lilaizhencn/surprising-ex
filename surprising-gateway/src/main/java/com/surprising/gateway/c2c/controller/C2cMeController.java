@@ -23,8 +23,7 @@ public class C2cMeController {
     public record Report(UUID reportId,String targetUserId,UUID orderId,String reason) {}
     public record Alert(UUID alertId,String revision,UUID marketId,String side,String targetPrice,boolean enabled) {}
     public record ReadNotifications(String throughId) {}
-    private static final List<Map<String,String>> HELP_ITEMS=List.of(
-            Map.of("title","如何购买？","text","选择广告和收款方式，核对金额后下单。按订单当时的收款资料使用本人账户转账，再确认已付款。"),
+    private static final List<Map<String,String>> HELP_ITEMS=List.of(Map.of("title","如何购买？","text","选择广告和收款方式，核对金额后下单。按订单当时的收款资料使用本人账户转账，再确认已付款。"),
             Map.of("title","如何出售？","text","先设置并审核本人实名收款账号。下单时数字资产进入托管，核对实际到账后再完成安全验证并放币。"),
             Map.of("title","平台是否代扣法币？","text","C2C 法币转账由双方在站外完成。确认已付款或上传凭证不会自动认定到账，也不会自动放币。"),
             Map.of("title","付款超时怎么办？","text","付款窗口结束后不要继续转账。已付款但出现争议时，保留凭证并发起订单申诉或联系客服。"),

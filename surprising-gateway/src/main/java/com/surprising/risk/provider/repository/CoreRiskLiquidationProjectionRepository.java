@@ -35,8 +35,7 @@ public class CoreRiskLiquidationProjectionRepository {
                     rs.getLong("liquidation_id"), null, rs.getLong("user_id"), rs.getString("instrument_id"),
                     MarginMode.valueOf(rs.getString("margin_mode")), PositionSide.valueOf(rs.getString("position_side")),
                     productLine.accountTypeCode(), rs.getString("asset"), rs.getLong("signed_quantity_steps"),
-                    null, null, null, null, mapStatus(rs.getString("status")),
-                    Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))), productLine, cursor, limit);
+                    null, null, null, null, mapStatus(rs.getString("status")), Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))), productLine, cursor, limit);
         } catch (DataAccessException failure) {
             throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_UNAVAILABLE", failure);
         } catch (IllegalArgumentException invalid) {

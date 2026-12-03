@@ -10,10 +10,7 @@ final class WireCodec {
         private byte[] output;
         private int offset;
         Writer() { this(128); }
-        Writer(int capacity) {
-            CoreGuards.rejectIf(capacity < 0, "writer capacity must not be negative");
-            this.output = new byte[capacity];
-        }
+        Writer(int capacity) { CoreGuards.rejectIf(capacity < 0, "writer capacity must not be negative"); this.output = new byte[capacity]; }
         Writer byteValue(int value) { ensure(1); output[offset++] = (byte) value; return this; }
         Writer bool(boolean value) { return byteValue(value ? 1 : 0); }
         Writer intValue(int value) {
@@ -36,10 +33,7 @@ final class WireCodec {
             return this;
         }
         Writer text(String value, int maxBytes, boolean allowEmpty) {
-            if (value == null) {
-                CoreGuards.rejectIf(!allowEmpty, "text is required");
-                return intValue(0);
-            }
+            if (value == null) { CoreGuards.rejectIf(!allowEmpty, "text is required"); return intValue(0); }
             int len = CoreStateQueryCodec.utf8Length(value);
             CoreGuards.rejectIf((!allowEmpty && len == 0) || len > maxBytes, "invalid text length");
             intValue(len);
@@ -67,8 +61,7 @@ final class WireCodec {
                 } else if (c < 0x800) {
                     output[offset++] = (byte) (0xc0 | c >>> 6);
                     output[offset++] = (byte) (0x80 | c & 0x3f);
-                } else if (Character.isHighSurrogate(c) && i + 1 < value.length()
-                        && Character.isLowSurrogate(value.charAt(i + 1))) {
+                } else if (Character.isHighSurrogate(c) && i + 1 < value.length() && Character.isLowSurrogate(value.charAt(i + 1))) {
                     int cp = Character.toCodePoint(c, value.charAt(++i));
                     output[offset++] = (byte) (0xf0 | cp >>> 18);
                     output[offset++] = (byte) (0x80 | cp >>> 12 & 0x3f);
@@ -97,9 +90,7 @@ final class WireCodec {
         Reader(byte[] input) { this(input, 0, input == null ? 0 : input.length); }
         Reader(byte[] input, int offset, int length) {
             if (input == null) throw new ProtocolException("payload is required");
-            if (offset < 0 || length < 0 || offset > input.length - length) {
-                throw new ProtocolException("invalid payload range");
-            }
+            if (offset < 0 || length < 0 || offset > input.length - length) { throw new ProtocolException("invalid payload range"); }
             this.input = input;
             this.offset = offset;
             this.limit = offset + length;
@@ -163,9 +154,7 @@ final class WireCodec {
         }
         String text(int maxBytes, boolean allowEmpty) {
             int len = intValue();
-            if (len < 0 || (!allowEmpty && len == 0) || len > maxBytes) {
-                throw new ProtocolException("invalid text length: " + len);
-            }
+            if (len < 0 || (!allowEmpty && len == 0) || len > maxBytes) { throw new ProtocolException("invalid text length: " + len); }
             if (len == 0) return "";
             require(len);
             String value = new String(input, offset, len, StandardCharsets.UTF_8);
@@ -188,8 +177,6 @@ final class WireCodec {
         void requireConsumed() { if (offset != limit) throw new ProtocolException("trailing payload bytes"); }
         int position() { return offset; }
         void skip(int length) { offset += length; }
-        void require(int length) {
-            if (length < 0 || offset > limit - length) throw new ProtocolException("truncated payload");
-        }
+        void require(int length) { if (length < 0 || offset > limit - length) throw new ProtocolException("truncated payload"); }
     }
 }

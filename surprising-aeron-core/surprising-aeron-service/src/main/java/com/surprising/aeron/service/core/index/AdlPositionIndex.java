@@ -6,11 +6,7 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.query.QueryTooLargeException;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -29,8 +25,7 @@ public final class AdlPositionIndex {
     public AdlPositionIndex(TradingCoreState state, IdIndex identities) {
         state.users().values().forEach(user -> user.positions().forEach((key, position) -> {
             long positionKey = identities.positionKey(user.userId(), key);
-            apply(positionKey, null, user.userId(), position.instrumentId(), position.marginAsset(),
-                    position.positionSide(), position.signedQuantitySteps());
+            apply(positionKey, null, user.userId(), position.instrumentId(), position.marginAsset(), position.positionSide(), position.signedQuantitySteps());
         }));
     }
     public Set<PositionKey> positions(String asset, int maximumPositions) {
@@ -62,18 +57,14 @@ public final class AdlPositionIndex {
         CoreGuards.rejectStateIf(positions.get(positionKey) != previous, "ADL position index differs from shared position index");
         boolean previousActive = previous != null && previous.signedQuantitySteps() != 0;
         boolean currentActive = userId != 0 && quantity != 0;
-        boolean membershipChanged = previousActive != currentActive
-                || (previousActive && !previous.asset().equals(asset));
+        boolean membershipChanged = previousActive != currentActive || (previousActive && !previous.asset().equals(asset));
         if (membershipChanged && previousActive) remove(previous, positionKey);
         if (membershipChanged && currentActive)
             keysByAsset.computeIfAbsent(asset, ignored -> new LongHashSet()).add(positionKey);
         if (userId == 0) { positions.remove(positionKey); }
         else {
             IndexedPosition entry = previous;
-            if (entry == null) {
-                entry = new IndexedPosition();
-                positions.put(positionKey, entry);
-            }
+            if (entry == null) { entry = new IndexedPosition(); positions.put(positionKey, entry); }
             entry.userId = userId; entry.instrumentId = instrumentId; entry.asset = asset;
             entry.positionSide = side; entry.signedQuantitySteps = quantity;
         }
@@ -101,13 +92,11 @@ public final class AdlPositionIndex {
     /** 查询阶段复制出的只读 ADL 持仓路由，只包含用户、外部合约编号和持仓腿，后续账户 Lane 仍需读取并校验实际持仓。 */
     public record PositionKey(long userId, String instrumentId, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide positionSide)
             implements Comparable<PositionKey> {
-        @Override
-        public int compareTo(PositionKey other) {
+        @Override public int compareTo(PositionKey other) {
             int user = Long.compare(userId, other.userId);
             if (user != 0) return user;
             int symbolCompare = instrumentId.compareTo(other.instrumentId);
-            return symbolCompare != 0 ? symbolCompare
-                    : Integer.compare(positionSide.ordinal(), other.positionSide.ordinal());
+            return symbolCompare != 0 ? symbolCompare : Integer.compare(positionSide.ordinal(), other.positionSide.ordinal());
         }
     }
 }

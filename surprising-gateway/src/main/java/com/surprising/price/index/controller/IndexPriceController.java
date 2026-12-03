@@ -35,8 +35,7 @@ public class IndexPriceController {
         validateRange(startTime, endTime);
         String normalized = normalizeSymbol(instrumentId);
         int safeLimit = Math.min(limit, 5000);
-        return new IndexPriceQueryResponse(normalized, safeLimit,
-                indexPriceQueryService.history(normalized, startTime, endTime, safeLimit));
+        return new IndexPriceQueryResponse(normalized, safeLimit, indexPriceQueryService.history(normalized, startTime, endTime, safeLimit));
     }
     private String normalizeSymbol(String instrumentId) {
         if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) {
@@ -45,8 +44,6 @@ public class IndexPriceController {
         return instrumentId;
     }
     private void validateRange(Instant startTime, Instant endTime) {
-        if (startTime == null || endTime == null || !startTime.isBefore(endTime)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid time range");
-        }
+        if (startTime == null || endTime == null || !startTime.isBefore(endTime)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid time range");
     }
 }

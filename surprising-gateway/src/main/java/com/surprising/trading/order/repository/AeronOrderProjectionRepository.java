@@ -32,8 +32,7 @@ public class AeronOrderProjectionRepository {
     private final ObjectMapper objectMapper;
     private final int maxEncodedResponseBytes;
     @Autowired
-    public AeronOrderProjectionRepository(
-            JpaSqlOperations jdbcTemplate, ProjectionWatermarkWaiter watermarkWaiter, ObjectMapper objectMapper,
+    public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate, ProjectionWatermarkWaiter watermarkWaiter, ObjectMapper objectMapper,
             @Value("${surprising.trading.order.projection.max-encoded-bytes:1048576}") int maxEncodedResponseBytes) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.watermarkWaiter = Objects.requireNonNull(watermarkWaiter, "watermarkWaiter");
@@ -102,8 +101,7 @@ public class AeronOrderProjectionRepository {
     private record CancelBatchFact(int index, long orderId, boolean success, String code) {}
     private record SubmittedCommand(String commandType, String clientOrderId, String instrumentId, String code) {}
     private OrderCommandReceipt commandReceipt(ProductLine product, UUID commandId, SubmittedCommand result, List<Long> orderIds) {
-        return new OrderCommandReceipt(commandId, result == null ? "RESULT_UNKNOWN" : "TERMINAL",
-                result == null ? "RESULT_UNKNOWN" : result.code(),
+        return new OrderCommandReceipt(commandId, result == null ? "RESULT_UNKNOWN" : "TERMINAL", result == null ? "RESULT_UNKNOWN" : result.code(),
                 result == null ? "committed command result is not available yet" : "committed command result",
                 OrderCommandReceipt.commandResultUrl(commandId) + "?productLine=" + product.name(), orderIds, null, null);
     }
@@ -197,8 +195,7 @@ public class AeronOrderProjectionRepository {
     }
     public static String encodeCursor(long updatedAtEpochMillis, long orderId) {
         Guards.rejectIf(updatedAtEpochMillis < 0L || orderId <= 0L, "invalid order cursor");
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString((CURSOR_PREFIX + updatedAtEpochMillis + ':' + orderId).getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString((CURSOR_PREFIX + updatedAtEpochMillis + ':' + orderId).getBytes(StandardCharsets.UTF_8));
     }
     public static Cursor decodeCursor(String cursor) {
         if (Guards.isBlank(cursor)) return null;
@@ -212,16 +209,14 @@ public class AeronOrderProjectionRepository {
     }
     private static OrderResponse map(byte[] raw) {
         var view = CoreStateQueryCodec.decodeOrderState(raw);
-        OrderStatus status = "OPEN".equals(view.status())
-                ? (view.executedQuantitySteps() == 0 ? OrderStatus.ACCEPTED : OrderStatus.PARTIALLY_FILLED)
+        OrderStatus status = "OPEN".equals(view.status()) ? (view.executedQuantitySteps() == 0 ? OrderStatus.ACCEPTED : OrderStatus.PARTIALLY_FILLED)
                 : OrderStatus.valueOf(view.status());
         String clientOrderId = view.clientOrderId();
         return new OrderResponse(view.orderId(), view.userId(), Guards.isEmpty(clientOrderId) ? null : clientOrderId,
                 view.instrumentId(), OrderSide.valueOf(view.side().name()), OrderType.valueOf(view.orderType().name()),
                 TimeInForce.valueOf(view.timeInForce().name()), view.priceTicks(), view.quantitySteps(),
                 view.executedQuantitySteps(), view.remainingQuantitySteps(), MarginMode.valueOf(view.marginMode().name()),
-                PositionSide.valueOf(view.positionSide().name()), view.makerFeeRatePpm(), view.takerFeeRatePpm(),
-                view.reduceOnly(), view.postOnly(), status, null,
+                PositionSide.valueOf(view.positionSide().name()), view.makerFeeRatePpm(), view.takerFeeRatePpm(), view.reduceOnly(), view.postOnly(), status, null,
                 Instant.ofEpochMilli(view.createdAtEpochMillis()), Instant.ofEpochMilli(view.updatedAtEpochMillis()),
                 view.cumulativeFeeUnits(), view.getExecutedValueTicks(), view.getAveragePriceTicks());
     }

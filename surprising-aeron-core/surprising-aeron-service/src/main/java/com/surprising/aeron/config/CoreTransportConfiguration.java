@@ -35,8 +35,7 @@ public record CoreTransportConfiguration(
     public record Driver(ThreadingMode threadingMode) {
         public Driver {
             if (threadingMode == null) {
-                threadingMode = Runtime.getRuntime().availableProcessors() >= 12
-                        ? ThreadingMode.DEDICATED : ThreadingMode.SHARED_NETWORK;
+                threadingMode = Runtime.getRuntime().availableProcessors() >= 12 ? ThreadingMode.DEDICATED : ThreadingMode.SHARED_NETWORK;
             }
         }
     }

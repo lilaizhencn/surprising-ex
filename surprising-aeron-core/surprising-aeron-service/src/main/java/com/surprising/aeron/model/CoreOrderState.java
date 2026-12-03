@@ -18,16 +18,13 @@ public record CoreOrderState(long orderId, ProductLine productLine, long userId,
                 || marginMode == null || positionSide == null || orderType == null || timeInForce == null
                 || clientOrderId == null || clientOrderId.length() > 64 || commandId == null
                 || createdAtEpochMillis < 0 || updatedAtEpochMillis < createdAtEpochMillis || clusterPosition < 0
-                || postOnly && (orderType != CoreOrderType.LIMIT || timeInForce != CoreTimeInForce.GTX)
-                || status == null || revision <= 0) {
+                || postOnly && (orderType != CoreOrderType.LIMIT || timeInForce != CoreTimeInForce.GTX) || status == null || revision <= 0) {
             throw new IllegalArgumentException("invalid order state");
         }
         instrumentId = InstrumentId.requireValid(instrumentId);
         CoreGuards.rejectIf(status == CoreOrderStatus.OPEN && executedQuantitySteps == quantitySteps, "open order must have remaining quantity");
     }
-    public long priceTicks() {
-        return productLine != ProductLine.SPOT && orderType == CoreOrderType.MARKET ? 0 : matchingPriceTicks;
-    }
+    public long priceTicks() { return productLine != ProductLine.SPOT && orderType == CoreOrderType.MARKET ? 0 : matchingPriceTicks; }
     public long remainingQuantitySteps() { return Math.subtractExact(quantitySteps, executedQuantitySteps); }
     public CoreOrderState(long orderId, ProductLine productLine, long userId, String instrumentId,
                           CoreOrderSide side, long priceTicks, long quantitySteps, long executedQuantitySteps, boolean reduceOnly,
@@ -43,14 +40,12 @@ public record CoreOrderState(long orderId, ProductLine productLine, long userId,
                           long makerFeeRatePpm, long takerFeeRatePpm, CoreOrderStatus status, long revision) {
         this(orderId, productLine, userId, instrumentId, side, priceTicks, quantitySteps,
                 executedQuantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce,
-                postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm, 0,
-                executedQuantitySteps == 0 ? 0 : -1, 0, 0, 0, 0, status, revision);
+                postOnly, clientOrderId, commandId, makerFeeRatePpm, takerFeeRatePpm, 0, executedQuantitySteps == 0 ? 0 : -1, 0, 0, 0, 0, status, revision);
     }
     public CoreOrderState(long orderId, ProductLine productLine, long userId, String instrumentId,
                           CoreOrderSide side, long priceTicks, long quantitySteps, long executedQuantitySteps, boolean reduceOnly,
                           CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderStatus status, long revision) {
-        this(orderId, productLine, userId, instrumentId, side, priceTicks, quantitySteps,
-                executedQuantitySteps, reduceOnly, marginMode, positionSide,
+        this(orderId, productLine, userId, instrumentId, side, priceTicks, quantitySteps, executedQuantitySteps, reduceOnly, marginMode, positionSide,
                 CoreOrderType.LIMIT, CoreTimeInForce.GTC, false, "", new UUID(0, orderId), 0, 0, status, revision);
     }
 }

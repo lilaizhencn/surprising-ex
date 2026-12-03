@@ -3,9 +3,7 @@ package com.surprising.gateway.provider.config;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -14,32 +12,22 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Getter
 @ConfigurationProperties("surprising.gateway.products")
 public class GatewayProductsProperties {
-    @Setter
-    private Core defaultCore;
+    @Setter private Core defaultCore;
     private Map<ProductLine, Core> cores = new EnumMap<>(ProductLine.class);
-    public void setCores(Map<ProductLine, Core> cores) {
-        this.cores = new EnumMap<>(ProductLine.class);
-        if (cores != null) this.cores.putAll(cores);
-    }
-    public Core coreFor(ProductLine product) {
-        Core core = cores.get(product);
-        return core != null ? core : defaultCore;
-    }
+    public void setCores(Map<ProductLine, Core> cores) { this.cores = new EnumMap<>(ProductLine.class); if (cores != null) this.cores.putAll(cores); }
+    public Core coreFor(ProductLine product) { Core core = cores.get(product); return core != null ? core : defaultCore; }
     public void validate(ProductLine product) {
         Core core = coreFor(product);
         Guards.requireNonNull(core, "missing Gateway Core connection: " + product);
         core.validate();
     }
     @Getter
-    @Setter
-    public static class Core {
+    @Setter public static class Core {
         private List<String> hostnames = List.of("localhost");
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 4;
-        public void setHostnames(List<String> hostnames) {
-            this.hostnames = hostnames == null ? List.of() : List.copyOf(hostnames);
-        }
+        public void setHostnames(List<String> hostnames) { this.hostnames = hostnames == null ? List.of() : List.copyOf(hostnames); }
         void validate() {
             if ((hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(String::isBlank)
                     || Guards.isBlank(egressHostname) || responseTimeout == null

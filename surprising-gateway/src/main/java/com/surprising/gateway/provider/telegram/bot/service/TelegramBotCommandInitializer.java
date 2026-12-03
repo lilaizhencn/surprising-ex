@@ -26,8 +26,7 @@ public class TelegramBotCommandInitializer implements ApplicationRunner {
             "Перевод между счетами платформы", "Безопасность и настройки языка");
     private final TelegramBotClient botClient;
     public TelegramBotCommandInitializer(TelegramBotClient botClient) { this.botClient = botClient; }
-    @Override
-    public void run(ApplicationArguments args) {
+    @Override public void run(ApplicationArguments args) {
         if (!botClient.isConfigured()) { log.debug("Telegram Bot token not configured, skipping native command registration."); return; }
         try {
             List<BotCommand> en = commands(EN);

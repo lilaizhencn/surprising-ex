@@ -22,29 +22,23 @@ public record PlaceOrderRequest(
         tpSlPriceSource = tpSlPriceSource != null ? tpSlPriceSource : TriggerPriceSource.MARK;
         stpMode = SelfTradePreventionMode.defaultIfNull(stpMode);
     }
-    public PlaceOrderRequest(long userId, String clientOrderId, String instrumentId, OrderSide side,
-                             OrderType orderType, TimeInForce timeInForce, long priceTicks,
-                             long quantitySteps, MarginMode marginMode, PositionSide positionSide,
-                             boolean reduceOnly, boolean postOnly, BboPriceMode bboPriceMode) {
+    public PlaceOrderRequest(long userId, String clientOrderId, String instrumentId, OrderSide side, OrderType orderType, TimeInForce timeInForce, long priceTicks,
+                             long quantitySteps, MarginMode marginMode, PositionSide positionSide, boolean reduceOnly, boolean postOnly, BboPriceMode bboPriceMode) {
         this(userId, clientOrderId, instrumentId, side, orderType, timeInForce, priceTicks, quantitySteps,
                 marginMode, positionSide, reduceOnly, postOnly, bboPriceMode, 0L, 0L, TriggerPriceSource.MARK, SelfTradePreventionMode.NONE);
     }
-    public PlaceOrderRequest(long userId, String clientOrderId, String instrumentId, OrderSide side,
-                             OrderType orderType, TimeInForce timeInForce, long priceTicks,
+    public PlaceOrderRequest(long userId, String clientOrderId, String instrumentId, OrderSide side, OrderType orderType, TimeInForce timeInForce, long priceTicks,
                              long quantitySteps, MarginMode marginMode, PositionSide positionSide, boolean reduceOnly, boolean postOnly) {
         this(userId, clientOrderId, instrumentId, side, orderType, timeInForce, priceTicks, quantitySteps,
                 marginMode, positionSide, reduceOnly, postOnly, null, 0L, 0L, TriggerPriceSource.MARK, SelfTradePreventionMode.NONE);
     }
     public PlaceOrderRequest(long userId, String clientOrderId, String instrumentId, OrderSide side, OrderType orderType,
-                             TimeInForce timeInForce, long priceTicks, long quantitySteps, MarginMode marginMode, boolean reduceOnly,
-                             boolean postOnly) {
-        this(userId, clientOrderId, instrumentId, side, orderType, timeInForce, priceTicks, quantitySteps,
-                marginMode, PositionSide.NET, reduceOnly, postOnly);
+                             TimeInForce timeInForce, long priceTicks, long quantitySteps, MarginMode marginMode, boolean reduceOnly, boolean postOnly) {
+        this(userId, clientOrderId, instrumentId, side, orderType, timeInForce, priceTicks, quantitySteps, marginMode, PositionSide.NET, reduceOnly, postOnly);
     }
     public PlaceOrderRequest(long userId, String clientOrderId, String instrumentId, OrderSide side, OrderType orderType,
                              TimeInForce timeInForce, long priceTicks, long quantitySteps, boolean reduceOnly, boolean postOnly) {
-        this(userId, clientOrderId, instrumentId, side, orderType, timeInForce, priceTicks, quantitySteps,
-                MarginMode.CROSS, PositionSide.NET, reduceOnly, postOnly);
+        this(userId, clientOrderId, instrumentId, side, orderType, timeInForce, priceTicks, quantitySteps, MarginMode.CROSS, PositionSide.NET, reduceOnly, postOnly);
     }
     public boolean hasBracketOrders() { return takeProfitPriceTicks > 0 || stopLossPriceTicks > 0; }
 }

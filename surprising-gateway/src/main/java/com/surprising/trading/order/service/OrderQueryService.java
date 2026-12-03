@@ -13,12 +13,7 @@ import com.surprising.trading.order.model.*;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.repository.*;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.node.ObjectNode;
@@ -51,8 +46,7 @@ public class OrderQueryService {
         if (tradingMetrics == null) throw new ReadViewUnavailableException("TRADING_METRICS_UNAVAILABLE");
         return tradingMetrics.require(product, window, limit);
     }
-    public TradeFillQueryResponse ownFills(long userId, String instrumentId, Long orderId, Long startTime, Long endTime,
-                                           int limit, TradeReadCursor.Fill cursor) {
+    public TradeFillQueryResponse ownFills(long userId, String instrumentId, Long orderId, Long startTime, Long endTime, int limit, TradeReadCursor.Fill cursor) {
         if (tradeProjection == null) throw new ReadViewUnavailableException("TRADE_READ_VIEW_UNAVAILABLE");
         String instrument = Guards.isBlank(instrumentId) ? null : normalizeInstrumentId(instrumentId);
         return tradeProjection.ownFills(currentProductLine(), userId, instrument, orderId, startTime, endTime, limit, cursor);
@@ -115,55 +109,44 @@ public class OrderQueryService {
     public OrderCommandReceipt cancellationBatch(long userId, String batchKey) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         var product = currentProductLine();
-        return requireProjection().cancellationBatch(product, userId,
-                OrderService.batchCommandId(product, userId, "cancel", normalizeClientOrderId(batchKey)));
+        return requireProjection().cancellationBatch(product, userId, OrderService.batchCommandId(product, userId, "cancel", normalizeClientOrderId(batchKey)));
     }
     public OrderCommandReceipt amendment(long userId, String clientRequestId) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         var product = currentProductLine();
-        return requireProjection().amendment(product, userId,
-                StableOrderIdentity.replacementCommandId(product, userId, normalizeClientOrderId(clientRequestId)));
+        return requireProjection().amendment(product, userId, StableOrderIdentity.replacementCommandId(product, userId, normalizeClientOrderId(clientRequestId)));
     }
     public OrderCommandReceipt cancellation(long userId, long orderId) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         requireOrderId(orderId);
         var product = currentProductLine();
-        return requireProjection().cancellation(product, userId, orderId,
-                StableOrderIdentity.commandId(product, userId, "cancel:" + orderId));
+        return requireProjection().cancellation(product, userId, orderId, StableOrderIdentity.commandId(product, userId, "cancel:" + orderId));
     }
     public List<OrderResponse> openOrdersFromCore(long userId, String instrumentId, long beforeOrderId, int limit) {
-        return requireAeron().openOrders(userId, instrumentId, beforeOrderId, limit).stream()
-                .map(OrderCoreMapper::toOrder)
-                .toList();
+        return requireAeron().openOrders(userId, instrumentId, beforeOrderId, limit).stream().map(OrderCoreMapper::toOrder).toList();
     }
     public List<OrderResponse> lifecycleOpenOrders(String instrumentId, int limit) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         ProductLine productLine = properties.getProductLine();
-        return requireAeron().lifecycleOpenOrders(instrumentId, limit).stream()
-                .map(view -> OrderCoreMapper.requireLocalOrder(view, productLine))
-                .toList();
+        return requireAeron().lifecycleOpenOrders(instrumentId, limit).stream().map(view -> OrderCoreMapper.requireLocalOrder(view, productLine)).toList();
     }
     public OrderResponse get(long userId, long orderId) { return get(userId, orderId, null); }
     public OrderResponse get(long userId, long orderId, Long minExportSequence) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         requireOrderId(orderId);
         var order = requireRealtimeQueries().order(currentProductLine(), userId, orderId, minExportSequence);
-        OrderResponse current = order == null
-                ? terminalOrder(requireProjection().byOrder(currentProductLine(), userId, orderId, minExportSequence))
+        OrderResponse current = order == null ? terminalOrder(requireProjection().byOrder(currentProductLine(), userId, orderId, minExportSequence))
                 : OrderCoreMapper.toOrder(order);
         Guards.rejectStateIf(current == null, "order not found: " + orderId);
         return current;
     }
-    public OrderResponse getByClientOrderId(long userId, String clientOrderId) {
-        return getByClientOrderId(userId, clientOrderId, null);
-    }
+    public OrderResponse getByClientOrderId(long userId, String clientOrderId) { return getByClientOrderId(userId, clientOrderId, null); }
     public OrderResponse getByClientOrderId(long userId, String clientOrderId, Long minExportSequence) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalized = normalizeClientOrderId(clientOrderId);
         OrderResponse current = requireRealtimeQueries().require(currentProductLine(), userId, minExportSequence).openOrders().stream()
                 .filter(v -> normalized.equals(v.clientOrderId())).map(OrderCoreMapper::toOrder).findFirst().orElse(null);
-        if (current == null) current = terminalOrder(requireProjection().byClientOrderId(
-                currentProductLine(), userId, normalized, minExportSequence));
+        if (current == null) current = terminalOrder(requireProjection().byClientOrderId(currentProductLine(), userId, normalized, minExportSequence));
         Guards.rejectStateIf(current == null, "order not found: " + normalized);
         return current;
     }
@@ -171,14 +154,11 @@ public class OrderQueryService {
         int limit = query.limit();
         long beforeOrderId = query.beforeId();
         List<OrderResponse> orders = requireRealtimeQueries().require(currentProductLine(), userId, minExportSequence).openOrders().stream()
-                .filter(v -> instrumentId == null || instrumentId.equals(v.instrumentId()))
-                .filter(v -> beforeOrderId == 0 || v.orderId() < beforeOrderId)
-                .sorted(Comparator.comparingLong(CoreOrderStateView::orderId).reversed())
-                .limit(limit + 1).map(OrderCoreMapper::toOrder).toList();
+                .filter(v -> instrumentId == null || instrumentId.equals(v.instrumentId())).filter(v -> beforeOrderId == 0 || v.orderId() < beforeOrderId)
+                .sorted(Comparator.comparingLong(CoreOrderStateView::orderId).reversed()).limit(limit + 1).map(OrderCoreMapper::toOrder).toList();
         boolean hasMore = orders.size() > limit;
         if (hasMore) orders = new ArrayList<>(orders.subList(0, limit));
-        String nextCursor = hasMore && !orders.isEmpty()
-                ? AdminCursorPage.encodeIdCursor("core-open:v1:", orders.getLast().orderId()) : null;
+        String nextCursor = hasMore && !orders.isEmpty() ? AdminCursorPage.encodeIdCursor("core-open:v1:", orders.getLast().orderId()) : null;
         return new OrderQueryResponse(orders.size(), orders, nextCursor, hasMore, "createdAt.desc", limit);
     }
     List<OrderResponse> activeOpenOrders(ProductLine productLine, Long userId, String instrumentId, int limit) {
@@ -186,13 +166,11 @@ public class OrderQueryService {
         if (userId != null) return openOrders(userId, instrumentId, new ActiveOrderPageQuery(limit, 0L), null).orders();
         return readyProjection(requireProjection().openOrders(productLine, null, instrumentId, null, limit, null));
     }
-    public OrderQueryResponse historyOrders(long userId, String instrumentId, int limit, Long minimumOrderId,
-                                            Long startTimeMillis, Long endTimeMillis) {
+    public OrderQueryResponse historyOrders(long userId, String instrumentId, int limit, Long minimumOrderId, Long startTimeMillis, Long endTimeMillis) {
         return historyOrders(userId, instrumentId, limit, minimumOrderId, startTimeMillis, endTimeMillis, null, null, null);
     }
     public OrderQueryResponse historyOrders(long userId, String instrumentId, int limit, Long minimumOrderId,
-                                            Long startTimeMillis, Long endTimeMillis, String cursor,
-                                            Long minExportSequence, String status) {
+                                            Long startTimeMillis, Long endTimeMillis, String cursor, Long minExportSequence, String status) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         Guards.rejectIf(minimumOrderId != null && minimumOrderId <= 0L, "orderId must be positive");
@@ -209,8 +187,7 @@ public class OrderQueryService {
     public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId, int limit) {
         return adminOrders(userId, instrumentId, status, orderId, limit, null, null, null);
     }
-    public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId,
-                                          int limit, String cursor, String sort) {
+    public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId, int limit, String cursor, String sort) {
         return adminOrders(userId, instrumentId, status, orderId, limit, cursor, sort, null);
     }
     public OrderQueryResponse adminOrders(Long userId, String instrumentId, String status, Long orderId,
@@ -219,17 +196,14 @@ public class OrderQueryService {
         Guards.rejectIf(orderId != null && orderId <= 0, "orderId must be positive");
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         String normalizedInstrumentId = Guards.isBlank(instrumentId) ? null : normalizeInstrumentId(instrumentId);
-        OrderStatus normalizedStatus = Guards.isBlank(status)
-                ? null
-                : OrderStatus.valueOf(status.trim().toUpperCase());
+        OrderStatus normalizedStatus = Guards.isBlank(status) ? null : OrderStatus.valueOf(status.trim().toUpperCase());
         ProductLine resolvedProductLine = productLine == null ? currentProductLine() : productLine;
         boolean ascending = "createdAt.asc".equalsIgnoreCase(sort);
         return toQueryResponse(requireProjection().search(resolvedProductLine, userId, normalizedInstrumentId,
                 normalizedStatus, orderId, cursor, ascending, limit, null), ascending ? "createdAt.asc" : "createdAt.desc", limit);
     }
     OrderResponse findOrderForAdminCancel(ProductLine resolved, long orderId) {
-        return readyProjection(requireProjection().byOrder(resolved, null, orderId, null))
-                .stream().findFirst().orElse(null);
+        return readyProjection(requireProjection().byOrder(resolved, null, orderId, null)).stream().findFirst().orElse(null);
     }
     private AeronOrderProjectionRepository requireProjection() {
         if (aeronOrderProjection == null) { throw new ReadViewUnavailableException("ORDER_READ_VIEW_UNAVAILABLE"); }
@@ -241,16 +215,14 @@ public class OrderQueryService {
     }
     private OrderResponse terminalOrder(ProjectionReadResult result) {
         OrderResponse order = readyProjection(result).stream().findFirst().orElse(null);
-        return order != null && Set.of(OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED).contains(order.status())
-                ? order : null;
+        return order != null && Set.of(OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED).contains(order.status()) ? order : null;
     }
     private List<OrderResponse> readyProjection(ProjectionReadResult result) {
         if (result.status() == ProjectionReadResult.Status.PROJECTION_LAG) {
             throw new ProjectionReadResult.ProjectionLagException(result.observedExportSequence(), result.requiredExportSequence());
         }
         if (result.status() == ProjectionReadResult.Status.RESPONSE_TOO_LARGE) {
-            throw new ProjectionReadResult.ResponseTooLargeException(result.observedExportSequence(),
-                    result.requiredExportSequence(), result.nextCursor());
+            throw new ProjectionReadResult.ResponseTooLargeException(result.observedExportSequence(), result.requiredExportSequence(), result.nextCursor());
         }
         return result.orders();
     }
@@ -258,10 +230,7 @@ public class OrderQueryService {
         List<OrderResponse> orders = readyProjection(result);
         return new OrderQueryResponse(orders.size(), orders, result.nextCursor(), result.hasMore(), sort, limit);
     }
-    private OrderAeronGateway requireAeron() {
-        Guards.rejectStateIf(aeron == null, "aeron order gateway is not configured");
-        return aeron;
-    }
+    private OrderAeronGateway requireAeron() { Guards.rejectStateIf(aeron == null, "aeron order gateway is not configured"); return aeron; }
     public ProductLine currentProductLine() { return properties.getProductLine(); }
     private static String normalizeInstrumentId(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId must not be blank");

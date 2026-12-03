@@ -23,20 +23,14 @@ import lombok.experimental.Accessors;
 public final class OrderCommand implements TradeSettlement.MatcherCompletionRoute {
     long coreSequence;
     boolean claimed;
-    @Getter
-    PendingOrderBatch orderBatch;
-    @Getter
-    private Operation operation;
-    @Getter
-    private CoreMessage command;
-    @Getter
-    private CommandFingerprint fingerprint;
-    @Getter
-    private DecodedOrderCommand decodedCommand;
+    @Getter PendingOrderBatch orderBatch;
+    @Getter private Operation operation;
+    @Getter private CoreMessage command;
+    @Getter private CommandFingerprint fingerprint;
+    @Getter private DecodedOrderCommand decodedCommand;
     @Getter @Setter
     boolean crossShardCancellationStarted;
-    @Getter
-    boolean clusterIndependent;
+    @Getter boolean clusterIndependent;
     @Getter @Setter
     Order realtimeTakerOrder;
     private final OrderCheckState orderCheckState = new OrderCheckState();
@@ -133,10 +127,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             case CANCEL -> first = decodedCommand.cancelOrder().orderId();
             case REPLACE, AMEND -> {
                 ReplaceOrderCheck value = orderCheckState.orderCheck;
-                if (value != null) {
-                    first = value.originalOrderId();
-                    second = value.command().orderId();
-                }
+                if (value != null) { first = value.originalOrderId(); second = value.command().orderId(); }
             }
             case TRIGGER -> {
                 if (orderCheckState.triggerOrderCheckOrder != null) first = orderCheckState.triggerOrderCheckOrder.orderId();
@@ -159,13 +150,11 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         matchingTasks.orderCheckMatching.prepare(owner, orderCheck, matcherShard, settlement, original);
         return matchingTasks.orderCheckMatching;
     }
-    java.util.function.Supplier<?> preparePlaceMatching(TradingCore owner, int matcherShard, long userId, ResolvedPlaceOrder resolvedOrder,
-            TradeSettlement direct) {
+    java.util.function.Supplier<?> preparePlaceMatching(TradingCore owner, int matcherShard, long userId, ResolvedPlaceOrder resolvedOrder, TradeSettlement direct) {
         matchingTasks.orderMatching.preparePlace(owner, matcherShard, userId, resolvedOrder, null, direct);
         return matchingTasks.orderMatching;
     }
-    java.util.function.Supplier<?> prepareAdmittedPlaceMatching(TradingCore owner,
-            int matcherShard, long userId, Order admittedOrder, TradeSettlement direct) {
+    java.util.function.Supplier<?> prepareAdmittedPlaceMatching(TradingCore owner, int matcherShard, long userId, Order admittedOrder, TradeSettlement direct) {
         matchingTasks.orderMatching.preparePlace(owner, matcherShard, userId, null, admittedOrder, direct);
         return matchingTasks.orderMatching;
     }
@@ -176,19 +165,15 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     }
     java.util.function.Supplier<?> prepareReplaceMatching(TradingCore owner, int matcherShard, long orderId, long userId,
             long originalOrderId, String instrumentId, ResolvedPlaceOrder replacement, TradeSettlement direct) {
-        matchingTasks.orderMatching.prepareReplace(owner, matcherShard, orderId, userId,
-                originalOrderId, instrumentId, replacement, direct);
+        matchingTasks.orderMatching.prepareReplace(owner, matcherShard, orderId, userId, originalOrderId, instrumentId, replacement, direct);
         return matchingTasks.orderMatching;
     }
-    void matcherPreCancellations(List<CancellationOrder> orders) {
-        matchingTasks.matcherPreCancellations = Objects.requireNonNull(orders);
-    }
+    void matcherPreCancellations(List<CancellationOrder> orders) { matchingTasks.matcherPreCancellations = Objects.requireNonNull(orders); }
     java.util.function.Supplier<?> prepareControlMatching(TradingCore owner, List<CancellationOrder> orders) {
         matchingTasks.controlMatching.prepare(owner, orders);
         return matchingTasks.controlMatching;
     }
-    exchange.core2.core.common.MatcherResult applyMatcherPreCancellations(
-            TradingCore owner, int shard, long logicalOrderId, TradeSettlement target) {
+    exchange.core2.core.common.MatcherResult applyMatcherPreCancellations(TradingCore owner, int shard, long logicalOrderId, TradeSettlement target) {
         for (int index = 0; index < matchingTasks.matcherPreCancellations.size(); index++) {
             var cancellation = matchingTasks.matcherPreCancellations.get(index);
             var result = owner.matchingAdapter().cancelDirectPrefix(command.header().submittedAtEpochMillis(),
@@ -196,8 +181,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             boolean accepted = result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
                     || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
             if (accepted) target.recordDirectPreCancellation(cancellation.orderId());
-            else return owner.matchingAdapter().publishDirectPrefixFailure(shard, coreSequence,
-                    command.header().commandId(), logicalOrderId, result, target);
+            else return owner.matchingAdapter().publishDirectPrefixFailure(shard, coreSequence, command.header().commandId(), logicalOrderId, result, target);
         }
         return null;
     }
@@ -205,14 +189,11 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         CoreGuards.rejectStateIf(commitControl.controlWork != null, "command already has pending work");
         commitControl.controlWork = Objects.requireNonNull(work);
     }
-    public com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork settlementWork() {
-        return commitControl.reusableSettlementWork;
-    }
+    public com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork settlementWork() { return commitControl.reusableSettlementWork; }
     public void settlementWork(com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork work) {
         commitControl.reusableSettlementWork = Objects.requireNonNull(work);
     }
-    public void deferSettlementControl(OrderCommitService coordinator,
-            com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork work) {
+    public void deferSettlementControl(OrderCommitService coordinator, com.surprising.aeron.service.settlement.ContractExpirySettlementService.SettlementWork work) {
         CoreGuards.rejectStateIf(commitControl.controlWork != null, "command already has pending work");
         commitControl.settlementControl.prepare(coordinator, work);
         commitControl.controlWork = commitControl.settlementControl;
@@ -222,24 +203,19 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             commitControl.liquidationCheck = new com.surprising.aeron.service.liquidation.LiquidationService.ExecutionCheck();
         return commitControl.liquidationCheck;
     }
-    public com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork liquidationWork() {
-        return commitControl.reusableLiquidationWork;
-    }
+    public com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork liquidationWork() { return commitControl.reusableLiquidationWork; }
     public void liquidationWork(com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work) {
         commitControl.reusableLiquidationWork = Objects.requireNonNull(work);
     }
-    public void deferLiquidationExecutionControl(OrderCommitService coordinator,
-            com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work,
+    public void deferLiquidationExecutionControl(OrderCommitService coordinator, com.surprising.aeron.service.liquidation.LiquidationService.ExecutionWork work,
             com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationProgressView progress) {
         CoreGuards.rejectStateIf(commitControl.controlWork != null, "command already has pending work");
         commitControl.liquidationExecutionControl.prepare(coordinator, work, progress);
         commitControl.controlWork = commitControl.liquidationExecutionControl;
     }
-    OrderCommand initialize(long sequence, Operation operation, CoreMessage command,
-                               CommandFingerprint fingerprint, List<Long> preMatchingCancellationOrderIds,
+    OrderCommand initialize(long sequence, Operation operation, CoreMessage command, CommandFingerprint fingerprint, List<Long> preMatchingCancellationOrderIds,
                                DecodedOrderCommand decodedCommand, ReplaceOrderCheck orderCheck) {
-        if (sequence <= 0 || operation == null || command == null || preMatchingCancellationOrderIds == null
-                || fingerprint == null || decodedCommand == null
+        if (sequence <= 0 || operation == null || command == null || preMatchingCancellationOrderIds == null || fingerprint == null || decodedCommand == null
                 || command.header().kind() != com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind.COMMAND) {
             throw new IllegalArgumentException("invalid pending matching request");
         }
@@ -282,10 +258,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         if (orderIds instanceof ImmutableLongArrayList) return orderIds;
         return List.copyOf(orderIds);
     }
-    OrderCommand withOrderCheck(ReplaceOrderCheck nextOrderCheck) {
-        orderCheckState.orderCheck = nextOrderCheck;
-        return this;
-    }
+    OrderCommand withOrderCheck(ReplaceOrderCheck nextOrderCheck) { orderCheckState.orderCheck = nextOrderCheck; return this; }
     public void establishCommitFence(long clusterTimestamp, long clusterPosition) {
         CoreGuards.rejectIf(clusterTimestamp < 0 || clusterPosition < 0, "matching commit fence cannot be negative");
         if (commitControl.commitFenceEstablished) return;
@@ -303,9 +276,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     com.surprising.aeron.service.order.ReplaceOrderCheckEvent takeReplaceOrderCheck() {
         var value = orderCheckState.replacementOrderCheck; orderCheckState.replacementOrderCheck = null; return value;
     }
-    public com.surprising.aeron.service.settlement.TradeSettlement settlementEvent() {
-        return settlementState.settlementContinuation;
-    }
+    public com.surprising.aeron.service.settlement.TradeSettlement settlementEvent() { return settlementState.settlementContinuation; }
     public com.surprising.aeron.service.settlement.TradeSettlement takeSettlementEvent() {
         var value = settlementEvent();
         settlementState.settlementContinuation = null;
@@ -314,10 +285,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     public com.surprising.aeron.service.settlement.TradeSettlementPlan settlementPlan() { return settlementState.settlementPlan; }
     public PlaceOrderCheckEvent placeOrderCheck() { return orderCheckState.placeOrderCheck; }
     public boolean hasLaneContinuation() { return settlementState.settlementContinuation != null; }
-    public boolean laneContinuationComplete() {
-        if (!hasLaneContinuation()) return false;
-        return settlementState.settlementContinuation.complete();
-    }
+    public boolean laneContinuationComplete() { if (!hasLaneContinuation()) return false; return settlementState.settlementContinuation.complete(); }
     PlaceOrderCheckEvent takePlaceOrderCheck() {
         PlaceOrderCheckEvent value = orderCheckState.placeOrderCheck;
         orderCheckState.placeOrderCheck = null;
@@ -359,8 +327,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         CoreGuards.rejectStateIf(isMatchingSubmitted(), "matching command was submitted twice");
         matchingTasks.matchingLifecycle = MatchingTasks.MATCHING_SUBMITTED;
     }
-    public void settlement(com.surprising.aeron.service.settlement.TradeSettlement event,
-                    com.surprising.aeron.service.settlement.TradeSettlementPlan plan) {
+    public void settlement(com.surprising.aeron.service.settlement.TradeSettlement event, com.surprising.aeron.service.settlement.TradeSettlementPlan plan) {
         CoreGuards.rejectStateIf(event == null || plan == null || hasLaneContinuation(), "invalid matcher settlement continuation");
         settlementState.settlementContinuation = event;
         settlementState.settlementPlan = plan;
@@ -412,10 +379,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         CoreGuards.rejectStateIf(!deferredMatching(), "matching command is not deferred");
         return orderCheckState.deferredSourceKey;
     }
-    void cachedMatcherShard(int shard) {
-        CoreGuards.rejectIf(shard < 0, "matcher shard cannot be negative");
-        matchingTasks.cachedMatcherShard = shard;
-    }
+    void cachedMatcherShard(int shard) { CoreGuards.rejectIf(shard < 0, "matcher shard cannot be negative"); matchingTasks.cachedMatcherShard = shard; }
     void countPipelinedSettlement() { settlementState.pipelinedSettlementCounted = true; }
     public boolean takePipelinedSettlementCounted() {
         boolean value = settlementState.pipelinedSettlementCounted;
@@ -439,8 +403,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         CoreGuards.rejectStateIf(!claimed || shardId < 0 || matchingTasks.submittedMatcherShard != -1 || matchingTasks.completedMatchingResult != null, "matcher command token is already routed or inactive");
         matchingTasks.submittedMatcherShard = shardId;
     }
-    @Override
-    public void releaseMatcherSubmission(int shardId) {
+    @Override public void releaseMatcherSubmission(int shardId) {
         CoreGuards.rejectStateIf(matchingTasks.submittedMatcherShard != shardId, "matcher completion belongs to another shard");
         matchingTasks.submittedMatcherShard = -1;
     }
@@ -493,9 +456,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         commitControl.commitSnapshotDirty = false;
         commitControl.commitContextActive = false;
     }
-    private void requireCommit() {
-        CoreGuards.rejectStateIf(!commitControl.commitContextActive, "sequence commit context is missing");
-    }
+    private void requireCommit() { CoreGuards.rejectStateIf(!commitControl.commitContextActive, "sequence commit context is missing"); }
     private <T> T requiredCommit(T value) { requireCommit(); return value; }
     public boolean hasCommitContext() { return commitControl.commitContextActive; }
     void rejectMatching(CoreResultCode resultCode) {
@@ -519,20 +480,16 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         settlementState.expectedLaneMask |= laneMask;
     }
     public void completeLanes(long laneMask) {
-        if (matchingTasks.matchingResult == null || (laneMask & ~settlementState.expectedLaneMask) != 0
-                || (settlementState.completedLaneMask & laneMask) != 0) {
+        if (matchingTasks.matchingResult == null || (laneMask & ~settlementState.expectedLaneMask) != 0 || (settlementState.completedLaneMask & laneMask) != 0) {
             throw new IllegalStateException("duplicate or unexpected account lane completion"
-                    + " laneMask=" + laneMask + " expected=" + settlementState.expectedLaneMask
-                    + " completed=" + settlementState.completedLaneMask);
+                    + " laneMask=" + laneMask + " expected=" + settlementState.expectedLaneMask + " completed=" + settlementState.completedLaneMask);
         }
         settlementState.completedLaneMask |= laneMask;
         if (matchingTasks.matchingResult != null && settlementState.completedLaneMask == settlementState.expectedLaneMask) {
             matchingTasks.matchingLifecycle = MatchingTasks.LANES_DONE;
         }
     }
-    public boolean complete() {
-        return matchingTasks.matchingResult != null && settlementState.completedLaneMask == settlementState.expectedLaneMask;
-    }
+    public boolean complete() { return matchingTasks.matchingResult != null && settlementState.completedLaneMask == settlementState.expectedLaneMask; }
     void clear() {
         clearMatchingControlContinuations();
         if (commitControl.reusableSettlementWork != null) commitControl.reusableSettlementWork.clearReferences();
@@ -589,10 +546,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             if (first <= 0) return;
             ids[0] = first;
             count = 1;
-            if (second > 0 && second != first) {
-                ids[1] = second;
-                count = 2;
-            }
+            if (second > 0 && second != first) { ids[1] = second; count = 2; }
         }
         boolean active() { return count != 0; }
         Order order(long id) {
@@ -622,10 +576,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             responseLength = 0;
             int validCount = 0;
             for (int i = 0; i < count; i++) {
-                if (orders[i] != null) {
-                    sources[validCount].set(orders[i], symbols[i]);
-                    validCount++;
-                }
+                if (orders[i] != null) { sources[validCount].set(orders[i], symbols[i]); validCount++; }
             }
             if (validCount == 0) {
                 response = TradingCore.EMPTY_RESPONSE_DATA;
@@ -636,14 +587,11 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
                 boolean single = validCount == 1;
                 var first = sources[0];
                 var orderList = single ? java.util.List.of(first) : java.util.List.of(first, sources[1]);
-                int length = single
-                        ? com.surprising.aeron.protocol.CoreCommandResultCodec.encodedSingleOrderLength(first)
+                int length = single ? com.surprising.aeron.protocol.CoreCommandResultCodec.encodedSingleOrderLength(first)
                         : com.surprising.aeron.protocol.CoreCommandResultCodec.encodedLength(orderList, java.util.List.of());
                 responseSlot = responseSlotPool.acquireSlot(length);
-                int encodedLength = single
-                        ? com.surprising.aeron.protocol.CoreCommandResultCodec.encodeSingleOrderInto(first, responseSlot.writer())
-                        : com.surprising.aeron.protocol.CoreCommandResultCodec.encodeInto(
-                                orderList, java.util.List.of(), responseSlot.storage(), 0);
+                int encodedLength = single ? com.surprising.aeron.protocol.CoreCommandResultCodec.encodeSingleOrderInto(first, responseSlot.writer())
+                        : com.surprising.aeron.protocol.CoreCommandResultCodec.encodeInto(orderList, java.util.List.of(), responseSlot.storage(), 0);
                 responseLength = encodedLength;
                 response = responseSlot.storage();
                 prepared = true;
@@ -664,10 +612,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             responseLength = 0;
         }
         void clear() {
-            if (responseSlot != null && responseSlotPool != null) {
-                responseSlotPool.release(responseSlot);
-                responseSlot = null;
-            }
+            if (responseSlot != null && responseSlotPool != null) { responseSlotPool.release(responseSlot); responseSlot = null; }
             for (int i = 0; i < count; i++) {
                 orders[i] = null;
                 Order copy = orderCopies[i];

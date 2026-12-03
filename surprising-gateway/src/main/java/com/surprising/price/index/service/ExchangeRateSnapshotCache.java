@@ -1,10 +1,7 @@
 package com.surprising.price.index.service;
 
 import com.surprising.price.api.model.PriceApiModels.ExchangeRateResponse;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.stereotype.Component;
 
@@ -20,9 +17,7 @@ public class ExchangeRateSnapshotCache {
         Map<CurrencyPair, ExchangeRateResponse> restored = new java.util.HashMap<>();
         if (snapshot != null) {
             for (ExchangeRateResponse rate : snapshot) {
-                if (rate != null && rate.rate() != null && rate.rate().signum() > 0) {
-                    restored.put(key(rate.baseCurrency(), rate.quoteCurrency()), rate);
-                }
+                if (rate != null && rate.rate() != null && rate.rate().signum() > 0) { restored.put(key(rate.baseCurrency(), rate.quoteCurrency()), rate); }
             }
         }
         rates.clear();
@@ -40,18 +35,11 @@ public class ExchangeRateSnapshotCache {
     public List<ExchangeRateResponse> byBaseCurrency(String baseCurrency) {
         if (!ready) { return List.of(); }
         String normalizedBase = normalize(baseCurrency);
-        return rates.entrySet().stream()
-                .filter(entry -> entry.getKey().baseCurrency().equals(normalizedBase))
-                .map(Map.Entry::getValue)
-                .sorted(java.util.Comparator.comparing(ExchangeRateResponse::quoteCurrency))
-                .toList();
+        return rates.entrySet().stream().filter(entry -> entry.getKey().baseCurrency().equals(normalizedBase)).map(Map.Entry::getValue)
+                .sorted(java.util.Comparator.comparing(ExchangeRateResponse::quoteCurrency)).toList();
     }
-    private CurrencyPair key(String baseCurrency, String quoteCurrency) {
-        return new CurrencyPair(normalize(baseCurrency), normalize(quoteCurrency));
-    }
-    private String normalize(String currency) {
-        return currency == null ? "" : currency.trim().toUpperCase(Locale.ROOT);
-    }
+    private CurrencyPair key(String baseCurrency, String quoteCurrency) { return new CurrencyPair(normalize(baseCurrency), normalize(quoteCurrency)); }
+    private String normalize(String currency) { return currency == null ? "" : currency.trim().toUpperCase(Locale.ROOT); }
     private record CurrencyPair(String baseCurrency, String quoteCurrency) {
     }
 }

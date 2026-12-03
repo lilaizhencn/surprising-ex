@@ -3,9 +3,7 @@ package com.surprising.instrument.provider.utils;
 import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.trading.api.utils.Guards;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /** 配置表示格式的纯校验。HTTP入口先检查；内部安装/持久化配置复用时不依赖Controller。 */
 public final class InstrumentConfigurationFormats {
@@ -61,12 +59,9 @@ public final class InstrumentConfigurationFormats {
     private static void requireParser(String parser) {
         Guards.rejectIf(parser == null || !Set.of("BINANCE_BOOK_TICKER", "OKX_TICKER", "OKX_INDEX_TICKER", "BYBIT_TICKER", "COINBASE_TICKER", "KRAKEN_TICKER", "OPTION_RISK_TICKER").contains(parser), "unsupported index source parser: " + parser);
     }
-    private static void requirePrecision(String name, int value) {
-        Guards.rejectIf(value < 0 || value > 18, name + " must be in [0,18]");
-    }
+    private static void requirePrecision(String name, int value) { Guards.rejectIf(value < 0 || value > 18, name + " must be in [0,18]"); }
     private static void requireChoices(String name, List<String> values, Set<String> allowed) {
-        if (Guards.isEmpty(values) || values.stream().anyMatch(v -> v == null || !allowed.contains(v))
-                || new HashSet<>(values).size() != values.size())
+        if (Guards.isEmpty(values) || values.stream().anyMatch(v -> v == null || !allowed.contains(v)) || new HashSet<>(values).size() != values.size())
             throw new IllegalArgumentException(name + " must contain unique supported values: " + allowed);
     }
     private static void requireUrl(String name, String value, Set<String> schemes) {
@@ -83,7 +78,5 @@ public final class InstrumentConfigurationFormats {
             throw new IllegalArgumentException("invalid symbol: " + symbol);
         }
     }
-    private static void requirePositive(String name, long value) {
-        Guards.rejectIf(value <= 0, name + " must be positive");
-    }
+    private static void requirePositive(String name, long value) { Guards.rejectIf(value <= 0, name + " must be positive"); }
 }

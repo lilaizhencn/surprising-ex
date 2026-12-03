@@ -4,10 +4,7 @@ import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,10 +65,7 @@ public class TelegramI18nService {
     }
     public String t(String key, TelegramUser tgUser, Object... args) { return t(key, resolveLocale(tgUser), args); }
     public List<SupportedLanguage> getSupportedLanguages() { return SUPPORTED_LANGUAGES; }
-    public static Locale detectLocaleFromCode(String code) {
-        Locale parsed = parseSupportedLocale(code);
-        return parsed != null ? parsed : Locale.ENGLISH;
-    }
+    public static Locale detectLocaleFromCode(String code) { Locale parsed = parseSupportedLocale(code); return parsed != null ? parsed : Locale.ENGLISH; }
     public static Locale parseSupportedLocale(String langTag) {
         if (langTag == null) return null;
         String norm = langTag.toLowerCase(Locale.ROOT).replace("-", "_").trim();
@@ -85,10 +79,7 @@ public class TelegramI18nService {
         return "ru".equalsIgnoreCase(locale.getLanguage()) ? "ru" : "en";
     }
     public static String getLanguageDisplayName(Locale locale) {
-        return SUPPORTED_LANGUAGES.stream()
-                .filter(l -> l.locale().getLanguage().equalsIgnoreCase(locale.getLanguage()))
-                .map(SupportedLanguage::displayName)
-                .findFirst()
-                .orElseGet(locale::getDisplayLanguage);
+        return SUPPORTED_LANGUAGES.stream().filter(l -> l.locale().getLanguage().equalsIgnoreCase(locale.getLanguage())).map(SupportedLanguage::displayName)
+                .findFirst().orElseGet(locale::getDisplayLanguage);
     }
 }

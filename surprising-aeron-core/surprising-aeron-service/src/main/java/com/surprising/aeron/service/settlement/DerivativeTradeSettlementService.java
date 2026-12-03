@@ -45,8 +45,7 @@ public final class DerivativeTradeSettlementService {
         for (int index = plan.firstMatcherEvent(laneId); index >= 0;
                 index = plan.nextMatcherEvent(index, laneId)) {
             MatcherEvent match = plan.matcherEvent(index);
-            if (match.eventType() != MatcherEventType.TRADE
-                    || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
+            if (match.eventType() != MatcherEventType.TRADE || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
             if (localTaker != null) {
                 localTaker = TradeSettlement.requireOpen(lane, takerOrderId);
                 applyFill(accountBook, lane, identities, instrument, localTaker, match.price(), match.size(), true,
@@ -67,23 +66,17 @@ public final class DerivativeTradeSettlementService {
     }
     private static void applyLaneAccumulated(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
                                              AccountBook accountBook, IdIndex identities, CoreInstrument instrument, int settleAssetId,
-                                             SystemFundsChange systemFundsChange, long commitTimestamp, long commitPosition,
-                                             Order localTaker) {
+                                             SystemFundsChange systemFundsChange, long commitTimestamp, long commitPosition, Order localTaker) {
         DerivativeSettlementAccumulator accumulator = lane.derivativeSettlementAccumulator();
         accumulator.reset(accountBook, lane, identities, instrument, settleAssetId, commitTimestamp, commitPosition);
         try {
             for (int index = plan.firstMatcherEvent(laneId); index >= 0;
                     index = plan.nextMatcherEvent(index, laneId)) {
                 MatcherEvent match = plan.matcherEvent(index);
-                if (match.eventType() != MatcherEventType.TRADE
-                        || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
-                if (localTaker != null) {
-                    accumulator.apply(takerOrderId, true, match.price(), match.size(), systemFundsChange);
-                }
+                if (match.eventType() != MatcherEventType.TRADE || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
+                if (localTaker != null) { accumulator.apply(takerOrderId, true, match.price(), match.size(), systemFundsChange); }
                 Order maker = lane.order(match.matchedOrderId());
-                if (maker != null) {
-                    accumulator.apply(maker.orderId(), false, match.price(), match.size(), systemFundsChange);
-                }
+                if (maker != null) { accumulator.apply(maker.orderId(), false, match.price(), match.size(), systemFundsChange); }
             }
             accumulator.publish();
         } finally { accumulator.clear(); }
@@ -122,8 +115,7 @@ public final class DerivativeTradeSettlementService {
                 long leverage = 0;
                 if (!instrument.contractType().isOption()) {
                     LongLongHashMap leverageByUser = order.marginMode()
-                            == com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS
-                            ? crossLeverageByUser : isolatedLeverageByUser;
+                            == com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS ? crossLeverageByUser : isolatedLeverageByUser;
                     if (leverageByUser.containsKey(order.userId())) {
                         leverage = leverageByUser.get(order.userId());
                     } else {
@@ -168,8 +160,7 @@ public final class DerivativeTradeSettlementService {
         }
     }
     private static void applyFill(AccountBook accountBook, AccountPartition lane, IdIndex identities, CoreInstrument instrument,
-                                  Order order, long priceTicks, long quantitySteps,
-                                  boolean taker, int settleAssetId, SystemFundsChange systemFundsChange,
+                                  Order order, long priceTicks, long quantitySteps, boolean taker, int settleAssetId, SystemFundsChange systemFundsChange,
                                        long commitTimestamp, long commitPosition) {
         long leverage = 0;
         if (!instrument.contractType().isOption()) {
@@ -183,8 +174,7 @@ public final class DerivativeTradeSettlementService {
                       long positionKey, long fillPriceTicks, long fillQuantitySteps, boolean taker, long leveragePpm, int settleAssetId,
                       SystemFundsChange systemFundsChange, long commitTimestamp, long commitPosition) {
         if (accountBook == null || identities == null || instrument == null || order == null || systemFundsChange == null
-                || fillPriceTicks <= 0 || fillQuantitySteps <= 0
-                || !instrument.contractType().isOption() && leveragePpm <= 0 || settleAssetId < 0) {
+                || fillPriceTicks <= 0 || fillQuantitySteps <= 0 || !instrument.contractType().isOption() && leveragePpm <= 0 || settleAssetId < 0) {
             throw new IllegalArgumentException("invalid perpetual fill arguments");
         }
         ProductTradingRules kernel = ProductTradingRules.forInstrument(instrument);
@@ -242,8 +232,7 @@ public final class DerivativeTradeSettlementService {
             consumed = reservation.consumedUnits(); fills = 0;
         }
         long reservedUnits() {
-            return Math.subtractExact(originalReservation.totalReservedUnits(),
-                    Math.addExact(originalReservation.releasedUnits(), consumed));
+            return Math.subtractExact(originalReservation.totalReservedUnits(), Math.addExact(originalReservation.releasedUnits(), consumed));
         }
         void step(long price, long size, boolean taker, long leverage, long timestamp, long position) {
             calculateInto(this, price, size, taker, leverage, timestamp, position);
@@ -262,8 +251,7 @@ public final class DerivativeTradeSettlementService {
             accountBook.updateReservationInLane(lane, originalOrder.orderId(), consumed, originalReservation.releasedUnits(), remaining != 0);
             accountBook.replaceBalance(lane, originalOrder.userId(), settleAssetId, available, locked);
             accountBook.updatePositionInLane(lane, positionKey, originalOrder.userId(), originalOrder.symbolId(), settleAssetId,
-                    originalOrder.instrument(), quantity, entryPrice, entryValue,
-                    realizedPnl, margin, originalOrder.marginMode(), originalOrder.positionSide());
+                    originalOrder.instrument(), quantity, entryPrice, entryValue, realizedPnl, margin, originalOrder.marginMode(), originalOrder.positionSide());
             Order nextOrder = accountBook.updateOrderInLane(lane, originalOrder.orderId(), executed, remaining,
                     feeDelta, executedValueHigh, executedValueLow, nextStatus, orderRevision, timestamp, clusterPosition);
             if (systemFunds != null) {
@@ -292,8 +280,7 @@ public final class DerivativeTradeSettlementService {
         CoreGuards.rejectStateIf(balance == null || reservation == null || reservation.userId() != order.userId() || reservation.assetId() != assetId, "runtime fill entities are missing: " + order.orderId());
         MarkPrice mark = accountBook.markPrice(lane, order.symbolId());
         if (instrument.contractType().isOption()) OptionTradingRules.requireRiskMark(mark);
-        cursor.reset(instrument, order, reservation, lane.position(positionKey),
-                balance.availableUnits(), balance.lockedUnits(), assetId, mark);
+        cursor.reset(instrument, order, reservation, lane.position(positionKey), balance.availableUnits(), balance.lockedUnits(), assetId, mark);
         cursor.positionKey = positionKey;
         cursor.leveragePpm = leverage;
         cursor.timestamp = timestamp;
@@ -306,8 +293,7 @@ public final class DerivativeTradeSettlementService {
         OrderFundsReservation reservation = state.originalReservation;
         MarkPrice riskMark = state.riskMark;
         long availableUnits = state.available, lockedUnits = state.locked;
-        if (instrument == null || fillPriceTicks <= 0 || fillQuantitySteps <= 0
-                || !instrument.contractType().isOption() && leveragePpm <= 0
+        if (instrument == null || fillPriceTicks <= 0 || fillQuantitySteps <= 0 || !instrument.contractType().isOption() && leveragePpm <= 0
                 || fillQuantitySteps > state.remaining) throw new IllegalArgumentException("invalid perpetual fill calculation");
         ProductTradingRules kernel = ProductTradingRules.forInstrument(instrument);
         long signedFill = order.side() == CoreOrderSide.BUY ? fillQuantitySteps : Math.negateExact(fillQuantitySteps);
@@ -336,32 +322,25 @@ public final class DerivativeTradeSettlementService {
         long proportionalBudget = com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(state.reservedUnits(), fillQuantitySteps,
                 state.remaining);
         long fillReservationBudget = Math.min(state.reservedUnits(), Math.max(feeDebit, proportionalBudget));
-        boolean betterFill = order.side() == CoreOrderSide.BUY ? fillPriceTicks < order.matchingPriceTicks()
-                : fillPriceTicks > order.matchingPriceTicks();
-        boolean samePriceRounding = fillPriceTicks == order.matchingPriceTicks() && closeSteps == 0
-                && marginIncrease > Math.max(0, fillReservationBudget - feeDebit)
-                && !instrument.contractType().isOption()
-                && reservation.totalReservedUnits() >= Math.addExact(
-                        openingMarginForFill(instrument, nextQuantity, signedFill, order.quantitySteps(),
-                                fillPriceTicks, leveragePpm, riskMark),
+        boolean betterFill = order.side() == CoreOrderSide.BUY ? fillPriceTicks < order.matchingPriceTicks() : fillPriceTicks > order.matchingPriceTicks();
+        boolean samePriceRounding = fillPriceTicks == order.matchingPriceTicks() && closeSteps == 0 && marginIncrease > Math.max(0, fillReservationBudget - feeDebit)
+                && !instrument.contractType().isOption() && reservation.totalReservedUnits() >= Math.addExact(
+                        openingMarginForFill(instrument, nextQuantity, signedFill, order.quantitySteps(), fillPriceTicks, leveragePpm, riskMark),
                         Math.max(0, Math.negateExact(CoreContractMath.feeDeltaUnits(instrument,
                                 fillPriceTicks, order.quantitySteps(), Math.max(order.makerFeeRatePpm(), order.takerFeeRatePpm())))));
         if ((betterFill || samePriceRounding) && !instrument.contractType().isOption()) {
-            marginIncrease = Math.min(marginIncrease, Math.max(0,
-                    Math.subtractExact(fillReservationBudget, Math.addExact(premiumDebit, feeDebit))));
+            marginIncrease = Math.min(marginIncrease, Math.max(0, Math.subtractExact(fillReservationBudget, Math.addExact(premiumDebit, feeDebit))));
         }
         long reservationDebit = Math.addExact(Math.subtractExact(marginIncrease, premiumMarginFunding),
                 Math.addExact(premiumDebit, Math.subtractExact(feeDebit, premiumFeeFunding)));
         long reservationShortfall = Math.max(0, Math.subtractExact(reservationDebit, state.reservedUnits()));
         if (reservationShortfall > 0 && closeSteps == 0) {
             throw new CoreStateRejectedException("INSUFFICIENT_ORDER_RESERVATION",
-                    "runtime reservation is insufficient: orderId=" + order.orderId() + ", required=" + reservationDebit
-                            + ", remaining=" + state.reservedUnits());
+                    "runtime reservation is insufficient: orderId=" + order.orderId() + ", required=" + reservationDebit + ", remaining=" + state.reservedUnits());
         }
         long releasedMarginDebit = reservationShortfall;
         if (releasedMarginDebit > releasedMargin) {
-            throw new CoreStateRejectedException("INSUFFICIENT_ORDER_RESERVATION",
-                    "runtime reservation and released position margin are insufficient");
+            throw new CoreStateRejectedException("INSUFFICIENT_ORDER_RESERVATION", "runtime reservation and released position margin are insufficient");
         }
         long orderReservationDebit = Math.subtractExact(reservationDebit, releasedMarginDebit);
         long nextAvailable = availableUnits;
@@ -403,8 +382,7 @@ public final class DerivativeTradeSettlementService {
             nextEntryPrice = fillPriceTicks;
             nextEntryValue = Math.multiplyExact(Math.absExact(nextQuantity), fillPriceTicks);
         } else if (Long.signum(signedFill) == Long.signum(currentQuantity)) {
-            nextEntryPrice = CoreContractMath.weightedEntryPrice(instrument, currentAbs,
-                    state.entryPrice, fillQuantitySteps, fillPriceTicks);
+            nextEntryPrice = CoreContractMath.weightedEntryPrice(instrument, currentAbs, state.entryPrice, fillQuantitySteps, fillPriceTicks);
             nextEntryValue = Math.multiplyExact(Math.absExact(nextQuantity), nextEntryPrice);
         } else {
             nextEntryPrice = state.entryPrice;
@@ -418,8 +396,7 @@ public final class DerivativeTradeSettlementService {
         long nextRevision = Math.incrementExact(state.orderRevision);
         long nextConsumed = Math.addExact(state.consumed, orderReservationDebit);
         if (nextMargin < 0 || nextQuantity == 0 && (nextMargin != 0 || nextEntryPrice != 0 || nextEntryValue != 0)
-                || nextQuantity != 0 && (nextEntryPrice <= 0 || nextEntryValue <= 0)
-                || orderReservationDebit < 0 || orderReservationDebit > state.reservedUnits()) {
+                || nextQuantity != 0 && (nextEntryPrice <= 0 || nextEntryValue <= 0) || orderReservationDebit < 0 || orderReservationDebit > state.reservedUnits()) {
             throw new IllegalArgumentException("invalid runtime fill state");
         }
         CoreGuards.rejectIf(commitTimestamp >= 0 && commitPosition < 0, "invalid runtime order");
@@ -430,8 +407,7 @@ public final class DerivativeTradeSettlementService {
         state.orderRevision = nextRevision; state.consumed = nextConsumed;
         state.executedValueHigh = com.surprising.aeron.protocol.OrderExecutionValue.addHigh(
                 state.executedValueHigh, state.executedValueLow, fillPriceTicks, fillQuantitySteps);
-        state.executedValueLow = com.surprising.aeron.protocol.OrderExecutionValue.addLow(
-                state.executedValueLow, fillPriceTicks, fillQuantitySteps);
+        state.executedValueLow = com.surprising.aeron.protocol.OrderExecutionValue.addLow(state.executedValueLow, fillPriceTicks, fillQuantitySteps);
         state.fills = Math.incrementExact(state.fills);
         state.timestamp = commitTimestamp; state.clusterPosition = commitPosition;
         state.feeSystemFundsUnits = Math.negateExact(feeDelta);

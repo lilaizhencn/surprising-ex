@@ -41,10 +41,7 @@ final class C2cControllers {
     }
     static ChatCursor parseChatCursor(String after, String before, String afterEvent, int limit, boolean latest) {
         C2cChatController.pageRange(0, null, 0, limit);
-        if (latest) {
-            require("0".equals(after) && before == null && "0".equals(afterEvent), "最近消息不能混用其他游标");
-            return new ChatCursor(0, null, 0);
-        }
+        if (latest) { require("0".equals(after) && before == null && "0".equals(afterEvent), "最近消息不能混用其他游标"); return new ChatCursor(0, null, 0); }
         long a = C2cChatCursors.parse(after), e = C2cChatCursors.parse(afterEvent);
         Long older = before == null ? null : C2cChatCursors.parse(before);
         C2cChatController.pageRange(a, older, e, limit);
@@ -54,10 +51,7 @@ final class C2cControllers {
                          HttpServletRequest http, byte[] body, Function<C2cAdminRequest, T> action) {
         var req = binding.bind(http);
         try { return action.apply(req); }
-        catch (RuntimeException ex) {
-            access.failure(auth, req, body, C2cHttpErrors.status(ex).value(), ex.getClass().getSimpleName());
-            throw ex;
-        }
+        catch (RuntimeException ex) { access.failure(auth, req, body, C2cHttpErrors.status(ex).value(), ex.getClass().getSimpleName()); throw ex; }
     }
     static <T> T readJson(ObjectMapper json, byte[] body, Class<T> type, String nullMessage) {
         try {

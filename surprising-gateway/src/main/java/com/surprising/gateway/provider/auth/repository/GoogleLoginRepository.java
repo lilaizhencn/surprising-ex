@@ -18,12 +18,10 @@ public class GoogleLoginRepository {
                     SELECT nonce_hash FROM gateway_google_login_challenges WHERE device_id = ?
                     ORDER BY expires_at DESC, nonce_hash OFFSET 4)
                 """, device);
-        jdbc.update("INSERT INTO gateway_google_login_challenges(nonce_hash, device_id, expires_at) VALUES (?, ?, ?)",
-                nonceHash, device, expires);
+        jdbc.update("INSERT INTO gateway_google_login_challenges(nonce_hash, device_id, expires_at) VALUES (?, ?, ?)", nonceHash, device, expires);
     }
     public boolean consumeChallenge(String nonceHash, String device, Instant now) {
-        return jdbc.update("DELETE FROM gateway_google_login_challenges WHERE nonce_hash = ? AND device_id = ? AND expires_at > ?",
-                nonceHash, device, now) == 1;
+        return jdbc.update("DELETE FROM gateway_google_login_challenges WHERE nonce_hash = ? AND device_id = ? AND expires_at > ?", nonceHash, device, now) == 1;
     }
     public Optional<Long> lockIdentity(String subject) {
         jdbc.advisoryLock("google-subject:" + subject);

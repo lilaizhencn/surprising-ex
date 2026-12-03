@@ -7,8 +7,7 @@ public final class CoreRiskScanControlCodec {
     private static final int VERSION = 1;
     private CoreRiskScanControlCodec() {}
     public static byte[] encodeCommand(UpdateRiskScanControlCommand c) {
-        return new Writer(128).intValue(VERSION).longValue(c.expectedVersion()).bool(c.enabled())
-                .longValue(c.scanDelayMs()).intValue(c.scanBatchSize())
+        return new Writer(128).intValue(VERSION).longValue(c.expectedVersion()).bool(c.enabled()).longValue(c.scanDelayMs()).intValue(c.scanBatchSize())
                 .shortText(c.ruleName()).shortText(c.adminUserId()).shortText(c.reason()).toByteArray();
     }
     public static UpdateRiskScanControlCommand decodeCommand(byte[] payload) {
@@ -20,10 +19,8 @@ public final class CoreRiskScanControlCodec {
         return new UpdateRiskScanControlCommand(v, rule, enabled, delay, batch, admin, reason);
     }
     public static byte[] encodeView(CoreRiskScanControlView v) {
-        return new Writer(128).intValue(VERSION).longValue(v.version()).bool(v.enabled())
-                .longValue(v.scanDelayMs()).intValue(v.scanBatchSize())
-                .shortText(v.ruleName()).shortText(v.updatedBy()).shortText(v.reason())
-                .longValue(v.updatedAtEpochMillis()).toByteArray();
+        return new Writer(128).intValue(VERSION).longValue(v.version()).bool(v.enabled()).longValue(v.scanDelayMs()).intValue(v.scanBatchSize())
+                .shortText(v.ruleName()).shortText(v.updatedBy()).shortText(v.reason()).longValue(v.updatedAtEpochMillis()).toByteArray();
     }
     public static CoreRiskScanControlView decodeView(byte[] payload) {
         Reader r = new Reader(payload);

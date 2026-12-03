@@ -4,10 +4,7 @@ import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -31,8 +28,7 @@ public class GatewayRolePermissionRepository {
         if (Guards.isEmpty(roleIds)) return Map.of();
         Map<Long, Integer> counts = new LinkedHashMap<>();
         jdbcTemplate.query("SELECT role_id, COUNT(*) AS permission_count FROM gateway_role_permissions WHERE role_id IN (:ids) GROUP BY role_id",
-                Map.of("ids", roleIds), RolePermissionCount.class)
-                .forEach(row -> counts.put(row.roleId(), row.permissionCount()));
+                Map.of("ids", roleIds), RolePermissionCount.class).forEach(row -> counts.put(row.roleId(), row.permissionCount()));
         return Map.copyOf(counts);
     }
     public void replace(long roleId, Collection<Long> permissionIds, Instant now) {

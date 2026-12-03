@@ -26,8 +26,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 public class GatewaySecurityConfiguration {
     private static final Set<String> LOOPBACK_ADDRS = Set.of("127.0.0.1", "::1", "0:0:0:0:0:0:0:1");
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
-    @Bean
-    public WebSecurityCustomizer gatewayFirewall() {
+    @Bean public WebSecurityCustomizer gatewayFirewall() {
         var firewall = new StrictHttpFirewall() {
             @Override public FirewalledRequest getFirewalledRequest(jakarta.servlet.http.HttpServletRequest request) {
                 // Current route segments are ASCII identifiers. Decode neither signed paths nor permission paths.
@@ -39,33 +38,26 @@ public class GatewaySecurityConfiguration {
         return web -> web.httpFirewall(firewall).requestRejectedHandler((request, response, error) ->
                 GatewaySecurityErrors.write(response, 400, "INVALID_REQUEST_PATH"));
     }
-    @Bean
-    public SecurityFilterChain gatewaySecurity(HttpSecurity http, AuthService auth, GatewayProperties properties,
+    @Bean public SecurityFilterChain gatewaySecurity(HttpSecurity http, AuthService auth, GatewayProperties properties,
             AdminIpWhitelistFilter addresses, AdminPermissionFilter permissions, ObjectProvider<GatewayApiKeyService> apiKeyProvider,
             ObjectProvider<AdminApprovalService> approvalProvider, ObjectProvider<GatewayProductSelection> productSelectionProvider,
             @Qualifier("gatewayCorsSource") CorsConfigurationSource cors) throws Exception {
         var directAccess = new GatewayDirectAccessFilter(properties, auth, apiKeyProvider, approvalProvider, productSelectionProvider);
         var csrf = new com.surprising.gateway.provider.auth.controller.BrowserCsrfTokens(properties);
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .securityContext(context -> context.requireExplicitSave(true))
-                .requestCache(cache -> cache.disable()).formLogin(form -> form.disable())
-                .httpBasic(basic -> basic.disable()).logout(logout -> logout.disable())
-                .cors(config -> config.configurationSource(cors))
+                .securityContext(context -> context.requireExplicitSave(true)).requestCache(cache -> cache.disable()).formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable()).logout(logout -> logout.disable()).cors(config -> config.configurationSource(cors))
                 .csrf(config -> config.csrfTokenRepository(csrf)
                         .sessionAuthenticationStrategy(new org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy())
-                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                        .requireCsrfProtectionMatcher(GatewaySecurityConfiguration::requiresCsrf))
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()).requireCsrfProtectionMatcher(GatewaySecurityConfiguration::requiresCsrf))
                 .headers(headers -> headers
                         .referrerPolicy(policy -> policy.policy(org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
-                        .permissionsPolicyHeader(policy -> policy.policy("camera=(), microphone=(), geolocation=()")))
-                .exceptionHandling(errors -> errors
+                        .permissionsPolicyHeader(policy -> policy.policy("camera=(), microphone=(), geolocation=()"))).exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, error) -> GatewaySecurityErrors.write(response, 401, "UNAUTHENTICATED"))
                         .accessDeniedHandler((request, response, error) -> GatewaySecurityErrors.write(response, 403, "ACCESS_DENIED")))
                 .addFilterBefore(new GatewayBearerFilter(auth, properties), AnonymousAuthenticationFilter.class)
-                .addFilterBefore(addresses, GatewayBearerFilter.class)
-                .addFilterBefore(permissions, AuthorizationFilter.class)
-                .addFilterAfter(directAccess, AuthorizationFilter.class)
-                .authorizeHttpRequests(access -> access
+                .addFilterBefore(addresses, GatewayBearerFilter.class).addFilterBefore(permissions, AuthorizationFilter.class)
+                .addFilterAfter(directAccess, AuthorizationFilter.class).authorizeHttpRequests(access -> access
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/actuator/**", "/internal/**", "/api/v1/accounts/**", "/api/v1/trading/**")
                             .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
@@ -80,8 +72,7 @@ public class GatewaySecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/google/challenge", "/api/v1/auth/google/login", "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/login/verify",
                                 "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password", "/api/v1/auth/logout",
                                 "/api/v1/auth/telegram/start", "/api/v1/auth/telegram/complete", "/api/v1/auth/telegram/webapp/login",
-                                "/api/v1/telegram/bot/webhook",
-                                "/api/v1/compliance/kyc/webhooks/{provider}", "/api/v1/internal/wallet/webhooks/custody").permitAll()
+                                "/api/v1/telegram/bot/webhook", "/api/v1/compliance/kyc/webhooks/{provider}", "/api/v1/internal/wallet/webhooks/custody").permitAll()
                         .requestMatchers(HttpMethod.GET, "/ws/v1").permitAll()
                         // These adapters validate HMAC and scope against the exact wire body/query, or bearer for private operations.
                         .requestMatchers("/api/v1/gateway/**", "/api/v3/**", "/sapi/v1/**", "/fapi/v1/**", "/dapi/v1/**", "/eapi/v1/**",
@@ -102,8 +93,7 @@ public class GatewaySecurityConfiguration {
      */
     static boolean requiresCsrf(jakarta.servlet.http.HttpServletRequest request) {
         if (SAFE_METHODS.contains(request.getMethod())) return false;
-        if (request.getHeader("Authorization") != null || request.getHeader("X-API-Key") != null
-                || request.getHeader("X-MBX-APIKEY") != null) return false;
+        if (request.getHeader("Authorization") != null || request.getHeader("X-API-Key") != null || request.getHeader("X-MBX-APIKEY") != null) return false;
         if (com.surprising.gateway.provider.auth.support.BrowserSessionCookies.client(request) == null) return false;
         return com.surprising.gateway.provider.auth.support.BrowserSessionCookies.sessionToken(request) != null
                 || "cookie".equals(request.getHeader("X-Auth-Transport"));

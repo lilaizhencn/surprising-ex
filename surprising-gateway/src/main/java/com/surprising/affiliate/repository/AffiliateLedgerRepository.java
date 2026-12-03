@@ -12,8 +12,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class AffiliateLedgerRepository {
-  private static final JpaSqlOperations.RowMapper<SourceCursor> CURSOR_MAPPER =
-      (r, n) -> new SourceCursor(r.getLong(1), r.getLong(2));
+  private static final JpaSqlOperations.RowMapper<SourceCursor> CURSOR_MAPPER = (r, n) -> new SourceCursor(r.getLong(1), r.getLong(2));
   private final JpaSqlOperations jdbc;
   public AffiliateLedgerRepository(AffiliateDatabase database) { this.jdbc = database.jdbc(); }
   public SourceCursor sourcePosition(String product) {
@@ -266,8 +265,7 @@ public class AffiliateLedgerRepository {
       UUID replacement = UUID.randomUUID();
       jdbc.update("INSERT INTO affiliate_payouts(payout_id,beneficiary_id,budget_user_id,product_line,asset,amount_units) VALUES(?,?,?,?,?,?)",
           replacement, old.get("beneficiary_id"), old.get("budget_user_id"), old.get("product_line"), old.get("asset"), old.get("amount_units"));
-      jdbc.update("UPDATE affiliate_payouts SET replacement_id=?,error=COALESCE(error,'')||? WHERE payout_id=?",
-          replacement, "；已明确拒绝，替代结算单 " + replacement, id);
+      jdbc.update("UPDATE affiliate_payouts SET replacement_id=?,error=COALESCE(error,'')||? WHERE payout_id=?", replacement, "；已明确拒绝，替代结算单 " + replacement, id);
       jdbc.update("UPDATE affiliate_commissions SET payout_id=? WHERE payout_id=?", replacement, id);
     }
   }

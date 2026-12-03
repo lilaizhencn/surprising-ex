@@ -8,9 +8,7 @@ import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.*;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 /** Telegram Bot Handler 公共辅助：消息渲染、键盘构建、输入校验、会话步进与安全确认。 */
 final class TelegramHandlerSupport {
@@ -29,22 +27,13 @@ final class TelegramHandlerSupport {
     static TelegramInlineKeyboardButton backMain() { return cb("⬅️ 返回主菜单", "menu:main"); }
     static List<TelegramInlineKeyboardButton> row(TelegramInlineKeyboardButton... buttons) { return List.of(buttons); }
     @SafeVarargs
-    static TelegramInlineKeyboardMarkup kb(List<TelegramInlineKeyboardButton>... rows) {
-        return new TelegramInlineKeyboardMarkup(List.of(rows));
-    }
-    static TelegramInlineKeyboardMarkup singleRowKb(TelegramInlineKeyboardButton... buttons) {
-        return new TelegramInlineKeyboardMarkup(List.of(List.of(buttons)));
-    }
-    static Locale locale(TelegramI18nService i18n, TelegramUser user) {
-        return i18n != null ? i18n.resolveLocale(user) : Locale.ENGLISH;
-    }
-    static String t(TelegramI18nService i18n, String key, Locale loc, String fallback, Object... args) {
-        return i18n != null ? i18n.t(key, loc, args) : fallback;
-    }
+    static TelegramInlineKeyboardMarkup kb(List<TelegramInlineKeyboardButton>... rows) { return new TelegramInlineKeyboardMarkup(List.of(rows)); }
+    static TelegramInlineKeyboardMarkup singleRowKb(TelegramInlineKeyboardButton... buttons) { return new TelegramInlineKeyboardMarkup(List.of(List.of(buttons))); }
+    static Locale locale(TelegramI18nService i18n, TelegramUser user) { return i18n != null ? i18n.resolveLocale(user) : Locale.ENGLISH; }
+    static String t(TelegramI18nService i18n, String key, Locale loc, String fallback, Object... args) { return i18n != null ? i18n.t(key, loc, args) : fallback; }
     static String nowTime() { return LocalTime.now().toString().substring(0, 8); }
     static String errMsg(String msg, String fallback) { return msg != null ? msg : fallback; }
-    static void startStep(TelegramSessionService sessions, long tgUserId, TelegramSessionState.Step step,
-                          Map<String, Object> data, int ttlMinutes) {
+    static void startStep(TelegramSessionService sessions, long tgUserId, TelegramSessionState.Step step, Map<String, Object> data, int ttlMinutes) {
         sessions.setState(tgUserId, step, new TelegramSessionState(step, data, Instant.now().plus(Duration.ofMinutes(ttlMinutes))));
     }
     static BigDecimal parsePositive(TelegramBotClient bot, long chatId, String raw, String nonPositiveMsg, String invalidMsg) {
@@ -67,8 +56,7 @@ final class TelegramHandlerSupport {
         } else {
             boolean isPin = mode == TelegramSecurityMode.TRADE_PASSWORD;
             sb.append(isPin ? "🔐 <b>安全保护:</b> 交易密码验证\n\n⚠️ 请在下方输入框中回复您的 <b>6 位交易密码</b> 以确认"
-                            : "🛡 <b>安全保护:</b> 2FA / 邮箱验证码\n\n⚠️ 请在下方输入框中回复您的 <b>6 位动态验证码 (OTP)</b> 以确认")
-              .append(actionDesc).append("：");
+                            : "🛡 <b>安全保护:</b> 2FA / 邮箱验证码\n\n⚠️ 请在下方输入框中回复您的 <b>6 位动态验证码 (OTP)</b> 以确认").append(actionDesc).append("：");
             markup.addRow(cb(cancelLabel, cancelCb));
             sessions.setState(tgUserId, credStep, state);
         }

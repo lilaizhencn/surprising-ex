@@ -16,8 +16,7 @@ import org.springframework.stereotype.Repository;
 /** 只访问gateway_wallet_withdrawals；状态规则、动作审计和事件原子提交由StateService聚合。 */
 @Repository
 public class CustodyWithdrawalRepository {
-    private static final String SELECT_COLS =
-            "withdrawal_id, user_id, idempotency_key, request_sha256, chain, asset_symbol, custody_address_id, to_address, "
+    private static final String SELECT_COLS = "withdrawal_id, user_id, idempotency_key, request_sha256, chain, asset_symbol, custody_address_id, to_address, "
             + "amount, amount_units, usdt_value, external_reference, spot_debit_reference, request_payload::text, status, "
             + "wallet_response::text, wallet_withdrawal_id, error_code, error_message, created_at, updated_at, submitted_at, "
             + "completed_at, admin_user_id, admin_username, admin_reason, fee_amount, fee_units, received_amount, received_units, "
@@ -41,8 +40,7 @@ public class CustodyWithdrawalRepository {
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, request.userId(), request.idempotencyKey(), request.requestHash(), request.chain(),
                 request.assetSymbol(), request.custodyAddressId(), request.toAddress(), request.amount(),
-                request.amountUnits(), request.usdtValue(), request.externalReference(),
-                request.spotDebitReference(), request.requestPayload(), status, now, now,
+                request.amountUnits(), request.usdtValue(), request.externalReference(), request.spotDebitReference(), request.requestPayload(), status, now, now,
                 request.fees().fee(), request.fees().feeUnits(), request.fees().receivedAmount(),
                 request.fees().receivedUnits(), request.fees().networkId(), request.fees().networkRevision(), request.fundingSource());
     }
@@ -68,8 +66,7 @@ public class CustodyWithdrawalRepository {
     }
     public List<WithdrawalRecord> list(String status, int limit) {
         int safeLimit = clamp(limit);
-        return Guards.isBlank(status)
-                ? jdbcTemplate.query(selectSql("TRUE", safeLimit), this::toRecord)
+        return Guards.isBlank(status) ? jdbcTemplate.query(selectSql("TRUE", safeLimit), this::toRecord)
                 : jdbcTemplate.query(selectSql("status = ?", safeLimit), this::toRecord, status.trim().toUpperCase());
     }
     /** Claim a bounded, fair recovery page; lease expiry only retries the original identities, never authorizes refunds. */
@@ -98,12 +95,10 @@ public class CustodyWithdrawalRepository {
                 "'PENDING_APPROVAL'", reason, adminUserId, adminUsername, reason, id);
     }
     public int markDebitedRow(UUID id) {
-        return updateByStatus("status = 'DEBITED', error_code = NULL, error_message = NULL",
-                "'PROCESSING', 'DEBIT_UNKNOWN', 'DEBITED'", id);
+        return updateByStatus("status = 'DEBITED', error_code = NULL, error_message = NULL", "'PROCESSING', 'DEBIT_UNKNOWN', 'DEBITED'", id);
     }
     public int markDebitUnknownRow(UUID id, String error) {
-        return updateByStatus("status = 'DEBIT_UNKNOWN', error_code = 'SPOT_UNKNOWN', error_message = ?",
-                "'PROCESSING', 'DEBIT_UNKNOWN'", error, id);
+        return updateByStatus("status = 'DEBIT_UNKNOWN', error_code = 'SPOT_UNKNOWN', error_message = ?", "'PROCESSING', 'DEBIT_UNKNOWN'", error, id);
     }
     public int markSubmittedRow(UUID id, String walletResponse, String walletWithdrawalId) {
         return updateByStatus(
@@ -126,8 +121,7 @@ public class CustodyWithdrawalRepository {
                 TERMINAL_SOURCE_STATUSES, jsonOrEmpty(walletResponse), walletWithdrawalId, error, id);
     }
     public int markRefundPendingRow(UUID id, String error, String walletResponse) {
-        return updateByStatus(
-                "status = 'REFUND_PENDING', wallet_response = COALESCE(?::jsonb, wallet_response), error_code = 'REFUND_UNKNOWN', error_message = ?",
+        return updateByStatus("status = 'REFUND_PENDING', wallet_response = COALESCE(?::jsonb, wallet_response), error_code = 'REFUND_UNKNOWN', error_message = ?",
                 REFUNDABLE_STATUSES, walletResponse, error, id);
     }
     public int markRefundedRow(UUID id, String walletResponse, String reason) {
@@ -150,8 +144,7 @@ public class CustodyWithdrawalRepository {
     public void lockUserQuota(long userId) { jdbcTemplate.advisoryLock(userId); }
     private int updateByStatus(String setClause, String statusIn, Object... args) {
         return jdbcTemplate.update(
-                "UPDATE gateway_wallet_withdrawals SET " + setClause + ", updated_at = now() WHERE withdrawal_id = ? AND status IN (" + statusIn + ")",
-                args);
+                "UPDATE gateway_wallet_withdrawals SET " + setClause + ", updated_at = now() WHERE withdrawal_id = ? AND status IN (" + statusIn + ")", args);
     }
     private static String selectSql(String predicate, int limit) {
         return "SELECT " + SELECT_COLS + " FROM gateway_wallet_withdrawals WHERE " + predicate + " ORDER BY created_at DESC LIMIT " + limit;
@@ -169,7 +162,6 @@ public class CustodyWithdrawalRepository {
                 JpaSqlOperations.toInstant(rs, "submitted_at"), JpaSqlOperations.toInstant(rs, "completed_at"),
                 JpaSqlOperations.getNullableLong(rs, "admin_user_id"), rs.getString("admin_username"), rs.getString("admin_reason"),
                 new FeeSnapshot(rs.getString("fee_amount"), rs.getLong("fee_units"), rs.getString("received_amount"),
-                        rs.getLong("received_units"), rs.getInt("network_id"), rs.getLong("network_revision")),
-                rs.getString("funding_source"));
+                        rs.getLong("received_units"), rs.getInt("network_id"), rs.getLong("network_revision")), rs.getString("funding_source"));
     }
 }

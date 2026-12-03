@@ -39,12 +39,9 @@ public class ContentMediaRepository {
         jpa.update("INSERT INTO gateway_content_media(media_id,object_key,content_type,size_bytes,uploaded_by,created_at) VALUES (?,?,?,?,?,?)",
                 media.mediaId(), media.objectKey(), media.contentType(), media.size(), media.uploadedBy(), media.createdAt());
     }
-    public Optional<ContentMedia> find(UUID id) {
-        return jpa.query("SELECT * FROM gateway_content_media WHERE media_id=?", MEDIA_ROW, id).stream().findFirst();
-    }
+    public Optional<ContentMedia> find(UUID id) { return jpa.query("SELECT * FROM gateway_content_media WHERE media_id=?", MEDIA_ROW, id).stream().findFirst(); }
     private static ContentMedia mapRow(ResultSet rs) throws SQLException {
         return new ContentMedia(rs.getObject("media_id", UUID.class), rs.getString("object_key"),
-                rs.getString("content_type"), rs.getLong("size_bytes"), rs.getLong("uploaded_by"),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getString("content_type"), rs.getLong("size_bytes"), rs.getLong("uploaded_by"), rs.getTimestamp("created_at").toInstant());
     }
 }

@@ -16,9 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping(InstrumentApiPaths.INTERNAL_BASE_PATH)
 public class InstrumentInternalController {
     private final InstrumentService instrumentService;
-    public InstrumentInternalController(InstrumentService instrumentService) {
-        this.instrumentService = instrumentService;
-    }
+    public InstrumentInternalController(InstrumentService instrumentService) { this.instrumentService = instrumentService; }
     @GetMapping("/latest")
     public InstrumentResponse latest(@RequestParam("instrumentId") int instrumentId,
                                      @RequestParam(value = "productLine", required = false)
@@ -70,10 +68,8 @@ public class InstrumentInternalController {
         String normalized = value.trim();
         String enumName = normalized.toUpperCase(Locale.ROOT).replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {
-            if (productLine.name().equals(enumName)
-                    || productLine.topicSegment().equalsIgnoreCase(normalized)
-                    || productLine.accountTypeCode().equalsIgnoreCase(normalized)
-                    || productLine.contractTypeCode().equalsIgnoreCase(normalized)) {
+            if (productLine.name().equals(enumName) || productLine.topicSegment().equalsIgnoreCase(normalized)
+                    || productLine.accountTypeCode().equalsIgnoreCase(normalized) || productLine.contractTypeCode().equalsIgnoreCase(normalized)) {
                 return productLine;
             }
         }

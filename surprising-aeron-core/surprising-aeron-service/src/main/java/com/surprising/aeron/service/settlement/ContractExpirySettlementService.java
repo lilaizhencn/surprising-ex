@@ -13,10 +13,7 @@ import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.product.ProductTradingRules;
 import com.surprising.aeron.service.treasury.*;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.List;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
@@ -30,13 +27,10 @@ public final class ContractExpirySettlementService {
         CoreInstrument instrument = requireInstrument(accountBook, command);
         int symbolId = identities.symbolId(instrument.instrumentIdValue());
         long previousSettlement = accountBook.systemFunds().lifecycleSettlement(symbolId);
-        if (command.settlementId() < previousSettlement) {
-            throw new CoreStateRejectedException("STALE_SETTLEMENT_ID", "settlement id must increase");
-        }
+        if (command.settlementId() < previousSettlement) { throw new CoreStateRejectedException("STALE_SETTLEMENT_ID", "settlement id must increase"); }
         if (command.settlementId() == previousSettlement) {
             CoreSettlementProgressView completed = new CoreSettlementProgressView(command.settlementId(), true, true, 0, 0, 0, 0);
-            return reuse == null || !reuse.reusable() ? SettlementWork.completed(accountBook, completed)
-                    : reuse.resetCompleted(accountBook, completed);
+            return reuse == null || !reuse.reusable() ? SettlementWork.completed(accountBook, completed) : reuse.resetCompleted(accountBook, completed);
         }
         ProductTradingRules kernel = ProductTradingRules.forInstrument(instrument);
         kernel.validateLifecycleSettlement(instrument, command);
@@ -87,8 +81,7 @@ public final class ContractExpirySettlementService {
         private long requiredInsurance, nextOrderCursor;
         private long[] clearingByLane;
         private SettlementWork(SettleInstrumentCommand command, AccountBook accountBook, CoreInstrument instrument,
-                ProductTradingRules kernel, int symbolId, int assetId,
-                List<CancellationOrder> selectedOrders, boolean moreOrders, Iterable<Long> indexedUserIds) {
+                ProductTradingRules kernel, int symbolId, int assetId, List<CancellationOrder> selectedOrders, boolean moreOrders, Iterable<Long> indexedUserIds) {
             int laneCount = accountBook.topology().accountLaneCount();
             this.usersByLane = new LongArrayList[laneCount];
             for (int lane = 0; lane < laneCount; lane++) usersByLane[lane] = new LongArrayList();
@@ -108,9 +101,7 @@ public final class ContractExpirySettlementService {
             this.orderLaneMask = this.userLaneMask = 0; this.phase = Phase.DONE; this.result = result;
         }
         @SuppressWarnings("unchecked")
-        private static ArrayList<CancellationOrder>[] newLaneOrderGroups(int laneCount) {
-            return (ArrayList<CancellationOrder>[]) new ArrayList<?>[laneCount];
-        }
+        private static ArrayList<CancellationOrder>[] newLaneOrderGroups(int laneCount) { return (ArrayList<CancellationOrder>[]) new ArrayList<?>[laneCount]; }
         @SuppressWarnings("unchecked")
         private SettlementWork reset(SettleInstrumentCommand command, AccountBook accountBook,
                 CoreInstrument instrument, ProductTradingRules kernel, int symbolId, int assetId, List<CancellationOrder> selectedOrders,
@@ -147,8 +138,7 @@ public final class ContractExpirySettlementService {
             return this;
         }
         private void selectAccountUsers() {
-            userPage = moreOrders ? null
-                    : AccountExposureIndex.Page.select(indexedUserIds, command.cursorUserId(), command.maxUsers());
+            userPage = moreOrders ? null : AccountExposureIndex.Page.select(indexedUserIds, command.cursorUserId(), command.maxUsers());
             List<Long> selectedUserIds = userPage == null ? List.of() : userPage.userIds();
             for (long user : selectedUserIds) usersByLane[accountBook.topology().accountLaneId(user)].add(user);
             userLaneMask = laneMask(usersByLane);
@@ -177,9 +167,7 @@ public final class ContractExpirySettlementService {
             for (ArrayList<CancellationOrder> orders : ordersByLane) if (orders != null) orders.clear();
             if (prepared != null) Arrays.fill(prepared, null);
         }
-        static SettlementWork completed(AccountBook accountBook, CoreSettlementProgressView result) {
-            return new SettlementWork(accountBook, result);
-        }
+        static SettlementWork completed(AccountBook accountBook, CoreSettlementProgressView result) { return new SettlementWork(accountBook, result); }
         public boolean poll() {
             accountBook.assertOwner();
             if (phase == Phase.DONE) return true;
@@ -217,8 +205,7 @@ public final class ContractExpirySettlementService {
                     if (!budgetSufficient) {
                         accountBook.setMetadata(accountBook.productLine(), Math.incrementExact(accountBook.revision()));
                         long cursor = command.cursorUserId();
-                        result = new CoreSettlementProgressView(command.settlementId(), false, true,
-                                0, cursor, selectedOrders.size(), 0, requiredInsurance);
+                        result = new CoreSettlementProgressView(command.settlementId(), false, true, 0, cursor, selectedOrders.size(), 0, requiredInsurance);
                         phase = Phase.DONE;
                         return true;
                     }
@@ -236,8 +223,7 @@ public final class ContractExpirySettlementService {
                     applyFinancialPhase();
                     accountBook.setMetadata(accountBook.productLine(), Math.addExact(accountBook.revision(), selectedOrders.isEmpty() ? 1 : 2));
                     if (financialPhase == FinancialPhase.ORDER_PROGRESS)
-                        result = new CoreSettlementProgressView(command.settlementId(), false, false,
-                                nextOrderCursor, 0, selectedOrders.size(), 0);
+                        result = new CoreSettlementProgressView(command.settlementId(), false, false, nextOrderCursor, 0, selectedOrders.size(), 0);
                     else {
                         boolean complete = userPage.complete() || userPage.userIds().isEmpty();
                         result = new CoreSettlementProgressView(command.settlementId(), complete, true,
@@ -249,12 +235,10 @@ public final class ContractExpirySettlementService {
                 default -> throw new IllegalStateException("invalid settlement continuation phase");
             }
         }
-        @Override
-        public Object apply(int lane) {
+        @Override public Object apply(int lane) {
             switch (phase) {
                 case CANCEL_WAIT -> cancelOrdersOnLane(accountBook, ordersByLane[lane]);
-                case PREPARE_WAIT -> prepared[lane] = prepareLane(accountBook, instrument, kernel, command,
-                        usersByLane[lane], symbolId, assetId);
+                case PREPARE_WAIT -> prepared[lane] = prepareLane(accountBook, instrument, kernel, command, usersByLane[lane], symbolId, assetId);
                 case APPLY_WAIT -> clearingByLane[lane] = applyLane(accountBook, prepared[lane]);
                 default -> throw new IllegalStateException("settlement lane operation outside dispatch phase");
             }
@@ -265,9 +249,7 @@ public final class ContractExpirySettlementService {
             accountBook.dispatchLedgerCommand(this);
             requireLedgerAccepted();
         }
-        @Override protected boolean financialScopeComplete() {
-            return financialPhase != FinancialPhase.INSURANCE || !budgetSufficient;
-        }
+        @Override protected boolean financialScopeComplete() { return financialPhase != FinancialPhase.INSURANCE || !budgetSufficient; }
         @Override protected void applyLedger(SystemFunds ledger) {
             if (financialPhase == FinancialPhase.ORDER_PROGRESS) {
                 ledger.setLifecycleProgress(symbolId, new SystemFunds.LifecycleProgressRuntime(command.settlementId(), command.settlementPriceTicks(), false, nextOrderCursor, 0, 0));
@@ -285,8 +267,7 @@ public final class ContractExpirySettlementService {
                     long cursor = command.cursorUserId();
                     ledger.setLifecycleProgress(symbolId, new SystemFunds.LifecycleProgressRuntime(command.settlementId(), command.settlementPriceTicks(), true, 0, cursor, requiredInsurance));
                 } else if (requiredInsurance != 0) {
-                    ledger.setInsurance(assetId, Math.subtractExact(ledger.insurance(assetId), requiredInsurance),
-                            ledger.insuranceDeficit(assetId));
+                    ledger.setInsurance(assetId, Math.subtractExact(ledger.insurance(assetId), requiredInsurance), ledger.insuranceDeficit(assetId));
                 }
                 return;
             }
@@ -302,16 +283,12 @@ public final class ContractExpirySettlementService {
             if (complete) ledger.setLifecycleSettlement(symbolId, command.settlementId());
             else ledger.setLifecycleProgress(symbolId, new SystemFunds.LifecycleProgressRuntime(command.settlementId(), command.settlementPriceTicks(), true, 0, userPage.nextCursorUserId(), 0));
         }
-        public CoreSettlementProgressView result() {
-            CoreGuards.rejectStateIf(result == null, "settlement has not completed");
-            return result;
-        }
+        public CoreSettlementProgressView result() { CoreGuards.rejectStateIf(result == null, "settlement has not completed"); return result; }
     }
 
     /** 一个用户尚未应用的结算后值。键与持仓数组保留原容量，只能应用非空持仓槽。 */
     record UserSettlement(AccountBalance balance, long[] keys, Position[] positions, long clearing, long insurance) { }
-    static List<UserSettlement> prepareLane(AccountBook accountBook, CoreInstrument instrument,
-                                            ProductTradingRules kernel, SettleInstrumentCommand command,
+    static List<UserSettlement> prepareLane(AccountBook accountBook, CoreInstrument instrument, ProductTradingRules kernel, SettleInstrumentCommand command,
                                             LongArrayList users, int symbolId, int assetId) {
         ArrayList<UserSettlement> plans = new ArrayList<>();
         for (int userIndex = 0; userIndex < users.size(); userIndex++) {
@@ -352,8 +329,7 @@ public final class ContractExpirySettlementService {
             long equity = Math.addExact(Math.addExact(available, crossMargin), crossPnl);
             if (equity < 0) insurance = Math.addExact(insurance, Math.negateExact(equity));
             Math.incrementExact(accountBook.user(userId).revision());
-            plans.add(new UserSettlement(new AccountBalance(userId, assetId, Math.max(0, equity), locked),
-                    keys, positions, Math.negateExact(totalPnl), insurance));
+            plans.add(new UserSettlement(new AccountBalance(userId, assetId, Math.max(0, equity), locked), keys, positions, Math.negateExact(totalPnl), insurance));
         }
         return plans;
     }
@@ -393,19 +369,15 @@ public final class ContractExpirySettlementService {
     }
     static CoreInstrument requireInstrument(AccountBook accountBook, SettleInstrumentCommand command) {
         CoreInstrument instrument = accountBook.instrument(command.instrumentId());
-        if (instrument == null) {
-            throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument state is missing");
-        }
+        if (instrument == null) { throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument state is missing"); }
         return instrument;
     }
     static void validateProgress(SystemFunds.LifecycleProgressRuntime progress, SettleInstrumentCommand command) {
         if (progress == null && (command.cursorUserId() != 0 || command.cursorOrderId() != 0)) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor must start at zero");
         }
-        if (progress != null && (progress.settlementId() != command.settlementId()
-                || progress.settlementPriceTicks() != command.settlementPriceTicks()
-                || progress.ordersComplete() != (command.cursorOrderId() == 0)
-                || progress.nextCursorOrderId() != command.cursorOrderId()
+        if (progress != null && (progress.settlementId() != command.settlementId() || progress.settlementPriceTicks() != command.settlementPriceTicks()
+                || progress.ordersComplete() != (command.cursorOrderId() == 0) || progress.nextCursorOrderId() != command.cursorOrderId()
                 || progress.nextCursorUserId() != command.cursorUserId())) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "settlement cursor does not match progress");
         }

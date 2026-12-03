@@ -35,9 +35,7 @@ public class VipTierService {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         long volume30d = query30DayVolumeUsd(userId);
         VipTierDefinition currentTier = resolveTier(volume30d);
-        VipTierDefinition nextTier = currentTier.tierLevel() < VipTierModels.VIP_TIERS.size() - 1
-                ? VipTierModels.VIP_TIERS.get(currentTier.tierLevel() + 1)
-                : null;
+        VipTierDefinition nextTier = currentTier.tierLevel() < VipTierModels.VIP_TIERS.size() - 1 ? VipTierModels.VIP_TIERS.get(currentTier.tierLevel() + 1) : null;
         long nextTierVolume = nextTier != null ? nextTier.min30DayVolumeUsd() : currentTier.min30DayVolumeUsd();
         long needed = nextTier != null ? Math.max(0, nextTier.min30DayVolumeUsd() - volume30d) : 0L;
         return new UserVipStatusResponse(userId, currentTier.tierLevel(), currentTier.tierCode(), currentTier.makerFeeRatePpm(),
@@ -50,8 +48,7 @@ public class VipTierService {
         FeeScheduleResponse activeVip = findActiveVipSchedule(userId, targetProduct);
         VipTierDefinition vip0 = VipTierModels.VIP_TIERS.getFirst();
         if (activeVip != null) {
-            VipTierDefinition matched = VipTierModels.VIP_TIERS.stream()
-                    .filter(t -> t.tierCode().equalsIgnoreCase(String.valueOf(activeVip.tierCode())))
+            VipTierDefinition matched = VipTierModels.VIP_TIERS.stream().filter(t -> t.tierCode().equalsIgnoreCase(String.valueOf(activeVip.tierCode())))
                     .findFirst().orElse(null);
             int level = matched != null ? matched.tierLevel() : base.currentTierLevel();
             String tierName = matched != null ? matched.tierCode() : (activeVip.tierCode() != null ? activeVip.tierCode() : base.currentTierCode());
@@ -71,26 +68,16 @@ public class VipTierService {
     public AdminUserVipStatus overrideUserVip(long userId, int vipLevel, Long makerFeeRatePpm, Long takerFeeRatePpm,
                                               Long makerFeeDiscountPpm, Long takerFeeDiscountPpm, String reason, ProductLine productLine) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
-        VipTierDefinition tier = VipTierModels.VIP_TIERS.stream()
-                .filter(t -> t.tierLevel() == vipLevel)
-                .findFirst()
+        VipTierDefinition tier = VipTierModels.VIP_TIERS.stream().filter(t -> t.tierLevel() == vipLevel).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("unsupported vipLevel: " + vipLevel));
         VipTierDefinition vip0 = VipTierModels.VIP_TIERS.getFirst();
-        long targetMaker = makerFeeRatePpm != null
-                ? makerFeeRatePpm
-                : (makerFeeDiscountPpm != null && makerFeeDiscountPpm > 0
-                        ? vip0.makerFeeRatePpm() - makerFeeDiscountPpm
-                        : tier.makerFeeRatePpm());
-        long targetTaker = takerFeeRatePpm != null
-                ? takerFeeRatePpm
-                : (takerFeeDiscountPpm != null && takerFeeDiscountPpm > 0
-                        ? vip0.takerFeeRatePpm() - takerFeeDiscountPpm
-                        : tier.takerFeeRatePpm());
+        long targetMaker = makerFeeRatePpm != null ? makerFeeRatePpm : (makerFeeDiscountPpm != null && makerFeeDiscountPpm > 0
+                        ? vip0.makerFeeRatePpm() - makerFeeDiscountPpm : tier.makerFeeRatePpm());
+        long targetTaker = takerFeeRatePpm != null ? takerFeeRatePpm : (takerFeeDiscountPpm != null && takerFeeDiscountPpm > 0
+                        ? vip0.takerFeeRatePpm() - takerFeeDiscountPpm : tier.takerFeeRatePpm());
         Guards.rejectIf(targetMaker < -1_000_000L || targetMaker > 1_000_000L || targetTaker < -1_000_000L || targetTaker > 1_000_000L, "fee rate must be within +/- 100%");
         Guards.rejectIf(targetMaker > targetTaker, "makerFeeRatePpm cannot exceed takerFeeRatePpm");
-        String normalizedReason = Guards.isBlank(reason)
-                ? "Admin manual VIP override to " + tier.tierCode()
-                : reason.trim();
+        String normalizedReason = Guards.isBlank(reason) ? "Admin manual VIP override to " + tier.tierCode() : reason.trim();
         ProductLine targetProduct = productLine != null ? productLine : ProductLine.LINEAR_PERPETUAL;
         long scheduleId = userId * 1000L + 900L + vipLevel;
         // Disable prior active VIP overrides on this product line so only one VIP tier applies.
@@ -123,11 +110,8 @@ public class VipTierService {
                     new FeeSchedulePageQuery(20, null, FeeSchedulePageQuery.Order.UPDATED_DESC));
             if (query == null || query.schedules() == null) { return null; }
             Instant now = Instant.now();
-            return query.schedules().stream()
-                    .filter(s -> s.sourceType() == FeeScheduleSourceType.VIP
-                            && s.status() == FeeScheduleStatus.ACTIVE
-                            && (s.expireTime() == null || s.expireTime().isAfter(now)))
-                    .findFirst().orElse(null);
+            return query.schedules().stream().filter(s -> s.sourceType() == FeeScheduleSourceType.VIP && s.status() == FeeScheduleStatus.ACTIVE
+                            && (s.expireTime() == null || s.expireTime().isAfter(now))).findFirst().orElse(null);
         } catch (RuntimeException ex) {
             log.debug("VIP schedule query fallback for userId={}: {}", userId, ex.getMessage());
             return null;

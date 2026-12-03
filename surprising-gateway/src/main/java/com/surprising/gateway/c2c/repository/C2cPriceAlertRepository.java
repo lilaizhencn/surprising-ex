@@ -4,9 +4,7 @@ import com.surprising.gateway.c2c.model.C2cModels.C2cPriceAlertTrigger;
 import com.surprising.gateway.c2c.model.C2cProfileRows.PriceAlert;
 import com.surprising.jpa.JpaSqlOperations;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 只写c2c_price_alerts；基础广告资格由共用只读视图提供。 */
@@ -35,8 +33,7 @@ public class C2cPriceAlertRepository {
                 Map.of("ids", ids));
     }
     public List<PriceAlert> byUser(long userId) {
-        return jdbc.query("SELECT *, alert_id AS id FROM c2c_price_alerts WHERE user_id=? ORDER BY created_at DESC, alert_id LIMIT 100",
-                PriceAlert.class, userId);
+        return jdbc.query("SELECT *, alert_id AS id FROM c2c_price_alerts WHERE user_id=? ORDER BY created_at DESC, alert_id LIMIT 100", PriceAlert.class, userId);
     }
     public long enabledCountExcept(long userId, UUID id) {
         return jdbc.queryForObject("SELECT count(*) FROM c2c_price_alerts WHERE user_id=? AND enabled AND (CAST(? AS uuid) IS NULL OR alert_id<>?)",
@@ -51,7 +48,5 @@ public class C2cPriceAlertRepository {
                 "UPDATE c2c_price_alerts SET market_id=?, side=?, target_price=?, enabled=?, triggered_at=NULL, revision=revision+1 WHERE alert_id=? AND user_id=? AND revision=?",
                 market, side, target, enabled, id, userId, revision);
     }
-    public void delete(long userId, UUID id) {
-        jdbc.update("DELETE FROM c2c_price_alerts WHERE user_id=? AND alert_id=?", userId, id);
-    }
+    public void delete(long userId, UUID id) { jdbc.update("DELETE FROM c2c_price_alerts WHERE user_id=? AND alert_id=?", userId, id); }
 }

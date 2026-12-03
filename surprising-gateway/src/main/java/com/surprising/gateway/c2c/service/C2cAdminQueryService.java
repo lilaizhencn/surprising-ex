@@ -41,8 +41,7 @@ public class C2cAdminQueryService {
                 Long.toString(row.userId()), row.nickname(), row.status(), row.tier(), row.application(), row.reviewReason(),
                 row.targetFiat(), row.targetAsset(), row.premiumVerified(), row.freezeCompensation(), row.bdContact(),
                 Long.toString(row.revision()), row.kycStatus(), row.bondStatus(), row.bondAsset(),
-                row.bondUnits() == null ? null : C2cViews.quantity(row.bondUnits(), row.bondScale()),
-                text(row.kycExpiresAt()), text(row.createdAt()))).toList();
+                row.bondUnits() == null ? null : C2cViews.quantity(row.bondUnits(), row.bondScale()), text(row.kycExpiresAt()), text(row.createdAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
     public C2cPage<C2cAdminViews.PaymentAccount> paymentAccounts(String status, Long userId, int limit, int offset) {
@@ -71,8 +70,7 @@ public class C2cAdminQueryService {
         var items = rows.stream().limit(limit).map(row -> new C2cAdminViews.FundIntent(text(row.intentId()),
                 Long.toString(row.transferId()), row.ownerType(), text(row.ownerId()), row.purpose(),
                 Long.toString(row.sourceUserId()), Long.toString(row.targetUserId()), row.asset(),
-                Long.toString(row.amountUnits()), row.status(), row.errorCode(), row.attempts(),
-                text(row.retryAfter()), text(row.updatedAt()))).toList();
+                Long.toString(row.amountUnits()), row.status(), row.errorCode(), row.attempts(), text(row.retryAfter()), text(row.updatedAt()))).toList();
         return new C2cPage<>(items, rows.size() > limit, offset);
     }
     public C2cPage<C2cAdminViews.Appeal> appeals(String status, UUID orderId, int limit, int offset) {

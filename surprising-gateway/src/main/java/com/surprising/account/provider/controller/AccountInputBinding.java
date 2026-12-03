@@ -23,13 +23,10 @@ public final class AccountInputBinding {
         return normalized;
     }
     public static MarginMode marginMode(String value) {
-        return Guards.isBlank(value) ? MarginMode.CROSS
-                : MarginMode.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
+        return Guards.isBlank(value) ? MarginMode.CROSS : MarginMode.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
     }
     public static PositionSide positionSide(String value) {
-        return Guards.isBlank(value)
-                ? PositionSide.NET
-                : PositionSide.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
+        return Guards.isBlank(value) ? PositionSide.NET : PositionSide.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
     }
     private static String reference(String value) {
         Guards.rejectIf(Guards.isBlank(value) || value.length() > 128, "referenceId is required and must be <= 128 characters");
@@ -38,8 +35,7 @@ public final class AccountInputBinding {
     private static void request(Object request) { Guards.requireNonNull(request, "request is required"); }
     public static BalanceAdjustmentRequest adjustment(BalanceAdjustmentRequest value) {
         request(value);
-        return new BalanceAdjustmentRequest(value.userId(), asset(value.asset()), value.amountUnits(),
-                reference(value.referenceId()), value.reason());
+        return new BalanceAdjustmentRequest(value.userId(), asset(value.asset()), value.amountUnits(), reference(value.referenceId()), value.reason());
     }
     public static ProductBalanceAdjustmentRequest productAdjustment(ProductBalanceAdjustmentRequest value) {
         request(value);
@@ -55,7 +51,5 @@ public final class AccountInputBinding {
         return new PositionMarginAdjustmentRequest(value.userId(), instrument(value.instrumentId()), value.marginMode(),
                 value.positionSide(), value.amountUnits(), reference(value.referenceId()), value.reason());
     }
-    public static PositionSide optionalPositionSide(String value) {
-        return Guards.isBlank(value) ? null : positionSide(value);
-    }
+    public static PositionSide optionalPositionSide(String value) { return Guards.isBlank(value) ? null : positionSide(value); }
 }

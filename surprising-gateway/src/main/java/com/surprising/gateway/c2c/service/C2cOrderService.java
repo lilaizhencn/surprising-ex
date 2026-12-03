@@ -231,9 +231,7 @@ public class C2cOrderService {
         var initial=orders.get(id,false);requireParticipant(userId,initial);ads.get(initial.adId(),true);
         var order=orders.get(id,true);requireParticipant(userId,order);return order;
     }
-    public static void requireParticipant(long userId,C2cOrder order) {
-        forbidIf(userId!=order.buyerUserId() && userId!=order.sellerUserId(),"只能查看和操作本人订单");
-    }
+    public static void requireParticipant(long userId,C2cOrder order) { forbidIf(userId!=order.buyerUserId() && userId!=order.sellerUserId(),"只能查看和操作本人订单"); }
     private void prepareRelease(C2cOrder order,C2cMarket market,Long actor,String event) {
         var config=markets.configuration();
         funds.createOrGet("ORDER",order.id(),"ORDER_RELEASE",config.escrowUserId(),order.buyerUserId(),market.asset(),order.quantityUnits()-order.feeUnits());

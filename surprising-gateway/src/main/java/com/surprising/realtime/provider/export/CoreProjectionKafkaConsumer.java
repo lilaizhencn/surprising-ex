@@ -45,8 +45,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         this.orders = orders;
         this.bootstrapServers = KafkaBootstrapServers.resolve(candles.getKafka().getBootstrapServers(), defaultBootstrapServers);
     }
-    @Override
-    public synchronized void start() {
+    @Override public synchronized void start() {
         if (worker != null && worker.isAlive()) return;
         running.set(true);
         state = "STARTING";
@@ -63,8 +62,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
                     this.activeConsumer = consumer;
                     consumer.subscribe(List.of(topic));
                     state = "RUNNING";
-                    log.info("CoreProjectionKafkaConsumer started productLine={} topic={} bootstrapServers={}",
-                            product, topic, bootstrapServers);
+                    log.info("CoreProjectionKafkaConsumer started productLine={} topic={} bootstrapServers={}", product, topic, bootstrapServers);
                     while (running.get()) {
                         var records = consumer.poll(Duration.ofMillis(250));
                         if (records.isEmpty()) continue;
@@ -88,8 +86,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     }
     void applyRecord(String json) {
         if (Guards.isBlank(json)) return;
-        CoreProjectionBatchEvent event = com.surprising.gateway.provider.support.JsonMappers.DEFAULT
-                .readValue(json, CoreProjectionBatchEvent.class);
+        CoreProjectionBatchEvent event = com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(json, CoreProjectionBatchEvent.class);
         Guards.rejectIf(event.product() != product, "Cross-product projection event: " + event.product() + " != " + product);
         orders.persist(product, event.orderChanges(), event.commandResults(), event.exportSequence(), event.algoChanges(),
                 event.liquidationChanges(), event.balanceFlows(), event.feeObservations());
@@ -111,8 +108,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, "100");
         return new KafkaConsumer<>(props);
     }
-    @Override
-    public synchronized void stop() {
+    @Override public synchronized void stop() {
         running.set(false);
         KafkaConsumer<String, String> consumer = activeConsumer;
         if (consumer != null) consumer.wakeup();
@@ -124,12 +120,9 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         worker = null;
     }
-    @Override
-    public boolean isRunning() { return running.get(); }
-    @Override
-    public int getPhase() { return SmartLifecycle.DEFAULT_PHASE; }
-    @Override
-    public Health health() {
+    @Override public boolean isRunning() { return running.get(); }
+    @Override public int getPhase() { return SmartLifecycle.DEFAULT_PHASE; }
+    @Override public Health health() {
         return switch (state) {
             case "RUNNING", "STARTING" -> Health.up().withDetail("state", state).build();
             case "RETRYING" -> Health.down().withDetail("state", state).build();

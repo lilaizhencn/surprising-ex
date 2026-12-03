@@ -31,23 +31,16 @@ public final class TriggerOrderOperations {
         accountBook.incrementCommandRevision();
         accountBook.incrementCommandRevision();
     }
-    public CoreTriggerOrderState prepareTriggerPlacement(long userId, CoreTriggerOrderStateView view, int symbolId,
-                                                        long positionKey, boolean instrumentSettled) {
+    public CoreTriggerOrderState prepareTriggerPlacement(long userId, CoreTriggerOrderStateView view, int symbolId, long positionKey, boolean instrumentSettled) {
         CoreGuards.rejectIf(view == null || userId <= 0 || symbolId < 0 || positionKey < 0, "invalid prepared runtime trigger order update");
         accountBook.assertOwner();
         if (view.userId() != userId || view.productLine() != accountBook.productLine()) {
             throw new CoreStateRejectedException("TRIGGER_ORDER_OWNER_MISMATCH", "trigger order owner mismatch");
         }
-        if (view.clientTriggerOrderId().isBlank()) {
-            throw new CoreStateRejectedException("INVALID_COMMAND", "clientTriggerOrderId is required");
-        }
+        if (view.clientTriggerOrderId().isBlank()) { throw new CoreStateRejectedException("INVALID_COMMAND", "clientTriggerOrderId is required"); }
         CoreInstrument instrument = accountBook.instrument(view.instrumentId());
-        if (instrument == null) {
-            throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "trigger order instrument does not exist");
-        }
-        if (instrumentSettled) {
-            throw new CoreStateRejectedException("INSTRUMENT_SETTLED", "instrument is already settled");
-        }
+        if (instrument == null) { throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "trigger order instrument does not exist"); }
+        if (instrumentSettled) { throw new CoreStateRejectedException("INSTRUMENT_SETTLED", "instrument is already settled"); }
         if (accountBook.triggerOrder(view.triggerOrderId()) != null) {
             throw new CoreStateRejectedException("DUPLICATE_TRIGGER_ORDER_ID", "trigger order already exists");
         }
@@ -73,9 +66,7 @@ public final class TriggerOrderOperations {
             throw new CoreStateRejectedException("POSITION_MARGIN_ADJUSTMENT_INVALID", "trigger margin mode does not match position");
         }
         CoreOrderSide closeSide = position.signedQuantitySteps() > 0 ? CoreOrderSide.SELL : CoreOrderSide.BUY;
-        if (view.side() != closeSide) {
-            throw new CoreStateRejectedException("TRIGGER_SIDE_NOT_REDUCING", "trigger order side must reduce the current position");
-        }
+        if (view.side() != closeSide) { throw new CoreStateRejectedException("TRIGGER_SIDE_NOT_REDUCING", "trigger order side must reduce the current position"); }
         long openReduceOnly = accountBook.openReduceOnlyQuantity(userId, symbolId, view.positionSide(), closeSide, view.marginMode());
         long projectedTriggerCapacity = accountBook.projectedTriggerCapacity(userId, view);
         if (Math.addExact(openReduceOnly, projectedTriggerCapacity) > Math.absExact(position.signedQuantitySteps())) {
@@ -85,9 +76,7 @@ public final class TriggerOrderOperations {
     public boolean cancelTriggerOrder(long userId, long triggerOrderId) {
         requireTriggerInput(userId, triggerOrderId);
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
-        if (current.userId() != userId) {
-            throw new CoreStateRejectedException("TRIGGER_ORDER_OWNER_MISMATCH", "trigger order owner mismatch");
-        }
+        if (current.userId() != userId) { throw new CoreStateRejectedException("TRIGGER_ORDER_OWNER_MISMATCH", "trigger order owner mismatch"); }
         if (!current.status().open()) return false;
         updateTriggerOrder(current, CoreTriggerOrderStatus.CANCELED, 0, current.triggerSequence(),
                 current.triggeredPriceTicks(), current.rejectReason(), current.updatedAtEpochMillis());
@@ -102,21 +91,17 @@ public final class TriggerOrderOperations {
     public boolean claimTriggerOrder(long triggerOrderId, long triggerSequence, long triggeredPriceTicks, long triggeredAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
         if (current.status() != CoreTriggerOrderStatus.PENDING) return false;
-        updateTriggerOrder(current, CoreTriggerOrderStatus.TRIGGERING, 0, triggerSequence,
-                triggeredPriceTicks, current.rejectReason(), triggeredAtEpochMillis);
+        updateTriggerOrder(current, CoreTriggerOrderStatus.TRIGGERING, 0, triggerSequence, triggeredPriceTicks, current.rejectReason(), triggeredAtEpochMillis);
         return true;
     }
-    public boolean completeTriggerOrder(long triggerOrderId, boolean success,
-                                       long placedOrderId, String rejectReason, long completedAtEpochMillis) {
+    public boolean completeTriggerOrder(long triggerOrderId, boolean success, long placedOrderId, String rejectReason, long completedAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
         if (current.status() != CoreTriggerOrderStatus.TRIGGERING) return false;
-        updateTriggerOrder(current, success ? CoreTriggerOrderStatus.TRIGGERED
-                        : CoreTriggerOrderStatus.TRIGGER_FAILED, placedOrderId, current.triggerSequence(),
+        updateTriggerOrder(current, success ? CoreTriggerOrderStatus.TRIGGERED : CoreTriggerOrderStatus.TRIGGER_FAILED, placedOrderId, current.triggerSequence(),
                 current.triggeredPriceTicks(), rejectReason, completedAtEpochMillis);
         return true;
     }
-    public boolean updateTrailingTriggerOrder(long triggerOrderId, long highestPriceTicks, long lowestPriceTicks,
-                                             long activatedAtEpochMillis) {
+    public boolean updateTrailingTriggerOrder(long triggerOrderId, long highestPriceTicks, long lowestPriceTicks, long activatedAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
         if (!current.status().open() || current.triggerType() != CoreTriggerOrderType.TRAILING_STOP) return false;
         accountBook.putTriggerOrder(new CoreTriggerOrderState(current.triggerOrderId(),
@@ -142,16 +127,14 @@ public final class TriggerOrderOperations {
     }
     public boolean retryTriggerOrder(long triggerOrderId, long staleBeforeEpochMillis, long retryAtEpochMillis) {
         CoreTriggerOrderState current = requireTriggerOrder(triggerOrderId);
-        if (current.status() != CoreTriggerOrderStatus.TRIGGERING
-                || current.updatedAtEpochMillis() > staleBeforeEpochMillis) return false;
+        if (current.status() != CoreTriggerOrderStatus.TRIGGERING || current.updatedAtEpochMillis() > staleBeforeEpochMillis) return false;
         updateTriggerOrder(current, CoreTriggerOrderStatus.PENDING, 0, 0, 0, current.rejectReason(), retryAtEpochMillis);
         return true;
     }
     private void updateTriggerOrder(CoreTriggerOrderState current, CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence,
                                     long triggeredPriceTicks, String rejectReason, long updatedAt) {
         accountBook.requireRevisionCapacity();
-        accountBook.putTriggerOrder(current.transition(status, placedOrderId, triggerSequence,
-                triggeredPriceTicks, rejectReason, updatedAt));
+        accountBook.putTriggerOrder(current.transition(status, placedOrderId, triggerSequence, triggeredPriceTicks, rejectReason, updatedAt));
         accountBook.incrementCommandRevision();
     }
     private CoreTriggerOrderState requireTriggerOrder(long triggerOrderId) {

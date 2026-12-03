@@ -98,10 +98,7 @@ public final class AccountTransactionRollback {
             OrderFundsReservation current = lane.reservations.remove(orderId);
             if (current != null) lane.removeReservationId(current.userId(), orderId);
             OrderFundsReservation before = captured.value();
-            if (before != null) {
-                lane.reservations.put(orderId, before.laneValue());
-                lane.addReservationId(before.userId(), orderId);
-            }
+            if (before != null) { lane.reservations.put(orderId, before.laneValue()); lane.addReservationId(before.userId(), orderId); }
         }
         LongCaptures<Position> positions = patchPositionsBeforeByLane[laneId];
         for (int index = 0; index < positions.size(); index++) {
@@ -109,10 +106,7 @@ public final class AccountTransactionRollback {
             Position current = lane.positions.remove(positionKey);
             if (current != null) AccountBook.unindexPosition(lane, positionKey, current);
             Position before = positions.value(index);
-            if (before != null) {
-                lane.positions.put(positionKey, before.laneValue());
-                AccountBook.indexPosition(lane, positionKey, before);
-            }
+            if (before != null) { lane.positions.put(positionKey, before.laneValue()); AccountBook.indexPosition(lane, positionKey, before); }
         }
         BalancePatches balances = patchBalancesBeforeByLane[laneId];
         for (int index = 0; index < balances.size(); index++) {
@@ -120,20 +114,12 @@ public final class AccountTransactionRollback {
             int assetId = balances.assetId(index);
             IntObjectHashMap<AccountBalance> userBalances = lane.balances.get(userId);
             if (!balances.presentBefore(index)) {
-                if (userBalances != null) {
-                    userBalances.remove(assetId);
-                    if (userBalances.isEmpty()) lane.balances.remove(userId);
-                }
+                if (userBalances != null) { userBalances.remove(assetId); if (userBalances.isEmpty()) lane.balances.remove(userId); }
             } else {
-                if (userBalances == null) {
-                    userBalances = new IntObjectHashMap<>();
-                    lane.balances.put(userId, userBalances);
-                }
-                userBalances.put(assetId, new AccountBalance(userId, assetId,
-                        balances.availableBefore(index), balances.lockedBefore(index)));
+                if (userBalances == null) { userBalances = new IntObjectHashMap<>(); lane.balances.put(userId, userBalances); }
+                userBalances.put(assetId, new AccountBalance(userId, assetId, balances.availableBefore(index), balances.lockedBefore(index)));
             }
-            balances.after(userId, assetId, userBalances == null ? null : userBalances.get(assetId),
-                    lane.pendingReservedUnits(userId, assetId));
+            balances.after(userId, assetId, userBalances == null ? null : userBalances.get(assetId), lane.pendingReservedUnits(userId, assetId));
         }
         StateChangeBuffer.Users users = patchUsersBeforeByLane[laneId];
         for (int index = 0; index < users.size(); index++) {
@@ -148,8 +134,7 @@ public final class AccountTransactionRollback {
             } else {
                 UserAccount authority = users.hasPreparedAt(index) ? users.preparedAt(index) : lane.users.get(userId);
                 if (state.accountLanesStarted()) {
-                    authority = (authority == null ? before : authority).laneValue()
-                            .withState(before.revision(), before.positionMode());
+                    authority = (authority == null ? before : authority).laneValue().withState(before.revision(), before.positionMode());
                 } else authority = before.publicationValue();
                 lane.users.put(userId, authority);
                 lane.registerUser(userId);
@@ -197,10 +182,7 @@ public final class AccountTransactionRollback {
                 : changes.balancePatch(state.topology().accountLaneId(userId));
         if (captured.contains(userId, assetId)) return;
         AccountPartition scoped = state.currentLaneCommandScope();
-        if (scoped != null) {
-            captureBalanceBefore(scoped, captured, userId, assetId);
-            return;
-        }
+        if (scoped != null) { captureBalanceBefore(scoped, captured, userId, assetId); return; }
         state.onLane(userId, lane -> {
             captureBalanceBefore(lane, captured, userId, assetId);
             return null;
@@ -213,14 +195,12 @@ public final class AccountTransactionRollback {
     }
     public void captureBalanceBefore(AccountPartition lane, long userId, int assetId) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges;
-        BalancePatches captured = changes == null ? patchBalancesBeforeByLane[lane.laneId()]
-                : changes.balancePatch(lane.laneId());
+        BalancePatches captured = changes == null ? patchBalancesBeforeByLane[lane.laneId()] : changes.balancePatch(lane.laneId());
         if (!captured.contains(userId, assetId)) captureBalanceBefore(lane, captured, userId, assetId);
     }
     public void captureBalanceAfter(AccountPartition lane, long userId, int assetId) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges;
-        BalancePatches captured = changes == null ? patchBalancesBeforeByLane[lane.laneId()]
-                : changes.balancePatch(lane.laneId());
+        BalancePatches captured = changes == null ? patchBalancesBeforeByLane[lane.laneId()] : changes.balancePatch(lane.laneId());
         IntObjectHashMap<AccountBalance> balances = lane.balances.get(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
         captured.after(userId, assetId, balance, lane.pendingReservedUnits(userId, assetId));
@@ -292,20 +272,16 @@ public final class AccountTransactionRollback {
     public void captureClientOrderBefore(long userId, long clientKey) {
         if (state.currentMatcherSettlementChangesScope() != null) return;
         ClientOrderCaptures captured = patchClientOrdersBeforeByLane[state.topology().accountLaneId(userId)];
-        if (!captured.contains(userId, clientKey)) {
-            captured.add(userId, clientKey, state.orderIdByClient(userId, clientKey));
-        }
+        if (!captured.contains(userId, clientKey)) { captured.add(userId, clientKey, state.orderIdByClient(userId, clientKey)); }
     }
     public void captureTriggerOrderBefore(long triggerOrderId, long userId) {
         if (state.currentMatcherSettlementChangesScope() != null) return;
-        LongCaptures<CoreTriggerOrderState> captured =
-                patchTriggersBeforeByLane[state.topology().accountLaneId(userId)];
+        LongCaptures<CoreTriggerOrderState> captured = patchTriggersBeforeByLane[state.topology().accountLaneId(userId)];
         if (!captured.containsKey(triggerOrderId)) captured.put(triggerOrderId, state.triggerOrder(triggerOrderId));
     }
     public void captureRiskSnapshotBefore(long positionKey, long userId) {
         if (state.currentMatcherSettlementChangesScope() != null) return;
-        LongCaptures<RiskMarginCalculator.Snapshot> captured =
-                patchRiskSnapshotsBeforeByLane[state.topology().accountLaneId(userId)];
+        LongCaptures<RiskMarginCalculator.Snapshot> captured = patchRiskSnapshotsBeforeByLane[state.topology().accountLaneId(userId)];
         if (!captured.containsKey(positionKey)) {
             RiskMarginCalculator.Snapshot before = state.onLane(userId, lane -> lane.cold.riskSnapshots.get(positionKey));
             captured.put(positionKey, before);
@@ -406,8 +382,7 @@ public final class AccountTransactionRollback {
         int[] indexSlots = new int[16];
         int[] indexGenerations = new int[16];
         int indexGeneration = 1;
-        @Getter
-        int size;
+        @Getter int size;
         public long userId(int index) { return userIds[index]; }
         public int assetId(int index) { return assetIds[index]; }
         boolean contains(long userId, int assetId) { return indexOf(userId, assetId) >= 0; }
@@ -460,10 +435,7 @@ public final class AccountTransactionRollback {
         public void clear() {
             if (size == 0) return;
             size = 0;
-            if (++indexGeneration == 0) {
-                java.util.Arrays.fill(indexGenerations, 0);
-                indexGeneration = 1;
-            }
+            if (++indexGeneration == 0) { java.util.Arrays.fill(indexGenerations, 0); indexGeneration = 1; }
         }
         public void publishAvailableAt(AccountBook state, int index) {
             CoreGuards.rejectStateIf(index < 0 || index >= size || !capturedAfter[index], "balance mutation did not publish its lane after-state");
@@ -588,15 +560,9 @@ public final class AccountTransactionRollback {
             CoreGuards.rejectStateIf(slot < 0 || values[slot] != expected, "captured reference changed before freezing");
             values[slot] = frozen;
         }
-        long key(int index) {
-            if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
-            return keys[index];
-        }
+        long key(int index) { if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index); return keys[index]; }
         @SuppressWarnings("unchecked")
-        V value(int index) {
-            if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
-            return (V) values[index];
-        }
+        V value(int index) { if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index); return (V) values[index]; }
         int indexOf(long key) {
             if (size == 0) return -1;
             int mask = indexSlots.length - 1;
@@ -637,10 +603,7 @@ public final class AccountTransactionRollback {
             if (size == 0) return;
             for (int index = 0; index < size; index++) values[index] = null;
             size = 0;
-            if (++indexGeneration == 0) {
-                java.util.Arrays.fill(indexGenerations, 0);
-                indexGeneration = 1;
-            }
+            if (++indexGeneration == 0) { java.util.Arrays.fill(indexGenerations, 0); indexGeneration = 1; }
         }
     }
 }

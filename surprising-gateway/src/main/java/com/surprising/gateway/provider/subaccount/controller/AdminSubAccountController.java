@@ -8,9 +8,7 @@ import com.surprising.gateway.provider.subaccount.model.SubAccountModels.SubAcco
 import com.surprising.gateway.provider.subaccount.service.SubAccountService;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,8 +25,7 @@ public class AdminSubAccountController {
     private final AdminApprovalService approvalService;
     private final SubAccountService subAccountService;
     private final ObjectMapper objectMapper;
-    public AdminSubAccountController(AuthService authService, AdminApprovalService approvalService, SubAccountService subAccountService,
-                                     ObjectMapper objectMapper) {
+    public AdminSubAccountController(AuthService authService, AdminApprovalService approvalService, SubAccountService subAccountService, ObjectMapper objectMapper) {
         this.authService = authService;
         this.approvalService = approvalService;
         this.subAccountService = subAccountService;
@@ -42,9 +39,7 @@ public class AdminSubAccountController {
             @RequestParam(value = "limit", defaultValue = "100") int limit) {
         try {
             authService.requireAdminPermission(authorization, "admin.users.read");
-            return subAccountService.adminListSubAccounts(masterUserId, status, limit).stream()
-                    .map(AdminSubAccountController::mapRecord)
-                    .toList();
+            return subAccountService.adminListSubAccounts(masterUserId, status, limit).stream().map(AdminSubAccountController::mapRecord).toList();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (IllegalStateException ex) {

@@ -38,8 +38,7 @@ public class ProductLedgerRepository {
                    AND (CAST(? AS text) IS NULL OR account_type = ?)
                    AND (CAST(? AS text) IS NULL OR asset = ?)
                    AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                        sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
                 JpaSqlOperations.mapperFor(ProductLedgerEntryResponse.class), args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, ProductLedgerEntryResponse::createdAt, ProductLedgerEntryResponse::entryId);
     }

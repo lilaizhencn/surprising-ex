@@ -5,16 +5,12 @@ import com.surprising.aeron.protocol.CoreResultCode;
 /** Core终态业务拒绝；携带原生结果码，未知结果和HTTP映射分别由其边界负责。 */
 public final class OrderCommandRejectedException extends RuntimeException {
     private final CoreResultCode code;
-    public OrderCommandRejectedException(CoreResultCode code) {
-        super(message(code));
-        this.code = code;
-    }
+    public OrderCommandRejectedException(CoreResultCode code) { super(message(code)); this.code = code; }
     public CoreResultCode code() { return code; }
     private static String message(CoreResultCode code) {
         return switch (code) {
             case LEVERAGE_UPDATE_BLOCKED -> "Close positions and cancel open orders before changing leverage.";
-            case LEVERAGE_EXCEEDS_INSTRUMENT_LIMIT, LEVERAGE_EXCEEDS_RISK_BRACKET ->
-                    "The selected leverage exceeds the contract or position limit.";
+            case LEVERAGE_EXCEEDS_INSTRUMENT_LIMIT, LEVERAGE_EXCEEDS_RISK_BRACKET -> "The selected leverage exceeds the contract or position limit.";
             case LEVERAGE_REPRICE_REQUIRES_CROSS -> "Margin repricing requires cross margin.";
             case LEVERAGE_REPRICE_INCREASE_BLOCKED -> "Only lowering leverage is supported while repricing margin.";
             case OPTION_LEVERAGE_UNSUPPORTED -> "Leverage adjustment is unavailable for this option contract.";

@@ -22,9 +22,7 @@ public class AdminTradingMaintenanceController {
     private static final Pattern ADMIN_PATTERN = Pattern.compile("[1-9][0-9]{0,18}");
     private static final Pattern DECIMAL_INT_PATTERN = Pattern.compile("0|[1-9][0-9]*");
     private final MaintenanceService maintenanceService;
-    public AdminTradingMaintenanceController(MaintenanceService maintenanceService) {
-        this.maintenanceService = maintenanceService;
-    }
+    public AdminTradingMaintenanceController(MaintenanceService maintenanceService) { this.maintenanceService = maintenanceService; }
     @GetMapping("/api/v1/admin/trading/orders/maintenance/preview")
     public MaintenanceService.Preview maintenancePreview(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -109,18 +107,14 @@ public class AdminTradingMaintenanceController {
         return maintenanceService.get(id);
     }
     private void authorizeMaintenance(String admin, String header, ProductLine productLine) {
-        if (admin == null || !ADMIN_PATTERN.matcher(admin).matches()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "trusted admin identity is required");
-        }
+        if (admin == null || !ADMIN_PATTERN.matcher(admin).matches()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "trusted admin identity is required");
         if (productLine != maintenanceService.productLine() || header == null || !header.equals(productLine.name())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "explicit matching product line is required");
         }
     }
     private static long parseDecimalLong(String value) {
         if (Guards.isBlank(value)) { return 0; }
-        if (!DECIMAL_INT_PATTERN.matcher(value).matches()) {
-            badRequest("identifiers and prices must be decimal integer strings");
-        }
+        if (!DECIMAL_INT_PATTERN.matcher(value).matches()) { badRequest("identifiers and prices must be decimal integer strings"); }
         try {
             return Long.parseLong(value);
         } catch (NumberFormatException ex) {
@@ -133,7 +127,5 @@ public class AdminTradingMaintenanceController {
     private static void nonnegative(long value, String message) {
         if (value < 0) { badRequest(message); }
     }
-    private static void badRequest(String message) {
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
-    }
+    private static void badRequest(String message) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
 }

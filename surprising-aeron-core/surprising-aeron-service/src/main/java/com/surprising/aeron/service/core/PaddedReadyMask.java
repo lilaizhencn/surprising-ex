@@ -36,10 +36,7 @@ public final class PaddedReadyMask {
         long ready = 0;
         for (int bit = 0; bit < bitCount; bit++) {
             int offset = bit * STRIDE;
-            if ((long) CELLS.getAcquire(cells, offset) != 0) {
-                CELLS.setRelease(cells, offset, 0L);
-                ready |= 1L << bit;
-            }
+            if ((long) CELLS.getAcquire(cells, offset) != 0) { CELLS.setRelease(cells, offset, 0L); ready |= 1L << bit; }
         }
         return ready;
     }

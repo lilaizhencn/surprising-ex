@@ -17,8 +17,7 @@ public class AffiliateAdminController {
   private final AffiliateService service;
   private final AffiliateQueryService queries;
   private final AffiliateSettlementService settlement;
-  public AffiliateAdminController(AuthService auth, AffiliateService service, AffiliateQueryService queries,
-    AffiliateSettlementService settlement
+  public AffiliateAdminController(AuthService auth, AffiliateService service, AffiliateQueryService queries, AffiliateSettlementService settlement
   ) {
     this.auth = auth;
     this.service = service;
@@ -89,9 +88,7 @@ public class AffiliateAdminController {
   }
   private long admin(String token, String action) {
     try {
-      return auth
-        .requireAdminPermission(token, "admin.affiliate." + action)
-        .userId();
+      return auth.requireAdminPermission(token, "admin.affiliate." + action).userId();
     } catch (IllegalArgumentException ex) {
       throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex
       );

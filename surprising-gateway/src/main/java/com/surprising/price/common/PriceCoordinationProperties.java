@@ -6,8 +6,7 @@ import lombok.Setter;
 
 /** 指数价与标记价共用的协调租约配置。 */
 @Getter
-@Setter
-public class PriceCoordinationProperties {
+@Setter public class PriceCoordinationProperties {
     private boolean enabled = true;
     private String nodeId;
     private Duration leaseDuration = Duration.ofSeconds(15);

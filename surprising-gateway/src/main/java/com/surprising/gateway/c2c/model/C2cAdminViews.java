@@ -4,10 +4,8 @@ package com.surprising.gateway.c2c.model;
 public final class C2cAdminViews {
     private C2cAdminViews() { }
     public record Merchant(String userId, String nickname, String status, String tier, String application,
-                           String reviewReason, String targetFiat, String targetAsset,
-                           boolean premiumVerified, boolean freezeCompensation, String bdContact,
-                           String revision, String kycStatus, String bondStatus,
-                           String bondAsset, String bondAmount, String kycExpiresAt, String createdAt) { }
+                           String reviewReason, String targetFiat, String targetAsset, boolean premiumVerified, boolean freezeCompensation, String bdContact,
+                           String revision, String kycStatus, String bondStatus, String bondAsset, String bondAmount, String kycExpiresAt, String createdAt) { }
     public record PaymentAccount(String accountId, String userId, String nickname, String fiat, String methodCode,
                                  String maskedLabel, String status, String revision, String reviewReason, String createdAt) { }
     public record FundIntent(String intentId, String transferId, String ownerType, String ownerId, String purpose,

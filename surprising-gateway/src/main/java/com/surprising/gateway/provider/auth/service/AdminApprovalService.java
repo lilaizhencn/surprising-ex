@@ -6,9 +6,7 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import com.surprising.trading.api.utils.*;
 import java.time.*;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,8 +35,7 @@ public class AdminApprovalService {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorization);
         Instant now = Instant.now();
         Duration ttl = properties.getSecurity().getAdminApprovalTtl();
-        Instant expiresAt = now.plus(ttl == null || ttl.isNegative() || ttl.isZero()
-                ? Duration.ofMinutes(30) : ttl);
+        Instant expiresAt = now.plus(ttl == null || ttl.isNegative() || ttl.isZero() ? Duration.ofMinutes(30) : ttl);
         return approvalRepository.insert(principal.userId(), principal.username(), command, now, expiresAt);
     }
     public AdminCursorPage.CursorPage<AdminApprovalResponse> approvals(String authorization, String status, Long requesterUserId,
@@ -82,8 +79,7 @@ public class AdminApprovalService {
         return approvalRepository.markConsumed(approvalId, now);
     }
     private AdminApprovalResponse requireForUpdate(long approvalId) {
-        return approvalRepository.findForUpdate(approvalId)
-                .orElseThrow(() -> new IllegalArgumentException("approval not found"));
+        return approvalRepository.findForUpdate(approvalId).orElseThrow(() -> new IllegalArgumentException("approval not found"));
     }
     private void requirePending(AdminApprovalResponse current, Instant now) {
         Guards.rejectStateIf(!"PENDING".equals(current.status()), "approval is not pending");
@@ -133,8 +129,7 @@ public class AdminApprovalService {
     }
     public String approvalHeaderName() { return properties.getSecurity().getAdminApprovalHeader(); }
     @Transactional
-    public JwtPrincipal requireWrite(String authorization, String permission, String approvalService, AdminRequestMetadata request,
-                                     byte[] body) {
+    public JwtPrincipal requireWrite(String authorization, String permission, String approvalService, AdminRequestMetadata request, byte[] body) {
         JwtPrincipal principal = authService.requireAdminPermission(authorization, permission);
         consumeLocalApproval(principal, approvalService, request, body);
         return principal;
@@ -147,9 +142,7 @@ public class AdminApprovalService {
     private void consumeLocalApproval(JwtPrincipal principal, String approvalService, AdminRequestMetadata request, byte[] body) {
         if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return; }
         AdminApprovalReference approval = request == null ? null : request.approval();
-        if (approval == null || !approval.supplied()) {
-            throw new AdminApprovalRequiredException("admin approval required");
-        }
+        if (approval == null || !approval.supplied()) { throw new AdminApprovalRequiredException("admin approval required"); }
         if (approval.value() == null) { throw new AdminApprovalRequiredException("invalid admin approval id"); }
         long approvalId = approval.value();
         try {

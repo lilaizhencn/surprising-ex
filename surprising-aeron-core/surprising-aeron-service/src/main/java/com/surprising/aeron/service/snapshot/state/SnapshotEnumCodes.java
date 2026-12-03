@@ -42,9 +42,7 @@ public final class SnapshotEnumCodes {
     private static final InstrumentStatus[] INSTRUMENT_STATUSES = {InstrumentStatus.PRE_TRADING, InstrumentStatus.TRADING,
             InstrumentStatus.HALT, InstrumentStatus.SETTLING, InstrumentStatus.CLOSED, InstrumentStatus.DRAFT};
     private static <E> E decode(E[] table, int code, String typeName) {
-        if (code < 0 || code >= table.length) {
-            throw new ProtocolException("unknown persisted " + typeName + " code: " + code);
-        }
+        if (code < 0 || code >= table.length) { throw new ProtocolException("unknown persisted " + typeName + " code: " + code); }
         return table[code];
     }
     public static int encode(ReservationKind v) { return switch (v) { case SPOT_ASSET -> 0; case DERIVATIVE_MARGIN -> 1; }; }

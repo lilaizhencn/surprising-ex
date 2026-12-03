@@ -21,14 +21,11 @@ final class SnapshotFields {
         private final Set<Integer> ids = new HashSet<>();
         Writer bytes(int id, byte[] value) {
             CoreGuards.rejectIf(id <= 0 || !ids.add(id) || ids.size() > MAX_FIELDS, "duplicate/invalid snapshot field: " + id);
-            output.writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
-                    .putInt(id).putInt(value.length).array());
+            output.writeBytes(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(value.length).array());
             output.writeBytes(value);
             return this;
         }
-        Writer number(int id, long value) {
-            return bytes(id, ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(value).array());
-        }
+        Writer number(int id, long value) { return bytes(id, ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(value).array()); }
         Writer bool(int id, boolean value) { return number(id, value ? 1 : 0); }
         Writer text(int id, String value) { return bytes(id, value.getBytes(StandardCharsets.UTF_8)); }
         Writer uuid(int id, UUID value) {
@@ -81,8 +78,7 @@ final class SnapshotFields {
             byte[] value = bytes(id);
             if (value.length > 2048) throw new ProtocolException("snapshot text too long: " + id);
             try {
-                return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                        .decode(ByteBuffer.wrap(value)).toString();
+                return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(value)).toString();
             } catch (java.nio.charset.CharacterCodingException invalid) {
                 throw new ProtocolException("invalid UTF-8 snapshot field: " + id, invalid);
             }

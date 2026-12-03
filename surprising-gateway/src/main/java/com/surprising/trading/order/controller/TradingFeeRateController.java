@@ -22,7 +22,6 @@ public class TradingFeeRateController {
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.effectiveFee(tradingFeeService, userId, instrumentId,
-                instrumentChangeId, headerProductLine, queryProductLine);
+        return TradingControllerSupport.effectiveFee(tradingFeeService, userId, instrumentId, instrumentChangeId, headerProductLine, queryProductLine);
     }
 }

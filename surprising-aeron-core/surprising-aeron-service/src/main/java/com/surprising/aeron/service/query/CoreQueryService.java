@@ -7,14 +7,7 @@ import com.surprising.aeron.service.matcher.OrderBookDepthSnapshot;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.result.CommandResultLog;
 import com.surprising.aeron.service.treasury.SystemFunds;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableMap;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 
@@ -27,12 +20,9 @@ public final class CoreQueryService {
     public static boolean accountQuery(CoreMessageType type) {
         return type == CoreMessageType.USER_STATE_QUERY || type == CoreMessageType.USER_STATE_HASH_QUERY
                 || type == CoreMessageType.ORDER_STATE_QUERY || type == CoreMessageType.ORDER_STATE_HASH_QUERY
-                || type == CoreMessageType.CLIENT_ORDER_STATE_QUERY || type == CoreMessageType.USER_OPEN_ORDERS_QUERY
-                || type == CoreMessageType.ALGO_ORDER_QUERY;
+                || type == CoreMessageType.CLIENT_ORDER_STATE_QUERY || type == CoreMessageType.USER_OPEN_ORDERS_QUERY || type == CoreMessageType.ALGO_ORDER_QUERY;
     }
-    public static boolean riskAccountQuery(CoreMessageType type) {
-        return type == CoreMessageType.RISK_STATE_QUERY || type == CoreMessageType.ADL_CANDIDATE_QUERY;
-    }
+    public static boolean riskAccountQuery(CoreMessageType type) { return type == CoreMessageType.RISK_STATE_QUERY || type == CoreMessageType.ADL_CANDIDATE_QUERY; }
     public CoreResponse routeQuery(CoreMessage message, long clusterTimestamp) {
         CoreMessageType type = message.header().messageType();
         if (type == CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY) {
@@ -59,12 +49,10 @@ public final class CoreQueryService {
                     CommandResultLog.StoredResult result = owner.commandResultLog().get(commandId);
                     if (result == null) {
                         yield new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                                CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION, owner.appliedCommandCount(),
-                                TradingCore.EMPTY_RESPONSE_DATA);
+                                CoreResultCode.RESULT_UNKNOWN_OUTSIDE_RETENTION, owner.appliedCommandCount(), TradingCore.EMPTY_RESPONSE_DATA);
                     }
                     owner.responseSlotPool().retain(result.responseDataUnsafe());
-                    yield CoreResponse.owned(ResponseStatus.OK, result.status(), result.resultCode(),
-                            result.appliedCommandCount(), result.responseDataUnsafe(),
+                    yield CoreResponse.owned(ResponseStatus.OK, result.status(), result.resultCode(), result.appliedCommandCount(), result.responseDataUnsafe(),
                             result.responseDataOffsetUnsafe(), result.responseDataLength());
                 }
                 case TRIGGER_ORDER_QUERY, USER_OPEN_TRIGGER_ORDERS_QUERY -> beginTriggerQuery(message);
@@ -114,11 +102,9 @@ public final class CoreQueryService {
         var page = owner.accountBook().pendingTransferRoutes(limit);
         if (page.ids().length == 0) {
             owner.accountBook().completePendingTransferPage(page);
-            return new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(),
-                    com.surprising.aeron.protocol.CorePendingTransferCodec.encode(List.of()));
+            return new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(), com.surprising.aeron.protocol.CorePendingTransferCodec.encode(List.of()));
         }
-        var query = new AccountQuery(owner, owner.appliedCommandCount(), CoreMessageType.PENDING_TRANSFER_QUERY,
-                0, 0, null, page.laneMask(), null, null);
+        var query = new AccountQuery(owner, owner.appliedCommandCount(), CoreMessageType.PENDING_TRANSFER_QUERY, 0, 0, null, page.laneMask(), null, null);
         query.transferPage = new PendingTransferQueryPage(page.ids(), page.users(),
                 new com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand[page.ids().length]);
         registerQuery(message, query);
@@ -141,8 +127,7 @@ public final class CoreQueryService {
         owner.requireOrderIdentityAvailable(userId, command);
         if (owner.orderIdInUse(command.orderId())) throw new com.surprising.aeron.exception.CoreStateRejectedException(
                 "DUPLICATE_ORDER_ID", "orderId already exists");
-        var context = com.surprising.aeron.service.order.OrderCheckService.queryContext(
-                owner.accountBook(), owner.identities(), command.instrumentId(), timestamp);
+        var context = com.surprising.aeron.service.order.OrderCheckService.queryContext(owner.accountBook(), owner.identities(), command.instrumentId(), timestamp);
         var query = new PreflightQuery(owner, owner.appliedCommandCount(), userId, command, context);
         registerQuery(message, query);
         try {
@@ -168,8 +153,7 @@ public final class CoreQueryService {
         long userId = message.header().userId();
         long orderId = type == CoreMessageType.ORDER_STATE_QUERY || type == CoreMessageType.ORDER_STATE_HASH_QUERY
                 ? TradingCommandCodec.decodeOrderStateQuery(message.payloadUnsafe()) : 0;
-        String clientName = type == CoreMessageType.CLIENT_ORDER_STATE_QUERY
-                ? CoreStateQueryCodec.decodeClientOrderStateQuery(message.payloadUnsafe()) : null;
+        String clientName = type == CoreMessageType.CLIENT_ORDER_STATE_QUERY ? CoreStateQueryCodec.decodeClientOrderStateQuery(message.payloadUnsafe()) : null;
         CoreGuards.rejectIf(type == CoreMessageType.CLIENT_ORDER_STATE_QUERY && userId <= 0, "userId must be positive");
         com.surprising.aeron.support.collection.ImmutableLongArrayList openOrderIds = null;
         if (type == CoreMessageType.USER_OPEN_ORDERS_QUERY) {
@@ -194,24 +178,19 @@ public final class CoreQueryService {
         } else if (orderQuery) {
             var route = owner.activeOrderIndex().activeOrderRoute(orderId);
             int count = owner.accountBook().topology().accountLaneCount();
-            laneMask = route != null ? owner.accountBook().topology().accountLaneMask(route.userId())
-                    : count == Long.SIZE ? -1L : (1L << count) - 1;
+            laneMask = route != null ? owner.accountBook().topology().accountLaneMask(route.userId()) : count == Long.SIZE ? -1L : (1L << count) - 1;
         } else laneMask = owner.accountBook().topology().accountLaneMask(userId);
         var query = new AccountQuery(owner, owner.appliedCommandCount(), type, userId, orderId, clientName, laneMask, openOrderIds, null);
         return dispatchAccountQuery(message, laneMask, query);
     }
     public CoreResponse beginTriggerQuery(CoreMessage message) {
         var requested = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeQuery(message.payloadUnsafe());
-        int requestedInstrument = requested.instrumentId().isEmpty() ? 0
-                : com.surprising.product.api.utils.InstrumentIds.parse(requested.instrumentId());
+        int requestedInstrument = requested.instrumentId().isEmpty() ? 0 : com.surprising.product.api.utils.InstrumentIds.parse(requested.instrumentId());
         long before = requested.beforeTriggerOrderId() == 0 ? Long.MAX_VALUE : requested.beforeTriggerOrderId();
-        Iterable<Long> source = requested.expiresBeforeEpochMillis() > 0
-                ? owner.triggerOrderIndex().expired(requested.expiresBeforeEpochMillis(), requested.limit())
-                : requested.instrumentId().isEmpty()
-                ? requested.status() != null ? owner.triggerOrderIndex().ids(requested.status())
+        Iterable<Long> source = requested.expiresBeforeEpochMillis() > 0 ? owner.triggerOrderIndex().expired(requested.expiresBeforeEpochMillis(), requested.limit())
+                : requested.instrumentId().isEmpty() ? requested.status() != null ? owner.triggerOrderIndex().ids(requested.status())
                 : message.header().userId() == 0 ? requested.beforeTriggerOrderId() == 0
-                        ? owner.triggerOrderIndex().ids() : owner.triggerOrderIndex().idsBefore(before)
-                        : owner.triggerOrderIndex().ids(message.header().userId())
+                        ? owner.triggerOrderIndex().ids() : owner.triggerOrderIndex().idsBefore(before) : owner.triggerOrderIndex().ids(message.header().userId())
                 : requested.status() == null ? owner.triggerOrderIndex().ids(requested.instrumentId())
                 : owner.triggerOrderIndex().ids(requested.instrumentId(), requested.status());
         var selected = new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList();
@@ -223,8 +202,7 @@ public final class CoreQueryService {
             var route = owner.triggerOrderIndex().route(id);
             if (route == null || requested.beforeTriggerOrderId() != 0 && id >= before || requested.triggerOrderId() != 0 && requested.triggerOrderId() != id
                     || message.header().userId() != 0 && message.header().userId() != route.userId()
-                    || requestedInstrument != 0 && requestedInstrument != route.instrumentId()
-                    || requested.status() != null && requested.status() != route.status()
+                    || requestedInstrument != 0 && requestedInstrument != route.instrumentId() || requested.status() != null && requested.status() != route.status()
                     || message.header().messageType() == CoreMessageType.USER_OPEN_TRIGGER_ORDERS_QUERY && !route.status().open()) continue;
             selected.add(id); users.add(route.userId());
             laneMask |= owner.accountBook().topology().accountLaneMask(route.userId());
@@ -233,32 +211,26 @@ public final class CoreQueryService {
         if (selected.isEmpty()) return new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(),
                 com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(List.of()));
         var query = new AccountQuery(owner, owner.appliedCommandCount(), message.header().messageType(), 0, 0, null, laneMask, null, null);
-        query.triggerPage = new TriggerQueryPage(selected.toArray(), users.toArray(),
-                new com.surprising.aeron.protocol.CoreTriggerOrderStateView[selected.size()]);
+        query.triggerPage = new TriggerQueryPage(selected.toArray(), users.toArray(), new com.surprising.aeron.protocol.CoreTriggerOrderStateView[selected.size()]);
         return dispatchAccountQuery(message, laneMask, query);
     }
     private CoreResponse beginAlgoAccountQuery(CoreMessage message) {
         var requested = com.surprising.aeron.protocol.CoreAlgoOrderCodec.decodeQuery(message.payloadUnsafe());
-        var ids = requested.algoOrderId() == 0
-                ? owner.algoOrderIndex().query(requested.userId(), requested.instrumentId(), requested.dueAtEpochMillis(),
-                        requested.limit())
-                : owner.algoOrderIndex().value(requested.algoOrderId()) == null ? List.<Long>of() : List.of(requested.algoOrderId());
+        var ids = requested.algoOrderId() == 0 ? owner.algoOrderIndex().query(requested.userId(), requested.instrumentId(), requested.dueAtEpochMillis(),
+                        requested.limit()) : owner.algoOrderIndex().value(requested.algoOrderId()) == null ? List.<Long>of() : List.of(requested.algoOrderId());
         if (ids.isEmpty()) return new CoreResponse(ResponseStatus.OK, owner.appliedCommandCount(),
                 com.surprising.aeron.protocol.CoreAlgoOrderCodec.encodeList(List.of()));
         long[] selectedIds = new long[ids.size()], users = new long[ids.size()];
         long laneMask = 0;
         for (int index = 0; index < ids.size(); index++) {
-            long selected = ids instanceof com.surprising.aeron.support.collection.ImmutableLongArrayList primitive
-                    ? primitive.valueAt(index) : ids.get(index);
+            long selected = ids instanceof com.surprising.aeron.support.collection.ImmutableLongArrayList primitive ? primitive.valueAt(index) : ids.get(index);
             var route = owner.algoOrderIndex().value(selected);
             CoreGuards.rejectStateIf(route == null, "algo query route is missing");
             selectedIds[index] = selected; users[index] = route.userId();
             laneMask |= owner.accountBook().topology().accountLaneMask(route.userId());
         }
-        var page = new AlgoQueryPage(selectedIds, users,
-                new com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView[selectedIds.length]);
-        var query = new AccountQuery(owner, owner.appliedCommandCount(), CoreMessageType.ALGO_ORDER_QUERY,
-                0, 0, null, laneMask, null, page);
+        var page = new AlgoQueryPage(selectedIds, users, new com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView[selectedIds.length]);
+        var query = new AccountQuery(owner, owner.appliedCommandCount(), CoreMessageType.ALGO_ORDER_QUERY, 0, 0, null, laneMask, null, page);
         return dispatchAccountQuery(message, laneMask, query);
     }
     private CoreResponse dispatchAccountQuery(CoreMessage message, long laneMask, AccountQuery query) {
@@ -282,11 +254,9 @@ public final class CoreQueryService {
     private LiquidationWorkQuery deferredLiquidationWorkQuery;
     public CoreResponse beginLiquidationWorkQuery(CoreMessage message, CoreLiquidationWorkView.Query requested) {
         if (deferredLiquidationWorkQuery != null) return owner.rejected(CoreResultCode.MATCHING_REJECTED);
-        var candidates = requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE
-                ? owner.liquidationIndex().activeIds()
+        var candidates = requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE ? owner.liquidationIndex().activeIds()
                 : owner.liquidationIndex().activeIds().tailSet(requested.afterLiquidationId(), false);
-        if (requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE
-                && candidates.size() > OperationalQueries.MAX_INDEX_SCAN)
+        if (requested.purpose() == CoreLiquidationWorkView.Purpose.INSURANCE && candidates.size() > OperationalQueries.MAX_INDEX_SCAN)
             throw new QueryTooLargeException();
         var query = new LiquidationWorkQuery(owner, owner.appliedCommandCount(), requested, candidates);
         registerQuery(message, query);
@@ -341,41 +311,33 @@ public final class CoreQueryService {
         registerQuery(message, result);
         try {
             owner.matcherPipeline().readAtSubmissionFence(owner.matchingAdapter().matcherShardId(query.instrumentId()),
-                    () -> owner.matchingAdapter().orderBookLevels(query.instrumentId(), query.depth()))
-                    .whenComplete((levels, failure) -> {
+                    () -> owner.matchingAdapter().orderBookLevels(query.instrumentId(), query.depth())).whenComplete((levels, failure) -> {
                         if (failure != null) result.completeExceptionally(failure);
                         else result.complete(QueryResult.single(levels));
                     });
         } catch (RuntimeException failure) { result.completeExceptionally(failure); }
-        return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING,
-                owner.appliedCommandCount());
+        return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
     public CoreResponse beginBookBootstrapQuery(CoreMessage message) {
         CoreOrderBookBootstrapQuery query = CoreStateQueryCodec.decodeOrderBookBootstrapQuery(message.payloadUnsafe());
         if (!query.snapshotId().isEmpty()) {
             BookBootstrapSession session = bookBootstrapSessions.get(query.snapshotId());
-            if (session == null || session.depth() != query.depth()) {
-                return owner.rejected(CoreResultCode.BOOK_BOOTSTRAP_CURSOR_INVALID);
-            }
+            if (session == null || session.depth() != query.depth()) { return owner.rejected(CoreResultCode.BOOK_BOOTSTRAP_CURSOR_INVALID); }
             return bootstrapPageResponse(session, query);
         }
         var result = new CompletableFuture<QueryResult>();
         String snapshotId = message.header().commandId().toString();
         registerQuery(message, result);
         try {
-            var snapshot = owner.matchingAdapter().topology().matchingEngineCount() == 1
-                    ? owner.matcherPipeline().readAtSubmissionFence(0,
-                    () -> owner.matchingAdapter().orderBookBootstrapShard(0, query.depth()))
-                    : owner.matcherPipeline().readEachAsync(
- shardId -> owner.matchingAdapter().orderBookBootstrapShard(shardId, query.depth()))
-                    .thenApply(owner.matchingAdapter()::mergeBookBootstrapShards);
+            var snapshot = owner.matchingAdapter().topology().matchingEngineCount() == 1 ? owner.matcherPipeline().readAtSubmissionFence(0,
+                    () -> owner.matchingAdapter().orderBookBootstrapShard(0, query.depth())) : owner.matcherPipeline().readEachAsync(
+ shardId -> owner.matchingAdapter().orderBookBootstrapShard(shardId, query.depth())).thenApply(owner.matchingAdapter()::mergeBookBootstrapShards);
             snapshot.whenComplete((value, failure) -> {
                 if (failure != null) result.completeExceptionally(failure);
                 else result.complete(QueryResult.bootstrap(snapshotId, query, value));
             });
         } catch (RuntimeException failure) { result.completeExceptionally(failure); }
-        return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING,
-                owner.appliedCommandCount());
+        return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
     private void registerQuery(CoreMessage message, CompletableFuture<QueryResult> query) {
         CoreGuards.rejectIf(pendingQueries.putIfAbsent(message.header().commandId(), query) != null, "query is already pending");
@@ -421,20 +383,14 @@ public final class CoreQueryService {
         }
         var tailSymbols = session.symbols().tailMap(query.symbolCursor(), false).keySet();
         List<String> symbols = new ArrayList<>(Math.min(query.limit(), tailSymbols.size()));
-        for (String symbol : tailSymbols) {
-            symbols.add(symbol);
-            if (symbols.size() >= query.limit()) break;
-        }
+        for (String symbol : tailSymbols) { symbols.add(symbol); if (symbols.size() >= query.limit()) break; }
         int expectedLevels = 0;
-        for (String instrumentId : symbols) {
-            expectedLevels = Math.addExact(expectedLevels, session.symbols().get(instrumentId).size());
-        }
+        for (String instrumentId : symbols) { expectedLevels = Math.addExact(expectedLevels, session.symbols().get(instrumentId).size()); }
         List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels = new ArrayList<>(expectedLevels);
         for (String instrumentId : symbols) levels.addAll(session.symbols().get(instrumentId));
         boolean complete = symbols.isEmpty() || session.symbols().higherKey(symbols.getLast()) == null;
         String nextCursor = complete ? "" : symbols.getLast();
-        CoreOrderBookBootstrapPage page = new CoreOrderBookBootstrapPage(session.snapshotId(),
-                session.exportSequence(), nextCursor, complete, levels);
+        CoreOrderBookBootstrapPage page = new CoreOrderBookBootstrapPage(session.snapshotId(), session.exportSequence(), nextCursor, complete, levels);
         byte[] encoded = CoreStateQueryCodec.encodeOrderBookBootstrapPage(page);
         return boundedBookResponse(levels.size(), encoded);
     }

@@ -15,12 +15,10 @@ public final class CoreLaneMetricsPrometheusFormatter {
         declareTypes(output);
         gauge(output, "matching_engine_count", productLabel, metrics.matchingEngineCount());
         gauge(output, "account_lane_count", productLabel, metrics.accountLaneCount());
-        queue(output, "matcher_dispatch", productLabel, metrics.matcherDispatchDepth(),
-                metrics.matcherDispatchCapacity(), metrics.matcherDispatchHighWaterMark());
+        queue(output, "matcher_dispatch", productLabel, metrics.matcherDispatchDepth(), metrics.matcherDispatchCapacity(), metrics.matcherDispatchHighWaterMark());
         queue(output, "matching_completion", productLabel, metrics.matchingCompletionDepth(),
                 metrics.matchingCompletionCapacity(), metrics.matchingCompletionHighWaterMark());
-        queue(output, "command_context", productLabel, metrics.commandContextDepth(),
-                metrics.commandContextCapacity(), metrics.commandContextHighWaterMark());
+        queue(output, "command_context", productLabel, metrics.commandContextDepth(), metrics.commandContextCapacity(), metrics.commandContextHighWaterMark());
         gauge(output, "committed_core_sequence", productLabel, metrics.committedCoreSequence());
         long[] revisions = metrics.accountLaneRevisions();
         long[] applied = metrics.accountLaneAppliedSequences();
@@ -59,15 +57,10 @@ public final class CoreLaneMetricsPrometheusFormatter {
         gauge(output, name + "_queue_capacity", labels, capacity);
         gauge(output, name + "_queue_high_water_mark", labels, highWaterMark);
     }
-    private static void counter(StringBuilder output, String name, String labels, Number value) {
-        metric(output, name + "_total", labels, value);
-    }
-    private static void gauge(StringBuilder output, String name, String labels, Number value) {
-        metric(output, name, labels, value);
-    }
+    private static void counter(StringBuilder output, String name, String labels, Number value) { metric(output, name + "_total", labels, value); }
+    private static void gauge(StringBuilder output, String name, String labels, Number value) { metric(output, name, labels, value); }
     private static void metric(StringBuilder output, String name, String labels, Number value) {
-        output.append("surprising_core_").append(name)
-                .append('{').append(labels).append("} ").append(value).append('\n');
+        output.append("surprising_core_").append(name).append('{').append(labels).append("} ").append(value).append('\n');
     }
     private static void declareTypes(StringBuilder output) {
         type(output, "matching_engine_count", "gauge");

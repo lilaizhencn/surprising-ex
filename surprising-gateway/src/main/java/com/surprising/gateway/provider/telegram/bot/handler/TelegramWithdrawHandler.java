@@ -57,14 +57,12 @@ public class TelegramWithdrawHandler {
                 • <b>BTC (Bitcoin)</b> (比特币链上转账)
 
                 👇 请点击下方按钮选择：""".formatted(DIV);
-        render(botClient, chatId, messageId, text, kb(
-                row(cb("🟢 USDT - TRC20", "withdraw:step1:TRON:USDT"), cb("🔵 USDT - ERC20", "withdraw:step1:ETHEREUM:USDT")),
+        render(botClient, chatId, messageId, text, kb(row(cb("🟢 USDT - TRC20", "withdraw:step1:TRON:USDT"), cb("🔵 USDT - ERC20", "withdraw:step1:ETHEREUM:USDT")),
                 row(cb("🟠 BTC (Bitcoin)", "withdraw:step1:BITCOIN:BTC")), row(backMain())));
     }
 
     public void startWithdrawAddressStep(long chatId, Long messageId, TelegramUser tgUser, String chain, String asset) {
-        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.WITHDRAW_AWAITING_ADDRESS,
-                Map.of("chain", chain, "asset", asset), 10);
+        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.WITHDRAW_AWAITING_ADDRESS, Map.of("chain", chain, "asset", asset), 10);
         String text = """
                 📥 <b>第 1 步：输入提币目标地址</b>
                 %s
@@ -77,10 +75,7 @@ public class TelegramWithdrawHandler {
 
     public void handleAddressInput(long chatId, TelegramUser tgUser, String addressText, TelegramSessionState state) {
         String cleanAddress = addressText.trim();
-        if (cleanAddress.length() < 10) {
-            botClient.sendMessage(chatId, "❌ 输入的地址格式有误，请重新输入有效的提币地址：", null);
-            return;
-        }
+        if (cleanAddress.length() < 10) { botClient.sendMessage(chatId, "❌ 输入的地址格式有误，请重新输入有效的提币地址：", null); return; }
         state.putData("toAddress", cleanAddress);
         sessionService.setState(tgUser.id(), TelegramSessionState.Step.WITHDRAW_AWAITING_AMOUNT, state);
         String asset = (String) state.getData().get("asset"), chain = (String) state.getData().get("chain");
@@ -99,8 +94,7 @@ public class TelegramWithdrawHandler {
         if (amount == null) return;
         state.putData("amount", amount.toPlainString());
         long userId = authHandler.resolveUserId(tgUser);
-        String asset = (String) state.getData().get("asset"), chain = (String) state.getData().get("chain"),
-                toAddress = (String) state.getData().get("toAddress");
+        String asset = (String) state.getData().get("asset"), chain = (String) state.getData().get("chain"), toAddress = (String) state.getData().get("toAddress");
         StringBuilder sb = new StringBuilder("""
                 📋 <b>第 3 步：确认提币订单详情</b>
                 %s
@@ -113,8 +107,7 @@ public class TelegramWithdrawHandler {
 
                 """.formatted(DIV, asset, chain, toAddress, amount.toPlainString(), asset));
         sendSecurityConfirm(botClient, sessionService, chatId, tgUser.id(), securityService.getSettings(userId).securityMode(), state, sb,
-                "✅ 确认提交提币", "withdraw:confirm_execute", "❌ 取消提币", "❌ 取消", "menu:withdraw",
-                TelegramSessionState.Step.WITHDRAW_AWAITING_CREDENTIAL, "提现");
+                "✅ 确认提交提币", "withdraw:confirm_execute", "❌ 取消提币", "❌ 取消", "menu:withdraw", TelegramSessionState.Step.WITHDRAW_AWAITING_CREDENTIAL, "提现");
     }
 
     public void handleCredentialInput(long chatId, TelegramUser tgUser, String credential, TelegramSessionState state) {
@@ -127,8 +120,7 @@ public class TelegramWithdrawHandler {
     public void executeWithdrawal(long chatId, Long messageId, TelegramUser tgUser, TelegramSessionState state) {
         if (circuitBreaker != null && !circuitBreaker.isWithdrawalAllowed()) {
             sessionService.clearState(tgUser.id());
-            render(botClient, chatId, messageId,
-                    "🚨 <b>提币已被风控熔断拦截</b>\n" + DIV + "\n⚠️ <b>原因:</b> <code>" + circuitBreaker.getStopReason() + "</code>",
+            render(botClient, chatId, messageId, "🚨 <b>提币已被风控熔断拦截</b>\n" + DIV + "\n⚠️ <b>原因:</b> <code>" + circuitBreaker.getStopReason() + "</code>",
                     singleRowKb(backMain()));
             return;
         }
@@ -143,15 +135,13 @@ public class TelegramWithdrawHandler {
         } catch (Exception ex) {
             log.warn("Withdrawal submission failed for user {}: {}", userId, ex.getMessage());
             sessionService.clearState(tgUser.id());
-            render(botClient, chatId, messageId,
-                    "❌ <b>提币申请提交失败</b>\n" + DIV + "\n原因: <code>" + errMsg(ex.getMessage(), "服务暂不可用") + "</code>\n请核对余额、地址与限额后重试。",
+            render(botClient, chatId, messageId, "❌ <b>提币申请提交失败</b>\n" + DIV + "\n原因: <code>" + errMsg(ex.getMessage(), "服务暂不可用") + "</code>\n请核对余额、地址与限额后重试。",
                     kb(row(cb("🔄 重新发起提币", "menu:withdraw")), row(backMain())));
             return;
         }
         sessionService.clearState(tgUser.id());
         if (resp == null || resp.withdrawalId() == null) {
-            render(botClient, chatId, messageId, "❌ <b>提币申请未返回有效回执</b>\n请前往资产页核对记录，切勿重复盲目重试。",
-                    kb(row(cb("💰 查看账户资产", "menu:assets")), row(backMain())));
+            render(botClient, chatId, messageId, "❌ <b>提币申请未返回有效回执</b>\n请前往资产页核对记录，切勿重复盲目重试。", kb(row(cb("💰 查看账户资产", "menu:assets")), row(backMain())));
             return;
         }
         String text = """

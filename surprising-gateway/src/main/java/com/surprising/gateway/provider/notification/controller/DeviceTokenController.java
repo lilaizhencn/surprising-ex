@@ -21,9 +21,7 @@ public class DeviceTokenController {
     public Map<String, Object> register(
             @CurrentUser long userId,
             @RequestBody RegisterDeviceRequest request) {
-        if (Guards.isBlank(request.deviceToken())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required");
-        }
+        if (Guards.isBlank(request.deviceToken())) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required"); }
         deviceService.registerDevice(userId, request.deviceToken(), request.platform(), request.deviceName(), request.locale());
         return Map.of("success", true, "message", "device registered");
     }
@@ -31,14 +29,10 @@ public class DeviceTokenController {
     public Map<String, Object> unregister(
             @CurrentUser long userId,
             @RequestBody UnregisterDeviceRequest request) {
-        if (Guards.isBlank(request.deviceToken())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required");
-        }
+        if (Guards.isBlank(request.deviceToken())) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required"); }
         boolean unregistered = deviceService.unregisterDevice(userId, request.deviceToken());
         return Map.of("success", unregistered);
     }
     @GetMapping
-    public List<UserDeviceToken> listMyDevices(@CurrentUser long userId) {
-        return deviceService.getUserDevices(userId);
-    }
+    public List<UserDeviceToken> listMyDevices(@CurrentUser long userId) { return deviceService.getUserDevices(userId); }
 }

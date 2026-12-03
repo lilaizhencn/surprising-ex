@@ -47,9 +47,7 @@ public class C2cConversationService {
     public C2cConversation get(long user,UUID id,boolean lock) {
         var conversation=byId(id,lock);requireParticipant(user,conversation);return conversation;
     }
-    public C2cConversation byId(UUID id,boolean lock) {
-        return conversations.find(id,lock).orElseThrow(() -> new IllegalArgumentException("会话不存在"));
-    }
+    public C2cConversation byId(UUID id,boolean lock) { return conversations.find(id,lock).orElseThrow(() -> new IllegalArgumentException("会话不存在")); }
     public void requireSend(long user,C2cConversation conversation) {
         if(conversation.orderId()==null) {requireDirectAllowed(user,conversation.peer(user));return;}
         var order=orders.get(conversation.orderId(),false);C2cOrderService.requireParticipant(user,order);
@@ -62,9 +60,7 @@ public class C2cConversationService {
         boolean strangers=profiles.find(recipient,false).map(value -> value.strangers()).orElse(false);
         if(!strangers && !relations.follows(recipient,sender)) throw C2cProblem.forbidden("对方暂不接收陌生消息");
     }
-    private void requireNotBlocked(long user,long peer) {
-        if(relations.blockedEitherDirection(user,peer)) throw C2cProblem.forbidden("当前不能向对方发送消息");
-    }
+    private void requireNotBlocked(long user,long peer) { if(relations.blockedEitherDirection(user,peer)) throw C2cProblem.forbidden("当前不能向对方发送消息"); }
     public Map<String,Object> list(long user,String search,int limit,int offset) {
         var values=conversations.page(user,search,limit+1,offset);
         return Map.of("items",values.stream().limit(limit).map(value -> view(user,value)).toList(),

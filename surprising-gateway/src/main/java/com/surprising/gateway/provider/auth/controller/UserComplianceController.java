@@ -28,8 +28,7 @@ public class UserComplianceController {
     private final AuthService authService;
     private final KycDocumentService documents;
     private final GatewayProperties properties;
-    public UserComplianceController(ComplianceService complianceService, AuthService authService,
-                                    KycDocumentService documents, GatewayProperties properties) {
+    public UserComplianceController(ComplianceService complianceService, AuthService authService, KycDocumentService documents, GatewayProperties properties) {
         this.complianceService = complianceService;
         this.authService = authService;
         this.documents = documents;

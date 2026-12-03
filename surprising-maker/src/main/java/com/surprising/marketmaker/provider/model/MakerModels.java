@@ -34,12 +34,10 @@ public final class MakerModels {
             if (strategyId == null || !strategyId.matches("[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}"))
                 throw new IllegalArgumentException("strategyId must contain 1-64 letters, digits, underscores or hyphens");
             Guards.rejectIf(productLine == null || marginMode == null, "productLine and marginMode are required");
-            if (Guards.isEmpty(accountIds) || accountIds.size() > 64
-                    || accountIds.stream().anyMatch(id -> id == null || id <= 0)
+            if (Guards.isEmpty(accountIds) || accountIds.size() > 64 || accountIds.stream().anyMatch(id -> id == null || id <= 0)
                     || accountIds.stream().distinct().count() != accountIds.size())
                 throw new IllegalArgumentException("accountIds requires 1-64 unique positive account IDs");
-            if (Guards.isEmpty(instrumentIds) || instrumentIds.size() > 64
-                    || instrumentIds.stream().anyMatch(id -> id == null || !id.matches("[1-9][0-9]{0,9}"))
+            if (Guards.isEmpty(instrumentIds) || instrumentIds.size() > 64 || instrumentIds.stream().anyMatch(id -> id == null || !id.matches("[1-9][0-9]{0,9}"))
                     || instrumentIds.stream().distinct().count() != instrumentIds.size())
                 throw new IllegalArgumentException("instrumentIds requires 1-64 unique permanent instrument IDs");
             instrumentIds.forEach(com.surprising.product.api.utils.InstrumentIds::parse);
@@ -96,14 +94,8 @@ public final class MakerModels {
                                          Long maxInventorySkewPpm, Integer orderLevels, String updatedByAdminUserId, String reason,
                                          Instant updatedAt, long version) {
         public boolean hasParameterOverride() {
-            return enabled != null
-                    || baseQuantitySteps != null
-                    || marginMode != null
-                    || spreadTicks != null
-                    || levelSpacingTicks != null
-                    || maxInventorySteps != null
-                    || maxInventorySkewPpm != null
-                    || orderLevels != null;
+            return enabled != null || baseQuantitySteps != null || marginMode != null || spreadTicks != null || levelSpacingTicks != null
+                    || maxInventorySteps != null || maxInventorySkewPpm != null || orderLevels != null;
         }
     }
 }

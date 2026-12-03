@@ -9,10 +9,7 @@ import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.agrona.collections.*;
@@ -24,12 +21,9 @@ public final class ActiveOrderIndex {
     private static final int INITIAL_USER_INDEX_CAPACITY = 64;
     private static final int INITIAL_SYMBOL_INDEX_CAPACITY = 8;
     // 成员表采用后移删除，避免有界订单周转留下墓碑。
-    private final Long2ObjectHashMap<LongHashSet> idsByUser =
-            new Long2ObjectHashMap<>(INITIAL_USER_INDEX_CAPACITY, 0.65f, false);
-    private final Map<String, LongHashSet> idsBySymbol =
-            new org.agrona.collections.Object2ObjectHashMap<>(INITIAL_INDEX_CAPACITY, 0.65f, false);
-    private final Long2ObjectHashMap<IndexedOrder> ordersById =
-            new Long2ObjectHashMap<>(INITIAL_INDEX_CAPACITY, 0.65f, false);
+    private final Long2ObjectHashMap<LongHashSet> idsByUser = new Long2ObjectHashMap<>(INITIAL_USER_INDEX_CAPACITY, 0.65f, false);
+    private final Map<String, LongHashSet> idsBySymbol = new org.agrona.collections.Object2ObjectHashMap<>(INITIAL_INDEX_CAPACITY, 0.65f, false);
+    private final Long2ObjectHashMap<IndexedOrder> ordersById = new Long2ObjectHashMap<>(INITIAL_INDEX_CAPACITY, 0.65f, false);
     private final ArrayDeque<IndexedOrder> recycledOrders = new ArrayDeque<>(INITIAL_INDEX_CAPACITY);
     private final ArrayDeque<LongHashSet> recycledMemberships = new ArrayDeque<>();
     private static final int MAX_RECYCLED_ORDERS = 4_096;
@@ -39,8 +33,7 @@ public final class ActiveOrderIndex {
     public static final class IndexedOrder {
         private long orderId, userId;
         @Accessors(fluent = true, chain = false)
-        @Getter
-        private String instrumentId;
+        @Getter private String instrumentId;
         IndexedOrder(long orderId, long userId, String instrumentId) { reset(orderId, userId, instrumentId); }
         void reset(long orderId, long userId, String instrumentId) {
             this.orderId = orderId; this.userId = userId; this.instrumentId = instrumentId;
@@ -167,19 +160,11 @@ public final class ActiveOrderIndex {
             add(entry);
             return;
         }
-        if (previous.userId() != userId) {
-            remove(idsByUser, previous.userId(), orderId);
-            add(idsByUser, userId, orderId);
-        }
-        if (!previous.instrumentId.equals(instrumentId)) {
-            remove(idsBySymbol, previous.instrumentId, orderId);
-            add(idsBySymbol, instrumentId, orderId);
-        }
+        if (previous.userId() != userId) { remove(idsByUser, previous.userId(), orderId); add(idsByUser, userId, orderId); }
+        if (!previous.instrumentId.equals(instrumentId)) { remove(idsBySymbol, previous.instrumentId, orderId); add(idsBySymbol, instrumentId, orderId); }
         previous.reset(orderId, userId, instrumentId);
     }
-    private static boolean isActive(CoreOrderState order) {
-        return order != null && order.status() == CoreOrderStatus.OPEN;
-    }
+    private static boolean isActive(CoreOrderState order) { return order != null && order.status() == CoreOrderStatus.OPEN; }
     private void add(IndexedOrder order) {
         ordersById.put(order.orderId(), order);
         add(idsByUser, order.userId(), order.orderId());
@@ -199,18 +184,12 @@ public final class ActiveOrderIndex {
     }
     private <K> void add(Map<K, LongHashSet> values, K key, long id) {
         LongHashSet ids = values.get(key);
-        if (ids == null) {
-            ids = membership();
-            values.put(key, ids);
-        }
+        if (ids == null) { ids = membership(); values.put(key, ids); }
         ids.add(id);
     }
     private void add(Long2ObjectHashMap<LongHashSet> values, long key, long id) {
         LongHashSet ids = values.get(key);
-        if (ids == null) {
-            ids = membership();
-            values.put(key, ids);
-        }
+        if (ids == null) { ids = membership(); values.put(key, ids); }
         ids.add(id);
     }
     private LongHashSet membership() {
@@ -218,7 +197,6 @@ public final class ActiveOrderIndex {
         return ids == null ? new LongHashSet(INITIAL_SYMBOL_INDEX_CAPACITY, 0.65f, false) : ids;
     }
     private void recycleMembership(LongHashSet ids) {
-        if (ids.capacity() <= MAX_RECYCLED_MEMBERSHIP_CAPACITY
-                && recycledMemberships.size() < MAX_RECYCLED_MEMBERSHIPS) recycledMemberships.addFirst(ids);
+        if (ids.capacity() <= MAX_RECYCLED_MEMBERSHIP_CAPACITY && recycledMemberships.size() < MAX_RECYCLED_MEMBERSHIPS) recycledMemberships.addFirst(ids);
     }
 }

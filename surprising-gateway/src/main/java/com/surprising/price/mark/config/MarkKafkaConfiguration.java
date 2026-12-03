@@ -1,9 +1,7 @@
 package com.surprising.price.mark.config;
 
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.CooperativeStickyAssignor;
@@ -24,21 +22,17 @@ import org.springframework.util.backoff.FixedBackOff;
 public class MarkKafkaConfiguration {
     @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String defaultBootstrapServers = "localhost:9092";
-    @Bean
-    public ProducerFactory<String, Object> markProducerFactory(
+    @Bean public ProducerFactory<String, Object> markProducerFactory(
             @Qualifier("gatewaySharedJsonProducerFactory") ProducerFactory<String, Object> shared) {
         return KafkaBootstrapServers.nonDisposableDelegate(shared);
     }
-    @Bean
-    public KafkaTemplate<String, Object> markKafkaTemplate(
+    @Bean public KafkaTemplate<String, Object> markKafkaTemplate(
             @Qualifier("markProducerFactory") ProducerFactory<String, Object> markProducerFactory) {
         return new KafkaTemplate<>(markProducerFactory);
     }
-    @Bean
-    public ConsumerFactory<String, String> markConsumerFactory(MarkPriceProperties properties) {
+    @Bean public ConsumerFactory<String, String> markConsumerFactory(MarkPriceProperties properties) {
         Map<String, Object> config = new HashMap<>();
-        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
         config.put(ConsumerConfig.GROUP_ID_CONFIG, properties.getKafka().getGroupId());
         config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
@@ -49,8 +43,7 @@ public class MarkKafkaConfiguration {
         config.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, CooperativeStickyAssignor.class.getName());
         return new DefaultKafkaConsumerFactory<>(config);
     }
-    @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
+    @Bean public ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
             @Qualifier("markConsumerFactory") ConsumerFactory<String, String> markConsumerFactory,
             MarkPriceProperties properties) {
         ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
@@ -58,8 +51,7 @@ public class MarkKafkaConfiguration {
         factory.setConcurrency(properties.getKafka().getConcurrency());
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
         factory.getContainerProperties().setConsumerRebalanceListener(new ConsumerAwareRebalanceListener() {
-            @Override
-            public void onPartitionsAssigned(Consumer<?, ?> consumer, Collection<org.apache.kafka.common.TopicPartition> partitions) {
+            @Override public void onPartitionsAssigned(Consumer<?, ?> consumer, Collection<org.apache.kafka.common.TopicPartition> partitions) {
                 if (consumer != null && partitions != null && !partitions.isEmpty()) {
                     // 标记价计算输入只接受重启后的实时数据，避免用历史盘口或指数价重算。
                     consumer.seekToEnd(partitions);
@@ -76,11 +68,9 @@ public class MarkKafkaConfiguration {
         factory.setCommonErrorHandler(new DefaultErrorHandler(new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS)));
         return factory;
     }
-    @Bean
-    public ConsumerFactory<String, String> markAuditConsumerFactory(MarkPriceProperties properties) {
+    @Bean public ConsumerFactory<String, String> markAuditConsumerFactory(MarkPriceProperties properties) {
         Map<String, Object> config = new HashMap<>();
-        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
         config.put(ConsumerConfig.GROUP_ID_CONFIG, properties.getKafka().getGroupId() + "-audit-writer");
         config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
@@ -91,8 +81,7 @@ public class MarkKafkaConfiguration {
         config.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, CooperativeStickyAssignor.class.getName());
         return new DefaultKafkaConsumerFactory<>(config);
     }
-    @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String> markAuditKafkaListenerContainerFactory(
+    @Bean public ConcurrentKafkaListenerContainerFactory<String, String> markAuditKafkaListenerContainerFactory(
             @Qualifier("markAuditConsumerFactory") ConsumerFactory<String, String> consumerFactory,
             MarkPriceProperties properties) {
         ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();

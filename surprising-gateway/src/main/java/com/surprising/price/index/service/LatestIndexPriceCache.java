@@ -18,27 +18,21 @@ public class LatestIndexPriceCache {
     private final ConcurrentMap<String, IndexPriceEvent> latestBySymbol = new ConcurrentHashMap<>();
     @Autowired
     public LatestIndexPriceCache(IndexPriceProperties properties) { this(properties, Clock.systemUTC()); }
-    LatestIndexPriceCache(IndexPriceProperties properties, Clock clock) {
-        this.properties = properties;
-        this.clock = clock;
-    }
+    LatestIndexPriceCache(IndexPriceProperties properties, Clock clock) { this.properties = properties; this.clock = clock; }
     public boolean update(IndexPriceEvent event) {
         validate(event, clock.instant());
         String instrumentId = normalizeSymbol(event.instrumentId());
-        IndexPriceEvent updated = latestBySymbol.compute(instrumentId, (ignored, current) ->
-                current == null || newer(event, current) ? event : current);
+        IndexPriceEvent updated = latestBySymbol.compute(instrumentId, (ignored, current) -> current == null || newer(event, current) ? event : current);
         return updated == event;
     }
     public IndexPriceResponse requireFresh(String instrumentId) {
         IndexPriceEvent event = latestBySymbol.get(normalizeSymbol(instrumentId));
         if (event == null) { throw new StaleIndexPriceException("index price unavailable: " + instrumentId); }
         if (!isFresh(event)) {
-            throw new StaleIndexPriceException("index price is stale: " + event.instrumentId()
-                    + " eventTime=" + event.eventTime());
+            throw new StaleIndexPriceException("index price is stale: " + event.instrumentId() + " eventTime=" + event.eventTime());
         }
         if (!usable(event.status()) || event.indexPrice() == null) {
-            throw new StaleIndexPriceException("index price is unavailable: " + event.instrumentId()
-                    + " status=" + event.status());
+            throw new StaleIndexPriceException("index price is unavailable: " + event.instrumentId() + " status=" + event.status());
         }
         return new IndexPriceResponse(event.instrumentId(), event.indexPrice(), event.sequence(), event.status(),
                 event.componentCount(), event.validComponentCount(), event.eventTime(), event.components());
@@ -46,9 +40,7 @@ public class LatestIndexPriceCache {
     boolean isFresh(IndexPriceEvent event) {
         Instant now = clock.instant();
         Duration maxAge = properties.getCalculation().getMaxSourceAge();
-        return event.eventTime() != null
-                && !event.eventTime().isAfter(now.plusSeconds(1))
-                && !event.eventTime().isBefore(now.minus(maxAge));
+        return event.eventTime() != null && !event.eventTime().isAfter(now.plusSeconds(1)) && !event.eventTime().isBefore(now.minus(maxAge));
     }
     private void validate(IndexPriceEvent event, Instant now) {
         if (event == null || event.sequence() <= 0 || event.status() == null || event.eventTime() == null) {
@@ -58,13 +50,9 @@ public class LatestIndexPriceCache {
         normalizeSymbol(event.instrumentId());
     }
     private boolean newer(IndexPriceEvent candidate, IndexPriceEvent current) {
-        return candidate.sequence() > current.sequence()
-                || candidate.sequence() == current.sequence()
-                && candidate.eventTime().isAfter(current.eventTime());
+        return candidate.sequence() > current.sequence() || candidate.sequence() == current.sequence() && candidate.eventTime().isAfter(current.eventTime());
     }
-    private boolean usable(PriceStatus status) {
-        return status == PriceStatus.HEALTHY || status == PriceStatus.DEGRADED;
-    }
+    private boolean usable(PriceStatus status) { return status == PriceStatus.HEALTHY || status == PriceStatus.DEGRADED; }
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);

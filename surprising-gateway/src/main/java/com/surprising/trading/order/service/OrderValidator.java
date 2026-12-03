@@ -14,28 +14,21 @@ public class OrderValidator {
     private final InstrumentSnapshotRuleLookup instrumentRuleLookup;
     private final TradingOrderProperties properties;
     private final OrderMarkPriceRepository markPriceLookup;
-    public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup) {
-        this(instrumentRuleLookup, new TradingOrderProperties(), null);
-    }
+    public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup) { this(instrumentRuleLookup, new TradingOrderProperties(), null); }
     @Autowired
-    public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup, TradingOrderProperties properties,
-                          OrderMarkPriceRepository markPriceLookup) {
+    public OrderValidator(InstrumentSnapshotRuleLookup instrumentRuleLookup, TradingOrderProperties properties, OrderMarkPriceRepository markPriceLookup) {
         this.instrumentRuleLookup = instrumentRuleLookup;
         this.properties = properties;
         this.markPriceLookup = markPriceLookup;
     }
     private OptionalLong latestMarkPriceTicks(String instrumentId, long changeId, long maxAgeMs) {
-        return markPriceLookup == null
-                ? OptionalLong.empty()
-                : markPriceLookup.latestMarkPriceTicks(instrumentId, changeId, maxAgeMs);
+        return markPriceLookup == null ? OptionalLong.empty() : markPriceLookup.latestMarkPriceTicks(instrumentId, changeId, maxAgeMs);
     }
     public ValidationResult validate(PlaceOrderRequest request) {
         InstrumentRule rule = instrumentRuleLookup.currentRule(request.instrumentId()).orElse(null);
         return validate(request, rule);
     }
-    public java.util.Optional<InstrumentRule> currentRule(String instrumentId) {
-        return instrumentRuleLookup.currentRule(instrumentId);
-    }
+    public java.util.Optional<InstrumentRule> currentRule(String instrumentId) { return instrumentRuleLookup.currentRule(instrumentId); }
     public ValidationResult validate(PlaceOrderRequest request, InstrumentRule rule) {
         if (request.userId() <= 0) { return ValidationResult.reject("userId must be positive"); }
         if (request.side() == null || request.orderType() == null || request.timeInForce() == null) {
@@ -58,19 +51,14 @@ public class OrderValidator {
             return ValidationResult.reject("quantity is above maximum step limit", rule.changeId(), rule.instrumentType());
         }
         if (request.reduceOnly() && rule.spot()) {
-            return ValidationResult.reject("reduce-only is only supported for derivative instruments",
-                    rule.changeId(), rule.instrumentType());
+            return ValidationResult.reject("reduce-only is only supported for derivative instruments", rule.changeId(), rule.instrumentType());
         }
-        if (request.reduceOnly() && !rule.reduceOnlyEnabled()) {
-            return ValidationResult.reject("reduce-only is disabled", rule.changeId(), rule.instrumentType());
-        }
+        if (request.reduceOnly() && !rule.reduceOnlyEnabled()) { return ValidationResult.reject("reduce-only is disabled", rule.changeId(), rule.instrumentType()); }
         if (request.hasBracketOrders()) {
             ValidationResult bracketValidation = validateBracketOrders(request, rule);
             if (!bracketValidation.accepted()) { return bracketValidation; }
         }
-        if (request.postOnly() && !rule.postOnlyEnabled()) {
-            return ValidationResult.reject("post-only is disabled", rule.changeId(), rule.instrumentType());
-        }
+        if (request.postOnly() && !rule.postOnlyEnabled()) { return ValidationResult.reject("post-only is disabled", rule.changeId(), rule.instrumentType()); }
         if (request.timeInForce() == TimeInForce.GTX && (!request.postOnly() || request.orderType() != OrderType.LIMIT)) {
             return ValidationResult.reject("GTX requires a post-only limit order", rule.changeId(), rule.instrumentType());
         }
@@ -81,9 +69,7 @@ public class OrderValidator {
         return validateLimit(request, rule);
     }
     private ValidationResult validateBracketOrders(PlaceOrderRequest request, InstrumentRule rule) {
-        if (request.reduceOnly()) {
-            return ValidationResult.reject("bracket orders cannot be set on reduce-only orders", rule.changeId(), rule.instrumentType());
-        }
+        if (request.reduceOnly()) { return ValidationResult.reject("bracket orders cannot be set on reduce-only orders", rule.changeId(), rule.instrumentType()); }
         long referencePriceTicks = request.priceTicks();
         if (referencePriceTicks <= 0) {
             OptionalLong markOpt = latestMarkPriceTicks(request.instrumentId(), rule.changeId(), properties.getRisk().getMarketMaxMarkAgeMs());
@@ -110,38 +96,25 @@ public class OrderValidator {
     }
     private ValidationResult validateInstrumentTradingMode(PlaceOrderRequest request, InstrumentRule rule) {
         String status = rule.status();
-        if ("TRADING".equals(status)) {
-            return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
-        }
+        if ("TRADING".equals(status)) { return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType()); }
         if ("SETTLING".equals(status)) {
-            if (request.reduceOnly()) {
-                return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
-            }
+            if (request.reduceOnly()) { return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType()); }
             return ValidationResult.reject("instrument is reduce-only", rule.changeId(), rule.instrumentType());
         }
-        if ("HALT".equals(status)) {
-            return ValidationResult.reject("instrument is cancel-only", rule.changeId(), rule.instrumentType());
-        }
+        if ("HALT".equals(status)) { return ValidationResult.reject("instrument is cancel-only", rule.changeId(), rule.instrumentType()); }
         return ValidationResult.reject("instrument is not trading", rule.changeId(), rule.instrumentType());
     }
     private ValidationResult validateMarket(PlaceOrderRequest request, InstrumentRule rule) {
-        if (!rule.marketOrderEnabled()) {
-            return ValidationResult.reject("market order is disabled", rule.changeId(), rule.instrumentType());
-        }
-        if (request.priceTicks() != 0) {
-            return ValidationResult.reject("market order priceTicks must be zero", rule.changeId(), rule.instrumentType());
-        }
+        if (!rule.marketOrderEnabled()) { return ValidationResult.reject("market order is disabled", rule.changeId(), rule.instrumentType()); }
+        if (request.priceTicks() != 0) { return ValidationResult.reject("market order priceTicks must be zero", rule.changeId(), rule.instrumentType()); }
         if (request.timeInForce() != TimeInForce.IOC && request.timeInForce() != TimeInForce.FOK) {
             return ValidationResult.reject("market order requires IOC or FOK", rule.changeId(), rule.instrumentType());
         }
         // SPOT protection is sourced from realtime when building the command. Core checks its
         // bound, notional, fee-inclusive reservation and actual matching result authoritatively.
         if (rule.spot()) return ValidationResult.ok(rule.changeId(), rule.instrumentType());
-        OptionalLong markPriceTicks = latestMarkPriceTicks(request.instrumentId(), rule.changeId(),
-                properties.getRisk().getMarketMaxMarkAgeMs());
-        if (markPriceTicks.isEmpty()) {
-            return ValidationResult.reject("mark price unavailable", rule.changeId(), rule.instrumentType());
-        }
+        OptionalLong markPriceTicks = latestMarkPriceTicks(request.instrumentId(), rule.changeId(), properties.getRisk().getMarketMaxMarkAgeMs());
+        if (markPriceTicks.isEmpty()) { return ValidationResult.reject("mark price unavailable", rule.changeId(), rule.instrumentType()); }
         long lowerPriceTicks;
         long upperPriceTicks;
         try {
@@ -155,9 +128,7 @@ public class OrderValidator {
         return validateNotionalRange(request, rule, lowerPriceTicks, upperPriceTicks);
     }
     private ValidationResult validateLimit(PlaceOrderRequest request, InstrumentRule rule) {
-        if (request.priceTicks() <= 0) {
-            return ValidationResult.reject("limit order priceTicks must be positive", rule.changeId(), rule.instrumentType());
-        }
+        if (request.priceTicks() <= 0) { return ValidationResult.reject("limit order priceTicks must be positive", rule.changeId(), rule.instrumentType()); }
         // 衍生品强制校验标记价价格带保护；现货在行情可用时执行防手抖保护，短暂不可用时宽容放行
         if (!rule.spot()) {
             ValidationResult priceBand = validateLimitPriceBand(request, rule, false);
@@ -169,15 +140,10 @@ public class OrderValidator {
         return validateNotionalRange(request, rule, request.priceTicks(), request.priceTicks());
     }
     private ValidationResult validateLimitPriceBand(PlaceOrderRequest request, InstrumentRule rule, boolean softFallbackOnMissingPrice) {
-        if (!properties.getRisk().isLimitPriceProtectionEnabled()) {
-            return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
-        }
-        OptionalLong markPriceTicks = latestMarkPriceTicks(request.instrumentId(), rule.changeId(),
-                properties.getRisk().getLimitPriceMaxMarkAgeMs());
+        if (!properties.getRisk().isLimitPriceProtectionEnabled()) { return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType()); }
+        OptionalLong markPriceTicks = latestMarkPriceTicks(request.instrumentId(), rule.changeId(), properties.getRisk().getLimitPriceMaxMarkAgeMs());
         if (markPriceTicks.isEmpty()) {
-            if (softFallbackOnMissingPrice) {
-                return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
-            }
+            if (softFallbackOnMissingPrice) { return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType()); }
             return ValidationResult.reject("mark price unavailable", rule.changeId(), rule.instrumentType());
         }
         long markPrice = markPriceTicks.getAsLong();
@@ -216,16 +182,13 @@ public class OrderValidator {
         }
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
-    private ValidationResult validateNotionalRange(PlaceOrderRequest request, InstrumentRule rule, long lowerPriceTicks,
-                                                   long upperPriceTicks) {
+    private ValidationResult validateNotionalRange(PlaceOrderRequest request, InstrumentRule rule, long lowerPriceTicks, long upperPriceTicks) {
         long minExecutionNotionalUnits;
         long maxExecutionNotionalUnits;
         try {
             // 数值溢出时直接拒单，避免名义价值回绕后错误接受不安全订单。
             minExecutionNotionalUnits = notionalUnits(request, rule, lowerPriceTicks);
-            maxExecutionNotionalUnits = lowerPriceTicks == upperPriceTicks
-                    ? minExecutionNotionalUnits
-                    : notionalUnits(request, rule, upperPriceTicks);
+            maxExecutionNotionalUnits = lowerPriceTicks == upperPriceTicks ? minExecutionNotionalUnits : notionalUnits(request, rule, upperPriceTicks);
         } catch (ArithmeticException ex) {
             return ValidationResult.reject("notional overflow", rule.changeId(), rule.instrumentType());
         }
@@ -238,9 +201,7 @@ public class OrderValidator {
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
     private long notionalUnits(PlaceOrderRequest request, InstrumentRule rule, long effectivePriceTicks) {
-        if (rule.contractType().isInverse()) {
-            return Math.multiplyExact(request.quantitySteps(), rule.notionalMultiplierUnits());
-        }
+        if (rule.contractType().isInverse()) { return Math.multiplyExact(request.quantitySteps(), rule.notionalMultiplierUnits()); }
         return Math.multiplyExact(Math.multiplyExact(effectivePriceTicks, request.quantitySteps()), rule.notionalMultiplierUnits());
     }
 }

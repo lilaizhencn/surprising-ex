@@ -10,9 +10,7 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.service.Cluster;
 import java.net.InetAddress;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Properties;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import org.slf4j.Logger;
@@ -38,8 +36,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         this.topology = topology;
         this.properties = properties;
     }
-    @Override
-    public void afterSingletonsInstantiated() {
+    @Override public void afterSingletonsInstantiated() {
         if (!properties.enabled()) {
             log.info("Aeron node Nacos registration is disabled productLine={} nodeId={}", topology.productLine(), topology.nodeId());
             return;
@@ -59,11 +56,9 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
             log.warn("Failed to initialize Nacos NamingService (will retry on background): {}", e.getMessage());
         }
     }
-    @Override
-    public void onRoleChanged(Cluster.Role newRole) {
+    @Override public void onRoleChanged(Cluster.Role newRole) {
         Cluster.Role prev = currentRole.getAndSet(newRole);
-        log.info("Aeron node role changed productLine={} nodeId={} prev={} new={}",
-                topology.productLine(), topology.nodeId(), prev, newRole);
+        log.info("Aeron node role changed productLine={} nodeId={} prev={} new={}", topology.productLine(), topology.nodeId(), prev, newRole);
         if (properties.enabled() && !closed) doRegister();
     }
     private void registerWithRetry() {
@@ -90,8 +85,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
             namingService.registerInstance(properties.serviceName(), properties.group(), instance);
             registered.set(true);
             log.info("Successfully registered Aeron node to Nacos serviceName={} ip={} port={} productLine={} nodeId={} role={}",
-                    properties.serviceName(), instance.getIp(), instance.getPort(),
-                    topology.productLine(), topology.nodeId(), currentRole.get());
+                    properties.serviceName(), instance.getIp(), instance.getPort(), topology.productLine(), topology.nodeId(), currentRole.get());
             return true;
         } catch (Exception e) {
             log.warn("Failed to register Aeron node to Nacos (serviceName={}): {}", properties.serviceName(), e.getMessage());
@@ -132,8 +126,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         }
         return host;
     }
-    @Override
-    public synchronized void destroy() {
+    @Override public synchronized void destroy() {
         closed = true;
         if (retryExecutor != null) retryExecutor.shutdownNow();
         if (namingService != null && registered.get()) {

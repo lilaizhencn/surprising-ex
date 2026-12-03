@@ -23,8 +23,7 @@ public final class TriggerOrderCommands {
     }
     private final TradingCore owner;
     @Accessors(fluent = true, chain = false)
-    @Getter
-    private final PrimitiveLongChangeSet closingTriggerIds = new PrimitiveLongChangeSet();
+    @Getter private final PrimitiveLongChangeSet closingTriggerIds = new PrimitiveLongChangeSet();
     private static final java.util.function.BooleanSupplier COMPLETE = () -> true;
     private final PendingTriggerScan reusableTriggerScan = new PendingTriggerScan();
     private final TriggerExecutionContinuation reusableTriggerExecution = new TriggerExecutionContinuation();
@@ -45,8 +44,7 @@ public final class TriggerOrderCommands {
         if (scan == null || scan.priceSequence() != command.priceSequence()) return;
         long upperId = owner.triggerOrderIndex().maxPendingId(command.instrumentId());
         owner.accountBook().replaceRiskScan(scan.withTriggerProgress(upperId == 0, TriggerOrderIndex.PHASE_GREATER_OR_EQUAL,
-                Long.MAX_VALUE, Long.MAX_VALUE, upperId, command.markPriceTicks(),
-                command.generatedAtEpochMillis()).withTriggerOcoProgress(0, 0));
+                Long.MAX_VALUE, Long.MAX_VALUE, upperId, command.markPriceTicks(), command.generatedAtEpochMillis()).withTriggerOcoProgress(0, 0));
     }
     public java.util.function.BooleanSupplier pendingTriggerScan(String instrumentId, int maxWork) {
         Integer symbolId = owner.identities().findSymbolId(instrumentId);
@@ -87,10 +85,7 @@ public final class TriggerOrderCommands {
         }
         @Override public boolean getAsBoolean() {
             for (;;) {
-                if (pending != null) {
-                    if (!pending.getAsBoolean()) return false;
-                    pending = null;
-                }
+                if (pending != null) { if (!pending.getAsBoolean()) return false; pending = null; }
                 if (finished) return true;
                 if (page == null) {
                     if (scan.triggerOcoOrderId() != 0) {
@@ -106,13 +101,11 @@ public final class TriggerOrderCommands {
                     int sourceIndex = scan.triggerPhase() / TriggerOrderIndex.PHASE_COMPLETE;
                     var source = com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.values()[sourceIndex];
                     var mark = owner.accountBook().markPrice(scan.symbolId());
-                    long sourcePrice = source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK
-                            ? scan.triggerMarkPriceTicks()
+                    long sourcePrice = source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK ? scan.triggerMarkPriceTicks()
                             : mark == null || mark.priceSequence() != scan.priceSequence() ? 0
                             : source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.LAST
                                     ? mark.lastPriceTicks() : mark.indexPriceTicks();
-                    page = owner.triggerOrderIndex().candidatesPage(instrumentId, source, sourcePrice,
-                            scan.triggerPhase() % TriggerOrderIndex.PHASE_COMPLETE,
+                    page = owner.triggerOrderIndex().candidatesPage(instrumentId, source, sourcePrice, scan.triggerPhase() % TriggerOrderIndex.PHASE_COMPLETE,
                             scan.triggerPriceCursor(), scan.triggerOrderCursor(), scan.triggerUpperId(), remaining);
                 }
                 if (candidate == page.ids().size()) {
@@ -136,10 +129,8 @@ public final class TriggerOrderCommands {
                 var source = com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.values()[
                         scan.triggerPhase() / TriggerOrderIndex.PHASE_COMPLETE];
                 var mark = owner.accountBook().markPrice(scan.symbolId());
-                long price = source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK
-                        ? scan.triggerMarkPriceTicks()
-                        : source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.LAST
-                                ? mark.lastPriceTicks() : mark.indexPriceTicks();
+                long price = source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.MARK ? scan.triggerMarkPriceTicks()
+                        : source == com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerPriceSource.LAST ? mark.lastPriceTicks() : mark.indexPriceTicks();
                 long at = scan.triggerGeneratedAtEpochMillis();
                 if (trigger.expiresAtEpochMillis() > 0 && at > 0 && trigger.expiresAtEpochMillis() <= at) {
                     candidate++;
@@ -154,19 +145,14 @@ public final class TriggerOrderCommands {
                         continue;
                     }
                     long highest = sell ? Math.max(trigger.highestPriceTicks(), price) : trigger.highestPriceTicks();
-                    long lowest = sell ? trigger.lowestPriceTicks()
-                            : trigger.lowestPriceTicks() == 0 ? price : Math.min(trigger.lowestPriceTicks(), price);
+                    long lowest = sell ? trigger.lowestPriceTicks() : trigger.lowestPriceTicks() == 0 ? price : Math.min(trigger.lowestPriceTicks(), price);
                     long activated = trigger.activatedAtEpochMillis() == 0 ? at : trigger.activatedAtEpochMillis();
-                    if (highest != trigger.highestPriceTicks() || lowest != trigger.lowestPriceTicks()
-                            || activated != trigger.activatedAtEpochMillis()) {
+                    if (highest != trigger.highestPriceTicks() || lowest != trigger.lowestPriceTicks() || activated != trigger.activatedAtEpochMillis()) {
                         mutateTrailing(trigger.userId(), id, highest, lowest, activated);
                         continue;
                     }
                 }
-                if (!isTriggerConditionSatisfied(trigger, price)) {
-                    candidate++;
-                    continue;
-                }
+                if (!isTriggerConditionSatisfied(trigger, price)) { candidate++; continue; }
                 if (!ocoComplete) {
                     if (remaining <= 0) {
                         replaceRiskScan(scan.withTriggerOcoProgress(id, Long.MAX_VALUE));
@@ -196,17 +182,11 @@ public final class TriggerOrderCommands {
             boolean complete = !more;
             int work = count;
             long next = last;
-            if (work == 0) {
-                reusableMutation.completeSiblings(trigger, next, work, complete, resumed);
-                return;
-            }
+            if (work == 0) { reusableMutation.completeSiblings(trigger, next, work, complete, resumed); return; }
             reusableMutation.prepareSiblings(trigger, cursor, next, work, complete, resumed, siblings);
             submitMutation(trigger.userId());
         }
-        private void mutateExpire(long userId, long triggerId, long at) {
-            reusableMutation.prepareExpire(triggerId, at);
-            submitMutation(userId);
-        }
+        private void mutateExpire(long userId, long triggerId, long at) { reusableMutation.prepareExpire(triggerId, at); submitMutation(userId); }
         private void mutateTrailing(long userId, long triggerId, long highest, long lowest, long activated) {
             reusableMutation.prepareTrailing(triggerId, highest, lowest, activated);
             submitMutation(userId);
@@ -232,8 +212,7 @@ public final class TriggerOrderCommands {
                 clear(); kind = TRAILING; this.triggerId = triggerId;
                 arg1 = highest; arg2 = lowest; arg3 = activated;
             }
-            void prepareSiblings(TriggerOrderIndex.TriggerRoute trigger,
-                                 long cursor, long next, int work, boolean complete, boolean resumed,
+            void prepareSiblings(TriggerOrderIndex.TriggerRoute trigger, long cursor, long next, int work, boolean complete, boolean resumed,
                                  it.unimi.dsi.fastutil.longs.LongSortedSet siblings) {
                 clear(); kind = SIBLINGS; this.trigger = trigger; this.cursor = cursor; this.next = next;
                 this.work = work; this.complete = complete; this.resumed = resumed; this.siblings = siblings;
@@ -286,10 +265,7 @@ public final class TriggerOrderCommands {
             }
         }
     }
-    void replaceRiskScan(RiskScanner.State scan) {
-        owner.accountBook().replaceRiskScan(scan);
-        owner.requestCommitPublication();
-    }
+    void replaceRiskScan(RiskScanner.State scan) { owner.accountBook().replaceRiskScan(scan); owner.requestCommitPublication(); }
     static long trailingDelta(long base, long callbackRatePpm) {
         if (base <= 0 || callbackRatePpm <= 0) return 0;
         return Math.floorDiv(Math.multiplyExact(base, callbackRatePpm), 1_000_000L);
@@ -328,8 +304,7 @@ public final class TriggerOrderCommands {
             case LAST -> mark.lastPriceTicks();
             case INDEX -> mark.indexPriceTicks();
         };
-        if (mark == null || selectedPrice <= 0 || mark.priceSequence() != sequence
-                || selectedPrice != price || !isTriggerConditionSatisfied(trigger, price))
+        if (mark == null || selectedPrice <= 0 || mark.priceSequence() != sequence || selectedPrice != price || !isTriggerConditionSatisfied(trigger, price))
             throw new CoreStateRejectedException("TRIGGER_CONDITION_NOT_MET", "trigger price is not executable");
         return trigger;
     }
@@ -339,21 +314,16 @@ public final class TriggerOrderCommands {
                 ? (trigger.priceTicks() > 0 ? trigger.priceTicks() : price) : 0;
         return new PlaceOrderCommand(orderId, trigger.instrumentId(), trigger.side(), limit, trigger.quantitySteps(),
                 instrument.contractType() != com.surprising.instrument.api.model.InstrumentApiModels.ContractType.SPOT,
-                trigger.marginMode(), trigger.positionSide(), trigger.orderType(), trigger.timeInForce(), false,
-                "TRIGGER:" + trigger.triggerOrderId());
+                trigger.marginMode(), trigger.positionSide(), trigger.orderType(), trigger.timeInForce(), false, "TRIGGER:" + trigger.triggerOrderId());
     }
     public static void validateOcoPair(CoreTriggerOrderStateView first, CoreTriggerOrderStateView second) {
-        if (first == null || second == null || first.ocoGroupId().isBlank()
-                || !first.ocoGroupId().equals(second.ocoGroupId()) || first.userId() != second.userId()
+        if (first == null || second == null || first.ocoGroupId().isBlank() || !first.ocoGroupId().equals(second.ocoGroupId()) || first.userId() != second.userId()
                 || first.productLine() != second.productLine() || !first.instrumentId().equals(second.instrumentId())
                 || first.side() != second.side() || first.marginMode() != second.marginMode()
                 || first.positionSide() != second.positionSide() || first.quantitySteps() != second.quantitySteps()
-                || first.triggerOrderId() == second.triggerOrderId()
-                || first.clientTriggerOrderId().equals(second.clientTriggerOrderId())
-                || first.triggerType() != CoreTriggerOrderType.TAKE_PROFIT
-                || second.triggerType() != CoreTriggerOrderType.STOP_LOSS
-                || (first.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL
-                    ? first.triggerPriceTicks() <= second.triggerPriceTicks()
+                || first.triggerOrderId() == second.triggerOrderId() || first.clientTriggerOrderId().equals(second.clientTriggerOrderId())
+                || first.triggerType() != CoreTriggerOrderType.TAKE_PROFIT || second.triggerType() != CoreTriggerOrderType.STOP_LOSS
+                || (first.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL ? first.triggerPriceTicks() <= second.triggerPriceTicks()
                     : first.triggerPriceTicks() >= second.triggerPriceTicks())) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "invalid take-profit / stop-loss OCO pair");
         }
@@ -375,9 +345,7 @@ public final class TriggerOrderCommands {
         var algo = com.surprising.aeron.protocol.CoreAlgoOrderCodec.decodeCommand(message.payloadUnsafe());
         var current = owner.accountBook().algoRoute(algo.algoOrderId());
         long userId = message.header().userId();
-        if (current != null && current.userId() != userId) {
-            throw new CoreStateRejectedException("ALGO_ORDER_OWNER_MISMATCH", "algo order belongs to another user");
-        }
+        if (current != null && current.userId() != userId) throw new CoreStateRejectedException("ALGO_ORDER_OWNER_MISMATCH", "algo order belongs to another user");
         int symbolId = -1;
         if (algo instanceof com.surprising.aeron.protocol.CoreAlgoOrderCommand.Create create) {
             symbolId = owner.identities().symbolId(create.instrumentId());
@@ -409,9 +377,7 @@ public final class TriggerOrderCommands {
         var trigger = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodePlacement(message.payloadUnsafe())
                 .materialize(message.header().productLine(), message.header().userId(), clusterTimestamp);
         var maintenanceInstrument = owner.accountBook().instrument(trigger.instrumentId());
-        if (maintenanceInstrument != null) {
-            maintenanceInstrument.requireOrderEnabled(trigger.orderType(), trigger.timeInForce(), false, false);
-        }
+        if (maintenanceInstrument != null) { maintenanceInstrument.requireOrderEnabled(trigger.orderType(), trigger.timeInForce(), false, false); }
         int symbolId = owner.identities().symbolId(trigger.instrumentId());
         long positionKey = preparedTriggerPositionKey(message.header().userId(), trigger);
         boolean instrumentSettled = owner.accountBook().systemFunds().lifecycleSettlement(symbolId) != 0;
@@ -423,8 +389,7 @@ public final class TriggerOrderCommands {
     }
     public void executeClaimTriggerOrder(CoreMessage message) {
         long[] claim = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeClaim(message.payloadUnsafe());
-        owner.directCommand.deferTriggerMutationControl(requireTriggerOwner(claim[0]), Mutation.CLAIM,
-                claim[0], claim[1], claim[2], claim[3], false, null);
+        owner.directCommand.deferTriggerMutationControl(requireTriggerOwner(claim[0]), Mutation.CLAIM, claim[0], claim[1], claim[2], claim[3], false, null);
     }
     public void executeCompleteTriggerOrder(CoreMessage message) {
         long[] complete = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeComplete(message.payloadUnsafe());
@@ -438,8 +403,7 @@ public final class TriggerOrderCommands {
     }
     public void executeExpireTriggerOrder(CoreMessage message) {
         long[] lifecycle = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeLifecycle(message.payloadUnsafe());
-        owner.directCommand.deferTriggerMutationControl(requireTriggerOwner(lifecycle[0]), Mutation.EXPIRE,
-                lifecycle[0], lifecycle[1], 0, 0, false, null);
+        owner.directCommand.deferTriggerMutationControl(requireTriggerOwner(lifecycle[0]), Mutation.EXPIRE, lifecycle[0], lifecycle[1], 0, 0, false, null);
     }
     public void executeRetryTriggerOrder(CoreMessage message) {
         long[] lifecycle = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeLifecycle(message.payloadUnsafe());
@@ -449,8 +413,7 @@ public final class TriggerOrderCommands {
     public void executeTriggerOrder(CoreMessage message) {
         long[] execute = com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeExecute(message.payloadUnsafe());
         long triggerId = execute[0], triggerSequence = execute[1], price = execute[2], triggeredAt = execute[3];
-        owner.directCommand.deferControl(beginTriggerExecution(triggerId, triggerSequence, price, triggeredAt,
-                message.header().commandId(), true));
+        owner.directCommand.deferControl(beginTriggerExecution(triggerId, triggerSequence, price, triggeredAt, message.header().commandId(), true));
     }
     private java.util.function.BooleanSupplier beginTriggerExecution(long triggerId, long triggerSequence,
             long price, long triggeredAt, UUID commandId, boolean cancelOco) {
@@ -489,8 +452,7 @@ public final class TriggerOrderCommands {
             } else openInterest = 0;
             accountDispatched = false;
             childSequence = Math.addExact(Math.addExact(owner.appliedCommandCount(), 2), owner.queuedMatchingCount());
-            siblings = cancelOco ? owner.triggerOrderIndex().ocoSiblingsDescending(route)
-                    : it.unimi.dsi.fastutil.longs.LongSortedSets.EMPTY_SET;
+            siblings = cancelOco ? owner.triggerOrderIndex().ocoSiblingsDescending(route) : it.unimi.dsi.fastutil.longs.LongSortedSets.EMPTY_SET;
             laneId = owner.accountBook().topology().accountLaneId(route.userId());
             return this;
         }
@@ -520,10 +482,8 @@ public final class TriggerOrderCommands {
             }
             var key = owner.identities().prepareClientKeyInCurrentLane(trigger.userId(), order.clientOrderId());
             try {
-                var receipt = owner.accountBook().placeTriggerChildInLane(trigger.userId(), order,
-                        commandId, childSequence, openInterest, owner.identities(),
-                        com.surprising.aeron.service.core.identity.IdIndex.clientKeyValue(key), assetId,
-                        decision.lifecycleSettled(), decision.fundingInProgress());
+                var receipt = owner.accountBook().placeTriggerChildInLane(trigger.userId(), order, commandId, childSequence, openInterest, owner.identities(),
+                        com.surprising.aeron.service.core.identity.IdIndex.clientKeyValue(key), assetId, decision.lifecycleSettled(), decision.fundingInProgress());
                 return receipt;
             } catch (CoreStateRejectedException rejected) {
                 if (key != 0) owner.identities().rollbackClientKeyInCurrentLane(trigger.userId(), order.clientOrderId(), key);
@@ -535,10 +495,7 @@ public final class TriggerOrderCommands {
             }
         }
         @Override public boolean getAsBoolean() {
-            if (!accountDispatched) {
-                owner.accountBook().dispatchControlLanes(1L << laneId, this);
-                accountDispatched = true;
-            }
+            if (!accountDispatched) { owner.accountBook().dispatchControlLanes(1L << laneId, this); accountDispatched = true; }
             if (!owner.accountBook().pollControlLanes()) return false;
             var result = owner.accountBook().controlLaneResult(laneId);
             owner.requestCommitPublication();
@@ -559,8 +516,7 @@ public final class TriggerOrderCommands {
     private void selectClosingTriggers(java.util.function.LongConsumer selected) {
         owner.seedChangeAccumulators();
         if (!owner.accountBook().hasChangedPositions()) return;
-        org.eclipse.collections.api.iterator.LongIterator changedPositions =
-                owner.accountBook().changedPositionIterator();
+        org.eclipse.collections.api.iterator.LongIterator changedPositions = owner.accountBook().changedPositionIterator();
         while (changedPositions.hasNext()) {
             long positionKey = changedPositions.next();
             var previous = owner.accountBook().currentPatchPositionBefore(positionKey);
@@ -582,9 +538,7 @@ public final class TriggerOrderCommands {
     }
     long requireTriggerOwner(long triggerOrderId) {
         var trigger = currentTriggerRoute(triggerOrderId);
-        if (trigger == null) {
-            throw new CoreStateRejectedException("TRIGGER_ORDER_NOT_FOUND", "trigger order does not exist");
-        }
+        if (trigger == null) { throw new CoreStateRejectedException("TRIGGER_ORDER_NOT_FOUND", "trigger order does not exist"); }
         return trigger.userId();
     }
 }

@@ -3,9 +3,7 @@ package com.surprising.aeron.model;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.support.collection.StateMapSupport;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 public final class CoreStateModels {
     private CoreStateModels() {}
@@ -40,8 +38,7 @@ public final class CoreStateModels {
         public CoreCancelAllAfterKey {
             CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(symbolScope), "invalid cancel-all-after key");
         }
-        @Override
-        public int compareTo(CoreCancelAllAfterKey other) {
+        @Override public int compareTo(CoreCancelAllAfterKey other) {
             int userOrder = Long.compare(userId, other.userId);
             return userOrder != 0 ? userOrder : symbolScope.compareTo(other.symbolScope);
         }
@@ -57,8 +54,7 @@ public final class CoreStateModels {
         }
         public CoreCancelAllAfterKey key() { return new CoreCancelAllAfterKey(userId, symbolScope); }
         public boolean claimableAt(long nowEpochMillis) {
-            return (status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis <= nowEpochMillis)
-                    || (status == CoreCancelAllAfterStatus.TRIGGERING
+            return (status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis <= nowEpochMillis) || (status == CoreCancelAllAfterStatus.TRIGGERING
                     && nowEpochMillis - updatedAtEpochMillis >= CLAIM_LEASE_MILLIS);
         }
         public CoreCancelAllAfterView view() {
@@ -72,12 +68,9 @@ public final class CoreStateModels {
             long expireAtEpochMillis) implements Comparable<CoreFeePolicyState> {
         public CoreFeePolicyState {
             instrumentId = CoreGuards.isBlank(instrumentId) ? "" : InstrumentId.requireValid(instrumentId);
-            if (policyId <= 0 || policyRevision <= 0 || userId <= 0
-                    || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
-                    || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
-                    || makerFeeRatePpm > takerFeeRatePpm || sourcePriority < 0
-                    || effectiveFromEpochMillis <= 0 || expireAtEpochMillis < 0
-                    || expireAtEpochMillis > 0 && expireAtEpochMillis <= effectiveFromEpochMillis) {
+            if (policyId <= 0 || policyRevision <= 0 || userId <= 0 || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
+                    || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000 || makerFeeRatePpm > takerFeeRatePpm || sourcePriority < 0
+                    || effectiveFromEpochMillis <= 0 || expireAtEpochMillis < 0 || expireAtEpochMillis > 0 && expireAtEpochMillis <= effectiveFromEpochMillis) {
                 throw new IllegalArgumentException("invalid core fee policy");
             }
         }
@@ -88,11 +81,9 @@ public final class CoreStateModels {
         }
         public boolean effective(long requestedUserId, String requestedSymbol, long clusterTimestamp) {
             return active && userId == requestedUserId && (instrumentId.isEmpty() || instrumentId.equals(requestedSymbol))
-                    && effectiveFromEpochMillis <= clusterTimestamp
-                    && (expireAtEpochMillis == 0 || expireAtEpochMillis > clusterTimestamp);
+                    && effectiveFromEpochMillis <= clusterTimestamp && (expireAtEpochMillis == 0 || expireAtEpochMillis > clusterTimestamp);
         }
-        @Override
-        public int compareTo(CoreFeePolicyState other) {
+        @Override public int compareTo(CoreFeePolicyState other) {
             int result = Integer.compare(sourcePriority, other.sourcePriority);
             if (result != 0) return result;
             result = Boolean.compare(instrumentId.isEmpty(), other.instrumentId.isEmpty());
@@ -109,8 +100,7 @@ public final class CoreStateModels {
             instrumentId = InstrumentId.requireValid(instrumentId);
             CoreGuards.rejectIf(userId <= 0 || marginMode == null, "invalid leverage key");
         }
-        @Override
-        public int compareTo(CoreLeverageKey other) {
+        @Override public int compareTo(CoreLeverageKey other) {
             int userComparison = Long.compare(userId, other.userId);
             if (userComparison != 0) return userComparison;
             int symbolComparison = instrumentId.compareTo(other.instrumentId);
@@ -119,8 +109,7 @@ public final class CoreStateModels {
     }
 
     /** 某个币对一版不可变的行情记录，把标记价、指数价、远期价和最新成交价与行情序号一起保存，供风险判断和条件单扫描使用。 */
-    public record CoreMarkPriceState(String instrumentId, long markPriceTicks,
-                                     long indexPriceTicks, long forwardPriceTicks, long priceSequence,
+    public record CoreMarkPriceState(String instrumentId, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, long priceSequence,
                                      long generatedAtEpochMillis, long lastPriceTicks) {
         public CoreMarkPriceState(String instrumentId, long markPriceTicks,
                                   long indexPriceTicks, long forwardPriceTicks, long priceSequence, long generatedAtEpochMillis) {
@@ -154,9 +143,7 @@ public final class CoreStateModels {
                 throw new IllegalArgumentException("open position is incomplete");
             }
         }
-        public String key() {
-            return positionSide == CorePositionSide.NET ? instrumentId : instrumentId + ':' + positionSide.name();
-        }
+        public String key() { return positionSide == CorePositionSide.NET ? instrumentId : instrumentId + ':' + positionSide.name(); }
     }
 
     /** 某次价格下对用户某个持仓腿的风险估值结果，保存当时权益、盈亏、维持保证金及风险比例，等级按固定阈值读取。 */
@@ -168,8 +155,7 @@ public final class CoreStateModels {
         }
         public CoreRiskStatus status() { return CoreRiskStatus.of(marginRatioPpm); }
         public String key() {
-            return positionSide == CorePositionSide.NET ? userId + ":" + instrumentId
-                    : userId + ":" + instrumentId + ":" + positionSide.name();
+            return positionSide == CorePositionSide.NET ? userId + ":" + instrumentId : userId + ":" + instrumentId + ":" + positionSide.name();
         }
     }
 
@@ -184,16 +170,13 @@ public final class CoreStateModels {
             liquidations = StateMapSupport.freezeSorted(liquidations);
             scans = StateMapSupport.freezeSorted(scans);
         }
-        public static CoreRiskState empty() {
-            return new CoreRiskState(Map.of(), Map.of(), Map.of(), Map.of(), 1, defaultScanControl(), 0);
-        }
+        public static CoreRiskState empty() { return new CoreRiskState(Map.of(), Map.of(), Map.of(), Map.of(), 1, defaultScanControl(), 0); }
         public static CoreRiskScanControlView defaultScanControl() {
             return new CoreRiskScanControlView(1, "Aeron risk scan control", true, 25L, 64, "system", "default", 0);
         }
         /** 币对扫描的可恢复元数据。 */
         public record RiskScan(String instrumentId, int accountLaneId, long priceSequence, long scanStartPriceSequence,
-                boolean riskComplete, boolean triggerComplete, int triggerPhase,
-                long triggerPriceCursor, long triggerOrderCursor, long triggerUpperId,
+                boolean riskComplete, boolean triggerComplete, int triggerPhase, long triggerPriceCursor, long triggerOrderCursor, long triggerUpperId,
                 long triggerMarkPriceTicks, long triggerGeneratedAtEpochMillis,
                 long triggerOcoOrderId, long triggerOcoCursor, long lastScheduledRevision, List<RiskLaneProgress> laneProgress) {
             public RiskScan {
@@ -217,15 +200,13 @@ public final class CoreStateModels {
         static final long WARNING_MARGIN_RATIO_PPM = 800_000L;
         static final long LIQUIDATION_MARGIN_RATIO_PPM = 1_000_000L;
         public static CoreRiskStatus of(long ratioPpm) {
-            return ratioPpm >= LIQUIDATION_MARGIN_RATIO_PPM ? LIQUIDATION
-                    : ratioPpm >= WARNING_MARGIN_RATIO_PPM ? WARNING : NORMAL;
+            return ratioPpm >= LIQUIDATION_MARGIN_RATIO_PPM ? LIQUIDATION : ratioPpm >= WARNING_MARGIN_RATIO_PPM ? WARNING : NORMAL;
         }
     }
 
     /** 单个账户 Lane 可跨页继续的风险估值游标及累计值，外层列表下标就是 Lane 编号。Owner 收到账户任务完成后提交它。 */
     public record RiskLaneProgress(long lastUserId, boolean complete, long userId, int phase, String positionCursor, long reservationCursor,
-            long unrealizedPnlUnits, long maintenanceMarginUnits, long isolatedMarginUnits, long isolatedReservationUnits,
-            long userRevision, long marketRevision) {
+            long unrealizedPnlUnits, long maintenanceMarginUnits, long isolatedMarginUnits, long isolatedReservationUnits, long userRevision, long marketRevision) {
         public RiskLaneProgress(long lastUserId, boolean complete, long userId, int phase, String positionCursor,
                                 long reservationCursor, long unrealizedPnlUnits, long maintenanceMarginUnits,
                                 long isolatedMarginUnits, long isolatedReservationUnits) {

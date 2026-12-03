@@ -16,11 +16,9 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
         "com.surprising.realtime.provider", "com.surprising.candlestick.provider"
 }, excludeFilters = @ComponentScan.Filter(type = org.springframework.context.annotation.FilterType.ASSIGNABLE_TYPE, classes = {
                 com.surprising.realtime.provider.RealtimeRouter.class, com.surprising.price.index.controller.ExchangeRateController.class,
-                com.surprising.price.index.service.ExchangeRateService.class,
-                com.surprising.price.index.repository.ExchangeRateRepository.class,
+                com.surprising.price.index.service.ExchangeRateService.class, com.surprising.price.index.repository.ExchangeRateRepository.class,
                 com.surprising.price.index.service.ExchangeRateSnapshotCache.class, com.surprising.price.index.client.FiatRateClient.class,
-                com.surprising.price.index.client.ExternalSpotPriceClient.class,
-                com.surprising.price.index.client.ExternalSpotWebSocketManager.class,
+                com.surprising.price.index.client.ExternalSpotPriceClient.class, com.surprising.price.index.client.ExternalSpotWebSocketManager.class,
                 com.surprising.price.index.service.LatestSourceQuoteStore.class
         }))
 @EnableConfigurationProperties({
@@ -54,12 +52,10 @@ public class ProductBusinessConfiguration {
         scheduler.setAwaitTerminationSeconds(5);
         return scheduler;
     }
-    @Bean
-    public org.springframework.beans.factory.SmartInitializingSingleton validateProductLineConsistency(AccountProperties accountProperties,
+    @Bean public org.springframework.beans.factory.SmartInitializingSingleton validateProductLineConsistency(AccountProperties accountProperties,
             com.surprising.trading.order.config.TradingOrderProperties tradingProperties) {
         return () -> {
-            if (accountProperties.getProductLine() == null
-                    || accountProperties.getProductLine() != tradingProperties.getProductLine()) {
+            if (accountProperties.getProductLine() == null || accountProperties.getProductLine() != tradingProperties.getProductLine()) {
                 throw new IllegalStateException("account and trading must use the same product line: account="
                         + accountProperties.getProductLine() + ", trading=" + tradingProperties.getProductLine());
             }

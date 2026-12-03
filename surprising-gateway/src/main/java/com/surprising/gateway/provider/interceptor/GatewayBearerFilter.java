@@ -5,11 +5,7 @@ import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,8 +27,7 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         HttpServletRequest request = original;
         boolean declaredBrowser = BrowserSessionCookies.client(request) != null;
-        boolean browser = declaredBrowser || "cookie".equals(request.getHeader("X-Auth-Transport"))
-                || request.getRequestURI().equals("/api/v1/auth/csrf");
+        boolean browser = declaredBrowser || "cookie".equals(request.getHeader("X-Auth-Transport")) || request.getRequestURI().equals("/api/v1/auth/csrf");
         if (browser && !declaredBrowser) {
             GatewaySecurityErrors.write(response, 400, "INVALID_BROWSER_CLIENT"); return;
         }
@@ -65,10 +60,7 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
                 if (cookieClient != null) {
                     response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE,
                             BrowserSessionCookies.clearedSessionCookie(properties, cookieClient).toString());
-                    if (isPublicAuthOrLegalPath(original.getRequestURI())) {
-                        chain.doFilter(original, response);
-                        return;
-                    }
+                    if (isPublicAuthOrLegalPath(original.getRequestURI())) { chain.doFilter(original, response); return; }
                 }
                 GatewaySecurityErrors.write(response, 401, "UNAUTHENTICATED"); return;
             } catch (IllegalStateException forbidden) {
@@ -78,29 +70,17 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
     private static boolean isPublicAuthOrLegalPath(String uri) {
-        return uri != null && (uri.equals("/api/v1/auth/csrf")
-                || uri.equals("/api/v1/auth/login")
-                || uri.equals("/api/v1/auth/login/verify")
-                || uri.equals("/api/v1/auth/register")
-                || uri.equals("/api/v1/auth/forgot-password")
-                || uri.equals("/api/v1/auth/reset-password")
-                || uri.startsWith("/api/v1/auth/google/")
-                || uri.startsWith("/api/v1/auth/telegram/")
-                || uri.equals("/api/v1/legal/current")
-                || uri.startsWith("/api/v1/legal/documents/")
-                || uri.startsWith("/api/v1/legal/revisions/"));
+        return uri != null && (uri.equals("/api/v1/auth/csrf") || uri.equals("/api/v1/auth/login") || uri.equals("/api/v1/auth/login/verify")
+                || uri.equals("/api/v1/auth/register") || uri.equals("/api/v1/auth/forgot-password") || uri.equals("/api/v1/auth/reset-password")
+                || uri.startsWith("/api/v1/auth/google/") || uri.startsWith("/api/v1/auth/telegram/") || uri.equals("/api/v1/legal/current")
+                || uri.startsWith("/api/v1/legal/documents/") || uri.startsWith("/api/v1/legal/revisions/"));
     }
 
     /** 把 Cookie 里的登录令牌当作 Authorization 请求头交给下游。 */
     private static final class AuthorizationHeaderRequest extends HttpServletRequestWrapper {
         private final String authorization;
-        AuthorizationHeaderRequest(HttpServletRequest request, String authorization) {
-            super(request);
-            this.authorization = authorization;
-        }
-        @Override public String getHeader(String name) {
-            return "Authorization".equalsIgnoreCase(name) ? authorization : super.getHeader(name);
-        }
+        AuthorizationHeaderRequest(HttpServletRequest request, String authorization) { super(request); this.authorization = authorization; }
+        @Override public String getHeader(String name) { return "Authorization".equalsIgnoreCase(name) ? authorization : super.getHeader(name); }
         @Override public Enumeration<String> getHeaders(String name) {
             return "Authorization".equalsIgnoreCase(name) ? Collections.enumeration(List.of(authorization)) : super.getHeaders(name);
         }

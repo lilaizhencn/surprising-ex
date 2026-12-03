@@ -39,8 +39,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         CoreResponse response;
         try { response = owner.accountBook().readAccountLane(lane, this); }
         catch (QueryTooLargeException tooLarge) {
-            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
+            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
         }
         catch (IllegalArgumentException invalid) {
             response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.INVALID_COMMAND, commandCount);
@@ -93,10 +92,8 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
             return null;
         }
         if (type == CoreMessageType.USER_STATE_QUERY || type == CoreMessageType.USER_STATE_HASH_QUERY) {
-            var query = StateQueries.userState(owner.accountBook(), lane, owner.identities(), userId,
-                    type == CoreMessageType.USER_STATE_HASH_QUERY);
-            if (query.tooLarge()) return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
+            var query = StateQueries.userState(owner.accountBook(), lane, owner.identities(), userId, type == CoreMessageType.USER_STATE_HASH_QUERY);
+            if (query.tooLarge()) return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
             found[lane.laneId()] = query.found();
             if (type == CoreMessageType.USER_STATE_HASH_QUERY)
                 return new CoreResponse(ResponseStatus.OK, commandCount, CoreStateQueryCodec.encodeStateHash(query.stateHash()));
@@ -126,8 +123,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         if (triggerPage != null) {
             var selected = new ArrayList<com.surprising.aeron.protocol.CoreTriggerOrderStateView>(triggerPage.views().length);
             for (var view : triggerPage.views()) if (view != null) selected.add(view);
-            return new CoreResponse(ResponseStatus.OK, commandCount,
-                    com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(selected));
+            return new CoreResponse(ResponseStatus.OK, commandCount, com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(selected));
         }
         if (algoPage != null) {
             var selected = new ArrayList<com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView>(algoPage.views().length);
@@ -135,8 +131,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
             for (var view : algoPage.views()) if (view != null) {
                 children = Math.addExact(children, view.childOrderIds().size());
                 if (children > OperationalQueries.MAX_INDEX_SCAN)
-                    return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                            CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
+                    return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
                 selected.add(view);
             }
             return new CoreResponse(ResponseStatus.OK, commandCount, com.surprising.aeron.protocol.CoreAlgoOrderCodec.encodeList(selected));

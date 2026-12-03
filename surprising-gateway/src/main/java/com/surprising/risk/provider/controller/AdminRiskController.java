@@ -51,9 +51,7 @@ public class AdminRiskController {
         }
     }
     private String requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required");
-        }
+        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required"); }
         return adminUserId.trim();
     }
 }

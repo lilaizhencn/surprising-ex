@@ -9,6 +9,5 @@ public final class RiskRuleModels {
     public record RiskRulesResponse(int ruleCount, List<RiskRuleResponse> rules) {}
     public record RiskRuleResponse(String ruleCode, String ruleName, String ruleType, Long version, boolean enabled, Long scanDelayMs,
                                    Integer scanBatchSize, String source, String adminUserId, String reason, Instant updatedAt) {}
-    public record RiskRuleUpdateCommand(Long expectedVersion, String ruleName, Boolean enabled,
-                                        Long scanDelayMs, Integer scanBatchSize, String reason) {}
+    public record RiskRuleUpdateCommand(Long expectedVersion, String ruleName, Boolean enabled, Long scanDelayMs, Integer scanBatchSize, String reason) {}
 }

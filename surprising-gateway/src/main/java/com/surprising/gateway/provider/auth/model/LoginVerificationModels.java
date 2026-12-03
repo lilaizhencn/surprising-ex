@@ -23,8 +23,7 @@ public final class LoginVerificationModels {
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 64)
                     String challengeToken) {}
     public record Method(String type, String destination) {}
-    public record ChallengeResponse(boolean requiresVerification, String challengeToken, Instant expiresAt, List<Method> methods,
-            boolean simulated)
+    public record ChallengeResponse(boolean requiresVerification, String challengeToken, Instant expiresAt, List<Method> methods, boolean simulated)
             implements LoginResult {}
     public record VerifyRequest(
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 128)

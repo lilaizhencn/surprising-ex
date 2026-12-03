@@ -2,10 +2,7 @@ package com.surprising.aeron.protocol;
 
 import com.surprising.product.api.ProductLine;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
+import java.util.*;
 
 public final class CoreProtocolModels {
     private CoreProtocolModels() {}
@@ -30,8 +27,7 @@ public final class CoreProtocolModels {
             CoreGuards.rejectIf(settlementId <= 0 || CoreGuards.isBlank(instrumentId) || Math.absExact(fundingRatePpm) > 1_000_000 || cursorUserId < 0 || maxUsers < 1 || maxUsers > 4096, "invalid funding command");
         }
     }
-    public record ApplyMarkPriceCommand(String instrumentId, long markPriceTicks,
-                                        long indexPriceTicks, long forwardPriceTicks, long priceSequence,
+    public record ApplyMarkPriceCommand(String instrumentId, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, long priceSequence,
                                         long generatedAtEpochMillis, long lastPriceTicks) {
         public ApplyMarkPriceCommand(String instrumentId, long markPriceTicks,
                                      long indexPriceTicks, long forwardPriceTicks, long priceSequence, long generatedAtEpochMillis) {
@@ -59,9 +55,7 @@ public final class CoreProtocolModels {
             for (CommandSource value : constants) max = Math.max(max, value.wireCode);
             BY_WIRE_CODE = new CommandSource[max + 1];
             for (CommandSource value : constants) {
-                if (value.wireCode < 0 || BY_WIRE_CODE[value.wireCode] != null) {
-                    throw new ExceptionInInitializerError("duplicate or negative wire code");
-                }
+                if (value.wireCode < 0 || BY_WIRE_CODE[value.wireCode] != null) { throw new ExceptionInInitializerError("duplicate or negative wire code"); }
                 BY_WIRE_CODE[value.wireCode] = value;
             }
         }
@@ -69,10 +63,7 @@ public final class CoreProtocolModels {
         CommandSource(int wireCode) { this.wireCode = wireCode; }
         public int wireCode() { return wireCode; }
         public static CommandSource fromWireCode(int wireCode) {
-            if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) {
-                CommandSource value = BY_WIRE_CODE[wireCode];
-                if (value != null) return value;
-            }
+            if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) { CommandSource value = BY_WIRE_CODE[wireCode]; if (value != null) return value; }
             throw new ProtocolException("unsupported command source: " + wireCode);
         }
     }
@@ -89,8 +80,7 @@ public final class CoreProtocolModels {
     }
     public record CoreAdlCandidateView(long userId, String instrumentId, String asset, CoreMarginMode marginMode,
             CorePositionSide positionSide, long signedQuantitySteps, long entryPriceTicks, long markPriceTicks, long markPriceSequence,
-            long notionalUnits, long unrealizedProfitUnits, long marginUnits, long profitRatePpm, long effectiveLeveragePpm,
-            long priorityScorePpm) {}
+            long notionalUnits, long unrealizedProfitUnits, long marginUnits, long profitRatePpm, long effectiveLeveragePpm, long priorityScorePpm) {}
 
     /**
      * 父单查询事实：childOrderIds 只包含已经关联的子单。
@@ -186,18 +176,15 @@ public final class CoreProtocolModels {
             executions = executions == null ? List.of() : List.copyOf(executions);
         }
     }
-    public record CoreExecutionView(long takerOrderId, long makerOrderId, long takerUserId, long makerUserId, long priceTicks,
-            long quantitySteps) {
+    public record CoreExecutionView(long takerOrderId, long makerOrderId, long takerUserId, long makerUserId, long priceTicks, long quantitySteps) {
         public CoreExecutionView {
             CoreGuards.rejectIf(takerOrderId <= 0 || makerOrderId <= 0 || takerOrderId == makerOrderId || takerUserId <= 0 || makerUserId <= 0 || priceTicks <= 0 || quantitySteps <= 0, "invalid execution view");
         }
     }
     public record CoreFundingPaymentView(long settlementId, long userId, String instrumentId, CoreMarginMode marginMode,
-            CorePositionSide positionSide, String asset, long signedQuantitySteps, long notionalUnits, long fundingRatePpm,
-            long amountUnits) {
+            CorePositionSide positionSide, String asset, long signedQuantitySteps, long notionalUnits, long fundingRatePpm, long amountUnits) {
         public CoreFundingPaymentView {
-            if (settlementId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
-                    || marginMode == null || positionSide == null || CoreGuards.isBlank(asset)
+            if (settlementId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId) || marginMode == null || positionSide == null || CoreGuards.isBlank(asset)
                     || signedQuantitySteps == 0 || notionalUnits < 0 || fundingRatePpm == 0 || amountUnits == 0) {
                 throw new IllegalArgumentException("invalid core funding payment");
             }
@@ -273,11 +260,9 @@ public final class CoreProtocolModels {
                     triggerPriceSequence, signedQuantitySteps, closeQuantitySteps, markPriceTicks, "PLANNED", 0);
         }
         public CoreLiquidationActionView {
-            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
-                    || marginMode == null || positionSide == null
+            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId) || marginMode == null || positionSide == null
                     || triggerPriceSequence <= 0 || signedQuantitySteps == 0 || closeQuantitySteps <= 0
-                    || closeQuantitySteps > Math.absExact(signedQuantitySteps) || markPriceTicks <= 0
-                    || CoreGuards.isBlank(status) || cursorOrderId < 0) {
+                    || closeQuantitySteps > Math.absExact(signedQuantitySteps) || markPriceTicks <= 0 || CoreGuards.isBlank(status) || cursorOrderId < 0) {
                 throw new IllegalArgumentException("invalid Core liquidation action");
             }
         }
@@ -285,12 +270,9 @@ public final class CoreProtocolModels {
     public record CoreLiquidationBatchResultView(int offeredActions, int appliedActions, int pendingActions, int obsoleteActions,
             int processedOrders, int riskScanContinuedUsers) {
         public CoreLiquidationBatchResultView {
-            if (offeredActions < 0 || offeredActions > ExecuteLiquidationBatchCommand.MAX_ACTIONS
-                    || appliedActions < 0 || pendingActions < 0 || obsoleteActions < 0
-                    || (long) appliedActions + pendingActions + obsoleteActions != offeredActions
-                    || processedOrders < 0
-                    || processedOrders > ExecuteLiquidationBatchCommand.MAX_CANCEL_ORDERS
-                    || riskScanContinuedUsers < 0
+            if (offeredActions < 0 || offeredActions > ExecuteLiquidationBatchCommand.MAX_ACTIONS || appliedActions < 0 || pendingActions < 0 || obsoleteActions < 0
+                    || (long) appliedActions + pendingActions + obsoleteActions != offeredActions || processedOrders < 0
+                    || processedOrders > ExecuteLiquidationBatchCommand.MAX_CANCEL_ORDERS || riskScanContinuedUsers < 0
                     || riskScanContinuedUsers > ExecuteLiquidationBatchCommand.MAX_RISK_SCAN_USERS) {
                 throw new IllegalArgumentException("invalid liquidation batch result");
             }
@@ -302,8 +284,7 @@ public final class CoreProtocolModels {
         }
     }
     public record CoreLiquidationWorkView(ProductLine productLine, long nextCursorLiquidationId, boolean complete,
-                                          CoreRiskScanContinuation riskScanContinuation, List<CoreLiquidationActionView> actions,
-                                          List<Resolution> resolutions) {
+                                          CoreRiskScanContinuation riskScanContinuation, List<CoreLiquidationActionView> actions, List<Resolution> resolutions) {
         public CoreLiquidationWorkView {
             CoreGuards.rejectIf(productLine == null || nextCursorLiquidationId < 0 || actions == null || resolutions == null, "invalid Core liquidation work");
             actions = List.copyOf(actions);
@@ -323,12 +304,9 @@ public final class CoreProtocolModels {
                                  CoreMarginMode marginMode, CorePositionSide positionSide, long triggerPriceSequence,
                                  long signedQuantitySteps, long deficitUnits, long recommendedCoveredUnits, Purpose purpose) {
             public Resolution {
-                if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
-                        || CoreGuards.isBlank(asset) || marginMode == null || positionSide == null
-     || triggerPriceSequence <= 0 || signedQuantitySteps == 0
-                        || deficitUnits <= 0 || recommendedCoveredUnits < 0 || recommendedCoveredUnits > deficitUnits
-                        || purpose == null || purpose == Purpose.EXECUTION
-                        || purpose == Purpose.ADL && recommendedCoveredUnits != 0) {
+                if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId) || CoreGuards.isBlank(asset) || marginMode == null || positionSide == null
+     || triggerPriceSequence <= 0 || signedQuantitySteps == 0 || deficitUnits <= 0 || recommendedCoveredUnits < 0 || recommendedCoveredUnits > deficitUnits
+                        || purpose == null || purpose == Purpose.EXECUTION || purpose == Purpose.ADL && recommendedCoveredUnits != 0) {
                     throw new IllegalArgumentException("invalid Core liquidation resolution work");
                 }
             }
@@ -383,8 +361,7 @@ public final class CoreProtocolModels {
             }
         }
     }
-    public record CoreOrderBookBootstrapPage(String snapshotId, long exportSequence, String nextSymbolCursor, boolean complete,
-            List<CoreBookLevelView> levels) {
+    public record CoreOrderBookBootstrapPage(String snapshotId, long exportSequence, String nextSymbolCursor, boolean complete, List<CoreBookLevelView> levels) {
         public CoreOrderBookBootstrapPage {
             snapshotId = snapshotId == null ? "" : snapshotId.trim();
             nextSymbolCursor = nextSymbolCursor == null ? "" : nextSymbolCursor.trim();
@@ -446,10 +423,8 @@ public final class CoreProtocolModels {
     public record CoreOrderProtection(long marketMaxSlippagePpm, long marketMaxMarkAgeMs,
             boolean limitPriceProtectionEnabled, long limitPriceBandPpm, long limitPriceMaxMarkAgeMs) {
         public CoreOrderProtection {
-            if (marketMaxSlippagePpm < 0 || marketMaxSlippagePpm >= 1_000_000
-                    || limitPriceBandPpm < 0 || limitPriceBandPpm >= 1_000_000
-                    || marketMaxMarkAgeMs < 1 || marketMaxMarkAgeMs > 600_000
-                    || limitPriceMaxMarkAgeMs < 1 || limitPriceMaxMarkAgeMs > 600_000)
+            if (marketMaxSlippagePpm < 0 || marketMaxSlippagePpm >= 1_000_000 || limitPriceBandPpm < 0 || limitPriceBandPpm >= 1_000_000
+                    || marketMaxMarkAgeMs < 1 || marketMaxMarkAgeMs > 600_000 || limitPriceMaxMarkAgeMs < 1 || limitPriceMaxMarkAgeMs > 600_000)
                 throw new IllegalArgumentException("invalid order price protection");
         }
         public static CoreOrderProtection initial() { return new CoreOrderProtection(10_000, 5_000, false, 50_000, 5_000); }
@@ -507,8 +482,7 @@ public final class CoreProtocolModels {
     }
     public record CorePositionView(String instrumentId, String marginAsset, CoreMarginMode marginMode, CorePositionSide positionSide,
             long signedQuantitySteps, long entryPriceTicks, long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
-        public CorePositionView(String instrumentId, String marginAsset,
-                                long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
+        public CorePositionView(String instrumentId, String marginAsset, long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
                                 long realizedPnlUnits, long positionMarginUnits) {
             this(instrumentId, marginAsset, CoreMarginMode.CROSS, CorePositionSide.NET,
                     signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits);
@@ -537,12 +511,9 @@ public final class CoreProtocolModels {
     public record CoreRiskScanControlView(long version, String ruleName, boolean enabled, long scanDelayMs, int scanBatchSize,
             String updatedBy, String reason, long updatedAtEpochMillis) {
         public CoreRiskScanControlView {
-            if (version <= 0 || CoreGuards.isBlank(ruleName) || ruleName.length() > 128
-                    || scanDelayMs < 0 || scanBatchSize < 1
-                    || scanBatchSize > ExecuteLiquidationBatchCommand.MAX_RISK_SCAN_USERS
-                    || CoreGuards.isBlank(updatedBy) || updatedBy.length() > 128
-                    || CoreGuards.isBlank(reason) || reason.length() > 500
-                    || updatedAtEpochMillis < 0) {
+            if (version <= 0 || CoreGuards.isBlank(ruleName) || ruleName.length() > 128 || scanDelayMs < 0 || scanBatchSize < 1
+                    || scanBatchSize > ExecuteLiquidationBatchCommand.MAX_RISK_SCAN_USERS || CoreGuards.isBlank(updatedBy) || updatedBy.length() > 128
+                    || CoreGuards.isBlank(reason) || reason.length() > 500 || updatedAtEpochMillis < 0) {
                 throw new IllegalArgumentException("invalid risk scan control view");
             }
             ruleName = ruleName.trim();
@@ -550,14 +521,12 @@ public final class CoreProtocolModels {
             reason = reason.trim();
         }
     }
-    public record CoreRiskSnapshotView(long userId, String instrumentId, CoreMarginMode marginMode,
-                                       CorePositionSide positionSide, String settleAsset,
+    public record CoreRiskSnapshotView(long userId, String instrumentId, CoreMarginMode marginMode, CorePositionSide positionSide, String settleAsset,
                                        long signedQuantitySteps, long entryPriceTicks, long markPriceTicks,
                                        long notionalUnits, long positionMarginUnits, long priceSequence,
                                        long walletBalanceUnits, long equityUnits, long unrealizedPnlUnits, long maintenanceMarginUnits,
                                        long marginRatioPpm, String status) {}
-    public record CoreSettlementProgressView(long settlementId, boolean complete, boolean ordersComplete,
-                                             long nextCursorOrderId, long nextCursorUserId,
+    public record CoreSettlementProgressView(long settlementId, boolean complete, boolean ordersComplete, long nextCursorOrderId, long nextCursorUserId,
                                              int processedOrders, int processedUsers, long requiredInsuranceUnits) {
         public CoreSettlementProgressView(long settlementId, boolean complete, boolean ordersComplete,
                                           long nextCursorOrderId, long nextCursorUserId, int processedOrders, int processedUsers) {
@@ -569,10 +538,8 @@ public final class CoreProtocolModels {
         public CoreSettlementProgressView {
             if (settlementId < 0 || nextCursorOrderId < 0 || nextCursorUserId < 0
                     || requiredInsuranceUnits < 0 || requiredInsuranceUnits > 0 && (complete || !ordersComplete || processedUsers != 0)
-                    || processedOrders < 0 || processedOrders > 1024 || processedUsers < 0
-                    || processedUsers > 4096 || (ordersComplete && nextCursorOrderId != 0)
-                    || (!ordersComplete && nextCursorUserId != 0)
-                    || (complete && (nextCursorOrderId != 0 || nextCursorUserId != 0))) {
+                    || processedOrders < 0 || processedOrders > 1024 || processedUsers < 0 || processedUsers > 4096 || (ordersComplete && nextCursorOrderId != 0)
+                    || (!ordersComplete && nextCursorUserId != 0) || (complete && (nextCursorOrderId != 0 || nextCursorUserId != 0))) {
                 throw new IllegalArgumentException("invalid settlement progress");
             }
         }
@@ -599,8 +566,7 @@ public final class CoreProtocolModels {
       long clusterPosition, long occurredAt
     ) {}
     public record CoreTreasuryAssetView(String asset, long feeBalanceUnits, long insuranceBalanceUnits, long insuranceDeficitUnits,
-            long liquidationFeeBalanceUnits, long fundingResidualBalanceUnits, long roundingResidualBalanceUnits,
-            long clearingPnlBalanceUnits) {
+            long liquidationFeeBalanceUnits, long fundingResidualBalanceUnits, long roundingResidualBalanceUnits, long clearingPnlBalanceUnits) {
         public CoreTreasuryAssetView(String asset, long feeBalanceUnits, long insuranceBalanceUnits, long insuranceDeficitUnits) {
             this(asset, feeBalanceUnits, insuranceBalanceUnits, insuranceDeficitUnits, 0, 0, 0, 0);
         }
@@ -616,8 +582,7 @@ public final class CoreProtocolModels {
         public CoreTriggerOrderQuery(long triggerOrderId, String instrumentId, long beforeTriggerOrderId, int limit) {
             this(triggerOrderId, instrumentId, beforeTriggerOrderId, limit, null, 0);
         }
-        public CoreTriggerOrderQuery(long triggerOrderId, String instrumentId, long beforeTriggerOrderId, int limit,
-                                     CoreTriggerOrderStatus status) {
+        public CoreTriggerOrderQuery(long triggerOrderId, String instrumentId, long beforeTriggerOrderId, int limit, CoreTriggerOrderStatus status) {
             this(triggerOrderId, instrumentId, beforeTriggerOrderId, limit, status, 0);
         }
         public CoreTriggerOrderQuery {
@@ -636,8 +601,7 @@ public final class CoreProtocolModels {
     /** Price stream used to evaluate a conditional order. */
     public enum CoreTriggerPriceSource { MARK, LAST, INDEX }
     public record CoreUserStateView(ProductLine productLine, long userId, long revision, CorePositionMode positionMode,
-            List<CoreBalanceView> balances, List<CoreReservationView> reservations, List<CorePositionView> positions,
-            List<CoreLeverageView> leverages) {
+            List<CoreBalanceView> balances, List<CoreReservationView> reservations, List<CorePositionView> positions, List<CoreLeverageView> leverages) {
         public CoreUserStateView {
             CoreGuards.rejectIf(productLine == null || userId <= 0 || revision < 0 || positionMode == null || balances == null || reservations == null || positions == null || leverages == null, "invalid core user state view");
             balances = List.copyOf(balances);
@@ -671,10 +635,8 @@ public final class CoreProtocolModels {
             long executionPriceTicks, long cursorOrderId) {
         private static final int MAX_SYMBOL_BYTES = 64;
         public ExecuteLiquidationBatchAction {
-            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
-                    || instrumentId.getBytes(StandardCharsets.UTF_8).length > MAX_SYMBOL_BYTES
-                    || triggerPriceSequence <= 0 || executionPriceTicks <= 0
-                    || cursorOrderId < 0) {
+            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId) || instrumentId.getBytes(StandardCharsets.UTF_8).length > MAX_SYMBOL_BYTES
+                    || triggerPriceSequence <= 0 || executionPriceTicks <= 0 || cursorOrderId < 0) {
                 throw new IllegalArgumentException("invalid liquidation batch action");
             }
         }
@@ -685,25 +647,19 @@ public final class CoreProtocolModels {
         public static final int MAX_ACTIONS = 1_000;
         public static final int MAX_CANCEL_ORDERS = 1_024;
         public static final int MAX_RISK_SCAN_USERS = 4_096;
-        public static ExecuteLiquidationBatchCommand fromWork(CoreLiquidationWorkView work,
-                                                              long liquidationFeeRatePpm, int maxRiskScanUsers) {
+        public static ExecuteLiquidationBatchCommand fromWork(CoreLiquidationWorkView work, long liquidationFeeRatePpm, int maxRiskScanUsers) {
             CoreGuards.rejectIf(work == null, "liquidation work is required");
             List<ExecuteLiquidationBatchAction> actions = work.actions().stream()
                     .map(action -> new ExecuteLiquidationBatchAction(action.liquidationId(), action.userId(), action.instrumentId(),
-                            action.triggerPriceSequence(), action.markPriceTicks(), action.cursorOrderId()))
-                    .toList();
+                            action.triggerPriceSequence(), action.markPriceTicks(), action.cursorOrderId())).toList();
             boolean continueScan = work.riskScanPending() && maxRiskScanUsers > 0;
             return new ExecuteLiquidationBatchCommand(actions, MAX_CANCEL_ORDERS, liquidationFeeRatePpm,
                     continueScan ? work.riskScanContinuation() : null, continueScan ? maxRiskScanUsers : 0);
         }
         public ExecuteLiquidationBatchCommand {
-            if (actions == null || actions.size() > MAX_ACTIONS
-                    || maxCancelOrders < 1 || maxCancelOrders > MAX_CANCEL_ORDERS
-                    || liquidationFeeRatePpm < 0 || liquidationFeeRatePpm > 1_000_000
-                    || riskScanContinuation == null && maxRiskScanUsers != 0
-                    || riskScanContinuation != null
-                    && (!riskScanContinuation.exact()
-                    || maxRiskScanUsers < 1 || maxRiskScanUsers > MAX_RISK_SCAN_USERS)
+            if (actions == null || actions.size() > MAX_ACTIONS || maxCancelOrders < 1 || maxCancelOrders > MAX_CANCEL_ORDERS
+                    || liquidationFeeRatePpm < 0 || liquidationFeeRatePpm > 1_000_000 || riskScanContinuation == null && maxRiskScanUsers != 0
+                    || riskScanContinuation != null && (!riskScanContinuation.exact() || maxRiskScanUsers < 1 || maxRiskScanUsers > MAX_RISK_SCAN_USERS)
                     || actions.isEmpty() && riskScanContinuation == null) {
                 throw new IllegalArgumentException("invalid liquidation batch command");
             }
@@ -718,8 +674,7 @@ public final class CoreProtocolModels {
     public record ExecuteLiquidationCommand(long liquidationId, long triggerPriceSequence, long executionPriceTicks,
             long liquidationFeeRatePpm, long cursorOrderId, int maxOrders) {
         public static final int DEFAULT_MAX_ORDERS = 1_024;
-        public ExecuteLiquidationCommand(long liquidationId, long triggerPriceSequence,
-                                         long executionPriceTicks, long liquidationFeeRatePpm) {
+        public ExecuteLiquidationCommand(long liquidationId, long triggerPriceSequence, long executionPriceTicks, long liquidationFeeRatePpm) {
             this(liquidationId, triggerPriceSequence, executionPriceTicks, liquidationFeeRatePpm, 0, DEFAULT_MAX_ORDERS);
         }
         public ExecuteLiquidationCommand {
@@ -736,11 +691,9 @@ public final class CoreProtocolModels {
         public PlaceTriggerOrderCommand {
             clientTriggerOrderId = Objects.requireNonNullElse(clientTriggerOrderId, "");
             ocoGroupId = Objects.requireNonNullElse(ocoGroupId, "");
-            if (triggerOrderId <= 0 || CoreGuards.isBlank(instrumentId) || side == null
-                    || triggerType == null || triggerCondition == null || triggerPriceTicks < 0
+            if (triggerOrderId <= 0 || CoreGuards.isBlank(instrumentId) || side == null || triggerType == null || triggerCondition == null || triggerPriceTicks < 0
                     || activationPriceTicks < 0 || callbackRatePpm < 0 || orderType == null || timeInForce == null
-                    || priceTicks < 0 || quantitySteps <= 0 || marginMode == null || positionSide == null
-                    || expiresAtEpochMillis < 0 || priceSource == null) {
+                    || priceTicks < 0 || quantitySteps <= 0 || marginMode == null || positionSide == null || expiresAtEpochMillis < 0 || priceSource == null) {
                 throw new IllegalArgumentException("invalid trigger placement");
             }
         }
@@ -766,20 +719,14 @@ public final class CoreProtocolModels {
         public int payloadLength() { return payload.length; }
         byte[] payloadUnsafe() { return payload; }
         @Override public byte[] payload() { return payload.clone(); }
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof RealtimeFrame that && productLine == that.productLine && kind == that.kind
-                    && userId == that.userId && sequence == that.sequence
-                    && ordinal == that.ordinal && timestamp == that.timestamp
-                    && snapshotId == that.snapshotId
-                    && java.util.Objects.equals(instrumentId, that.instrumentId)
-                    && java.util.Objects.equals(entityId, that.entityId)
+        @Override public boolean equals(Object other) {
+            return other instanceof RealtimeFrame that && productLine == that.productLine && kind == that.kind && userId == that.userId && sequence == that.sequence
+                    && ordinal == that.ordinal && timestamp == that.timestamp && snapshotId == that.snapshotId
+                    && java.util.Objects.equals(instrumentId, that.instrumentId) && java.util.Objects.equals(entityId, that.entityId)
                     && java.util.Arrays.equals(payload, that.payload);
         }
-        @Override
-        public int hashCode() {
-            int result = java.util.Objects.hash(productLine, kind, userId, sequence, ordinal, timestamp, snapshotId,
-                    instrumentId, entityId);
+        @Override public int hashCode() {
+            int result = java.util.Objects.hash(productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, instrumentId, entityId);
             return 31 * result + java.util.Arrays.hashCode(payload);
         }
     }
@@ -810,9 +757,7 @@ public final class CoreProtocolModels {
             for (ResponseStatus value : constants) max = Math.max(max, value.wireCode);
             BY_WIRE_CODE = new ResponseStatus[max + 1];
             for (ResponseStatus value : constants) {
-                if (value.wireCode < 0 || BY_WIRE_CODE[value.wireCode] != null) {
-                    throw new ExceptionInInitializerError("duplicate or negative wire code");
-                }
+                if (value.wireCode < 0 || BY_WIRE_CODE[value.wireCode] != null) { throw new ExceptionInInitializerError("duplicate or negative wire code"); }
                 BY_WIRE_CODE[value.wireCode] = value;
             }
         }
@@ -820,10 +765,7 @@ public final class CoreProtocolModels {
         ResponseStatus(int wireCode) { this.wireCode = wireCode; }
         public int wireCode() { return wireCode; }
         public static ResponseStatus fromWireCode(int wireCode) {
-            if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) {
-                ResponseStatus value = BY_WIRE_CODE[wireCode];
-                if (value != null) return value;
-            }
+            if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) { ResponseStatus value = BY_WIRE_CODE[wireCode]; if (value != null) return value; }
             throw new ProtocolException("unsupported response status: " + wireCode);
         }
     }
@@ -838,10 +780,8 @@ public final class CoreProtocolModels {
             this(settlementId, instrumentId, settlementPriceTicks, cursorUserId, maxUsers, 0, DEFAULT_MAX_ORDERS);
         }
         public SettleInstrumentCommand {
-            if (settlementId <= 0 || CoreGuards.isBlank(instrumentId)
-                    || settlementPriceTicks < 0 || cursorUserId < 0
-                    || maxUsers < 1 || maxUsers > 4096 || cursorOrderId < 0
-                    || maxOrders < 1 || maxOrders > DEFAULT_MAX_ORDERS) {
+            if (settlementId <= 0 || CoreGuards.isBlank(instrumentId) || settlementPriceTicks < 0 || cursorUserId < 0
+                    || maxUsers < 1 || maxUsers > 4096 || cursorOrderId < 0 || maxOrders < 1 || maxOrders > DEFAULT_MAX_ORDERS) {
                 throw new IllegalArgumentException("invalid instrument settlement command");
             }
         }
@@ -861,9 +801,7 @@ public final class CoreProtocolModels {
             referenceId = text(referenceId, "referenceId", 128, false);
             reason = text(reason, "reason", 256, true);
         }
-        private static String normalized(String value, String field, int maximumLength) {
-            return text(value, field, maximumLength, false).toUpperCase(Locale.ROOT);
-        }
+        private static String normalized(String value, String field, int maximumLength) { return text(value, field, maximumLength, false).toUpperCase(Locale.ROOT); }
         private static String text(String value, String field, int maximumLength, boolean optional) {
             String normalized = value == null ? "" : value.trim();
             CoreGuards.rejectIf((!optional && normalized.isEmpty()) || normalized.length() > maximumLength, field + " length is invalid");
@@ -882,9 +820,7 @@ public final class CoreProtocolModels {
         }
     }
     public record UpdateLeverageCommand(String instrumentId, CoreMarginMode marginMode, long leveragePpm, boolean repriceCrossMargin) {
-        public UpdateLeverageCommand(String instrumentId, CoreMarginMode marginMode, long leveragePpm) {
-            this(instrumentId, marginMode, leveragePpm, false);
-        }
+        public UpdateLeverageCommand(String instrumentId, CoreMarginMode marginMode, long leveragePpm) { this(instrumentId, marginMode, leveragePpm, false); }
         public UpdateLeverageCommand {
             CoreGuards.rejectIf(CoreGuards.isBlank(instrumentId) || marginMode == null || leveragePpm < 1_000_000L, "invalid leverage command");
         }
@@ -897,10 +833,8 @@ public final class CoreProtocolModels {
     public record UpdateRiskScanControlCommand(long expectedVersion, String ruleName, boolean enabled, long scanDelayMs, int scanBatchSize,
             String adminUserId, String reason) {
         public UpdateRiskScanControlCommand {
-            if (expectedVersion <= 0 || CoreGuards.isBlank(ruleName) || ruleName.length() > 128
-                    || scanDelayMs < 0 || scanBatchSize < 1
-                    || scanBatchSize > ExecuteLiquidationBatchCommand.MAX_RISK_SCAN_USERS
-                    || CoreGuards.isBlank(adminUserId) || adminUserId.length() > 128
+            if (expectedVersion <= 0 || CoreGuards.isBlank(ruleName) || ruleName.length() > 128 || scanDelayMs < 0 || scanBatchSize < 1
+                    || scanBatchSize > ExecuteLiquidationBatchCommand.MAX_RISK_SCAN_USERS || CoreGuards.isBlank(adminUserId) || adminUserId.length() > 128
                     || CoreGuards.isBlank(reason) || reason.length() > 500) {
                 throw new IllegalArgumentException("invalid risk scan control update");
             }
@@ -913,12 +847,9 @@ public final class CoreProtocolModels {
             long takerFeeRatePpm, int sourcePriority, boolean active, long effectiveFromEpochMillis, long expireAtEpochMillis) {
         public UpsertFeePolicyCommand {
             instrumentId = instrumentId == null ? "" : instrumentId.trim().toUpperCase(java.util.Locale.ROOT);
-            if (policyId <= 0 || policyRevision <= 0 || userId <= 0 || instrumentId.length() > 64
-                    || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
-                    || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
-                    || makerFeeRatePpm > takerFeeRatePpm || sourcePriority < 0
-                    || effectiveFromEpochMillis <= 0 || expireAtEpochMillis < 0
-                    || expireAtEpochMillis > 0 && expireAtEpochMillis <= effectiveFromEpochMillis) {
+            if (policyId <= 0 || policyRevision <= 0 || userId <= 0 || instrumentId.length() > 64 || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
+                    || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000 || makerFeeRatePpm > takerFeeRatePpm || sourcePriority < 0
+                    || effectiveFromEpochMillis <= 0 || expireAtEpochMillis < 0 || expireAtEpochMillis > 0 && expireAtEpochMillis <= effectiveFromEpochMillis) {
                 throw new IllegalArgumentException("invalid fee policy command");
             }
         }

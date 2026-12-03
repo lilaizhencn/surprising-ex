@@ -15,8 +15,7 @@ public record ProjectionReadResult(Status status, List<OrderResponse> orders, St
         Guards.rejectIf(status == Status.OK && observedExportSequence < requiredExportSequence, "ready projection result is below required watermark");
         Guards.rejectIf(status == Status.RESPONSE_TOO_LARGE && (Guards.isBlank(nextCursor)), "oversized projection result requires a continuation cursor");
     }
-    public static ProjectionReadResult ok(List<OrderResponse> orders, String nextCursor, boolean hasMore,
-                                          long observedExportSequence, long requiredExportSequence) {
+    public static ProjectionReadResult ok(List<OrderResponse> orders, String nextCursor, boolean hasMore, long observedExportSequence, long requiredExportSequence) {
         return new ProjectionReadResult(Status.OK, orders, nextCursor, hasMore, observedExportSequence, requiredExportSequence, 0);
     }
     public static ProjectionReadResult ok(List<OrderResponse> orders, String nextCursor, boolean hasMore,
@@ -47,8 +46,7 @@ public record ProjectionReadResult(Status status, List<OrderResponse> orders, St
         private final long requiredExportSequence;
         private final String nextCursor;
         public ResponseTooLargeException(long observedExportSequence, long requiredExportSequence, String nextCursor) {
-            super("PROJECTION_RESPONSE_TOO_LARGE observed=" + observedExportSequence
-                    + " required=" + requiredExportSequence + " nextCursor=" + nextCursor);
+            super("PROJECTION_RESPONSE_TOO_LARGE observed=" + observedExportSequence + " required=" + requiredExportSequence + " nextCursor=" + nextCursor);
             Guards.requireNonBlank(nextCursor, "oversized projection result requires a continuation cursor");
             this.observedExportSequence = observedExportSequence;
             this.requiredExportSequence = requiredExportSequence;

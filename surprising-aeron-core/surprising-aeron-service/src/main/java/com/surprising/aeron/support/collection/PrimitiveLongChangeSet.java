@@ -1,11 +1,7 @@
 package com.surprising.aeron.support.collection;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import java.util.AbstractCollection;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Iterator;
-import java.util.NoSuchElementException;
+import java.util.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -18,10 +14,8 @@ public final class PrimitiveLongChangeSet extends AbstractCollection<Long> imple
     @Accessors(fluent = true, chain = false)
     @Getter(onMethod_ = {@Override})
     private int size;
-    @Override
-    public int primitiveSize() { return size; }
-    @Override
-    public long primitiveValueAt(int index) {
+    @Override public int primitiveSize() { return size; }
+    @Override public long primitiveValueAt(int index) {
         if (index < 0 || index >= size) throw new IndexOutOfBoundsException("index=" + index + " size=" + size);
         return values[index];
     }
@@ -41,10 +35,7 @@ public final class PrimitiveLongChangeSet extends AbstractCollection<Long> imple
     public boolean add(long value) {
         int mask = indexKeys.length - 1;
         int position = longHash(value) & mask;
-        while (indexGenerations[position] == generation) {
-            if (indexKeys[position] == value) return false;
-            position = (position + 1) & mask;
-        }
+        while (indexGenerations[position] == generation) { if (indexKeys[position] == value) return false; position = (position + 1) & mask; }
         ensureCapacity(size + 1);
         if (mask != indexKeys.length - 1) position = emptyIndexPosition(value);
         values[size++] = value;
@@ -52,8 +43,7 @@ public final class PrimitiveLongChangeSet extends AbstractCollection<Long> imple
         indexGenerations[position] = generation;
         return true;
     }
-    @Override
-    public boolean addAll(Collection<? extends Long> values) {
+    @Override public boolean addAll(Collection<? extends Long> values) {
         boolean changed = false;
         if (values instanceof PrimitiveLongChangeSet primitive) {
             for (int index = 0; index < primitive.size; index++) changed |= add(primitive.values[index]);
@@ -68,51 +58,33 @@ public final class PrimitiveLongChangeSet extends AbstractCollection<Long> imple
         for (Long value : values) changed |= add(value);
         return changed;
     }
-    @Override
-    public boolean add(Long value) {
+    @Override public boolean add(Long value) {
         if (value == null) throw new NullPointerException("primitive change id is required");
         return add(value.longValue());
     }
-    @Override
-    public boolean contains(Object value) { return value instanceof Long id && indexOf(id.longValue()) >= 0; }
+    @Override public boolean contains(Object value) { return value instanceof Long id && indexOf(id.longValue()) >= 0; }
     public long[] toPrimitiveArray() { return Arrays.copyOf(values, size); }
     public ImmutableLongArrayList toImmutableList() {
         if (size == 0) return ImmutableLongArrayList.empty();
         return ImmutableLongArrayList.takeOwnership(toPrimitiveArray());
     }
-    public long valueAt(int index) {
-        if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
-        return values[index];
-    }
-    @Override
-    public Iterator<Long> iterator() {
+    public long valueAt(int index) { if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index); return values[index]; }
+    @Override public Iterator<Long> iterator() {
         // 本次调用独占顺序下标的轻量迭代器，借用外部集合的当前数组与长度，不是快照。
         return new Iterator<>() {
             private int index;
-            @Override
-            public boolean hasNext() { return index < size; }
-            @Override
-            public Long next() {
-                if (index >= size) throw new NoSuchElementException();
-                return values[index++];
-            }
+            @Override public boolean hasNext() { return index < size; }
+            @Override public Long next() { if (index >= size) throw new NoSuchElementException(); return values[index++]; }
         };
     }
-    @Override
-    public void clear() {
+    @Override public void clear() {
         size = 0;
-        if (++generation == 0) {
-            Arrays.fill(indexGenerations, 0);
-            generation = 1;
-        }
+        if (++generation == 0) { Arrays.fill(indexGenerations, 0); generation = 1; }
     }
     private int indexOf(long value) {
         int mask = indexKeys.length - 1;
         int position = longHash(value) & mask;
-        while (indexGenerations[position] == generation) {
-            if (indexKeys[position] == value) return position;
-            position = (position + 1) & mask;
-        }
+        while (indexGenerations[position] == generation) { if (indexKeys[position] == value) return position; position = (position + 1) & mask; }
         return -1;
     }
     private int emptyIndexPosition(long value) {

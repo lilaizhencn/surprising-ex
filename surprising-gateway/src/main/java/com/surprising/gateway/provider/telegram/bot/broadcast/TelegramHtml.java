@@ -1,11 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.broadcast;
 
 import com.surprising.trading.api.utils.Guards;
-import java.util.ArrayDeque;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /** Converts editor HTML into the tag subset Telegram accepts in HTML parse mode. */
 public final class TelegramHtml {
@@ -13,11 +9,9 @@ public final class TelegramHtml {
     private static final Set<String> DROP_WITH_CONTENT = Set.of("script", "style", "iframe", "object", "embed", "noscript");
     private static final Set<String> BLOCK_TAGS = Set.of("p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article");
     private static final List<String> ALLOWED_SCHEMES = List.of("https://", "http://", "mailto:", "tg://");
-    private static final Map<String, String> TAG_MAP = Map.ofEntries(
-            Map.entry("b", "b"), Map.entry("strong", "b"), Map.entry("i", "i"), Map.entry("em", "i"),
+    private static final Map<String, String> TAG_MAP = Map.ofEntries(Map.entry("b", "b"), Map.entry("strong", "b"), Map.entry("i", "i"), Map.entry("em", "i"),
             Map.entry("u", "u"), Map.entry("ins", "u"), Map.entry("s", "s"), Map.entry("strike", "s"),
-            Map.entry("del", "s"), Map.entry("code", "code"), Map.entry("pre", "pre"),
-            Map.entry("blockquote", "blockquote"), Map.entry("a", "a"));
+            Map.entry("del", "s"), Map.entry("code", "code"), Map.entry("pre", "pre"), Map.entry("blockquote", "blockquote"), Map.entry("a", "a"));
     private TelegramHtml() {}
     public static String toTelegram(String html) {
         if (Guards.isBlank(html)) return "";
@@ -87,8 +81,7 @@ public final class TelegramHtml {
         String href = attribute(attrs, "href");
         if (href == null) return null;
         String val = decode(href).trim(), lower = val.toLowerCase(Locale.ROOT);
-        boolean ok = ALLOWED_SCHEMES.stream().anyMatch(lower::startsWith)
-                && val.indexOf('"') < 0 && val.indexOf('<') < 0 && val.indexOf('>') < 0;
+        boolean ok = ALLOWED_SCHEMES.stream().anyMatch(lower::startsWith) && val.indexOf('"') < 0 && val.indexOf('<') < 0 && val.indexOf('>') < 0;
         return ok ? val : null;
     }
     private static String attribute(String attrs, String name) {
@@ -97,10 +90,7 @@ public final class TelegramHtml {
         int valAt = at + key.length();
         if (at < 0 || valAt >= attrs.length()) return null;
         char q = attrs.charAt(valAt);
-        if (q == '"' || q == '\'') {
-            int end = attrs.indexOf(q, valAt + 1);
-            return end < 0 ? null : attrs.substring(valAt + 1, end);
-        }
+        if (q == '"' || q == '\'') { int end = attrs.indexOf(q, valAt + 1); return end < 0 ? null : attrs.substring(valAt + 1, end); }
         int end = indexOfWhitespace(attrs.substring(valAt));
         return end < 0 ? attrs.substring(valAt) : attrs.substring(valAt, valAt + end);
     }
@@ -109,8 +99,7 @@ public final class TelegramHtml {
         return -1;
     }
     private static String decode(String r) {
-        return r.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">")
-                .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+        return r.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
     }
     private static String escape(String r) { return r.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 }

@@ -40,12 +40,10 @@ public class PostgresCandleSink {
     public void upsertBatch(List<CandleSnapshot> candles) {
         if (Guards.isEmpty(candles)) return;
         List<CandleSnapshot> closed = candles.stream()
-                .filter(c -> c != null && c.getStatus() == CandleStatus.CLOSED && CandlePeriod.M1.code().equals(c.getPeriod()))
-                .toList();
+                .filter(c -> c != null && c.getStatus() == CandleStatus.CLOSED && CandlePeriod.M1.code().equals(c.getPeriod())).toList();
         if (closed.isEmpty()) return;
         jdbcTemplate.batchUpdate(UPSERT_SQL, new BatchSetter() {
-            @Override
-            public void setValues(PreparedStatement ps, int i) throws SQLException {
+            @Override public void setValues(PreparedStatement ps, int i) throws SQLException {
                 CandleSnapshot c = closed.get(i);
                 ps.setString(1, c.getInstrumentId());
                 ps.setString(2, c.getPeriod());
@@ -67,8 +65,7 @@ public class PostgresCandleSink {
                 if (c.getSourcePartition() == null) ps.setNull(18, Types.INTEGER); else ps.setInt(18, c.getSourcePartition());
                 if (c.getSourceOffset() == null) ps.setNull(19, Types.BIGINT); else ps.setLong(19, c.getSourceOffset());
             }
-            @Override
-            public int getBatchSize() { return closed.size(); }
+            @Override public int getBatchSize() { return closed.size(); }
         });
     }
 }

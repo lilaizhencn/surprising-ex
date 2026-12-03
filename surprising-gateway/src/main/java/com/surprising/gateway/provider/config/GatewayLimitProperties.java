@@ -15,8 +15,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("surprising.gateway.limits")
 @Validated
 @Getter
-@Setter
-public class GatewayLimitProperties {
+@Setter public class GatewayLimitProperties {
     public enum Group { READ, ORDER, CANCEL, CANCEL_ALL, RECEIPT, FUNDS, SECURITY, ADMIN, WEBSOCKET, UPLOAD }
     public record Rule(@Min(1) @Max(1000000) int rate, @Min(1) @Max(1000000) int burst,
                        @NotNull @DefaultValue("1s") Duration period) {
@@ -66,10 +65,8 @@ public class GatewayLimitProperties {
     @Min(30) @Max(300) private int socketLeaseSeconds = 60;
     @AssertTrue(message = "user/api-key policies must cover every group; product policies must cover READ, ORDER and CANCEL")
     public boolean isComplete() {
-        return user != null && apiKey != null && product != null
-                && user.keySet().containsAll(EnumSet.allOf(Group.class))
-                && apiKey.keySet().containsAll(EnumSet.allOf(Group.class))
-                && product.keySet().equals(EnumSet.of(Group.READ, Group.ORDER, Group.CANCEL));
+        return user != null && apiKey != null && product != null && user.keySet().containsAll(EnumSet.allOf(Group.class))
+                && apiKey.keySet().containsAll(EnumSet.allOf(Group.class)) && product.keySet().equals(EnumSet.of(Group.READ, Group.ORDER, Group.CANCEL));
     }
     private static Map<Group, Rule> defaults(boolean key) {
         var rules = new EnumMap<Group, Rule>(Group.class);

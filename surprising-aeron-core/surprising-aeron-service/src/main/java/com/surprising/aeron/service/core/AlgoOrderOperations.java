@@ -21,12 +21,10 @@ final class AlgoOrderOperations {
         CoreCancelAllAfterState next;
         switch (command.action()) {
             case SET -> {
-                CoreCancelAllAfterStatus status = command.countdownMillis() == 0
-                        ? CoreCancelAllAfterStatus.DISABLED : CoreCancelAllAfterStatus.ACTIVE;
+                CoreCancelAllAfterStatus status = command.countdownMillis() == 0 ? CoreCancelAllAfterStatus.DISABLED : CoreCancelAllAfterStatus.ACTIVE;
                 long triggerAt;
                 try {
-                    triggerAt = command.countdownMillis() == 0 ? 0
-                            : Math.addExact(command.updatedAtEpochMillis(), command.countdownMillis());
+                    triggerAt = command.countdownMillis() == 0 ? 0 : Math.addExact(command.updatedAtEpochMillis(), command.countdownMillis());
                 } catch (ArithmeticException overflow) {
                     throw new CoreStateRejectedException("INVALID_CANCEL_ALL_AFTER_TRIGGER", "timer deadline overflow");
                 }
@@ -35,9 +33,7 @@ final class AlgoOrderOperations {
             }
             case CLAIM -> {
                 requireCancelAllAfterRevision(current, command);
-                if (!current.claimableAt(command.updatedAtEpochMillis())) {
-                    throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_DUE", "timer is not due");
-                }
+                if (!current.claimableAt(command.updatedAtEpochMillis())) { throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_DUE", "timer is not due"); }
                 next = new CoreCancelAllAfterState(userId, current.symbolScope(),
                         CoreCancelAllAfterStatus.TRIGGERING, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(),
                         Math.incrementExact(current.revision()));
@@ -48,8 +44,7 @@ final class AlgoOrderOperations {
                     throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_CLAIMED", "timer is not claimed");
                 }
                 next = new CoreCancelAllAfterState(userId, current.symbolScope(),
-                        CoreCancelAllAfterStatus.TRIGGERED, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(),
-                        Math.incrementExact(current.revision()));
+                        CoreCancelAllAfterStatus.TRIGGERED, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(), Math.incrementExact(current.revision()));
             }
             case RETRY -> {
                 requireCancelAllAfterRevision(current, command);
@@ -57,8 +52,7 @@ final class AlgoOrderOperations {
                     throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_CLAIMED", "timer is not claimed");
                 }
                 next = new CoreCancelAllAfterState(userId, current.symbolScope(),
-                        CoreCancelAllAfterStatus.ACTIVE, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(),
-                        Math.incrementExact(current.revision()));
+                        CoreCancelAllAfterStatus.ACTIVE, current.triggerAtEpochMillis(), command.updatedAtEpochMillis(), Math.incrementExact(current.revision()));
             }
             default -> throw new CoreStateRejectedException("INVALID_CANCEL_ALL_AFTER_ACTION", "unsupported action");
         }
@@ -68,9 +62,7 @@ final class AlgoOrderOperations {
     }
     private static void requireCancelAllAfterRevision(CoreCancelAllAfterState current, CoreCancelAllAfterCommand command) {
         if (current == null) throw new CoreStateRejectedException("CANCEL_ALL_AFTER_NOT_FOUND", "timer not found");
-        if (command.expectedRevision() != current.revision()) {
-            throw new CoreStateRejectedException("STALE_CANCEL_ALL_AFTER_REVISION", "timer revision is stale");
-        }
+        if (command.expectedRevision() != current.revision()) { throw new CoreStateRejectedException("STALE_CANCEL_ALL_AFTER_REVISION", "timer revision is stale"); }
     }
     void upsertAlgoOrder(IdIndex identities, long userId, CoreAlgoOrderCommand command, long clusterTimestamp) {
         CoreGuards.rejectIf(identities == null || command == null || userId <= 0, "invalid runtime algo order update");
@@ -84,17 +76,13 @@ final class AlgoOrderOperations {
         CoreGuards.rejectIf(command == null || userId <= 0, "invalid prepared algo update");
         book.assertOwner();
         CoreAlgoOrderState current = book.algoOrder(command.algoOrderId());
-        if (current != null && current.userId() != userId) {
-            throw new CoreStateRejectedException("ALGO_ORDER_OWNER_MISMATCH", "algo order belongs to another user");
-        }
+        if (current != null && current.userId() != userId) throw new CoreStateRejectedException("ALGO_ORDER_OWNER_MISMATCH", "algo order belongs to another user");
         CoreAlgoOrderState next;
         switch (command) {
             case CoreAlgoOrderCommand.Create create -> {
                 if (current != null) throw new CoreStateRejectedException("INVALID_ALGO_ORDER_CREATE", "algo order already exists");
                 CoreGuards.rejectIf(symbolId < 0 || clusterTimestamp <= 0, "invalid algo creation context");
-                if (create.clientAlgoOrderId().isBlank()) {
-                    throw new CoreStateRejectedException("INVALID_COMMAND", "clientAlgoOrderId is required");
-                }
+                if (create.clientAlgoOrderId().isBlank()) { throw new CoreStateRejectedException("INVALID_COMMAND", "clientAlgoOrderId is required"); }
                 if (book.hasAlgoClient(userId, create.clientAlgoOrderId())) {
                     throw new CoreStateRejectedException("DUPLICATE_CLIENT_ALGO_ORDER_ID", "clientAlgoOrderId already exists");
                 }
@@ -109,8 +97,7 @@ final class AlgoOrderOperations {
                 if (current == null) throw new CoreStateRejectedException("ENTITY_NOT_FOUND", "algo order is missing");
                 CoreGuards.rejectIf(symbolId < 0, "invalid algo update symbol");
                 if (current.terminal() || current.statusCode() == 2 && update.statusCode() < 2) {
-                    throw new CoreStateRejectedException("INVALID_ALGO_ORDER_REVISION",
-                            "terminal or cancel-requested algo cannot resume execution");
+                    throw new CoreStateRejectedException("INVALID_ALGO_ORDER_REVISION", "terminal or cancel-requested algo cannot resume execution");
                 }
                 if (update.expectedRevision() < current.revision()) {
                     throw new CoreStateRejectedException("STALE_ALGO_ORDER_REVISION", "algo order revision is stale");
@@ -123,8 +110,7 @@ final class AlgoOrderOperations {
                 long appended = update.appendedChildOrderId();
                 if (appended != 0) {
                     var child = book.order(appended);
-                    if ((child == null && pending != appended)
-                            || (child != null && (child.userId() != userId || child.symbolId() != symbolId
+                    if ((child == null && pending != appended) || (child != null && (child.userId() != userId || child.symbolId() != symbolId
                             || !("algo-" + current.algoOrderId() + "-" + children.size()).equals(child.clientOrderId())))) {
                         throw new CoreStateRejectedException("INVALID_ALGO_CHILD", "algo child order is not authoritative");
                     }
@@ -139,8 +125,7 @@ final class AlgoOrderOperations {
                         current.marginMode(), current.positionSide(), current.reduceOnly(), current.timeInForce(),
                         update.statusCode(), update.currentOrderId(), update.rejectReason(), current.startAtEpochMillis(),
                         update.nextSliceAtEpochMillis(), current.createdAtEpochMillis(),
-                        update.updatedAtEpochMillis(), Math.incrementExact(current.revision()), children,
-                        current.retiredExecutedQuantitySteps(), pending);
+                        update.updatedAtEpochMillis(), Math.incrementExact(current.revision()), children, current.retiredExecutedQuantitySteps(), pending);
             }
         }
         book.requireRevisionCapacity();

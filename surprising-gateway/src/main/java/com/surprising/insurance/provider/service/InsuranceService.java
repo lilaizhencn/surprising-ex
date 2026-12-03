@@ -52,8 +52,7 @@ import org.springframework.stereotype.Service;
     }
     private void requireOwnedWork(CoreLiquidationWorkView work) {
         Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core insurance work ProductLine mismatch");
-        if (!work.actions().isEmpty() || work.resolutions().stream()
-                .anyMatch(value -> value.purpose() != CoreLiquidationWorkView.Purpose.INSURANCE)) {
+        if (!work.actions().isEmpty() || work.resolutions().stream().anyMatch(value -> value.purpose() != CoreLiquidationWorkView.Purpose.INSURANCE)) {
             throw new IllegalStateException("Core insurance authority mismatch");
         }
     }
@@ -73,44 +72,35 @@ import org.springframework.stereotype.Service;
     }
     public InsuranceFundBalanceQueryResponse balances(String asset) {
         String normalized = Guards.isBlank(asset) ? null : normalizeAsset(asset);
-        var rows = CoreStateQueryCodec.decodeTreasuryState(aeron.systemFunds()).stream()
-                .filter(value -> normalized == null || value.asset().equals(normalized))
+        var rows = CoreStateQueryCodec.decodeTreasuryState(aeron.systemFunds()).stream().filter(value -> normalized == null || value.asset().equals(normalized))
                 .map(value -> new InsuranceFundBalanceResponse(value.asset(), value.insuranceBalanceUnits(), Instant.now())).toList();
         return new InsuranceFundBalanceQueryResponse(rows.size(), rows);
     }
     public InsuranceLedgerQueryResponse ledger(String asset, InsuranceHistoryPageQuery query) {
         var page = ledgerRepository.page(accountType(), asset, query);
-        return new InsuranceLedgerQueryResponse(page.items().size(), page.items(),
-                page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new InsuranceLedgerQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public InsuranceCoverageQueryResponse coverages(Long userId, String asset, InsuranceHistoryPageQuery query) {
         var page = coverageRepository.page(accountType(), userId, asset, query);
-        return new InsuranceCoverageQueryResponse(page.items().size(), page.items(),
-                page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new InsuranceCoverageQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     private boolean coverDeficit(com.surprising.insurance.provider.model.CoreLiquidationProjection deficit) {
         long availableFund = aeron.balance(deficit.asset());
         long coverUnits = InsuranceMath.coverAmount(deficit.deficitUnits(), availableFund);
         if (coverUnits <= 0) { return false; }
-        UUID commandId = stableId("INSURANCE_COVER:" + properties.getProductLine() + ':'
-                + deficit.liquidationId() + ':' + deficit.deficitUnits());
-        aeron.command(CoreMessageType.RESOLVE_LIQUIDATION, commandId,
-                TradingCommandCodec.encodeResolveLiquidation(new ResolveLiquidationCommand(
+        UUID commandId = stableId("INSURANCE_COVER:" + properties.getProductLine() + ':' + deficit.liquidationId() + ':' + deficit.deficitUnits());
+        aeron.command(CoreMessageType.RESOLVE_LIQUIDATION, commandId, TradingCommandCodec.encodeResolveLiquidation(new ResolveLiquidationCommand(
                         deficit.liquidationId(), ResolveLiquidationCommand.Resolution.INSURANCE, coverUnits)));
         return true;
     }
-    private static UUID stableId(String value) {
-        return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
-    }
+    private static UUID stableId(String value) { return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8)); }
     private String accountType() { return normalizeAccountType(properties.getAccountType()); }
     private void requireProviderAccountType(String eventAccountType) {
         String providerAccountType = accountType();
         Guards.rejectIf(!Objects.equals(eventAccountType, providerAccountType), "liquidation fee account type " + eventAccountType + " does not match insurance provider account type " + providerAccountType);
     }
     private String normalizeAccountType(String accountType) {
-        return Guards.isBlank(accountType)
-                ? DEFAULT_ACCOUNT_TYPE
-                : accountType.trim().toUpperCase();
+        return Guards.isBlank(accountType) ? DEFAULT_ACCOUNT_TYPE : accountType.trim().toUpperCase();
     }
     private String normalizeAsset(String asset) {
         Guards.requireNonBlank(asset, "asset is required");

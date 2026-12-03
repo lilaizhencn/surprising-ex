@@ -17,18 +17,14 @@ import org.springframework.web.server.ResponseStatusException;
 
 public final class CurrentUserArgumentResolver implements HandlerMethodArgumentResolver {
     private final Supplier<AuthService> authServiceSupplier;
-    public CurrentUserArgumentResolver(ObjectProvider<AuthService> provider) {
-        this.authServiceSupplier = provider == null ? () -> null : provider::getIfAvailable;
-    }
+    public CurrentUserArgumentResolver(ObjectProvider<AuthService> provider) { this.authServiceSupplier = provider == null ? () -> null : provider::getIfAvailable; }
     public CurrentUserArgumentResolver(AuthService authService) { this.authServiceSupplier = () -> authService; }
-    @Override
-    public boolean supportsParameter(MethodParameter p) {
+    @Override public boolean supportsParameter(MethodParameter p) {
         if (!p.hasParameterAnnotation(CurrentUser.class) && !p.hasParameterAnnotation(OperatingUser.class)) return false;
         Class<?> type = p.getParameterType();
         return type == long.class || type == Long.class || type == JwtPrincipal.class;
     }
-    @Override
-    public Object resolveArgument(MethodParameter p, ModelAndViewContainer mav, NativeWebRequest req, WebDataBinderFactory binder) {
+    @Override public Object resolveArgument(MethodParameter p, ModelAndViewContainer mav, NativeWebRequest req, WebDataBinderFactory binder) {
         JwtPrincipal principal = resolvePrincipal(req.getNativeRequest(HttpServletRequest.class));
         if (p.getParameterType() == JwtPrincipal.class) return principal;
         return p.hasParameterAnnotation(OperatingUser.class) ? principal.operatingUserId() : principal.userId();

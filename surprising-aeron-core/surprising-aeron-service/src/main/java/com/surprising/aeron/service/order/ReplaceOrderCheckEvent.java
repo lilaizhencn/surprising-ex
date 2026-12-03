@@ -23,8 +23,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
             AmendOrderCommand amend, ReplaceOrderCommand replace, OrderCheckService.Context decision, int matcherShard,
             AccountBook accountBook, IdIndex identities) {
         if (sequence <= 0 || userId <= 0 || originalOrderId <= 0 || (amend == null) == (replace == null)
-                || decision == null || accountBook == null || identities == null
-                || matcherShard < 0 || matcherShard >= accountBook.topology().matchingEngineCount())
+                || decision == null || accountBook == null || identities == null || matcherShard < 0 || matcherShard >= accountBook.topology().matchingEngineCount())
             throw new IllegalArgumentException("invalid replacement admission");
         this.sequence = sequence; this.userId = userId; this.originalOrderId = originalOrderId;
         this.amend = amend; this.replace = replace; this.decision = decision;
@@ -60,8 +59,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                     throw rejected("INSUFFICIENT_AVAILABLE_BALANCE", "available balance is insufficient for amended order");
             }
             Position position = positionKey == 0 ? null : lane.position(positionKey);
-            if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
-                    && position != null && position.signedQuantitySteps() != 0
+            if (instrument().contractType().productLine().isDerivative() && !reduceOnly() && position != null && position.signedQuantitySteps() != 0
                     && (position.signedQuantitySteps() > 0)
                     != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
                 closeCapacityCancellations = Position.CloseCapacity.conflictsFor(
@@ -72,8 +70,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                         side(), matchingPriceTicks(), originalOrderId, orderId(), closeCapacityCancellations);
             }
             var user = lane.user(userId);
-            orderCheck = new ReplaceOrderCheck(userId, originalOrderId, original.revision(),
-                    user == null ? 0 : user.revision(), command, this, required);
+            orderCheck = new ReplaceOrderCheck(userId, originalOrderId, original.revision(), user == null ? 0 : user.revision(), command, this, required);
         } catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
             rejection = failure;
         } finally { accountBook.exitLaneCommandScope(lane); }
@@ -88,23 +85,17 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                 original.side(), amend.hasPriceTicks() ? amend.rawPriceTicks() : original.priceTicks(),
                 amend.hasQuantitySteps() ? amend.rawQuantitySteps() : original.remainingQuantitySteps(),
                 original.reduceOnly(), original.marginMode(), original.positionSide(), original.orderType(),
-                amend.timeInForce() == null ? original.timeInForce() : amend.timeInForce(),
-                amend.hasPostOnly() ? amend.isPostOnly() : original.postOnly(),
+                amend.timeInForce() == null ? original.timeInForce() : amend.timeInForce(), amend.hasPostOnly() ? amend.isPostOnly() : original.postOnly(),
                 amend.newClientOrderId() == null ? "" : amend.newClientOrderId());
     }
     public long coreSequence() { return sequence; }
     public ReplaceOrderCheck orderCheck() { requireComplete(); return orderCheck; }
-    @Override public void clear() {
-        requireComplete();
-        discard();
-    }
+    @Override public void clear() { requireComplete(); discard(); }
     public void discard() {
         clearBaseOrderCheck();
         amend = null; replace = null; decision = null; accountBook = null; identities = null;
         orderCheck = null;
     }
     private void requireComplete() { CoreGuards.rejectStateIf(!completed, "replacement admission is incomplete"); }
-    private static CoreStateRejectedException rejected(String code, String message) {
-        return new CoreStateRejectedException(code, message);
-    }
+    private static CoreStateRejectedException rejected(String code, String message) { return new CoreStateRejectedException(code, message); }
 }

@@ -8,11 +8,7 @@ import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import com.surprising.gateway.provider.legal.repository.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

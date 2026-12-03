@@ -31,17 +31,9 @@ public final class CommandFingerprint {
         target.initialized = true;
         return target;
     }
-    public CommandFingerprint immutableValue() {
-        requireInitialized();
-        return slotValue ? new CommandFingerprint(value) : this;
-    }
-    void clearSlot() {
-        CoreGuards.rejectStateIf(!slotValue, "fingerprint is not a reusable slot");
-        initialized = false;
-    }
-    private void requireInitialized() {
-        CoreGuards.rejectStateIf(slotValue && !initialized, "fingerprint slot is not leased");
-    }
+    public CommandFingerprint immutableValue() { requireInitialized(); return slotValue ? new CommandFingerprint(value) : this; }
+    void clearSlot() { CoreGuards.rejectStateIf(!slotValue, "fingerprint is not a reusable slot"); initialized = false; }
+    private void requireInitialized() { CoreGuards.rejectStateIf(slotValue && !initialized, "fingerprint slot is not leased"); }
     public static CommandFingerprint of(CoreMessage message) { return new Calculator().of(message); }
 
     /** One serial producer owns the digest/header; only ofBorrowed opts into an input lease. */
@@ -98,17 +90,13 @@ public final class CommandFingerprint {
     }
     public byte[] bytes() { requireInitialized(); return value.clone(); }
     public byte byteAt(int index) { requireInitialized(); return value[index]; }
-    @Override
-    public boolean equals(Object other) {
+    @Override public boolean equals(Object other) {
         requireInitialized();
         if (other instanceof CommandFingerprint fingerprint) fingerprint.requireInitialized();
-        return this == other || other instanceof CommandFingerprint fingerprint
-                && Arrays.equals(value, fingerprint.value);
+        return this == other || other instanceof CommandFingerprint fingerprint && Arrays.equals(value, fingerprint.value);
     }
-    @Override
-    public int hashCode() { requireInitialized(); return Arrays.hashCode(value); }
-    @Override
-    public String toString() {
+    @Override public int hashCode() { requireInitialized(); return Arrays.hashCode(value); }
+    @Override public String toString() {
         requireInitialized();
         StringBuilder result = new StringBuilder(value.length * 2);
         for (byte byteValue : value) result.append(String.format("%02x", Byte.toUnsignedInt(byteValue)));

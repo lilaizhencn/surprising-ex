@@ -12,19 +12,14 @@ import com.surprising.aeron.service.snapshot.state.*;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
 /** 把已经按段接收且通过外层 CRC 的负载解成 Core、Matcher 和运行时辅助组件，并核对同一冻结点的哈希、路由与水位。恢复入口随后创建候选运行时、装回各 Lane 状态并激活原生订单簿。解析清单时只使用组件，不启动运行线程。构造约定：禁止实例化静态组件解析工具。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SectionedCoreSnapshotParser {
-    static Components parse(byte[][] payloads, ProductLine expectedProductLine,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+    static Components parse(byte[][] payloads, ProductLine expectedProductLine, com.surprising.aeron.config.LaneTopology deploymentTopology) {
         HeaderManifest manifest = SectionedCoreSnapshotValidation.parseHeader(payloads[0], expectedProductLine);
         Map<TradingCore.SourceKey, Long> sourceSequences = parseSources(payloads[1]);
         Map<UUID, CommandResultLog.StoredResult> commandResults = parseResults(payloads[2]);
@@ -33,28 +28,21 @@ public final class SectionedCoreSnapshotParser {
         Map<Long, CoreFeePolicyState> feePolicies = CoreFeePolicySnapshotCodec.decode(payloads[5]);
         Map<Long, TransferFundsCommand> pendingTransfers = CoreTransferSnapshotCodec.decode(payloads[6]);
         int laneSectionCount = payloads.length - SectionedCoreSnapshotCodec.BASE_SECTION_COUNT;
-        if (laneSectionCount != matcherSnapshot.topology().accountLaneCount()) {
-            throw new ProtocolException("snapshot account lane section count mismatch");
-        }
+        if (laneSectionCount != matcherSnapshot.topology().accountLaneCount()) { throw new ProtocolException("snapshot account lane section count mismatch"); }
         List<AccountLaneSnapshot> accountLanes = new ArrayList<>(laneSectionCount);
         for (int index = 0; index < laneSectionCount; index++) {
             accountLanes.add(parseAccountLane(payloads[8 + index], matcherSnapshot.topology(), index));
         }
         SectionedCoreSnapshotValidation.validateAccountLanes(manifest, accountLanes);
-        SectionedCoreSnapshotValidation.validatePairing(
-                manifest, sourceSequences, matcherSnapshot, tradingState, feePolicies, pendingTransfers);
+        SectionedCoreSnapshotValidation.validatePairing(manifest, sourceSequences, matcherSnapshot, tradingState, feePolicies, pendingTransfers);
         long checksum = ByteBuffer.wrap(payloads[payloads.length - 1]).order(ByteOrder.LITTLE_ENDIAN).getLong();
         CompletedOrderArchive retention = CompletedOrderArchive.decode(payloads[7]);
-        return new Components(manifest.productLine(), manifest.appliedCommandCount(),
-                commandResults, sourceSequences, matcherSnapshot, tradingState, feePolicies,
+        return new Components(manifest.productLine(), manifest.appliedCommandCount(), commandResults, sourceSequences, matcherSnapshot, tradingState, feePolicies,
                 pendingTransfers, retention, accountLanes, manifest, checksum);
     }
-    private static AccountLaneSnapshot parseAccountLane(
-            byte[] payload, com.surprising.aeron.config.LaneTopology topology, int expectedLaneId) {
+    private static AccountLaneSnapshot parseAccountLane(byte[] payload, com.surprising.aeron.config.LaneTopology topology, int expectedLaneId) {
         ByteBuffer lane = wrap(payload);
-        if (lane.remaining() < Integer.BYTES * 2 + Long.BYTES * 5) {
-            throw new ProtocolException("truncated account lane section");
-        }
+        if (lane.remaining() < Integer.BYTES * 2 + Long.BYTES * 5) { throw new ProtocolException("truncated account lane section"); }
         int laneId = lane.getInt();
         if (laneId != expectedLaneId) throw new ProtocolException("account lane section route mismatch");
         long revision = lane.getLong();
@@ -68,9 +56,7 @@ public final class SectionedCoreSnapshotParser {
         List<Long> userIds = new ArrayList<>(userCount);
         for (int index = 0; index < userCount; index++) {
             long userId = lane.getLong();
-            if (topology.accountLaneId(userId) != laneId) {
-                throw new ProtocolException("account lane user route mismatch");
-            }
+            if (topology.accountLaneId(userId) != laneId) { throw new ProtocolException("account lane user route mismatch"); }
             userIds.add(userId);
         }
         try {
@@ -102,9 +88,7 @@ public final class SectionedCoreSnapshotParser {
         Map<UUID, CommandResultLog.StoredResult> commandResults = new LinkedHashMap<>();
         for (int index = 0; index < resultCount; index++) {
             SnapshotResult result = readResult(results);
-            if (commandResults.put(result.commandId(), result.value()) != null) {
-                throw new ProtocolException("invalid duplicate snapshot command result");
-            }
+            if (commandResults.put(result.commandId(), result.value()) != null) { throw new ProtocolException("invalid duplicate snapshot command result"); }
         }
         requireConsumed(results, "results");
         return commandResults;
@@ -125,8 +109,7 @@ public final class SectionedCoreSnapshotParser {
         long appliedCommandCount = source.getLong();
         long retentionSequence = source.getLong();
         int responseLength = source.getInt();
-        if (appliedCommandCount < 0 || retentionSequence <= 0
-                || responseLength < 0 || responseLength != source.remaining()) {
+        if (appliedCommandCount < 0 || retentionSequence <= 0 || responseLength < 0 || responseLength != source.remaining()) {
             throw new ProtocolException("invalid snapshot command result metadata");
         }
         byte[] responseData = new byte[responseLength];
@@ -154,15 +137,13 @@ public final class SectionedCoreSnapshotParser {
             Map<TradingCore.SourceKey, Long> sourceSequences, OrderBookSnapshot matcherSnapshot, TradingCoreState tradingState,
             Map<Long, CoreFeePolicyState> feePolicies, Map<Long, TransferFundsCommand> pendingTransfers, CompletedOrderArchive retention,
             List<AccountLaneSnapshot> accountLanes, HeaderManifest manifest, long checksum) {
-        TradingCore restore(ProductLine expectedProductLine,
-                com.surprising.aeron.config.CoreRuntimeConfiguration configuration, boolean activate) {
+        TradingCore restore(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration, boolean activate) {
             requireProductLine(expectedProductLine);
             TradingCore candidate = null;
             try {
                 com.surprising.aeron.service.core.AccountBook.validateAccountLaneSnapshotManifest(
                         accountLanes, manifest.appliedCommandCount(), tradingState, matcherSnapshot.topology());
-                candidate = TradingCore.prepareRestore(productLine, appliedCommandCount,
-                        commandResults, sourceSequences, tradingState, retention, matcherSnapshot,
+                candidate = TradingCore.prepareRestore(productLine, appliedCommandCount, commandResults, sourceSequences, tradingState, retention, matcherSnapshot,
                         manifest.projectionSequence(), feePolicies, pendingTransfers, configuration);
                 candidate.restoreAccountLaneSnapshots(accountLanes, manifest.appliedCommandCount());
                 if (activate) candidate.activate();
@@ -174,22 +155,17 @@ public final class SectionedCoreSnapshotParser {
                         candidate.close();
                     } catch (RuntimeException closeFailure) { exception.addSuppressed(closeFailure); }
                 }
-                throw new com.surprising.aeron.protocol.ProtocolException(
-                        "invalid restored snapshot state: " + exception.getMessage(), exception);
+                throw new com.surprising.aeron.protocol.ProtocolException("invalid restored snapshot state: " + exception.getMessage(), exception);
             }
         }
         CoreSnapshotManifest manifest(ProductLine expectedProductLine) {
             requireProductLine(expectedProductLine);
-            return new CoreSnapshotManifest(productLine, SectionedCoreSnapshotCodec.VERSION,
-                    manifest.snapshotId(), manifest.clusterTimestamp(),
+            return new CoreSnapshotManifest(productLine, SectionedCoreSnapshotCodec.VERSION, manifest.snapshotId(), manifest.clusterTimestamp(),
                     manifest.clusterPosition(), appliedCommandCount, matcherSnapshot.matcherSequence(),
-                    manifest.businessStateHash(), matcherSnapshot.engineStateHash(),
-                    manifest.sourceSequenceDigest(), matcherSnapshot.topology(), checksum);
+                    manifest.businessStateHash(), matcherSnapshot.engineStateHash(), manifest.sourceSequenceDigest(), matcherSnapshot.topology(), checksum);
         }
         private void requireProductLine(ProductLine expectedProductLine) {
-            if (productLine != expectedProductLine) {
-                throw new ProtocolException("snapshot product line mismatch: " + productLine);
-            }
+            if (productLine != expectedProductLine) { throw new ProtocolException("snapshot product line mismatch: " + productLine); }
         }
     }
 }

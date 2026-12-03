@@ -17,9 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
@@ -78,14 +76,12 @@ public class UserSecurityController {
     }
     private LoginVerificationModels.BindingResponse beginMfaChange(String auth, MfaChangeStartRequest req, boolean enabled) {
         var p = principal(auth);
-        return loginVerification.beginBinding(p.userId(), "TOTP",
-                new LoginVerificationModels.SettingRequest(req.currentPassword(), null, enabled),
+        return loginVerification.beginBinding(p.userId(), "TOTP", new LoginVerificationModels.SettingRequest(req.currentPassword(), null, enabled),
                 Instant.now(), authService.primaryAuthenticatedAt(p));
     }
     private UserSecurityService.UserMfaStatus confirmMfaChange(String auth, MfaChangeConfirmation req) {
         var p = principal(auth);
-        loginVerification.confirmBinding(p.userId(), "TOTP",
-                new LoginVerificationModels.SettingConfirmation(req.currentPassword(), req.codes()),
+        loginVerification.confirmBinding(p.userId(), "TOTP", new LoginVerificationModels.SettingConfirmation(req.currentPassword(), req.codes()),
                 Instant.now(), authService.primaryAuthenticatedAt(p));
         return securityService.status(p.userId());
     }
@@ -95,9 +91,7 @@ public class UserSecurityController {
         mapAccessFailure(() -> { access.changePassword(uid, req.currentPassword(), req.newPassword(), req.emailCode(), req.totpCode()); return null; });
     }
     @GetMapping("/scenes")
-    public List<UserSecurityService.Scene> scenes(@RequestHeader("Authorization") String auth) {
-        return securityService.scenes(principal(auth).userId());
-    }
+    public List<UserSecurityService.Scene> scenes(@RequestHeader("Authorization") String auth) { return securityService.scenes(principal(auth).userId()); }
     @PutMapping("/scenes/{sceneCode}")
     public UserSecurityService.Scene updateScene(@RequestHeader("Authorization") String auth, @PathVariable String sceneCode,
                                                  @Valid @RequestBody UserSecuritySceneUpdateRequest req) {
@@ -177,8 +171,7 @@ public class UserSecurityController {
                                               @RequestParam(value = "cursor", required = false) String cursor,
                                               @RequestParam(value = "sort", required = false) String sort) {
         return run(HttpStatus.BAD_REQUEST, null, () -> {
-            var page = persistence.loginLogPage(principal(auth).userId(), AuditLogRequestBinding.result(result),
-                    AuditLogRequestBinding.page(limit, cursor, sort));
+            var page = persistence.loginLogPage(principal(auth).userId(), AuditLogRequestBinding.result(result), AuditLogRequestBinding.page(limit, cursor, sort));
             return new LoginLogQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
         });
     }
@@ -214,9 +207,7 @@ public class UserSecurityController {
         if (telegramSecurity == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Telegram bot security not configured");
         return telegramSecurity;
     }
-    private JwtPrincipal principal(String authorization) {
-        return GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization);
-    }
+    private JwtPrincipal principal(String authorization) { return GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization); }
     private <T> T mapAccessFailure(Supplier<T> action) {
         try { return action.get(); }
         catch (SecurityVerificationRequiredException ex) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex); }

@@ -21,8 +21,7 @@ public class OrderFeeRepository {
             rs.getLong("fee_schedule_id"), ProductLine.valueOf(rs.getString("product_line")),
             rs.getLong("user_id"), rs.getString("instrument_id"), rs.getLong("maker_fee_rate_ppm"), rs.getLong("taker_fee_rate_ppm"),
             FeeScheduleSourceType.valueOf(rs.getString("source_type")), rs.getString("tier_code"), rs.getString("reason"),
-            FeeScheduleStatus.valueOf(rs.getString("status")),
-            JpaSqlOperations.toInstant(rs, "effective_time"), JpaSqlOperations.toInstant(rs, "expire_time"),
+            FeeScheduleStatus.valueOf(rs.getString("status")), JpaSqlOperations.toInstant(rs, "effective_time"), JpaSqlOperations.toInstant(rs, "expire_time"),
             JpaSqlOperations.toInstant(rs, "created_at"), JpaSqlOperations.toInstant(rs, "updated_at"));
     private final JpaSqlOperations jdbcTemplate;
     public OrderFeeRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }

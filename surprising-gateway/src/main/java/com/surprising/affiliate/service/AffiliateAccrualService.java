@@ -45,8 +45,7 @@ public class AffiliateAccrualService {
     ) return new BatchResult(0, true, true);
     var position = ledger.readPosition(product);
     var facts = source.read(product, position, properties.getFeeBatchSize());
-    long deadline =
-      System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
+    long deadline = System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
     int processed = 0, rows = 0, pending = -1;
     boolean capacity = false;
     for (var fee : facts) {
@@ -56,10 +55,7 @@ public class AffiliateAccrualService {
       } catch (AffiliateRelationshipException failure) {
         if (pending < 0) pending = ledger.deferredCount(product, properties.getMaxDeferredFees() + 1
         );
-        if (pending >= properties.getMaxDeferredFees()) {
-          capacity = true;
-          break;
-        }
+        if (pending >= properties.getMaxDeferredFees()) { capacity = true; break; }
         ledger.deferFee(fee, position, failure.getMessage(), properties.getDeferredRetrySeconds()
         );
         pending++;
@@ -69,15 +65,12 @@ public class AffiliateAccrualService {
       rows += added;
       processed++;
       position = new SourceCursor(fee.clusterPosition(), fee.orderId());
-      if (rows >= properties.getMaxAllocationRows() ||
-        System.nanoTime() >= deadline
+      if (rows >= properties.getMaxAllocationRows() || System.nanoTime() >= deadline
       ) break;
     }
     ledger.sourcePosition(product, position, capacity ? "关系异常隔离队列已达容量，本笔未跳过，等待处理存量异常" : null
     );
-    return new BatchResult(processed, !capacity &&
-        (processed < facts.size() ||
-          facts.size() == properties.getFeeBatchSize()), false
+    return new BatchResult(processed, !capacity && (processed < facts.size() || facts.size() == properties.getFeeBatchSize()), false
     );
   }
 
@@ -89,8 +82,7 @@ public class AffiliateAccrualService {
     if (!repository.tryProductLock(product) || !repository.tryReadLock()
     ) return new BatchResult(0, true, true);
     var fees = ledger.deferredFees(product, properties.getDeferredBatchSize());
-    long deadline =
-      System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
+    long deadline = System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
     int processed = 0, rows = 0;
     for (var fee : fees) {
       try {
@@ -104,14 +96,12 @@ public class AffiliateAccrualService {
         rows++;
       }
       processed++;
-      if (rows >= properties.getMaxAllocationRows() ||
-        System.nanoTime() >= deadline
+      if (rows >= properties.getMaxAllocationRows() || System.nanoTime() >= deadline
       ) break;
     }
     if (processed > 0) ledger.sourcePosition(product, ledger.readPosition(product), null
     );
-    return new BatchResult(processed, processed < fees.size() ||
-        fees.size() == properties.getDeferredBatchSize(), false
+    return new BatchResult(processed, processed < fees.size() || fees.size() == properties.getDeferredBatchSize(), false
     );
   }
   private int accrueLocked(Fee fee, int remainingRows) {
@@ -145,12 +135,7 @@ public class AffiliateAccrualService {
     }
     if (path.size() + 1 > remainingRows) return -1;
     var settings = repository.settings(fee.occurredAt());
-    int rate =
-      rootNode.ratePpm() != null
-        ? rootNode.ratePpm()
-        : rootNode.kolEnabled()
-          ? settings.kolRatePpm()
-          : settings.referralRatePpm();
+    int rate = rootNode.ratePpm() != null ? rootNode.ratePpm() : rootNode.kolEnabled() ? settings.kolRatePpm() : settings.referralRatePpm();
     long pool = ledger.accruePool(fee, root, settings, rate);
     var prior = ledger.delegationBalances(fee, path);
     var allocations = CommissionAllocation.split(root, pool, path, prior);

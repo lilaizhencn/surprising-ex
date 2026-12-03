@@ -6,9 +6,7 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
@@ -109,8 +107,7 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
             var result = adlResults.get(lane.laneId());
             for (int index = 0; index < users.length; index++) {
                 if (topology.accountLaneId(users[index]) != lane.laneId()) continue;
-                var candidate = RiskQueries.adlCandidate(owner.accountBook(), owner.identities(),
-                        users[index], positionKeys[index], asset, markets);
+                var candidate = RiskQueries.adlCandidate(owner.accountBook(), owner.identities(), users[index], positionKeys[index], asset, markets);
                 if (candidate != null) RiskQueries.addAdlCandidate(result, candidate, limit);
             }
         }
@@ -125,15 +122,12 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
             if (count > OperationalQueries.MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
             var result = new ArrayList<CoreRiskSnapshotView>(count);
             for (var rows : riskResults) result.addAll(rows);
-            result.sort(Comparator.comparingLong(CoreRiskSnapshotView::userId)
-                    .thenComparing(CoreRiskSnapshotView::instrumentId)
+            result.sort(Comparator.comparingLong(CoreRiskSnapshotView::userId).thenComparing(CoreRiskSnapshotView::instrumentId)
                     // 用户及币对相同时用于比较持仓腿枚举顺序的风险快照项。
                     .thenComparingInt(value -> value.positionSide().ordinal()));
             encoded = CoreRiskQueryCodec.encode(result);
         } else encoded = CoreAdlQueryCodec.encodeCandidates(RiskQueries.mergeAdlCandidates(adlResults, limit));
         return new CoreResponse(ResponseStatus.OK, commandCount, encoded);
     }
-    private CoreResponse rejected(CoreResultCode code) {
-        return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, code, commandCount);
-    }
+    private CoreResponse rejected(CoreResultCode code) { return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, code, commandCount); }
 }

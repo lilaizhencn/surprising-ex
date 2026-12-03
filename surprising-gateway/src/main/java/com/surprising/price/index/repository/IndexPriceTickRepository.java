@@ -29,8 +29,7 @@ public class IndexPriceTickRepository {
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
-            @Override
-            public void setValues(PreparedStatement ps, int i) throws SQLException {
+            @Override public void setValues(PreparedStatement ps, int i) throws SQLException {
                 IndexPriceEvent e = events.get(i);
                 ps.setString(1, e.instrumentId());
                 ps.setLong(2, e.sequence());
@@ -41,8 +40,7 @@ public class IndexPriceTickRepository {
                 ps.setBigDecimal(7, e.totalConfiguredWeight());
                 ps.setTimestamp(8, Timestamp.from(e.eventTime()));
             }
-            @Override
-            public int getBatchSize() { return events.size(); }
+            @Override public int getBatchSize() { return events.size(); }
         });
     }
     public List<IndexPriceTick> history(String instrumentId, Instant startTime, Instant endTime, int limit) {
@@ -63,14 +61,12 @@ public class IndexPriceTickRepository {
     public int deleteByKeys(List<TickKey> keys) {
         if (Guards.isEmpty(keys)) return 0;
         int[] results = jdbcTemplate.batchUpdate(DELETE_SQL, new BatchSetter() {
-            @Override
-            public void setValues(PreparedStatement ps, int i) throws SQLException {
+            @Override public void setValues(PreparedStatement ps, int i) throws SQLException {
                 TickKey k = keys.get(i);
                 ps.setString(1, k.instrumentId());
                 ps.setLong(2, k.sequence());
             }
-            @Override
-            public int getBatchSize() { return keys.size(); }
+            @Override public int getBatchSize() { return keys.size(); }
         });
         int affected = 0;
         for (int r : results) affected += r == Statement.SUCCESS_NO_INFO ? 1 : Math.max(0, r);

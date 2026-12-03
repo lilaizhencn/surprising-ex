@@ -17,9 +17,7 @@ public final class CoreMessage {
     private final CoreResponse decoderPendingResponse;
     private final CommandFingerprint decoderFingerprint;
     public CoreMessage(CoreMessageHeader header, byte[] payload) { this(header, payload, false); }
-    public static CoreMessage owned(CoreMessageHeader header, byte[] payload) {
-        return new CoreMessage(header, payload, true);
-    }
+    public static CoreMessage owned(CoreMessageHeader header, byte[] payload) { return new CoreMessage(header, payload, true); }
     private CoreMessage(CoreMessageHeader header, byte[] payload, boolean owned) {
         decoderSlot = false;
         decoderHeader = null;
@@ -66,8 +64,7 @@ public final class CoreMessage {
             com.surprising.product.api.ProductLine productLine, CommandSource source, long sourceId, long sourceSequence,
             long userId, long submittedAtEpochMillis, long correlationId) {
         CoreGuards.rejectStateIf(!decoderSlot || !decoderLeased, "decoder slot is not owned");
-        decoderHeader.assign(schemaVersion, messageType, commandId, productLine, source, sourceId, sourceSequence, userId,
-                submittedAtEpochMillis, correlationId);
+        decoderHeader.assign(schemaVersion, messageType, commandId, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
         header = decoderHeader;
     }
     public void releaseDecoderSlot() {
@@ -124,22 +121,17 @@ public final class CoreMessage {
     public int payloadLength() { return payloadLength; }
     public void copyPayloadTo(byte[] destination, int offset) {
         Objects.requireNonNull(destination, "destination");
-        if (offset < 0 || offset > destination.length - payloadLength) {
-            throw new IndexOutOfBoundsException("payload does not fit destination");
-        }
+        if (offset < 0 || offset > destination.length - payloadLength) { throw new IndexOutOfBoundsException("payload does not fit destination"); }
         System.arraycopy(payload, 0, destination, offset, payloadLength);
     }
-    @Override
-    public boolean equals(Object other) {
+    @Override public boolean equals(Object other) {
         return this == other || other instanceof CoreMessage message && header.equals(message.header)
                 && Arrays.equals(payload, 0, payloadLength, message.payload, 0, message.payloadLength);
     }
-    @Override
-    public int hashCode() {
+    @Override public int hashCode() {
         int payloadHash = 1;
         for (int index = 0; index < payloadLength; index++) payloadHash = 31 * payloadHash + payload[index];
         return 31 * header.hashCode() + payloadHash;
     }
-    @Override
-    public String toString() { return "CoreMessage[header=" + header + ", payload=" + Arrays.toString(payload()) + "]"; }
+    @Override public String toString() { return "CoreMessage[header=" + header + ", payload=" + Arrays.toString(payload()) + "]"; }
 }

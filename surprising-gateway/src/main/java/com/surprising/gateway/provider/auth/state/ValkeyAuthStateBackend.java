@@ -2,9 +2,7 @@ package com.surprising.gateway.provider.auth.state;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,8 +66,7 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
     private RedisMessageListenerContainer container;
 
     public ValkeyAuthStateBackend(StringRedisTemplate redis) { this.redis = redis; }
-    @Override
-    public Map<String, String> hashGet(String key) {
+    @Override public Map<String, String> hashGet(String key) {
         return call(() -> {
             Map<Object, Object> entries = redis.opsForHash().entries(key);
             var result = new java.util.HashMap<String, String>(entries.size());
@@ -77,38 +74,26 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
             return result;
         });
     }
-    @Override
-    public void hashPut(String key, Map<String, String> fields, Duration ttl) {
+    @Override public void hashPut(String key, Map<String, String> fields, Duration ttl) {
         List<String> args = new ArrayList<>();
         args.add(Long.toString(ttl == null ? 0 : Math.max(1, ttl.toMillis())));
         fields.forEach((field, value) -> {
-            if (value != null) {
-                args.add(field);
-                args.add(value);
-            }
+            if (value != null) { args.add(field); args.add(value); }
         });
         call(() -> redis.execute(HASH_PUT, List.of(key), args.toArray()));
     }
-    @Override
-    public boolean exists(String key) { return call(() -> Boolean.TRUE.equals(redis.hasKey(key))); }
-    @Override
-    public void delete(String... keys) { call(() -> redis.delete(List.of(keys))); }
-    @Override
-    public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis) {
+    @Override public boolean exists(String key) { return call(() -> Boolean.TRUE.equals(redis.hasKey(key))); }
+    @Override public void delete(String... keys) { call(() -> redis.delete(List.of(keys))); }
+    @Override public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis) {
         return renewSession(sessionKey, userKey, ttl, nowMillis, Duration.ZERO);
     }
-    @Override
-    public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis, Duration interval) {
+    @Override public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis, Duration interval) {
         Long renewed = call(() -> redis.execute(RENEW_SESSION, List.of(sessionKey, userKey),
                 Long.toString(ttl.toMillis()), Long.toString(nowMillis), Long.toString(interval.toMillis())));
         return renewed != null && renewed == 1L;
     }
-    @Override
-    public void publish(String channel, String message) {
-        call(() -> redis.convertAndSend(channel, message));
-    }
-    @Override
-    public synchronized void subscribe(String channel, Consumer<String> listener) {
+    @Override public void publish(String channel, String message) { call(() -> redis.convertAndSend(channel, message)); }
+    @Override public synchronized void subscribe(String channel, Consumer<String> listener) {
         try {
             if (container == null) {
                 container = new RedisMessageListenerContainer();
@@ -116,8 +101,7 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
                 container.afterPropertiesSet();
                 container.start();
             }
-            MessageListener adapter = (message, pattern) ->
-                    listener.accept(new String(message.getBody(), StandardCharsets.UTF_8));
+            MessageListener adapter = (message, pattern) -> listener.accept(new String(message.getBody(), StandardCharsets.UTF_8));
             container.addMessageListener(adapter, new ChannelTopic(channel));
         } catch (RuntimeException ex) {
             log.warn("auth state invalidation subscription failed; local cache expiry still bounds staleness", ex);

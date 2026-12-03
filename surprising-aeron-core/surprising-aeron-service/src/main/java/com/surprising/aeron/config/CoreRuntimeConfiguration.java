@@ -33,28 +33,24 @@ public record CoreRuntimeConfiguration(
         requireRange("matcher-group-nanos", matcherGroupNanos, 1, Integer.MAX_VALUE);
         requireRange("lane-initial-entities", laneInitialEntities, 16, 1 << 20);
         CoreGuards.rejectIf(snapshot == null, "snapshot limits are required");
-        selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of()
-                : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull)
+        selfTradeAllowedUsers = selfTradeAllowedUsers == null ? java.util.Set.of() : selfTradeAllowedUsers.stream().filter(java.util.Objects::nonNull)
                         .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
     private static void requireRange(String name, int value, int min, int max) {
         CoreGuards.rejectIf(value < min || value > max, "surprising.aeron." + name + " must be in [" + min + "," + max + "]");
     }
     public static CoreRuntimeConfiguration standalone() {
-        return Binder.get(new StandardEnvironment())
-                .bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class));
+        return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class));
     }
     public CoreRuntimeConfiguration withSelfTradeAllowedUsers(java.util.Set<Long> users) {
         return new CoreRuntimeConfiguration(laneCompletionSpins, maxPendingMatching, snapshotTimeoutSeconds,
-                ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots, matcherGroupSize, matcherGroupNanos, laneInitialEntities,
-                snapshot, users);
+                ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots, matcherGroupSize, matcherGroupNanos, laneInitialEntities, snapshot, users);
     }
 
     /** 部署限制与协议硬上限分离，恢复器和编码器使用本次绑定的值。 */
     public record SnapshotLimits(@DefaultValue("1073741824") int maxBytes) {
         public SnapshotLimits {
-            requireRange("snapshot.max-bytes", maxBytes,
-                    com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.MIN_MAX_SNAPSHOT_BYTES,
+            requireRange("snapshot.max-bytes", maxBytes, com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.MIN_MAX_SNAPSHOT_BYTES,
                     com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES);
         }
     }

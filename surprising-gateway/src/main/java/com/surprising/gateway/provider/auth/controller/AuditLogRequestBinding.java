@@ -11,15 +11,10 @@ public final class AuditLogRequestBinding {
         String token = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
         Guards.rejectIf(!token.equals("createdAt.asc") && !token.equals("createdAt.desc"), "unsupported sort: " + sort);
         try {
-            return new CreatedAtPageQuery(AdminCursorPage.limit(limit,500),
-                    AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
+            return new CreatedAtPageQuery(AdminCursorPage.limit(limit,500), AdminCursorPage.decodeCursor(cursor),token.equals("createdAt.desc"));
         } catch (java.time.DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor",invalid); }
     }
     public static String result(String value) { return Guards.isBlank(value) ? null : value.trim().toUpperCase(); }
-    public static String service(String value) {
-        return Guards.isBlank(value) ? null : value.trim().toLowerCase(Locale.ROOT);
-    }
-    public static String method(String value) {
-        return Guards.isBlank(value) ? null : value.trim().toUpperCase(Locale.ROOT);
-    }
+    public static String service(String value) { return Guards.isBlank(value) ? null : value.trim().toLowerCase(Locale.ROOT); }
+    public static String method(String value) { return Guards.isBlank(value) ? null : value.trim().toUpperCase(Locale.ROOT); }
 }

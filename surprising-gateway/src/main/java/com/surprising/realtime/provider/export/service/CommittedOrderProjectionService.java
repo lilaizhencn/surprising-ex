@@ -10,15 +10,7 @@ import com.surprising.realtime.provider.export.repository.*;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -77,8 +69,7 @@ public class CommittedOrderProjectionService {
             var occurred = java.sql.Timestamp.from(java.time.Instant.ofEpochMilli(page.occurredAt()));
             for (var flow : page.cashFlows()) {
                 deliveryLedger.insertOrVerify(new DeliveryLedgerEntry(flow.userId(), account, flow.asset(),
-                        flow.amountUnits(), flow.balanceAfterUnits(), referenceType, reference,
-                        page.command().instrumentId(), reason, occurred));
+                        flow.amountUnits(), flow.balanceAfterUnits(), referenceType, reference, page.command().instrumentId(), reason, occurred));
             }
         });
     }
@@ -89,10 +80,8 @@ public class CommittedOrderProjectionService {
     public CommittedPortfolioHistoryService portfolio() { return portfolio; }
     private static final Set<Long> DEFAULT_INTERNAL_MAKER_IDS = Set.of(2L, 3L);
     private boolean isInternalMakerSelfTrade(long takerUserId, long makerUserId, Set<Long> makerAccounts) {
-        boolean takerIsMaker = DEFAULT_INTERNAL_MAKER_IDS.contains(takerUserId)
-                || (makerAccounts != null && makerAccounts.contains(takerUserId));
-        boolean makerIsMaker = DEFAULT_INTERNAL_MAKER_IDS.contains(makerUserId)
-                || (makerAccounts != null && makerAccounts.contains(makerUserId));
+        boolean takerIsMaker = DEFAULT_INTERNAL_MAKER_IDS.contains(takerUserId) || (makerAccounts != null && makerAccounts.contains(takerUserId));
+        boolean makerIsMaker = DEFAULT_INTERNAL_MAKER_IDS.contains(makerUserId) || (makerAccounts != null && makerAccounts.contains(makerUserId));
         return takerIsMaker && makerIsMaker;
     }
     private List<ExecutionWrite> committedExecutions(ProductLine product, List<RealtimeFrame> frames, Set<Long> makerAccounts) {
@@ -144,8 +133,7 @@ public class CommittedOrderProjectionService {
         }
         return writes;
     }
-    private CoreOrderStateView executionOrder(RealtimeFrame frame, Map<Long, CoreOrderStateView> states,
-            RealtimeFrame trade, long price, long quantity, int side) {
+    private CoreOrderStateView executionOrder(RealtimeFrame frame, Map<Long, CoreOrderStateView> states, RealtimeFrame trade, long price, long quantity, int side) {
         var data = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
         var order = states.get(data.getLong());
         if (order == null || order.userId() != frame.userId() || !order.instrumentId().equals(trade.instrumentId())
@@ -226,8 +214,7 @@ public class CommittedOrderProjectionService {
                 var value = decoded.getFirst();
                 Guards.rejectIf(value.productLine() != product || value.userId() != frame.userId() || !value.instrumentId().equals(frame.instrumentId()) || !Long.toString(value.triggerOrderId()).equals(frame.entityId()), "trigger projection identity mismatch");
                 var prior = triggers.get(value.triggerOrderId());
-                if (prior != null && (prior.state().userId() != value.userId()
-                        || !prior.state().instrumentId().equals(value.instrumentId())
+                if (prior != null && (prior.state().userId() != value.userId() || !prior.state().instrumentId().equals(value.instrumentId())
                         || !prior.state().clientTriggerOrderId().equals(value.clientTriggerOrderId())
                         || prior.state().createdAtEpochMillis() != value.createdAtEpochMillis()
                         || prior.state().revision() == value.revision() && !Arrays.equals(prior.raw(), frame.payload())))
@@ -243,8 +230,7 @@ public class CommittedOrderProjectionService {
                 else {
                     byte[] left = other.payload(), right = frame.payload();
                     Guards.rejectIf(!other.instrumentId().equals(frame.instrumentId()) || left[25] == right[25] || !Arrays.equals(left, 8, 24, right, 8, 24), "execution sides disagree");
-                    if (!marketMakerAccounts.contains(frame.userId())
-                            || !marketMakerAccounts.contains(other.userId())) {
+                    if (!marketMakerAccounts.contains(frame.userId()) || !marketMakerAccounts.contains(other.userId())) {
                         userTradedOrders.add(ByteBuffer.wrap(left).order(ByteOrder.LITTLE_ENDIAN).getLong());
                         userTradedOrders.add(ByteBuffer.wrap(right).order(ByteOrder.LITTLE_ENDIAN).getLong());
                     }
@@ -261,14 +247,10 @@ public class CommittedOrderProjectionService {
         }
         Guards.rejectIf(!executions.isEmpty(), "incomplete execution pair");
         var fills = committedExecutions(product, orders, marketMakerAccounts);
-        List<CommittedCommandResult> retailStats = commandResults.stream()
-                .filter(result -> !marketMakerAccounts.contains(result.userId()))
-                .toList();
+        List<CommittedCommandResult> retailStats = commandResults.stream().filter(result -> !marketMakerAccounts.contains(result.userId())).toList();
         transaction.executeWithoutResult(status -> {
             for (var fee : feeObservations) {
-                if (!marketMakerAccounts.contains(fee.userId())) {
-                    fees.observe(product, fee, orderRows.feeBaseline(product, fee.orderId()));
-                }
+                if (!marketMakerAccounts.contains(fee.userId())) { fees.observe(product, fee, orderRows.feeBaseline(product, fee.orderId())); }
             }
             if (!retailStats.isEmpty()) { statistics.persist(product, retailStats); }
             algos.persist(product, algoChanges, exportSequence);
@@ -279,20 +261,15 @@ public class CommittedOrderProjectionService {
             triggerRows.persistTriggers(product, triggers.values(), exportSequence);
             // A stored maker order is the durable proof of a previous ordinary-user fill.
             // Reuse it across batches/restarts instead of checkpointing a second history index.
-            var candidates = latest.values().stream().map(OrderWrite::order)
-                    .filter(order -> marketMakerAccounts.contains(order.userId())
-                            && order.executedQuantitySteps() > 0
-                            && !userTradedOrders.contains(order.orderId()))
-                    .map(CoreOrderStateView::orderId).toList();
+            var candidates = latest.values().stream().map(OrderWrite::order).filter(order -> marketMakerAccounts.contains(order.userId())
+                            && order.executedQuantitySteps() > 0 && !userTradedOrders.contains(order.orderId())).map(CoreOrderStateView::orderId).toList();
             if (!candidates.isEmpty()) { userTradedOrders.addAll(orderRows.existingOrders(product, candidates)); }
-            latest.values().removeIf(write -> marketMakerAccounts.contains(write.order().userId())
-                    && !userTradedOrders.contains(write.order().orderId()));
+            latest.values().removeIf(write -> marketMakerAccounts.contains(write.order().userId()) && !userTradedOrders.contains(write.order().orderId()));
             orderRows.persist(product, latest.values(), exportSequence);
             watermarks.advanceWatermark(product, exportSequence);
         });
     }
-    private static Map<UUID, CommittedCommandResult> retailCommandResults(ProductLine product,
-            List<CommittedCommandResult> results, Set<Long> marketMakerAccounts) {
+    private static Map<UUID, CommittedCommandResult> retailCommandResults(ProductLine product, List<CommittedCommandResult> results, Set<Long> marketMakerAccounts) {
         var receipts = new LinkedHashMap<UUID, CommittedCommandResult>();
         for (var receipt : results) {
             Guards.rejectIf(receipt.product() != product, "cross-product command result");

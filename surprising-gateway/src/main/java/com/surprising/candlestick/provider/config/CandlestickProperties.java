@@ -23,16 +23,11 @@ public class CandlestickProperties {
     private Rocksdb rocksdb = new Rocksdb();
     public ProductLine getProductLine() { return kafka.getProductLine(); }
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-    @Getter
-    public static class Kafka {
-        @Setter
-        private String bootstrapServers;
+    @Getter public static class Kafka {
+        @Setter private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-        @Setter
-        private String applicationIdOverride;
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
+        @Setter private String applicationIdOverride;
+        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
         public String getTradeTopic() { return productTopics().matchTradesTopic(); }
         public String getCandleTopic() { return productTopics().candleEventsTopic(); }
         public String getApplicationId() {
@@ -42,8 +37,7 @@ public class CandlestickProperties {
         private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
     }
     @Getter
-    @Setter
-    public static class Stream {
+    @Setter public static class Stream {
         private int threads = 1;
         private String stateDir = "data/kafka-streams";
         private Duration commitInterval = Duration.ofMillis(250);
@@ -51,19 +45,16 @@ public class CandlestickProperties {
         private int dedupeCleanupMaxEntries = 10000;
     }
     @Getter
-    @Setter
-    public static class Flush {
+    @Setter public static class Flush {
         private Duration interval = Duration.ofSeconds(1);
         private int maxBatchSize = 1000;
     }
     @Getter
-    @Setter
-    public static class Query {
+    @Setter public static class Query {
         private int maxLimit = 1500;
     }
     @Getter
-    @Setter
-    public static class Rocksdb {
+    @Setter public static class Rocksdb {
         private DataSize blockCacheSize = DataSize.ofMegabytes(32);
         private DataSize writeBufferSize = DataSize.ofMegabytes(8);
         private DataSize writeBufferManagerSize = DataSize.ofMegabytes(32);

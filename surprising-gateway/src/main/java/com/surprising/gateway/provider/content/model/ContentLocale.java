@@ -1,8 +1,6 @@
 package com.surprising.gateway.provider.content.model;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 /** 公告和协议共用的受支持语言；语言选择不代表用户的居住地或服务资格。 */
 public enum ContentLocale {
@@ -32,8 +30,7 @@ public enum ContentLocale {
             List<String> parts = Arrays.asList(normalized.split("-"));
             if (parts.contains("hans")) return SIMPLIFIED_CHINESE;
             if (parts.contains("hant")) return TRADITIONAL_CHINESE;
-            return parts.contains("hant") || parts.contains("tw") || parts.contains("hk") || parts.contains("mo")
-                    ? TRADITIONAL_CHINESE : SIMPLIFIED_CHINESE;
+            return parts.contains("hant") || parts.contains("tw") || parts.contains("hk") || parts.contains("mo") ? TRADITIONAL_CHINESE : SIMPLIFIED_CHINESE;
         }
         return switch (language) {
             case "en" -> ENGLISH;

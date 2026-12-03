@@ -63,23 +63,18 @@ public final class RealtimeWebSocketDispatcher
         this.registry = registry;
         this.mapper = mapper;
         Duration coalesce = properties == null ? Duration.ofMillis(50) : properties.getFanout().getDepthCoalesceWindow();
-        this.depthCoalesceWindowNanos = coalesce == null || coalesce.isNegative() || coalesce.isZero()
-                ? 0L : coalesce.toNanos();
-        this.depthFlusher = depthCoalesceWindowNanos > 0
-                ? java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+        this.depthCoalesceWindowNanos = coalesce == null || coalesce.isNegative() || coalesce.isZero() ? 0L : coalesce.toNanos();
+        this.depthFlusher = depthCoalesceWindowNanos > 0 ? java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
                     Thread t = new Thread(r, "ws-depth-coalesce");
                     t.setDaemon(true);
                     return t;
-                })
-                : null;
+                }) : null;
         directory = new ValkeyRouteDirectory(redis);
         views = new ValkeyReadViewStore(redis);
         refresh = new ValkeySnapshotRequests(redis);
         endpoint = env.getRequiredProperty("surprising.realtime.ws.channel");
-        receiver =
-                new AeronRealtimeReceiver(env.getProperty("surprising.realtime.directory", io.aeron.CommonContext.getAeronDirectoryName()),
-                        endpoint, env.getProperty("surprising.realtime.ws.stream", Integer.class, 2103),
-                        this::receive, failure -> continuityLost.set(true));
+        receiver = new AeronRealtimeReceiver(env.getProperty("surprising.realtime.directory", io.aeron.CommonContext.getAeronDirectoryName()),
+                        endpoint, env.getProperty("surprising.realtime.ws.stream", Integer.class, 2103), this::receive, failure -> continuityLost.set(true));
         try {
             seedPinnedRoutes();
             heartbeat();
@@ -91,8 +86,7 @@ public final class RealtimeWebSocketDispatcher
             throw failure;
         }
     }
-    @Override
-    public void subscribed(SubscriptionTopic topic) {
+    @Override public void subscribed(SubscriptionTopic topic) {
         if (topic.channel() == WsChannel.OPEN_INTEREST) return;
         if (topic.channel() == WsChannel.MARKET_LIST) {
             if (registry.subscriberCount(topic) == 1)
@@ -118,10 +112,7 @@ public final class RealtimeWebSocketDispatcher
         } catch (RuntimeException failure) {
             boolean[] shouldUnregister = {false};
             memberships.computeIfPresent(route, (ignored, current) -> {
-                if (current <= 1) {
-                    shouldUnregister[0] = true;
-                    return null;
-                }
+                if (current <= 1) { shouldUnregister[0] = true; return null; }
                 return current - 1;
             });
             // A write can reach Redis before its response fails; clear an orphaned first lease.
@@ -135,10 +126,7 @@ public final class RealtimeWebSocketDispatcher
     private void release(RealtimeRoute route) {
         boolean[] lastSubscriber = {false};
         memberships.computeIfPresent(route, (ignored, count) -> {
-            if (count <= 1) {
-                lastSubscriber[0] = true;
-                return null;
-            }
+            if (count <= 1) { lastSubscriber[0] = true; return null; }
             return count - 1;
         });
         if (lastSubscriber[0]) {
@@ -146,20 +134,15 @@ public final class RealtimeWebSocketDispatcher
             catch (RuntimeException failure) { logCleanupFailure("route", failure); }
         }
     }
-    private void seedPinnedRoutes() {
-        for (ProductLine product : ProductLine.values()) memberships.put(new RealtimeRoute(product, 0, "MARK", "*"), 1);
-    }
+    private void seedPinnedRoutes() { for (ProductLine product : ProductLine.values()) memberships.put(new RealtimeRoute(product, 0, "MARK", "*"), 1); }
     void simulateContinuityLossForTest() { continuityLost.set(true); }
-    boolean hasPinnedMarkRouteForTest(ProductLine product) {
-        return memberships.containsKey(new RealtimeRoute(product, 0, "MARK", "*"));
-    }
+    boolean hasPinnedMarkRouteForTest(ProductLine product) { return memberships.containsKey(new RealtimeRoute(product, 0, "MARK", "*")); }
     private void renewSnapshot(RealtimeRoute route, long now) {
         if (route.userId() > 0) refresh.renew(route.productLine(), route.userId(), now + 30000);
         else if (route.channel().equals("BOOK"))
             refresh.renewBook(route.productLine(), route.instrumentId(), now + 30000);
     }
-    @Override
-    public void unsubscribed(SubscriptionTopic topic) {
+    @Override public void unsubscribed(SubscriptionTopic topic) {
         if (topic.channel() == WsChannel.OPEN_INTEREST) return;
         if (topic.channel() == WsChannel.MARKET_LIST) {
             if (registry.subscriberCount(topic) == 0) release(new RealtimeRoute(topic.productLine(), 0, "TRADE", "*"));
@@ -197,17 +180,13 @@ public final class RealtimeWebSocketDispatcher
             }
             long now = System.currentTimeMillis();
             directory.heartbeat(node, endpoint, Duration.ofSeconds(15));
-            for (RealtimeRoute route : memberships.keySet()) {
-                directory.register(route, node, now + 15000);
-                renewSnapshot(route, now);
-            }
+            for (RealtimeRoute route : memberships.keySet()) { directory.register(route, node, now + 15000); renewSnapshot(route, now); }
             nextHeartbeatNanos = nanos + 5_000_000_000L;
         }
     }
     @org.springframework.beans.factory.annotation.Autowired
     void registerMeters(io.micrometer.core.instrument.MeterRegistry meters) {
-        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.ready", this,
-                bridge -> bridge.ready() ? 1 : 0).register(meters);
+        io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.ready", this, bridge -> bridge.ready() ? 1 : 0).register(meters);
         io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this,
                 RealtimeWebSocketDispatcher::decodeFailures).tag("stage", "decode").register(meters);
         io.micrometer.core.instrument.Gauge.builder("surprising.websocket.realtime.failures", this,
@@ -230,30 +209,18 @@ public final class RealtimeWebSocketDispatcher
         if (marketList != null && (f.kind() == RealtimeFrame.Kind.MARK || f.kind() == RealtimeFrame.Kind.TRADE))
             marketList.observe(f);
         if (f.kind() == RealtimeFrame.Kind.SNAPSHOT_UNAVAILABLE) {
-            registry.publishUserSnapshot(f.productLine(), f.userId(),
-                    UserReadView.from(new ValkeyReadViewStore.ReadView("UNAVAILABLE", "", 0, List.of())));
+            registry.publishUserSnapshot(f.productLine(), f.userId(), UserReadView.from(new ValkeyReadViewStore.ReadView("UNAVAILABLE", "", 0, List.of())));
             return;
         }
-        if (f.snapshotId() != 0) {
-            handleSnapshotFrame(f);
-            return;
-        }
+        if (f.snapshotId() != 0) { handleSnapshotFrame(f); return; }
         WsChannel channel = channelFor(f.kind());
         if (channel == null) return;
         String instrumentId = f.instrumentId().isBlank() ? SubscriptionTopic.WILDCARD : f.instrumentId();
         var topic = new SubscriptionTopic(channel, instrumentId, channel == WsChannel.CANDLES ? f.entityId() : null,
                 f.userId() > 0 ? f.userId() : null, f.productLine());
-        if (f.kind() == RealtimeFrame.Kind.BOOK) {
-            handleBookFrame(f, topic, instrumentId);
-            return;
-        }
-        if (f.kind() == RealtimeFrame.Kind.RISK) {
-            handleRiskFrame(f, topic);
-            return;
-        }
-        if (f.kind() == RealtimeFrame.Kind.CANDLE && "1m".equals(f.entityId()) && marketSummaryService != null) {
-            observeMinuteCandle(f);
-        }
+        if (f.kind() == RealtimeFrame.Kind.BOOK) { handleBookFrame(f, topic, instrumentId); return; }
+        if (f.kind() == RealtimeFrame.Kind.RISK) { handleRiskFrame(f, topic); return; }
+        if (f.kind() == RealtimeFrame.Kind.CANDLE && "1m".equals(f.entityId()) && marketSummaryService != null) { observeMinuteCandle(f); }
         if (!registry.hasSubscribers(topic)) return;
         registry.publish(topic, new VersionedEvent(RealtimeVersion.of(f.sequence(), f.ordinal()), f.entityId(), decodeFramePayload(f)),
                 Instant.ofEpochMilli(f.timestamp()));
@@ -296,8 +263,7 @@ public final class RealtimeWebSocketDispatcher
         if (hasTicker) { publishTickerIfChanged(key, tickerTopic, book, version, f.entityId(), eventTime); }
     }
     private void handleRiskFrame(RealtimeFrame f, SubscriptionTopic topic) {
-        var accountRiskTopic = new SubscriptionTopic(
-                WsChannel.ACCOUNT_RISK, SubscriptionTopic.WILDCARD, null, f.userId(), f.productLine());
+        var accountRiskTopic = new SubscriptionTopic(WsChannel.ACCOUNT_RISK, SubscriptionTopic.WILDCARD, null, f.userId(), f.productLine());
         boolean hasPositionRisk = registry.hasSubscribers(topic);
         boolean hasAccountRisk = registry.hasSubscribers(accountRiskTopic);
         if (!hasPositionRisk && !hasAccountRisk) return;
@@ -328,18 +294,13 @@ public final class RealtimeWebSocketDispatcher
             }
             case ORDER -> CoreStateQueryCodec.decodeOrderState(f.payload());
             case TRIGGER -> CoreTriggerOrderCodec.decodeList(f.payload());
-            case USER, BALANCE, METADATA, RESERVATION, LEVERAGE, POSITION ->
-                    CoreStateQueryCodec.decodeUserState(f.payload());
+            case USER, BALANCE, METADATA, RESERVATION, LEVERAGE, POSITION -> CoreStateQueryCodec.decodeUserState(f.payload());
             case TRADE -> publicTrade(f);
             default -> new tools.jackson.databind.util.RawValue(new String(f.payload(), java.nio.charset.StandardCharsets.UTF_8));
         };
     }
-    private void publishOrCoalesceDepth(BookKey key, SubscriptionTopic topic, CoreOrderBookView book,
-            String version, String entityId, Instant eventTime) {
-        if (depthCoalesceWindowNanos <= 0 || depthFlusher == null) {
-            registry.publishDepth(topic, book, version, entityId, eventTime);
-            return;
-        }
+    private void publishOrCoalesceDepth(BookKey key, SubscriptionTopic topic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
+        if (depthCoalesceWindowNanos <= 0 || depthFlusher == null) { registry.publishDepth(topic, book, version, entityId, eventTime); return; }
         long nowNanos = System.nanoTime();
         Long lastFlush = lastDepthFlushNanos.get(key);
         if (lastFlush == null || nowNanos - lastFlush >= depthCoalesceWindowNanos) {
@@ -369,8 +330,7 @@ public final class RealtimeWebSocketDispatcher
             }
         }
     }
-    private void publishTickerIfChanged(BookKey key, SubscriptionTopic tickerTopic, CoreOrderBookView book,
-            String version, String entityId, Instant eventTime) {
+    private void publishTickerIfChanged(BookKey key, SubscriptionTopic tickerTopic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
         CoreBookLevelView bid = null;
         CoreBookLevelView ask = null;
         for (CoreBookLevelView level : book.levels()) {
@@ -395,8 +355,7 @@ public final class RealtimeWebSocketDispatcher
     }
     private static RealtimeRoute route(SubscriptionTopic topic) {
         Guards.rejectIf(topic.productLine() == null, "productLine is required for realtime subscriptions");
-        String channel =
-                switch (topic.channel()) {
+        String channel = switch (topic.channel()) {
                     case TRADES -> "TRADE";
                     case DEPTH, BOOK_TICKER -> "BOOK";
                     case INDEX_PRICE -> "INDEX";
@@ -416,8 +375,7 @@ public final class RealtimeWebSocketDispatcher
             LOG.warn("Realtime {} cleanup failed; lease will expire, error={}", resource, failure.getClass().getSimpleName());
     }
     @PreDestroy
-    @Override
-    public void close() {
+    @Override public void close() {
         synchronized (this) {
             if (closed && receiver.terminated()) return;
             closed = true;

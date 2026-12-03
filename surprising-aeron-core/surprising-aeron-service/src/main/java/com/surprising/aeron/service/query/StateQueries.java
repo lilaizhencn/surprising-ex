@@ -9,10 +9,7 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.snapshot.state.CoreStateHash;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -20,8 +17,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class StateQueries {
     public static final int MAX_USER_QUERY_ENTITIES = 4_096;
-    public static UserQueryResult userState(AccountBook accountBook, AccountPartition lane, IdIndex identities,
-            long userId, boolean hashOnly) {
+    public static UserQueryResult userState(AccountBook accountBook, AccountPartition lane, IdIndex identities, long userId, boolean hashOnly) {
         UserAccount user = accountBook.user(lane, userId);
         if (user == null) return UserQueryResult.notFound();
         var balancesByAsset = accountBook.balancesForUser(lane, userId);
@@ -44,8 +40,7 @@ public final class StateQueries {
         for (long orderId : reservationIds) {
             OrderFundsReservation reservation = accountBook.reservation(lane, orderId);
             if (reservation == null) continue;
-            reservations.add(new CoreReservationView(reservation.orderId(),
-                    identities.instrumentId(reservation.symbolId()), reservation.kind(),
+            reservations.add(new CoreReservationView(reservation.orderId(), identities.instrumentId(reservation.symbolId()), reservation.kind(),
                     identities.asset(reservation.assetId()), reservation.totalReservedUnits(),
                     reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps()));
         }
@@ -54,8 +49,7 @@ public final class StateQueries {
             Position position = accountBook.position(lane, positionKey);
             if (position == null) continue;
             String instrumentId = identities.instrumentId(position.symbolId());
-            CorePositionView view = new CorePositionView(instrumentId, identities.asset(position.assetId()),
-                    position.marginMode(), position.positionSide(),
+            CorePositionView view = new CorePositionView(instrumentId, identities.asset(position.assetId()), position.marginMode(), position.positionSide(),
                     position.signedQuantitySteps(), position.entryPriceTicks(), position.entryValueTicks(),
                     position.realizedPnlUnits(), position.positionMarginUnits());
             String key = position.positionSide() == com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET
@@ -65,16 +59,13 @@ public final class StateQueries {
         positionEntries.sort(Comparator.comparing(PositionEntry::key));
         List<CorePositionView> positions = positionEntries.stream().map(PositionEntry::view).toList();
         ArrayList<CoreLeverageView> leverages = new ArrayList<>(leverageKeys.size());
-        for (CoreLeverageKey key : leverageKeys) {
-            leverages.add(new CoreLeverageView(key.instrumentId(), key.marginMode(), accountBook.leverage(lane, key)));
-        }
+        for (CoreLeverageKey key : leverageKeys) { leverages.add(new CoreLeverageView(key.instrumentId(), key.marginMode(), accountBook.leverage(lane, key))); }
         if (hashOnly) return UserQueryResult.found(null, userStateHash(user, balances, reservations, positions, leverages));
         CoreUserStateView view = new CoreUserStateView(user.productLine(), user.userId(), user.revision(),
                 user.positionMode(), balances, reservations, positions, leverages);
         return UserQueryResult.found(view, 0);
     }
-    public static OrderQueryResult orderState(AccountBook accountBook, AccountPartition lane, IdIndex identities,
-            long orderId, boolean hashOnly) {
+    public static OrderQueryResult orderState(AccountBook accountBook, AccountPartition lane, IdIndex identities, long orderId, boolean hashOnly) {
         Order order = accountBook.order(lane, orderId);
         if (order == null) return OrderQueryResult.notFound();
         if (hashOnly) return OrderQueryResult.found(null, orderStateHash(order, identities.instrumentId(order.symbolId())));
@@ -87,8 +78,7 @@ public final class StateQueries {
                 order.updatedAtEpochMillis(), order.clusterPosition(), order.status().name(), order.revision());
         return OrderQueryResult.found(view, 0);
     }
-    public static OrderQueryResult clientOrderState(AccountBook accountBook, AccountPartition lane, IdIndex identities, long userId,
-            String clientOrderId) {
+    public static OrderQueryResult clientOrderState(AccountBook accountBook, AccountPartition lane, IdIndex identities, long userId, String clientOrderId) {
         long clientKey = identities.findClientKeyValueInLane(lane, userId, clientOrderId);
         if (clientKey == 0) return OrderQueryResult.notFound();
         long orderId = accountBook.orderIdByClientValue(lane, userId, clientKey);
@@ -96,12 +86,9 @@ public final class StateQueries {
     }
     private static long userStateHash(UserAccount user, List<CoreBalanceView> balances,
             List<CoreReservationView> reservations, List<CorePositionView> positions, List<CoreLeverageView> leverages) {
-        long hash = CoreStateHash.mixAll(CoreStateHash.start(),
-                com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(user.productLine()),
+        long hash = CoreStateHash.mixAll(CoreStateHash.start(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(user.productLine()),
                 user.userId(), user.revision(), user.positionMode().wireCode());
-        for (CoreBalanceView b : balances) {
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, b.asset()), b.availableUnits(), b.lockedUnits());
-        }
+        for (CoreBalanceView b : balances) { hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, b.asset()), b.availableUnits(), b.lockedUnits()); }
         for (CoreReservationView r : reservations) {
             if (r.reservedUnits() - r.releasedUnits() - r.consumedUnits() == 0) continue;
             hash = CoreStateHash.mixAll(CoreStateHash.mix(CoreStateHash.mix(CoreStateHash.mix(
@@ -113,9 +100,7 @@ public final class StateQueries {
                     p.marginMode().wireCode(), p.positionSide().wireCode(), p.signedQuantitySteps(),
                     p.entryPriceTicks(), p.entryValueTicks(), p.realizedPnlUnits(), p.positionMarginUnits());
         }
-        for (CoreLeverageView l : leverages) {
-            hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, l.instrumentId()), l.marginMode().wireCode(), l.leveragePpm());
-        }
+        for (CoreLeverageView l : leverages) { hash = CoreStateHash.mixAll(CoreStateHash.mix(hash, l.instrumentId()), l.marginMode().wireCode(), l.leveragePpm()); }
         return hash;
     }
     private static long orderStateHash(Order o, String instrumentId) {
@@ -123,10 +108,8 @@ public final class StateQueries {
                 o.orderId(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(o.productLine()), o.userId()),
                 instrumentId), o.side().wireCode(), o.priceTicks(), o.matchingPriceTicks(), o.quantitySteps(),
                 o.executedQuantitySteps(), o.remainingQuantitySteps(), o.reduceOnly() ? 1 : 0,
-                o.marginMode().wireCode(), o.positionSide().wireCode(), o.orderType().wireCode(),
-                o.timeInForce().wireCode(), o.postOnly() ? 1 : 0);
-        return CoreStateHash.mixAll(CoreStateHash.mix(h, o.clientOrderId()),
-                o.commandId().getMostSignificantBits(), o.commandId().getLeastSignificantBits(),
+                o.marginMode().wireCode(), o.positionSide().wireCode(), o.orderType().wireCode(), o.timeInForce().wireCode(), o.postOnly() ? 1 : 0);
+        return CoreStateHash.mixAll(CoreStateHash.mix(h, o.clientOrderId()), o.commandId().getMostSignificantBits(), o.commandId().getLeastSignificantBits(),
                 o.makerFeeRatePpm(), o.takerFeeRatePpm(), o.cumulativeFeeUnits(),
                 o.executedValueHigh(), o.executedValueLow(), o.createdAtEpochMillis(), o.updatedAtEpochMillis(), o.clusterPosition(),
                 com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(o.status()), o.revision());

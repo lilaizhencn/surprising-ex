@@ -25,8 +25,7 @@ public class C2cQuoteRepository {
                 "SELECT *, quote_id AS id, buyer_fee_units AS fee_units, payment_account_revision AS account_revision FROM c2c_quotes WHERE quote_id=?" + (lock ? " FOR UPDATE" : ""),
                 C2cQuote.class, id).orElseThrow(() -> new IllegalArgumentException("报价不存在或已过期"));
     }
-    public void insert(UUID id, long userId, C2cAd ad, C2cMarket market, long units, long fee,
-                       BigDecimal fiat, C2cPaymentAccount account, int validSeconds) {
+    public void insert(UUID id, long userId, C2cAd ad, C2cMarket market, long units, long fee, BigDecimal fiat, C2cPaymentAccount account, int validSeconds) {
         jdbc.update("""
                 INSERT INTO c2c_quotes(quote_id, user_id, ad_id, ad_revision, market_revision, quantity_units, buyer_fee_units,
                     fiat_amount, price, payment_account_id, payment_account_revision, expires_at)

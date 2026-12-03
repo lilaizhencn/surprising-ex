@@ -31,8 +31,7 @@ public class BalanceAdjustmentRepository {
         if (rows.size() != 1) throw new AccountCommandRejectedException(CoreResultCode.IDEMPOTENCY_CONFLICT.name(), "conflicting balance adjustment reference");
     }
 
-    public AdminCursorPage.CursorPage<AdminBalanceAdjustmentRecord> page(
-            ProductLine product, Long adminUserId, Long userId, String adjustmentKind,
+    public AdminCursorPage.CursorPage<AdminBalanceAdjustmentRecord> page(ProductLine product, Long adminUserId, Long userId, String adjustmentKind,
             AccountType accountType, String asset, String referenceId, AccountHistoryPageQuery pageQuery) {
         Guards.rejectIf(product == null || (accountType != null && accountType.productLine().orElse(null) != product), "adjustment account does not belong to product");
         int limit = pageQuery.limit();
@@ -52,12 +51,10 @@ public class BalanceAdjustmentRepository {
                    AND (CAST(? AS text) IS NULL OR admin_user_id = ?) AND (CAST(? AS text) IS NULL OR user_id = ?)
                    AND (CAST(? AS text) IS NULL OR adjustment_kind = ?) AND (? = false OR adjustment_kind = 'PRODUCT')
                    AND (CAST(? AS text) IS NULL OR asset = ?) AND (CAST(? AS text) IS NULL OR reference_id = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, cursor),
-                sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()), (rs, n) -> {
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, cursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()), (rs, n) -> {
             String kind = rs.getString("adjustment_kind");
             return new AdminBalanceAdjustmentRecord(rs.getLong("adjustment_id"), kind, rs.getLong("admin_user_id"),
-                    rs.getString("admin_username"), rs.getLong("user_id"),
-                    "PRODUCT".equals(kind) ? AccountType.valueOf(product.accountTypeCode()) : null,
+                    rs.getString("admin_username"), rs.getLong("user_id"), "PRODUCT".equals(kind) ? AccountType.valueOf(product.accountTypeCode()) : null,
                     rs.getString("asset"), rs.getLong("amount_units"), rs.getBigDecimal("balance_after_units").longValueExact(),
                     rs.getString("reference_id"), rs.getString("reason"), rs.getTimestamp("created_at").toInstant());
         }, args.toArray());

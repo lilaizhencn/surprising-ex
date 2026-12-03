@@ -33,8 +33,7 @@ public class InstrumentLifecycleService {
             try {
                 instrumentService.updateStatus(instrument.instrumentId(), instrument.contractType().productLine(), InstrumentStatus.SETTLING);
             } catch (Exception ex) {
-                log.error("Failed to mark expired instrument settling: symbol={} version={}",
-                        instrument.symbol(), instrument.changeId(), ex);
+                log.error("Failed to mark expired instrument settling: symbol={} version={}", instrument.symbol(), instrument.changeId(), ex);
             }
         }
     }
@@ -42,13 +41,10 @@ public class InstrumentLifecycleService {
         for (InstrumentResponse instrument : storageService.settlingContractsDue(now, batchSize)) {
             try {
                 if (!readinessService.isReady(
-                        instrument.contractType().productLine(), Integer.toString(instrument.instrumentId()), instrument.lastChangeId())) {
-                    continue;
-                }
+                        instrument.contractType().productLine(), Integer.toString(instrument.instrumentId()), instrument.lastChangeId())) { continue; }
                 // 结算价必须由唯一的人工/内部确认入口固化；定时任务只能推进到 SETTLING，
                 // 不能自行猜测结算价后关闭合约或发布不可逆资金事件。
-                log.info("Settling instrument is ready for settlement price confirmation: symbol={} version={}",
-                        instrument.symbol(), instrument.changeId());
+                log.info("Settling instrument is ready for settlement price confirmation: symbol={} version={}", instrument.symbol(), instrument.changeId());
             } catch (Exception ex) {
                 log.error("Failed to close settled instrument: symbol={} version={}", instrument.symbol(), instrument.changeId(), ex);
             }

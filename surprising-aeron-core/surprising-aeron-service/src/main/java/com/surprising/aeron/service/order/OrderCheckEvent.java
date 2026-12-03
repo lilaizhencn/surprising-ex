@@ -12,10 +12,7 @@ abstract class OrderCheckEvent extends ResolvedPlaceOrder {
     public void bindOpenInterest(long openInterestSteps) { this.openInterestSteps = openInterestSteps; }
     public long openInterestSteps() { return openInterestSteps; }
     public boolean complete() { return completed; }
-    public RuntimeException rejection() {
-        CoreGuards.rejectStateIf(!completed, "admission is incomplete");
-        return rejection;
-    }
+    public RuntimeException rejection() { CoreGuards.rejectStateIf(!completed, "admission is incomplete"); return rejection; }
     public List<Long> closeCapacityCancellations() {
         CoreGuards.rejectStateIf(!completed, "admission is incomplete");
         return rejection == null ? closeCapacityCancellations : List.of();

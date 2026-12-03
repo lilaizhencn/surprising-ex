@@ -3,15 +3,7 @@ package com.surprising.marketmaker.provider.client;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableMap;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /** 外部参考市场实时订单簿状态与成交记录带。 */
@@ -62,9 +54,7 @@ final class ReferenceLiveBook {
     }
     private void putAll(NavigableMap<Long, Long> side, List<ReferenceOrderBookLevel> levels) {
         for (ReferenceOrderBookLevel level : levels) {
-            if (level.priceTicks() > 0 && level.quantitySteps() > 0) {
-                side.put(level.priceTicks(), level.quantitySteps());
-            }
+            if (level.priceTicks() > 0 && level.quantitySteps() > 0) { side.put(level.priceTicks(), level.quantitySteps()); }
         }
     }
     private void applyDelta(NavigableMap<Long, Long> side, List<ReferenceOrderBookLevel> levels) {

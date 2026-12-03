@@ -39,16 +39,13 @@ public class TelegramLoginController {
         String message = success ? "请返回 Surprising 继续登录。" : "请返回 Surprising 重新发起登录。";
         String nonce = java.util.UUID.randomUUID().toString();
         // Only a claimed mobile flow supplies this fixed, token-free return URL.
-        String returnLink = result == null || result.returnUrl() == null ? ""
-                : "<a id=\"return\" href=\"" + result.returnUrl() + "\">返回 Surprising</a>"
-                  + "<p>未自动打开时，请点击上方按钮。</p><script nonce=\"" + nonce
-                  + "\">window.location.replace(document.getElementById('return').href);</script>";
+        String returnLink = result == null || result.returnUrl() == null ? "" : "<a id=\"return\" href=\"" + result.returnUrl() + "\">返回 Surprising</a>"
+                  + "<p>未自动打开时，请点击上方按钮。</p><script nonce=\"" + nonce + "\">window.location.replace(document.getElementById('return').href);</script>";
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore())
                 .header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; "
                         + "script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'")
                 .header("Referrer-Policy", "no-referrer").contentType(new MediaType("text", "html", java.nio.charset.StandardCharsets.UTF_8))
-                .body("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">"
-                        + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                .body("<!doctype html><html lang=\"zh-CN\"><meta charset=\"utf-8\">" + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                         + "<title>Surprising</title><style nonce=\"" + nonce + "\">"
                         + "body{font:16px system-ui;background:#111318;color:#f2f0f3;text-align:center;padding:64px 20px}"
                         + "a{display:inline-block;background:#7c9aff;color:#111318;padding:14px 24px;"
@@ -67,14 +64,11 @@ public class TelegramLoginController {
         return new com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException(
                 login.enabled() ? 403 : 503, login.enabled() ? "Telegram login is not permitted" : "Telegram login is not configured");
     }
-    private static ResponseEntity.BodyBuilder noStore() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore());
-    }
+    private static ResponseEntity.BodyBuilder noStore() { return ResponseEntity.ok().cacheControl(CacheControl.noStore()); }
     @PostMapping("/webapp/login")
     public ResponseEntity<?> loginWebApp(@RequestBody WebAppLoginRequest request, HttpServletRequest http) {
         if (request == null || Guards.isBlank(request.initData())) {
-            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
-                    .body(java.util.Map.of("message", "initData is required"));
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(java.util.Map.of("message", "initData is required"));
         }
         try {
             var result = login.loginWebApp(request.initData(), clients.bind(http));

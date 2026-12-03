@@ -8,10 +8,7 @@ import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.treasury.SystemFunds;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -39,8 +36,7 @@ public final class OperationalQueries {
         ArrayList<CoreTreasuryAssetView> views = new ArrayList<>(sorted.length);
         for (int assetId : sorted) {
             views.add(new CoreTreasuryAssetView(identities.asset(assetId), systemFunds.fee(assetId),
-                    systemFunds.insurance(assetId), systemFunds.insuranceDeficit(assetId),
-                    systemFunds.liquidationFee(assetId), systemFunds.fundingResidual(assetId),
+                    systemFunds.insurance(assetId), systemFunds.insuranceDeficit(assetId), systemFunds.liquidationFee(assetId), systemFunds.fundingResidual(assetId),
                     systemFunds.roundingResidual(assetId), systemFunds.clearingPnl(assetId)));
         }
         views.sort(Comparator.comparing(CoreTreasuryAssetView::asset));
@@ -59,8 +55,7 @@ public final class OperationalQueries {
         if (symbolId == null) return new CoreSettlementProgressView(0, true, true, 0, 0, 0, 0);
         SystemFunds systemFunds = accountBook.systemFunds();
         SystemFunds.LifecycleProgressRuntime progress = systemFunds.lifecycleProgress(symbolId);
-        return progress == null
-                ? new CoreSettlementProgressView(systemFunds.lifecycleSettlement(symbolId), true, true, 0, 0, 0, 0)
+        return progress == null ? new CoreSettlementProgressView(systemFunds.lifecycleSettlement(symbolId), true, true, 0, 0, 0, 0)
                 : new CoreSettlementProgressView(progress.settlementId(), false, progress.ordersComplete(),
                 progress.nextCursorOrderId(), progress.nextCursorUserId(), 0, 0, progress.requiredInsuranceUnits());
     }
@@ -75,19 +70,14 @@ public final class OperationalQueries {
             Order child = accountBook.order(childOrderId);
             if (child == null) continue;
             executed = Math.addExact(executed, child.executedQuantitySteps());
-            if (child.status() == CoreOrderStatus.OPEN) {
-                active = Math.addExact(active, child.remainingQuantitySteps());
-                activeCount++;
-            }
+            if (child.status() == CoreOrderStatus.OPEN) { active = Math.addExact(active, child.remainingQuantitySteps()); activeCount++; }
         }
         return new CoreAlgoOrderView(state.algoOrderId(), state.userId(), state.clientAlgoOrderId(),
                 state.instrumentId(), state.algoTypeCode(), state.side(), state.priceTicks(), state.quantitySteps(),
                 state.childQuantitySteps(), state.intervalSeconds(), state.durationSeconds(), state.marginMode(),
                 state.positionSide(), state.reduceOnly(), state.timeInForce(), state.statusCode(),
-                state.currentOrderId(), state.rejectReason(), state.startAtEpochMillis(),
-                state.nextSliceAtEpochMillis(), state.createdAtEpochMillis(),
-                state.updatedAtEpochMillis(), state.revision(), state.childOrderIds(), executed, active,
-                activeCount, state.pendingClosedChildId());
+                state.currentOrderId(), state.rejectReason(), state.startAtEpochMillis(), state.nextSliceAtEpochMillis(), state.createdAtEpochMillis(),
+                state.updatedAtEpochMillis(), state.revision(), state.childOrderIds(), executed, active, activeCount, state.pendingClosedChildId());
     }
     public static List<CoreCancelAllAfterView> cancelAllAfter(AccountBook accountBook, Iterable<CoreCancelAllAfterKey> keys) {
         ArrayList<CoreCancelAllAfterView> result = new ArrayList<>();

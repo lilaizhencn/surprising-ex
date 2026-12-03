@@ -11,18 +11,15 @@ import java.util.List;
 public final class GatewayAccountModels {
     private GatewayAccountModels() {}
     public record AccountLedgerEntryResponse(long entryId, long userId, String asset, long amountUnits, long balanceAfterUnits,
-            String referenceType, String referenceId, String reason, Long tradeId, Long orderId, String instrumentId, Long feeRatePpm,
-            Instant createdAt) {
+            String referenceType, String referenceId, String reason, Long tradeId, Long orderId, String instrumentId, Long feeRatePpm, Instant createdAt) {
     }
-    public record AccountLedgerQueryResponse(int count, List<AccountLedgerEntryResponse> entries, String nextCursor, boolean hasMore,
-            String sort, int limit) {
+    public record AccountLedgerQueryResponse(int count, List<AccountLedgerEntryResponse> entries, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record AdminBalanceAdjustmentQueryResponse(int count, List<AdminBalanceAdjustmentRecord> adjustments, String nextCursor,
             boolean hasMore, String sort, int limit) {
     }
     public record AdminBalanceAdjustmentRecord(long adjustmentId, String adjustmentKind, long adminUserId, String adminUsername,
-            long userId, AccountType accountType, String asset, long amountUnits, long balanceAfterUnits, String referenceId, String reason,
-            Instant createdAt) {
+            long userId, AccountType accountType, String asset, long amountUnits, long balanceAfterUnits, String referenceId, String reason, Instant createdAt) {
     }
     public record BalanceAdjustmentRequest(
             @Positive long userId,
@@ -50,8 +47,7 @@ public final class GatewayAccountModels {
     }
 
     /** 账户模块提供给其他服务启动恢复使用的未平仓量完整快照。 */
-    public record OpenInterestSnapshotResponse(ProductLine productLine, long snapshotRevision, Instant snapshotAt,
-            List<OpenInterestShardSnapshot> shards) {
+    public record OpenInterestSnapshotResponse(ProductLine productLine, long snapshotRevision, Instant snapshotAt, List<OpenInterestShardSnapshot> shards) {
         public OpenInterestSnapshotResponse {
             Guards.requireNonNull(productLine, "productLine is required");
             Guards.rejectIf(snapshotRevision < 0L || snapshotAt == null, "snapshot revision and time are required");
@@ -77,8 +73,7 @@ public final class GatewayAccountModels {
             @JsonFormat(shape = JsonFormat.Shape.STRING) long balanceAfterUnits,
             String referenceType, String referenceId, String reason, String instrumentId, Instant createdAt) {
     }
-    public record ProductLedgerQueryResponse(int count, List<ProductLedgerEntryResponse> entries, String nextCursor, boolean hasMore,
-            String sort, int limit) {
+    public record ProductLedgerQueryResponse(int count, List<ProductLedgerEntryResponse> entries, String nextCursor, boolean hasMore, String sort, int limit) {
     }
     public record ProductTransferOperationRequest(
             @Positive long transferId,
@@ -96,8 +91,7 @@ public final class GatewayAccountModels {
         public ProductTransferOperationRequest(long transferId, long userId, ProductLine sourceProductLine,
                 ProductLine targetProductLine, AccountType sourceAccountType, AccountType targetAccountType,
                 String asset, long amountUnits, String referenceId, String reason) {
-            this(transferId, userId, sourceProductLine, targetProductLine, sourceAccountType, targetAccountType,
-                    asset, amountUnits, referenceId, reason, userId);
+            this(transferId, userId, sourceProductLine, targetProductLine, sourceAccountType, targetAccountType, asset, amountUnits, referenceId, reason, userId);
         }
     }
     public record ProductTransferRecordQueryResponse(int count, List<ProductTransferRecordResponse> transfers, String nextCursor,

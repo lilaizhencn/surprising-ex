@@ -27,9 +27,7 @@ public class C2cSettlementService {
     }
     public void settle() {
         // 关闭市场只停止新订单，已收款订单与在途资金仍须续办。
-        if(products.enabled().contains(ProductLine.SPOT)) {
-            for(var intent:intents.due(8)) attempt("FUNDS",intent.id(),()->funds.resume(intent.id()));
-        }
+        if(products.enabled().contains(ProductLine.SPOT)) { for(var intent:intents.due(8)) attempt("FUNDS",intent.id(),()->funds.resume(intent.id())); }
         for(var ad:adRows.progress(32)) attempt("AD",ad.id(),()->ads.finishFunding(ad.id()));
         for(var id:orderRows.fundingReady(32)) attempt("ORDER",id,()->orders.finishFunding(id));
         for(var id:orderRows.expired(32)) attempt("EXPIRY",id,()->orders.expire(id));

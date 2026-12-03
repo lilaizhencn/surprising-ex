@@ -32,17 +32,13 @@ public class MarketMakerMarkPriceCache {
     }
     public Optional<MarkPriceEvent> fresh(String instrumentId) { return latest(instrumentId).filter(this::isFresh); }
     public MarkPriceEvent requireFresh(String instrumentId) {
-        MarkPriceEvent event = latest(instrumentId)
-                .orElseThrow(() -> new IllegalStateException("做市标记价格不可用: " + instrumentId));
-        if (!isFresh(event)) {
-            throw new IllegalStateException("做市标记价格已过期: " + instrumentId + ", eventTime=" + event.eventTime());
-        }
+        MarkPriceEvent event = latest(instrumentId).orElseThrow(() -> new IllegalStateException("做市标记价格不可用: " + instrumentId));
+        if (!isFresh(event)) { throw new IllegalStateException("做市标记价格已过期: " + instrumentId + ", eventTime=" + event.eventTime()); }
         return event;
     }
     public boolean isFresh(MarkPriceEvent event) {
         if (event == null || event.eventTime() == null) return false;
         Instant now = clock.instant();
-        return !event.eventTime().isAfter(now.plus(allowedFutureSkew))
-                && !event.eventTime().isBefore(now.minus(maxAge));
+        return !event.eventTime().isAfter(now.plus(allowedFutureSkew)) && !event.eventTime().isBefore(now.minus(maxAge));
     }
 }

@@ -8,8 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("surprising.realtime.router")
 public record RealtimeRouterProperties(String directory, String channel, Integer stream, Integer nodeStream,
         Map<ProductLine, String> controlChannels, Map<ProductLine, java.util.List<String>> controlDestinations) {
-    public RealtimeRouterProperties(String directory, String channel, Integer stream, Integer nodeStream,
-            Map<ProductLine, String> controlChannels) {
+    public RealtimeRouterProperties(String directory, String channel, Integer stream, Integer nodeStream, Map<ProductLine, String> controlChannels) {
         this(directory, channel, stream, nodeStream, controlChannels, Map.of());
     }
     @org.springframework.boot.context.properties.bind.ConstructorBinding
@@ -19,8 +18,7 @@ public record RealtimeRouterProperties(String directory, String channel, Integer
         if (stream == null) stream = 2101;
         if (nodeStream == null) nodeStream = 2103;
         controlChannels = controlChannels == null ? Map.of() : Map.copyOf(controlChannels);
-        controlDestinations =
-                controlDestinations == null ? Map.of() : Map.copyOf(controlDestinations);
+        controlDestinations = controlDestinations == null ? Map.of() : Map.copyOf(controlDestinations);
         Guards.rejectIf(!controlChannels.keySet().containsAll(controlDestinations.keySet()), "control destinations require a product publication channel");
     }
 }

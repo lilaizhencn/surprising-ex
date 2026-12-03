@@ -14,15 +14,12 @@ public final class LeverageLookup {
         this.marginMode = marginMode;
     }
     public void clear() { instrumentId = null; marginMode = null; }
-    @Override
-    public int hashCode() {
+    @Override public int hashCode() {
         int hash = 31 * Long.hashCode(userId) + (instrumentId == null ? 0 : instrumentId.hashCode());
         return 31 * hash + (marginMode == null ? 0 : marginMode.hashCode());
     }
-    @Override
-    public boolean equals(Object other) {
+    @Override public boolean equals(Object other) {
         return other instanceof CoreLeverageKey(long id, String storedInstrumentId, CoreMarginMode mode) && userId == id
-                && (instrumentId != null && instrumentId.equals(storedInstrumentId))
-                && marginMode == mode;
+                && (instrumentId != null && instrumentId.equals(storedInstrumentId)) && marginMode == mode;
     }
 }

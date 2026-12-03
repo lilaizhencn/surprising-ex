@@ -65,10 +65,7 @@ public class AuthStateSync {
         }
     }
     private void afterCommit(Runnable action) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            action.run();
-            return;
-        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) { action.run(); return; }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override public void afterCommit() { action.run(); }
         });
@@ -80,9 +77,7 @@ public class AuthStateSync {
         }
         return loadUser(userId);
     }
-    private Optional<UserState> loadUser(long userId) {
-        return write.execute(status -> Optional.ofNullable(reloadUsersLocked(List.of(userId)).get(userId)));
-    }
+    private Optional<UserState> loadUser(long userId) { return write.execute(status -> Optional.ofNullable(reloadUsersLocked(List.of(userId)).get(userId))); }
     public void reloadCommittedUser(long userId) { synchronize("user:" + userId, () -> loadUser(userId)); }
     public void roleChanged(long roleId) {
         List<Long> userIds = jdbc.queryForList("SELECT user_id FROM gateway_user_roles WHERE role_id = ?", Long.class, roleId);
@@ -127,10 +122,7 @@ public class AuthStateSync {
         var loaded = new LinkedHashMap<Long, UserState>();
         for (Long userId : userIds) {
             Object[] u = users.get(userId);
-            if (u == null) {
-                state.deleteUser(userId);
-                continue;
-            }
+            if (u == null) { state.deleteUser(userId); continue; }
             Object[] rel = subRel.getOrDefault(userId, new Object[]{null, null, null});
             var us = new UserState(userId, (String) u[0], (String) u[1], (String) u[2], (Instant) u[3], (String) u[4],
                     rolesByUser.getOrDefault(userId, List.of("USER")), permsByUser.getOrDefault(userId, List.of()),
@@ -141,16 +133,11 @@ public class AuthStateSync {
         }
         return loaded;
     }
-    public void apiKeyChanged(String apiKey) {
-        afterCommit(() -> synchronize("apikey:" + apiKey, () -> write.executeWithoutResult(s -> loadApiKeyLocked(apiKey))));
-    }
+    public void apiKeyChanged(String apiKey) { afterCommit(() -> synchronize("apikey:" + apiKey, () -> write.executeWithoutResult(s -> loadApiKeyLocked(apiKey)))); }
     private void loadApiKeyLocked(String apiKey) {
         var rows = jdbc.query("SELECT api_key_id, user_id, permissions, ip_allowlist, secret_ciphertext, status FROM gateway_api_keys WHERE api_key = ? FOR UPDATE",
                 (rs, row) -> new Object[]{rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)}, apiKey);
-        if (rows.isEmpty()) {
-            state.deleteApiKey(apiKey);
-            return;
-        }
+        if (rows.isEmpty()) { state.deleteApiKey(apiKey); return; }
         Object[] row = rows.get(0);
         if ("ACTIVE".equals(row[5])) {
             state.putApiKey(new ApiKeyState(apiKey, (UUID) row[0], (Long) row[1], (String) row[2], (String) row[3], (String) row[4]));
@@ -160,9 +147,7 @@ public class AuthStateSync {
         reloadUsersLocked(List.of((Long) row[1]));
     }
     @EventListener(ApplicationReadyEvent.class)
-    public void syncPersistentOnStart() {
-        if (properties.getSecurity().isAuthPersistentSyncOnStart()) syncPersistentState();
-    }
+    public void syncPersistentOnStart() { if (properties.getSecurity().isAuthPersistentSyncOnStart()) syncPersistentState(); }
     public void syncPersistentState() {
         for (String after = ""; ; ) {
             var keys = jdbc.queryForList("SELECT api_key FROM gateway_api_keys WHERE api_key > ? ORDER BY api_key LIMIT 500", String.class, after);

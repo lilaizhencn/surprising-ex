@@ -33,10 +33,7 @@ public final class CoreProtocol {
         System.arraycopy(data, response.dataOffsetUnsafe(), destination, cursor, response.dataLength());
         return length;
     }
-    static void putShort(byte[] destination, int offset, int value) {
-        destination[offset] = (byte) value;
-        destination[offset + 1] = (byte) (value >>> 8);
-    }
+    static void putShort(byte[] destination, int offset, int value) { destination[offset] = (byte) value; destination[offset + 1] = (byte) (value >>> 8); }
     static void putInt(byte[] destination, int offset, int value) {
         destination[offset] = (byte) value;
         destination[offset + 1] = (byte) (value >>> 8);
@@ -48,9 +45,7 @@ public final class CoreProtocol {
         putInt(destination, offset + Integer.BYTES, (int) (value >>> 32));
     }
     public static CoreResponse decodeResponse(byte[] payload) {
-        if (payload.length < RESPONSE_FIXED_PAYLOAD_LENGTH) {
-            throw new ProtocolException("response payload is shorter than fixed response");
-        }
+        if (payload.length < RESPONSE_FIXED_PAYLOAD_LENGTH) { throw new ProtocolException("response payload is shorter than fixed response"); }
         ByteBuffer buffer = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
         ResponseStatus status = ResponseStatus.fromWireCode(buffer.getInt());
         ResponseStatus commandStatus = ResponseStatus.fromWireCode(buffer.getInt());
@@ -58,9 +53,7 @@ public final class CoreProtocol {
         long committedCoreSequence = buffer.getLong();
         long appliedCommandCount = buffer.getLong();
         int dataLength = buffer.getInt();
-        if (dataLength < 0 || dataLength != buffer.remaining()) {
-            throw new ProtocolException("invalid response data length: " + dataLength);
-        }
+        if (dataLength < 0 || dataLength != buffer.remaining()) { throw new ProtocolException("invalid response data length: " + dataLength); }
         byte[] data = dataLength == 0 ? CoreResponse.EMPTY_DATA : new byte[dataLength];
         if (dataLength > 0) buffer.get(data);
         return CoreResponse.decoded(status, commandStatus, resultCode, committedCoreSequence, appliedCommandCount, data);

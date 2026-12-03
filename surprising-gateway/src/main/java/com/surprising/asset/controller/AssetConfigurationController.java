@@ -89,8 +89,7 @@ public class AssetConfigurationController {
         requireText(request.asset(), "asset", 20);
         if (!request.asset().matches("[A-Z0-9]{2,20}")) throw new IllegalArgumentException("invalid asset code");
         requireText(request.displayName(), "displayName", 100);
-        if (request.logoUrl() == null || request.logoUrl().length() > 500
-                || !(request.logoUrl().isEmpty() || request.logoUrl().startsWith("/assets/")
+        if (request.logoUrl() == null || request.logoUrl().length() > 500 || !(request.logoUrl().isEmpty() || request.logoUrl().startsWith("/assets/")
                 || request.logoUrl().startsWith("/api/")
                 || request.logoUrl().startsWith("https://"))) {
             throw new IllegalArgumentException("logoUrl must be an asset/media path or HTTPS URL");
@@ -111,8 +110,7 @@ public class AssetConfigurationController {
         requireText(request.networkCode(), "networkCode", 32);
         if (!request.networkCode().matches("[A-Z0-9][A-Z0-9_-]{0,31}")) throw new IllegalArgumentException("invalid network code");
         requireText(request.displayName(), "displayName", 100);
-        if (request.contractAddress() == null || request.contractAddress().length() > 128
-                || !request.contractAddress().equals(request.contractAddress().trim())
+        if (request.contractAddress() == null || request.contractAddress().length() > 128 || !request.contractAddress().equals(request.contractAddress().trim())
                 || (request.nativeAsset() != request.contractAddress().isEmpty())) {
             throw new IllegalArgumentException("native asset requires empty contract; token requires a contract address");
         }

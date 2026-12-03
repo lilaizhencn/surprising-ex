@@ -11,9 +11,7 @@ public final class CachedRequestBody {
     private CachedRequestBody() {}
     public static JsonNode requestTree(HttpServletRequest request, byte[] body, ObjectMapper mapper) {
         if (body == null || body.length == 0) return null;
-        if (request != null && request.getAttribute(JSON_TREE) instanceof CachedJsonTree cached && cached.body() == body) {
-            return cached.tree();
-        }
+        if (request != null && request.getAttribute(JSON_TREE) instanceof CachedJsonTree cached && cached.body() == body) { return cached.tree(); }
         JsonNode tree = mapper.readTree(body);
         if (request != null) { request.setAttribute(JSON_TREE, new CachedJsonTree(body, tree)); }
         return tree;

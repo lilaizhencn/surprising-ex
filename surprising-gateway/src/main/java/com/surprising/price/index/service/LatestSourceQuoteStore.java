@@ -10,9 +10,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class LatestSourceQuoteStore {
     private final ConcurrentMap<String, SourceQuote> quotes = new ConcurrentHashMap<>();
-    public void put(String instrumentId, IndexPriceProperties.SourceConfig source, SourceQuote quote) {
-        quotes.put(key(instrumentId, source), quote);
-    }
+    public void put(String instrumentId, IndexPriceProperties.SourceConfig source, SourceQuote quote) { quotes.put(key(instrumentId, source), quote); }
     public Optional<SourceQuote> latest(String instrumentId, IndexPriceProperties.SourceConfig source) {
         return Optional.ofNullable(quotes.get(key(instrumentId, source)));
     }

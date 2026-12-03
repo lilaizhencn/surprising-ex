@@ -101,12 +101,8 @@ public class AnnouncementService {
         int unread=userId==null?0:repository.countClient(filter,userId,true,now);
         return new ClientPage(items,unread,offset,limit,offset+items.size()<count);
     }
-    public Announcement clientGet(String authorization,long id,ClientFilter filter) {
-        return findClient(id,filter,optionalUserId(authorization));
-    }
-    public int unreadCount(String authorization,ClientFilter filter) {
-        return repository.countClient(filter,user(authorization).userId(),true,Instant.now());
-    }
+    public Announcement clientGet(String authorization,long id,ClientFilter filter) { return findClient(id,filter,optionalUserId(authorization)); }
+    public int unreadCount(String authorization,ClientFilter filter) { return repository.countClient(filter,user(authorization).userId(),true,Instant.now()); }
     @Transactional
     public Announcement markRead(String authorization,long id,ClientFilter filter) {
         long userId=user(authorization).userId();
@@ -116,9 +112,7 @@ public class AnnouncementService {
         return findClient(id,filter,userId);
     }
     @Transactional
-    public int markAllRead(String authorization,ClientFilter filter) {
-        return reads.markAllRead(user(authorization).userId(),filter,Instant.now());
-    }
+    public int markAllRead(String authorization,ClientFilter filter) { return reads.markAllRead(user(authorization).userId(),filter,Instant.now()); }
     private Announcement findClient(long id,ClientFilter filter,Long userId) {
         return repository.findClient(id,filter,userId,Instant.now()).map(row->clientView(row,filter,renderer.render(java.util.Collections.singletonList(row.bodyHtml())).get(row.bodyHtml()))).orElseThrow(this::missing);
     }
@@ -143,8 +137,7 @@ public class AnnouncementService {
         return rows.stream().map(row->new Announcement(row.id(),row.category(),row.status(),row.priority(),
                 targetValues(targetsById,row.id(),"PLACEMENT"),targetValues(targetsById,row.id(),"PRODUCT_LINE"),
                 targetValues(targetsById,row.id(),"PLATFORM"),row.startsAt(),row.expiresAt(),row.version(),
-                translationsById.getOrDefault(row.id(),List.of()),null,null,null,null,null,null,row.createdAt(),row.updatedAt(),
-                effectiveStatus(row))).toList();
+                translationsById.getOrDefault(row.id(),List.of()),null,null,null,null,null,null,row.createdAt(),row.updatedAt(), effectiveStatus(row))).toList();
     }
     private List<String> targetValues(Map<Long,List<TargetRow>> rows,long id,String type) {
         return rows.getOrDefault(id,List.of()).stream().filter(row->row.type().equals(type)).map(TargetRow::value).toList();

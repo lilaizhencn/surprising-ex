@@ -20,15 +20,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class OpenCapitalApiService {
-    private static final Map<String, AccountType[]> TRANSFER_ROUTES = Map.of(
-            "MAIN_UMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.USDT_PERPETUAL},
+    private static final Map<String, AccountType[]> TRANSFER_ROUTES = Map.of("MAIN_UMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.USDT_PERPETUAL},
             "UMFUTURE_MAIN", new AccountType[]{AccountType.USDT_PERPETUAL, AccountType.FUNDING},
             "MAIN_CM", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
             "CM_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
             "MAIN_CMFUTURE", new AccountType[]{AccountType.FUNDING, AccountType.COIN_PERPETUAL},
             "CMFUTURE_MAIN", new AccountType[]{AccountType.COIN_PERPETUAL, AccountType.FUNDING},
-            "MAIN_SPOT", new AccountType[]{AccountType.FUNDING, AccountType.SPOT},
-            "SPOT_MAIN", new AccountType[]{AccountType.SPOT, AccountType.FUNDING});
+            "MAIN_SPOT", new AccountType[]{AccountType.FUNDING, AccountType.SPOT}, "SPOT_MAIN", new AccountType[]{AccountType.SPOT, AccountType.FUNDING});
     private final GatewayProperties properties;
     private final AccountService accountService;
     private final SensitiveActionVerificationService verificationService;
@@ -71,8 +69,7 @@ public class OpenCapitalApiService {
         long userId = support.authenticate(request, "READ");
         String chain = support.requiredParameter(request, "network");
         String coin = support.requiredParameter(request, "coin");
-        Map<String, Object> result = WalletFundingService.resolveOrCreateChainAddress(
-                userId, chain, 1L, null, depositAddressRepository, custodyWalletClient);
+        Map<String, Object> result = WalletFundingService.resolveOrCreateChainAddress(userId, chain, 1L, null, depositAddressRepository, custodyWalletClient);
         return support.json(HttpStatus.OK, Map.of("coin", coin, "address", result == null ? "" : support.stringValue(result.get("address")),
                 "tag", result == null ? "" : support.stringValue(result.get("memo")), "url", ""));
     }
@@ -98,10 +95,8 @@ public class OpenCapitalApiService {
             List<Map<String, Object>> networkList = new ArrayList<>();
             for (Network route : enabledRoutes) {
                 if (route.assetId() != asset.assetId()) continue;
-                Map<String, Object> chain = custodyChains.stream()
-                        .filter(c -> route.networkCode().equals(c.get("chain")) && Boolean.TRUE.equals(c.get("enabled"))
-                                && c.get("assetSymbols") instanceof Collection<?> s && s.contains(asset.asset()))
-                        .findFirst().orElse(null);
+                Map<String, Object> chain = custodyChains.stream().filter(c -> route.networkCode().equals(c.get("chain")) && Boolean.TRUE.equals(c.get("enabled"))
+                                && c.get("assetSymbols") instanceof Collection<?> s && s.contains(asset.asset())).findFirst().orElse(null);
                 if (chain == null) continue;
                 networkList.add(networkEntry(asset, route, chain));
             }
@@ -136,8 +131,7 @@ public class OpenCapitalApiService {
         Map<String, List<Map<String, Object>>> byAsset = new LinkedHashMap<>();
         for (Map<String, Object> chain : custodyChains) {
             String network = support.stringValue(chain.get("chain"));
-            if (!Boolean.TRUE.equals(chain.get("enabled")) || network.isBlank()
-                    || !(chain.get("assetSymbols") instanceof List<?> assetList)) continue;
+            if (!Boolean.TRUE.equals(chain.get("enabled")) || network.isBlank() || !(chain.get("assetSymbols") instanceof List<?> assetList)) continue;
             boolean withdrawEnabled = Boolean.TRUE.equals(chain.get("withdrawalEnabled"));
             for (Object asset : assetList) {
                 String norm = String.valueOf(asset).trim().toUpperCase(Locale.ROOT);
@@ -147,8 +141,7 @@ public class OpenCapitalApiService {
                         "depositEnable", true, "withdrawEnable", withdrawEnabled, "isDefault", list.isEmpty()));
             }
         }
-        return byAsset.entrySet().stream()
-                .map(e -> Map.<String, Object>of("coin", e.getKey(), "name", e.getKey(), "networkList", e.getValue())).toList();
+        return byAsset.entrySet().stream().map(e -> Map.<String, Object>of("coin", e.getKey(), "name", e.getKey(), "networkList", e.getValue())).toList();
     }
     public ResponseEntity<byte[]> withdrawQuote(HttpServletRequest request, byte[] body) {
         support.authenticate(request, "WITHDRAW", body);
@@ -162,10 +155,8 @@ public class OpenCapitalApiService {
         boolean apiKeyRequest = Guards.hasText(apiKeyHeader);
         long userId = support.authenticate(request, "WITHDRAW", body);
         String key = support.idempotencyKey(params, request, "withdrawOrderId or Idempotency-Key is required", "withdrawOrderId", "clientOrderId");
-        var intent = new CustodyWithdrawalService.WithdrawalRequest(
-                null, support.required(params, "network"), support.required(params, "coin"),
-                support.required(params, "address"), support.required(params, "amount"), null,
-                Long.parseLong(support.required(params, "networkRevision")));
+        var intent = new CustodyWithdrawalService.WithdrawalRequest(null, support.required(params, "network"), support.required(params, "coin"),
+                support.required(params, "address"), support.required(params, "amount"), null, Long.parseLong(support.required(params, "networkRevision")));
         var result = withdrawalService.replay(userId, key, intent);
         if (result == null) {
             if (!verificationService.verify(userId, apiKeyRequest ? "API_WITHDRAWAL" : "WITHDRAWAL",
@@ -176,8 +167,7 @@ public class OpenCapitalApiService {
             complianceService.requireWithdrawalEligibility(userId);
             result = withdrawalService.submit(userId, key, intent);
         }
-        return support.json(HttpStatus.OK, Map.of(
-                "id", result.walletWithdrawalId() == null ? result.withdrawalId().toString() : result.walletWithdrawalId(),
+        return support.json(HttpStatus.OK, Map.of("id", result.walletWithdrawalId() == null ? result.withdrawalId().toString() : result.walletWithdrawalId(),
                 "withdrawalId", result.withdrawalId().toString(), "status", result.status(), "msg", "success", "success", true,
                 "amount", result.amount(), "platformFee", result.fee(), "receivedAmount", result.receivedAmount()));
     }

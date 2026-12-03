@@ -27,19 +27,16 @@ public class LifecycleBusinessSettingsService {
     private final InsuranceProperties insurance;
     private final AdlProperties adl;
     private final ApplicationEventPublisher events;
-    private final java.util.concurrent.atomic.AtomicReference<LifecycleSettingsSnapshot> current =
-            new java.util.concurrent.atomic.AtomicReference<>();
+    private final java.util.concurrent.atomic.AtomicReference<LifecycleSettingsSnapshot> current = new java.util.concurrent.atomic.AtomicReference<>();
     public LifecycleBusinessSettingsService(LifecycleBusinessSettingsRepository settings, RiskProperties risk,
             @Autowired(required = false) FundingProperties funding, LiquidationProperties liquidation,
             InsuranceProperties insurance, AdlProperties adl, ApplicationEventPublisher events) {
         this.settings = settings; this.line = risk.getProductLine(); this.funding = funding;
         this.liquidation = liquidation; this.insurance = insurance; this.adl = adl; this.events = events;
     }
-    @PostConstruct
-    public void initialize() {
+    @PostConstruct public void initialize() {
         if (!line.isDerivative()) {
-            installIfNewer(new LifecycleSettingsSnapshot(1L, LifecycleBusinessSettings.initial(),
-                    "SYSTEM", "spot non-derivative", Instant.now()));
+            installIfNewer(new LifecycleSettingsSnapshot(1L, LifecycleBusinessSettings.initial(), "SYSTEM", "spot non-derivative", Instant.now()));
             return;
         }
         settings.initialize(line, LifecycleBusinessSettings.initial());

@@ -7,11 +7,8 @@ import java.util.List;
 /** API Key管理的请求和响应；秘密只出现在首次创建响应中。 */
 public final class ApiKeyModels {
     private ApiKeyModels() { }
-    public record CreateApiKeyRequest(@NotBlank @Size(max = 80) String label, List<String> permissions, List<String> ipAllowlist,
-                                      Long subUserId) {
-        public CreateApiKeyRequest(String label, List<String> permissions, List<String> ipAllowlist) {
-            this(label, permissions, ipAllowlist, null);
-        }
+    public record CreateApiKeyRequest(@NotBlank @Size(max = 80) String label, List<String> permissions, List<String> ipAllowlist, Long subUserId) {
+        public CreateApiKeyRequest(String label, List<String> permissions, List<String> ipAllowlist) { this(label, permissions, ipAllowlist, null); }
     }
     public record RevokeApiKeyRequest(@NotBlank String apiKey) {
     }

@@ -15,8 +15,7 @@ public final class CoreArithmetic {
             long scaled = Math.multiplyExact(value, multiplier) / divisor;
             return Math.min(Math.max(scaled, floor), cap);
         } catch (ArithmeticException overflow) {
-            return big(value).multiply(big(multiplier)).divide(big(divisor))
-                    .max(big(floor)).min(big(cap)).longValueExact();
+            return big(value).multiply(big(multiplier)).divide(big(divisor)).max(big(floor)).min(big(cap)).longValueExact();
         }
     }
     public static long scalePpmCeiling(long value, long ratePpm) {
@@ -49,8 +48,7 @@ public final class CoreArithmetic {
     }
     public static long divideRounded(BigInteger numerator, BigInteger denominator) {
         BigInteger[] values = numerator.divideAndRemainder(denominator);
-        BigInteger result = values[1].shiftLeft(1).compareTo(denominator) >= 0
-                ? values[0].add(BigInteger.ONE) : values[0];
+        BigInteger result = values[1].shiftLeft(1).compareTo(denominator) >= 0 ? values[0].add(BigInteger.ONE) : values[0];
         return result.longValueExact();
     }
     public static long divideRounded(long numerator, long denominator) {

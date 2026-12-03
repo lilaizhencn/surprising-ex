@@ -11,14 +11,11 @@ public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine product
         CoreMarginMode marginMode, CorePositionSide positionSide, CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence,
         long triggeredPriceTicks, String rejectReason, long expiresAtEpochMillis, long triggeredAtEpochMillis, long createdAtEpochMillis,
         long updatedAtEpochMillis, long revision, CoreTriggerPriceSource priceSource) {
-    public CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId,
-                                     String clientTriggerOrderId, String ocoGroupId, String instrumentId,
-                                     CoreOrderSide side, CoreTriggerOrderType triggerType,
-                                     CoreTriggerCondition triggerCondition, long triggerPriceTicks,
+    public CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId,
+                                     CoreOrderSide side, CoreTriggerOrderType triggerType, CoreTriggerCondition triggerCondition, long triggerPriceTicks,
                                      long activationPriceTicks, long callbackRatePpm, long highestPriceTicks,
                                      long lowestPriceTicks, long activatedAtEpochMillis, CoreOrderType orderType,
-                                     CoreTimeInForce timeInForce, long priceTicks, long quantitySteps,
-                                     CoreMarginMode marginMode, CorePositionSide positionSide,
+                                     CoreTimeInForce timeInForce, long priceTicks, long quantitySteps, CoreMarginMode marginMode, CorePositionSide positionSide,
                                      CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence,
                                      long triggeredPriceTicks, String rejectReason, long expiresAtEpochMillis, long triggeredAtEpochMillis,
                                      long createdAtEpochMillis, long updatedAtEpochMillis, long revision) {
@@ -26,8 +23,7 @@ public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine product
                 triggerCondition, triggerPriceTicks, activationPriceTicks, callbackRatePpm, highestPriceTicks,
                 lowestPriceTicks, activatedAtEpochMillis, orderType, timeInForce, priceTicks, quantitySteps,
                 marginMode, positionSide, status, placedOrderId, triggerSequence, triggeredPriceTicks,
-                rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis,
-                updatedAtEpochMillis, revision, CoreTriggerPriceSource.MARK);
+                rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis, updatedAtEpochMillis, revision, CoreTriggerPriceSource.MARK);
     }
     public CoreTriggerOrderStateView {
         clientTriggerOrderId = Objects.requireNonNullElse(clientTriggerOrderId, "");

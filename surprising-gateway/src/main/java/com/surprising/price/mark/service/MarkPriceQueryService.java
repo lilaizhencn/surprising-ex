@@ -18,9 +18,7 @@ public class MarkPriceQueryService {
         this.tickRepository = tickRepository;
         this.markPriceCache = markPriceCache;
     }
-    public MarkPriceResponse latest(String instrumentId) {
-        return toResponse(markPriceCache.requireFresh(normalizeSymbol(instrumentId)));
-    }
+    public MarkPriceResponse latest(String instrumentId) { return toResponse(markPriceCache.requireFresh(normalizeSymbol(instrumentId))); }
     public MarkPriceQueryResponse history(String instrumentId, Instant startTime, Instant endTime, int limit) {
         validateRange(startTime, endTime);
         String normalized = normalizeSymbol(instrumentId);

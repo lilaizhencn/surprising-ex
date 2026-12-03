@@ -34,10 +34,7 @@ public final class OptionQuoteService {
         this(instruments, Clock.systemUTC());
         Guards.rejectIf(properties.getProductLine() != ProductLine.OPTION, "option market view requires OPTION product");
     }
-    public OptionQuoteService(InstrumentSnapshotCache instruments, Clock clock) {
-        this.instruments = instruments;
-        this.clock = clock;
-    }
+    public OptionQuoteService(InstrumentSnapshotCache instruments, Clock clock) { this.instruments = instruments; this.clock = clock; }
     @EventListener
     public void onPrice(PricePublishedEvent publication) {
         if (publication == null || publication.eventType() != PriceEventType.MARK_PRICE
@@ -52,16 +49,13 @@ public final class OptionQuoteService {
         Guards.rejectIf(mark.productLine() != ProductLine.OPTION || mark.sequence() <= 0 || mark.instrumentChangeId() <= 0 || !Integer.toString(instrumentId).equals(mark.instrumentId()), "option price identity mismatch");
         var instrument = instruments.current(ProductLine.OPTION, instrumentId).orElse(null);
         if (!active(instrument, clock.instant())) return;
-        latest.compute(mark.instrumentId(), (id, previous) -> previous == null
-                || mark.instrumentChangeId() > previous.result().instrumentChangeId()
-                || mark.instrumentChangeId() == previous.result().instrumentChangeId() && mark.sequence() > previous.result().sequence()
-                ? publication : previous);
+        latest.compute(mark.instrumentId(), (id, previous) -> previous == null || mark.instrumentChangeId() > previous.result().instrumentChangeId()
+                || mark.instrumentChangeId() == previous.result().instrumentChangeId() && mark.sequence() > previous.result().sequence() ? publication : previous);
     }
     public OptionQuote quote(int id) {
         String instrumentId = Integer.toString(id);
         if (!instruments.initialized(ProductLine.OPTION)) throw unavailable();
-        var instrument = instruments.current(ProductLine.OPTION, id)
-                .orElseThrow(() -> OptionQuoteException.notFound());
+        var instrument = instruments.current(ProductLine.OPTION, id).orElseThrow(() -> OptionQuoteException.notFound());
         var now = clock.instant();
         if (!active(instrument, now)) throw unavailable();
         var publication = latest.get(instrumentId);
@@ -69,22 +63,17 @@ public final class OptionQuoteService {
         var mark = publication.result();
         var index = publication.indexInput();
         var reference = index == null ? null : index.optionReference();
-        if (mark.instrumentChangeId() != instrument.changeId() || !usable(mark.status())
-                || !fresh(mark.eventTime(), now) || !fresh(mark.publishedAt(), now)
+        if (mark.instrumentChangeId() != instrument.changeId() || !usable(mark.status()) || !fresh(mark.eventTime(), now) || !fresh(mark.publishedAt(), now)
                 || mark.publishedAt().isBefore(mark.eventTime())
                 || index == null || !instrumentId.equals(index.instrumentId()) || !usable(index.status()) || !positive(index.indexPrice())
-                || !fresh(index.eventTime(), now) || reference == null
-                || reference.expiryTime().toEpochMilli() != instrument.expiryTime().toEpochMilli()
+                || !fresh(index.eventTime(), now) || reference == null || reference.expiryTime().toEpochMilli() != instrument.expiryTime().toEpochMilli()
                 || !positive(mark.markPrice()) || !positive(mark.indexPrice()) || !positive(mark.sameExpiryForwardPrice())
-                || mark.markPrice().compareTo(reference.premiumPrice()) != 0
-                || mark.indexPrice().compareTo(index.indexPrice()) != 0
+                || mark.markPrice().compareTo(reference.premiumPrice()) != 0 || mark.indexPrice().compareTo(index.indexPrice()) != 0
                 || mark.sameExpiryForwardPrice().compareTo(reference.sameExpiryForwardPrice()) != 0)
             throw unavailable();
         Long scale = instruments.scale(ProductLine.OPTION, instrument.quoteAsset()).orElse(null);
-        if (scale == null || !isPowerOfTen(scale)
-                || instrument.strikePriceUnits() == null || instrument.strikePriceUnits() <= 0
-                || instrument.settleAssetId() != instrument.quoteAssetId()
-                || instrument.optionExerciseStyle() != OptionExerciseStyle.EUROPEAN
+        if (scale == null || !isPowerOfTen(scale) || instrument.strikePriceUnits() == null || instrument.strikePriceUnits() <= 0
+                || instrument.settleAssetId() != instrument.quoteAssetId() || instrument.optionExerciseStyle() != OptionExerciseStyle.EUROPEAN
                 || instrument.settlementMethod() != ContractSettlementMethod.CASH) throw unavailable();
         if (instrument.priceTickUnits() <= 0 || mark.markPriceUnits() <= 0 || mark.markPriceTicks() <= 0) throw unavailable();
         long units;
@@ -98,8 +87,7 @@ public final class OptionQuoteService {
         double years = Duration.between(now, instrument.expiryTime()).toMillis() / (365.0 * 86400 * 1000);
         var greeks = Black76Reference.infer(instrument.optionType() == OptionType.CALL,
                 mark.sameExpiryForwardPrice().doubleValue(), strike.doubleValue(), mark.markPrice().doubleValue(), years);
-        var intrinsic = instrument.optionType() == OptionType.CALL
-                ? mark.indexPrice().subtract(strike).max(BigDecimal.ZERO)
+        var intrinsic = instrument.optionType() == OptionType.CALL ? mark.indexPrice().subtract(strike).max(BigDecimal.ZERO)
                 : strike.subtract(mark.indexPrice()).max(BigDecimal.ZERO);
         Instant validUntil = mark.eventTime().plus(MAX_AGE);
         if (index.eventTime().plus(MAX_AGE).isBefore(validUntil)) validUntil = index.eventTime().plus(MAX_AGE);
@@ -130,10 +118,7 @@ public final class OptionQuoteService {
     private static boolean isPowerOfTen(long scale) {
         if (scale <= 0) return false;
         long value = scale;
-        while (value > 1) {
-            if (value % 10 != 0) return false;
-            value /= 10;
-        }
+        while (value > 1) { if (value % 10 != 0) return false; value /= 10; }
         return true;
     }
     private static OptionQuoteException unavailable() { return OptionQuoteException.unavailable(); }

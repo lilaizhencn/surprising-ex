@@ -34,10 +34,7 @@ public class GlobalGatewayExceptionHandler {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalGatewayExceptionHandler.class);
     public static class StatusException extends RuntimeException {
         private final int status;
-        public StatusException(int status, String message) {
-            super(message);
-            this.status = status;
-        }
+        public StatusException(int status, String message) { super(message); this.status = status; }
         public int status() { return status; }
     }
     @ModelAttribute
@@ -63,8 +60,7 @@ public class GlobalGatewayExceptionHandler {
         };
         var response = ResponseEntity.status(status).cacheControl(CacheControl.noStore());
         if (status == HttpStatus.BAD_REQUEST)
-            return response.body(Map.of("code", failure.reason().name(), "group", failure.group(),
-                    "message", "Reduce the requested batch or response size"));
+            return response.body(Map.of("code", failure.reason().name(), "group", failure.group(), "message", "Reduce the requested batch or response size"));
         return response.header(HttpHeaders.RETRY_AFTER, Long.toString(failure.retryAfterSeconds()))
                 .body(Map.of("code", failure.reason().name(), "group", failure.group(), "retryAfterSeconds", failure.retryAfterSeconds()));
     }
@@ -84,8 +80,7 @@ public class GlobalGatewayExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, failure.getMessage());
     }
     @ExceptionHandler(ReadViewUnavailableException.class)
-    public Object readViewUnavailable(ReadViewUnavailableException failure, HandlerMethod handler,
-                                      HttpServletResponse response) throws IOException {
+    public Object readViewUnavailable(ReadViewUnavailableException failure, HandlerMethod handler, HttpServletResponse response) throws IOException {
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         log.warn("503 read-view unavailable: message={}", failure.getMessage());
         response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value(), failure.getMessage());
@@ -98,8 +93,7 @@ public class GlobalGatewayExceptionHandler {
             DataAccessException.class, KycDocumentStorageException.class, MaxUploadSizeExceededException.class})
     public ResponseEntity<?> dataOrUploadException(RuntimeException failure, HandlerMethod handler) throws Exception {
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
-        if (isAffiliate(handler) && (failure instanceof QueryTimeoutException
-                || failure instanceof DataAccessResourceFailureException)) {
+        if (isAffiliate(handler) && (failure instanceof QueryTimeoutException || failure instanceof DataAccessResourceFailureException)) {
             return affiliateUnavailable();
         }
         throw failure;
@@ -117,14 +111,12 @@ public class GlobalGatewayExceptionHandler {
     }
     @ExceptionHandler(LegalProblem.class)
     public ResponseEntity<Map<String, String>> legalProblem(LegalProblem problem) {
-        return ResponseEntity.status(problem.kind().status())
-                .body(Map.of("code", "LEGAL_" + problem.kind().name(), "message", problem.getMessage()));
+        return ResponseEntity.status(problem.kind().status()).body(Map.of("code", "LEGAL_" + problem.kind().name(), "message", problem.getMessage()));
     }
     @ExceptionHandler(LoginVerificationService.VerificationFailure.class)
     public ResponseEntity<Map<String, String>> verificationFailure(LoginVerificationService.VerificationFailure failure) {
         String msg = failure.getMessage() == null ? "" : failure.getMessage();
-        int status = msg.contains("RATE_LIMITED") ? 429
-                : msg.contains("UNAVAILABLE") || msg.contains("DELIVERY_FAILED") ? 503 : 400;
+        int status = msg.contains("RATE_LIMITED") ? 429 : msg.contains("UNAVAILABLE") || msg.contains("DELIVERY_FAILED") ? 503 : 400;
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(Map.of("message", msg));
     }
     @ExceptionHandler(com.surprising.gateway.provider.auth.exception.AccountFrozenException.class)
@@ -144,11 +136,8 @@ public class GlobalGatewayExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> illegalArgument(IllegalArgumentException failure, HandlerMethod handler) {
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
-        if (isAffiliate(handler)) {
-            return ResponseEntity.badRequest().body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
-        }
-        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore())
-                .body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
+        if (isAffiliate(handler)) { return ResponseEntity.badRequest().body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage())); }
+        return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(Map.of("message", failure.getMessage() == null ? "" : failure.getMessage()));
     }
     @ExceptionHandler(ProjectionReadResult.ResponseTooLargeException.class)
     public ProblemDetail projectionTooLarge(ProjectionReadResult.ResponseTooLargeException failure) {
@@ -162,8 +151,7 @@ public class GlobalGatewayExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public Object responseStatusException(ResponseStatusException failure, HandlerMethod handler) {
         if (isAffiliate(handler)) {
-            return ResponseEntity.status(failure.getStatusCode()).body(Map.of("message",
-                    failure.getReason() == null ? "返佣请求暂不可用，请稍后重试" : failure.getReason()));
+            return ResponseEntity.status(failure.getStatusCode()).body(Map.of("message", failure.getReason() == null ? "返佣请求暂不可用，请稍后重试" : failure.getReason()));
         }
         if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         throw failure;
@@ -175,8 +163,7 @@ public class GlobalGatewayExceptionHandler {
         throw failure;
     }
     private static ResponseEntity<Map<String, String>> affiliateUnavailable() {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(Map.of("message", "返佣资料暂不可用，请稍后刷新或联系平台核对"));
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", "返佣资料暂不可用，请稍后刷新或联系平台核对"));
     }
     private static boolean isC2c(HandlerMethod handler) {
         return handler != null && handler.getBeanType().getPackageName().startsWith("com.surprising.gateway.c2c");

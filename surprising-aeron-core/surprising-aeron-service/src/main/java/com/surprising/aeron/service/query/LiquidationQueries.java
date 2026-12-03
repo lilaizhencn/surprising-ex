@@ -47,12 +47,10 @@ public final class LiquidationQueries {
         return new CoreLiquidationWorkView(work.productLine(), work.nextCursorLiquidationId(), work.complete(),
                 work.riskScanContinuation(), work.actions(), resolutions);
     }
-    public static CoreRiskScanContinuation continuation(AccountBook accountBook, IdIndex identities,
-            CoreLiquidationWorkView.Purpose purpose) {
+    public static CoreRiskScanContinuation continuation(AccountBook accountBook, IdIndex identities, CoreLiquidationWorkView.Purpose purpose) {
         if (purpose != CoreLiquidationWorkView.Purpose.EXECUTION) return null;
         if (accountBook.riskScanCount() > OperationalQueries.MAX_INDEX_SCAN) throw new QueryTooLargeException();
         RiskScanner.State selected = accountBook.firstRiskIncompleteScan();
-        return selected == null ? null : new CoreRiskScanContinuation(identities.instrumentId(selected.symbolId()),
-                        selected.priceSequence(), selected.lastUserId());
+        return selected == null ? null : new CoreRiskScanContinuation(identities.instrumentId(selected.symbolId()), selected.priceSequence(), selected.lastUserId());
     }
 }

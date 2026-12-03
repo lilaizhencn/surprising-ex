@@ -18,12 +18,9 @@ public class PriceBusinessSettingsRepository {
     public PriceBusinessSettingsRepository(JpaSqlOperations jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
-        this.settingsReader = json.rebuild()
-                .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+        this.settingsReader = json.rebuild().disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
                 .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
-                        DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build().readerFor(PriceBusinessSettings.class);
+                        DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build().readerFor(PriceBusinessSettings.class);
     }
     public void initialize(ProductLine line, PriceBusinessSettings initial) {
         jdbc.update("INSERT INTO price_business_settings(product_line,settings,version,updated_by,reason) VALUES (?,?::jsonb,1,'SYSTEM','initial price settings') ON CONFLICT DO NOTHING",

@@ -24,19 +24,14 @@ public class PriceBusinessSettingsService {
     private final MarkPriceProperties mark;
     private final ProductLine line;
     private final ApplicationEventPublisher events;
-    private final java.util.concurrent.atomic.AtomicReference<PriceSettingsSnapshot> current =
-            new java.util.concurrent.atomic.AtomicReference<>();
+    private final java.util.concurrent.atomic.AtomicReference<PriceSettingsSnapshot> current = new java.util.concurrent.atomic.AtomicReference<>();
     public PriceBusinessSettingsService(PriceBusinessSettingsRepository settings, ObjectMapper json,
             IndexPriceProperties index, MarkPriceProperties mark, ApplicationEventPublisher events) {
         this.settings = settings; this.json = json; this.index = index; this.mark = mark; this.events = events;
         this.line = index.getProductLine();
         Guards.rejectIf(line == null || line != mark.getProductLine(), "index and mark settings product line mismatch");
     }
-    @PostConstruct
-    public void initialize() {
-        settings.initialize(line, PriceBusinessSettings.initial());
-        reload();
-    }
+    @PostConstruct public void initialize() { settings.initialize(line, PriceBusinessSettings.initial()); reload(); }
     public PriceSettingsSnapshot current() {
         var snapshot = current.get();
         Guards.rejectStateIf(snapshot == null, "price settings not initialized");

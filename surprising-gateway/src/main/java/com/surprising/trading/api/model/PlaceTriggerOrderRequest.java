@@ -24,8 +24,7 @@ public record PlaceTriggerOrderRequest(
         positionSide = PositionSide.defaultIfNull(positionSide);
         priceSource = priceSource == null ? TriggerPriceSource.MARK : priceSource;
     }
-    public PlaceTriggerOrderRequest(long userId, String clientTriggerOrderId, String ocoGroupId,
-                                    String instrumentId, OrderSide side, TriggerOrderType triggerType,
+    public PlaceTriggerOrderRequest(long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId, OrderSide side, TriggerOrderType triggerType,
                                     long triggerPriceTicks, Long activationPriceTicks, Long callbackRatePpm,
                                     OrderType orderType, TimeInForce timeInForce, long priceTicks,
                                     long quantitySteps, MarginMode marginMode, PositionSide positionSide, Instant expiresAt) {
@@ -41,8 +40,7 @@ public record PlaceTriggerOrderRequest(
     }
     public PlaceTriggerOrderRequest(long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId, OrderSide side,
                                     TriggerOrderType triggerType, long triggerPriceTicks, OrderType orderType, TimeInForce timeInForce,
-                                    long priceTicks, long quantitySteps, MarginMode marginMode, PositionSide positionSide,
-                                    Instant expiresAt) {
+                                    long priceTicks, long quantitySteps, MarginMode marginMode, PositionSide positionSide, Instant expiresAt) {
         this(userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType,
                 triggerPriceTicks, null, null, orderType, timeInForce, priceTicks, quantitySteps, marginMode, positionSide, expiresAt);
     }

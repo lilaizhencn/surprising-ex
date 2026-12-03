@@ -7,10 +7,7 @@ import io.aeron.cluster.RecordingLog;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /** Purges command-log segments older than the retained history on one running node. */
 public final class ArchiveHistoryRetentionMain {
@@ -36,10 +33,7 @@ public final class ArchiveHistoryRetentionMain {
             throw new IllegalArgumentException("cluster dir, aeron dir and export checkpoint are required");
         }
         CoreGuards.rejectIf(retentionDays < 1, "retention days must be positive");
-        if (!Files.isRegularFile(checkpoint)) {
-            System.out.println("RETENTION=SKIPPED reason=export-checkpoint-missing");
-            return;
-        }
+        if (!Files.isRegularFile(checkpoint)) { System.out.println("RETENTION=SKIPPED reason=export-checkpoint-missing"); return; }
         long exported = ArchiveHistoryRetention.readExportLogPosition(checkpoint);
         List<ArchiveHistoryRetention.Snapshot> snapshots = new ArrayList<>();
         Set<Long> termRecordings = new LinkedHashSet<>();
@@ -48,24 +42,18 @@ public final class ArchiveHistoryRetentionMain {
                 if (entry.type == RecordingLog.ENTRY_TYPE_TERM && entry.isValid) {
                     termRecordings.add(entry.recordingId);
                 } else if (entry.type == RecordingLog.ENTRY_TYPE_SNAPSHOT) {
-                    snapshots.add(new ArchiveHistoryRetention.Snapshot(
-                            entry.logPosition, entry.timestamp, entry.serviceId, entry.isValid));
+                    snapshots.add(new ArchiveHistoryRetention.Snapshot(entry.logPosition, entry.timestamp, entry.serviceId, entry.isValid));
                 }
             }
         }
-        long purgePosition = ArchiveHistoryRetention.commandLogPurgePosition(
-                snapshots, exported, System.currentTimeMillis(), Duration.ofDays(retentionDays));
+        long purgePosition = ArchiveHistoryRetention.commandLogPurgePosition(snapshots, exported, System.currentTimeMillis(), Duration.ofDays(retentionDays));
         if (purgePosition < 0 || termRecordings.isEmpty()) {
             System.out.printf("RETENTION=IDLE exported=%d purgePosition=%d%n", exported, purgePosition);
             return;
         }
         long deleted = 0;
-        try (AeronArchive archive = AeronArchive.connect(new AeronArchive.Context()
-                .aeronDirectoryName(aeronDir.toString())
-                .controlRequestChannel(controlChannel)
-                .controlResponseChannel(controlChannel))) {
-            for (long recordingId : termRecordings) deleted += purge(archive, recordingId, purgePosition);
-        }
+        try (AeronArchive archive = AeronArchive.connect(new AeronArchive.Context().aeronDirectoryName(aeronDir.toString()).controlRequestChannel(controlChannel)
+                .controlResponseChannel(controlChannel))) { for (long recordingId : termRecordings) deleted += purge(archive, recordingId, purgePosition); }
         System.out.printf("RETENTION=PURGED position=%d segments=%d%n", purgePosition, deleted);
     }
     private static long purge(AeronArchive archive, long recordingId, long purgePosition) {

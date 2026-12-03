@@ -8,9 +8,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.*;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
@@ -41,8 +39,7 @@ public class VeriffKycProvider implements KycProvider {
             verification.put("person", Map.of("nationality", request.country()));
             if (Guards.hasText(veriff.getCallbackUrl())) verification.put("callback", veriff.getCallbackUrl());
             byte[] payload = mapper.writeValueAsBytes(Map.of("verification", verification));
-            HttpRequest req = HttpRequest.newBuilder(URI.create(veriff.getBaseUrl() + "/v1/sessions"))
-                    .timeout(Duration.ofSeconds(15))
+            HttpRequest req = HttpRequest.newBuilder(URI.create(veriff.getBaseUrl() + "/v1/sessions")).timeout(Duration.ofSeconds(15))
                     .header("X-AUTH-CLIENT", veriff.getApiKey()).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofByteArray(payload)).build();
             HttpResponse<byte[]> response = http.send(req, HttpResponse.BodyHandlers.ofByteArray());

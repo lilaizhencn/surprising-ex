@@ -10,8 +10,7 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code gateway_support_ticket_notes} 表。 */
 @Repository
 public class SupportTicketNoteRepository {
-    private static final List<AdminCursorPage.SortSpec> NOTE_SORTS = List.of(
-            new AdminCursorPage.SortSpec("createdAt", "created_at", "note_id", false),
+    private static final List<AdminCursorPage.SortSpec> NOTE_SORTS = List.of(new AdminCursorPage.SortSpec("createdAt", "created_at", "note_id", false),
             new AdminCursorPage.SortSpec("createdAt", "created_at", "note_id", true));
     private final JpaSqlOperations jdbcTemplate;
     public SupportTicketNoteRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }

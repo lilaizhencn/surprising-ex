@@ -5,9 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -19,15 +17,13 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class MarketVolatilityAlertService {
     private static final Logger log = LoggerFactory.getLogger(MarketVolatilityAlertService.class);
-    private static final DateTimeFormatter HOUR_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HH")
-            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter HOUR_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HH").withZone(ZoneId.systemDefault());
     private static final int ALERT_BATCH_LIMIT = 500;
     private final NotificationPreferenceRepository preferenceRepository;
     private final PushDispatcher pushDispatcher;
     private final ObjectMapper objectMapper;
     @org.springframework.beans.factory.annotation.Autowired
-    public MarketVolatilityAlertService(NotificationPreferenceRepository preferenceRepository, PushDispatcher pushDispatcher,
-            ObjectMapper objectMapper) {
+    public MarketVolatilityAlertService(NotificationPreferenceRepository preferenceRepository, PushDispatcher pushDispatcher, ObjectMapper objectMapper) {
         this.preferenceRepository = preferenceRepository;
         this.pushDispatcher = pushDispatcher;
         this.objectMapper = com.surprising.gateway.provider.support.JsonMappers.orDefault(objectMapper);

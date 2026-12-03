@@ -33,20 +33,12 @@ public class MakerQuoteWakeups {
         registeredStrategies.put(key(strategy), strategy);
         signals.computeIfAbsent(key(strategy), ignored -> new Signal()).wake();
     }
-    public void unregister(String strategyKey) {
-        registeredStrategies.remove(strategyKey);
-        signals.remove(strategyKey);
-    }
+    public void unregister(String strategyKey) { registeredStrategies.remove(strategyKey); signals.remove(strategyKey); }
     public void await(MarketMakerProperties.Strategy strategy, Duration watchdog) throws InterruptedException {
         Signal signal = signals.get(key(strategy));
-        if (signal != null && signal.ready.tryAcquire(watchdog.toMillis(), TimeUnit.MILLISECONDS)) {
-            signal.pending.set(false);
-        }
+        if (signal != null && signal.ready.tryAcquire(watchdog.toMillis(), TimeUnit.MILLISECONDS)) { signal.pending.set(false); }
     }
-    public void clear() {
-        signals.clear();
-        registeredStrategies.clear();
-    }
+    public void clear() { signals.clear(); registeredStrategies.clear(); }
     public void onMarkPriceUpdated(MarkPriceEvent event) {
         if (event != null) { changed(event.productLine(), event.instrumentId()); }
     }

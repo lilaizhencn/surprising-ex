@@ -11,9 +11,7 @@ public record ProductTopicNames(ProductLine productLine, String namespace) {
         if (namespace == null || namespace.isBlank()) { throw new IllegalArgumentException("namespace is required"); }
     }
 
-    public static ProductTopicNames of(ProductLine productLine) {
-        return new ProductTopicNames(productLine, "surprising." + productLine.topicSegment());
-    }
+    public static ProductTopicNames of(ProductLine productLine) { return new ProductTopicNames(productLine, "surprising." + productLine.topicSegment()); }
 
     public String orderCommandsTopic() { return topic("order.commands"); }
 

@@ -26,18 +26,14 @@ public final class CorePerpetualEndToEndBenchmark {
         int makerDepth = positive(args, 2, DEFAULT_MAKER_DEPTH);
         BaselineResult result = measure(cycles, warmupCycles, makerDepth);
         log.info("{}", String.format(java.util.Locale.ROOT, "perpetualEndToEndBenchmark=PASS cycles=%d makerDepth=%d orders=%d matchedQuantity=%d elapsedSeconds=%.3f "
-                        + "matchedCyclesPerSec=%.3f ordersPerSec=%.3f p50Micros=%d p95Micros=%d "
-                        + "p99Micros=%d maxMicros=%d pendingMatching=%d%n",
+                        + "matchedCyclesPerSec=%.3f ordersPerSec=%.3f p50Micros=%d p95Micros=%d " + "p99Micros=%d maxMicros=%d pendingMatching=%d%n",
                 result.cycles(), result.makerDepth(), result.finalizedOrders(), result.matchedQuantity(),
                 result.elapsedNanos() / 1_000_000_000.0, result.cycles() / (result.elapsedNanos() / 1_000_000_000.0),
                 result.finalizedOrders() / (result.elapsedNanos() / 1_000_000_000.0),
                 percentile(result.latenciesNanos(), .50), percentile(result.latenciesNanos(), .95),
-                percentile(result.latenciesNanos(), .99), percentile(result.latenciesNanos(), 1.0),
-                result.pendingMatching()).stripTrailing());
+                percentile(result.latenciesNanos(), .99), percentile(result.latenciesNanos(), 1.0), result.pendingMatching()).stripTrailing());
     }
-    public static BaselineResult measure(int cycles, int warmupCycles) {
-        return measure(cycles, warmupCycles, DEFAULT_MAKER_DEPTH);
-    }
+    public static BaselineResult measure(int cycles, int warmupCycles) { return measure(cycles, warmupCycles, DEFAULT_MAKER_DEPTH); }
     public static BaselineResult measure(int cycles, int warmupCycles, int makerDepth) {
         CoreGuards.rejectIf(cycles <= 0 || warmupCycles <= 0, "benchmark counts must be positive");
         CoreGuards.rejectIf(makerDepth <= 0 || makerDepth > MAX_MAKER_DEPTH, "maker depth must be in [1, " + MAX_MAKER_DEPTH + "]");
@@ -62,8 +58,7 @@ public final class CorePerpetualEndToEndBenchmark {
     }
     private static void importFeePolicy(TradingCore state, Sequences sequences, long policyId, long userId) {
         apply(state, sequences, CoreMessageType.UPSERT_FEE_POLICY, CommandSource.OPERATIONS, userId,
-                TradingCommandCodec.encodeUpsertFeePolicy(new UpsertFeePolicyCommand(
-                        policyId, 1, userId, SYMBOL, -10, 20, 4, true, 1, 0)));
+                TradingCommandCodec.encodeUpsertFeePolicy(new UpsertFeePolicyCommand(policyId, 1, userId, SYMBOL, -10, 20, 4, true, 1, 0)));
     }
     private static void adjust(TradingCore state, Sequences sequences, long userId) {
         apply(state, sequences, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, userId,
@@ -90,8 +85,7 @@ public final class CorePerpetualEndToEndBenchmark {
         }
         return new Result(cycles, makerDepth, System.nanoTime() - started, latencies, matchedQuantity);
     }
-    private static Completion placeAndComplete(TradingCore state, Sequences sequences, long userId,
-                                               CoreOrderSide side, CoreTimeInForce timeInForce, long quantity) {
+    private static Completion placeAndComplete(TradingCore state, Sequences sequences, long userId, CoreOrderSide side, CoreTimeInForce timeInForce, long quantity) {
         long orderId = sequences.orderId++;
         CoreResponse accepted = apply(state, sequences, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, userId,
                 TradingCommandCodec.encodePlaceOrder(order(orderId, side, timeInForce, quantity)));
@@ -117,8 +111,7 @@ public final class CorePerpetualEndToEndBenchmark {
         CoreGuards.rejectStateIf(completed == null || completed.status() != ResponseStatus.APPLIED, "matching was not applied");
         return new Completion(matchedQuantity);
     }
-    private static CoreResponse apply(TradingCore state, Sequences sequences, CoreMessageType type,
-                                      CommandSource source, long userId, byte[] payload) {
+    private static CoreResponse apply(TradingCore state, Sequences sequences, CoreMessageType type, CommandSource source, long userId, byte[] payload) {
         long sourceSequence = switch (source) {
             case OPERATIONS -> sequences.operationsSequence++;
             case KAFKA_INPUT_BRIDGE -> sequences.kafkaSequence++;
@@ -149,8 +142,7 @@ public final class CorePerpetualEndToEndBenchmark {
     private static RegisterInstrumentCommand instrument() {
         return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, new CoreInstrumentRiskLimits(
                         100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
-                        java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000))),
-                0, 0, 0, -1, 0);
+                        java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000))), 0, 0, 0, -1, 0);
     }
     private static int positive(String[] args, int index, int fallback) {
         int value = args.length > index ? Integer.parseInt(args[index]) : fallback;
@@ -178,7 +170,6 @@ public final class CorePerpetualEndToEndBenchmark {
             latenciesNanos = latenciesNanos.clone();
         }
         public long finalizedOrders() { return Math.multiplyExact((long) cycles, makerDepth + 1L); }
-        @Override
-        public long[] latenciesNanos() { return latenciesNanos.clone(); }
+        @Override public long[] latenciesNanos() { return latenciesNanos.clone(); }
     }
 }

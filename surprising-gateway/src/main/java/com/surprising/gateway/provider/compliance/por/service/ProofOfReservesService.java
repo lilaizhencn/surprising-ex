@@ -92,8 +92,7 @@ public class ProofOfReservesService {
             }
             userProofs.put(uid, new UserPorProofResponse(uid, snapshotId, rootHash, balance, nonce, path, now));
         }
-        PorSnapshotSummary summary = new PorSnapshotSummary(
-                snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm, userIds.size(), now
+        PorSnapshotSummary summary = new PorSnapshotSummary(snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm, userIds.size(), now
         );
         snapshots.put(snapshotId, summary);
         latestSnapshotId = snapshotId;
@@ -103,10 +102,8 @@ public class ProofOfReservesService {
     }
     public PorSnapshotSummary getLatestSummary() { return snapshots.get(latestSnapshotId); }
     public List<PorSnapshotSummary> listSnapshots() {
-        return snapshots.values().stream()
-                .sorted(Comparator.comparing(PorSnapshotSummary::snapshotTime).reversed()
-                        .thenComparing(Comparator.comparing(PorSnapshotSummary::snapshotId).reversed()))
-                .toList();
+        return snapshots.values().stream().sorted(Comparator.comparing(PorSnapshotSummary::snapshotTime).reversed()
+                        .thenComparing(Comparator.comparing(PorSnapshotSummary::snapshotId).reversed())).toList();
     }
 
     /**
@@ -172,9 +169,7 @@ public class ProofOfReservesService {
         latestSnapshotId = snapshotId;
         return summary;
     }
-    private String nextSnapshotId() {
-        return "por-" + System.currentTimeMillis() + "-" + snapshotSequence.incrementAndGet();
-    }
+    private String nextSnapshotId() { return "por-" + System.currentTimeMillis() + "-" + snapshotSequence.incrementAndGet(); }
     public UserPorProofResponse getUserProof(long userId) {
         UserPorProofResponse proof = userProofs.get(userId);
         if (proof == null) { throw new NoSuchElementException("PoR proof not found for user: " + userId); }
@@ -185,9 +180,7 @@ public class ProofOfReservesService {
      * 独立校验指定叶子和路径是否可还原根哈希。
      */
     public VerifyPorProofResponse verifyProof(VerifyPorProofRequest request) {
-        if (request == null || request.proofPath() == null || request.rootHash() == null) {
-            return new VerifyPorProofResponse(false, "", "");
-        }
+        if (request == null || request.proofPath() == null || request.rootHash() == null) { return new VerifyPorProofResponse(false, "", ""); }
         String currentHash = hashLeaf(request.userId(), request.userNonce(), request.userLiabilityUsd());
         for (MerkleProofStep step : request.proofPath()) {
             if (step.isRightSibling()) {
@@ -199,9 +192,7 @@ public class ProofOfReservesService {
         boolean valid = request.rootHash().equalsIgnoreCase(currentHash);
         return new VerifyPorProofResponse(valid, currentHash, request.rootHash());
     }
-    public static String hashLeaf(long userId, String nonce, long balanceUsd) {
-        return sha256("leaf:" + userId + ":" + nonce + ":" + balanceUsd);
-    }
+    public static String hashLeaf(long userId, String nonce, long balanceUsd) { return sha256("leaf:" + userId + ":" + nonce + ":" + balanceUsd); }
     public static String hashPair(String left, String right) { return sha256(left + right); }
     private static String sha256(String input) {
         try {

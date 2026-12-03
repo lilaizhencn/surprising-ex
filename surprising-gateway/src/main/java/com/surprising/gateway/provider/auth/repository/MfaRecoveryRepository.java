@@ -16,8 +16,7 @@ public class MfaRecoveryRepository {
                 RecoveryRequest.class, userId, reason, now, now);
     }
     public List<RecoveryRequest> pending() {
-        return jdbc.query(
-                "SELECT " + COLS + " FROM gateway_mfa_recovery_requests WHERE status = 'PENDING' ORDER BY submitted_at ASC, request_id ASC LIMIT 500",
+        return jdbc.query("SELECT " + COLS + " FROM gateway_mfa_recovery_requests WHERE status = 'PENDING' ORDER BY submitted_at ASC, request_id ASC LIMIT 500",
                 RecoveryRequest.class);
     }
     public RecoveryRequest decide(long requestId, long adminUserId, boolean approved, String reason, Instant now) {
@@ -28,16 +27,13 @@ public class MfaRecoveryRepository {
                 .orElseThrow(() -> new IllegalArgumentException("pending MFA recovery request not found"));
     }
     public boolean hasPending(long userId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM gateway_mfa_recovery_requests WHERE user_id = ? AND status = 'PENDING')",
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gateway_mfa_recovery_requests WHERE user_id = ? AND status = 'PENDING')",
                 Boolean.class, userId));
     }
     public RecoveryRequest latestForUser(long userId) {
-        return jdbc.queryOptional(
-                "SELECT " + COLS + " FROM gateway_mfa_recovery_requests WHERE user_id = ? ORDER BY submitted_at DESC, request_id DESC LIMIT 1",
+        return jdbc.queryOptional("SELECT " + COLS + " FROM gateway_mfa_recovery_requests WHERE user_id = ? ORDER BY submitted_at DESC, request_id DESC LIMIT 1",
                 RecoveryRequest.class, userId).orElse(null);
     }
-    public record RecoveryRequest(long requestId, long userId, String status, String reason,
-                                  Instant submittedAt, Long reviewedByUserId, Instant reviewedAt,
+    public record RecoveryRequest(long requestId, long userId, String status, String reason, Instant submittedAt, Long reviewedByUserId, Instant reviewedAt,
                                   String decisionReason, Instant updatedAt) {}
 }

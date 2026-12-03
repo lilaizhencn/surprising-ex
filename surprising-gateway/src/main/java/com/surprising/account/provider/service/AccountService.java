@@ -26,8 +26,7 @@ public class AccountService {
     private final AccountProperties properties;
     private final AccountCommandGateway commandGateway;
     @Autowired
-    public AccountService(AccountProperties properties, AccountCommandGateway commandGateway,
-                          com.surprising.realtime.api.ValkeyUserQueries realtimeQueries) {
+    public AccountService(AccountProperties properties, AccountCommandGateway commandGateway, com.surprising.realtime.api.ValkeyUserQueries realtimeQueries) {
         this.properties = properties;
         this.commandGateway = commandGateway;
         this.realtimeQueries = java.util.Objects.requireNonNull(realtimeQueries, "realtime queries are required");
@@ -45,8 +44,7 @@ public class AccountService {
     public BalanceResponse balance(long userId, String asset) {
         requireUserId(userId);
         var balance = realtimeQueries.balance(currentProductLine(), userId, asset, null);
-        return balance
-                .map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
+        return balance.map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
                         Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
                 .orElseGet(() -> new BalanceResponse(userId, asset, 0L, 0L, 0L, Instant.now()));
     }
@@ -54,8 +52,7 @@ public class AccountService {
         CoreUserStateView snapshot = accountSnapshot(currentProductLine(), userId);
         List<BalanceResponse> rows = snapshot.balances().stream()
                 .map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
-                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
-                .toList();
+                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now())).toList();
         return new BalanceQueryResponse(rows.size(), rows);
     }
     public ProductBalanceResponse adjustProductBalance(ProductBalanceAdjustmentRequest request) {
@@ -63,8 +60,7 @@ public class AccountService {
         requireProductAccount(request.accountType());
         return commandGateway.adjustProductBalance(request, null, null);
     }
-    public ProductBalanceResponse adminAdjustProductBalance(String adminUserId, String adminUsername,
-                                                            ProductBalanceAdjustmentRequest request) {
+    public ProductBalanceResponse adminAdjustProductBalance(String adminUserId, String adminUsername, ProductBalanceAdjustmentRequest request) {
         requireRequest(request);
         requireProductAccount(request.accountType());
         return commandGateway.adjustProductBalance(request, adminUserId, adminUsername);
@@ -75,8 +71,7 @@ public class AccountService {
         ProductLine product = accountType.productLine().orElseThrow();
         requireCurrentProduct(product);
         var selected = realtimeQueries.balance(product, userId, asset, null);
-        BalanceResponse balance = selected
-                .map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
+        BalanceResponse balance = selected.map(value -> new BalanceResponse(userId, value.asset(), value.availableUnits(), value.lockedUnits(),
                         Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
                 .orElseGet(() -> new BalanceResponse(userId, asset, 0L, 0L, 0L, Instant.now()));
         return new ProductBalanceResponse(userId, accountType, balance.asset(),
@@ -87,8 +82,7 @@ public class AccountService {
         CoreUserStateView snapshot = accountSnapshot(accountType.productLine().orElseThrow(), userId);
         List<ProductBalanceResponse> rows = snapshot.balances().stream()
                 .map(value -> new ProductBalanceResponse(userId, accountType, value.asset(), value.availableUnits(), value.lockedUnits(),
-                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now()))
-                .toList();
+                        Math.addExact(value.availableUnits(), value.lockedUnits()), Instant.now())).toList();
         return new ProductBalanceQueryResponse(rows.size(), rows);
     }
     public ProductTransferResponse transfer(ProductTransferRequest request) {
@@ -133,8 +127,7 @@ public class AccountService {
                     com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.valueOf(marginMode.name()),
                     com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET, null)
                     .map(value -> new PositionMarginResponse(userId, value.instrumentId(), value.marginAsset(),
-                            marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
-                            value.positionMarginUnits(), Instant.now()));
+                            marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, value.positionMarginUnits(), Instant.now()));
         return position.orElseGet(() -> new PositionMarginResponse(userId, instrumentId, "", marginMode,
                         com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, 0L, Instant.EPOCH));
     }
@@ -143,10 +136,8 @@ public class AccountService {
         requireUserId(userId);
         requireDerivativeProduct(currentProductLine());
         CoreUserStateView snapshot = accountSnapshot(currentProductLine(), userId);
-        List<PositionResponse> rows = snapshot.positions().stream()
-                .filter(value -> positionSide == null || value.positionSide().name().equals(positionSide.name()))
-                .map(value -> toCorePositionResponse(userId, value))
-                .toList();
+        List<PositionResponse> rows = snapshot.positions().stream().filter(value -> positionSide == null || value.positionSide().name().equals(positionSide.name()))
+                .map(value -> toCorePositionResponse(userId, value)).toList();
         return new PositionQueryResponse(rows.size(), rows);
     }
     public PositionResponse adminPosition(long userId, String instrumentId, MarginMode marginMode, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
@@ -166,12 +157,10 @@ public class AccountService {
         requireCurrentProduct(productLine);
         CoreUserStateView state = realtimeQueries.require(productLine,userId,null).account();
         if (state == null || state.productLine() != productLine || state.userId() != userId)
-            throw new AccountStateUnavailableException("realtime 账户状态尚未初始化: "
-                + productLine + ':' + userId);
+            throw new AccountStateUnavailableException("realtime 账户状态尚未初始化: " + productLine + ':' + userId);
         return state;
     }
-    private PositionResponse toCorePositionResponse(long userId,
-                                                     com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView position) {
+    private PositionResponse toCorePositionResponse(long userId, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView position) {
         return new PositionResponse(userId, position.instrumentId(), MarginMode.valueOf(position.marginMode().name()),
                 com.surprising.trading.api.model.TradingApiModels.PositionSide.valueOf(position.positionSide().name()),
                 position.signedQuantitySteps(), position.entryPriceTicks(), position.realizedPnlUnits(), Instant.now());
@@ -194,7 +183,5 @@ public class AccountService {
         Guards.rejectIf(productLine == ProductLine.SPOT, "现货账户不支持持仓业务");
     }
     private static void requireRequest(Object request) { Guards.requireNonNull(request, "request is required"); }
-    private static void requireUserId(Long userId) {
-        Guards.rejectIf(userId == null || userId <= 0L, "userId must be positive");
-    }
+    private static void requireUserId(Long userId) { Guards.rejectIf(userId == null || userId <= 0L, "userId must be positive"); }
 }

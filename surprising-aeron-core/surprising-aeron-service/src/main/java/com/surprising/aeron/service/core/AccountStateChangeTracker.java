@@ -162,8 +162,7 @@ final class AccountStateChangeTracker {
         for (int index = 0; index < book.changedRiskSnapshots.size(); index++) {
             long positionKey = book.changedRiskSnapshots.keyAt(index);
             if (book.changedRiskSnapshots.valueAt(index) == null && book.changedRiskSnapshots.hasPreparedAt(index)
-                    && Boolean.TRUE.equals(book.changedRiskSnapshots.preparedAt(index))
-                    && book.changedPositions.get(positionKey) == null)
+                    && Boolean.TRUE.equals(book.changedRiskSnapshots.preparedAt(index)) && book.changedPositions.get(positionKey) == null)
                 releaseRetiredPositionIdentity(identities, positionKey);
         }
         book.changedRiskSnapshots.clear();
@@ -196,10 +195,7 @@ final class AccountStateChangeTracker {
     }
     void validateControlFunds(boolean externalAdjustment) {
         book.assertOwner();
-        if (book.ledgerControl != null) {
-            book.ledgerControl.validateFunds(externalAdjustment);
-            return;
-        }
+        if (book.ledgerControl != null) { book.ledgerControl.validateFunds(externalAdjustment); return; }
         boolean accountFundsChanged = false;
         for (int laneIndex = 0; laneIndex < book.accountRollback.balancePatchCount(); laneIndex++) {
             AccountTransactionRollback.BalancePatches patches = book.accountRollback.balancePatch(laneIndex);
@@ -261,10 +257,7 @@ final class AccountStateChangeTracker {
             book.ledgerControl = null;
         } else book.systemFunds.clearChangedKeys();
         book.accountRollback.publishAndClearBalances();
-        if (book.controlFundsValidated) {
-            book.controlPositionUndo.clear();
-            book.controlFundsValidated = false;
-        }
+        if (book.controlFundsValidated) { book.controlPositionUndo.clear(); book.controlFundsValidated = false; }
     }
     static void clearChanged(LongHashSet values) {
         if (values.isEmpty()) return;

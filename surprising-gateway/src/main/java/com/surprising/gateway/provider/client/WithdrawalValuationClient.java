@@ -22,19 +22,12 @@ public class WithdrawalValuationClient {
     }
     public BigDecimal toUsdt(String asset, BigDecimal amount) {
         Guards.rejectIf(Guards.isBlank(asset) || amount == null || amount.signum() <= 0, "asset and positive amount are required");
-        if (exchangeRateService == null) {
-            throw new ValuationUnavailableException("withdrawal valuation service is unavailable");
-        }
+        if (exchangeRateService == null) { throw new ValuationUnavailableException("withdrawal valuation service is unavailable"); }
         try {
             ExchangeRateConvertResponse response = exchangeRateService.convert(amount, CurrencyFormats.normalize(asset), "USDT");
-            if (response == null || response.convertedAmount() == null) {
-                throw new ValuationUnavailableException("withdrawal valuation response is empty");
-            }
-            if (response.convertedAmount().signum() <= 0) {
-                throw new ValuationUnavailableException("withdrawal valuation is not positive");
-            }
-            if (response.rateTime() == null || response.rateTime()
-                    .plus(properties.getWithdrawal().getValuationMaxAge()).isBefore(Instant.now())) {
+            if (response == null || response.convertedAmount() == null) { throw new ValuationUnavailableException("withdrawal valuation response is empty"); }
+            if (response.convertedAmount().signum() <= 0) { throw new ValuationUnavailableException("withdrawal valuation is not positive"); }
+            if (response.rateTime() == null || response.rateTime().plus(properties.getWithdrawal().getValuationMaxAge()).isBefore(Instant.now())) {
                 throw new ValuationUnavailableException("withdrawal valuation is stale");
             }
             return response.convertedAmount();

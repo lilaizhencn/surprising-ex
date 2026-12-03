@@ -24,13 +24,9 @@ public class IndexInstrumentConfigLoader {
     public List<IndexPriceProperties.SymbolConfig> load() {
         var productLine = properties.getProductLine();
         Guards.rejectStateIf(snapshotCache == null || !snapshotCache.initialized(productLine), "指数价格合约 JVM 快照尚未就绪");
-        return snapshotCache.current(productLine).stream()
-                .filter(instrument -> instrument.status().visible()
-                        || (productLine.isDeliveryProduct()
-                            && instrument.status() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.SETTLING))
-                .map(this::toSymbol)
-                .filter(instrumentId -> !instrumentId.getSources().isEmpty())
-                .toList();
+        return snapshotCache.current(productLine).stream().filter(instrument -> instrument.status().visible() || (productLine.isDeliveryProduct()
+                            && instrument.status() == com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus.SETTLING)).map(this::toSymbol)
+                .filter(instrumentId -> !instrumentId.getSources().isEmpty()).toList();
     }
     private IndexPriceProperties.SymbolConfig toSymbol(InstrumentResponse instrument) {
         IndexPriceProperties.SymbolConfig config = new IndexPriceProperties.SymbolConfig();
@@ -63,7 +59,5 @@ public class IndexInstrumentConfigLoader {
         source.setWeight(ppm(row.weightPpm(), BigDecimal.ONE));
         return source;
     }
-    private BigDecimal ppm(long value, BigDecimal fallback) {
-        return value > 0 ? BigDecimal.valueOf(value, 6) : fallback;
-    }
+    private BigDecimal ppm(long value, BigDecimal fallback) { return value > 0 ? BigDecimal.valueOf(value, 6) : fallback; }
 }

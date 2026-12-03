@@ -17,8 +17,7 @@ public class InstrumentIndexSourceRepository {
                 conversion_parser, conversion_mode, conversion_operation, fallback_weight_multiplier_ppm,
                 websocket_enabled, websocket_url, websocket_subscribe_message, websocket_parser, weight_ppm
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""";
-    private static final JpaSqlOperations.RowMapper<IndexSourceConfig> CONFIG_MAPPER =
-            JpaSqlOperations.mapperFor(IndexSourceConfig.class);
+    private static final JpaSqlOperations.RowMapper<IndexSourceConfig> CONFIG_MAPPER = JpaSqlOperations.mapperFor(IndexSourceConfig.class);
 
     private final JpaSqlOperations jdbcTemplate;
 
@@ -53,7 +52,5 @@ public class InstrumentIndexSourceRepository {
                 }, args.toArray());
         return grouped;
     }
-    private static String defaultText(String value, String fallback) {
-        return Guards.isBlank(value) ? fallback : value;
-    }
+    private static String defaultText(String value, String fallback) { return Guards.isBlank(value) ? fallback : value; }
 }

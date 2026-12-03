@@ -128,14 +128,12 @@ public class TradingController {
     }
     @PostMapping("/api/v1/trading/orders/batch-cancel")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> cancelBatch(@Valid @RequestBody BatchCancelOrdersRequest request) {
-        return TradingControllerSupport.callAsync(
-                () -> orderService.cancelBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
+        return TradingControllerSupport.callAsync(() -> orderService.cancelBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.NOT_FOUND);
     }
     @PostMapping("/api/v1/trading/orders/batch-amend")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> amendBatch(@Valid @RequestBody BatchAmendOrdersRequest request) {
-        return TradingControllerSupport.callAsync(
-                () -> orderService.amendBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
+        return TradingControllerSupport.callAsync(() -> orderService.amendBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.CONFLICT);
     }
     @PostMapping("/api/v1/trading/orders/cancel-open")
@@ -166,8 +164,7 @@ public class TradingController {
     }
     @PostMapping("/api/v1/trading/orders/batch")
     public CompletionStage<ResponseEntity<OrderCommandReceipt>> placeBatch(@Valid @RequestBody BatchPlaceOrderRequest request) {
-        return TradingControllerSupport.callAsync(
-                () -> orderService.placeBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
+        return TradingControllerSupport.callAsync(() -> orderService.placeBatchCommandAsync(request).thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.CONFLICT);
     }
     @PostMapping("/api/v1/trading/orders/amend")
@@ -176,9 +173,7 @@ public class TradingController {
                 () -> orderService.amendCommandAsync(request).thenApply(TradingControllerSupport::commandResponse), HttpStatus.CONFLICT);
     }
     @PostMapping("/api/v1/trading/orders/test")
-    public TestOrderResponse test(@Valid @RequestBody PlaceOrderRequest request) {
-        return TradingControllerSupport.call(() -> orderService.test(request));
-    }
+    public TestOrderResponse test(@Valid @RequestBody PlaceOrderRequest request) { return TradingControllerSupport.call(() -> orderService.test(request)); }
     @GetMapping("/api/v1/trading/orders/open")
     public OrderQueryResponse openOrders(
             @RequestParam(value = "userId", required = false) Long queryUserId,

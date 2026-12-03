@@ -6,13 +6,7 @@ import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableMap;
-import java.util.Objects;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.stereotype.Service;
@@ -28,8 +22,7 @@ public class MarketSummaryService {
     private final Map<WindowKey, DayWindow> dayWindows = new ConcurrentHashMap<>();
     private record CachedSummary(List<Integer> instrumentIds, Instant asOf, Map<Integer, Summary> summaries) {}
     private record WindowKey(ProductLine productLine, int instrumentId) {}
-    private record MinuteSlot(BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close,
-                              BigDecimal volume, BigDecimal quoteVolume) {}
+    private record MinuteSlot(BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {}
     private static final class DayWindow {
         private final ReentrantLock lock = new ReentrantLock();
         private final NavigableMap<Long, MinuteSlot> slots = new TreeMap<>();
@@ -50,8 +43,7 @@ public class MarketSummaryService {
                 lock.unlock();
             }
         }
-        void upsert(long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low,
-                    BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {
+        void upsert(long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {
             lock.lock();
             try {
                 long minute = openTimeMillis / 60_000L;
@@ -81,8 +73,7 @@ public class MarketSummaryService {
                     volume = volume.add(slot.volume());
                     quoteVolume = quoteVolume.add(slot.quoteVolume());
                 }
-                BigDecimal change = open.signum() > 0
-                        ? close.subtract(open).multiply(BigDecimal.valueOf(100)).divide(open, 6, RoundingMode.HALF_UP)
+                BigDecimal change = open.signum() > 0 ? close.subtract(open).multiply(BigDecimal.valueOf(100)).divide(open, 6, RoundingMode.HALF_UP)
                         : BigDecimal.ZERO;
                 return new DaySummary(open, close, high, low, volume, quoteVolume, change);
             } finally {
@@ -98,15 +89,13 @@ public class MarketSummaryService {
         if (instrumentIds.isEmpty()) return Map.of();
         var ids = instrumentIds.stream().distinct().sorted().toList();
         var cached = cachedSummaries.get(productLine);
-        if (cached != null && cached.instrumentIds().equals(ids)
-                && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) {
+        if (cached != null && cached.instrumentIds().equals(ids) && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) {
             return cached.summaries();
         }
         summaryLock.lock();
         try {
             cached = cachedSummaries.get(productLine);
-            if (cached != null && cached.instrumentIds().equals(ids)
-                    && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) {
+            if (cached != null && cached.instrumentIds().equals(ids) && !now.isBefore(cached.asOf()) && now.isBefore(cached.asOf().plusSeconds(5))) {
                 return cached.summaries();
             }
             var rows = repository.samples(ids, now.minusSeconds(86_400), now);
@@ -123,12 +112,9 @@ public class MarketSummaryService {
     }
 
     /** 实时接收 1m K 线更新，O(log N) 写入内存 1440 分钟滑动窗口。 */
-    public void onMinuteCandle(ProductLine productLine, int instrumentId, long openTimeMillis,
-                               BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close,
+    public void onMinuteCandle(ProductLine productLine, int instrumentId, long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low, BigDecimal close,
                                BigDecimal volume, BigDecimal quoteVolume) {
-        if (productLine == null || instrumentId <= 0 || open == null || high == null || low == null || close == null) {
-            return;
-        }
+        if (productLine == null || instrumentId <= 0 || open == null || high == null || low == null || close == null) { return; }
         DayWindow window = dayWindows.computeIfAbsent(new WindowKey(productLine, instrumentId), ignored -> new DayWindow());
         window.upsert(openTimeMillis, open, high, low, close, Objects.requireNonNullElse(volume, BigDecimal.ZERO),
                 Objects.requireNonNullElse(quoteVolume, BigDecimal.ZERO));
@@ -165,8 +151,7 @@ public class MarketSummaryService {
         }
         // With no executions in the window, both endpoints remain the last real close.
         if (trend.size() == 1) trend.add(trend.getFirst());
-        BigDecimal change = close.subtract(open).multiply(BigDecimal.valueOf(100))
-                .divide(open, 6, RoundingMode.HALF_UP);
+        BigDecimal change = close.subtract(open).multiply(BigDecimal.valueOf(100)).divide(open, 6, RoundingMode.HALF_UP);
         return new Summary(close, change, high, low, volume, quoteVolume, List.copyOf(trend));
     }
 }

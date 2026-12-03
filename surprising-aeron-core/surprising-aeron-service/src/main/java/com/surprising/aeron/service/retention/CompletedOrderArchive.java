@@ -26,18 +26,15 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
     private final FundsCommandIndex fundsCommands;
     public CompletedOrderArchive() { this(new CompletedOrderStore(), new FundsCommandIndex()); }
     public void activate() { fundsCommands.bindOwner(); }
-    @Override
-    public void accept(long orderId, long userId, String clientOrderId) {
+    @Override public void accept(long orderId, long userId, String clientOrderId) {
         completedOrders.putIfAbsent(orderId, userId, normalizeClientId(clientOrderId));
     }
-    @Override
-    public void acceptBatch(AccountPartitionCommit.Delta delta) {
+    @Override public void acceptBatch(AccountPartitionCommit.Delta delta) {
         for (int index = 0; index < delta.terminalOrderCount(); index++) {
             accept(delta.terminalOrderId(index), delta.terminalOrderUser(index), delta.terminalOrderClient(index));
         }
     }
-    @Override
-    public void completeSequence() { trimCompletedOrders(); }
+    @Override public void completeSequence() { trimCompletedOrders(); }
     private void trimCompletedOrders() { completedOrders.trim(MAX_COMPLETED_ORDERS); }
     public boolean containsOrder(long orderId, long userId, String clientOrderId) {
         CoreGuards.rejectIf(orderId <= 0, "invalid terminal order key");
@@ -51,24 +48,19 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
     }
     public int completedCount() { return completedOrders.size(); }
     public CommandFingerprint fundsCommand(long msb, long lsb) { return fundsCommands.get(msb, lsb); }
-    public FundsCommandIndex.Match fundsCommandMatch(long msb, long lsb, CommandFingerprint fingerprint) {
-        return fundsCommands.match(msb, lsb, fingerprint);
-    }
+    public FundsCommandIndex.Match fundsCommandMatch(long msb, long lsb, CommandFingerprint fingerprint) { return fundsCommands.match(msb, lsb, fingerprint); }
     public CommandFingerprint fundsCommand(UUID commandId) {
         if (commandId == null) return null;
         return fundsCommand(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits());
     }
-    public void retainFundsCommand(long msb, long lsb, CommandFingerprint fingerprint) {
-        fundsCommands.put(msb, lsb, fingerprint);
-    }
+    public void retainFundsCommand(long msb, long lsb, CommandFingerprint fingerprint) { fundsCommands.put(msb, lsb, fingerprint); }
     public void reserveFundsCommandIdentity() { fundsCommands.reserveNext(); }
     public void retainFundsCommand(UUID commandId, CommandFingerprint fingerprint) {
         CoreGuards.rejectIf(commandId == null, "commandId is required");
         retainFundsCommand(commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(), fingerprint);
     }
     public void assertHealthy() { fundsCommands.assertHealthy(); }
-    @Override
-    public void close() { fundsCommands.close(); }
+    @Override public void close() { fundsCommands.close(); }
     public byte[] encode() {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();

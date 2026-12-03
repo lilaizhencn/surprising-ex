@@ -6,9 +6,7 @@ import com.surprising.gateway.provider.model.CustodyWithdrawalModels.WithdrawalR
 import com.surprising.gateway.provider.support.JsonMappers;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,8 +32,7 @@ public class CustodyWithdrawalWebhookHandler {
         String walletId = stringValue(data.get("withdrawalId"), null);
         String extRef = stringValue(data.get("externalReference"), null);
         Guards.rejectIf(walletId == null || extRef == null, "withdrawal webhook wallet id and external reference are required");
-        WithdrawalRecord record = providerEventId == null
-                ? states.findByWalletReference(walletId, extRef)
+        WithdrawalRecord record = providerEventId == null ? states.findByWalletReference(walletId, extRef)
                 : states.findByWalletReference(walletId, extRef, providerEventId);
         Guards.requireNonNull(record, "withdrawal webhook does not match a local withdrawal");
         String type = eventType.toUpperCase(Locale.ROOT);

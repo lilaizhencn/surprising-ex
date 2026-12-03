@@ -21,9 +21,7 @@ public class OrderAdminService {
         this.orderService = orderService;
         this.orderQueryService = orderQueryService;
     }
-    public AdminCancelOrderResult adminCancelOrder(long orderId, String reason) {
-        return adminCancelOrder(orderId, reason, null);
-    }
+    public AdminCancelOrderResult adminCancelOrder(long orderId, String reason) { return adminCancelOrder(orderId, reason, null); }
     public AdminCancelOrderResult adminCancelOrder(long orderId, String reason, ProductLine productLine) {
         OrderService.requireOrderId(orderId);
         ProductLine resolved = productLine == null ? orderQueryService.currentProductLine() : productLine;
@@ -33,18 +31,13 @@ public class OrderAdminService {
         OrderResponse canceled = orderService.cancelById(selected.userId(), selected.orderId());
         boolean requested = cancelSucceeded(canceled.status());
         return new AdminCancelOrderResult(canceled.orderId(), canceled.userId(), canceled.instrumentId(),
-                canceled.status(), requested, requested ? "cancel requested" : "order is already "
-                + canceled.status().name(), canceled);
+                canceled.status(), requested, requested ? "cancel requested" : "order is already " + canceled.status().name(), canceled);
     }
-    public AdminCancelOrdersResponse adminCancelOrders(AdminBatchCancelOrdersRequest request) {
-        return adminCancelOrders(request, null);
-    }
+    public AdminCancelOrdersResponse adminCancelOrders(AdminBatchCancelOrdersRequest request) { return adminCancelOrders(request, null); }
     public AdminCancelOrdersResponse adminCancelOrders(AdminBatchCancelOrdersRequest request, ProductLine productLine) {
         Long userId = request == null ? null : request.userId();
         Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
-        String instrumentId = request == null || Guards.isBlank(request.instrumentId())
-                ? null
-                : OrderService.normalizeInstrumentId(request.instrumentId());
+        String instrumentId = request == null || Guards.isBlank(request.instrumentId()) ? null : OrderService.normalizeInstrumentId(request.instrumentId());
         int limit = request == null || request.limit() == null ? 100 : request.limit();
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         adminCancelReason(request == null ? null : request.reason());
@@ -52,21 +45,15 @@ public class OrderAdminService {
         orderService.requireCurrentProductLine(resolved);
         List<OrderResponse> selected = orderQueryService.activeOpenOrders(resolved, userId, instrumentId, limit);
         orderService.requireAeron();
-        List<CancelOrderRequest> requests = selected.stream()
-                .map(order -> new CancelOrderRequest(order.userId(), order.orderId()))
-                .toList();
+        List<CancelOrderRequest> requests = selected.stream().map(order -> new CancelOrderRequest(order.userId(), order.orderId())).toList();
         List<OrderBatchItemResponse> canceled = orderService.cancelOrderChunks(requests);
-        List<AdminCancelOrderResult> results = canceled.stream()
-                .map(item -> {
+        List<AdminCancelOrderResult> results = canceled.stream().map(item -> {
                     OrderResponse selectedOrder = selected.get(item.index());
                     OrderResponse order = item.order() == null ? selectedOrder : item.order();
                     boolean requested = item.success() && cancelSucceeded(order.status());
-                    String message = requested ? "cancel completed"
-                            : item.success() ? "order is already " + order.status().name() : item.message();
-                    return new AdminCancelOrderResult(order.orderId(), order.userId(), order.instrumentId(),
-                            order.status(), requested, message, order);
-                })
-                .toList();
+                    String message = requested ? "cancel completed" : item.success() ? "order is already " + order.status().name() : item.message();
+                    return new AdminCancelOrderResult(order.orderId(), order.userId(), order.instrumentId(), order.status(), requested, message, order);
+                }).toList();
         int canceledCount = (int) results.stream().filter(AdminCancelOrderResult::cancelRequested).count();
         return new AdminCancelOrdersResponse(selected.size(), canceledCount, selected.size() - canceledCount, results);
     }
@@ -81,12 +68,9 @@ public class OrderAdminService {
         List<OrderResponse> orders = orderQueryService.activeOpenOrders(resolvedProductLine, userId, normalizedInstrumentId, limit);
         long quantity = orders.stream().mapToLong(OrderResponse::remainingQuantitySteps).sum();
         int buys = (int) orders.stream().filter(order -> order.side() == OrderSide.BUY).count();
-        return new AdminCancelOrdersPreviewResponse(userId, normalizedInstrumentId, orders.size(), orders.size(),
-                quantity, buys, orders.size() - buys, orders);
+        return new AdminCancelOrdersPreviewResponse(userId, normalizedInstrumentId, orders.size(), orders.size(), quantity, buys, orders.size() - buys, orders);
     }
-    public AdminCancelOrdersResponse adminCancelByInstrument(AdminCancelByInstrumentRequest request) {
-        return adminCancelByInstrument(request, null);
-    }
+    public AdminCancelOrdersResponse adminCancelByInstrument(AdminCancelByInstrumentRequest request) { return adminCancelByInstrument(request, null); }
     public AdminCancelOrdersResponse adminCancelByInstrument(AdminCancelByInstrumentRequest request, ProductLine productLine) {
         Guards.requireNonNull(request, "request is required");
         String instrumentId = OrderService.normalizeInstrumentId(request.instrumentId());
@@ -99,12 +83,9 @@ public class OrderAdminService {
     public int requestLifecycleCancellation(String instrumentId, int limit) {
         String normalizedInstrumentId = OrderService.normalizeInstrumentId(instrumentId);
         List<OrderResponse> selected = orderQueryService.lifecycleOpenOrders(normalizedInstrumentId, limit);
-        List<CancelOrderRequest> requests = selected.stream()
-                .map(order -> new CancelOrderRequest(order.userId(), order.orderId()))
-                .toList();
+        List<CancelOrderRequest> requests = selected.stream().map(order -> new CancelOrderRequest(order.userId(), order.orderId())).toList();
         return (int) orderService.cancelOrderChunks(requests).stream()
-                .filter(item -> item.success() && item.order() != null && cancelSucceeded(item.order().status()))
-                .count();
+                .filter(item -> item.success() && item.order() != null && cancelSucceeded(item.order().status())).count();
     }
     public boolean hasLifecycleActiveOrders(String instrumentId) {
         return !orderQueryService.lifecycleOpenOrders(OrderService.normalizeInstrumentId(instrumentId), 1).isEmpty();
@@ -115,7 +96,5 @@ public class OrderAdminService {
         if (normalized.length() > 500) { normalized = normalized.substring(0, 500); }
         return "admin cancel: " + normalized;
     }
-    private static boolean cancelSucceeded(OrderStatus status) {
-        return status == OrderStatus.CANCEL_REQUESTED || status == OrderStatus.CANCELED;
-    }
+    private static boolean cancelSucceeded(OrderStatus status) { return status == OrderStatus.CANCEL_REQUESTED || status == OrderStatus.CANCELED; }
 }

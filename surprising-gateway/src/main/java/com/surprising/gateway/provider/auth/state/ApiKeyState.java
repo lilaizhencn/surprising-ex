@@ -1,8 +1,6 @@
 package com.surprising.gateway.provider.auth.state;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 /** Valkey 中的 API Key（auth:apikey:{apiKey}）；密钥只存加密后的密文，永不过期。 */
 public record ApiKeyState(String apiKey, UUID apiKeyId, long userId, String permissions, String ipAllowlist, String secretCiphertext) {

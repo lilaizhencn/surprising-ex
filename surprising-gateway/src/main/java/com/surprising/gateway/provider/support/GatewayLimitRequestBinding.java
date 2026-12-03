@@ -62,8 +62,7 @@ public final class GatewayLimitRequestBinding {
                 try {
                     String rawValue = query.substring(separator + 1, end);
                     String decodedValue = rawValue.indexOf('%') >= 0 || rawValue.indexOf('+') >= 0
-                            ? java.net.URLDecoder.decode(rawValue, java.nio.charset.StandardCharsets.UTF_8)
-                            : rawValue;
+                            ? java.net.URLDecoder.decode(rawValue, java.nio.charset.StandardCharsets.UTF_8) : rawValue;
                     long count = Long.parseLong(decodedValue);
                     if (count > 0) cost = Math.max(cost, (int) Math.min(10000, 1 + (count - 1) / 50));
                 } catch (NumberFormatException invalid) { throw new IllegalArgumentException("limit is invalid", invalid); }
@@ -75,9 +74,7 @@ public final class GatewayLimitRequestBinding {
     }
     private static boolean isLimitOrDepthParam(String query, int start, int separator) {
         int nameLen = separator - start;
-        if (nameLen == 5 && (query.regionMatches(start, "limit", 0, 5) || query.regionMatches(start, "depth", 0, 5))) {
-            return true;
-        }
+        if (nameLen == 5 && (query.regionMatches(start, "limit", 0, 5) || query.regionMatches(start, "depth", 0, 5))) { return true; }
         if (query.indexOf('%', start) >= start && query.indexOf('%', start) < separator) {
             String decoded = java.net.URLDecoder.decode(query.substring(start, separator), java.nio.charset.StandardCharsets.UTF_8);
             return "limit".equals(decoded) || "depth".equals(decoded);
@@ -93,8 +90,7 @@ public final class GatewayLimitRequestBinding {
             if (selector != null) {
                 String trimmed = selector.trim();
                 if (!trimmed.isEmpty() && !"ALL".equalsIgnoreCase(trimmed)) {
-                    product = ProductLine.fromExternalCode(trimmed)
-                            .orElseThrow(() -> new IllegalArgumentException("unsupported product line"));
+                    product = ProductLine.fromExternalCode(trimmed).orElseThrow(() -> new IllegalArgumentException("unsupported product line"));
                 }
             } else if (request.getRequestURI().startsWith("/fapi/")) product = ProductLine.LINEAR_PERPETUAL;
             else if (request.getRequestURI().startsWith("/dapi/")) product = ProductLine.INVERSE_PERPETUAL;

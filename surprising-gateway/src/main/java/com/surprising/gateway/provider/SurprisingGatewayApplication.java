@@ -17,8 +17,7 @@ import org.springframework.scheduling.annotation.*;
         "com.surprising.instrument.provider", "com.surprising.asset", "com.surprising.affiliate", "com.surprising.jpa"
 })
 @EnableConfigurationProperties({GatewayProperties.class, WebSocketProperties.class,
-        com.surprising.gateway.provider.config.GatewayProductsProperties.class,
-        com.surprising.instrument.provider.config.InstrumentProperties.class,
+        com.surprising.gateway.provider.config.GatewayProductsProperties.class, com.surprising.instrument.provider.config.InstrumentProperties.class,
         com.surprising.realtime.provider.config.RealtimeRouterProperties.class})
 @org.springframework.context.annotation.Import({
         com.surprising.realtime.provider.RealtimeRouter.class, com.surprising.realtime.api.RealtimeJsonPublisher.class,

@@ -19,7 +19,6 @@ public class ContentMediaController {
     }
     @GetMapping("/api/v1/content/media/{mediaId}")
     public ResponseEntity<Void> media(@PathVariable UUID mediaId) {
-        return ResponseEntity.status(HttpStatus.FOUND).location(service.publicUrl(mediaId))
-                .cacheControl(CacheControl.noCache()).build();
+        return ResponseEntity.status(HttpStatus.FOUND).location(service.publicUrl(mediaId)).cacheControl(CacheControl.noCache()).build();
     }
 }

@@ -10,9 +10,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class MarketMakerController {
     private final MarketMakerService marketMakerService;
-    public MarketMakerController(MarketMakerService marketMakerService) {
-        this.marketMakerService = marketMakerService;
-    }
+    public MarketMakerController(MarketMakerService marketMakerService) { this.marketMakerService = marketMakerService; }
     @GetMapping(MarketMakerApiPaths.BASE_PATH + "/strategies")
     public MarketMakerStrategyQueryResponse strategies() { return marketMakerService.strategies(); }
     @GetMapping(MarketMakerApiPaths.BASE_PATH + "/strategies/{strategyId}")

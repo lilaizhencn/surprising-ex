@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery.Order;
 import com.surprising.trading.api.utils.*;
 import java.time.DateTimeException;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 
 /** 认证、会话、审批和合规列表的 HTTP 分页与筛选绑定。 */
 public final class AuthPageRequestBinding {
@@ -36,18 +34,14 @@ public final class AuthPageRequestBinding {
             return new AuthPageQuery(AdminCursorPage.limit(limit, 500), AdminCursorPage.decodeCursor(cursor), order);
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
-    public static void sessionUser(Long userId) {
-        Guards.rejectIf(userId != null && userId <= 0, "userId must be positive");
-    }
+    public static void sessionUser(Long userId) { Guards.rejectIf(userId != null && userId <= 0, "userId must be positive"); }
     public static UserQueryFilter userFilter(String query, String status) {
         String trimmed = Guards.isBlank(query) ? null : query.trim();
         String term = trimmed == null ? null : trimmed.toLowerCase(Locale.ROOT).substring(0, Math.min(trimmed.length(), 64));
         String exact = trimmed != null && trimmed.matches("\\d{1,19}") ? trimmed : null;
         return new UserQueryFilter(term, exact, optionalEnum(status, USER_STATUSES, "invalid user status"));
     }
-    public static String approvalStatus(String value) {
-        return optionalEnum(value, APPROVAL_STATUSES, "invalid approval status");
-    }
+    public static String approvalStatus(String value) { return optionalEnum(value, APPROVAL_STATUSES, "invalid approval status"); }
     public static String approvalService(String value) {
         if (Guards.isBlank(value)) return null;
         String normalized = value.trim().toLowerCase(Locale.ROOT);

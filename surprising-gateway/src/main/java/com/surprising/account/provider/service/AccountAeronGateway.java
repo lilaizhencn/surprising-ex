@@ -4,9 +4,7 @@ import com.surprising.account.provider.exception.*;
 import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.locks.LockSupport;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,18 +36,13 @@ public class AccountAeronGateway {
         if (last != null) { failure.addSuppressed(last); }
         throw failure;
     }
-    public CoreResponse query(CoreMessageType type, UUID queryId, byte[] payload) {
-        return clients.query(type, queryId, 0, payload);
-    }
+    public CoreResponse query(CoreMessageType type, UUID queryId, byte[] payload) { return clients.query(type, queryId, 0, payload); }
     public CoreUserStateView userState(long userId) {
         CoreResponse response = clients.query(CoreMessageType.USER_STATE_QUERY, UUID.randomUUID(), userId, new byte[0]);
-        if (response.status() == ResponseStatus.REJECTED
-                && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == com.surprising.aeron.protocol.CoreResultCode.ENTITY_NOT_FOUND) {
             return null;
         }
-        if (response.status() != ResponseStatus.OK) {
-            throw new AccountStateUnavailableException("Aeron user query failed: " + response.resultCode());
-        }
+        if (response.status() != ResponseStatus.OK) { throw new AccountStateUnavailableException("Aeron user query failed: " + response.resultCode()); }
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
     public OpenInterestState openInterest() {

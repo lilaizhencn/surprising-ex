@@ -13,8 +13,7 @@ public record FundCheckResult(boolean healthy, long totalAccountsChecked, long n
     }
     public static FundCheckResult anomaly(long totalAccounts, long negativeBalances, long pendingWithdrawals,
                                           BigDecimal discrepancy, List<String> issues, long durationMs) {
-        return new FundCheckResult(false, totalAccounts, negativeBalances, pendingWithdrawals, discrepancy, issues, Instant.now(),
-                durationMs
+        return new FundCheckResult(false, totalAccounts, negativeBalances, pendingWithdrawals, discrepancy, issues, Instant.now(), durationMs
         );
     }
 }

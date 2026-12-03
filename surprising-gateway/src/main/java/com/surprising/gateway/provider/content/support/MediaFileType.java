@@ -6,8 +6,7 @@ import java.util.Map;
 
 /** Browser-playable media only; SVG, HTML and arbitrary executable attachments are excluded. */
 public final class MediaFileType {
-    private static final Map<String, String> EXTENSIONS = Map.of(
-            "image/jpeg", "jpg", "image/png", "png", "image/gif", "gif", "image/webp", "webp",
+    private static final Map<String, String> EXTENSIONS = Map.of("image/jpeg", "jpg", "image/png", "png", "image/gif", "gif", "image/webp", "webp",
             "audio/mpeg", "mp3", "audio/mp4", "m4a", "audio/wav", "wav", "video/mp4", "mp4");
     private MediaFileType() { }
     public static long limit(String type) {
@@ -33,7 +32,5 @@ public final class MediaFileType {
         byte[] match = value.getBytes(StandardCharsets.US_ASCII);
         return bytes.length >= offset + match.length && java.util.Arrays.equals(bytes,offset,offset+match.length,match,0,match.length);
     }
-    private static boolean starts(byte[] bytes, byte[] match) {
-        return java.util.Arrays.equals(bytes,0,match.length,match,0,match.length);
-    }
+    private static boolean starts(byte[] bytes, byte[] match) { return java.util.Arrays.equals(bytes,0,match.length,match,0,match.length); }
 }

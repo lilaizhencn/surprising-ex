@@ -11,9 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InstrumentLifecycleReadinessService {
     private final InstrumentLifecycleDrainRepository drainRepository;
-    public InstrumentLifecycleReadinessService(InstrumentLifecycleDrainRepository drainRepository) {
-        this.drainRepository = drainRepository;
-    }
+    public InstrumentLifecycleReadinessService(InstrumentLifecycleDrainRepository drainRepository) { this.drainRepository = drainRepository; }
     @EventListener
     @Transactional
     public void onDrainReady(InstrumentLifecycleDrainEvent event) {

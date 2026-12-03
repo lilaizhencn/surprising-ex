@@ -20,10 +20,8 @@ public class FeeScheduleEventPublisher {
     }
     public void publish(FeeScheduleResponse schedule) {
         Guards.requireNonNull(schedule, "fee schedule is required");
-        FeeScheduleEventType type = schedule.status() == FeeScheduleStatus.DISABLED
-                ? FeeScheduleEventType.DISABLED : FeeScheduleEventType.UPSERTED;
-        FeeScheduleEvent event = new FeeScheduleEvent(FeeScheduleEvent.CURRENT_SCHEMA_VERSION,
-                schedule.productLine(), schedule.feeScheduleId(), type, schedule,
+        FeeScheduleEventType type = schedule.status() == FeeScheduleStatus.DISABLED ? FeeScheduleEventType.DISABLED : FeeScheduleEventType.UPSERTED;
+        FeeScheduleEvent event = new FeeScheduleEvent(FeeScheduleEvent.CURRENT_SCHEMA_VERSION, schedule.productLine(), schedule.feeScheduleId(), type, schedule,
                 schedule.updatedAt() == null ? Instant.now() : schedule.updatedAt());
         FeeScheduleSnapshotCache.ApplyResult result = snapshotCache.apply(event);
         Guards.rejectStateIf(result == FeeScheduleSnapshotCache.ApplyResult.CONFLICT, "费率 JVM 快照同一修订号出现不同状态");

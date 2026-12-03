@@ -18,8 +18,7 @@ public class MaintenanceRepository {
         jdbc.update("""
                 INSERT INTO trading_maintenance_task(product_line,request_id,instrument_id,user_id,mode,price_ticks,reason,admin_user_id)
                 VALUES(?,?::uuid,?,?,?,?,?,?) ON CONFLICT(product_line,request_id) DO NOTHING
-                """, line.name(), request.requestId().toString(), request.instrumentId(), request.userId(),
-                request.mode().name(), request.priceTicks(), request.reason(), admin);
+                """, line.name(), request.requestId().toString(), request.instrumentId(), request.userId(), request.mode().name(), request.priceTicks(), request.reason(), admin);
         var task = jdbc.queryForObject("SELECT * FROM trading_maintenance_task WHERE product_line=? AND request_id=?::uuid",
                 this::map, line.name(), request.requestId().toString());
         return task;
@@ -48,8 +47,7 @@ public class MaintenanceRepository {
         jdbc.update("UPDATE trading_maintenance_task SET status='BLOCKED',error=?,updated_at=now() WHERE id=?", error, t.taskId());
     }
     public void touch(MaintenanceTask task) {
-        jdbc.update("UPDATE trading_maintenance_task SET updated_at=now() WHERE id=? AND product_line=?",
-                task.taskId(), task.productLine().name());
+        jdbc.update("UPDATE trading_maintenance_task SET updated_at=now() WHERE id=? AND product_line=?", task.taskId(), task.productLine().name());
     }
     private MaintenanceTask map(ResultSet r, int row) throws SQLException {
         return new MaintenanceTask(r.getString("id"),ProductLine.valueOf(r.getString("product_line")),

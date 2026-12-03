@@ -26,8 +26,7 @@ public class ComplianceAmlRiskService {
         this.approvalService = approvalService;
     }
     @Transactional
-    public RiskTag adminCreateRiskTag(String authorization, long userId, RiskTagCreateRequest request, AdminRequestMetadata metadata,
-                                      byte[] body) {
+    public RiskTag adminCreateRiskTag(String authorization, long userId, RiskTagCreateRequest request, AdminRequestMetadata metadata, byte[] body) {
         JwtPrincipal principal = requireAdminWrite(authorization, metadata, body);
         adminAuthService.adminUser(authorization, userId);
         return createRiskTag(userId, principal.userId(), request, Instant.now());
@@ -38,21 +37,17 @@ public class ComplianceAmlRiskService {
         return resolveRiskTag(tagId, principal.userId(), Instant.now());
     }
     @Transactional
-    public AmlCase adminCreateAmlCase(String authorization, long userId, AmlCaseCreateRequest request, AdminRequestMetadata metadata,
-                                      byte[] body) {
+    public AmlCase adminCreateAmlCase(String authorization, long userId, AmlCaseCreateRequest request, AdminRequestMetadata metadata, byte[] body) {
         JwtPrincipal principal = requireAdminWrite(authorization, metadata, body);
         adminAuthService.adminUser(authorization, userId);
         return createAmlCase(userId, principal.userId(), request, Instant.now());
     }
     @Transactional
-    public AmlCase adminUpdateAmlCaseStatus(String authorization, long caseId, AmlCaseStatusUpdateRequest request,
-                                            AdminRequestMetadata metadata, byte[] body) {
+    public AmlCase adminUpdateAmlCaseStatus(String authorization, long caseId, AmlCaseStatusUpdateRequest request, AdminRequestMetadata metadata, byte[] body) {
         JwtPrincipal principal = requireAdminWrite(authorization, metadata, body);
         return updateAmlCaseStatus(caseId, principal.userId(), request, Instant.now());
     }
-    public List<RiskTag> riskTags(Long userId, String status, int limit) {
-        return riskTagRepository.find(userId, status, limit);
-    }
+    public List<RiskTag> riskTags(Long userId, String status, int limit) { return riskTagRepository.find(userId, status, limit); }
     public AdminCursorPage.CursorPage<RiskTag> riskTagsPage(Long userId, String status, AuthPageQuery pageQuery) {
         return riskTagRepository.findPage(userId, status, pageQuery);
     }
@@ -64,12 +59,9 @@ public class ComplianceAmlRiskService {
         }
     }
     public RiskTag resolveRiskTag(long tagId, long adminUserId, Instant now) {
-        return riskTagRepository.resolve(tagId, adminUserId, now)
-                .orElseThrow(() -> new IllegalArgumentException("risk tag not found"));
+        return riskTagRepository.resolve(tagId, adminUserId, now).orElseThrow(() -> new IllegalArgumentException("risk tag not found"));
     }
-    public List<AmlCase> amlCases(Long userId, String status, int limit) {
-        return amlCaseRepository.find(userId, status, limit);
-    }
+    public List<AmlCase> amlCases(Long userId, String status, int limit) { return amlCaseRepository.find(userId, status, limit); }
     public AdminCursorPage.CursorPage<AmlCase> amlCasesPage(Long userId, String status, AuthPageQuery pageQuery) {
         return amlCaseRepository.findPage(userId, status, pageQuery);
     }

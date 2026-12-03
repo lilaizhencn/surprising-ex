@@ -39,9 +39,7 @@ public class TelegramBotWebhookController {
     @PostMapping("/setup-webhook")
     public ResponseEntity<?> setupWebhook(@RequestParam(required = false) String webhookUrl) {
         String url = (Guards.hasText(webhookUrl)) ? webhookUrl : properties.getWebhookUrl();
-        if (Guards.isBlank(url)) {
-            return ResponseEntity.badRequest().body(Map.of("message", "webhookUrl is empty and not configured in properties"));
-        }
+        if (Guards.isBlank(url)) { return ResponseEntity.badRequest().body(Map.of("message", "webhookUrl is empty and not configured in properties")); }
         return ResponseEntity.ok(Map.of("success", botClient.setWebhook(url, properties.getWebhookSecret()), "webhookUrl", url));
     }
 }

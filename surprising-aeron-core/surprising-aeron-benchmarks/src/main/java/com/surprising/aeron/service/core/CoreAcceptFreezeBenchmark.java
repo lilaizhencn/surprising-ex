@@ -21,11 +21,9 @@ public final class CoreAcceptFreezeBenchmark {
             long kafkaSequence = 1;
             apply(state, CoreMessageType.REGISTER_INSTRUMENT, CommandSource.OPERATIONS, operationsSequence++, 1,
                     TradingCommandCodec.encodeRegisterInstrument(instrument(), ProductLine.LINEAR_PERPETUAL));
-            apply(state, CoreMessageType.APPLY_MARK_PRICE, CommandSource.KAFKA_INPUT_BRIDGE, kafkaSequence++, 2,
-                    TradingCommandCodec.encodeApplyMarkPrice(
+            apply(state, CoreMessageType.APPLY_MARK_PRICE, CommandSource.KAFKA_INPUT_BRIDGE, kafkaSequence++, 2, TradingCommandCodec.encodeApplyMarkPrice(
                             new ApplyMarkPriceCommand(SYMBOL, 1_000, 1, 1_000), ProductLine.LINEAR_PERPETUAL));
-            apply(state, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, gatewaySequence++, 2,
-                    TradingCommandCodec.encodeBalanceAdjustment(
+            apply(state, CoreMessageType.ADJUST_BALANCE, CommandSource.GATEWAY, gatewaySequence++, 2, TradingCommandCodec.encodeBalanceAdjustment(
                             new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", BALANCE_UNITS)));
             for (int index = 0; index < warmup; index++) {
                 apply(state, CoreMessageType.PLACE_ORDER, CommandSource.GATEWAY, gatewaySequence++,
@@ -39,16 +37,13 @@ public final class CoreAcceptFreezeBenchmark {
             }
             long elapsed = System.nanoTime() - started;
             log.info("{}", String.format(java.util.Locale.ROOT, "coreAcceptFreezeBenchmark=PASS productLine=%s orders=%d "
-                            + "elapsedSeconds=%.3f acceptedPerSec=%.3f pendingMatching=%d%n",
-                    ProductLine.LINEAR_PERPETUAL, orders, elapsed / 1_000_000_000.0,
+                            + "elapsedSeconds=%.3f acceptedPerSec=%.3f pendingMatching=%d%n", ProductLine.LINEAR_PERPETUAL, orders, elapsed / 1_000_000_000.0,
                     orders / (elapsed / 1_000_000_000.0), state.pendingMatching().size()).stripTrailing());
         }
     }
-    private static CoreResponse apply(TradingCore state, CoreMessageType type, CommandSource source,
-                                      long sourceSequence, long correlationId, byte[] payload) {
+    private static CoreResponse apply(TradingCore state, CoreMessageType type, CommandSource source, long sourceSequence, long correlationId, byte[] payload) {
         CoreMessage message = new CoreMessage(CoreMessageHeader.command(type, UUID.randomUUID(),
-                ProductLine.LINEAR_PERPETUAL, source, source == CommandSource.OPERATIONS ? 9
-                        : source == CommandSource.KAFKA_INPUT_BRIDGE ? 89 : 7,
+                ProductLine.LINEAR_PERPETUAL, source, source == CommandSource.OPERATIONS ? 9 : source == CommandSource.KAFKA_INPUT_BRIDGE ? 89 : 7,
                 sourceSequence, source == CommandSource.OPERATIONS ? 0 : USER_ID, 1_000, correlationId), payload);
         CoreResponse response = state.apply(message);
         long deadline = System.nanoTime() + 30_000_000_000L;
@@ -67,8 +62,7 @@ public final class CoreAcceptFreezeBenchmark {
     private static RegisterInstrumentCommand instrument() {
         return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, new CoreInstrumentRiskLimits(
                         100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
-                        java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000))),
-                0, 0, 0, -1, 0);
+                        java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 100_000))), 0, 0, 0, -1, 0);
     }
     private static int positive(String[] args, int index, int fallback) {
         int value = args.length > index ? Integer.parseInt(args[index]) : fallback;

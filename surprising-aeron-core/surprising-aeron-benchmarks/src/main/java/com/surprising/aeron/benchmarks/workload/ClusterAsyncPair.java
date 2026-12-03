@@ -14,13 +14,10 @@ public final class ClusterAsyncPair {
     public static CompletableFuture<Void> start(CompletableFuture<Void> price, Supplier<CompletableFuture<CoreResponse>> maker,
             Supplier<CompletableFuture<CoreResponse>> taker, BiConsumer<CoreResponse, Long> makerTerminal,
             BiConsumer<CoreResponse, Long> takerTerminal, LongSupplier nanoTime) {
-        return price.thenCompose(ignored -> timed(maker, makerTerminal, nanoTime))
-                .thenCompose(ignored -> timed(taker, takerTerminal, nanoTime));
+        return price.thenCompose(ignored -> timed(maker, makerTerminal, nanoTime)).thenCompose(ignored -> timed(taker, takerTerminal, nanoTime));
     }
-    private static CompletableFuture<Void> timed(Supplier<CompletableFuture<CoreResponse>> submit,
-            BiConsumer<CoreResponse, Long> terminal, LongSupplier nanoTime) {
+    private static CompletableFuture<Void> timed(Supplier<CompletableFuture<CoreResponse>> submit, BiConsumer<CoreResponse, Long> terminal, LongSupplier nanoTime) {
         long started = nanoTime.getAsLong();
-        return submit.get().thenAccept(response ->
-                terminal.accept(response, Math.max(1, nanoTime.getAsLong() - started)));
+        return submit.get().thenAccept(response -> terminal.accept(response, Math.max(1, nanoTime.getAsLong() - started)));
     }
 }

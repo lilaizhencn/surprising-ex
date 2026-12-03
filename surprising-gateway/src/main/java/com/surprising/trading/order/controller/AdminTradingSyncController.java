@@ -11,9 +11,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class AdminTradingSyncController {
     private final InstrumentCoreSyncService instrumentCoreSyncService;
-    public AdminTradingSyncController(InstrumentCoreSyncService instrumentCoreSyncService) {
-        this.instrumentCoreSyncService = instrumentCoreSyncService;
-    }
+    public AdminTradingSyncController(InstrumentCoreSyncService instrumentCoreSyncService) { this.instrumentCoreSyncService = instrumentCoreSyncService; }
     @GetMapping("/api/v1/admin/trading/orders/instrument-sync/{instrumentId}")
     public Object instrumentSyncState(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,

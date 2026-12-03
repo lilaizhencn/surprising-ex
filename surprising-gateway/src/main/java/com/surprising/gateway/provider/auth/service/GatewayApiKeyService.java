@@ -7,11 +7,7 @@ import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
 import com.surprising.gateway.provider.auth.utils.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -29,8 +25,7 @@ public class GatewayApiKeyService {
         this.subAccountRepository = subAccountRepository;
     }
     public GatewayApiKeyService(GatewayApiKeyRepository repository, AuthService authService, TotpService totpService,
-                                SensitiveActionVerificationService verificationService,
-                                com.surprising.gateway.provider.config.GatewayProperties properties,
+                                SensitiveActionVerificationService verificationService, com.surprising.gateway.provider.config.GatewayProperties properties,
                                 com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding currentClient,
                                 com.surprising.gateway.provider.auth.state.AuthState authState) {
         this.authState = authState;
@@ -41,8 +36,7 @@ public class GatewayApiKeyService {
         this.clientIpResolver = new ClientIpResolver(properties);
         this.currentClient = currentClient;
     }
-    public CreatedApiKey create(String authorization, String label, String permissions, String ipAllowlist,
-                                String emailCode, String totpCode, String requestIp) {
+    public CreatedApiKey create(String authorization, String label, String permissions, String ipAllowlist, String emailCode, String totpCode, String requestIp) {
         return create(authorization, label, permissions, ipAllowlist, null, emailCode, totpCode, requestIp);
     }
     public CreatedApiKey create(String authorization, String label, String permissions, String ipAllowlist, Long subUserId,
@@ -51,10 +45,7 @@ public class GatewayApiKeyService {
         JwtPrincipal principal = authService.authenticateBearer(authorization);
         requireSecurity(principal.userId(), emailCode, totpCode);
         long targetUserId = principal.userId();
-        if (subUserId != null) {
-            requireSubAccountKeyPermissions(principal.userId(), subUserId, permissions);
-            targetUserId = subUserId;
-        }
+        if (subUserId != null) { requireSubAccountKeyPermissions(principal.userId(), subUserId, permissions); targetUserId = subUserId; }
         String apiKey = "sx_" + randomToken(24);
         String secret = randomToken(32);
         GatewayApiKeyRepository.ApiKeyRecord record = repository.create(
@@ -64,17 +55,14 @@ public class GatewayApiKeyService {
     public List<ApiKeyView> list(String authorization) {
         JwtPrincipal principal = authService.authenticateBearer(authorization);
         List<Long> ownerIds = managedUserIds(principal.userId());
-        List<GatewayApiKeyRepository.ApiKeyRecord> rows = ownerIds.size() == 1
-                ? repository.list(principal.userId())
-                : repository.listForUsers(ownerIds);
+        List<GatewayApiKeyRepository.ApiKeyRecord> rows = ownerIds.size() == 1 ? repository.list(principal.userId()) : repository.listForUsers(ownerIds);
         return rows.stream().map(this::view).toList();
     }
     public void revoke(String authorization, String apiKey, String emailCode, String totpCode, String requestIp) {
         JwtPrincipal principal = authService.authenticateBearer(authorization);
         requireSecurity(principal.userId(), emailCode, totpCode);
         List<Long> ownerIds = managedUserIds(principal.userId());
-        boolean ok = ownerIds.size() == 1
-                ? repository.revoke(principal.userId(), apiKey, Instant.now())
+        boolean ok = ownerIds.size() == 1 ? repository.revoke(principal.userId(), apiKey, Instant.now())
                 : repository.revokeForUsers(ownerIds, apiKey, Instant.now());
         Guards.rejectIf(!ok, "active api key not found");
     }
@@ -84,20 +72,15 @@ public class GatewayApiKeyService {
         JwtPrincipal principal = authService.authenticateBearer(authorization);
         requireSecurity(principal.userId(), emailCode, totpCode);
         List<Long> ownerIds = managedUserIds(principal.userId());
-        var existing = repository.findActiveForUsers(ownerIds, apiKey)
-                .orElseThrow(() -> new IllegalArgumentException("active api key not found"));
-        if (existing.userId() != principal.userId()) {
-            requireSubAccountKeyPermissions(principal.userId(), existing.userId(), permissions);
-        }
-        boolean ok = ownerIds.size() == 1
-                ? repository.update(principal.userId(), apiKey, label, permissions, ipAllowlist)
+        var existing = repository.findActiveForUsers(ownerIds, apiKey).orElseThrow(() -> new IllegalArgumentException("active api key not found"));
+        if (existing.userId() != principal.userId()) { requireSubAccountKeyPermissions(principal.userId(), existing.userId(), permissions); }
+        boolean ok = ownerIds.size() == 1 ? repository.update(principal.userId(), apiKey, label, permissions, ipAllowlist)
                 : repository.updateForUsers(ownerIds, apiKey, label, permissions, ipAllowlist);
         Guards.rejectIf(!ok, "active api key not found");
     }
     private void requireSubAccountKeyPermissions(long parentUserId, long subUserId, String permissions) {
         Guards.requireNonNull(subAccountRepository, "sub-account service is unavailable");
-        var relation = subAccountRepository.findRelation(parentUserId, subUserId)
-                .orElseThrow(() -> new IllegalArgumentException("active sub-account not found"));
+        var relation = subAccountRepository.findRelation(parentUserId, subUserId).orElseThrow(() -> new IllegalArgumentException("active sub-account not found"));
         Guards.rejectIf(!"ACTIVE".equalsIgnoreCase(relation.status()), "sub-account is not active");
         var scopes = Set.of(permissions.split(","));
         Guards.rejectIf("READONLY".equalsIgnoreCase(relation.permissions()) && (scopes.contains("TRADE") || scopes.contains("WITHDRAW")), "sub-account is read-only");
@@ -123,9 +106,7 @@ public class GatewayApiKeyService {
     }
 
     /** Recheck the stored key and current account/IP/scopes; an established socket does not retain grants. */
-    public long requireWebSocketAccess(String apiKey, String ipAddress) {
-        return requireAccess(apiKey, ipAddress, "READ").userId();
-    }
+    public long requireWebSocketAccess(String apiKey, String ipAddress) { return requireAccess(apiKey, ipAddress, "READ").userId(); }
 
     /** 请求路径：只读 Valkey 里的 API Key 和用户状态，不访问 Postgres；Valkey 里没有就是无效 Key。 */
     private com.surprising.gateway.provider.auth.state.ApiKeyState requireAccess(String apiKey, String ipAddress, String permission) {
@@ -141,9 +122,7 @@ public class GatewayApiKeyService {
         }
         return record;
     }
-    public String sign(String secret, String canonicalQuery) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hmacSha256Hex(secret, canonicalQuery);
-    }
+    public String sign(String secret, String canonicalQuery) { return com.surprising.gateway.provider.support.Sha256Digests.hmacSha256Hex(secret, canonicalQuery); }
     private void requireSecurity(long userId, String emailCode, String totpCode) {
         Guards.rejectIf(!verificationService.verify(userId, "SECURITY_SETTINGS", emailCode, totpCode, Instant.now()), "security verification is required or invalid");
     }

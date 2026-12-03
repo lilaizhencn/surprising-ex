@@ -9,9 +9,7 @@ import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.validation.annotation.Validated;
@@ -19,50 +17,32 @@ import org.springframework.validation.annotation.Validated;
 @Getter
 @Validated
 public class IndexPriceProperties {
-    @Setter
-    private Kafka kafka = new Kafka();
-    @Setter
-    private volatile Calculation calculation = new Calculation();
-    @Setter
-    private Http http = new Http();
-    @Setter
-    private volatile WebSocket webSocket = new WebSocket();
-    @Setter
-    private volatile Fiat fiat = new Fiat();
-    @Setter
-    private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
-    @Setter
-    private PriceAuditProperties audit = new PriceAuditProperties();
+    @Setter private Kafka kafka = new Kafka();
+    @Setter private volatile Calculation calculation = new Calculation();
+    @Setter private Http http = new Http();
+    @Setter private volatile WebSocket webSocket = new WebSocket();
+    @Setter private volatile Fiat fiat = new Fiat();
+    @Setter private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
+    @Setter private PriceAuditProperties audit = new PriceAuditProperties();
     private List<String> requiredInstrumentIds = List.of();
     public ProductLine getProductLine() { return kafka.getProductLine(); }
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
-        this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream()
-                .filter(value -> Guards.hasText(value))
-                .map(value -> value.trim().toUpperCase(Locale.ROOT))
-                .distinct()
-                .toList();
+        this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream().filter(value -> Guards.hasText(value))
+                .map(value -> value.trim().toUpperCase(Locale.ROOT)).distinct().toList();
     }
-    @Getter
-    public static class Kafka {
-        @Setter
-        private String bootstrapServers;
+    @Getter public static class Kafka {
+        @Setter private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-        @Setter
-        private String groupId = "surprising-index-price-v1";
-        @Setter
-        private int concurrency = 2;
-        @Setter
-        private int maxPollRecords = 500;
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
+        @Setter private String groupId = "surprising-index-price-v1";
+        @Setter private int concurrency = 2;
+        @Setter private int maxPollRecords = 500;
+        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
         public String getPriceEventsTopic() { return productTopics().priceEventsTopic(); }
         private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
     }
     @Getter
-    @Setter
-    public static class Calculation {
+    @Setter public static class Calculation {
         @Min(50)
         @Max(1000)
         private long pollDelayMs = 1000L;
@@ -76,8 +56,7 @@ public class IndexPriceProperties {
         private Duration conversionCacheTtl = Duration.ofSeconds(30);
     }
     @Getter
-    @Setter
-    public static class Http {
+    @Setter public static class Http {
         private Duration connectTimeout = Duration.ofSeconds(2);
         private Duration requestTimeout = Duration.ofSeconds(3);
         private int maxConcurrentRequests = 32;
@@ -92,8 +71,7 @@ public class IndexPriceProperties {
         }
     }
     @Getter
-    @Setter
-    public static class WebSocket {
+    @Setter public static class WebSocket {
         private boolean enabled = true;
         private boolean restFallbackEnabled;
         private long refreshDelayMs = 30000L;
@@ -103,8 +81,7 @@ public class IndexPriceProperties {
         private Duration healthCheckInterval = Duration.ofSeconds(5);
     }
     @Getter
-    @Setter
-    public static class Fiat {
+    @Setter public static class Fiat {
         private boolean enabled = true;
         private long refreshDelayMs = 3600000L;
         private Duration staleAfter = Duration.ofHours(30);
@@ -112,14 +89,12 @@ public class IndexPriceProperties {
         private String baseUrl = "https://open.er-api.com";
         private String path = "/v6/latest/{base}";
         private String baseCurrency = "USD";
-        private List<String> quoteCurrencies = new ArrayList<>(List.of(
-                "CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD", "SGD",
+        private List<String> quoteCurrencies = new ArrayList<>(List.of("CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD", "SGD",
                 "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
         private StableCoin stableCoin = new StableCoin();
     }
     @Getter
-    @Setter
-    public static class StableCoin {
+    @Setter public static class StableCoin {
         private boolean enabled = true;
         private long refreshDelayMs = 10000L;
         private Duration staleAfter = Duration.ofMinutes(5);
@@ -131,15 +106,13 @@ public class IndexPriceProperties {
         private BigDecimal fallbackRate = BigDecimal.ONE;
     }
     @Getter
-    @Setter
-    public static class SymbolConfig {
+    @Setter public static class SymbolConfig {
         private String instrumentId;
         private int minValidSources = 0;
         private List<SourceConfig> sources = new ArrayList<>();
     }
     @Getter
-    @Setter
-    public static class SourceConfig {
+    @Setter public static class SourceConfig {
         private String name;
         private boolean enabled = true;
         private String baseUrl;

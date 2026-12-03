@@ -36,13 +36,11 @@ public class FundingPaymentRepository {
         List<FundingPaymentResponse> rows = jdbcTemplate.query("""
                 SELECT * FROM funding_payments
                  WHERE product_line = ? AND user_id = ? AND (CAST(? AS text) IS NULL OR instrument_id = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                        sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
                 (rs, rowNum) -> new FundingPaymentResponse(rs.getLong("payment_id"), rs.getLong("settlement_id"),
                         rs.getLong("user_id"), rs.getString("instrument_id"), MarginMode.valueOf(rs.getString("margin_mode")),
                         PositionSide.valueOf(rs.getString("position_side")), rs.getString("asset"),
-                        rs.getLong("signed_quantity_steps"), rs.getLong("notional_units"),
-                        rs.getLong("funding_rate_ppm"), rs.getLong("amount_units"),
+                        rs.getLong("signed_quantity_steps"), rs.getLong("notional_units"), rs.getLong("funding_rate_ppm"), rs.getLong("amount_units"),
                         Instant.ofEpochMilli(rs.getLong("occurred_at_epoch_ms"))), args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, FundingPaymentResponse::createdAt, FundingPaymentResponse::paymentId);
     }

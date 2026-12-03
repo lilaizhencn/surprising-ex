@@ -29,8 +29,7 @@ public class MarkPriceEncodingService {
         this(properties, cache);
         this.instrumentService = instrumentService;
     }
-    MarkPriceEncodingService(MarkPriceProperties properties, InstrumentSnapshotCache cache,
-                             com.surprising.instrument.api.client.InstrumentRpcApi rpc) {
+    MarkPriceEncodingService(MarkPriceProperties properties, InstrumentSnapshotCache cache, com.surprising.instrument.api.client.InstrumentRpcApi rpc) {
         this(properties, cache);
         this.instrumentRpc = rpc;
     }
@@ -65,11 +64,8 @@ public class MarkPriceEncodingService {
         return new MarkPriceEncoding(instrument.changeId(), quoteScaleUnits, instrument.priceTickUnits(),
                 baseScaleUnits, instrument.quantityStepUnits(), instrument.expiryTime());
     }
-    private IllegalStateException notFound(String instrumentId) {
-        return new IllegalStateException("mark price encoding not found for " + instrumentId);
-    }
+    private IllegalStateException notFound(String instrumentId) { return new IllegalStateException("mark price encoding not found for " + instrumentId); }
     private IllegalStateException notFound(String instrumentId, long instrumentChangeId) {
-        return new IllegalStateException("mark price encoding not found for " + instrumentId
-                + " version " + instrumentChangeId);
+        return new IllegalStateException("mark price encoding not found for " + instrumentId + " version " + instrumentChangeId);
     }
 }

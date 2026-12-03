@@ -28,8 +28,7 @@ public final class CoreContractMath {
             return openingMarginUnits(instrument, side, priceTicks, quantitySteps, bracket.initialMarginRatePpm(),
                     indexPriceTicks, forwardPriceTicks, bracket.optionMarginFactorPpm());
         return PerpetualContractMath.initialMarginUnits(instrument.contractType(), quantitySteps, priceTicks,
-                instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits(),
-                bracket.initialMarginRatePpm());
+                instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits(), bracket.initialMarginRatePpm());
     }
     public static long initialMarginRateFromLeverage(long leveragePpm) {
         CoreGuards.rejectIf(leveragePpm <= 0, "leverage must be positive");
@@ -37,8 +36,7 @@ public final class CoreContractMath {
     }
     public static long openingMarginUnits(CoreInstrument instrument, CoreOrderSide side, long priceTicks, long quantitySteps,
             long initialMarginRatePpm, long indexPriceTicks, long forwardPriceTicks) {
-        return openingMarginUnits(instrument, side, priceTicks, quantitySteps, initialMarginRatePpm,
-                indexPriceTicks, forwardPriceTicks, 1_000_000L);
+        return openingMarginUnits(instrument, side, priceTicks, quantitySteps, initialMarginRatePpm, indexPriceTicks, forwardPriceTicks, 1_000_000L);
     }
     public static long openingMarginUnits(CoreInstrument instrument, CoreOrderSide side, long priceTicks, long quantitySteps,
             long initialMarginRatePpm, long indexPriceTicks, long forwardPriceTicks, long optionMarginFactorPpm) {
@@ -54,16 +52,14 @@ public final class CoreContractMath {
             long indexPriceTicks, long forwardPriceTicks) {
         CoreGuards.rejectIf(instrument.contractType() == ContractType.SPOT, "unsupported contract type: " + instrument.contractType());
         CoreRiskLimitBracket bracket = maintenanceRiskBracket(instrument, riskNotionalUnits(instrument,
-                Math.absExact(signedQuantitySteps), instrument.contractType().isOption()
-                        ? indexPriceTicks : markPriceTicks));
+                Math.absExact(signedQuantitySteps), instrument.contractType().isOption() ? indexPriceTicks : markPriceTicks));
         long maintenanceMarginRatePpm = bracket.maintenanceMarginRatePpm();
         if (instrument.contractType().isOption()) {
             return OptionContractMath.maintenanceMarginUnits(instrument, signedQuantitySteps, markPriceTicks,
                 indexPriceTicks, forwardPriceTicks, bracket, maintenanceMarginRatePpm);
         }
         return PerpetualContractMath.maintenanceMarginUnits(instrument.contractType(), signedQuantitySteps,
-                markPriceTicks, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(),
-                instrument.settleScaleUnits(), maintenanceMarginRatePpm);
+                markPriceTicks, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits(), maintenanceMarginRatePpm);
     }
     public static CoreRiskLimitBracket riskBracket(CoreInstrument instrument, long notionalUnits) {
         CoreRiskLimitBracket bracket = maintenanceRiskBracket(instrument, notionalUnits);
@@ -75,21 +71,16 @@ public final class CoreContractMath {
     public static CoreRiskLimitBracket maintenanceRiskBracket(CoreInstrument instrument, long notionalUnits) {
         CoreGuards.rejectIf(notionalUnits < 0, "notional must not be negative");
         var brackets = instrument.riskLimitBrackets();
-        for (CoreRiskLimitBracket bracket : brackets) {
-            if (notionalUnits < bracket.notionalCapUnits()) return bracket;
-        }
+        for (CoreRiskLimitBracket bracket : brackets) { if (notionalUnits < bracket.notionalCapUnits()) return bracket; }
         return brackets.getLast();
     }
     public static long pnlUnits(CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks, long exitPriceTicks) {
         return PerpetualContractMath.unrealizedPnlUnits(instrument.contractType(), signedQuantitySteps,
-                entryPriceTicks, exitPriceTicks, instrument.notionalMultiplierUnits(),
-                instrument.priceTickUnits(), instrument.settleScaleUnits());
+                entryPriceTicks, exitPriceTicks, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
     }
     public static long feeDeltaUnits(CoreInstrument instrument, long priceTicks, long quantitySteps, long feeRatePpm) {
         if (feeRatePpm == 0) return 0;
-        long notional = instrument.contractType() == ContractType.SPOT
-                ? spotQuoteUnits(instrument, priceTicks, quantitySteps)
-                : instrument.contractType().isOption()
+        long notional = instrument.contractType() == ContractType.SPOT ? spotQuoteUnits(instrument, priceTicks, quantitySteps) : instrument.contractType().isOption()
                 ? OptionContractMath.optionPremiumUnits(instrument, priceTicks, quantitySteps)
                 : PerpetualContractMath.notionalUnits(instrument.contractType(), quantitySteps, priceTicks,
                 instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
@@ -103,22 +94,17 @@ public final class CoreContractMath {
     public static long notionalUnits(CoreInstrument instrument, long quantitySteps, long priceTicks) {
         if (quantitySteps <= 0) return 0;
         if (instrument.contractType() == ContractType.SPOT) return spotQuoteUnits(instrument, priceTicks, quantitySteps);
-        if (instrument.contractType().isOption()) {
-            return OptionContractMath.optionPremiumUnits(instrument, priceTicks, quantitySteps);
-        }
+        if (instrument.contractType().isOption()) { return OptionContractMath.optionPremiumUnits(instrument, priceTicks, quantitySteps); }
         return PerpetualContractMath.notionalUnits(instrument.contractType(), quantitySteps, priceTicks,
                 instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
     }
-    public static long spotBaseUnits(CoreInstrument instrument, long quantitySteps) {
-        return Math.multiplyExact(quantitySteps, instrument.quantityStepUnits());
-    }
+    public static long spotBaseUnits(CoreInstrument instrument, long quantitySteps) { return Math.multiplyExact(quantitySteps, instrument.quantityStepUnits()); }
     public static long spotQuoteUnits(CoreInstrument instrument, long priceTicks, long quantitySteps) {
         return Math.multiplyExact(Math.multiplyExact(priceTicks, quantitySteps), instrument.notionalMultiplierUnits());
     }
     public static long riskNotionalUnits(CoreInstrument instrument, long quantitySteps, long referencePriceTicks) {
         if (quantitySteps <= 0) return 0;
-        return instrument.contractType().isOption()
-                ? OptionContractMath.optionPremiumUnits(instrument, referencePriceTicks, quantitySteps)
+        return instrument.contractType().isOption() ? OptionContractMath.optionPremiumUnits(instrument, referencePriceTicks, quantitySteps)
                 : notionalUnits(instrument, quantitySteps, referencePriceTicks);
     }
     public static long fundingDeltaUnits(CoreInstrument instrument, long signedQuantitySteps, long markPriceTicks, long fundingRatePpm) {
@@ -129,14 +115,12 @@ public final class CoreContractMath {
             numerator = Math.multiplyExact(numerator, Long.signum(signedQuantitySteps));
             return Math.negateExact(numerator / 1_000_000L);
         } catch (ArithmeticException overflow) {
-            BigInteger signedPayment = big(notional).multiply(big(fundingRatePpm))
-                    .multiply(BigInteger.valueOf(Long.signum(signedQuantitySteps))).divide(PPM);
+            BigInteger signedPayment = big(notional).multiply(big(fundingRatePpm)).multiply(BigInteger.valueOf(Long.signum(signedQuantitySteps))).divide(PPM);
             return signedPayment.negate().longValueExact();
         }
     }
     public static long weightedEntryPrice(CoreInstrument instrument, long currentAbs, long currentPrice, long addedAbs, long addedPrice) {
-        return instrument.contractType().isInverse()
-                ? weightedInverseEntryPrice(currentAbs, currentPrice, addedAbs, addedPrice)
+        return instrument.contractType().isInverse() ? weightedInverseEntryPrice(currentAbs, currentPrice, addedAbs, addedPrice)
                 : weightedLinearEntryPrice(currentAbs, currentPrice, addedAbs, addedPrice);
     }
     private static long weightedLinearEntryPrice(long currentAbs, long currentPrice, long addedAbs, long addedPrice) {
@@ -155,10 +139,8 @@ public final class CoreContractMath {
             long denominator = Math.addExact(Math.multiplyExact(currentAbs, addedPrice), Math.multiplyExact(addedAbs, currentPrice));
             return Math.max(1, divideRounded(numerator, denominator));
         } catch (ArithmeticException overflow) {
-            BigInteger numerator = big(Math.addExact(currentAbs, addedAbs))
-                    .multiply(big(currentPrice)).multiply(big(addedPrice));
-            BigInteger denominator = big(currentAbs).multiply(big(addedPrice))
-                    .add(big(addedAbs).multiply(big(currentPrice)));
+            BigInteger numerator = big(Math.addExact(currentAbs, addedAbs)).multiply(big(currentPrice)).multiply(big(addedPrice));
+            BigInteger denominator = big(currentAbs).multiply(big(addedPrice)).add(big(addedAbs).multiply(big(currentPrice)));
             return Math.max(1, divideRounded(numerator, denominator));
         }
     }
@@ -167,15 +149,13 @@ public final class CoreContractMath {
         long debitPerStep = Math.max(0, Math.negateExact(feePerStep));
         return Math.multiplyExact(debitPerStep, order.quantitySteps());
     }
-    public static long openingMarginForFill(CoreInstrument instrument, long projectedQuantitySteps, long openSteps, long priceTicks,
-                                            long leveragePpm) {
+    public static long openingMarginForFill(CoreInstrument instrument, long projectedQuantitySteps, long openSteps, long priceTicks, long leveragePpm) {
         if (openSteps <= 0) return 0;
         long projectedNotional = riskNotionalUnits(instrument, Math.absExact(projectedQuantitySteps), priceTicks);
         var bracket = maintenanceRiskBracket(instrument, projectedNotional);
         long leverageRate = initialMarginRateFromLeverage(leveragePpm);
         long effectiveRate = Math.max(Math.max(instrument.initialMarginRatePpm(), bracket.initialMarginRatePpm()), leverageRate);
-        return PerpetualContractMath.initialMarginUnits(
-                instrument.contractType(), openSteps, priceTicks, instrument.notionalMultiplierUnits(),
+        return PerpetualContractMath.initialMarginUnits(instrument.contractType(), openSteps, priceTicks, instrument.notionalMultiplierUnits(),
                 instrument.priceTickUnits(), instrument.settleScaleUnits(), effectiveRate);
     }
 }

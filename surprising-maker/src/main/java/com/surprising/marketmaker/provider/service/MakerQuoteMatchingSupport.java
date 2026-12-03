@@ -5,16 +5,11 @@ import com.surprising.marketmaker.provider.model.MakerModels.DesiredQuote;
 import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /** Pure order-book filtering, quote slot matching, and receipt helpers for MarketMakerService. */
 final class MakerQuoteMatchingSupport {
-    static final Set<OrderStatus> LIVE_STATUSES = EnumSet.of(
-            OrderStatus.ACCEPTED, OrderStatus.PARTIALLY_FILLED, OrderStatus.PENDING_RESERVE);
+    static final Set<OrderStatus> LIVE_STATUSES = EnumSet.of(OrderStatus.ACCEPTED, OrderStatus.PARTIALLY_FILLED, OrderStatus.PENDING_RESERVE);
     private MakerQuoteMatchingSupport() {
     }
     static OrderBookSnapshotResponse excludeOwnQuotes(OrderBookSnapshotResponse book, List<OrderResponse> orders) {
@@ -32,18 +27,14 @@ final class MakerQuoteMatchingSupport {
         return levels.stream().filter(level -> level.quantitySteps()
                 > ownQuantities.getOrDefault(level.priceTicks(), 0L)).toList();
     }
-    static boolean shouldKeep(OrderResponse order, List<DesiredQuote> desiredQuotes, String accountPrefix,
-                              MarketMakerProperties.Quoting quoting) {
+    static boolean shouldKeep(OrderResponse order, List<DesiredQuote> desiredQuotes, String accountPrefix, MarketMakerProperties.Quoting quoting) {
         return desiredQuotes.stream().anyMatch(quote -> isFreshQuote(order, quote, accountPrefix, quoting));
     }
     static boolean isFreshQuote(OrderResponse order, DesiredQuote quote, String accountPrefix, MarketMakerProperties.Quoting quoting) {
         return isLive(order) && matchesQuote(order, quote, accountPrefix, quoting);
     }
-    static boolean hasLiveQuote(List<OrderResponse> orders, DesiredQuote quote, String accountPrefix,
-                                MarketMakerProperties.Quoting quoting) {
-        return orders.stream()
-                .filter(MakerQuoteMatchingSupport::isLive)
-                .anyMatch(order -> matchesQuote(order, quote, accountPrefix, quoting));
+    static boolean hasLiveQuote(List<OrderResponse> orders, DesiredQuote quote, String accountPrefix, MarketMakerProperties.Quoting quoting) {
+        return orders.stream().filter(MakerQuoteMatchingSupport::isLive).anyMatch(order -> matchesQuote(order, quote, accountPrefix, quoting));
     }
     static boolean occupiedOrCrossingQuote(List<OrderResponse> orders, DesiredQuote quote, String accountPrefix) {
         for (OrderResponse order : orders) {
@@ -55,8 +46,7 @@ final class MakerQuoteMatchingSupport {
         return false;
     }
     static boolean matchesQuote(OrderResponse order, DesiredQuote quote, String accountPrefix, MarketMakerProperties.Quoting quoting) {
-        return order.side() == quote.side()
-                && quoteLevel(order.clientOrderId(), accountPrefix, quote.side()) == quote.level()
+        return order.side() == quote.side() && quoteLevel(order.clientOrderId(), accountPrefix, quote.side()) == quote.level()
                 && Math.abs(order.priceTicks() - quote.priceTicks())
                 <= Math.max(quoting.getRefreshThresholdTicks(), ppmFloor(quote.priceTicks(), quoting.getRefreshTolerancePpm()))
                 && quantityWithinRefreshTolerance(order.remainingQuantitySteps(), quote.quantitySteps(), quoting);
@@ -64,8 +54,7 @@ final class MakerQuoteMatchingSupport {
     static int quoteLevel(String clientOrderId, String accountPrefix, OrderSide side) {
         if (clientOrderId == null || side == null || !clientOrderId.startsWith(accountPrefix)) return -1;
         int offset = accountPrefix.length();
-        if (offset + 2 >= clientOrderId.length()
-                || clientOrderId.charAt(offset++) != (side == OrderSide.BUY ? 'b' : 's')) return -1;
+        if (offset + 2 >= clientOrderId.length() || clientOrderId.charAt(offset++) != (side == OrderSide.BUY ? 'b' : 's')) return -1;
         if (clientOrderId.charAt(offset) == '0' && clientOrderId.charAt(offset + 1) != '-') return -1;
         int level = 0;
         boolean digitSeen = false;

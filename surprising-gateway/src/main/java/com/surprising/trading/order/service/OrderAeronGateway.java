@@ -5,9 +5,7 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -23,14 +21,10 @@ public class OrderAeronGateway {
     public CompletableFuture<CoreCommandOutcome> commandOutcomeAsync(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         return clients.commandOutcomeAsync(type, commandId, userId, payload);
     }
-    public CoreResponse commandResult(UUID commandId) {
-        return clients.commandResult(Objects.requireNonNull(commandId, "commandId"), 0L);
-    }
+    public CoreResponse commandResult(UUID commandId) { return clients.commandResult(Objects.requireNonNull(commandId, "commandId"), 0L); }
     public CoreResponse command(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         CoreResponse response = clients.command(type, commandId, userId, payload);
-        if (response.commandStatus() != ResponseStatus.APPLIED) {
-            throw new OrderCommandRejectedException(response.resultCode());
-        }
+        if (response.commandStatus() != ResponseStatus.APPLIED) { throw new OrderCommandRejectedException(response.resultCode()); }
         return response;
     }
     public boolean tryCommand(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
@@ -38,9 +32,7 @@ public class OrderAeronGateway {
     }
     public CoreUserStateView userState(long userId) {
         CoreResponse response = clients.query(CoreMessageType.USER_STATE_QUERY, UUID.randomUUID(), userId, new byte[0]);
-        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) {
-            return null;
-        }
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) { return null; }
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode().name() + ": Aeron user query failed");
         return CoreStateQueryCodec.decodeUserState(response.data());
     }
@@ -59,11 +51,8 @@ public class OrderAeronGateway {
     }
     public CoreOrderStateView orderState(long userId, long orderId) {
         Guards.rejectIf(userId < 0 || orderId <= 0, "userId must be non-negative and orderId must be positive");
-        CoreResponse response = clients.query(CoreMessageType.ORDER_STATE_QUERY, UUID.randomUUID(), userId,
-                TradingCommandCodec.encodeOrderStateQuery(orderId));
-        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) {
-            return null;
-        }
+        CoreResponse response = clients.query(CoreMessageType.ORDER_STATE_QUERY, UUID.randomUUID(), userId, TradingCommandCodec.encodeOrderStateQuery(orderId));
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) { return null; }
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode().name() + ": Aeron order query failed");
         CoreOrderStateView order = CoreStateQueryCodec.decodeOrderState(response.data());
         return userId == 0 || order.userId() == userId ? order : null;
@@ -72,9 +61,7 @@ public class OrderAeronGateway {
         Guards.rejectIf(userId <= 0 || Guards.isBlank(clientOrderId), "userId and clientOrderId are required");
         CoreResponse response = clients.query(CoreMessageType.CLIENT_ORDER_STATE_QUERY, UUID.randomUUID(), userId,
                 CoreStateQueryCodec.encodeClientOrderStateQuery(clientOrderId.trim()));
-        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) {
-            return null;
-        }
+        if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) { return null; }
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode().name() + ": Aeron client order query failed");
         return CoreStateQueryCodec.decodeOrderState(response.data());
     }
@@ -92,8 +79,7 @@ public class OrderAeronGateway {
         return CoreStateQueryCodec.decodeOpenOrders(response.data()).orders();
     }
     public PreflightResult preflight(long userId, com.surprising.aeron.protocol.PlaceOrderCommand command) {
-        CoreResponse response = clients.query(CoreMessageType.ORDER_PREFLIGHT_QUERY, UUID.randomUUID(), userId,
-                TradingCommandCodec.encodePlaceOrder(command));
+        CoreResponse response = clients.query(CoreMessageType.ORDER_PREFLIGHT_QUERY, UUID.randomUUID(), userId, TradingCommandCodec.encodePlaceOrder(command));
         if (response.status() == ResponseStatus.OK) {
             return new PreflightResult(CoreResultCode.NONE, com.surprising.aeron.protocol.CoreOrderPreflightCodec.decode(response.data()));
         }
@@ -110,8 +96,7 @@ public class OrderAeronGateway {
         CoreResponse response = clients.query(CoreMessageType.ALGO_ORDER_QUERY, UUID.randomUUID(), userId,
                 com.surprising.aeron.protocol.CoreAlgoOrderCodec.encodeQuery(userId, algoOrderId, "", 0, 1));
         Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode().name() + ": Aeron algo query failed");
-        return com.surprising.aeron.protocol.CoreAlgoOrderCodec.decodeList(response.data()).stream()
-                .findFirst().orElse(null);
+        return com.surprising.aeron.protocol.CoreAlgoOrderCodec.decodeList(response.data()).stream().findFirst().orElse(null);
     }
     public java.util.List<com.surprising.aeron.protocol.CoreProtocolModels.CoreCancelAllAfterView> cancelAllAfterTimers(
             long userId, String symbolScope, long dueAtEpochMillis, int limit) {

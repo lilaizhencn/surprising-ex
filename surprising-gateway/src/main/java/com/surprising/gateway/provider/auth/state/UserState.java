@@ -2,13 +2,7 @@ package com.surprising.gateway.provider.auth.state;
 
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Valkey 中的用户访问状态（auth:user:{用户ID}）：请求校验需要的状态、角色、权限和被封的 IP/设备。
@@ -19,13 +13,11 @@ public record UserState(long userId, String username, String email, String displ
                         String status, List<String> roles, List<String> permissions,
                         Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound,
                         String subAccountStatus, String subAccountPermissions, Long subAccountParentUserId) {
-    public UserState(long userId, String username, String email, String displayName, Instant createdAt,
-                     String status, List<String> roles, List<String> permissions,
+    public UserState(long userId, String username, String email, String displayName, Instant createdAt, String status, List<String> roles, List<String> permissions,
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey) {
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, false, null, null, null);
     }
-    public UserState(long userId, String username, String email, String displayName, Instant createdAt,
-                     String status, List<String> roles, List<String> permissions,
+    public UserState(long userId, String username, String email, String displayName, Instant createdAt, String status, List<String> roles, List<String> permissions,
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound) {
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, telegramBound, null, null, null);
     }
@@ -59,8 +51,7 @@ public record UserState(long userId, String username, String email, String displ
         Guards.rejectIf(subStatus != null && !Set.of("ACTIVE", "FROZEN").contains(subStatus), "invalid user auth state");
         return new UserState(userId, fields.get("username"), fields.get("email"), fields.get("displayName"),
                 createdAt == null ? null : Instant.ofEpochMilli(Long.parseLong(createdAt)),
-                fields.get("status"), split(fields.get("roles")), split(fields.get("permissions")),
-                new LinkedHashSet<>(split(fields.get("blockedIps"))),
+                fields.get("status"), split(fields.get("roles")), split(fields.get("permissions")), new LinkedHashSet<>(split(fields.get("blockedIps"))),
                 new LinkedHashSet<>(split(fields.get("blockedDevices"))), "1".equals(fields.get("hasApiKey")), "1".equals(fields.get("telegramBound")),
                 subStatus, subPermissions, parseParent(fields.get("subAccountParentUserId")));
     }
@@ -70,8 +61,5 @@ public record UserState(long userId, String username, String email, String displ
         return parent > 0 ? parent : null;
     }
     private static String emptyToNull(String value) { return Guards.isBlank(value) ? null : value; }
-    private static List<String> split(String value) {
-        if (Guards.isEmpty(value)) return List.of();
-        return Arrays.asList(value.split(","));
-    }
+    private static List<String> split(String value) { if (Guards.isEmpty(value)) return List.of(); return Arrays.asList(value.split(",")); }
 }

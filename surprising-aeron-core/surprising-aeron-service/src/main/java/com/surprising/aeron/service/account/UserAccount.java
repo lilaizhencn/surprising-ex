@@ -9,22 +9,17 @@ import lombok.experimental.Accessors;
 /** 用户身份、版本和持仓模式的运行态值。 */
 @Accessors(fluent = true, chain = false)
 public final class UserAccount {
-    @Getter
-    private ProductLine productLine;
-    @Getter
-    private long userId;
-    @Getter
-    private long revision;
-    @Getter
-    private CorePositionMode positionMode;
+    @Getter private ProductLine productLine;
+    @Getter private long userId;
+    @Getter private long revision;
+    @Getter private CorePositionMode positionMode;
     private final boolean laneOwned;
     private final boolean commandSlot;
     public UserAccount(long userId) { this(ProductLine.LINEAR_PERPETUAL, userId, 0, CorePositionMode.ONE_WAY); }
     public UserAccount(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) {
         this(productLine, userId, revision, positionMode, false, false);
     }
-    private UserAccount(ProductLine productLine, long userId, long revision, CorePositionMode positionMode,
-                        boolean laneOwned, boolean commandSlot) {
+    private UserAccount(ProductLine productLine, long userId, long revision, CorePositionMode positionMode, boolean laneOwned, boolean commandSlot) {
         validate(productLine, userId, revision, positionMode);
         this.productLine = productLine;
         this.userId = userId;
@@ -36,9 +31,7 @@ public final class UserAccount {
     private static void validate(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) {
         CoreGuards.rejectIf(productLine == null || userId <= 0 || revision < 0 || positionMode == null, "invalid runtime user");
     }
-    public UserAccount laneValue() {
-        return laneOwned ? this : new UserAccount(productLine, userId, revision, positionMode, true, false);
-    }
+    public UserAccount laneValue() { return laneOwned ? this : new UserAccount(productLine, userId, revision, positionMode, true, false); }
     public UserAccount withState(long revision, CorePositionMode positionMode) {
         validate(productLine, userId, revision, positionMode);
         CoreGuards.rejectStateIf(commandSlot, "a user receipt cannot become account authority");
@@ -47,9 +40,7 @@ public final class UserAccount {
         this.positionMode = positionMode;
         return this;
     }
-    public UserAccount publicationValue() {
-        return !laneOwned && !commandSlot ? this : new UserAccount(productLine, userId, revision, positionMode);
-    }
+    public UserAccount publicationValue() { return !laneOwned && !commandSlot ? this : new UserAccount(productLine, userId, revision, positionMode); }
     public UserAccount copyIntoCommandSlot(UserAccount target) {
         if (target == null) return new UserAccount(productLine, userId, revision, positionMode, false, true);
         CoreGuards.rejectIf(!target.commandSlot, "user target is not a command cell");
@@ -76,7 +67,6 @@ public final class UserAccount {
         return 31 * hash + (positionMode == null ? 0 : positionMode.hashCode());
     }
     @Override public String toString() {
-        return "UserAccount[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision
-                + ", positionMode=" + positionMode + "]";
+        return "UserAccount[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision + ", positionMode=" + positionMode + "]";
     }
 }

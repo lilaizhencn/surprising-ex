@@ -3,9 +3,7 @@ package com.surprising.gateway.provider.controller;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.service.CustodyWithdrawalService;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -48,8 +46,7 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.RETRY);
     }
-    private CustodyWithdrawalService.WithdrawalResponse execute(String authorization, UUID withdrawalId,
-                                                                ActionRequest request, Action action) {
+    private CustodyWithdrawalService.WithdrawalResponse execute(String authorization, UUID withdrawalId, ActionRequest request, Action action) {
         JwtPrincipal principal = authService.requireAdminPermission(authorization, "admin.wallet.write");
         String reason = request == null || request.reason() == null ? "" : request.reason().trim();
         if (reason.isBlank() || reason.length() > 500) {

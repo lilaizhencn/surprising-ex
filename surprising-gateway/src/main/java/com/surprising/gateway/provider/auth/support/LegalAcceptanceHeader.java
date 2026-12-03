@@ -5,9 +5,7 @@ import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
 import com.surprising.gateway.provider.legal.model.LegalModels.Acceptance;
 import com.surprising.trading.api.utils.Guards;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
+import java.util.*;
 
 /** Compact auth wire field: revisionId:locale,revisionId:locale. IDs stay exact int64 values. */
 public final class LegalAcceptanceHeader {

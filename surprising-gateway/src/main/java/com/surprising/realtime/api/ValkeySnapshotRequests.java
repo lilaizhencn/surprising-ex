@@ -13,8 +13,7 @@ public final class ValkeySnapshotRequests {
      * Rate-limit recovery snapshots outside Core; absolute deltas remain the ordinary update path.
      */
     public boolean claim(ProductLine product, long user) {
-        return Boolean.TRUE.equals(redis.opsForValue()
-                        .setIfAbsent(claimKey(product, user), "1", java.time.Duration.ofSeconds(5)));
+        return Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(claimKey(product, user), "1", java.time.Duration.ofSeconds(5)));
     }
     public void releaseClaim(ProductLine product, long user) { redis.delete(claimKey(product, user)); }
     private static String claimKey(ProductLine product, long user) {
@@ -31,17 +30,13 @@ public final class ValkeySnapshotRequests {
     public Set<String> books(ProductLine product, long now, long offset, int limit) {
         String key = "rt:books:" + product.name();
         redis.opsForZSet().removeRangeByScore(key, 0, now);
-        var symbols =
-                redis.opsForZSet()
-                        .rangeByScore(key, now + 1, Double.POSITIVE_INFINITY, offset, limit);
+        var symbols = redis.opsForZSet().rangeByScore(key, now + 1, Double.POSITIVE_INFINITY, offset, limit);
         return Objects.requireNonNullElse(symbols, Set.of());
     }
     public Set<String> active(ProductLine product, long now, long offset, int limit) {
         String key = "rt:refresh:" + product.name();
         redis.opsForZSet().removeRangeByScore(key, 0, now);
-        var users =
-                redis.opsForZSet()
-                        .rangeByScore(key, now + 1, Double.POSITIVE_INFINITY, offset, limit);
+        var users = redis.opsForZSet().rangeByScore(key, now + 1, Double.POSITIVE_INFINITY, offset, limit);
         return Objects.requireNonNullElse(users, Set.of());
     }
 }

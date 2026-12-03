@@ -21,27 +21,20 @@ public final class CommittedTradeReplay implements AutoCloseable {
     private final RealtimeOutbox outbox = new RealtimeOutbox(65536, 32 * 1024 * 1024);
     private final com.surprising.aeron.service.realtime.TradingRealtimeBoundary.StateCapture capture;
     private com.surprising.aeron.service.funding.FundingSettlementService.FundingResult fundingResult;
-    @Getter
-    private CommittedFundingPage fundingPage;
-    @Getter
-    private CommittedDeliveryPage deliveryPage;
-    @Getter
-    private CommittedCommandResult commandResult;
-    @Getter
-    private CommittedBalanceFlow balanceFlow;
+    @Getter private CommittedFundingPage fundingPage;
+    @Getter private CommittedDeliveryPage deliveryPage;
+    @Getter private CommittedCommandResult commandResult;
+    @Getter private CommittedBalanceFlow balanceFlow;
     private final Map<Long, Long> algoByChild = new HashMap<>();
-    @Getter
-    private List<CoreAlgoOrderView> algoChanges = List.of();
+    @Getter private List<CoreAlgoOrderView> algoChanges = List.of();
     private final ArrayList<LiquidationChange> liquidationChanges = new ArrayList<>();
     public List<LiquidationChange> liquidationChanges() { return List.copyOf(liquidationChanges); }
     public CommittedTradeReplay(ProductLine product, byte[] snapshot) {
         this(product, snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().selfTradeAllowedUsers());
     }
     public CommittedTradeReplay(ProductLine product, byte[] snapshot, Set<Long> selfTradeAllowedUsers) {
-        var config = com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()
-                .withSelfTradeAllowedUsers(selfTradeAllowedUsers);
-        state = snapshot == null ? new TradingCore(product, config)
-                        : TradingCore.fromSnapshot(product, snapshot, config);
+        var config = com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().withSelfTradeAllowedUsers(selfTradeAllowedUsers);
+        state = snapshot == null ? new TradingCore(product, config) : TradingCore.fromSnapshot(product, snapshot, config);
         state.parkOnIdle(true);
         state.assertClusterCallbackComplete();
         capture = state.attachRealtime(outbox);
@@ -112,10 +105,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 if (command.header().messageType() == CoreMessageType.CANCEL_ORDER_BATCH && code != CoreResultCode.IDEMPOTENCY_CONFLICT) {
                     List<CancelOrderCommand> requested;
                     try { requested = TradingOrderBatchCodec.decodeCancelOrderBatch(command.payloadUnsafe()).orders(); }
-                    catch (IllegalArgumentException invalid) {
-                        if (code != CoreResultCode.INVALID_COMMAND) throw invalid;
-                        requested = List.of();
-                    }
+                    catch (IllegalArgumentException invalid) { if (code != CoreResultCode.INVALID_COMMAND) throw invalid; requested = List.of(); }
                     var items = new ArrayList<CancelBatchItem>(requested.size());
                     if (status == ResponseStatus.APPLIED && !requested.isEmpty()) {
                         var result = TradingOrderBatchCodec.decodeResult(retained == null ? response.data() : retained.responseData());
@@ -228,8 +218,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
      * 来源序号过期（STALE_SOURCE_SEQUENCE）是对本次新命令号的拒绝，仍要产生自己的回执。
      */
     private static boolean isRepeatOfFinishedCommand(CoreResponse response) {
-        return response != null && response.status() == ResponseStatus.DUPLICATE
-                && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
+        return response != null && response.status() == ResponseStatus.DUPLICATE && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
                 && response.resultCode() != CoreResultCode.MATCHING_PENDING;
     }
     private BalanceFlowTarget balanceFlowTarget(CoreMessage command) {
@@ -241,8 +230,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                                 TradingCommandCodec.decodeBalanceAdjustment(command.payloadUnsafe()).asset()), null);
                 case TRANSFER_OUT, TRANSFER_IN -> {
                     var transfer = TradingCommandCodec.decodeTransferFunds(command.payloadUnsafe());
-                    long owner = command.header().messageType() == CoreMessageType.TRANSFER_OUT
-                            ? transfer.sourceUserId() : transfer.targetUserId();
+                    long owner = command.header().messageType() == CoreMessageType.TRANSFER_OUT ? transfer.sourceUserId() : transfer.targetUserId();
                     yield owner == user ? new BalanceFlowTarget(user, transfer.asset(), transfer) : null;
                 }
                 default -> null;
@@ -281,8 +269,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
             pendingUsers.add(transfer.sourceUserId());
             pendingUsers.add(transfer.targetUserId());
         });
-        return CommittedPortfolioSnapshotCapture.capture(state.tradingState(), state.currentClusterTimestamp(),
-                asOf, maximumMarkAgeMillis, pendingUsers);
+        return CommittedPortfolioSnapshotCapture.capture(state.tradingState(), state.currentClusterTimestamp(), asOf, maximumMarkAgeMillis, pendingUsers);
     }
     public void forEachRetainedAlgo(java.util.function.Consumer<CoreAlgoOrderView> consumer) {
         state.algoOrderIndex().forEachRoute(route -> {
@@ -306,14 +293,12 @@ public final class CommittedTradeReplay implements AutoCloseable {
     }
     private void collectAlgoChanges(CoreMessage command, List<RealtimeFrame> changes) {
         var dirty = new LinkedHashMap<Long, Long>();
-        if (command.header().messageType() == CoreMessageType.UPSERT_ALGO_ORDER
-                && commandResult != null && commandResult.status() == ResponseStatus.APPLIED) {
+        if (command.header().messageType() == CoreMessageType.UPSERT_ALGO_ORDER && commandResult != null && commandResult.status() == ResponseStatus.APPLIED) {
             var submitted = CoreAlgoOrderCodec.decodeCommand(command.payloadUnsafe());
             dirty.put(submitted.algoOrderId(), command.header().userId());
         }
         String client = commandResult == null ? null : commandResult.clientOrderId();
-        if (client != null && client.startsWith("algo-") && commandResult.status() == ResponseStatus.APPLIED
-                && changes.stream().anyMatch(frame -> {
+        if (client != null && client.startsWith("algo-") && commandResult.status() == ResponseStatus.APPLIED && changes.stream().anyMatch(frame -> {
                     if (frame.kind() != RealtimeFrame.Kind.ORDER || frame.userId() != commandResult.userId()) return false;
                     var child = CoreStateQueryCodec.decodeOrderState(frame.payload());
                     return client.equals(child.clientOrderId()) && !"OPEN".equals(child.status());
@@ -335,10 +320,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
         var values = new ArrayList<CoreAlgoOrderView>(dirty.size());
         dirty.forEach((id, user) -> {
             var value = readAlgo(user, id);
-            if (value != null) {
-                routeAlgoChildren(value);
-                values.add(value);
-            }
+            if (value != null) { routeAlgoChildren(value); values.add(value); }
         });
         algoChanges = List.copyOf(values);
     }
@@ -422,6 +404,5 @@ public final class CommittedTradeReplay implements AutoCloseable {
     }
     public byte[] snapshot() { state.assertClusterCallbackComplete(); return state.snapshot(); }
     public long businessHash() { return state.stateHash(); }
-    @Override
-    public void close() { state.close(); }
+    @Override public void close() { state.close(); }
 }

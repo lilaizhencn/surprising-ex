@@ -40,9 +40,7 @@ public class LiquidationController {
         }
     }
     @GetMapping(LiquidationApiPaths.BASE_PATH + "/admin/runtime-config")
-    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
-        return runtimeConfigService.current();
-    }
+    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
     @PostMapping(LiquidationApiPaths.BASE_PATH + "/admin/runtime-config")
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String admin,
             @RequestBody RuntimeConfigUpdate request) {

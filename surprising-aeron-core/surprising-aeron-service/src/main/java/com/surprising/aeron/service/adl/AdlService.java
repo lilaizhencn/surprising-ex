@@ -51,8 +51,7 @@ public final class AdlService {
         private enum Phase { CAPTURE, TARGET, SOURCE, ACCOUNTS, DONE }
         private Phase phase;
         private boolean fundingInProgress;
-        private void prepare(ExecuteAdlCommand command, AccountBook accountBook,
-                CoreInstrument instrument, MarkPrice mark, long positionKey, int settleAssetId) {
+        private void prepare(ExecuteAdlCommand command, AccountBook accountBook, CoreInstrument instrument, MarkPrice mark, long positionKey, int settleAssetId) {
             initializeLedgerCommand(accountBook);
             this.command = command;
             this.liquidation = null;
@@ -63,8 +62,7 @@ public final class AdlService {
             this.clearingUnits = 0;
             this.phase = Phase.CAPTURE;
         }
-        @Override
-        public Object apply(int ignored) {
+        @Override public Object apply(int ignored) {
             switch (phase) {
                 case CAPTURE -> {
                     liquidation = accountBook.liquidation(command.liquidationId());
@@ -90,8 +88,7 @@ public final class AdlService {
             }
             return null;
         }
-        @Override
-        public boolean getAsBoolean() {
+        @Override public boolean getAsBoolean() {
             if (phase == Phase.DONE) return true;
             if (phase == Phase.CAPTURE) {
                 if (!accountBook.pollControlLanes()) return false;
@@ -109,10 +106,7 @@ public final class AdlService {
                 }
                 phase = Phase.ACCOUNTS;
             }
-            if (phase == Phase.SOURCE) {
-                if (!accountBook.pollControlLanes()) return false;
-                phase = Phase.ACCOUNTS;
-            }
+            if (phase == Phase.SOURCE) { if (!accountBook.pollControlLanes()) return false; phase = Phase.ACCOUNTS; }
             if (phase == Phase.ACCOUNTS) {
                 accountBook.recordUserSettlementChanges(command.targetUserId(), settleAssetId, positionKey);
                 accountBook.requireRevisionCapacity();
@@ -138,35 +132,28 @@ public final class AdlService {
     private static long applyAdlTarget(ExecuteAdlCommand command, AccountBook accountBook,
             RiskScanner.LiquidationOrder liquidation, CoreInstrument instrument, MarkPrice mark, long positionKey, int settleAssetId) {
         Position position = accountBook.position(positionKey);
-        if (position == null || position.marginMode() != command.marginMode()
-                || position.signedQuantitySteps() != command.expectedSignedQuantitySteps()
+        if (position == null || position.marginMode() != command.marginMode() || position.signedQuantitySteps() != command.expectedSignedQuantitySteps()
                 || position.entryPriceTicks() != command.expectedEntryPriceTicks()
                 || Long.signum(position.signedQuantitySteps()) == Long.signum(liquidation.signedQuantitySteps())) {
             throw new CoreStateRejectedException("ADL_POSITION_CONFLICT", "ADL target position changed");
         }
-        long totalProfit = CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(),
-                position.entryPriceTicks(), mark.markPriceTicks());
+        long totalProfit = CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(), mark.markPriceTicks());
         long currentAbs = Math.absExact(position.signedQuantitySteps());
         long coverCapacity = totalProfit <= 0 ? 0
                 : com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(totalProfit, command.closeQuantitySteps(), currentAbs);
-        if (coverCapacity < command.coveredUnits()) {
-            throw new CoreStateRejectedException("ADL_PROFIT_INSUFFICIENT", "ADL target profit is insufficient");
-        }
+        if (coverCapacity < command.coveredUnits()) { throw new CoreStateRejectedException("ADL_PROFIT_INSUFFICIENT", "ADL target profit is insufficient"); }
         long remainingAbs = Math.subtractExact(currentAbs, command.closeQuantitySteps());
-        long nextQuantity = remainingAbs == 0 ? 0
-                : position.signedQuantitySteps() > 0 ? remainingAbs : Math.negateExact(remainingAbs);
+        long nextQuantity = remainingAbs == 0 ? 0 : position.signedQuantitySteps() > 0 ? remainingAbs : Math.negateExact(remainingAbs);
         long releasedMargin = com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(position.positionMarginUnits(), command.closeQuantitySteps(), currentAbs);
         AccountBalance balance = accountBook.balance(command.targetUserId(), settleAssetId);
         if (balance == null) throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
         long closeCashDelta = instrument.contractType().isOption()
                 ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps() > 0 ? command.closeQuantitySteps()
-                        : Math.negateExact(command.closeQuantitySteps()), mark.markPriceTicks())
-                : coverCapacity;
+                        : Math.negateExact(command.closeQuantitySteps()), mark.markPriceTicks()) : coverCapacity;
         long targetCashDelta = Math.subtractExact(closeCashDelta, command.coveredUnits());
         long clearingUnits = Math.addExact(Math.negateExact(targetCashDelta), Math.negateExact(command.coveredUnits()));
         AccountBalance nextBalance = new AccountBalance(balance.userId(), balance.assetId(),
-                Math.addExact(balance.availableUnits(), Math.addExact(releasedMargin, targetCashDelta)),
-                Math.subtractExact(balance.lockedUnits(), releasedMargin));
+                Math.addExact(balance.availableUnits(), Math.addExact(releasedMargin, targetCashDelta)), Math.subtractExact(balance.lockedUnits(), releasedMargin));
         long nextEntryValue = remainingAbs == 0 ? 0
                 : com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(position.entryValueTicks(), remainingAbs, currentAbs);
         Position nextPosition = new Position(position.userId(), position.symbolId(), position.assetId(),
@@ -182,8 +169,7 @@ public final class AdlService {
     private static void completeAdlLiquidation(ExecuteAdlCommand command, AccountBook accountBook) {
         RiskScanner.LiquidationOrder current = accountBook.liquidation(command.liquidationId());
         long nextDeficit = Math.subtractExact(current.deficitUnits(), command.coveredUnits());
-        CoreLiquidationState.Status nextStatus = nextDeficit == 0
-                ? CoreLiquidationState.Status.COMPLETED : CoreLiquidationState.Status.ADL_REQUIRED;
+        CoreLiquidationState.Status nextStatus = nextDeficit == 0 ? CoreLiquidationState.Status.COMPLETED : CoreLiquidationState.Status.ADL_REQUIRED;
         RiskScanner.LiquidationOrder nextLiquidation = new RiskScanner.LiquidationOrder(current.liquidationId(), current.userId(),
                 current.symbolId(), current.marginMode(), current.positionSide(), current.instrument(),
                 current.triggerPriceSequence(), current.signedQuantitySteps(), current.closeQuantitySteps(),

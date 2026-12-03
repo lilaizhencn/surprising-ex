@@ -11,8 +11,6 @@ import lombok.experimental.Accessors;
 @Getter
 @Accessors(fluent = true, chain = false)
 public final class OwnerLogContext {
-    @Setter
-    private Cluster.Role role;
-    @Setter
-    private long timestamp, position;
+    @Setter private Cluster.Role role;
+    @Setter private long timestamp, position;
 }

@@ -56,10 +56,7 @@ final class TradingCoreHashSupport {
         int length = value.length();
         boolean isAscii = true;
         for (int i = 0; i < length; i++) {
-            if (value.charAt(i) >= 0x80) {
-                isAscii = false;
-                break;
-            }
+            if (value.charAt(i) >= 0x80) { isAscii = false; break; }
         }
         if (isAscii) {
             long result = mix(hash, length);
@@ -125,9 +122,7 @@ final class TradingCoreHashSupport {
     }
     static long sourceSequenceDigest(Map<TradingCore.SourceKey, Long> sequences) {
         long digest = 0;
-        for (Map.Entry<TradingCore.SourceKey, Long> entry : sequences.entrySet()) {
-            digest ^= sourceSequenceDigest(entry.getKey(), entry.getValue());
-        }
+        for (Map.Entry<TradingCore.SourceKey, Long> entry : sequences.entrySet()) { digest ^= sourceSequenceDigest(entry.getKey(), entry.getValue()); }
         return digest;
     }
     static long sourceSequenceDigest(TradingCore.SourceKey key, long sequence) {

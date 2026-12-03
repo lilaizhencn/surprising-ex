@@ -11,19 +11,15 @@ import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.*;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
 /** 按查询时的持仓和行情即时计算风险及 ADL 候选，不把后台分批强平扫描的旧风险缓存直接当查询结果。生产查询由 Owner 固定市场输入，再由所属账户 Lane 读取账户。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class RiskQueries {
-    private static final Comparator<CoreAdlCandidateView> ADL_ORDER =
-            Comparator.comparingLong(CoreAdlCandidateView::priorityScorePpm).reversed()
-                    .thenComparing(Comparator.comparingLong(CoreAdlCandidateView::unrealizedProfitUnits).reversed())
-                    .thenComparingLong(CoreAdlCandidateView::userId)
+    private static final Comparator<CoreAdlCandidateView> ADL_ORDER = Comparator.comparingLong(CoreAdlCandidateView::priorityScorePpm).reversed()
+                    .thenComparing(Comparator.comparingLong(CoreAdlCandidateView::unrealizedProfitUnits).reversed()).thenComparingLong(CoreAdlCandidateView::userId)
                     .thenComparing(CoreAdlCandidateView::instrumentId);
     private static final long PPM = 1_000_000L;
     public static List<CoreRiskSnapshotView> userSnapshots(AccountBook accountBook, IdIndex identities, long userId, MarketInputs markets) {
@@ -45,8 +41,7 @@ public final class RiskQueries {
             long pnl = CoreContractMath.pnlUnits(instrument, quantity, position.entryPriceTicks(), mark.markPriceTicks());
             long maintenance = CoreContractMath.maintenanceMarginUnits(instrument, quantity,
                     mark.markPriceTicks(), mark.indexPriceTicks(), mark.forwardPriceTicks());
-            long equityDelta = instrument.contractType().isOption()
-                    ? OptionContractMath.optionMarketValueUnits(instrument, quantity, mark.markPriceTicks()) : pnl;
+            long equityDelta = instrument.contractType().isOption() ? OptionContractMath.optionMarketValueUnits(instrument, quantity, mark.markPriceTicks()) : pnl;
             long notional = CoreContractMath.notionalUnits(instrument, Math.absExact(quantity), mark.markPriceTicks());
             values.add(new PositionValuation(position, instrument, mark, pnl, maintenance, equityDelta, notional));
             wallets.computeIfAbsent(instrument.settleAsset(), asset -> crossWalletBalance(accountBook, identities, userId, asset, markets));
@@ -69,40 +64,33 @@ public final class RiskQueries {
                 equity = Math.addExact(position.positionMarginUnits(), value.equityDelta());
                 maintenance = value.maintenance();
             }
-            long ratio = maintenance == 0 ? 0 : equity <= 0 ? Long.MAX_VALUE
-                    : multiplyDivideCapped(maintenance, PPM, equity);
+            long ratio = maintenance == 0 ? 0 : equity <= 0 ? Long.MAX_VALUE : multiplyDivideCapped(maintenance, PPM, equity);
             result.add(new CoreRiskSnapshotView(userId, value.instrument().instrumentId(), position.marginMode(),
                     position.positionSide(), asset, position.signedQuantitySteps(), position.entryPriceTicks(),
                     value.mark().markPriceTicks(), value.notional(), position.positionMarginUnits(),
-                    value.mark().priceSequence(), wallet, equity, value.pnl(), value.maintenance(), ratio,
-                    CoreRiskStatus.of(ratio).name()));
+                    value.mark().priceSequence(), wallet, equity, value.pnl(), value.maintenance(), ratio, CoreRiskStatus.of(ratio).name()));
         }
-        result.sort(Comparator.comparingLong(CoreRiskSnapshotView::userId)
-                .thenComparing(CoreRiskSnapshotView::instrumentId)
+        result.sort(Comparator.comparingLong(CoreRiskSnapshotView::userId).thenComparing(CoreRiskSnapshotView::instrumentId)
                 // 排序时当前比较的查询结果行，最后按持仓腿的枚举顺序打破同用户同币对的顺序。
                 .thenComparingInt(value -> value.positionSide().ordinal()));
         return List.copyOf(result);
     }
-    public static CoreAdlCandidateView adlCandidate(AccountBook accountBook, IdIndex identities,
-            long userId, long positionKey, String asset, MarketInputs markets) {
+    public static CoreAdlCandidateView adlCandidate(AccountBook accountBook, IdIndex identities, long userId, long positionKey, String asset, MarketInputs markets) {
         CoreGuards.rejectIf(userId <= 0 || markets == null, "ADL query Lane inputs are required");
         Position position = positionKey == 0 ? null : accountBook.position(positionKey);
         if (position == null) return null;
         CoreGuards.rejectStateIf(position.userId() != userId, "ADL query position route differs");
         MarkPrice mark = markets.mark(position.symbolId());
         CoreInstrument instrument = markets.instrument(position.symbolId());
-        if (position.signedQuantitySteps() == 0 || !identities.asset(position.assetId()).equals(asset)
-                || mark == null || instrument == null
+        if (position.signedQuantitySteps() == 0 || !identities.asset(position.assetId()).equals(asset) || mark == null || instrument == null
                 || !(instrument.contractType().isPerpetual() || instrument.contractType().isDelivery()
                 || instrument.contractType().isOption()) || !instrument.settleAsset().equals(asset)) return null;
-        long profit = CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(),
-                position.entryPriceTicks(), mark.markPriceTicks());
+        long profit = CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(), mark.markPriceTicks());
         if (profit <= 0) return null;
         long notional = com.surprising.instrument.api.math.PerpetualContractMath.notionalUnits(
                 instrument.contractType(), position.signedQuantitySteps(), mark.markPriceTicks(),
                 instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), instrument.settleScaleUnits());
-        long margin = position.marginMode() == CoreMarginMode.ISOLATED
-                ? position.positionMarginUnits() : totalBalance(accountBook, userId, asset, markets);
+        long margin = position.marginMode() == CoreMarginMode.ISOLATED ? position.positionMarginUnits() : totalBalance(accountBook, userId, asset, markets);
         long profitRate = ratio(profit, notional);
         long leverage = margin <= 0 ? Long.MAX_VALUE : ratio(notional, margin);
         long priority = multiplyDivideCapped(profitRate, leverage, PPM);
@@ -125,10 +113,7 @@ public final class RiskQueries {
                 List<CoreAdlCandidateView> lane = laneCandidates.get(laneId);
                 if (cursors[laneId] >= lane.size()) continue;
                 CoreAdlCandidateView candidate = lane.get(cursors[laneId]);
-                if (best == null || ADL_ORDER.compare(candidate, best) < 0) {
-                    best = candidate;
-                    bestLane = laneId;
-                }
+                if (best == null || ADL_ORDER.compare(candidate, best) < 0) { best = candidate; bestLane = laneId; }
             }
             if (bestLane < 0) break;
             result.add(best);
@@ -138,21 +123,17 @@ public final class RiskQueries {
     }
     private static long crossWalletBalance(AccountBook accountBook, IdIndex identities, long userId, String asset, MarketInputs markets) {
         long wallet = totalBalance(accountBook, userId, asset, markets);
-        if (accountBook.reservationCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN) {
-            throw new QueryTooLargeException();
-        }
+        if (accountBook.reservationCountForUser(userId) > OperationalQueries.MAX_INDEX_SCAN) { throw new QueryTooLargeException(); }
         for (long positionKey : accountBook.positionKeysForUser(userId)) {
             Position position = accountBook.position(positionKey);
-            if (position != null && position.marginMode() == CoreMarginMode.ISOLATED
-                    && identities.asset(position.assetId()).equals(asset)) {
+            if (position != null && position.marginMode() == CoreMarginMode.ISOLATED && identities.asset(position.assetId()).equals(asset)) {
                 wallet = Math.subtractExact(wallet, position.positionMarginUnits());
             }
         }
         for (long orderId : accountBook.reservationIdsForUser(userId)) {
             OrderFundsReservation reservation = accountBook.reservation(orderId);
             Order order = accountBook.order(orderId);
-            if (reservation != null && order != null && order.marginMode() == CoreMarginMode.ISOLATED
-                    && identities.asset(reservation.assetId()).equals(asset)) {
+            if (reservation != null && order != null && order.marginMode() == CoreMarginMode.ISOLATED && identities.asset(reservation.assetId()).equals(asset)) {
                 wallet = Math.subtractExact(wallet, reservation.reservedUnits());
             }
         }
@@ -174,6 +155,5 @@ public final class RiskQueries {
     }
 
     /** 单个持仓在本次查询中的临时估值，先算并保留本仓盈亏、维持保证金和市值变化，再在用户内按结算资产合并全仓风险。 */
-    private record PositionValuation(Position position, CoreInstrument instrument, MarkPrice mark,
-                                     long pnl, long maintenance, long equityDelta, long notional) {}
+    private record PositionValuation(Position position, CoreInstrument instrument, MarkPrice mark, long pnl, long maintenance, long equityDelta, long notional) {}
 }

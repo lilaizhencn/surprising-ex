@@ -53,9 +53,7 @@ public class C2cR2Storage implements AutoCloseable {
         presigner=S3Presigner.builder().endpointOverride(endpoint).region(Region.of(properties.getRegion())).credentialsProvider(credentials)
                 .serviceConfiguration(configuration).build();filesystem=null;
     }
-    public void ensureEnabled() {
-        if(!properties.isEnabled()) throw new KycDocumentStorageUnavailableException("C2C storage is disabled");
-    }
+    public void ensureEnabled() { if(!properties.isEnabled()) throw new KycDocumentStorageUnavailableException("C2C storage is disabled"); }
     public void store(String key,byte[] bytes,String mime) {
         ensureEnabled();String object=objectKey(key);
         if(filesystem!=null) {filesystem.store(object,bytes,mime);return;}

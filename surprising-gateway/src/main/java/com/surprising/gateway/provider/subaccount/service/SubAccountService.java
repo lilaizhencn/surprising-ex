@@ -13,10 +13,7 @@ import com.surprising.gateway.provider.subaccount.repository.SubAccountRepositor
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,13 +31,11 @@ public class SubAccountService {
     private AuthStateSync authStateSync;
     private final AccountService accountService;
     private final AtomicLong transferSequence = new AtomicLong(0);
-    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
-                             GatewayProductServices products) {
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService, GatewayProductServices products) {
         this(subAccountRepository, authPersistenceService, products, null);
     }
     @Autowired
-    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
-                             GatewayProductServices products,
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService, GatewayProductServices products,
                              @Autowired(required = false) AuthStateSync authStateSync) {
         this.subAccountRepository = subAccountRepository;
         this.authPersistenceService = authPersistenceService;
@@ -49,8 +44,7 @@ public class SubAccountService {
         this.accountService = null;
         this.authStateSync = authStateSync;
     }
-    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
-                             AccountCommandGateway accountCommandGateway) {
+    public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService, AccountCommandGateway accountCommandGateway) {
         this(subAccountRepository, authPersistenceService, accountCommandGateway, null);
     }
     public SubAccountService(SubAccountRepository subAccountRepository, AuthPersistenceService authPersistenceService,
@@ -79,11 +73,8 @@ public class SubAccountService {
         // 自动创建子账号用户，初始随机哈希
         String dummyHash = "$2a$10$" + UUID.randomUUID().toString().replace("-", "").substring(0, 22) + "SubAccountP@ss";
         AuthenticatedUser subUser = authPersistenceService.createUser(subUsername, null, dummyHash, now);
-        String perms = Guards.hasText(request.permissions())
-                ? request.permissions()
-                : "TRADE_SPOT,TRADE_CONTRACT";
-        SubAccountRecord record = subAccountRepository.createRelation(
-                parentUserId, subUser.userId(), request.subAccountName().trim(), perms);
+        String perms = Guards.hasText(request.permissions()) ? request.permissions() : "TRADE_SPOT,TRADE_CONTRACT";
+        SubAccountRecord record = subAccountRepository.createRelation(parentUserId, subUser.userId(), request.subAccountName().trim(), perms);
         publishUser(subUser.userId());
         log.info("SubAccount created: parentUserId={}, subUserId={}, name={}", parentUserId, subUser.userId(), request.subAccountName());
         return record;
@@ -107,12 +98,10 @@ public class SubAccountService {
         Guards.rejectIf(subUserId <= 0, "subUserId must be positive");
         String normalized = status == null ? "" : status.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!Set.of("ACTIVE", "FROZEN").contains(normalized), "status must be ACTIVE or FROZEN");
-        subAccountRepository.findBySubUserId(subUserId)
-                .orElseThrow(() -> new IllegalArgumentException("SubAccount not found: " + subUserId));
+        subAccountRepository.findBySubUserId(subUserId).orElseThrow(() -> new IllegalArgumentException("SubAccount not found: " + subUserId));
         subAccountRepository.updateStatusBySubUserId(subUserId, normalized);
         publishUser(subUserId);
-        return subAccountRepository.findBySubUserId(subUserId)
-                .orElseThrow(() -> new IllegalStateException("SubAccount disappeared after update: " + subUserId));
+        return subAccountRepository.findBySubUserId(subUserId).orElseThrow(() -> new IllegalStateException("SubAccount disappeared after update: " + subUserId));
     }
 
     /**
@@ -120,8 +109,7 @@ public class SubAccountService {
      */
     public SubAccountTransferResponse transfer(long parentUserId, SubAccountTransferRequest request) {
         Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
-        if (request == null || request.subUserId() <= 0 || request.amountUnits() <= 0
-                || Guards.isBlank(request.asset())) {
+        if (request == null || request.subUserId() <= 0 || request.amountUnits() <= 0 || Guards.isBlank(request.asset())) {
             throw new IllegalArgumentException("valid subUserId, asset, and amountUnits are required");
         }
         // 校验父子关系
@@ -138,9 +126,7 @@ public class SubAccountService {
         ProductTransferOperationRequest opRequest = new ProductTransferOperationRequest(transferId, fromUserId, productLine, productLine,
                 accountType, accountType, asset, request.amountUnits(), refId, "SUB_ACCOUNT_INTERNAL_TRANSFER", toUserId
         );
-        AccountCommandGateway gateway = this.accountCommandGateway != null
-                ? this.accountCommandGateway
-                : products.service(productLine, AccountCommandGateway.class);
+        AccountCommandGateway gateway = this.accountCommandGateway != null ? this.accountCommandGateway : products.service(productLine, AccountCommandGateway.class);
         // 1. 出账方扣除
         gateway.transferOut(opRequest);
         try {

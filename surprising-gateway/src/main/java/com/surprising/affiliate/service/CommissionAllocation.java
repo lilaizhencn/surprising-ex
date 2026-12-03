@@ -2,10 +2,7 @@ package com.surprising.affiliate.service;
 
 import com.surprising.affiliate.model.AffiliateModels.*;
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /** Pure integer allocation. Path is root -> direct inviter; all rates are shares of parent quota. */
 public final class CommissionAllocation {
@@ -14,10 +11,7 @@ public final class CommissionAllocation {
   public static long multiply(long units, int ppm) {
     if (units < 0 || ppm < 0 || ppm > 1_000_000
     ) throw new IllegalArgumentException("invalid allocation");
-    return BigInteger.valueOf(units)
-      .multiply(BigInteger.valueOf(ppm))
-      .divide(SCALE)
-      .longValueExact();
+    return BigInteger.valueOf(units).multiply(BigInteger.valueOf(ppm)).divide(SCALE).longValueExact();
   }
   public static List<Allocation> split(long rootId, long pool, List<TeamTerm> path
   ) {
@@ -33,9 +27,7 @@ public final class CommissionAllocation {
     Long incomingTerm = null;
     int incomingShare = 1_000_000;
     for (var edge : path) {
-      if (!visited.add(owner) ||
-        edge.parentId() != owner ||
-        edge.childId() == owner
+      if (!visited.add(owner) || edge.parentId() != owner || edge.childId() == owner
       ) throw new IllegalArgumentException("invalid or cyclic commission path");
       BigInteger prior = priorIncoming.getOrDefault(edge.termId(), BigInteger.ZERO
       );
@@ -44,12 +36,7 @@ public final class CommissionAllocation {
       BigInteger rate = BigInteger.valueOf(edge.sharePpm());
       if (edge.sharePpm() < 0 || edge.sharePpm() > 1_000_000
       ) throw new IllegalArgumentException("invalid share");
-      long delegated = prior
-        .add(BigInteger.valueOf(received))
-        .multiply(rate)
-        .divide(SCALE)
-        .subtract(prior.multiply(rate).divide(SCALE))
-        .longValueExact();
+      long delegated = prior.add(BigInteger.valueOf(received)).multiply(rate).divide(SCALE).subtract(prior.multiply(rate).divide(SCALE)).longValueExact();
       result.add(new Allocation(owner, received, delegated, Math.subtractExact(received, delegated), incomingTerm, incomingShare
         )
       );

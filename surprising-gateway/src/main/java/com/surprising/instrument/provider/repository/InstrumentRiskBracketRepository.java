@@ -15,8 +15,7 @@ public class InstrumentRiskBracketRepository {
                 instrument_id, product_line, bracket_no, notional_floor_units, notional_cap_units,
                 max_leverage_ppm, initial_margin_rate_ppm, maintenance_margin_rate_ppm, option_margin_factor_ppm
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""";
-    private static final JpaSqlOperations.RowMapper<RiskLimitBracket> BRACKET_MAPPER =
-            JpaSqlOperations.mapperFor(RiskLimitBracket.class);
+    private static final JpaSqlOperations.RowMapper<RiskLimitBracket> BRACKET_MAPPER = JpaSqlOperations.mapperFor(RiskLimitBracket.class);
 
     private final JpaSqlOperations jdbcTemplate;
 

@@ -16,8 +16,6 @@ public class SurprisingCoreApplication {
     static void main(String[] args) {
         SpringApplication application = new SpringApplication(SurprisingCoreApplication.class);
         application.setWebApplicationType(WebApplicationType.NONE);
-        try (ConfigurableApplicationContext context = application.run(args)) {
-            context.getBean(AeronCoreLifecycle.class).startAndAwaitShutdown();
-        }
+        try (ConfigurableApplicationContext context = application.run(args)) { context.getBean(AeronCoreLifecycle.class).startAndAwaitShutdown(); }
     }
 }

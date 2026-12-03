@@ -15,8 +15,7 @@ import lombok.Setter;
  * PostgreSQL upsert and realtime Kafka emission.</p>
  */
 @Getter
-@Setter
-public class CandleAccumulator {
+@Setter public class CandleAccumulator {
     private String instrumentId;
     private String period;
     private Instant openTime;
@@ -46,7 +45,6 @@ public class CandleAccumulator {
     public CandleSnapshot snapshot(Instant now, Integer sourcePartition, Long sourceOffset) {
         CandleStatus status = closeTime != null && !closeTime.isAfter(now) ? CandleStatus.CLOSED : CandleStatus.PARTIAL;
         return new CandleSnapshot(instrumentId, period, openTime, closeTime, openPrice, highPrice, lowPrice, closePrice,
-                baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence,
-                status, updatedAt, sourcePartition, sourceOffset);
+                baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence, status, updatedAt, sourcePartition, sourceOffset);
     }
 }

@@ -8,9 +8,7 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
@@ -45,8 +43,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
     public void publish(MarkPriceEvent event) {
         if (event == null || closed.get()) { return; }
         Objects.requireNonNull(event.publishedAt(), "mark price publishedAt is required");
-        pendingBySymbol.merge(event.instrumentId(), event,
-                (current, candidate) -> candidate.sequence() > current.sequence() ? candidate : current);
+        pendingBySymbol.merge(event.instrumentId(), event, (current, candidate) -> candidate.sequence() > current.sequence() ? candidate : current);
         publishGeneration.incrementAndGet();
         scheduleDrain();
     }
@@ -72,8 +69,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                                     event.instrumentId(), event.sequence(), pendingBySymbol.size());
                         }
                     } catch (RuntimeException exception) {
-                        log.error("Failed to send mark price to Aeron instrumentId={} sequence={}",
-                                event.instrumentId(), event.sequence(), exception);
+                        log.error("Failed to send mark price to Aeron instrumentId={} sequence={}", event.instrumentId(), event.sequence(), exception);
                     }
                     continue;
                 }
@@ -82,8 +78,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                     sent = transport.trySend(event);
                 } catch (RuntimeException exception) {
                     sent = false;
-                    log.error("Failed to send mark price to Aeron instrumentId={} sequence={}",
-                            event.instrumentId(), event.sequence(), exception);
+                    log.error("Failed to send mark price to Aeron instrumentId={} sequence={}", event.instrumentId(), event.sequence(), exception);
                 }
                 if (sent) {
                     pendingBySymbol.remove(entry.getKey(), event);
@@ -113,16 +108,14 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
                     optionalPriceTicks(event, event.indexPrice()), 0, event.sequence(), publishedAt, last);
         }
         return new ApplyMarkPriceCommand(event.instrumentId(), event.markPriceTicks(),
-                priceTicks(event, event.indexPrice()), priceTicks(event, event.sameExpiryForwardPrice()),
-                event.sequence(), publishedAt, last);
+                priceTicks(event, event.indexPrice()), priceTicks(event, event.sameExpiryForwardPrice()), event.sequence(), publishedAt, last);
     }
     private static long optionalPriceTicks(MarkPriceEvent event, java.math.BigDecimal price) {
         return price == null || price.signum() <= 0 ? 0 : priceTicks(event, price);
     }
     private static long priceTicks(MarkPriceEvent event, java.math.BigDecimal price) {
         Guards.rejectIf(price == null || price.signum() <= 0 || event.markPrice() == null || event.markPrice().signum() <= 0, "index and forward prices are required");
-        return price.multiply(java.math.BigDecimal.valueOf(event.markPriceTicks()))
-                .divide(event.markPrice(), 0, RoundingMode.HALF_UP).longValueExact();
+        return price.multiply(java.math.BigDecimal.valueOf(event.markPriceTicks())).divide(event.markPrice(), 0, RoundingMode.HALF_UP).longValueExact();
     }
     private void onOrderCheck(UUID commandId, AeronClientPool.TryCommandResult result) {
         MarkPriceEvent event = inFlightByCommandId.remove(commandId);
@@ -130,13 +123,11 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
         if (result == AeronClientPool.TryCommandResult.SENT) {
             pendingBySymbol.remove(event.instrumentId(), event);
         } else if (shouldLogFailure()) {
-            log.warn("Mark price Aeron admission failed instrumentId={} sequence={} result={}",
-                    event.instrumentId(), event.sequence(), result);
+            log.warn("Mark price Aeron admission failed instrumentId={} sequence={} result={}", event.instrumentId(), event.sequence(), result);
         }
     }
     private static UUID markPriceCommandId(MarkPriceEvent event) {
-        return UUID.nameUUIDFromBytes(("MARK_PRICE:" + event.instrumentId() + ':' + event.sequence())
-                .getBytes(StandardCharsets.UTF_8));
+        return UUID.nameUUIDFromBytes(("MARK_PRICE:" + event.instrumentId() + ':' + event.sequence()).getBytes(StandardCharsets.UTF_8));
     }
     private static ExecutorService newExecutor() {
         return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(1), runnable -> {
@@ -151,8 +142,7 @@ public final class MarkPriceCorePublisher implements AutoCloseable {
         return now >= next && nextFailureLogNanos.compareAndSet(next, now + FAILURE_LOG_INTERVAL_NANOS);
     }
     @Override
-    @PreDestroy
-    public void close() {
+    @PreDestroy public void close() {
         if (!closed.compareAndSet(false, true)) { return; }
         executor.shutdown();
         try {

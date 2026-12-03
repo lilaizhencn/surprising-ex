@@ -8,9 +8,7 @@ import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import com.surprising.trading.order.model.OrderDomainModels.AlgoOrderRecord;
 import java.time.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,16 +48,13 @@ public class AlgoOrderService {
         String instrumentId = normalizeSymbol(request.instrumentId());
         Guards.rejectIf(request.algoType() == null || request.side() == null, "algoType and side are required");
         Guards.rejectIf(request.quantitySteps() <= 0 || request.childQuantitySteps() <= 0 || request.childQuantitySteps() > request.quantitySteps(), "quantitySteps and childQuantitySteps are invalid");
-        validateRange(request.durationSeconds(), properties.getAlgo().getMinDurationSeconds(),
-                properties.getAlgo().getMaxDurationSeconds(), "durationSeconds");
+        validateRange(request.durationSeconds(), properties.getAlgo().getMinDurationSeconds(), properties.getAlgo().getMaxDurationSeconds(), "durationSeconds");
         if (request.algoType() == AlgoOrderType.TWAP) {
-            validateRange(request.intervalSeconds(), properties.getAlgo().getMinIntervalSeconds(),
-                    properties.getAlgo().getMaxIntervalSeconds(), "intervalSeconds");
+            validateRange(request.intervalSeconds(), properties.getAlgo().getMinIntervalSeconds(), properties.getAlgo().getMaxIntervalSeconds(), "intervalSeconds");
             Guards.rejectIf(request.durationSeconds() < request.intervalSeconds(), "durationSeconds must be >= intervalSeconds");
             long maxSlices = (request.durationSeconds() + request.intervalSeconds() - 1L)
                     / request.intervalSeconds();
-            long minChild = request.quantitySteps() / maxSlices
-                    + (request.quantitySteps() % maxSlices == 0 ? 0 : 1);
+            long minChild = request.quantitySteps() / maxSlices + (request.quantitySteps() % maxSlices == 0 ? 0 : 1);
             Guards.rejectIf(request.childQuantitySteps() < minChild, "childQuantitySteps is too small to finish TWAP inside durationSeconds");
         }
         TimeInForce tif = normalizeTimeInForce(request);
@@ -87,12 +82,10 @@ public class AlgoOrderService {
         Guards.rejectIf(request == null || request.userId() <= 0, "userId must be positive");
         int limit = request.limit() == null ? MAX_OPEN_CANCEL_LIMIT : request.limit();
         Guards.rejectIf(limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT, "limit must be in [1, 1000]");
-        String instrumentId = Guards.isBlank(request.instrumentId())
-                ? null : normalizeSymbol(request.instrumentId());
+        String instrumentId = Guards.isBlank(request.instrumentId()) ? null : normalizeSymbol(request.instrumentId());
         List<AlgoOrderResponse> canceled = store.query(request.userId(), instrumentId, 0, limit).stream()
                 .filter(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]))
-                .map(value -> cancel(new CancelAlgoOrderRequest(value.userId(), value.algoOrderId())))
-                .toList();
+                .map(value -> cancel(new CancelAlgoOrderRequest(value.userId(), value.algoOrderId()))).toList();
         List<AlgoOrderBatchItemResponse> results = new ArrayList<>(canceled.size());
         for (int i = 0; i < canceled.size(); i++) {
             results.add(new AlgoOrderBatchItemResponse(i, true, "cancel requested", canceled.get(i)));
@@ -120,28 +113,24 @@ public class AlgoOrderService {
         // predates receipt retention. A missing parent/receipt never proves non-admission.
         boolean accepted = parent != null || terminal && "NONE".equals(receipt.code());
         return new com.surprising.trading.api.model.TradingApiModels.AlgoOrderSubmissionResponse(userId, product, key, id, command,
-                accepted || terminal ? "TERMINAL" : "RESULT_UNKNOWN", accepted ? "NONE" : receipt.code(),
-                parent == null ? null : store.response(parent));
+                accepted || terminal ? "TERMINAL" : "RESULT_UNKNOWN", accepted ? "NONE" : receipt.code(), parent == null ? null : store.response(parent));
     }
     public int cancelLifecycleOrders(String instrumentId, int limit) {
         String normalizedSymbol = normalizeSymbol(instrumentId);
         List<AlgoOrderRecord> orders = store.query(0, normalizedSymbol, 0, Math.max(1, Math.min(limit, MAX_OPEN_CANCEL_LIMIT))).stream()
-                .filter(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]))
-                .map(store::record).toList();
+                .filter(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()])).map(store::record).toList();
         orders.forEach(order -> cancelRecord(order, null));
         return orders.size();
     }
     public boolean hasLifecycleActiveOrders(String instrumentId) {
-        return store.query(0, normalizeSymbol(instrumentId), 0, 1).stream()
-                .anyMatch(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]));
+        return store.query(0, normalizeSymbol(instrumentId), 0, 1).stream().anyMatch(value -> !isTerminal(ALGO_ORDER_STATUSES[value.statusCode()]));
     }
     public AlgoOrderQueryResponse openOrders(long userId, String instrumentId, int limit) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         Guards.rejectIf(limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT, "limit must be in [1, 1000]");
         instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId;
         if (instrumentId != null) { com.surprising.product.api.utils.InstrumentIds.parse(instrumentId); }
-        List<AlgoOrderResponse> orders = projection.openOrders(currentProductLine(), userId, instrumentId, limit).stream()
-                .map(store::response).toList();
+        List<AlgoOrderResponse> orders = projection.openOrders(currentProductLine(), userId, instrumentId, limit).stream().map(store::response).toList();
         return new AlgoOrderQueryResponse(orders.size(), orders);
     }
     public void scanDueAlgoOrders() {
@@ -154,16 +143,13 @@ public class AlgoOrderService {
         Instant now = Instant.now();
         Duration lease = properties.getAlgo().getClaimLease();
         var due = store.query(0, "", now.toEpochMilli(), Math.max(1, properties.getAlgo().getClaimBatchSize())).stream()
-                .filter(value -> value.statusCode() == AlgoOrderStatus.PENDING.ordinal()
-                        || value.statusCode() == AlgoOrderStatus.RUNNING.ordinal()
-                        || value.statusCode() == AlgoOrderStatus.CANCEL_REQUESTED.ordinal())
-                .toList();
+                .filter(value -> value.statusCode() == AlgoOrderStatus.PENDING.ordinal() || value.statusCode() == AlgoOrderStatus.RUNNING.ordinal()
+                        || value.statusCode() == AlgoOrderStatus.CANCEL_REQUESTED.ordinal()).toList();
         for (var candidate : due) {
             synchronized (orderLock(candidate.algoOrderId())) {
                 AlgoOrderRecord record = store.record(candidate);
                 AlgoOrderRecord claimed = withStatus(record, record.status() == AlgoOrderStatus.CANCEL_REQUESTED
-                        ? AlgoOrderStatus.CANCEL_REQUESTED : AlgoOrderStatus.RUNNING, record.rejectReason(),
-                        now.plus(lease), now, record.currentOrderId());
+                        ? AlgoOrderStatus.CANCEL_REQUESTED : AlgoOrderStatus.RUNNING, record.rejectReason(), now.plus(lease), now, record.currentOrderId());
                 var claimedView = store.tryClaim(candidate, claimed);
                 if (claimedView == null) { continue; }
                 try {
@@ -178,22 +164,15 @@ public class AlgoOrderService {
     }
     void executeDue(AlgoOrderRecord record, Instant now) {
         var current = store.get(record.userId(), record.algoOrderId());
-        if (current.statusCode() == AlgoOrderStatus.CANCEL_REQUESTED.ordinal()) {
-            cancelRecord(store.record(current), null);
-            return;
-        }
+        if (current.statusCode() == AlgoOrderStatus.CANCEL_REQUESTED.ordinal()) { cancelRecord(store.record(current), null); return; }
         if (isTerminal(ALGO_ORDER_STATUSES[current.statusCode()])) return;
         current = recoverUnlinkedChild(current);
         record = store.record(current);
-        if (current.executedQuantitySteps() >= record.quantitySteps()
-                && current.activeChildOrderCount() == 0) {
+        if (current.executedQuantitySteps() >= record.quantitySteps() && current.activeChildOrderCount() == 0) {
             store.update(withStatus(record, AlgoOrderStatus.COMPLETED, null, null, now, record.currentOrderId()), current.revision(), 0);
             return;
         }
-        if (!now.isBefore(record.startAt().plusSeconds(record.durationSeconds()))) {
-            cancelRecord(record, "执行时长已结束");
-            return;
-        }
+        if (!now.isBefore(record.startAt().plusSeconds(record.durationSeconds()))) { cancelRecord(record, "执行时长已结束"); return; }
         if (current.activeChildOrderCount() > 0) {
             store.update(withStatus(record, AlgoOrderStatus.RUNNING, null,
                     now.plusMillis(properties.getAlgo().getScanDelayMs()), now, record.currentOrderId()), current.revision(), 0);
@@ -221,8 +200,7 @@ public class AlgoOrderService {
             if (isTerminal(record.status())) { return store.response(current); }
             Instant now = Instant.now();
             String reason = requestedReason == null ? record.rejectReason() : requestedReason;
-            AlgoOrderRecord requested = withStatus(record, AlgoOrderStatus.CANCEL_REQUESTED, reason,
-                    now.plusSeconds(1), now, record.currentOrderId());
+            AlgoOrderRecord requested = withStatus(record, AlgoOrderStatus.CANCEL_REQUESTED, reason, now.plusSeconds(1), now, record.currentOrderId());
             store.update(requested, current.revision(), 0);
             current = recoverUnlinkedChild(store.get(record.userId(), record.algoOrderId()));
             RuntimeException cancellationFailure = null;
@@ -233,19 +211,14 @@ public class AlgoOrderService {
             }
             current = store.get(record.userId(), record.algoOrderId());
             if (isTerminal(ALGO_ORDER_STATUSES[current.statusCode()])) return store.response(current);
-            if (current.activeChildOrderCount() > 0) {
-                if (cancellationFailure != null) throw cancellationFailure;
-                return store.response(current);
-            }
+            if (current.activeChildOrderCount() > 0) { if (cancellationFailure != null) throw cancellationFailure; return store.response(current); }
             AlgoOrderRecord canceled = withStatus(store.record(current), AlgoOrderStatus.CANCELED, reason,
                     null, Instant.now(), current.currentOrderId() == 0 ? null : current.currentOrderId());
             store.update(canceled, current.revision(), 0);
             return store.response(store.get(canceled.userId(), canceled.algoOrderId()));
         }
     }
-    private Object orderLock(long algoOrderId) {
-        return orderLocks[Long.hashCode(algoOrderId) & (ORDER_LOCK_STRIPES - 1)];
-    }
+    private Object orderLock(long algoOrderId) { return orderLocks[Long.hashCode(algoOrderId) & (ORDER_LOCK_STRIPES - 1)]; }
     private static Object[] createOrderLocks() {
         Object[] locks = new Object[ORDER_LOCK_STRIPES];
         for (int i = 0; i < locks.length; i++) {
@@ -264,25 +237,20 @@ public class AlgoOrderService {
             childOrderId = child.orderId();
         }
         var record = store.record(parent);
-        store.update(withStatus(record, record.status(), record.rejectReason(), record.nextSliceAt(),
-                Instant.now(), childOrderId), parent.revision(), childOrderId);
+        store.update(withStatus(record, record.status(), record.rejectReason(), record.nextSliceAt(), Instant.now(), childOrderId), parent.revision(), childOrderId);
         return store.get(parent.userId(), parent.algoOrderId());
     }
     private PlaceOrderRequest childRequest(AlgoOrderRecord record, int sliceIndex, long quantitySteps) {
         OrderType orderType = record.priceTicks() > 0 ? OrderType.LIMIT : OrderType.MARKET;
         TimeInForce timeInForce = orderType == OrderType.MARKET ? TimeInForce.IOC : record.timeInForce();
         return new PlaceOrderRequest(record.userId(), childClientOrderId(record.algoOrderId(), sliceIndex),
-                record.instrumentId(), record.side(), orderType, timeInForce,
-                orderType == OrderType.MARKET ? 0L : record.priceTicks(), quantitySteps,
+                record.instrumentId(), record.side(), orderType, timeInForce, orderType == OrderType.MARKET ? 0L : record.priceTicks(), quantitySteps,
                 record.marginMode(), record.positionSide(), record.reduceOnly(), record.postOnly());
     }
     private Instant nextSliceAt(AlgoOrderRecord record, Instant now) {
-        return record.algoType() == AlgoOrderType.TWAP
-                ? now.plusSeconds(record.intervalSeconds())
-                : now.plusMillis(properties.getAlgo().getScanDelayMs());
+        return record.algoType() == AlgoOrderType.TWAP ? now.plusSeconds(record.intervalSeconds()) : now.plusMillis(properties.getAlgo().getScanDelayMs());
     }
-    private AlgoOrderRecord withStatus(AlgoOrderRecord order, AlgoOrderStatus status, String reason, Instant nextSliceAt, Instant now,
-                                       Long currentOrderId) {
+    private AlgoOrderRecord withStatus(AlgoOrderRecord order, AlgoOrderStatus status, String reason, Instant nextSliceAt, Instant now, Long currentOrderId) {
         return new AlgoOrderRecord(order.algoOrderId(), order.productLine(), order.userId(),
                 order.clientAlgoOrderId(), order.instrumentId(), order.algoType(), order.side(), order.priceTicks(),
                 order.quantitySteps(), order.childQuantitySteps(), order.intervalSeconds(), order.durationSeconds(),
@@ -304,12 +272,9 @@ public class AlgoOrderService {
         return new AlgoOrderBatchResponse(results.size(), completed, results.size() - completed, results);
     }
     private boolean isTerminal(AlgoOrderStatus status) {
-        return status == AlgoOrderStatus.CANCELED || status == AlgoOrderStatus.COMPLETED
-                || status == AlgoOrderStatus.FAILED;
+        return status == AlgoOrderStatus.CANCELED || status == AlgoOrderStatus.COMPLETED || status == AlgoOrderStatus.FAILED;
     }
-    private String childClientOrderId(long algoOrderId, int sliceIndex) {
-        return "algo-" + algoOrderId + "-" + sliceIndex;
-    }
+    private String childClientOrderId(long algoOrderId, int sliceIndex) { return "algo-" + algoOrderId + "-" + sliceIndex; }
     private String normalizeSymbol(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
@@ -318,9 +283,7 @@ public class AlgoOrderService {
     }
     private String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
     private ProductLine currentProductLine() { return properties.getProductLine(); }
-    private void requireLocalProductLine(ProductLine productLine) {
-        Guards.rejectStateIf(productLine == null, "订单节点产品线未配置");
-    }
+    private void requireLocalProductLine(ProductLine productLine) { Guards.rejectStateIf(productLine == null, "订单节点产品线未配置"); }
     private void requireCurrentProductLine(AlgoOrderRecord order) {
         Guards.rejectStateIf(order.productLine() != currentProductLine(), "算法单不属于当前产品线: " + order.algoOrderId());
     }

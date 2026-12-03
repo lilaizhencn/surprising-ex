@@ -36,8 +36,7 @@ public class InsuranceFundLedgerRepository {
         List<InsuranceFundLedgerResponse> rows = jdbcTemplate.query("""
                 SELECT * FROM insurance_fund_ledger
                  WHERE account_type = ? AND (CAST(? AS text) IS NULL OR asset = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                        sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
                 InsuranceFundLedgerResponse.class, args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, InsuranceFundLedgerResponse::createdAt, InsuranceFundLedgerResponse::entryId);
     }

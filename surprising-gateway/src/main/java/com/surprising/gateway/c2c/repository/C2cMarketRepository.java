@@ -2,11 +2,7 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cModels.C2cMarket;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_markets。关联 assets 仅为读取权威 scale_units 和币种交易开关，避免复制资产精度。 */
@@ -16,12 +12,10 @@ public class C2cMarketRepository {
     private final JpaSqlOperations jdbc;
     public C2cMarketRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public List<C2cMarket> list(boolean activeOnly) {
-        return jdbc.query(SELECT + " WHERE (NOT ? OR (m.enabled AND a.listed AND a.trading_enabled)) ORDER BY m.fiat, m.asset",
-                C2cMarket.class, activeOnly);
+        return jdbc.query(SELECT + " WHERE (NOT ? OR (m.enabled AND a.listed AND a.trading_enabled)) ORDER BY m.fiat, m.asset", C2cMarket.class, activeOnly);
     }
     public Optional<C2cMarket> find(UUID id, boolean activeOnly) {
-        return jdbc.queryOptional(SELECT + " WHERE m.market_id=? AND (NOT ? OR (m.enabled AND a.listed AND a.trading_enabled))",
-                C2cMarket.class, id, activeOnly);
+        return jdbc.queryOptional(SELECT + " WHERE m.market_id=? AND (NOT ? OR (m.enabled AND a.listed AND a.trading_enabled))", C2cMarket.class, id, activeOnly);
     }
     public List<C2cMarket> byIds(Collection<UUID> ids) {
         var distinct = ids.stream().distinct().toList();

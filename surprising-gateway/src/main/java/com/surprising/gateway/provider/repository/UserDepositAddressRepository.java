@@ -20,8 +20,7 @@ public class UserDepositAddressRepository {
     private final JpaSqlOperations jdbcTemplate;
     public UserDepositAddressRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public Optional<UserDepositAddressRecord> find(long userId, String networkCode, long addressVersion) {
-        return jdbcTemplate.query(
-                "SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? AND network_code = ? AND address_version = ?",
+        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? AND network_code = ? AND address_version = ?",
                 ROW_MAPPER, userId, networkCode, addressVersion).stream().findFirst();
     }
     public Optional<UserDepositAddressRecord> findByFamily(long userId, String addressFamily, long addressVersion) {
@@ -30,11 +29,9 @@ public class UserDepositAddressRepository {
                 ROW_MAPPER, userId, addressFamily, addressVersion).stream().findFirst();
     }
     public List<UserDepositAddressRecord> listByUser(long userId) {
-        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? ORDER BY id ASC",
-                ROW_MAPPER, userId);
+        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? ORDER BY id ASC", ROW_MAPPER, userId);
     }
-    public UserDepositAddressRecord save(long userId, String networkCode, String addressFamily,
-                                         String address, String memo, long addressVersion) {
+    public UserDepositAddressRecord save(long userId, String networkCode, String addressFamily, String address, String memo, long addressVersion) {
         Timestamp now = Timestamp.from(Instant.now());
         return jdbcTemplate.queryForObject("""
                 INSERT INTO gateway_user_deposit_addresses (user_id, network_code, address_family, address, memo, address_version, created_at, updated_at)

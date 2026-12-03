@@ -13,11 +13,7 @@ import com.surprising.trading.order.service.*;
 import com.surprising.trading.order.utils.TradeReadCursors;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import jakarta.validation.Valid;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -30,13 +26,11 @@ public class AdminTradingController {
     private final OrderQueryService orderQueryService;
     private final TriggerOrderService triggerOrderService;
     private final GridStrategyService gridStrategyService;
-    public AdminTradingController(OrderAdminService orderAdminService, OrderQueryService orderQueryService,
-                                  TriggerOrderService triggerOrderService) {
+    public AdminTradingController(OrderAdminService orderAdminService, OrderQueryService orderQueryService, TriggerOrderService triggerOrderService) {
         this(orderAdminService, orderQueryService, triggerOrderService, null);
     }
     @Autowired
-    public AdminTradingController(OrderAdminService orderAdminService, OrderQueryService orderQueryService,
-                                  TriggerOrderService triggerOrderService,
+    public AdminTradingController(OrderAdminService orderAdminService, OrderQueryService orderQueryService, TriggerOrderService triggerOrderService,
                                   @Autowired(required = false) GridStrategyService gridStrategyService) {
         this.orderAdminService = orderAdminService;
         this.orderQueryService = orderQueryService;
@@ -185,8 +179,7 @@ public class AdminTradingController {
             @RequestParam(value = "cursor", required = false) String cursor,
             @RequestParam(value = "sort", required = false) String sort) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.call(() -> orderQueryService.adminOrders(
-                userId, instrumentId, status, orderId, limit, cursor, sort,
+        return TradingControllerSupport.call(() -> orderQueryService.adminOrders(userId, instrumentId, status, orderId, limit, cursor, sort,
                 TradingControllerSupport.productLine(queryProductLine, headerProductLine)));
     }
     @PostMapping("/api/v1/admin/trading/orders/{orderId}/cancel")
@@ -208,18 +201,14 @@ public class AdminTradingController {
             @RequestParam(value = "userId", required = false) Long userId) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
         if (gridStrategyService == null) { return List.of(); }
-        return gridStrategyService.listAllStrategies(symbol, status, userId).stream()
-                .map(AdminTradingController::mapGridStrategy)
-                .toList();
+        return gridStrategyService.listAllStrategies(symbol, status, userId).stream().map(AdminTradingController::mapGridStrategy).toList();
     }
     @PostMapping("/api/v1/admin/trading/grid/{strategyId}/stop")
     public Map<String, Object> stopGridStrategy(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
             @PathVariable("strategyId") long strategyId) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        if (gridStrategyService == null) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Grid strategy service unavailable");
-        }
+        if (gridStrategyService == null) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Grid strategy service unavailable"); }
         try {
             GridStrategyRecord stopped = gridStrategyService.adminStopGrid(strategyId);
             return Map.of("ok", true, "strategy", mapGridStrategy(stopped));

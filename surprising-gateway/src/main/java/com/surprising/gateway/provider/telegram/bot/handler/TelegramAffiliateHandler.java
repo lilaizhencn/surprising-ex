@@ -11,10 +11,7 @@ import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -66,8 +63,7 @@ public class TelegramAffiliateHandler {
         return "SURP" + String.format(Locale.ROOT, "%06d", userId % 1000000);
     }
     public String buildTelegramDeepLink(String inviteCode) {
-        String botName = (properties != null && Guards.hasText(properties.getUsername()))
-                ? properties.getUsername() : "surprising_ex_bot";
+        String botName = (properties != null && Guards.hasText(properties.getUsername())) ? properties.getUsername() : "surprising_ex_bot";
         return "https://t.me/" + botName + "?start=aff_" + inviteCode;
     }
     public String buildRegistrationInviteLink(String inviteCode) {
@@ -98,8 +94,7 @@ public class TelegramAffiliateHandler {
             }
         }
         if (ok) {
-            botClient.answerCallbackQuery(null, String.format(Locale.ROOT,
-                    "已成功将 UID %d 的分成比例设为 %.1f%%！", memberUserId, ppm / 10000.0), true);
+            botClient.answerCallbackQuery(null, String.format(Locale.ROOT, "已成功将 UID %d 的分成比例设为 %.1f%%！", memberUserId, ppm / 10000.0), true);
             renderMemberDetail(chatId, messageId, tgUser, memberUserId);
         } else {
             botClient.editMessageText(chatId, messageId, "❌ <b>设置分成比例未成功:</b> " + errMsg(errorMsg, "该用户尚未接受邀请或不是直属下级") + "\n\n请核对后重试。",
@@ -107,8 +102,7 @@ public class TelegramAffiliateHandler {
         }
     }
     public void startCustomShareInput(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
-        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.KOL_AWAITING_CUSTOM_SHARE,
-                Map.of("targetMemberId", memberUserId), 5);
+        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.KOL_AWAITING_CUSTOM_SHARE, Map.of("targetMemberId", memberUserId), 5);
         String text = """
                 ✏️ <b>输入自定义分成比例</b>
                 %s
@@ -124,10 +118,7 @@ public class TelegramAffiliateHandler {
         int pct;
         try {
             pct = Integer.parseInt(text.trim().replace("%", ""));
-            if (pct < 0 || pct > 80) {
-                botClient.sendMessage(chatId, "❌ 分成百分比必须在 0 到 80 之间，请重新输入（例如 25）：", null);
-                return;
-            }
+            if (pct < 0 || pct > 80) { botClient.sendMessage(chatId, "❌ 分成百分比必须在 0 到 80 之间，请重新输入（例如 25）：", null); return; }
         } catch (Exception ex) {
             botClient.sendMessage(chatId, "❌ 格式无效，请输入 0-80 之间的纯整数：", null);
             return;
@@ -147,8 +138,7 @@ public class TelegramAffiliateHandler {
                 • <b>30%% 返现码</b>: 超高让利，专用于大客户挖角与渠道置换
 
                 👇 请选择您要创建的邀请码让利比例：""".formatted(DIV_LONG);
-        render(botClient, chatId, messageId, text, kb(
-                row(cb("0% 返现 (自留 100%)", "kol:do_create_code:0"), cb("10% 返现 (推荐黄金档)", "kol:do_create_code:100000")),
+        render(botClient, chatId, messageId, text, kb(row(cb("0% 返现 (自留 100%)", "kol:do_create_code:0"), cb("10% 返现 (推荐黄金档)", "kol:do_create_code:100000")),
                 row(cb("20% 返现 (渠道合伙人)", "kol:do_create_code:200000"), cb("30% 返现 (超高让利档)", "kol:do_create_code:300000")),
                 row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
     }
@@ -173,8 +163,7 @@ public class TelegramAffiliateHandler {
 
                 💡 您可以将此链接配置给对应渠道的合伙人或社群！""".formatted(DIV_LONG, token, pctStr, deepLink);
         String shareText = "🔥 Surprising 顶级交易体验！点击专属通道，立享 " + pctStr + " 手续费返现！";
-        render(botClient, chatId, messageId, text, kb(
-                row(url("🚀 一键分享到 TG 群组", TelegramAffiliateViewRenderer.shareUrl(deepLink, shareText))),
+        render(botClient, chatId, messageId, text, kb(row(url("🚀 一键分享到 TG 群组", TelegramAffiliateViewRenderer.shareUrl(deepLink, shareText))),
                 row(cb("🖼 生成此码海报", "kol:poster"), cb("➕ 继续创建新码", "kol:create_code")), row(cb("📊 返回推广看板", "kol:dashboard"))));
     }
 
@@ -217,7 +206,5 @@ public class TelegramAffiliateHandler {
         botClient.sendMessage(chatId, welcome, null);
     }
 
-    private static String randomToken() {
-        return UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT);
-    }
+    private static String randomToken() { return UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase(Locale.ROOT); }
 }

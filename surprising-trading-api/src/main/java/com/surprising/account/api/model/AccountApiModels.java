@@ -4,9 +4,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 public final class AccountApiModels {
     private AccountApiModels() {}
@@ -31,8 +29,7 @@ public final class AccountApiModels {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-        public PositionMarginAdjustmentRequest(long userId, String instrumentId, MarginMode marginMode, long amountUnits,
-                                               String referenceId, String reason) {
+        public PositionMarginAdjustmentRequest(long userId, String instrumentId, MarginMode marginMode, long amountUnits, String referenceId, String reason) {
             this(userId, instrumentId, marginMode, PositionSide.NET, amountUnits, referenceId, reason);
         }
     }
@@ -56,8 +53,7 @@ public final class AccountApiModels {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-        public PositionMarginResponse(long userId, String instrumentId, String asset, MarginMode marginMode, long marginUnits,
-                                      Instant updatedAt) {
+        public PositionMarginResponse(long userId, String instrumentId, String asset, MarginMode marginMode, long marginUnits, Instant updatedAt) {
             this(userId, instrumentId, asset, marginMode, PositionSide.NET, marginUnits, updatedAt);
         }
     }
@@ -88,10 +84,8 @@ public final class AccountApiModels {
                                 long realizedPnlUnits, Instant updatedAt) {
             this(userId, instrumentId, marginMode, PositionSide.NET, signedQuantitySteps, entryPriceTicks, realizedPnlUnits, updatedAt);
         }
-        public PositionResponse(long userId, String instrumentId, long signedQuantitySteps, long entryPriceTicks, long realizedPnlUnits,
-                                Instant updatedAt) {
-            this(userId, instrumentId, MarginMode.CROSS, PositionSide.NET, signedQuantitySteps, entryPriceTicks,
-                    realizedPnlUnits, updatedAt);
+        public PositionResponse(long userId, String instrumentId, long signedQuantitySteps, long entryPriceTicks, long realizedPnlUnits, Instant updatedAt) {
+            this(userId, instrumentId, MarginMode.CROSS, PositionSide.NET, signedQuantitySteps, entryPriceTicks, realizedPnlUnits, updatedAt);
         }
     }
     public record ProductBalanceQueryResponse(int count, List<ProductBalanceResponse> balances) {

@@ -24,29 +24,22 @@ public class FundingProperties {
     private volatile Coordination coordination = new Coordination();
     public ProductLine getProductLine() { return kafka.getProductLine(); }
     public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-    @Getter
-    public static class Kafka {
-        @Setter
-        private String bootstrapServers;
+    @Getter public static class Kafka {
+        @Setter private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
+        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
         public String getFundingRateTopic() { return ProductTopicNames.of(productLine).fundingRateTopic(); }
         public boolean isFundingProductLine() { return productLine.isFundingProduct(); }
     }
     @Getter
-    @Setter
-    public static class Calculation {
+    @Setter public static class Calculation {
         private boolean enabled = true;
         private long publishDelayMs = 1000L;
         private Duration maxMarkAge = Duration.ofSeconds(10);
         private Duration maxRateAge = Duration.ofSeconds(5);
     }
-    @Getter
-    public static class Settlement {
-        @Setter
-        private boolean enabled = true;
+    @Getter public static class Settlement {
+        @Setter private boolean enabled = true;
         @Setter
         @Min(1)
         private long settleDelayMs = 1000L;
@@ -63,8 +56,7 @@ public class FundingProperties {
         }
     }
     @Getter
-    @Setter
-    public static class Coordination {
+    @Setter public static class Coordination {
         private boolean enabled = true;
         private String nodeId;
         private Duration leaseDuration = Duration.ofSeconds(15);

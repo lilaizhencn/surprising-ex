@@ -6,10 +6,7 @@ import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
 import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
@@ -44,9 +41,7 @@ public class TelegramBotClient {
         if (!isConfigured()) return new SendOutcome(false, false, "telegram bot is not configured");
         try {
             ResponseEntity<String> res = post("sendMessage", htmlBody(chatId, html, null), MediaType.APPLICATION_JSON);
-            return res.getStatusCode().is2xxSuccessful()
-                    ? new SendOutcome(true, false, null)
-                    : new SendOutcome(false, false, "telegram rejected the message");
+            return res.getStatusCode().is2xxSuccessful() ? new SendOutcome(true, false, null) : new SendOutcome(false, false, "telegram rejected the message");
         } catch (RestClientResponseException ex) {
             String detail = ex.getResponseBodyAsString();
             return new SendOutcome(false, ex.getStatusCode().value() == 429, clip(Guards.isBlank(detail) ? ex.getMessage() : detail));

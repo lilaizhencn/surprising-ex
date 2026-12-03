@@ -14,46 +14,30 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.HexFormat;
-import java.util.Locale;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Component;
 
 @Component
 public class KycDocumentStorageService {
     private static final java.util.regex.Pattern S3_BUCKET_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9.-]{3,63}");
     private static final java.util.regex.Pattern S3_OBJECT_KEY = java.util.regex.Pattern.compile("[A-Za-z0-9._/-]{1,240}");
-    private static final DateTimeFormatter AWS_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
-            .withZone(ZoneOffset.UTC);
-    private static final DateTimeFormatter AWS_DAY = DateTimeFormatter.ofPattern("yyyyMMdd")
-            .withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter AWS_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter AWS_DAY = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneOffset.UTC);
     private final GatewayProperties properties;
     private final HttpClient httpClient;
     public KycDocumentStorageService(GatewayProperties properties) {
-        this(properties, HttpClient.newBuilder()
-                .connectTimeout(properties.getHttpClient().getConnectTimeout())
-                .build());
+        this(properties, HttpClient.newBuilder().connectTimeout(properties.getHttpClient().getConnectTimeout()).build());
     }
     @org.springframework.beans.factory.annotation.Autowired
-    public KycDocumentStorageService(GatewayProperties properties, HttpClient httpClient) {
-        this.properties = properties;
-        this.httpClient = httpClient;
-    }
+    public KycDocumentStorageService(GatewayProperties properties, HttpClient httpClient) { this.properties = properties; this.httpClient = httpClient; }
     public void ensureEnabled() {
-        if (!properties.getKycDocuments().isEnabled()) {
-            throw new KycDocumentStorageUnavailableException("KYC document storage is not enabled");
-        }
+        if (!properties.getKycDocuments().isEnabled()) { throw new KycDocumentStorageUnavailableException("KYC document storage is not enabled"); }
     }
     public void store(String objectKey, byte[] content, String contentType) {
         ensureEnabled();
         GatewayProperties.KycDocuments config = properties.getKycDocuments();
-        if ("filesystem".equals(config.getType())) {
-            storeFilesystem(config, objectKey, content);
-            return;
-        }
-        if (!"s3".equals(config.getType())) {
-            throw new KycDocumentStorageUnavailableException("unsupported KYC document storage type");
-        }
+        if ("filesystem".equals(config.getType())) { storeFilesystem(config, objectKey, content); return; }
+        if (!"s3".equals(config.getType())) { throw new KycDocumentStorageUnavailableException("unsupported KYC document storage type"); }
         request("PUT", objectKey, content, contentType);
     }
     public byte[] read(String objectKey) {
@@ -64,9 +48,7 @@ public class KycDocumentStorageService {
                 return Files.readAllBytes(filesystemPath(config, objectKey));
             } catch (IOException ex) { throw new KycDocumentStorageException("KYC document read failed", ex); }
         }
-        if (!"s3".equals(config.getType())) {
-            throw new KycDocumentStorageUnavailableException("unsupported KYC document storage type");
-        }
+        if (!"s3".equals(config.getType())) { throw new KycDocumentStorageUnavailableException("unsupported KYC document storage type"); }
         return request("GET", objectKey, new byte[0], null);
     }
     public void delete(String objectKey) {
@@ -78,10 +60,7 @@ public class KycDocumentStorageService {
             } catch (IOException ex) { throw new KycDocumentStorageException("KYC document cleanup failed", ex); }
             return;
         }
-        if ("s3".equals(config.getType())) {
-            request("DELETE", objectKey, new byte[0], null);
-            return;
-        }
+        if ("s3".equals(config.getType())) { request("DELETE", objectKey, new byte[0], null); return; }
         throw new KycDocumentStorageUnavailableException("unsupported KYC document storage type");
     }
     private void storeFilesystem(GatewayProperties.KycDocuments config, String objectKey, byte[] content) {
@@ -99,8 +78,7 @@ public class KycDocumentStorageService {
         } catch (IOException ex) { throw new KycDocumentStorageException("KYC document write failed", ex); }
     }
     private Path filesystemPath(GatewayProperties.KycDocuments config, String objectKey) {
-        if (objectKey == null || objectKey.contains("..")
-                || !objectKey.matches("[A-Za-z0-9._/-]{1,240}")) {
+        if (objectKey == null || objectKey.contains("..") || !objectKey.matches("[A-Za-z0-9._/-]{1,240}")) {
             throw new IllegalArgumentException("invalid KYC document object key");
         }
         Path root = Path.of(config.getRootPath()).toAbsolutePath().normalize();
@@ -117,21 +95,15 @@ public class KycDocumentStorageService {
         String timestamp = AWS_DATE.format(now);
         String day = AWS_DAY.format(now);
         String host = uri.getHost() + (uri.getPort() > 0 ? ":" + uri.getPort() : "");
-        String canonicalHeaders = "host:" + host + "\n"
-                + "x-amz-content-sha256:" + payloadHash + "\n"
-                + "x-amz-date:" + timestamp + "\n";
+        String canonicalHeaders = "host:" + host + "\n" + "x-amz-content-sha256:" + payloadHash + "\n" + "x-amz-date:" + timestamp + "\n";
         String signedHeaders = "host;x-amz-content-sha256;x-amz-date";
-        String canonicalRequest = method + "\n" + uri.getRawPath() + "\n\n"
-                + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
+        String canonicalRequest = method + "\n" + uri.getRawPath() + "\n\n" + canonicalHeaders + "\n" + signedHeaders + "\n" + payloadHash;
         String scope = day + "/" + config.getRegion() + "/s3/aws4_request";
         String credential = config.getAccessKey() + "/" + scope;
         String signature = hmacHex(signingKey(config.getSecretKey(), day, config.getRegion(), "s3"),
                 "AWS4-HMAC-SHA256\n" + timestamp + "\n" + scope + "\n" + sha256(canonicalRequest.getBytes(StandardCharsets.UTF_8)));
-        HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
-                .timeout(properties.getHttpClient().getReadTimeout())
-                .header("x-amz-content-sha256", payloadHash)
-                .header("x-amz-date", timestamp)
-                .header("Authorization", "AWS4-HMAC-SHA256 Credential=" + credential
+        HttpRequest.Builder builder = HttpRequest.newBuilder(uri).timeout(properties.getHttpClient().getReadTimeout()).header("x-amz-content-sha256", payloadHash)
+                .header("x-amz-date", timestamp).header("Authorization", "AWS4-HMAC-SHA256 Credential=" + credential
                         + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature);
         if (Guards.hasText(contentType)) { builder.header("Content-Type", contentType); }
         try {
@@ -149,8 +121,7 @@ public class KycDocumentStorageService {
         }
     }
     private void validateS3(GatewayProperties.KycDocuments config, String objectKey) {
-        if (config.getEndpoint().isBlank() || config.getBucket().isBlank()
-                || config.getAccessKey().isBlank() || config.getSecretKey().isBlank()) {
+        if (config.getEndpoint().isBlank() || config.getBucket().isBlank() || config.getAccessKey().isBlank() || config.getSecretKey().isBlank()) {
             throw new KycDocumentStorageUnavailableException("KYC S3 storage configuration is incomplete");
         }
         URI endpoint = URI.create(config.getEndpoint());
@@ -158,8 +129,7 @@ public class KycDocumentStorageService {
             throw new KycDocumentStorageUnavailableException("KYC S3 endpoint must use HTTP or HTTPS");
         }
         if (endpoint.getHost() == null || endpoint.getRawQuery() != null || endpoint.getRawFragment() != null
-                || !S3_BUCKET_NAME.matcher(config.getBucket()).matches()
-                || objectKey == null || objectKey.contains("..")
+                || !S3_BUCKET_NAME.matcher(config.getBucket()).matches() || objectKey == null || objectKey.contains("..")
                 || !S3_OBJECT_KEY.matcher(objectKey).matches()) {
             throw new KycDocumentStorageUnavailableException("KYC S3 storage configuration is invalid");
         }
@@ -185,8 +155,7 @@ public class KycDocumentStorageService {
     private String sha256(byte[] value) { return com.surprising.gateway.provider.support.Sha256Digests.hex(value); }
     public static String objectKey(String prefix, long userId, String extension) {
         String normalizedPrefix = Guards.isBlank(prefix) ? "kyc" : prefix;
-        if (!normalizedPrefix.matches("[A-Za-z0-9/_-]{1,80}") || userId <= 0
-                || !extension.matches("\\.[a-z]{2,4}")) {
+        if (!normalizedPrefix.matches("[A-Za-z0-9/_-]{1,80}") || userId <= 0 || !extension.matches("\\.[a-z]{2,4}")) {
             throw new IllegalArgumentException("invalid KYC document object key components");
         }
         return normalizedPrefix + "/" + userId + "/" + UUID.randomUUID() + extension.toLowerCase(Locale.ROOT);

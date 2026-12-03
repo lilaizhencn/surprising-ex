@@ -64,8 +64,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         this(topology.productLine(), egress, affinity, laneTopology, configuration, realtimeConfiguration, null, null);
     }
     public AeronTradingClusterService(ProductLine productLine, ClusterServiceEgress egress,
-            TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration,
-            RealtimeConfiguration realtimeConfiguration) {
+            TradingCpuAffinity affinity, LaneTopology laneTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration) {
         this(productLine, egress, affinity, laneTopology, configuration, realtimeConfiguration, null, null);
     }
     public AeronTradingClusterService(ProductLine productLine, ClusterServiceEgress egress,
@@ -82,13 +81,11 @@ public final class AeronTradingClusterService implements ClusteredService {
         this.snapshotTimeoutNanos = TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds());
         this.maximumSnapshotBytes = configuration.snapshot().maxBytes();
         this.messageDecoder = new CoreMessageFlyweightDecoder(configuration.decoderCacheSlots());
-        this.coreOwner = new TradingCoreOwner(productLine, this::publishResponse, laneTopology, configuration, realtimeConfiguration,
-                exportConfiguration);
+        this.coreOwner = new TradingCoreOwner(productLine, this::publishResponse, laneTopology, configuration, realtimeConfiguration, exportConfiguration);
         this.input = coreOwner.ingress();
         this.roleChangeListeners = roleChangeListeners != null ? List.copyOf(roleChangeListeners) : List.of();
     }
-    @Override
-    public void onStart(Cluster cluster, Image snapshot) {
+    @Override public void onStart(Cluster cluster, Image snapshot) {
         this.cluster = cluster;
         failure = null;
         ownerEpoch = 0;
@@ -112,8 +109,7 @@ public final class AeronTradingClusterService implements ClusteredService {
             }
         }
     }
-    @Override
-    public void onSessionMessage(ClientSession session, long timestamp, DirectBuffer buffer, int offset, int length, Header header) {
+    @Override public void onSessionMessage(ClientSession session, long timestamp, DirectBuffer buffer, int offset, int length, Header header) {
         // TransportSession.close() 只记下请求， 这里在 Cluster 回调线程中真正关闭 Aeron ClientSession，再处理新消息。
         egress.flushSessionClosures();
         CoreMessage command;
@@ -125,8 +121,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         }
         // 只有业务命令才计算指纹，用于命令幂等/冲突识别。
         try {
-            enqueue(command, session == null ? ClusterServiceEgress.NO_SESSION_ID : egress.transportSession(session).id(),
-                    timestamp, header.position(),
+            enqueue(command, session == null ? ClusterServiceEgress.NO_SESSION_ID : egress.transportSession(session).id(), timestamp, header.position(),
                     command.header().kind() == WireMessageKind.COMMAND ? fingerprints.ofBorrowed(command) : null);
         } catch (RuntimeException | Error fail) {
             command.releaseDecoderSlot();
@@ -135,10 +130,7 @@ public final class AeronTradingClusterService implements ClusteredService {
     }
     public void enqueue(CoreMessage command, long sessionId, long timestamp, long position, CommandFingerprint fingerprint) {
         checkFailure();
-        if (input.offer(command, sessionId, timestamp, position, fingerprint)) {
-            if (started) pollCommands();
-            return;
-        }
+        if (input.offer(command, sessionId, timestamp, position, fingerprint)) { if (started) pollCommands(); return; }
         // 输入环满时，先在当前线程尝试推进排空已有就绪命令。
         if (started) pollCommands();
         long startedNs = System.nanoTime();
@@ -147,10 +139,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         while (true) {
             awaitProgress(deadline);
             checkFailure();
-            if (input.offer(command, sessionId, timestamp, position, fingerprint)) {
-                if (started) pollCommands();
-                return;
-            }
+            if (input.offer(command, sessionId, timestamp, position, fingerprint)) { if (started) pollCommands(); return; }
             if (!reported && System.nanoTime() - startedNs >= TimeUnit.SECONDS.toNanos(5)) {
                 LOG.error("Core owner input has made no capacity for 5 seconds queued={} ownerFailure={}", input.size(), failure);
                 reported = true;
@@ -172,28 +161,20 @@ public final class AeronTradingClusterService implements ClusteredService {
         if (started) work = pollCommands();
         return work + egress.drainResponses();
     }
-    @Override
-    public void onSessionOpen(ClientSession session, long timestamp) {
+    @Override public void onSessionOpen(ClientSession session, long timestamp) {
         checkFailure();
         if (session != null) egress.transportSession(session);
         egress.flushSessionClosures();
     }
-    @Override
-    public void onSessionClose(ClientSession session, long timestamp, CloseReason reason) {
-        egress.closeSession(session);
-        checkFailure();
-    }
-    @Override
-    public void onTimerEvent(long correlationId, long timestamp) { checkFailure(); }
-    @Override
-    public int doBackgroundWork(long nowNs) {
+    @Override public void onSessionClose(ClientSession session, long timestamp, CloseReason reason) { egress.closeSession(session); checkFailure(); }
+    @Override public void onTimerEvent(long correlationId, long timestamp) { checkFailure(); }
+    @Override public int doBackgroundWork(long nowNs) {
         checkFailure();
         try {
             return drainResponses();
         } catch (RuntimeException fatal) { throw new AgentTerminationException(fatal); }
     }
-    @Override
-    public void onRoleChange(Cluster.Role role) { onRoleChange(role, egress.onRoleChange(role)); }
+    @Override public void onRoleChange(Cluster.Role role) { onRoleChange(role, egress.onRoleChange(role)); }
     public void onRoleChange(Cluster.Role role, long nextEpoch) {
         checkFailure();
         if (started) coreOwner.finishCommands();
@@ -210,44 +191,30 @@ public final class AeronTradingClusterService implements ClusteredService {
             }
         }
     }
-    @Override
-    public void onNewLeadershipTermEvent(long termId, long logPosition, long timestamp,
+    @Override public void onNewLeadershipTermEvent(long termId, long logPosition, long timestamp,
             long termBaseLogPosition, int leaderMemberId, int logSessionId, TimeUnit timeUnit, int appVersion) {
         egress.leadershipTerm(termId);
         checkFailure();
     }
-    @Override
-    public void onTakeSnapshot(ExclusivePublication publication) {
+    @Override public void onTakeSnapshot(ExclusivePublication publication) {
         drainResponses();
         checkFailure();
-        if (logContext != null) {
-            logContext.position(cluster.logPosition());
-            logContext.timestamp(cluster.time());
-        }
+        if (logContext != null) { logContext.position(cluster.logPosition()); logContext.timestamp(cluster.time()); }
         var snapshot = coreOwner.captureSnapshotSections(Math.max(1, cluster.logPosition()));
         writeSnapshot(snapshot, publication, this::awaitProgress);
     }
-    public byte[] captureSnapshot() {
-        return captureSnapshot(cluster != null ? cluster.logPosition() : 1, cluster != null ? cluster.time() : 0);
-    }
+    public byte[] captureSnapshot() { return captureSnapshot(cluster != null ? cluster.logPosition() : 1, cluster != null ? cluster.time() : 0); }
     public byte[] captureSnapshot(long position, long timestamp) {
         checkFailure();
-        if (logContext != null) {
-            logContext.position(position);
-            logContext.timestamp(timestamp);
-        }
+        if (logContext != null) { logContext.position(position); logContext.timestamp(timestamp); }
         return coreOwner.captureSnapshot(Math.max(1, position));
     }
     public SectionedCoreSnapshotCodec.SectionedSnapshot captureSnapshotSections(long position, long timestamp) {
         checkFailure();
-        if (logContext != null) {
-            logContext.position(position);
-            logContext.timestamp(timestamp);
-        }
+        if (logContext != null) { logContext.position(position); logContext.timestamp(timestamp); }
         return coreOwner.captureSnapshotSections(Math.max(1, position));
     }
-    @Override
-    public void onTerminate(Cluster ignored) {
+    @Override public void onTerminate(Cluster ignored) {
         try {
             coreOwner.terminate();
         } catch (Throwable fatal) {
@@ -270,15 +237,10 @@ public final class AeronTradingClusterService implements ClusteredService {
     }
     private void awaitProgress(long deadline) {
         checkFailure();
-        if (Thread.currentThread().isInterrupted() || System.nanoTime() > deadline) {
-            throw new AgentTerminationException("cluster command progress timed out");
-        }
+        if (Thread.currentThread().isInterrupted() || System.nanoTime() > deadline) { throw new AgentTerminationException("cluster command progress timed out"); }
         if (started) pollCommands();
         egress.drainResponses();
-        if (cluster != null && cluster.idleStrategy() != null) {
-            cluster.idleStrategy().idle();
-            return;
-        }
+        if (cluster != null && cluster.idleStrategy() != null) { cluster.idleStrategy().idle(); return; }
         Thread.onSpinWait();
     }
     private com.surprising.aeron.service.snapshot.SectionedCoreSnapshotRecovery readSnapshot(Image image, Cluster cluster) {
@@ -292,8 +254,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         }
         return recovery;
     }
-    private void writeSnapshot(SectionedCoreSnapshotCodec.SectionedSnapshot snapshot,
-                              ExclusivePublication publication, LongConsumer awaitProgress) {
+    private void writeSnapshot(SectionedCoreSnapshotCodec.SectionedSnapshot snapshot, ExclusivePublication publication, LongConsumer awaitProgress) {
         long deadline = System.nanoTime() + snapshotTimeoutNanos;
         for (byte[] chunk : snapshot.chunks()) {
             var buffer = new UnsafeBuffer(chunk);

@@ -11,14 +11,10 @@ public final class MarketPriceProtection {
         long boundedSlippage = Math.max(0L, Math.min(PPM - 1L, maxSlippagePpm));
         DivisionResult slippage = multiplyDivide(markPriceTicks, boundedSlippage, PPM);
         if (side == OrderSide.BUY) {
-            long roundedUpSlippage = slippage.hasRemainder()
-                    ? Math.addExact(slippage.value(), 1L)
-                    : slippage.value();
+            long roundedUpSlippage = slippage.hasRemainder() ? Math.addExact(slippage.value(), 1L) : slippage.value();
             return Math.addExact(markPriceTicks, roundedUpSlippage);
         }
-        long roundedUpSlippage = slippage.hasRemainder()
-                ? Math.addExact(slippage.value(), 1L)
-                : slippage.value();
+        long roundedUpSlippage = slippage.hasRemainder() ? Math.addExact(slippage.value(), 1L) : slippage.value();
         return Math.max(1L, Math.subtractExact(markPriceTicks, roundedUpSlippage));
     }
     private static DivisionResult multiplyDivide(long left, long right, long divisor) {

@@ -20,20 +20,16 @@ final class ExternalSpotTickerParser {
             case "OKX_INDEX_TICKER" -> "index-tickers".equals(root.path("arg").path("channel").asString())
                     && sameProtocolInstrument(root.path("arg").path("instId").asString(null), expected)
                     && sameProtocolInstrument(root.path("data").path(0).path("instId").asString(null), expected)
-                    && sameProtocolInstrument(root.path("data").path(0).path("instId").asString(null),
-                    root.path("arg").path("instId").asString(null));
+                    && sameProtocolInstrument(root.path("data").path(0).path("instId").asString(null), root.path("arg").path("instId").asString(null));
             case "OKX_TICKER" -> matchesOptionalInstrument(root.path("data").path(0), "instId", expected);
             case "BINANCE_BOOK_TICKER" -> {
                 JsonNode ticker = root.has("data") ? root.path("data") : root;
                 String actual = firstText(ticker, "symbol", "s");
                 yield actual == null || sameInstrument(actual, expected);
             }
-            case "COINBASE_TICKER" -> "ticker".equals(root.path("type").asString())
-                    && matchesOptionalInstrument(root, "product_id", expected);
-            case "KRAKEN_TICKER" -> "ticker".equals(root.path("channel").asString())
-                    && matchesOptionalInstrument(root.path("data").path(0), "symbol", expected);
-            case "BYBIT_TICKER" -> Guards.hasText(expected)
-                    && ("tickers." + expected).equals(root.path("topic").asString());
+            case "COINBASE_TICKER" -> "ticker".equals(root.path("type").asString()) && matchesOptionalInstrument(root, "product_id", expected);
+            case "KRAKEN_TICKER" -> "ticker".equals(root.path("channel").asString()) && matchesOptionalInstrument(root.path("data").path(0), "symbol", expected);
+            case "BYBIT_TICKER" -> Guards.hasText(expected) && ("tickers." + expected).equals(root.path("topic").asString());
             default -> true;
         };
     }
@@ -48,9 +44,7 @@ final class ExternalSpotTickerParser {
             default -> throw new IllegalArgumentException("Unsupported parser: " + parser);
         };
     }
-    static boolean sameInstrument(String left, String right) {
-        return normalizeInstrument(left).equals(normalizeInstrument(right));
-    }
+    static boolean sameInstrument(String left, String right) { return normalizeInstrument(left).equals(normalizeInstrument(right)); }
     private static boolean matchesOptionalInstrument(JsonNode ticker, String field, String expected) {
         String actual = firstText(ticker, field);
         return actual == null || sameInstrument(actual, expected);
@@ -80,15 +74,11 @@ final class ExternalSpotTickerParser {
     private static ParsedTicker parseBybitTicker(JsonNode root, int scale) {
         JsonNode ticker = root.path("data");
         if (ticker.isArray()) { ticker = ticker.path(0); }
-        if (ticker.isMissingNode() || ticker.isNull() || ticker.isEmpty()) {
-            ticker = root.path("result").path("list").path(0);
-        }
+        if (ticker.isMissingNode() || ticker.isNull() || ticker.isEmpty()) { ticker = root.path("result").path("list").path(0); }
         BigDecimal bid = decimal(ticker, "bid1Price");
         BigDecimal ask = decimal(ticker, "ask1Price");
         BigDecimal last = decimal(ticker, "lastPrice");
-        Instant sourceTime = root.hasNonNull("ts")
-                ? Instant.ofEpochMilli(root.path("ts").asLong())
-                : Instant.now();
+        Instant sourceTime = root.hasNonNull("ts") ? Instant.ofEpochMilli(root.path("ts").asLong()) : Instant.now();
         return new ParsedTicker(midOrLast(bid, ask, last, scale), bid, ask, sourceTime, firstText(ticker, "symbol"));
     }
     private static ParsedTicker parseCoinbaseTicker(JsonNode root, int scale) {
@@ -105,8 +95,7 @@ final class ExternalSpotTickerParser {
             BigDecimal bid = decimal(ticker, "bid");
             BigDecimal ask = decimal(ticker, "ask");
             BigDecimal last = decimal(ticker, "last");
-            return new ParsedTicker(midOrLast(bid, ask, last, scale), bid, ask,
-                    Instant.parse(ticker.path("timestamp").asString()), firstText(ticker, "symbol"));
+            return new ParsedTicker(midOrLast(bid, ask, last, scale), bid, ask, Instant.parse(ticker.path("timestamp").asString()), firstText(ticker, "symbol"));
         }
         JsonNode result = root.path("result");
         Guards.rejectIf(result.propertyNames().isEmpty(), "Kraken response has no ticker result");
@@ -118,9 +107,7 @@ final class ExternalSpotTickerParser {
         return new ParsedTicker(midOrLast(bid, ask, last, scale), bid, ask, Instant.now(), instrument);
     }
     private static BigDecimal midOrLast(BigDecimal bid, BigDecimal ask, BigDecimal last, int scale) {
-        if (positive(bid) && positive(ask)) {
-            return bid.add(ask).divide(BigDecimal.valueOf(2), scale, RoundingMode.HALF_UP);
-        }
+        if (positive(bid) && positive(ask)) { return bid.add(ask).divide(BigDecimal.valueOf(2), scale, RoundingMode.HALF_UP); }
         if (positive(last)) { return last; }
         throw new IllegalArgumentException("ticker has no valid bid/ask/last price");
     }
@@ -151,27 +138,21 @@ final class ExternalSpotTickerParser {
         return Instant.ofEpochMilli(Long.parseLong(value));
     }
     private static boolean sameProtocolInstrument(String actual, String expected) {
-        if (Guards.isEmpty(actual) || Guards.isEmpty(expected)
-                || actual.length() != expected.length()) {
+        if (Guards.isEmpty(actual) || Guards.isEmpty(expected) || actual.length() != expected.length()) {
             return false;
         }
         for (int index = 0; index < actual.length(); index++) {
             char actualCharacter = actual.charAt(index);
             char expectedCharacter = expected.charAt(index);
-            if (actualCharacter != expectedCharacter
-                    && (!isAsciiLetter(actualCharacter) || !isAsciiLetter(expectedCharacter)
+            if (actualCharacter != expectedCharacter && (!isAsciiLetter(actualCharacter) || !isAsciiLetter(expectedCharacter)
                     || asciiUppercase(actualCharacter) != asciiUppercase(expectedCharacter))) {
                 return false;
             }
         }
         return true;
     }
-    private static boolean isAsciiLetter(char value) {
-        return value >= 'A' && value <= 'Z' || value >= 'a' && value <= 'z';
-    }
-    private static char asciiUppercase(char value) {
-        return value >= 'a' && value <= 'z' ? (char) (value - ('a' - 'A')) : value;
-    }
+    private static boolean isAsciiLetter(char value) { return value >= 'A' && value <= 'Z' || value >= 'a' && value <= 'z'; }
+    private static char asciiUppercase(char value) { return value >= 'a' && value <= 'z' ? (char) (value - ('a' - 'A')) : value; }
     private static String normalizeInstrument(String instrument) {
         if (instrument == null) { return ""; }
         String upper = instrument.toUpperCase(Locale.ROOT);

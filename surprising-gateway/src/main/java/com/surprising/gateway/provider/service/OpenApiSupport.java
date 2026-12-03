@@ -11,9 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,8 +24,7 @@ public class OpenApiSupport {
     private final GatewayApiKeyService apiKeyService;
     private final AuthService authService;
     private final ObjectMapper objectMapper;
-    public OpenApiSupport(GatewayProperties properties, GatewayApiKeyService apiKeyService,
-                          AuthService authService, ObjectMapper objectMapper) {
+    public OpenApiSupport(GatewayProperties properties, GatewayApiKeyService apiKeyService, AuthService authService, ObjectMapper objectMapper) {
         this.apiKeyRequests = new ApiKeyRequestBinding(properties);
         this.apiKeyService = apiKeyService;
         this.authService = authService;
@@ -110,10 +107,7 @@ public class OpenApiSupport {
         return key.trim();
     }
     public String first(Map<String, Object> params, String... keys) {
-        for (String key : keys) {
-            Object v = params.get(key);
-            if (v != null && !String.valueOf(v).isBlank()) return String.valueOf(v);
-        }
+        for (String key : keys) { Object v = params.get(key); if (v != null && !String.valueOf(v).isBlank()) return String.valueOf(v); }
         return null;
     }
     public Long longParameter(HttpServletRequest request, String key) {
@@ -127,9 +121,7 @@ public class OpenApiSupport {
     }
     public long decimalUnits(String value, int scale) {
         try { return new BigDecimal(value).movePointRight(scale).setScale(0, RoundingMode.UNNECESSARY).longValueExact(); }
-        catch (ArithmeticException | NumberFormatException ex) {
-            throw new IllegalArgumentException("decimal value does not match symbol precision", ex);
-        }
+        catch (ArithmeticException | NumberFormatException ex) { throw new IllegalArgumentException("decimal value does not match symbol precision", ex); }
     }
     public String decimalString(long units, int scale) { return BigDecimal.valueOf(units, scale).stripTrailingZeros().toPlainString(); }
     public boolean booleanValue(Object value) { return value != null && Boolean.parseBoolean(String.valueOf(value)); }
@@ -140,7 +132,6 @@ public class OpenApiSupport {
     }
     public String stringValue(Object value) { return value == null ? "" : String.valueOf(value); }
     public boolean isKycVerified(KycProfile profile) {
-        return profile != null && "VERIFIED".equalsIgnoreCase(profile.status())
-                && (profile.expiresAt() == null || !profile.expiresAt().isBefore(Instant.now()));
+        return profile != null && "VERIFIED".equalsIgnoreCase(profile.status()) && (profile.expiresAt() == null || !profile.expiresAt().isBefore(Instant.now()));
     }
 }

@@ -27,9 +27,7 @@ public class UserNotificationController {
         }
     }
     @GetMapping("/unread-count")
-    public Map<String, Object> unreadCount(@CurrentUser long userId) {
-        return Map.of("unreadCount", notifications.countUnread(userId));
-    }
+    public Map<String, Object> unreadCount(@CurrentUser long userId) { return Map.of("unreadCount", notifications.countUnread(userId)); }
     @PostMapping("/{notificationId}/read")
     public NotificationView markRead(
             @CurrentUser long userId,

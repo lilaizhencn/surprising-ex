@@ -11,31 +11,19 @@ import lombok.experimental.Accessors;
 @NoArgsConstructor
 @Accessors(fluent = true, chain = false)
 public class ResolvedPlaceOrder {
-    @Getter
-    private PlaceOrderCommand intent;
-    @Getter
-    private CoreInstrument instrument;
-    @Getter
-    private int symbolId;
+    @Getter private PlaceOrderCommand intent;
+    @Getter private CoreInstrument instrument;
+    @Getter private int symbolId;
     private boolean resolved;
-    @Getter
-    private long matchingPriceTicks;
-    @Getter
-    private long reservationPriceTicks;
-    @Getter
-    private long markPriceTicks;
-    @Getter
-    private long indexPriceTicks;
-    @Getter
-    private long forwardPriceTicks;
-    @Getter
-    private ReservationKind reservationKind;
-    @Getter
-    private String reservationAsset;
-    @Getter
-    private long makerFeeRatePpm;
-    @Getter
-    private long takerFeeRatePpm;
+    @Getter private long matchingPriceTicks;
+    @Getter private long reservationPriceTicks;
+    @Getter private long markPriceTicks;
+    @Getter private long indexPriceTicks;
+    @Getter private long forwardPriceTicks;
+    @Getter private ReservationKind reservationKind;
+    @Getter private String reservationAsset;
+    @Getter private long makerFeeRatePpm;
+    @Getter private long takerFeeRatePpm;
     public ResolvedPlaceOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
                               long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks,
                               long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind, String reservationAsset,
@@ -45,17 +33,13 @@ public class ResolvedPlaceOrder {
     }
     public void clear() { clearResolvedOrder(); }
     public final void initializeResolvedOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
-            long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks,
-            long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind,
+            long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind,
             String reservationAsset, long makerFeeRatePpm, long takerFeeRatePpm) {
         if (resolved || intent == null || instrument == null || symbolId < 0
                 || (this.intent != null && (this.intent != intent || this.instrument != instrument || this.symbolId != symbolId))
-                || matchingPriceTicks <= 0 || reservationPriceTicks <= 0
-                || markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0
-                || (forwardPriceTicks > 0 && indexPriceTicks == 0)
-                || reservationKind == null || CoreGuards.isBlank(reservationAsset)
-                || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000
-                || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
+                || matchingPriceTicks <= 0 || reservationPriceTicks <= 0 || markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0
+                || (forwardPriceTicks > 0 && indexPriceTicks == 0) || reservationKind == null || CoreGuards.isBlank(reservationAsset)
+                || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000 || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000
                 || makerFeeRatePpm > takerFeeRatePpm) {
             throw new IllegalArgumentException("invalid resolved place order");
         }

@@ -11,9 +11,7 @@ public final class InstrumentEventKeys {
     }
 
     public static String key(ProductLine productLine, int instrumentId) {
-        if (productLine == null || instrumentId <= 0) {
-            throw new IllegalArgumentException("productLine and instrumentId are required");
-        }
+        if (productLine == null || instrumentId <= 0) { throw new IllegalArgumentException("productLine and instrumentId are required"); }
         return productLine.name() + ":" + instrumentId;
     }
 

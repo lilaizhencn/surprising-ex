@@ -6,7 +6,6 @@ public final class FatalMatchingDivergenceException extends IllegalStateExceptio
         super(operation + " failed at coreSequence=" + coreSequence + ", snapshotId=" + snapshotId + ": " + detail);
     }
     public FatalMatchingDivergenceException(String operation, long coreSequence, long snapshotId, String detail, Throwable cause) {
-        super(operation + " failed at coreSequence=" + coreSequence + ", snapshotId=" + snapshotId
-                + ": " + detail, cause);
+        super(operation + " failed at coreSequence=" + coreSequence + ", snapshotId=" + snapshotId + ": " + detail, cause);
     }
 }

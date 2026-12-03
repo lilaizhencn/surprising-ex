@@ -11,12 +11,7 @@ import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletionStage;
 
 /**
@@ -26,10 +21,7 @@ final class OrderBatchService {
     private static final int MAX_CANCEL_BATCH_SIZE = 50;
     private final OrderService orders;
     private final OrderQueryService queries;
-    OrderBatchService(OrderService orders, OrderQueryService queries) {
-        this.orders = orders;
-        this.queries = queries;
-    }
+    OrderBatchService(OrderService orders, OrderQueryService queries) { this.orders = orders; this.queries = queries; }
     OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) {
         return OrderRequestNormalizer.terminalBatchResult(placeBatchCommand(request), OrderBatchResponse.class);
     }
@@ -86,11 +78,9 @@ final class OrderBatchService {
         return submitBatchAsync(prepareCancelBatch(batchKey, requests), CoreMessageType.CANCEL_ORDER_BATCH, OrderService.CommandKind.CANCEL_BATCH);
     }
     private OrderService.CommandExecution submitBatch(PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
-        return orders.submit(new OrderService.PreparedCommand(
-                type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
+        return orders.submit(new OrderService.PreparedCommand(type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
     }
-    private CompletionStage<OrderService.CommandExecution> submitBatchAsync(
-            PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
+    private CompletionStage<OrderService.CommandExecution> submitBatchAsync(PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
         return orders.submitAsync(new OrderService.PreparedCommand(
                 type, prepared.commandId(), prepared.userId(), prepared.payload(), prepared.prospectiveIds(), kind));
     }
@@ -99,19 +89,15 @@ final class OrderBatchService {
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         int limit = request.limit() == null ? 1000 : request.limit();
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
-        String instrumentId = Guards.isBlank(request.instrumentId())
-                ? null : orders.normalizeInstrumentId(request.instrumentId());
+        String instrumentId = Guards.isBlank(request.instrumentId()) ? null : orders.normalizeInstrumentId(request.instrumentId());
         List<OrderResponse> open = queries.activeOpenOrders(orders.currentProductLine(), request.userId(), instrumentId, limit);
         orders.requireAeron();
-        List<CancelOrderRequest> requests = open.stream()
-                .map(order -> new CancelOrderRequest(request.userId(), order.orderId()))
-                .toList();
+        List<CancelOrderRequest> requests = open.stream().map(order -> new CancelOrderRequest(request.userId(), order.orderId())).toList();
         return orderBatchResponse(cancelOrderChunks(requests));
     }
     OrderBatchResponse cancelTimerOrders(long userId, String instrumentId, int limit) {
         List<CancelOrderRequest> requests = queries.openOrdersFromCore(userId, instrumentId, 0, limit).stream()
-                .map(order -> new CancelOrderRequest(userId, order.orderId()))
-                .toList();
+                .map(order -> new CancelOrderRequest(userId, order.orderId())).toList();
         return orderBatchResponse(cancelOrderChunks(requests));
     }
     List<OrderBatchItemResponse> cancelOrderChunks(List<CancelOrderRequest> requests) {
@@ -120,17 +106,13 @@ final class OrderBatchService {
         for (int index = 0; index < requests.size(); index++) {
             CancelOrderRequest request = requests.get(index);
             OrderRequestNormalizer.validateCancelRequest(request);
-            requestsByUser.computeIfAbsent(request.userId(), ignored -> new ArrayList<>())
-                    .add(new IndexedCancelRequest(index, request));
+            requestsByUser.computeIfAbsent(request.userId(), ignored -> new ArrayList<>()).add(new IndexedCancelRequest(index, request));
         }
         List<OrderBatchItemResponse> results = new ArrayList<>(requests.size());
         for (List<IndexedCancelRequest> userRequests : requestsByUser.values()) {
             for (int start = 0; start < userRequests.size(); start += MAX_CANCEL_BATCH_SIZE) {
-                List<IndexedCancelRequest> chunk = userRequests.subList(start,
-                        Math.min(start + MAX_CANCEL_BATCH_SIZE, userRequests.size()));
-                List<CancelOrderRequest> chunkRequests = chunk.stream()
-                        .map(IndexedCancelRequest::request)
-                        .toList();
+                List<IndexedCancelRequest> chunk = userRequests.subList(start, Math.min(start + MAX_CANCEL_BATCH_SIZE, userRequests.size()));
+                List<CancelOrderRequest> chunkRequests = chunk.stream().map(IndexedCancelRequest::request).toList();
                 OrderBatchResponse response;
                 try {
                     response = cancelBatch(new BatchCancelOrdersRequest(chunkRequests));
@@ -139,17 +121,14 @@ final class OrderBatchService {
                 }
                 OrderBatchItemResponse[] byIndex = new OrderBatchItemResponse[chunk.size()];
                 for (OrderBatchItemResponse value : response.results()) {
-                    if (value != null && value.index() >= 0 && value.index() < byIndex.length
-                            && byIndex[value.index()] == null) {
+                    if (value != null && value.index() >= 0 && value.index() < byIndex.length && byIndex[value.index()] == null) {
                         byIndex[value.index()] = value;
                     }
                 }
                 for (int localIndex = 0; localIndex < chunk.size(); localIndex++) {
                     IndexedCancelRequest indexed = chunk.get(localIndex);
                     OrderBatchItemResponse item = byIndex[localIndex];
-                    if (item == null) {
-                        item = new OrderBatchItemResponse(localIndex, false, "batch cancellation result is missing", null);
-                    }
+                    if (item == null) { item = new OrderBatchItemResponse(localIndex, false, "batch cancellation result is missing", null); }
                     results.add(new OrderBatchItemResponse(indexed.index(), item.success(), item.message(), item.order()));
                 }
             }
@@ -203,8 +182,7 @@ final class OrderBatchService {
             String clientOrderId = requireClientKey(request.newClientOrderId(), "newClientOrderId");
             long replacementOrderId = StableOrderIdentity.replacementOrderId(productLine, userId, clientOrderId);
             prospectiveIds.add(replacementOrderId);
-            commands.add(new AmendOrderCommand(request.orderId(), replacementOrderId, clientOrderId,
-                    request.priceTicks(), request.quantitySteps(),
+            commands.add(new AmendOrderCommand(request.orderId(), replacementOrderId, clientOrderId, request.priceTicks(), request.quantitySteps(),
                     request.timeInForce() == null ? null : timeInForce(request.timeInForce()), request.postOnly()));
         }
         UUID commandId = OrderService.batchCommandId(productLine, userId, "amend", batchKey);
@@ -216,8 +194,7 @@ final class OrderBatchService {
         requireBatchListSize(requests, CancelOrderBatchCommand.MAX_ORDERS, "orders");
         ProductLine productLine = orders.configuredProductLine();
         long userId = requireSingleUser(requests);
-        List<CancelOrderCommand> commands = requests.stream()
-                .map(request -> new CancelOrderCommand(request.orderId())).toList();
+        List<CancelOrderCommand> commands = requests.stream().map(request -> new CancelOrderCommand(request.orderId())).toList();
         List<Long> prospectiveIds = requests.stream().map(CancelOrderRequest::orderId).toList();
         UUID commandId = OrderService.batchCommandId(productLine, userId, "cancel", batchKey);
         byte[] payload = TradingOrderBatchCodec.encodeCancelOrderBatch(new CancelOrderBatchCommand(commands));

@@ -10,8 +10,7 @@ public record SourceQuote(String source, String sourceSymbol, BigDecimal price, 
     public SourceQuote(String source, String sourceSymbol, BigDecimal price, BigDecimal bidPrice,
             BigDecimal askPrice, BigDecimal configuredWeight, SourceStatus status, String reason,
             Instant sourceTime, Instant receivedAt, Long latencyMillis, QuoteTransport transport) {
-        this(source, sourceSymbol, price, bidPrice, askPrice, configuredWeight, status, reason,
-                sourceTime, receivedAt, latencyMillis, transport, null);
+        this(source, sourceSymbol, price, bidPrice, askPrice, configuredWeight, status, reason, sourceTime, receivedAt, latencyMillis, transport, null);
     }
     public boolean healthy() { return status == SourceStatus.HEALTHY && price != null && price.signum() > 0; }
 }

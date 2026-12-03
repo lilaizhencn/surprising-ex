@@ -11,8 +11,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 /** Derived, rebuildable read view. Every mutation is atomic within one user hash slot. */
 public final class ValkeyReadViewStore {
     private final StringRedisTemplate redis;
-    private static final DefaultRedisScript<Long> DELTA =
-            new DefaultRedisScript<>("""
+    private static final DefaultRedisScript<Long> DELTA = new DefaultRedisScript<>("""
                     local fence=redis.call('HGET',KEYS[1],'@fence')
                     local count=0
                     for i=2,#ARGV,3 do
@@ -30,8 +29,7 @@ public final class ValkeyReadViewStore {
                     if not watermark or watermark<ARGV[1] then redis.call('HSET',KEYS[1],'@exportSequence',ARGV[1]) end
                     return count
                     """, Long.class);
-    private static final DefaultRedisScript<Long> SNAPSHOT =
-            new DefaultRedisScript<>(
+    private static final DefaultRedisScript<Long> SNAPSHOT = new DefaultRedisScript<>(
                     """
                     local fence=redis.call('HGET',KEYS[1],'@fence')
                     if fence and fence>ARGV[1] then return 0 end
@@ -130,9 +128,7 @@ public final class ValkeyReadViewStore {
     }
     private static byte[] utf8(String value) { return value.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
     public boolean install(List<RealtimeFrame> snapshot, long receivedAt) { return install(snapshot, receivedAt, "0"); }
-    public void sourceEpoch(ProductLine product, String epoch) {
-        redis.opsForValue().set("rt:source:" + product.name(), epoch);
-    }
+    public void sourceEpoch(ProductLine product, String epoch) { redis.opsForValue().set("rt:source:" + product.name(), epoch); }
     public boolean install(List<RealtimeFrame> snapshot, long receivedAt, String epoch) {
         Guards.rejectIf(snapshot.size() < 3, "incomplete snapshot");
         var begin = snapshot.getFirst();
@@ -154,8 +150,7 @@ public final class ValkeyReadViewStore {
                 args.add(encode(f));
             }
         }
-        return Long.valueOf(1)
-                .equals(redis.execute(SNAPSHOT, keys(begin.productLine(), begin.userId()), args.toArray()));
+        return Long.valueOf(1).equals(redis.execute(SNAPSHOT, keys(begin.productLine(), begin.userId()), args.toArray()));
     }
     public ReadView read(ProductLine product, long user) {
         Map<Object, Object> values = redis.opsForHash().entries(keys(product, user).getFirst());
@@ -175,19 +170,15 @@ public final class ValkeyReadViewStore {
     private ReadView materialize(ProductLine product, Map<Object, Object> values) {
         if (!values.containsKey("@fence")) return new ReadView("INITIALIZING", "", 0, List.of());
         String epoch = redis.opsForValue().get("rt:source:" + product.name());
-        boolean gap =
-                !Objects.equals(values.getOrDefault("@epoch", "0"), Objects.requireNonNullElse(epoch, "0"));
+        boolean gap = !Objects.equals(values.getOrDefault("@epoch", "0"), Objects.requireNonNullElse(epoch, "0"));
         long snapshotAt = Long.parseLong(values.get("@snapshotAt").toString());
         var frames = new ArrayList<RealtimeFrame>();
         values.forEach((k, v) -> {
                     if (!k.toString().startsWith("@"))
                         frames.add(RealtimeFrameCodec.decode(Base64.getDecoder().decode(v.toString())));
                 });
-        frames.sort(Comparator.comparingLong(RealtimeFrame::sequence)
-                        .thenComparingInt(RealtimeFrame::ordinal));
-        return new ReadView(gap || values.containsKey("@invalid")
-                        ? "STALE"
-                        : "READY", values.get("@fence").toString(), snapshotAt, List.copyOf(frames),
+        frames.sort(Comparator.comparingLong(RealtimeFrame::sequence).thenComparingInt(RealtimeFrame::ordinal));
+        return new ReadView(gap || values.containsKey("@invalid") ? "STALE" : "READY", values.get("@fence").toString(), snapshotAt, List.copyOf(frames),
                 values.getOrDefault("@exportSequence", RealtimeVersion.of(0, 0)).toString());
     }
     public record ReadView(String status, String snapshotVersion, long snapshotAt, List<RealtimeFrame> frames, String exportVersion) {
@@ -197,16 +188,10 @@ public final class ValkeyReadViewStore {
         public long exportSequence() { return Long.parseLong(exportVersion.substring(0, 19)); }
     }
     public static long exportSequence(RealtimeFrame end) {
-        return end.payloadLength() == 8
-                ? java.nio.ByteBuffer.wrap(end.payload())
-                        .order(java.nio.ByteOrder.LITTLE_ENDIAN)
-                        .getLong()
-                : 0;
+        return end.payloadLength() == 8 ? java.nio.ByteBuffer.wrap(end.payload()).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong() : 0;
     }
     private static String field(RealtimeFrame f) { return f.kind() + ":" + f.entityId(); }
-    private static String encode(RealtimeFrame f) {
-        return Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(f));
-    }
+    private static String encode(RealtimeFrame f) { return Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(f)); }
     private static List<String> keys(ProductLine p, long u) {
         Guards.rejectIf(p == null || u <= 0, "invalid read view identity");
         String key = "rt:view:{" + p.name() + ":" + u + "}";

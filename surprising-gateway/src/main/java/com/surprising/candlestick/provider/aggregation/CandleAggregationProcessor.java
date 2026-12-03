@@ -8,9 +8,7 @@ import com.surprising.candlestick.provider.service.*;
 import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.streams.KeyValue;
 import org.apache.kafka.streams.processor.PunctuationType;
@@ -43,8 +41,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
     private KeyValueStore<String, Long> dedupeStore;
     private KeyValueStore<String, Long> sequenceStore;
     public CandleAggregationProcessor(CandlestickProperties properties, PostgresCandleSink candleSink,
-                                      SymbolRegistryService symbolRegistryService, PublicTradeEventMapper tradeEventMapper,
-                                      CandleHotCache hotCache) {
+                                      SymbolRegistryService symbolRegistryService, PublicTradeEventMapper tradeEventMapper, CandleHotCache hotCache) {
         this.properties = properties;
         this.candleSink = candleSink;
         this.symbolRegistryService = symbolRegistryService;
@@ -52,8 +49,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         this.hotCache = hotCache;
         this.productKey = properties.getProductLine().topicSegment();
     }
-    @Override
-    public void init(ProcessorContext<String, CandleUpdatedEvent> context) {
+    @Override public void init(ProcessorContext<String, CandleUpdatedEvent> context) {
         this.context = context;
         this.candleStore = context.getStateStore(CandleStores.CANDLE_STORE);
         this.dirtyStore = context.getStateStore(CandleStores.DIRTY_STORE);
@@ -68,8 +64,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
      * Handles one trade record. Invalid, disabled, duplicate, or old-sequence trades are dropped
      * before they can change candle state.
      */
-    @Override
-    public void process(Record<String, PublicTradeEvent> record) {
+    @Override public void process(Record<String, PublicTradeEvent> record) {
         PublicTradeEvent publicTrade = record.value();
         if (publicTrade == null) { return; }
         TradeEvent trade;
@@ -97,12 +92,8 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         // Closing a bucket is a persistence boundary, not an event-time watermark. A real
         // trade can arrive after that flush. Retain its accumulator for the existing
         // dedupe horizon and revise it; only expired history requires a separate rebuild.
-        if (period.closeTime(openTime).isBefore(now.minus(properties.getStream().getDedupeRetention()))) {
-            rememberTrade(instrumentId, trade);
-            return;
-        }
-        CandleAccumulator accumulator = Optional.ofNullable(candleStore.get(candleKey))
-                .orElseGet(() -> CandleAccumulator.create(instrumentId, period, openTime));
+        if (period.closeTime(openTime).isBefore(now.minus(properties.getStream().getDedupeRetention()))) { rememberTrade(instrumentId, trade); return; }
+        CandleAccumulator accumulator = Optional.ofNullable(candleStore.get(candleKey)).orElseGet(() -> CandleAccumulator.create(instrumentId, period, openTime));
         CandleMath.apply(accumulator, trade, now);
         candleStore.put(candleKey, accumulator);
         CandleSnapshot snapshot = accumulator.snapshot(now, partition, offset);
@@ -118,9 +109,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         forwardCandle(snapshot.toUpdatedEvent(now), record.timestamp());
         rememberTrade(instrumentId, trade);
     }
-    private void forwardCandle(CandleUpdatedEvent event, long timestamp) {
-        context.forward(new Record<>(event.instrumentId(), event, timestamp));
-    }
+    private void forwardCandle(CandleUpdatedEvent event, long timestamp) { context.forward(new Record<>(event.instrumentId(), event, timestamp)); }
     private void rememberTrade(String instrumentId, TradeEvent trade) {
         dedupeStore.put(dedupeKey(instrumentId, trade), trade.tradeTime().toEpochMilli());
         if (trade.sequence() >= 0) {
@@ -140,9 +129,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         Long lastSequence = sequenceStore.get(sequenceKey(instrumentId));
         return lastSequence != null && trade.sequence() <= lastSequence;
     }
-    private String dedupeKey(String instrumentId, TradeEvent trade) {
-        return productKey + "|" + instrumentId + "|" + trade.idempotencyKey();
-    }
+    private String dedupeKey(String instrumentId, TradeEvent trade) { return productKey + "|" + instrumentId + "|" + trade.idempotencyKey(); }
     private String sequenceKey(String instrumentId) { return productKey + "|" + instrumentId; }
     private void flushDirtyCandles(long timestamp) {
         int maxBatchSize = properties.getFlush().getMaxBatchSize();
@@ -154,8 +141,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
                 KeyValue<String, CandleSnapshot> item = iterator.next();
                 CandleSnapshot snapshot = item.value;
                 // 数据库只接收已经结束的时间桶；未关闭快照留在 dirtyStore，等待下一次状态更新。
-                if (snapshot == null || snapshot.getCloseTime() == null
-                        || snapshot.getCloseTime().isAfter(flushTime)) {
+                if (snapshot == null || snapshot.getCloseTime() == null || snapshot.getCloseTime().isAfter(flushTime)) {
                     continue;
                 }
                 snapshot.setStatus(CandleStatus.CLOSED);
@@ -183,8 +169,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
             CandleUpdatedEvent event = snapshot.toUpdatedEvent(emittedAt);
             String watermarkKey = sequenceKey(snapshot.getInstrumentId());
             long closeTime = snapshot.getCloseTime().toEpochMilli();
-            closedWatermarkStore.put(watermarkKey,
-                    Math.max(closeTime, Optional.ofNullable(closedWatermarkStore.get(watermarkKey)).orElse(-1L)));
+            closedWatermarkStore.put(watermarkKey, Math.max(closeTime, Optional.ofNullable(closedWatermarkStore.get(watermarkKey)).orElse(-1L)));
             if (hotCache != null) { hotCache.put(event); }
             forwardCandle(event, emittedAt.toEpochMilli());
             dirtyStore.delete(key);
@@ -207,8 +192,7 @@ public class CandleAggregationProcessor implements Processor<String, PublicTrade
         try (KeyValueIterator<String, CandleAccumulator> iterator = candleStore.all()) {
             while (iterator.hasNext() && scanned < maxEntries) {
                 KeyValue<String, CandleAccumulator> item = iterator.next();
-                if (item.value != null && item.value.getCloseTime() != null
-                        && item.value.getCloseTime().toEpochMilli() < cutoff
+                if (item.value != null && item.value.getCloseTime() != null && item.value.getCloseTime().toEpochMilli() < cutoff
                         && dirtyStore.get(item.key) == null) {
                     candleStore.delete(item.key);
                 }

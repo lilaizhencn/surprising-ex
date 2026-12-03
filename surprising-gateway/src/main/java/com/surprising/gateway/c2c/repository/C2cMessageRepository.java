@@ -3,9 +3,7 @@ package com.surprising.gateway.c2c.repository;
 import com.surprising.gateway.c2c.model.C2cChatRows.Activity;
 import com.surprising.gateway.c2c.model.C2cModels.C2cMessage;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 只访问c2c_messages；发送权限、配额阈值及原请求匹配由Service聚合。 */

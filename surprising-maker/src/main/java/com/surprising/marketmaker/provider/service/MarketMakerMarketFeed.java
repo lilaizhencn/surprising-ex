@@ -14,10 +14,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.*;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 做市行情、合约快照、持仓与活动挂单本地缓存协作器。 */
@@ -29,8 +26,7 @@ final class MarketMakerMarketFeed {
     private final ReferenceMarketProvider referenceMarketProvider;
     private final Map<String, CachedOpenOrders> openOrderSnapshots = new ConcurrentHashMap<>();
     MarketMakerMarketFeed(MarketMakerProperties properties, InstrumentSnapshotCache instrumentSnapshotCache,
-                          MarketMakerMarkPriceCache markPriceCache, MakerAeronTradingGateway aeronGateway,
-                          ReferenceMarketProvider referenceMarketProvider) {
+                          MarketMakerMarkPriceCache markPriceCache, MakerAeronTradingGateway aeronGateway, ReferenceMarketProvider referenceMarketProvider) {
         this.properties = properties;
         this.instrumentSnapshotCache = instrumentSnapshotCache;
         this.markPriceCache = markPriceCache;
@@ -46,16 +42,12 @@ final class MarketMakerMarketFeed {
         String key = orderSnapshotKey(productLine, accountId, instrumentId);
         CachedOpenOrders cached = openOrderSnapshots.get(key);
         Duration interval = properties.getQuoting().getOrderReconciliationInterval();
-        if (cached != null && interval != null && cached.refreshedAt().plus(interval).isAfter(now)) {
-            return cached.orders();
-        }
-        List<OrderResponse> orders = aeronGateway.openOrders(productLine, accountId, instrumentId,
-                properties.getQuoting().getMaxOpenOrdersPerAccountSymbol());
+        if (cached != null && interval != null && cached.refreshedAt().plus(interval).isAfter(now)) { return cached.orders(); }
+        List<OrderResponse> orders = aeronGateway.openOrders(productLine, accountId, instrumentId, properties.getQuoting().getMaxOpenOrdersPerAccountSymbol());
         openOrderSnapshots.put(key, new CachedOpenOrders(orders, now));
         return orders;
     }
-    void updateCachedOrders(ProductLine productLine, long accountId, String instrumentId,
-                            List<Long> removedIds, List<OrderResponse> replacements) {
+    void updateCachedOrders(ProductLine productLine, long accountId, String instrumentId, List<Long> removedIds, List<OrderResponse> replacements) {
         if (removedIds.isEmpty() && replacements.isEmpty()) return;
         String key = orderSnapshotKey(productLine, accountId, instrumentId);
         openOrderSnapshots.computeIfPresent(key, (ignored, cached) -> {
@@ -98,51 +90,38 @@ final class MarketMakerMarketFeed {
                 event.fundingRate(), event.nextFundingTime(), event.timeUntilFundingSeconds(), event.basisAverage(),
                 event.basisWindowSeconds(), event.clampLow(), event.clampHigh(), event.sequence(), event.status(), event.eventTime());
     }
-    PositionResponse currentPosition(MarketMakerProperties.Strategy strategy, long accountId,
-                                     String instrumentId, InstrumentResponse instrument) {
+    PositionResponse currentPosition(MarketMakerProperties.Strategy strategy, long accountId, String instrumentId, InstrumentResponse instrument) {
         var state = aeronGateway.userState(strategy.getProductLine(), accountId);
         if (strategy.getProductLine() == ProductLine.SPOT) {
             Guards.rejectStateIf(instrument == null || Guards.isBlank(instrument.baseAsset()), "现货做市缺少基础资产快照");
             Guards.rejectStateIf(instrument.quantityStepUnits() <= 0, "现货做市数量步长必须为正数");
-            long equity = state == null ? 0L : state.balances().stream()
-                    .filter(b -> instrument.baseAsset().equals(b.asset()))
-                    .mapToLong(b -> Math.addExact(b.availableUnits(), b.lockedUnits()))
-                    .findFirst().orElse(0L);
+            long equity = state == null ? 0L : state.balances().stream().filter(b -> instrument.baseAsset().equals(b.asset()))
+                    .mapToLong(b -> Math.addExact(b.availableUnits(), b.lockedUnits())).findFirst().orElse(0L);
             long inventory = Math.max(0L, equity) / instrument.quantityStepUnits();
-            return new PositionResponse(accountId, instrumentId,
-                    strategy.getMarginMode(), PositionSide.NET, inventory, 0L, 0L, Instant.now());
+            return new PositionResponse(accountId, instrumentId, strategy.getMarginMode(), PositionSide.NET, inventory, 0L, 0L, Instant.now());
         }
-        long signed = state == null ? 0L : state.positions().stream()
-                .filter(p -> instrumentId.equals(p.instrumentId())
-                        && p.marginMode().name().equals(strategy.getMarginMode().name())
-                        && p.positionSide().name().equals(PositionSide.NET.name()))
-                .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps)
-                .findFirst().orElse(0L);
+        long signed = state == null ? 0L : state.positions().stream().filter(p -> instrumentId.equals(p.instrumentId())
+                        && p.marginMode().name().equals(strategy.getMarginMode().name()) && p.positionSide().name().equals(PositionSide.NET.name()))
+                .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps).findFirst().orElse(0L);
         return new PositionResponse(accountId, instrumentId, strategy.getMarginMode(), PositionSide.NET, signed, 0L, 0L, Instant.now());
     }
     OrderBookSnapshotResponse fetchOrderBook(ProductLine productLine, String instrumentId, int depth) {
         return aeronGateway.orderBook(productLine, instrumentId, depth);
     }
-    MakerQuoteInputs.Response fetchQuoteInputs(MarketMakerProperties.Strategy strategy,
-                                               String instrumentId, InstrumentResponse instrument) {
+    MakerQuoteInputs.Response fetchQuoteInputs(MarketMakerProperties.Strategy strategy, String instrumentId, InstrumentResponse instrument) {
         ProductLine productLine = strategy.getProductLine();
         List<MakerQuoteInputs.Account> accountInputs = new ArrayList<>(strategy.getAccountIds().size());
         for (long accountId : strategy.getAccountIds()) {
             var userState = aeronGateway.userState(productLine, accountId);
             long signedInventorySteps;
             if (productLine == ProductLine.SPOT) {
-                long equity = userState == null ? 0L : userState.balances().stream()
-                        .filter(b -> instrument.baseAsset().equals(b.asset()))
-                        .mapToLong(b -> Math.addExact(b.availableUnits(), b.lockedUnits()))
-                        .findFirst().orElse(0L);
+                long equity = userState == null ? 0L : userState.balances().stream().filter(b -> instrument.baseAsset().equals(b.asset()))
+                        .mapToLong(b -> Math.addExact(b.availableUnits(), b.lockedUnits())).findFirst().orElse(0L);
                 signedInventorySteps = Math.max(0L, equity) / Math.max(1L, instrument.quantityStepUnits());
             } else {
-                signedInventorySteps = userState == null ? 0L : userState.positions().stream()
-                        .filter(p -> instrumentId.equals(p.instrumentId())
-                                && p.marginMode().name().equals(strategy.getMarginMode().name())
-                                && p.positionSide().name().equals(PositionSide.NET.name()))
-                        .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps)
-                        .findFirst().orElse(0L);
+                signedInventorySteps = userState == null ? 0L : userState.positions().stream().filter(p -> instrumentId.equals(p.instrumentId())
+                                && p.marginMode().name().equals(strategy.getMarginMode().name()) && p.positionSide().name().equals(PositionSide.NET.name()))
+                        .mapToLong(com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView::signedQuantitySteps).findFirst().orElse(0L);
             }
             accountInputs.add(new MakerQuoteInputs.Account(accountId, signedInventorySteps, 0L));
         }

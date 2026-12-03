@@ -12,9 +12,7 @@ import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.Locale;
+import java.util.*;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -40,10 +38,7 @@ public class TotpService {
         String issuer = properties.getSecurity().getIssuer();
         String label = issuer + ":" + username;
         return "otpauth://totp/" + urlEncode(label)
-                + "?secret=" + urlEncode(secret)
-                + "&issuer=" + urlEncode(issuer)
-                + "&algorithm=SHA1&digits=" + DIGITS
-                + "&period=" + PERIOD_SECONDS;
+                + "?secret=" + urlEncode(secret) + "&issuer=" + urlEncode(issuer) + "&algorithm=SHA1&digits=" + DIGITS + "&period=" + PERIOD_SECONDS;
     }
     public String qrCodeDataUrl(String provisioningUri) {
         try {
@@ -108,9 +103,7 @@ public class TotpService {
     private SecretKeySpec encryptionKey() {
         try {
             String configured = properties.getSecurity().getMfaSecretEncryptionKey();
-            String material = Guards.isBlank(configured)
-                    ? properties.getSecurity().getJwtSecret()
-                    : configured;
+            String material = Guards.isBlank(configured) ? properties.getSecurity().getJwtSecret() : configured;
             byte[] digest = com.surprising.gateway.provider.support.Sha256Digests.bytes(material);
             return new SecretKeySpec(digest, "AES");
         } catch (Exception ex) { throw new IllegalStateException("failed to derive mfa encryption key", ex); }
@@ -127,17 +120,13 @@ public class TotpService {
         for (byte item : bytes) {
             buffer = (buffer << 8) | (item & 0xff);
             bitsLeft += 8;
-            while (bitsLeft >= 5) {
-                output.append(BASE32_ALPHABET.charAt((buffer >> (bitsLeft - 5)) & 0x1f));
-                bitsLeft -= 5;
-            }
+            while (bitsLeft >= 5) { output.append(BASE32_ALPHABET.charAt((buffer >> (bitsLeft - 5)) & 0x1f)); bitsLeft -= 5; }
         }
         if (bitsLeft > 0) { output.append(BASE32_ALPHABET.charAt((buffer << (5 - bitsLeft)) & 0x1f)); }
         return output.toString();
     }
     private static byte[] base32Decode(String value) {
-        String normalized = value == null ? "" : value.trim().replace("=", "").replace(" ", "")
-                .toUpperCase(Locale.ROOT);
+        String normalized = value == null ? "" : value.trim().replace("=", "").replace(" ", "").toUpperCase(Locale.ROOT);
         Guards.rejectIf(normalized.isBlank(), "mfa secret is required");
         ByteBuffer output = ByteBuffer.allocate(normalized.length() * 5 / 8 + 1);
         int buffer = 0;
@@ -147,14 +136,9 @@ public class TotpService {
             Guards.rejectIf(index < 0, "mfa secret contains invalid characters");
             buffer = (buffer << 5) | index;
             bitsLeft += 5;
-            if (bitsLeft >= 8) {
-                output.put((byte) ((buffer >> (bitsLeft - 8)) & 0xff));
-                bitsLeft -= 8;
-            }
+            if (bitsLeft >= 8) { output.put((byte) ((buffer >> (bitsLeft - 8)) & 0xff)); bitsLeft -= 8; }
         }
         return Arrays.copyOf(output.array(), output.position());
     }
-    private static String urlEncode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
-    }
+    private static String urlEncode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20"); }
 }

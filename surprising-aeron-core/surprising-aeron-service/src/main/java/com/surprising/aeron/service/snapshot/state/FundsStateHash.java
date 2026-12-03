@@ -44,9 +44,7 @@ public final class FundsStateHash {
     }
     private static Aggregate aggregate(Map<String, Long> values, Aggregate aggregate) {
         aggregate.clear();
-        for (Map.Entry<String, Long> entry : values.entrySet()) {
-            aggregate.add(entryHash(entry.getKey(), entry.getValue()));
-        }
+        for (Map.Entry<String, Long> entry : values.entrySet()) { aggregate.add(entryHash(entry.getKey(), entry.getValue())); }
         return aggregate;
     }
     private static long entryHash(String key, long value) {

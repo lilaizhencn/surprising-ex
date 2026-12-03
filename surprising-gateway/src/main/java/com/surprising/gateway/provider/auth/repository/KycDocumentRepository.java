@@ -25,14 +25,12 @@ public class KycDocumentRepository {
                 KycDocument.class, userId);
     }
     public KycDocument findForUser(long userId, long documentId) {
-        return jdbcTemplate.queryOptional(
-                "SELECT " + COLS + " FROM gateway_user_kyc_documents WHERE user_id = ? AND document_id = ? AND status <> 'DELETED'",
+        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_user_kyc_documents WHERE user_id = ? AND document_id = ? AND status <> 'DELETED'",
                 KycDocument.class, userId, documentId).orElse(null);
     }
     public KycDocument findForAdmin(long userId, long documentId) { return findForUser(userId, documentId); }
     public String objectKey(long userId, long documentId) {
-        return jdbcTemplate.queryOptional(
-                "SELECT object_key FROM gateway_user_kyc_documents WHERE user_id = ? AND document_id = ? AND status <> 'DELETED'",
+        return jdbcTemplate.queryOptional("SELECT object_key FROM gateway_user_kyc_documents WHERE user_id = ? AND document_id = ? AND status <> 'DELETED'",
                 String.class, userId, documentId).orElseThrow(() -> new IllegalArgumentException("KYC document not found"));
     }
     public List<KycDocument> findOwnedForSubmission(long userId, List<Long> documentIds) {

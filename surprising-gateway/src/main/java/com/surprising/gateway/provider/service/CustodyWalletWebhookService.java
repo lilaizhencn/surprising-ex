@@ -48,8 +48,7 @@ public class CustodyWalletWebhookService {
         Map<String, Object> data = mapValue(webhook.event().get("data"), "wallet webhook data");
         return Map.of("challenge", stringValue(data.get("challenge"), "wallet webhook challenge"));
     }
-    private ValidatedWebhook validateWebhook(String eventId, String eventType, String timestamp, String signature,
-                                             byte[] body, boolean verificationOnly) {
+    private ValidatedWebhook validateWebhook(String eventId, String eventType, String timestamp, String signature, byte[] body, boolean verificationOnly) {
         var wallet = properties.getCustodyWallet();
         Guards.rejectStateIf(!wallet.isEnabled() || Guards.isBlank(wallet.getWebhookSecret()), "custody wallet webhook is not configured");
         Guards.rejectIf(isBlank(eventId) || isBlank(eventType) || isBlank(timestamp) || isBlank(signature), "wallet webhook headers are required");String normId = eventId.trim();
@@ -85,8 +84,7 @@ public class CustodyWalletWebhookService {
     }
     private Map<String, Object> readEvent(byte[] body) {
         try {
-            Map<String, Object> event = objectMapper.readerFor(Map.class)
-                    .with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readValue(body);
+            Map<String, Object> event = objectMapper.readerFor(Map.class).with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readValue(body);
             Guards.requireNonNull(event, "wallet webhook body must be a JSON object");
             return event;
         } catch (JacksonException ex) { throw new IllegalArgumentException("wallet webhook body is invalid JSON", ex); }

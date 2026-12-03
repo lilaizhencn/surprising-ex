@@ -24,7 +24,6 @@ public record RealtimeConfiguration(@DefaultValue("") String channel, String dir
         CoreGuards.rejectIf(channel.isEmpty() && !controlChannel.isEmpty(), "realtime control channel requires an output channel");
     }
     public static RealtimeConfiguration standalone() {
-        return Binder.get(new StandardEnvironment())
-                .bindOrCreate("surprising.realtime", Bindable.of(RealtimeConfiguration.class));
+        return Binder.get(new StandardEnvironment()).bindOrCreate("surprising.realtime", Bindable.of(RealtimeConfiguration.class));
     }
 }

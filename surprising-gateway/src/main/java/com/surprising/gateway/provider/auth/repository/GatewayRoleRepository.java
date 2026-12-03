@@ -3,9 +3,7 @@ package com.surprising.gateway.provider.auth.repository;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
@@ -24,9 +22,7 @@ public class GatewayRoleRepository {
         return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_roles WHERE role_code = ?", RoleRecord.class, roleCode)
                 .orElseThrow(() -> new IllegalArgumentException("role not found"));
     }
-    public List<RoleRecord> findAll() {
-        return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_roles ORDER BY role_code", RoleRecord.class);
-    }
+    public List<RoleRecord> findAll() { return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_roles ORDER BY role_code", RoleRecord.class); }
     public Map<Long, RoleRecord> findByIds(Collection<Long> roleIds) {
         if (Guards.isEmpty(roleIds)) return Map.of();
         return jdbcTemplate.query("SELECT " + COLS + " FROM gateway_roles WHERE role_id IN (:ids)", Map.of("ids", roleIds), RoleRecord.class)

@@ -8,10 +8,7 @@ import com.surprising.aeron.service.funding.FundingSettlementService;
 import com.surprising.aeron.service.query.CommittedTradingActivityCapture;
 import com.surprising.product.api.ProductLine;
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,11 +44,9 @@ public final class CoreProjectionTap {
         liquidationChanges.clear();
         fundingResult = null;
         pendingBalanceTarget = balanceTarget(command);
-        beforeBalance = pendingBalanceTarget == null ? null
-                : balanceUnits(state, pendingBalanceTarget.userId(), pendingBalanceTarget.asset());
+        beforeBalance = pendingBalanceTarget == null ? null : balanceUnits(state, pendingBalanceTarget.userId(), pendingBalanceTarget.asset());
         pendingDeliveryCommand = deliveryCommand(state, command);
-        pendingDeliveryBalances = pendingDeliveryCommand == null ? List.of()
-                : deliveryBalances(state, pendingDeliveryCommand);
+        pendingDeliveryBalances = pendingDeliveryCommand == null ? List.of() : deliveryBalances(state, pendingDeliveryCommand);
     }
     public void beginPipelinedCommit() {
         if (!enabled() || !exporter.isLeader()) return;
@@ -62,8 +57,7 @@ public final class CoreProjectionTap {
         pendingDeliveryCommand = null;
         pendingDeliveryBalances = List.of();
     }
-    public void commitCommand(TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp,
-            List<RealtimeFrame> orderChanges) {
+    public void commitCommand(TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp, List<RealtimeFrame> orderChanges) {
         if (!enabled() || !exporter.isLeader() || state == null || command == null) {
             liquidationChanges.clear();
             fundingResult = null;
@@ -76,20 +70,15 @@ public final class CoreProjectionTap {
             CommittedFundingPage fundingPage = buildFundingPage(state, command, response, position, timestamp);
             CommittedDeliveryPage deliveryPage = buildDeliveryPage(state, command, response, timestamp);
             List<CoreTradeFeeObservation> feeObservations = buildFeeObservations(state, orderChanges);
-            List<LiquidationChange> liquidations = liquidationChanges.isEmpty()
-                    ? List.of() : List.copyOf(liquidationChanges);
+            List<LiquidationChange> liquidations = liquidationChanges.isEmpty() ? List.of() : List.copyOf(liquidationChanges);
             CommittedTradingActivity activity = null;
             long nowNanos = System.nanoTime();
             if (nowNanos >= nextActivityNanos) {
                 nextActivityNanos = nowNanos + activityIntervalNanos;
                 activity = CommittedTradingActivityCapture.capture(state.accountBook(), state.identities(), timestamp);
             }
-            if ((orderChanges != null && !orderChanges.isEmpty()) || commandResult != null || balanceFlow != null
-                    || fundingPage != null
-                    || deliveryPage != null
-                    || !feeObservations.isEmpty()
-                    || !liquidations.isEmpty()
-                    || activity != null) {
+            if ((orderChanges != null && !orderChanges.isEmpty()) || commandResult != null || balanceFlow != null || fundingPage != null || deliveryPage != null
+                    || !feeObservations.isEmpty() || !liquidations.isEmpty() || activity != null) {
                 exporter.offer(new CoreProjectionExporter.ExportItem(state.realtimeExportSequence(), position, timestamp,
                         Objects.requireNonNullElse(orderChanges, List.of()), commandResult, List.of(), balanceFlow, liquidations,
                         feeObservations, fundingPage, deliveryPage, activity));
@@ -105,8 +94,7 @@ public final class CoreProjectionTap {
             pendingDeliveryBalances = List.of();
         }
     }
-    private CommittedCommandResult buildCommandResult(
-            TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp) {
+    private CommittedCommandResult buildCommandResult(TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp) {
         if (command.header().userId() <= 0 || isRepeatOfFinishedCommand(response)) return null;
         var retained = response != null && response.resultCode() == CoreResultCode.IDEMPOTENCY_CONFLICT
                 ? null : state.commandResultLog().get(command.header().commandId());
@@ -126,8 +114,7 @@ public final class CoreProjectionTap {
             } catch (IllegalArgumentException ignored) { if (code != CoreResultCode.INVALID_COMMAND) throw ignored; }
         }
         List<CommittedCommandResult.CancelBatchItem> cancelResults = List.of();
-        if (command.header().messageType() == CoreMessageType.CANCEL_ORDER_BATCH
-                && code != CoreResultCode.IDEMPOTENCY_CONFLICT) {
+        if (command.header().messageType() == CoreMessageType.CANCEL_ORDER_BATCH && code != CoreResultCode.IDEMPOTENCY_CONFLICT) {
             var requested = List.<com.surprising.aeron.protocol.CancelOrderCommand>of();
             try {
                 requested = TradingOrderBatchCodec.decodeCancelOrderBatch(command.payload()).orders();
@@ -137,8 +124,7 @@ public final class CoreProjectionTap {
                 var result = TradingOrderBatchCodec.decodeResult(retained == null ? response.data() : retained.responseData());
                 for (var item : result.items()) {
                     long orderId = requested.get(item.index()).orderId();
-                    items.add(new CommittedCommandResult.CancelBatchItem(
-                            item.index(), orderId, item.status() == ResponseStatus.APPLIED, item.resultCode().name()));
+                    items.add(new CommittedCommandResult.CancelBatchItem(item.index(), orderId, item.status() == ResponseStatus.APPLIED, item.resultCode().name()));
                 }
             } else {
                 for (int i = 0; i < requested.size(); i++) {
@@ -152,20 +138,17 @@ public final class CoreProjectionTap {
     }
     private CommittedBalanceFlow buildBalanceFlow(TradingCore state, CoreMessage command, CoreResponse response,
             CommittedCommandResult commandResult, long position, long timestamp) {
-        if (pendingBalanceTarget == null || beforeBalance == null || commandResult == null
-                || commandResult.status() != ResponseStatus.APPLIED) return null;
+        if (pendingBalanceTarget == null || beforeBalance == null || commandResult == null || commandResult.status() != ResponseStatus.APPLIED) return null;
         var afterBalance = balanceUnits(state, pendingBalanceTarget.userId(), pendingBalanceTarget.asset());
         var delta = afterBalance.subtract(beforeBalance);
         if (delta.signum() != 0 || (command.header().messageType() == CoreMessageType.ADJUST_BALANCE
                 && response != null && response.status() == ResponseStatus.APPLIED)) {
             return new CommittedBalanceFlow(state.productLine(), pendingBalanceTarget.userId(), command.header().commandId(),
-                    pendingBalanceTarget.asset(), delta.toString(), afterBalance.toString(),
-                    position, timestamp, pendingBalanceTarget.transfer());
+                    pendingBalanceTarget.asset(), delta.toString(), afterBalance.toString(), position, timestamp, pendingBalanceTarget.transfer());
         }
         return null;
     }
-    private CommittedFundingPage buildFundingPage(
-            TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp) {
+    private CommittedFundingPage buildFundingPage(TradingCore state, CoreMessage command, CoreResponse response, long position, long timestamp) {
         if (fundingResult == null || response == null || response.commandStatus() != ResponseStatus.APPLIED) return null;
         return new CommittedFundingPage(state.productLine(), position, timestamp, TradingCommandCodec.decodeApplyFunding(command.payload()),
                 fundingResult.progress(), response.resultCode().name(), fundingResult.payments());
@@ -179,9 +162,7 @@ public final class CoreProjectionTap {
         for (var before : pendingDeliveryBalances) {
             long total = balanceUnits(state, before.userId(), before.asset()).longValueExact();
             long amount = Math.subtractExact(total, before.totalUnits());
-            if (amount != 0) {
-                flows.add(new CommittedDeliveryPage.DeliveryCashFlow(before.userId(), before.asset(), amount, total));
-            }
+            if (amount != 0) { flows.add(new CommittedDeliveryPage.DeliveryCashFlow(before.userId(), before.asset(), amount, total)); }
         }
         return flows.isEmpty() ? null : new CommittedDeliveryPage(state.productLine(), timestamp, pendingDeliveryCommand, flows);
     }
@@ -200,16 +181,14 @@ public final class CoreProjectionTap {
         for (var order : latest.values()) {
             var instrument = state.accountBook().instrument(order.instrumentId());
             if (instrument == null) continue;
-            String feeAsset = state.productLine() == ProductLine.SPOT
-                    ? instrument.quoteAsset() : instrument.settleAsset();
+            String feeAsset = state.productLine() == ProductLine.SPOT ? instrument.quoteAsset() : instrument.settleAsset();
             result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrumentId(),
                     feeAsset, order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
         }
         return List.copyOf(result);
     }
     private static boolean isRepeatOfFinishedCommand(CoreResponse response) {
-        return response != null && response.status() == ResponseStatus.DUPLICATE
-                && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
+        return response != null && response.status() == ResponseStatus.DUPLICATE && response.resultCode() != CoreResultCode.STALE_SOURCE_SEQUENCE
                 && response.resultCode() != CoreResultCode.MATCHING_PENDING;
     }
     private static BalanceTarget balanceTarget(CoreMessage command) {
@@ -221,8 +200,7 @@ public final class CoreProjectionTap {
                                 TradingCommandCodec.decodeBalanceAdjustment(command.payload()).asset()), null);
                 case TRANSFER_OUT, TRANSFER_IN -> {
                     var transfer = TradingCommandCodec.decodeTransferFunds(command.payload());
-                    long owner = command.header().messageType() == CoreMessageType.TRANSFER_OUT
-                            ? transfer.sourceUserId() : transfer.targetUserId();
+                    long owner = command.header().messageType() == CoreMessageType.TRANSFER_OUT ? transfer.sourceUserId() : transfer.targetUserId();
                     yield owner == user ? new BalanceTarget(user, transfer.asset(), transfer) : null;
                 }
                 default -> null;
@@ -230,8 +208,7 @@ public final class CoreProjectionTap {
         } catch (IllegalArgumentException invalid) { return null; }
     }
     private static SettleInstrumentCommand deliveryCommand(TradingCore state, CoreMessage command) {
-        if (!state.productLine().isDeliveryProduct()
-                || command.header().messageType() != CoreMessageType.SETTLE_INSTRUMENT) return null;
+        if (!state.productLine().isDeliveryProduct() || command.header().messageType() != CoreMessageType.SETTLE_INSTRUMENT) return null;
         try {
             return TradingCommandCodec.decodeSettleInstrument(command.payload());
         } catch (IllegalArgumentException invalid) { return null; }
@@ -243,13 +220,9 @@ public final class CoreProjectionTap {
         boolean needsAccess = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
         boolean acquired = false;
         try {
-            if (needsAccess) {
-                accountBook.acquireOwnerLaneAccess();
-                acquired = true;
-            }
+            if (needsAccess) { accountBook.acquireOwnerLaneAccess(); acquired = true; }
             var balance = accountBook.balance(user, id);
-            return balance == null ? BigInteger.ZERO
-                    : BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()));
+            return balance == null ? BigInteger.ZERO : BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()));
         } finally {
             if (acquired) accountBook.releaseOwnerLaneAccess();
         }
@@ -263,10 +236,7 @@ public final class CoreProjectionTap {
         boolean needsAccess = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
         boolean acquired = false;
         try {
-            if (needsAccess) {
-                accountBook.acquireOwnerLaneAccess();
-                acquired = true;
-            }
+            if (needsAccess) { accountBook.acquireOwnerLaneAccess(); acquired = true; }
             var users = new ArrayList<BeforeDeliveryBalance>();
             int symbolId = instrument.instrumentIdValue();
             for (int laneId = 0; laneId < accountBook.accountLaneCount(); laneId++) {

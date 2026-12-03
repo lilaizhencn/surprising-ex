@@ -53,25 +53,21 @@ public class CancelAllAfterService {
         TriggerOrderBatchResponse triggerResponse;
         try {
             orderResponse = orderService.cancelTimerOrders(timer.userId(), instrumentId, CANCEL_LIMIT);
-            triggerResponse = triggerOrderService.cancelOpenOrders(
-                    new CancelOpenTriggerOrdersRequest(timer.userId(), instrumentId, CANCEL_LIMIT));
+            triggerResponse = triggerOrderService.cancelOpenOrders(new CancelOpenTriggerOrdersRequest(timer.userId(), instrumentId, CANCEL_LIMIT));
         } catch (RuntimeException ex) {
             log.warn("cancel-all-after execution failed for userId={} symbolScope={}", timer.userId(), timer.symbolScope(), ex);
             timerStore.retry(timer, Instant.now());
             return;
         }
-        if (orderResponse.failed() > 0 || triggerResponse.failed() > 0
-                || orderResponse.requested() > 0 || triggerResponse.requested() > 0) {
+        if (orderResponse.failed() > 0 || triggerResponse.failed() > 0 || orderResponse.requested() > 0 || triggerResponse.requested() > 0) {
             timerStore.retry(timer, Instant.now());
         } else {
             timerStore.complete(timer, Instant.now());
         }
     }
     private static CancelAllAfterResponse toResponse(CoreCancelAllAfterView timer) {
-        return new CancelAllAfterResponse(timer.userId(), publicSymbol(timer.symbolScope()),
-                timer.status() == CoreCancelAllAfterStatus.ACTIVE,
-                timer.triggerAtEpochMillis() == 0 ? null : Instant.ofEpochMilli(timer.triggerAtEpochMillis()),
-                Instant.ofEpochMilli(timer.updatedAtEpochMillis()));
+        return new CancelAllAfterResponse(timer.userId(), publicSymbol(timer.symbolScope()), timer.status() == CoreCancelAllAfterStatus.ACTIVE,
+                timer.triggerAtEpochMillis() == 0 ? null : Instant.ofEpochMilli(timer.triggerAtEpochMillis()), Instant.ofEpochMilli(timer.updatedAtEpochMillis()));
     }
     private static String normalizeSymbolScope(String instrumentId) {
         if (Guards.isBlank(instrumentId)) { return "*"; }

@@ -17,10 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 public class GatewayHttpConfiguration {
-    private static final JsonMapper CUSTODY_FALLBACK_MAPPER = JsonMapper.builder()
-            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
-    @Bean
-    public WebMvcConfigurer currentUserWebMvcConfigurer(ObjectProvider<AuthService> authServiceProvider) {
+    private static final JsonMapper CUSTODY_FALLBACK_MAPPER = JsonMapper.builder().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+    @Bean public WebMvcConfigurer currentUserWebMvcConfigurer(ObjectProvider<AuthService> authServiceProvider) {
         return new WebMvcConfigurer() {
             @Override public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
                 resolvers.add(new CurrentUserArgumentResolver(authServiceProvider));
@@ -40,22 +38,18 @@ public class GatewayHttpConfiguration {
     }
     @Bean(name = "custodyWalletRestClient")
     @Qualifier("custodyWalletRestClient")
-    public RestClient custodyWalletRestClient(GatewayProperties properties, HttpClient gatewayHttpClient,
-                                              ObjectProvider<ObjectMapper> objectMapperProvider) {
+    public RestClient custodyWalletRestClient(GatewayProperties properties, HttpClient gatewayHttpClient, ObjectProvider<ObjectMapper> objectMapperProvider) {
         return custodyWalletRestClientBuilder(properties, gatewayHttpClient, objectMapperProvider).build();
     }
     public RestClient.Builder custodyWalletRestClientBuilder(GatewayProperties properties, HttpClient gatewayHttpClient,
                                                              ObjectProvider<ObjectMapper> objectMapperProvider) {
         ObjectMapper springMapper = objectMapperProvider == null ? null : objectMapperProvider.getIfAvailable();
-        JsonMapper mapper = springMapper instanceof JsonMapper jm
-                && jm.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS) ? jm : CUSTODY_FALLBACK_MAPPER;
+        JsonMapper mapper = springMapper instanceof JsonMapper jm && jm.isEnabled(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS) ? jm : CUSTODY_FALLBACK_MAPPER;
         return restClient(gatewayHttpClient, properties.getCustodyWallet().getRequestTimeout())
                 .configureMessageConverters(c -> c.withJsonConverter(new JacksonJsonHttpMessageConverter(mapper)));
     }
     private RestClient.Builder restClient(HttpClient httpClient, Duration readTimeout) {
-        return RestClient.builder()
-                .requestFactory(requestFactory(httpClient, readTimeout))
-                .defaultStatusHandler(status -> false, (req, res) -> {});
+        return RestClient.builder().requestFactory(requestFactory(httpClient, readTimeout)).defaultStatusHandler(status -> false, (req, res) -> {});
     }
     JdkClientHttpRequestFactory requestFactory(HttpClient httpClient, Duration readTimeout) {
         var f = new JdkClientHttpRequestFactory(httpClient);

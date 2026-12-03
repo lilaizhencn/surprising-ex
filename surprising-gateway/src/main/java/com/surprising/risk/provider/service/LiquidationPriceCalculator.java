@@ -26,13 +26,11 @@ final class LiquidationPriceCalculator {
         long otherMaintenance = 0;
         if (position.marginMode() == CoreMarginMode.CROSS) {
             for (CoreRiskSnapshotView other : accountPositions) {
-                if (other == position || other.marginMode() != CoreMarginMode.CROSS
-                        || !other.settleAsset().equals(position.settleAsset())) continue;
+                if (other == position || other.marginMode() != CoreMarginMode.CROSS || !other.settleAsset().equals(position.settleAsset())) continue;
                 otherMaintenance = Math.addExact(otherMaintenance, other.maintenanceMarginUnits());
             }
         }
-        long fixedEquity = position.marginMode() == CoreMarginMode.CROSS
-                ? Math.subtractExact(position.equityUnits(), position.unrealizedPnlUnits())
+        long fixedEquity = position.marginMode() == CoreMarginMode.CROSS ? Math.subtractExact(position.equityUnits(), position.unrealizedPnlUnits())
                 : position.positionMarginUnits();
         long mark = position.markPriceTicks();
         if (unsafe(position, instrument, scale, fixedEquity, otherMaintenance, mark)) return mark;
@@ -60,16 +58,14 @@ final class LiquidationPriceCalculator {
         }
         return high;
     }
-    private static boolean unsafe(CoreRiskSnapshotView position, InstrumentResponse instrument, long scale,
-                                  long fixedEquity, long otherMaintenance, long price) {
+    private static boolean unsafe(CoreRiskSnapshotView position, InstrumentResponse instrument, long scale, long fixedEquity, long otherMaintenance, long price) {
         long quantity = position.signedQuantitySteps();
         long pnl = PerpetualContractMath.unrealizedPnlUnits(instrument.contractType(), quantity,
                 position.entryPriceTicks(), price, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), scale);
         long notional = PerpetualContractMath.notionalUnits(instrument.contractType(), quantity,
                 price, instrument.notionalMultiplierUnits(), instrument.priceTickUnits(), scale);
         RiskLimitBracket bracket = null;
-        List<RiskLimitBracket> brackets = instrument.riskLimitBrackets() == null
-                ? List.of() : instrument.riskLimitBrackets();
+        List<RiskLimitBracket> brackets = instrument.riskLimitBrackets() == null ? List.of() : instrument.riskLimitBrackets();
         for (RiskLimitBracket candidate : brackets) {
             if (candidate.notionalFloorUnits() <= notional && (bracket == null
                     || candidate.notionalFloorUnits() > bracket.notionalFloorUnits())) bracket = candidate;

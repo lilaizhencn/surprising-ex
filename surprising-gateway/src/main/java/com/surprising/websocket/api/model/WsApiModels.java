@@ -15,10 +15,7 @@ public final class WsApiModels {
         ACCOUNT_RISK("accountRisk", false), POSITION_RISK("positionRisk", false);
         private final String code;
         private final boolean publicChannel;
-        WsChannel(String code, boolean publicChannel) {
-            this.code = code;
-            this.publicChannel = publicChannel;
-        }
+        WsChannel(String code, boolean publicChannel) { this.code = code; this.publicChannel = publicChannel; }
         public String code() { return code; }
         public boolean isPublicChannel() { return publicChannel; }
         public static WsChannel fromCode(String value) {
@@ -26,9 +23,7 @@ public final class WsApiModels {
             String normalized = trimmed.toLowerCase(Locale.ROOT);
             for (WsChannel channel : values()) {
                 String compactName = channel.name().replace("_", "");
-                if (channel.code.equalsIgnoreCase(trimmed)
-                        || channel.name().equalsIgnoreCase(trimmed)
-                        || compactName.equalsIgnoreCase(normalized)) {
+                if (channel.code.equalsIgnoreCase(trimmed) || channel.name().equalsIgnoreCase(trimmed) || compactName.equalsIgnoreCase(normalized)) {
                     return channel;
                 }
             }
@@ -66,9 +61,7 @@ public final class WsApiModels {
             return new WsServerMessage("event", null, topic.channel().code(), topic.instrumentId(), topic.period(),
                     topic.userId(), topic.productLine(), data, null, eventTime);
         }
-        public static WsServerMessage pong(String id) {
-            return new WsServerMessage("pong", id, null, null, null, null, null, null, null, Instant.now());
-        }
+        public static WsServerMessage pong(String id) { return new WsServerMessage("pong", id, null, null, null, null, null, null, null, Instant.now()); }
         public static WsServerMessage authenticated(String id, long userId) {
             return new WsServerMessage("authenticated", id, null, null, null, userId, null, null, null, Instant.now());
         }

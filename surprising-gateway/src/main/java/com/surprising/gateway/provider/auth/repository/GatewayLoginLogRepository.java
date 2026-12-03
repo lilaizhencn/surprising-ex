@@ -16,8 +16,7 @@ public class GatewayLoginLogRepository {
         var sort = new AdminCursorPage.SortSpec("createdAt", "created_at", "login_id", query.descending());
         return AuthCursorQueries.query(jdbcTemplate,
                 "SELECT login_id, user_id, result, reason, user_agent, ip_address, created_at FROM gateway_login_logs WHERE (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR result = ?)",
-                sort, query.after(), query.limit(), LoginLogResponse.class,
-                LoginLogResponse::createdAt, LoginLogResponse::loginId, userId, userId, result, result);
+                sort, query.after(), query.limit(), LoginLogResponse.class, LoginLogResponse::createdAt, LoginLogResponse::loginId, userId, userId, result, result);
     }
     public void append(long userId, String result, String reason, String userAgent, String ipAddress, Instant now) {
         jdbcTemplate.update("INSERT INTO gateway_login_logs (user_id, result, reason, user_agent, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?)",

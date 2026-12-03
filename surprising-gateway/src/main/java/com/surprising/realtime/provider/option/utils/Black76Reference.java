@@ -37,8 +37,7 @@ public final class Black76Reference {
         double gamma = density / (forward * width);
         double vega = forward * density * rootTime / 100;
         double theta = -forward * density * volatility / (2 * rootTime * 365);
-        if (!Double.isFinite(volatility) || !Double.isFinite(delta) || !Double.isFinite(gamma)
-                || !Double.isFinite(vega) || !Double.isFinite(theta)) return null;
+        if (!Double.isFinite(volatility) || !Double.isFinite(delta) || !Double.isFinite(gamma) || !Double.isFinite(vega) || !Double.isFinite(theta)) return null;
         return new Greeks(volatility, delta, gamma, vega, theta);
     }
     private static double price(boolean call, double forward, double strike, double width) {
@@ -46,10 +45,7 @@ public final class Black76Reference {
         double d1 = (Math.log(forward) - Math.log(strike)) / width + width / 2;
         double d2 = d1 - width;
         // 先算价外一侧，再用平价关系恢复价内侧，避免大额价内价格相减丢失时间价值。
-        if (forward >= strike) {
-            double put = strike * cdf(-d2) - forward * cdf(-d1);
-            return call ? forward - strike + put : put;
-        }
+        if (forward >= strike) { double put = strike * cdf(-d2) - forward * cdf(-d1); return call ? forward - strike + put : put; }
         double value = forward * cdf(d1) - strike * cdf(d2);
         return call ? value : strike - forward + value;
     }

@@ -11,7 +11,6 @@ public record MarketMakerBusinessSettings(@NotNull @Valid MarketMakerProperties.
         @NotNull @Valid MarketMakerProperties.ReferenceMarket referenceMarket) {
     public static MarketMakerBusinessSettings initialDisabled() {
         var values = new MarketMakerProperties();
-        return new MarketMakerBusinessSettings(values.getEngine(), values.getQuoting(), values.getRisk(),
-                values.getTrade(), values.getReferenceMarket());
+        return new MarketMakerBusinessSettings(values.getEngine(), values.getQuoting(), values.getRisk(), values.getTrade(), values.getReferenceMarket());
     }
 }

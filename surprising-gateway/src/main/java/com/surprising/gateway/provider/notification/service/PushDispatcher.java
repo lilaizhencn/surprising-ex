@@ -61,11 +61,8 @@ public class PushDispatcher {
             return;
         }
         for (UserDeviceToken device : activeDevices) {
-            String deviceKey = (Guards.hasText(idempotencyKey))
-                    ? idempotencyKey + ":" + device.tokenId()
-                    : UUID.randomUUID().toString();
-            outboxRepository.enqueue(UUID.randomUUID(), userId, device.deviceToken(), device.platform(), category, title, body, route,
-                    routeParams, deviceKey, now
+            String deviceKey = (Guards.hasText(idempotencyKey)) ? idempotencyKey + ":" + device.tokenId() : UUID.randomUUID().toString();
+            outboxRepository.enqueue(UUID.randomUUID(), userId, device.deviceToken(), device.platform(), category, title, body, route, routeParams, deviceKey, now
             );
         }
     }
@@ -83,8 +80,7 @@ public class PushDispatcher {
                     pushSender.send(item);
                     outboxRepository.markSent(item.pushId(), Instant.now());
                 } catch (Exception ex) {
-                    log.warn("Failed to push notification to device pushId={}, attempts={}, error={}",
-                            item.pushId(), item.attempts(), ex.getMessage());
+                    log.warn("Failed to push notification to device pushId={}, attempts={}, error={}", item.pushId(), item.attempts(), ex.getMessage());
                     boolean permanent = item.attempts() >= 5;
                     // 指数退避：5s, 15s, 45s, 135s...
                     long backoffSeconds = (long) Math.min(300, 5 * Math.pow(3, item.attempts() - 1));

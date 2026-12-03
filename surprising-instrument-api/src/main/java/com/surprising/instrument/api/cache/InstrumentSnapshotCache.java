@@ -4,11 +4,7 @@ import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -17,26 +13,19 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>快照以整体引用方式替换，读取线程不会看到字段、风险档位和指数源的半成品状态。</p>
  */
 public final class InstrumentSnapshotCache {
-    private final AtomicReference<State> state = new AtomicReference<>(
-            new State(Map.of(), Map.of(), false, java.util.Set.of()));
+    private final AtomicReference<State> state = new AtomicReference<>(new State(Map.of(), Map.of(), false, java.util.Set.of()));
 
-    public void replace(ProductLine productLine, List<InstrumentResponse> instruments) {
-        replace(productLine, instruments, Map.of());
-    }
+    public void replace(ProductLine productLine, List<InstrumentResponse> instruments) { replace(productLine, instruments, Map.of()); }
 
-    public void replace(ProductLine productLine,
-                        List<InstrumentResponse> instruments,
-                        Map<String, Long> assetScales) {
+    public void replace(ProductLine productLine, List<InstrumentResponse> instruments, Map<String, Long> assetScales) {
         requireProductLine(productLine);
         Map<InstrumentKey, InstrumentResponse> current = new HashMap<>();
         for (InstrumentResponse instrument : instruments == null ? List.<InstrumentResponse>of() : instruments) {
-            if (instrument == null || instrument.contractType() == null
-                    || instrument.contractType().productLine() != productLine) {
+            if (instrument == null || instrument.contractType() == null || instrument.contractType().productLine() != productLine) {
                 continue;
             }
             InstrumentResponse immutable = InstrumentResponse.immutableCopy(instrument);
-            current.merge(new InstrumentKey(productLine, immutable.instrumentId()), immutable,
-                    InstrumentSnapshotCache::newer);
+            current.merge(new InstrumentKey(productLine, immutable.instrumentId()), immutable, InstrumentSnapshotCache::newer);
         }
         state.updateAndGet(previous -> {
             Map<InstrumentKey, InstrumentResponse> mergedCurrent = new HashMap<>(previous.current());
@@ -45,9 +34,7 @@ public final class InstrumentSnapshotCache {
             initialized.add(productLine);
             Map<ProductLine, Map<String, Long>> mergedScales = new HashMap<>(previous.assetScales());
             mergedScales.put(productLine, normalizeScales(assetScales));
-            return new State(Map.copyOf(mergedCurrent),
-                    Map.copyOf(mergedScales), true,
-                    java.util.Set.copyOf(initialized));
+            return new State(Map.copyOf(mergedCurrent), Map.copyOf(mergedScales), true, java.util.Set.copyOf(initialized));
         });
     }
 
@@ -58,8 +45,7 @@ public final class InstrumentSnapshotCache {
             return false;
         }
         ProductLine productLine = event.productLine();
-        if (productLine == null || event.snapshot().contractType() == null
-                || event.snapshot().contractType().productLine() != productLine) {
+        if (productLine == null || event.snapshot().contractType() == null || event.snapshot().contractType().productLine() != productLine) {
             return false;
         }
         InstrumentResponse immutable = InstrumentResponse.immutableCopy(event.snapshot());
@@ -83,8 +69,7 @@ public final class InstrumentSnapshotCache {
                     throw new IllegalArgumentException("existing asset scale cannot change: " + key);
             });
             scales.put(productLine, Map.copyOf(productScales));
-            State next = new State(Map.copyOf(current), Map.copyOf(scales), true,
-                    java.util.Set.copyOf(initialized));
+            State next = new State(Map.copyOf(current), Map.copyOf(scales), true, java.util.Set.copyOf(initialized));
             if (state.compareAndSet(previous, next)) return true;
         }
     }
@@ -99,10 +84,8 @@ public final class InstrumentSnapshotCache {
     public Optional<InstrumentResponse> bySymbol(ProductLine productLine, String symbol) {
         requireProductLine(productLine);
         String name = normalize(symbol);
-        return state.get().current().entrySet().stream()
-                .filter(entry -> entry.getKey().productLine() == productLine
-                        && normalize(entry.getValue().symbol()).equals(name))
-                .map(Map.Entry::getValue).findFirst();
+        return state.get().current().entrySet().stream().filter(entry -> entry.getKey().productLine() == productLine
+                        && normalize(entry.getValue().symbol()).equals(name)).map(Map.Entry::getValue).findFirst();
     }
 
     public Optional<InstrumentResponse> current(ProductLine productLine, int instrumentId, long expectedChangeId) {
@@ -117,9 +100,7 @@ public final class InstrumentSnapshotCache {
         return result.stream().sorted(java.util.Comparator.comparing(InstrumentResponse::symbol)).toList();
     }
 
-    public boolean ready(ProductLine productLine) {
-        return initialized(productLine) && !current(productLine).isEmpty();
-    }
+    public boolean ready(ProductLine productLine) { return initialized(productLine) && !current(productLine).isEmpty(); }
 
     public boolean initialized(ProductLine productLine) {
         State currentState = state.get();
@@ -130,8 +111,7 @@ public final class InstrumentSnapshotCache {
 
     public Optional<Long> scale(ProductLine productLine, String asset) {
         if (productLine == null || asset == null || asset.isBlank()) { return Optional.empty(); }
-        return Optional.ofNullable(state.get().assetScales().getOrDefault(productLine, Map.of())
-                .get(asset.trim().toUpperCase(java.util.Locale.ROOT)));
+        return Optional.ofNullable(state.get().assetScales().getOrDefault(productLine, Map.of()).get(asset.trim().toUpperCase(java.util.Locale.ROOT)));
     }
 
     private static InstrumentResponse newer(InstrumentResponse left, InstrumentResponse right) {
@@ -155,20 +135,14 @@ public final class InstrumentSnapshotCache {
         if (scales == null || scales.isEmpty()) { return Map.of(); }
         Map<String, Long> normalized = new HashMap<>();
         scales.forEach((asset, scale) -> {
-            if (asset != null && !asset.isBlank() && scale != null && scale > 0L) {
-                normalized.put(asset.trim().toUpperCase(java.util.Locale.ROOT), scale);
-            }
+            if (asset != null && !asset.isBlank() && scale != null && scale > 0L) { normalized.put(asset.trim().toUpperCase(java.util.Locale.ROOT), scale); }
         });
         return Map.copyOf(normalized);
     }
 
-    private static String normalize(String symbol) {
-        return symbol == null ? "" : symbol.trim().toUpperCase(java.util.Locale.ROOT);
-    }
+    private static String normalize(String symbol) { return symbol == null ? "" : symbol.trim().toUpperCase(java.util.Locale.ROOT); }
 
-    private record State(Map<InstrumentKey, InstrumentResponse> current,
-                         Map<ProductLine, Map<String, Long>> assetScales,
-                         boolean ready,
+    private record State(Map<InstrumentKey, InstrumentResponse> current, Map<ProductLine, Map<String, Long>> assetScales, boolean ready,
                          java.util.Set<ProductLine> initializedProductLines) {
     }
 

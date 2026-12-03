@@ -21,24 +21,17 @@ public class MarketMakerBusinessSettingsStore {
                         properties.getRisk(), properties.getTrade(), properties.getReferenceMarket()),
                 1, "SYSTEM:YAML", "Startup YAML configuration", Instant.now())));
     }
-    public Settings load(ProductLine line) {
-        requireProduct(line);
-        return copy(current.get());
-    }
+    public Settings load(ProductLine line) { requireProduct(line); return copy(current.get()); }
     public Settings save(ProductLine line, MarketMakerBusinessSettings settings, long expectedVersion, String admin, String reason) {
         requireProduct(line);
         while (true) {
             Settings previous = current.get();
-            if (expectedVersion != previous.version()) {
-                throw new MarketMakerSettingsConflictException("做市公共设置已更新，请重新加载");
-            }
+            if (expectedVersion != previous.version()) { throw new MarketMakerSettingsConflictException("做市公共设置已更新，请重新加载"); }
             Settings next = copy(new Settings(settings, Math.addExact(previous.version(), 1), admin, reason, Instant.now()));
             if (current.compareAndSet(previous, next)) { return copy(next); }
         }
     }
-    private void requireProduct(ProductLine line) {
-        com.surprising.product.api.ProductLineConfiguration.requireSame(product, line, "maker settings");
-    }
+    private void requireProduct(ProductLine line) { com.surprising.product.api.ProductLineConfiguration.requireSame(product, line, "maker settings"); }
     private Settings copy(Settings value) { return json.readValue(json.writeValueAsBytes(value), Settings.class); }
     public record Settings(MarketMakerBusinessSettings settings, long version, String updatedBy, String reason, Instant updatedAt) {}
 }

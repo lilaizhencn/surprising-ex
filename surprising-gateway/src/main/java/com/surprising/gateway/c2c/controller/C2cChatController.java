@@ -94,9 +94,7 @@ public class C2cChatController {
         require(text.length()<=4000 && text.codePoints().noneMatch(c->Character.isISOControl(c) && c!='\n' && c!='\t'),"消息内容无效或超过 4000 字");
         return text;
     }
-    public static void requireMessage(UUID request,String text,UUID attachment) {
-        require(request!=null && (!text.isBlank() || attachment!=null),"请输入消息或选择附件");
-    }
+    public static void requireMessage(UUID request,String text,UUID attachment) { require(request!=null && (!text.isBlank() || attachment!=null),"请输入消息或选择附件"); }
     public static void pageRange(long after,Long before,long event,int limit) {
         require(after>=0 && event>=0 && (before==null || (before>=1 && after==0)) && limit>=1 && limit<=50,"消息查询条件无效");
     }

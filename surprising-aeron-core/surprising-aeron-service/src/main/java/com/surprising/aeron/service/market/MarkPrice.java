@@ -4,8 +4,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 
 /** 运行时的一版行情，使用整数币对编号并带上币对配置引用，供风险估值、成交准入及条件单扫描读取。 */
-public record MarkPrice(int symbolId, CoreInstrument instrument, long markPriceTicks,
-                               long indexPriceTicks, long forwardPriceTicks, long priceSequence,
+public record MarkPrice(int symbolId, CoreInstrument instrument, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, long priceSequence,
                                long generatedAtEpochMillis, long lastPriceTicks) {
     public MarkPrice(int symbolId, CoreInstrument instrument, long markPriceTicks,
                             long indexPriceTicks, long forwardPriceTicks, long priceSequence, long generatedAtEpochMillis) {

@@ -36,8 +36,7 @@ public class AccountCommandGateway {
         return new ProductBalanceResponse(request.userId(), request.accountType(), balance.asset(),
                 balance.availableUnits(), balance.lockedUnits(), balance.equityUnits(), balance.updatedAt());
     }
-    private BalanceResponse executeAdjustment(String operation, String scope, long userId, String rawAsset,
-                                              long amountUnits, String referenceId, String reason,
+    private BalanceResponse executeAdjustment(String operation, String scope, long userId, String rawAsset, long amountUnits, String referenceId, String reason,
                                               String adminUserId, String adminUsername) {
         UUID commandId = commandId(operation, userId, referenceId);
         String asset = adjustmentAsset(rawAsset);
@@ -47,13 +46,10 @@ public class AccountCommandGateway {
                 TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(asset, amountUnits)));
         return balance(requireUserState(userId), rawAsset);
     }
-    public ProductTransferResponse transfer(ProductTransferRequest request) {
-        throw new IllegalStateException("跨产品线划转必须经 surprising-gateway 编排");
-    }
+    public ProductTransferResponse transfer(ProductTransferRequest request) { throw new IllegalStateException("跨产品线划转必须经 surprising-gateway 编排"); }
     public ProductBalanceResponse transferOut(ProductTransferOperationRequest request) {
         requireProductLine(request.sourceProductLine(), "划转扣款");
-        aeron.command(CoreMessageType.TRANSFER_OUT, transferCommandId("out", request), request.userId(),
-                TradingCommandCodec.encodeTransferFunds(command(request)));
+        aeron.command(CoreMessageType.TRANSFER_OUT, transferCommandId("out", request), request.userId(), TradingCommandCodec.encodeTransferFunds(command(request)));
         return productBalance(request.userId(), request.sourceAccountType(), request.asset());
     }
     public ProductBalanceResponse transferIn(ProductTransferOperationRequest request) {
@@ -68,25 +64,21 @@ public class AccountCommandGateway {
                 TradingCommandCodec.encodeCompleteTransfer(new CompleteTransferCommand(request.transferId())));
     }
     public java.util.List<ProductTransferOperationRequest> pendingTransfers(int limit) {
-        CoreResponse response = aeron.query(CoreMessageType.PENDING_TRANSFER_QUERY, UUID.randomUUID(),
-                CorePendingTransferCodec.encodeQuery(limit));
+        CoreResponse response = aeron.query(CoreMessageType.PENDING_TRANSFER_QUERY, UUID.randomUUID(), CorePendingTransferCodec.encodeQuery(limit));
         if (response.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK) {
             throw new AccountStateUnavailableException("Aeron pending transfer query failed: " + response.resultCode());
         }
-        return CorePendingTransferCodec.decode(response.data()).stream().map(value ->
-            new ProductTransferOperationRequest(value.transferId(), value.sourceUserId(),
+        return CorePendingTransferCodec.decode(response.data()).stream().map(value -> new ProductTransferOperationRequest(value.transferId(), value.sourceUserId(),
                     value.sourceProductLine(), value.targetProductLine(),
                     AccountType.valueOf(value.sourceAccountType()), AccountType.valueOf(value.targetAccountType()),
                     value.asset(), value.amountUnits(), value.referenceId(), value.reason(), value.targetUserId())).toList();
     }
     public PositionModeResponse updatePositionMode(PositionModeUpdateRequest request) {
         UUID commandId = commandId("position-mode", request.userId(), request.referenceId());
-        aeron.command(CoreMessageType.UPDATE_POSITION_MODE, commandId, request.userId(),
-                TradingCommandCodec.encodeUpdatePositionMode(new UpdatePositionModeCommand(
+        aeron.command(CoreMessageType.UPDATE_POSITION_MODE, commandId, request.userId(), TradingCommandCodec.encodeUpdatePositionMode(new UpdatePositionModeCommand(
                         CorePositionMode.valueOf(request.positionMode().name()))));
         CoreUserStateView state = requireUserState(request.userId());
-        return new PositionModeResponse(state.productLine(), state.userId(),
-                PositionMode.valueOf(state.positionMode().name()), Instant.now());
+        return new PositionModeResponse(state.productLine(), state.userId(), PositionMode.valueOf(state.positionMode().name()), Instant.now());
     }
     public PositionMarginAdjustmentResponse adjustPositionMargin(PositionMarginAdjustmentRequest request) {
         if (request.marginMode() != MarginMode.ISOLATED) {
@@ -98,8 +90,7 @@ public class AccountCommandGateway {
                 TradingCommandCodec.encodeAdjustPositionMargin(new AdjustPositionMarginCommand(request.instrumentId(),
                         CorePositionSide.valueOf(request.positionSide().name()), request.amountUnits())));
         CoreUserStateView state = requireUserState(request.userId());
-        var position = state.positions().stream()
-                .filter(value -> value.instrumentId().equalsIgnoreCase(request.instrumentId()))
+        var position = state.positions().stream().filter(value -> value.instrumentId().equalsIgnoreCase(request.instrumentId()))
                 .filter(value -> value.marginMode().name().equals(request.marginMode().name()))
                 .filter(value -> value.positionSide().name().equals(request.positionSide().name()))
                 .findFirst().orElseThrow(() -> new AccountStateUnavailableException("Aeron position missing"));
@@ -146,8 +137,7 @@ public class AccountCommandGateway {
     }
     private UUID commandId(String operation, long userId, String referenceId) {
         Guards.requireNonBlank(referenceId, "referenceId is required");
-        String identity = properties.getProductLine() + ":" + userId + ":" + operation + ":"
-                + referenceId.trim();
+        String identity = properties.getProductLine() + ":" + userId + ":" + operation + ":" + referenceId.trim();
         return UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
     }
     private void requireProductAccount(AccountType accountType, String operation) {

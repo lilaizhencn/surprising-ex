@@ -51,8 +51,7 @@ public class CustodyWithdrawalService {
                                     GatewayProductServices products, WithdrawalValuationClient valuationClient,
                                     CustodyWithdrawalRefundService refundService, CustodyWithdrawalReconciliationService reconciliationService,
                                     ObjectMapper objectMapper, AssetConfigurationService assets) {
-        this(properties, repository, states, walletClient, products, valuationClient,
-                refundService, reconciliationService, objectMapper, assets, null, null);
+        this(properties, repository, states, walletClient, products, valuationClient, refundService, reconciliationService, objectMapper, assets, null, null);
     }
     @Autowired
     public CustodyWithdrawalService(GatewayProperties properties, CustodyWithdrawalRepository repository,
@@ -84,10 +83,7 @@ public class CustodyWithdrawalService {
         String normalizedKey = idempotencyKey.trim();
         String requestHash = sha256(canonical(objectMapper, request));
         WithdrawalRecord existing = repository.findByUserAndIdempotency(userId, normalizedKey);
-        if (existing != null) {
-            requireSameRequest(existing, requestHash);
-            return response(existing);
-        }
+        if (existing != null) { requireSameRequest(existing, requestHash); return response(existing); }
         var quote = assets.withdrawalQuote(request.assetSymbol().trim().toUpperCase(Locale.ROOT),
                 request.chain().trim().toUpperCase(Locale.ROOT), request.amount().trim());
         if (request.networkRevision() == null || request.networkRevision() != quote.networkRevision())
@@ -100,8 +96,7 @@ public class CustodyWithdrawalService {
         if (routeOpt.isPresent()) {
             var route = routeOpt.get();
             validateDestinationAddress(route.addressRegex(), request.toAddress().trim(), quote.chain());
-            requiresApproval |= !route.autoWithdrawEnabled()
-                    || (route.autoAuditMaxAmount() != null && amountDec.compareTo(route.autoAuditMaxAmount()) >= 0);
+            requiresApproval |= !route.autoWithdrawEnabled() || (route.autoAuditMaxAmount() != null && amountDec.compareTo(route.autoAuditMaxAmount()) >= 0);
             if (route.dailyMaxWithdrawal() != null && route.dailyMaxWithdrawal().signum() > 0) {
                 BigDecimal netDaily = valuationClient.toUsdt(quote.asset(), route.dailyMaxWithdrawal());
                 if (netDaily != null && netDaily.signum() > 0) dailyLimitUsdt = dailyLimitUsdt.min(netDaily);
@@ -222,10 +217,7 @@ public class CustodyWithdrawalService {
             return response(repository.find(record.withdrawalId()));
         }
         if (terminal(record.status()) || "FAILED_PENDING".equals(record.status())) return response(record);
-        if (!ALREADY_DEBITED.contains(record.status())) {
-            debit(record);
-            record = states.markDebited(record.withdrawalId(), "custody wallet withdrawal");
-        }
+        if (!ALREADY_DEBITED.contains(record.status())) { debit(record); record = states.markDebited(record.withdrawalId(), "custody wallet withdrawal"); }
         if ("SUBMITTED".equals(record.status())) return response(record);
         UUID withdrawalId = record.withdrawalId();
         Map<String, Object> walletResponse;
@@ -236,22 +228,18 @@ public class CustodyWithdrawalService {
                 states.markBroadcastUnknown(withdrawalId, "{}", "custody refusal has no matching permanent receipt");
                 throw new WithdrawalUnknownException("custody refusal identity is unverified", ex);
             }
-            refund(record, "custody wallet withdrawal rejected refund", "custody wallet rejected withdrawal",
-                    rejectionEvidence(objectMapper, ex));
+            refund(record, "custody wallet withdrawal rejected refund", "custody wallet rejected withdrawal", rejectionEvidence(objectMapper, ex));
             throw new WithdrawalRejectedException("custody wallet rejected withdrawal; funds were released", ex);
         } catch (RuntimeException ex) {
-            WithdrawalResponse advanced = markUnknownOrRecover(withdrawalId,
-                    () -> states.markBroadcastUnknown(withdrawalId, "{}", message(ex)));
+            WithdrawalResponse advanced = markUnknownOrRecover(withdrawalId, () -> states.markBroadcastUnknown(withdrawalId, "{}", message(ex)));
             if (advanced != null) return advanced;
             throw new WithdrawalUnknownException("custody wallet withdrawal status is unknown", ex);
         }
-        String walletWithdrawalId = walletResponse == null ? null
-                : stringValue(walletResponse.get("withdrawalId"), stringValue(walletResponse.get("id"), null));
+        String walletWithdrawalId = walletResponse == null ? null : stringValue(walletResponse.get("withdrawalId"), stringValue(walletResponse.get("id"), null));
         String walletExtRef = walletResponse == null ? null
                 : stringValue(walletResponse.get("externalReference"), stringValue(walletResponse.get("external_reference"), null));
         if (walletWithdrawalId == null || !record.externalReference().equals(walletExtRef) || !matchesPayload(record, walletResponse)) {
-            WithdrawalResponse advanced = markUnknownOrRecover(withdrawalId, () -> states.markBroadcastUnknown(
-                    withdrawalId, json(objectMapper, walletResponse),
+            WithdrawalResponse advanced = markUnknownOrRecover(withdrawalId, () -> states.markBroadcastUnknown(withdrawalId, json(objectMapper, walletResponse),
                     "custody wallet response identity does not match local withdrawal", null));
             if (advanced != null) return advanced;
             throw new WithdrawalUnknownException("custody wallet withdrawal identity is unknown", null);
@@ -286,8 +274,7 @@ public class CustodyWithdrawalService {
     }
     private void debit(WithdrawalRecord record) {
         try {
-            adjustSpotBalance(products, record.userId(), record.assetSymbol(), -record.amountUnits(),
-                    record.spotDebitReference(), "custody wallet withdrawal");
+            adjustSpotBalance(products, record.userId(), record.assetSymbol(), -record.amountUnits(), record.spotDebitReference(), "custody wallet withdrawal");
         } catch (AccountCommandRejectedException ex) {
             if ("IDEMPOTENCY_CONFLICT".equals(ex.errorCode())) {
                 states.markDebitUnknown(record.withdrawalId(), "spot adjustment reference conflicts with an existing command");
@@ -300,11 +287,9 @@ public class CustodyWithdrawalService {
             throw new WithdrawalUnknownException("spot account debit status is unknown", ex);
         }
     }
-    static void adjustSpotBalance(GatewayProductServices products, long userId, String asset,
-                                  long amountUnits, String referenceId, String reason) {
+    static void adjustSpotBalance(GatewayProductServices products, long userId, String asset, long amountUnits, String referenceId, String reason) {
         Guards.rejectIf(userId <= 0L || Guards.isBlank(asset) || Guards.isBlank(referenceId), "spot balance adjustment request is invalid");
-        products.service(ProductLine.SPOT, AccountCommandGateway.class).adjustBalance(
-                new BalanceAdjustmentRequest(userId, asset.trim().toUpperCase(Locale.ROOT),
+        products.service(ProductLine.SPOT, AccountCommandGateway.class).adjustBalance(new BalanceAdjustmentRequest(userId, asset.trim().toUpperCase(Locale.ROOT),
                         amountUnits, referenceId, Objects.requireNonNullElse(reason, "")), null, null);
     }
     private void refund(WithdrawalRecord record, String spotReason, String stateReason, String walletResponse) {
@@ -318,8 +303,7 @@ public class CustodyWithdrawalService {
     public record WithdrawalRequest(UUID custodyAddressId, String chain, String assetSymbol, String toAddress,
                                     String amount, String externalReference, Long networkRevision) {}
     public record WithdrawalResponse(UUID withdrawalId, String status, String walletWithdrawalId, BigDecimal usdtValue,
-                                     Instant createdAt, Instant updatedAt, String amount, String fee, String receivedAmount,
-                                     long networkRevision) {}
+                                     Instant createdAt, Instant updatedAt, String amount, String fee, String receivedAmount, long networkRevision) {}
     public static class WithdrawalRejectedException extends IllegalStateException {
         public WithdrawalRejectedException(String message, Throwable cause) { super(message, cause); }
     }

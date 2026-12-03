@@ -15,17 +15,14 @@ public sealed interface CoreAlgoOrderCommand {
             if (algoTypeCode == TWAP_TYPE_CODE) timeInForce = CoreTimeInForce.IOC;
             if (algoTypeCode == ICEBERG_TYPE_CODE) intervalSeconds = 0;
             clientAlgoOrderId = Objects.requireNonNullElse(clientAlgoOrderId, "");
-            if (algoOrderId <= 0 || CoreGuards.isBlank(instrumentId) || algoTypeCode < 0
-                    || side == null || quantitySteps <= 0 || childQuantitySteps <= 0
-                    || algoTypeCode != ICEBERG_TYPE_CODE && intervalSeconds <= 0
-                    || durationSeconds <= 0 || marginMode == null || positionSide == null
+            if (algoOrderId <= 0 || CoreGuards.isBlank(instrumentId) || algoTypeCode < 0 || side == null || quantitySteps <= 0 || childQuantitySteps <= 0
+                    || algoTypeCode != ICEBERG_TYPE_CODE && intervalSeconds <= 0 || durationSeconds <= 0 || marginMode == null || positionSide == null
                     || timeInForce == null || startAtEpochMillis < 0) {
                 throw new IllegalArgumentException("invalid algo order creation");
             }
         }
     }
-    record Update(long algoOrderId, long expectedRevision, int statusCode, long currentOrderId,
-                  String rejectReason, long nextSliceAtEpochMillis,
+    record Update(long algoOrderId, long expectedRevision, int statusCode, long currentOrderId, String rejectReason, long nextSliceAtEpochMillis,
                   long updatedAtEpochMillis, long appendedChildOrderId) implements CoreAlgoOrderCommand {
         public Update {
             rejectReason = Objects.requireNonNullElse(rejectReason, "");

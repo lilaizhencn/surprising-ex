@@ -19,8 +19,7 @@ public class LiquidationService {
     private final CoreLiquidationProjectionRepository projections;
     private final AeronLifecycleRetry lifecycleRetry = AeronLifecycleRetry.shared();
     private long nextRiskScanAtNanos;
-    public LiquidationService(LiquidationProperties properties, LiquidationAeronGateway aeron,
-                              CoreLiquidationProjectionRepository projections) {
+    public LiquidationService(LiquidationProperties properties, LiquidationAeronGateway aeron, CoreLiquidationProjectionRepository projections) {
         this.properties = properties;
         this.aeron = aeron;
         this.projections = projections;
@@ -80,8 +79,7 @@ public class LiquidationService {
         Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core liquidation work ProductLine mismatch");
         Guards.rejectStateIf(!work.resolutions().isEmpty(), "Core liquidation execution query returned resolution work");
         Guards.rejectStateIf(!work.complete() && work.nextCursorLiquidationId() == requestedCursor, "Core liquidation work cursor did not advance");
-        long expectedCursor = work.actions().isEmpty()
-                ? requestedCursor : work.actions().getLast().liquidationId();
+        long expectedCursor = work.actions().isEmpty() ? requestedCursor : work.actions().getLast().liquidationId();
         Guards.rejectStateIf(work.nextCursorLiquidationId() != expectedCursor, "Core liquidation work cursor gap");
         for (CoreLiquidationActionView action : work.actions()) {
             boolean ordered = "ORDERED".equals(action.status());
@@ -96,8 +94,7 @@ public class LiquidationService {
         return new LiquidationOrderQueryResponse(rows.size(), rows, page.nextCursor(), page.hasMore(), page.sort(), normalizedLimit);
     }
     public LiquidationOrderQueryResponse ordersByCandidate(long candidateId) {
-        List<LiquidationOrderResponse> rows = projections
-                .byLiquidationId(properties.getProductLine().name(), candidateId)
+        List<LiquidationOrderResponse> rows = projections.byLiquidationId(properties.getProductLine().name(), candidateId)
                 .stream().map(LiquidationService::response).toList();
         return new LiquidationOrderQueryResponse(rows.size(), rows);
     }
@@ -126,10 +123,7 @@ public class LiquidationService {
             default -> LiquidationOrderStatus.FAILED;
         };
     }
-    private static int normalizeLimit(int limit) {
-        Guards.rejectIf(limit < 1 || limit > 1_000, "limit must be in [1,1000]");
-        return limit;
-    }
+    private static int normalizeLimit(int limit) { Guards.rejectIf(limit < 1 || limit > 1_000, "limit must be in [1,1000]"); return limit; }
     public record WorkCycle(boolean riskScanContinued, int offered, int applied, int pending, int obsolete, int processedOrders) {
     }
 }

@@ -4,26 +4,19 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 
-@Getter
-public class LiquidationProperties {
+@Getter public class LiquidationProperties {
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     private volatile Coordinator coordinator = new Coordinator();
     private volatile Execution execution = new Execution();
-    public void setProductLine(ProductLine value) {
-        productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value;
-    }
+    public void setProductLine(ProductLine value) { productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value; }
     public void setCoordinator(Coordinator value) { coordinator = value == null ? new Coordinator() : value; }
     public void setExecution(Execution value) { execution = value == null ? new Execution() : value; }
-    @Getter
-    public static class Coordinator {
+    @Getter public static class Coordinator {
         private long delayMs = 25;
         private int workBatchSize = 256;
         private int maxPagesPerRun = 8;
         private int maxWorkBytes = 1_048_576;
-        public void setDelayMs(long value) {
-            Guards.rejectIf(value < 1, "coordinator.delay-ms must be positive");
-            delayMs = value;
-        }
+        public void setDelayMs(long value) { Guards.rejectIf(value < 1, "coordinator.delay-ms must be positive"); delayMs = value; }
         public void setWorkBatchSize(int value) {
             Guards.rejectIf(value < 1 || value > 1_000, "coordinator.work-batch-size must be in [1,1000]");
             workBatchSize = value;
@@ -37,8 +30,7 @@ public class LiquidationProperties {
             maxWorkBytes = value;
         }
     }
-    @Getter
-    public static class Execution {
+    @Getter public static class Execution {
         private boolean enabled = true;
         private long liquidationFeeRatePpm = 3_000;
         public void setEnabled(boolean value) { enabled = value; }

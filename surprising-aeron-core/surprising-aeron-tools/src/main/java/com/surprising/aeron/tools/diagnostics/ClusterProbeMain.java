@@ -5,9 +5,7 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.product.api.ProductLine;
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -15,9 +13,7 @@ public final class ClusterProbeMain {
     private ClusterProbeMain() {}
     public static void main(String[] args) {
         ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "SPOT"));
-        List<String> hostnames = Arrays.stream(System.getProperty(
-                "surprising.aeron.hostnames", "localhost,localhost,localhost").split(","))
-                .map(String::trim)
+        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim)
                 .toList();
         String egressHostname = System.getProperty("surprising.aeron.egress-hostname", "localhost");
         long sourceId = Long.parseLong(System.getProperty("surprising.aeron.source-id", "0"));
@@ -30,12 +26,10 @@ public final class ClusterProbeMain {
         CoreMessageHeader header = CoreMessageHeader.query(metricsOnly ? CoreMessageType.LANE_METRICS_QUERY
                         : CoreMessageType.STATE_HASH_QUERY, commandId, productLine, CommandSource.OPERATIONS, sourceId, now, 0, now, now);
         CoreMessage message = new CoreMessage(header, CoreMessage.EMPTY_PAYLOAD);
-        try (SurprisingAeronClient client = SurprisingAeronClient.connect(
-                productLine, hostnames, egressHostname, Duration.ofSeconds(10))) {
+        try (SurprisingAeronClient client = SurprisingAeronClient.connect(productLine, hostnames, egressHostname, Duration.ofSeconds(10))) {
             var response = client.submit(message);
             if (metricsOnly) {
-                log.info("{}", CoreLaneMetricsPrometheusFormatter.format(productLine,
-                        CoreLaneMetricsCodec.decode(response.data())).stripTrailing());
+                log.info("{}", CoreLaneMetricsPrometheusFormatter.format(productLine, CoreLaneMetricsCodec.decode(response.data())).stripTrailing());
                 return;
             }
             long stateHash = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeStateHash(response.data());

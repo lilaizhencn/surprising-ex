@@ -75,9 +75,7 @@ public class AdlController {
         }
     }
     @GetMapping("/admin/runtime-config")
-    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
-        return runtimeConfigService.current();
-    }
+    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
     @PostMapping("/admin/runtime-config")
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @RequestBody RuntimeConfigUpdate request) {
@@ -96,9 +94,7 @@ public class AdlController {
         }
     }
     private void requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required");
-        }
+        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required"); }
     }
     public record RuntimeConfigUpdate(Boolean scannerEnabled, Long scanDelayMs, Long minDeficitAgeMs, Long maxMarkAgeMs, Integer batchSize,
             Integer maxDeleveragesPerDeficit, Integer candidateMultiplier, Long expectedVersion, String reason) {
@@ -109,8 +105,7 @@ public class AdlController {
         Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), "unsupported sort: " + sort);
         try {
             var after = AdminCursorPage.decodeCursor(cursor);
-            return new AdlEventPageQuery(limit, after == null ? null : after.timestamp(),
-                    after == null ? 0L : after.id(), order.equals("createdAt.desc"));
+            return new AdlEventPageQuery(limit, after == null ? null : after.timestamp(), after == null ? 0L : after.id(), order.equals("createdAt.desc"));
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
     private String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
@@ -120,7 +115,5 @@ public class AdlController {
         }
         return asset.trim().toUpperCase();
     }
-    private String optionalInstrument(String value) {
-        return Guards.isBlank(value) ? null : value.trim().toUpperCase();
-    }
+    private String optionalInstrument(String value) { return Guards.isBlank(value) ? null : value.trim().toUpperCase(); }
 }

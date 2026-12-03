@@ -73,8 +73,7 @@ public class AffiliateService {
     if (ordinary.isPresent()) return new Invitation(code, ordinary.get().toString(), null, false, null, null, null
     );
     var invitation = repository.invitation(code);
-    if (invitation.acceptedBy() != null ||
-      !invitation.expiresAt().isAfter(Instant.now())
+    if (invitation.acceptedBy() != null || !invitation.expiresAt().isAfter(Instant.now())
     ) throw new IllegalArgumentException("合作邀请已使用或过期");
     requireKol(Long.parseLong(invitation.inviterId()));
     return invitation;
@@ -84,10 +83,7 @@ public class AffiliateService {
     repository.lock();
     String code = code(raw);
     var ordinary = repository.codeOwner(code);
-    if (ordinary.isPresent()) {
-      bind(user, ordinary.get());
-      return;
-    }
+    if (ordinary.isPresent()) { bind(user, ordinary.get()); return; }
     var invitation = repository.invitation(code);
     if (invitation.acceptedBy() != null) {
       if (invitation.acceptedBy().equals(Long.toString(user))) return;
@@ -95,8 +91,7 @@ public class AffiliateService {
     }
     if (!invitation.expiresAt().isAfter(Instant.now())
     ) throw new IllegalArgumentException("合作邀请已过期");
-    if (invitation.targetUserId() != null &&
-      !invitation.targetUserId().equals(Long.toString(user))
+    if (invitation.targetUserId() != null && !invitation.targetUserId().equals(Long.toString(user))
     ) throw new IllegalArgumentException("此邀请属于其他用户");
     long parent = Long.parseLong(invitation.inviterId());
     requireKol(parent);
@@ -124,10 +119,7 @@ public class AffiliateService {
   public Invitation invite(long parent, InviteInput input) {
     repository.lock();
     requireKol(parent);
-    Long target =
-      Guards.isBlank(input.targetUserId())
-        ? null
-        : positive(input.targetUserId());
+    Long target = Guards.isBlank(input.targetUserId()) ? null : positive(input.targetUserId());
     if (target != null) {
       register(target, null);
       Guards.rejectIf(target == parent, "不能邀请自己");
@@ -150,10 +142,7 @@ public class AffiliateService {
   public void share(long parent, long child, int ppm) {
     repository.lock();
     requireKol(parent);
-    var edge = repository
-      .parent(child, Instant.now())
-      .orElseThrow(() ->
-        new IllegalArgumentException("该用户尚未接受合作邀请")
+    var edge = repository.parent(child, Instant.now()).orElseThrow(() -> new IllegalArgumentException("该用户尚未接受合作邀请")
       );
     if (edge.parentId() != parent) throw new IllegalArgumentException("只能设置直属下级比例"
     );
@@ -174,15 +163,9 @@ public class AffiliateService {
     return settings();
   }
   @Transactional
-  public void budget(String product, long user, long actor, String reason) {
-    repository.lock();
-    repository.budget(product, user, actor, reason);
-  }
+  public void budget(String product, long user, long actor, String reason) { repository.lock(); repository.budget(product, user, actor, reason); }
   public long requireVisible(long viewer, long subject) {
-    if (viewer != subject &&
-      path(subject, Instant.now())
-        .stream()
-        .noneMatch(edge -> edge.parentId() == viewer)
+    if (viewer != subject && path(subject, Instant.now()).stream().noneMatch(edge -> edge.parentId() == viewer)
     ) throw new IllegalArgumentException("无权查看该团队分支");
     return subject;
   }
@@ -216,21 +199,13 @@ public class AffiliateService {
     var currentPath = currentTeam.terms();
     var rootNode = currentTeam.root();
     var currentSettings = settings();
-    int rootRate =
-      rootNode.ratePpm() != null
-        ? rootNode.ratePpm()
-        : rootNode.kolEnabled()
-          ? currentSettings.kolRatePpm()
-          : currentSettings.referralRatePpm();
+    int rootRate = rootNode.ratePpm() != null ? rootNode.ratePpm() : rootNode.kolEnabled() ? currentSettings.kolRatePpm() : currentSettings.referralRatePpm();
     result.put("rootRatePpm", rootRate);
     result.put("teamActive", currentTeam.active());
-    result.put("teamPath", currentPath
-        .stream()
-        .map(edge ->
+    result.put("teamPath", currentPath.stream().map(edge ->
           Map.of("parentId", Long.toString(edge.parentId()), "childId", Long.toString(edge.childId()), "sharePpm", edge.sharePpm()
           )
-        )
-        .toList()
+        ).toList()
     );
     return result;
   }
@@ -244,10 +219,7 @@ public class AffiliateService {
     var rows = repository.members(subject, after, 51);
     var visible = rows.subList(0, Math.min(50, rows.size()));
     var contributions = new HashMap<String, List<Map<String, Object>>>();
-    var ids = visible
-      .stream()
-      .map(row -> Long.parseLong(row.get("userId").toString()))
-      .toList();
+    var ids = visible.stream().map(row -> Long.parseLong(row.get("userId").toString())).toList();
     for (var row : repository.memberContributions(subject, ids)) {
       String user = row.get("userId").toString();
       contributions.computeIfAbsent(user, key -> new ArrayList<>()).add(row);
@@ -291,8 +263,7 @@ public class AffiliateService {
     }
   }
   private void requireKol(long user) {
-    if (!repository.profile(user).kolEnabled() ||
-      !team(user, Instant.now()).active()
+    if (!repository.profile(user).kolEnabled() || !team(user, Instant.now()).active()
     ) throw new IllegalArgumentException("当前团队合作功能已停用，请联系平台或上级处理"
     );
   }

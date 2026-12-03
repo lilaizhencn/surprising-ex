@@ -36,20 +36,17 @@ public class MarketMakerController {
     public ResponseEntity<byte[]> handleAdmin(HttpMethod method, HttpServletRequest request,
                                               @RequestBody(required = false) byte[] body) {
         long startedNanos = System.nanoTime();
-        GatewayIdentity identity = GatewayAccessSupport.authenticateAdmin(
-                authService, properties, request, "admin authorization required");
+        GatewayIdentity identity = GatewayAccessSupport.authenticateAdmin(authService, properties, request, "admin authorization required");
         boolean readMethod = GatewayAccessSupport.isReadMethod(method.name());
         GatewayAccessSupport.enforceAdminPermission(authService, "market-maker", readMethod, identity);
         String bodyHash = GatewayAccessSupport.bodySha256(body, false);
         URI targetUri = marketMakerClient.resolveTargetUri(request);
         try {
             ResponseEntity<byte[]> response = marketMakerClient.forwardAdmin(request, method, body, identity);
-            recordAdminOperation(method, request, identity, targetUri, bodyHash,
-                    response.getStatusCode().value(), elapsedMillis(startedNanos), true, null);
+            recordAdminOperation(method, request, identity, targetUri, bodyHash, response.getStatusCode().value(), elapsedMillis(startedNanos), true, null);
             return response;
         } catch (ResponseStatusException ex) {
-            recordAdminOperation(method, request, identity, targetUri, bodyHash,
-                    ex.getStatusCode().value(), elapsedMillis(startedNanos), false, ex.getReason());
+            recordAdminOperation(method, request, identity, targetUri, bodyHash, ex.getStatusCode().value(), elapsedMillis(startedNanos), false, ex.getReason());
             throw ex;
         } catch (RuntimeException ex) {
             recordAdminOperation(method, request, identity, targetUri, bodyHash,
@@ -63,7 +60,5 @@ public class MarketMakerController {
         GatewayAccessSupport.recordAdminOperation(adminApprovalService, identity, "market-maker",
                 method.name(), request, target.toString(), bodyHash, statusCode, elapsedMs, success, error, request.getRemoteAddr());
     }
-    private static long elapsedMillis(long startedNanos) {
-        return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
-    }
+    private static long elapsedMillis(long startedNanos) { return Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L); }
 }

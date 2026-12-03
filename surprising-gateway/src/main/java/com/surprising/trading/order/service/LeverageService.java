@@ -38,16 +38,12 @@ public class LeverageService {
         Instant updatedAt = Instant.now();
         // A rejected attempt must not poison a later retry after open exposure has been cleared.
         UUID commandId = UUID.randomUUID();
-        aeron.command(CoreMessageType.UPDATE_LEVERAGE, commandId, request.userId(),
-                TradingCommandCodec.encodeUpdateLeverage(new UpdateLeverageCommand(instrumentId,
+        aeron.command(CoreMessageType.UPDATE_LEVERAGE, commandId, request.userId(), TradingCommandCodec.encodeUpdateLeverage(new UpdateLeverageCommand(instrumentId,
                         CoreMarginMode.valueOf(marginMode.name()), request.leveragePpm(), request.repriceCrossMargin())));
         return new LeverageSettingResponse(request.userId(), productLine, instrumentId, marginMode,
-                request.leveragePpm(), rule.maxLeveragePpm(), OrderLeverageMath.initialMarginRateFromLeveragePpm(request.leveragePpm()),
-                "USER", updatedAt);
+                request.leveragePpm(), rule.maxLeveragePpm(), OrderLeverageMath.initialMarginRateFromLeveragePpm(request.leveragePpm()), "USER", updatedAt);
     }
-    public LeverageSettingResponse get(long userId, String instrumentId, MarginMode marginMode) {
-        return get(userId, instrumentId, marginMode, null);
-    }
+    public LeverageSettingResponse get(long userId, String instrumentId, MarginMode marginMode) { return get(userId, instrumentId, marginMode, null); }
     public LeverageSettingResponse get(long userId, String instrumentId, MarginMode marginMode, ProductLine productLine) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         String normalizedSymbol = normalizeSymbol(instrumentId);
@@ -68,8 +64,7 @@ public class LeverageService {
                 OrderLeverageMath.initialMarginRateFromLeveragePpm(configured.leveragePpm()), "USER", Instant.EPOCH);
     }
     private InstrumentRule tradingRule(String instrumentId) {
-        InstrumentRule rule = instrumentRuleLookup.currentRule(instrumentId)
-                .orElseThrow(() -> new IllegalStateException("instrument not found: " + instrumentId));
+        InstrumentRule rule = instrumentRuleLookup.currentRule(instrumentId).orElseThrow(() -> new IllegalStateException("instrument not found: " + instrumentId));
         Guards.rejectStateIf(!"TRADING".equals(rule.status()), "instrument is not trading: " + instrumentId);
         return rule;
     }
@@ -80,10 +75,8 @@ public class LeverageService {
     }
 
     /** 快照中没有用户覆盖时使用当前 Instrument 规则计算默认杠杆。 */
-    private LeverageSettingResponse instrumentDefault(long userId, ProductLine productLine, String instrumentId, MarginMode marginMode,
-                                                       InstrumentRule rule) {
-        long leveragePpm = Math.min(OrderLeverageMath.leveragePpmFromInitialMarginRate(
-                rule.initialMarginRatePpm()), rule.maxLeveragePpm());
+    private LeverageSettingResponse instrumentDefault(long userId, ProductLine productLine, String instrumentId, MarginMode marginMode, InstrumentRule rule) {
+        long leveragePpm = Math.min(OrderLeverageMath.leveragePpmFromInitialMarginRate(rule.initialMarginRatePpm()), rule.maxLeveragePpm());
         long effectiveRate = Math.max(rule.initialMarginRatePpm(), OrderLeverageMath.initialMarginRateFromLeveragePpm(leveragePpm));
         return new LeverageSettingResponse(userId, productLine, instrumentId, marginMode, leveragePpm,
                 rule.maxLeveragePpm(), effectiveRate, "INSTRUMENT_DEFAULT", Instant.EPOCH);

@@ -17,9 +17,7 @@ public final class AdminCursorPage {
     public static SortSpec parseSort(String value, SortSpec defaultSort, List<SortSpec> allowed) {
         if (value == null || value.isBlank()) { return defaultSort; }
         String normalized = value.trim();
-        return allowed.stream()
-                .filter(spec -> spec.token().equals(normalized))
-                .findFirst()
+        return allowed.stream().filter(spec -> spec.token().equals(normalized)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + value));
     }
     public static Cursor decodeCursor(String value) {
@@ -43,12 +41,9 @@ public final class AdminCursorPage {
     }
     public static String seekCondition(SortSpec sort) {
         String operator = sort.descending() ? "<" : ">";
-        return " AND (" + sort.column() + " " + operator + " ? OR ("
-                + sort.column() + " = ? AND " + sort.idColumn() + " " + operator + " ?))";
+        return " AND (" + sort.column() + " " + operator + " ? OR (" + sort.column() + " = ? AND " + sort.idColumn() + " " + operator + " ?))";
     }
-    public static String seekCondition(SortSpec sort, Cursor cursor) {
-        return cursor == null ? "" : seekCondition(sort);
-    }
+    public static String seekCondition(SortSpec sort, Cursor cursor) { return cursor == null ? "" : seekCondition(sort); }
     public static void addCursorArgs(List<Object> args, Cursor cursor) {
         if (cursor == null) { return; }
         Timestamp time = Timestamp.from(cursor.timestamp());
@@ -56,8 +51,7 @@ public final class AdminCursorPage {
         args.add(time);
         args.add(cursor.id());
     }
-    public static <T> CursorPage<T> page(List<T> fetchedRows, int limit, SortSpec sort, Function<T, Instant> timestampExtractor,
-                                         ToLongFunction<T> idExtractor) {
+    public static <T> CursorPage<T> page(List<T> fetchedRows, int limit, SortSpec sort, Function<T, Instant> timestampExtractor, ToLongFunction<T> idExtractor) {
         boolean hasMore = fetchedRows.size() > limit;
         List<T> rows = hasMore ? List.copyOf(fetchedRows.subList(0, limit)) : List.copyOf(fetchedRows);
         String nextCursor = null;
@@ -74,8 +68,7 @@ public final class AdminCursorPage {
     }
     public static String encodeIdCursor(String prefix, long id) {
         Guards.rejectIf(id <= 0, "cursor id must be positive");
-        return Base64.getUrlEncoder().withoutPadding()
-                .encodeToString((prefix + id).getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString((prefix + id).getBytes(StandardCharsets.UTF_8));
     }
     public static long decodeIdCursor(String prefix, String cursor) {
         if (cursor == null || cursor.isBlank()) { return 0L; }

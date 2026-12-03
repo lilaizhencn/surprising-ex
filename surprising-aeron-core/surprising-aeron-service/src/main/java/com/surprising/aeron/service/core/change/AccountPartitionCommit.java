@@ -25,12 +25,9 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     private final LongArrayList[] usersByLane;
     private final long[] completedLanes;
     private AccountBook accountBook;
-    @Getter
-    private long coreSequence;
-    @Getter
-    private long requiredLaneMask;
-    @Getter
-    private long committedLaneMask;
+    @Getter private long coreSequence;
+    @Getter private long requiredLaneMask;
+    @Getter private long committedLaneMask;
     private OrderResultTarget resultTarget;
     private IdIndex identities;
     private int resultLaneId;
@@ -50,10 +47,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             if (!trigger.cancelRevisionAvailable()) throw new ArithmeticException("trigger revision overflow");
             int laneId = accountBook.topology().accountLaneId(trigger.userId());
             CoreGuards.rejectStateIf((requiredLaneMask & (1L << laneId)) == 0, "closing trigger has no account commit Lane");
-            if (triggerCancelIds == null) {
-                triggerCancelIds = new LongArrayList[usersByLane.length];
-                canceledTriggers = new int[usersByLane.length];
-            }
+            if (triggerCancelIds == null) { triggerCancelIds = new LongArrayList[usersByLane.length]; canceledTriggers = new int[usersByLane.length]; }
             if (triggerCancelIds[laneId] == null) triggerCancelIds[laneId] = new LongArrayList(4);
             triggerCancelIds[laneId].add(id);
             count++;
@@ -199,10 +193,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         publishMetadata();
         reset();
     }
-    public void discard() {
-        CoreGuards.rejectStateIf(completedLaneMask() != 0, "started Account Lane commit cannot be discarded");
-        reset();
-    }
+    public void discard() { CoreGuards.rejectStateIf(completedLaneMask() != 0, "started Account Lane commit cannot be discarded"); reset(); }
     private void reset() {
         long lanes = requiredLaneMask;
         if (triggerCancelIds != null) {
@@ -245,8 +236,7 @@ public static final class Delta {
     private long[] terminalOrderIds = new long[4];
     private long[] terminalOrderUsers = new long[4];
     private String[] terminalOrderClients = new String[4];
-    @Getter
-    private int terminalOrderCount;
+    @Getter private int terminalOrderCount;
     @Getter @Setter
     int completedPending;
     private Order[] retiredOrders = new Order[4];
@@ -297,11 +287,9 @@ public static final class Delta {
     @Getter @Setter
     int closedTriggerCount;
     final StateChangeBuffer.Users users = new StateChangeBuffer.Users();
-    @Getter
-    final StateChangeBuffer.Orders orders = new StateChangeBuffer.Orders();
+    @Getter final StateChangeBuffer.Orders orders = new StateChangeBuffer.Orders();
     final StateChangeBuffer.Reservations reservations = new StateChangeBuffer.Reservations();
-    @Getter
-    final StateChangeBuffer.Positions positions = new StateChangeBuffer.Positions();
+    @Getter final StateChangeBuffer.Positions positions = new StateChangeBuffer.Positions();
     final StateChangeBuffer<RiskScanner.LiquidationOrder> liquidations = new StateChangeBuffer<>();
     final StateChangeBuffer.Indexed<RiskMarginCalculator.Snapshot, Boolean> riskSnapshots = new StateChangeBuffer.Indexed<>();
     final LongHashSet removedOrderRoutes = new LongHashSet();
@@ -370,10 +358,7 @@ public static final class Delta {
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
         publishTriggersToOwner(state);
-        if (closedTriggerCount != 0) {
-            state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount));
-            closedTriggerCount = 0;
-        }
+        if (closedTriggerCount != 0) { state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount)); closedTriggerCount = 0; }
         CoreGuards.rejectStateIf(!publicationPrepared, "Lane terminal publication is not prepared");
         publishPreparedToOwner(state, changedUsers, changedOrders);
         if (terminalOrderSink != null && terminalOrderCount != 0) terminalOrderSink.acceptBatch(this);
@@ -418,20 +403,14 @@ public static final class Delta {
             Position value = positions.valueAt(index);
             if (changedUsers != null && value != null) changedUsers.add(value.userId());
         }
-        if (!removedOrderRoutes.isEmpty()) {
-            if (changedOrders != null) removedOrderRoutes.forEach(changedOrders::add);
-            removedOrderRoutes.clear();
-        }
+        if (!removedOrderRoutes.isEmpty()) { if (changedOrders != null) removedOrderRoutes.forEach(changedOrders::add); removedOrderRoutes.clear(); }
         if (!removedReservationRoutes.isEmpty()) removedReservationRoutes.clear();
         publicationPrepared = false;
     }
     public void commitBatchOrderCheckToOwner(AccountBook state, int laneId) {
         CoreGuards.rejectIf(state == null || laneId < 0 || laneId >= state.accountLaneCount(), "invalid batch admission owner handoff");
         publishTriggersToOwner(state);
-        if (closedTriggerCount != 0) {
-            state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount));
-            closedTriggerCount = 0;
-        }
+        if (closedTriggerCount != 0) { state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount)); closedTriggerCount = 0; }
         for (int index = 0; index < users.size(); index++) state.changedUser(users.keyAt(index));
         for (int index = 0; index < reservations.size(); index++) state.changedReservation(reservations.keyAt(index));
         state.orderChanges().adopt(laneId, orders);
@@ -448,10 +427,7 @@ public static final class Delta {
         if (algos == null) algos = new StateChangeBuffer<>();
         algos.put(id, value);
     }
-    public void putTrigger(long id, CoreTriggerOrderState value) {
-        if (triggers == null) triggers = new StateChangeBuffer<>();
-        triggers.put(id, value);
-    }
+    public void putTrigger(long id, CoreTriggerOrderState value) { if (triggers == null) triggers = new StateChangeBuffer<>(); triggers.put(id, value); }
     public void publishTriggersToOwner(AccountBook state) {
         if (algos != null) algos.drainTo(state.changedAlgoOrders()::put);
         if (triggers == null || triggers.isEmpty()) return;

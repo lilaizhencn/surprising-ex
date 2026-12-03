@@ -41,8 +41,7 @@ public class AffiliateSettlementService {
       int hours = repository.settings(repository.now()).settlementHours();
       var users = new HashSet<Long>();
       int remaining = properties.getMaxAllocationRows();
-      long deadline =
-        System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
+      long deadline = System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
       for (var group : ledger.payoutGroups(manual, hours, properties.getPayoutGroups()
       )) {
         remaining -= ledger.reserve(group, Math.min(remaining, properties.getPayoutRows())
@@ -62,12 +61,10 @@ public class AffiliateSettlementService {
     });
   }
   public void send() {
-    long deadline =
-      System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
+    long deadline = System.nanoTime() + properties.getBatchMillis() * 1_000_000L;
     for (int attempt = 0; attempt < properties.getPayoutAttempts(); attempt++) {
       UUID token = UUID.randomUUID();
-      var claimed = transaction.execute(tx ->
-        ledger.claimPayout(token, properties.getClaimSeconds())
+      var claimed = transaction.execute(tx -> ledger.claimPayout(token, properties.getClaimSeconds())
       );
       if (claimed.isEmpty()) break;
       var row = claimed.get();

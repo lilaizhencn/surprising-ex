@@ -11,9 +11,7 @@ import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 public final class KafkaBootstrapServers {
     private static final String LOCAL_DEFAULT = "localhost:9092";
     private KafkaBootstrapServers() {}
-    public static String resolve(String override, String fallback) {
-        return ConfigValues.nonBlank(override, ConfigValues.nonBlank(fallback, LOCAL_DEFAULT));
-    }
+    public static String resolve(String override, String fallback) { return ConfigValues.nonBlank(override, ConfigValues.nonBlank(fallback, LOCAL_DEFAULT)); }
     public static Map<String, Object> jsonProducerConfig(String bootstrapServers) {
         return new HashMap<>(Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, resolve(bootstrapServers, LOCAL_DEFAULT),
                 ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
@@ -23,8 +21,7 @@ public final class KafkaBootstrapServers {
     }
     @SuppressWarnings("unchecked")
     public static <K, V> ProducerFactory<K, V> nonDisposableDelegate(ProducerFactory<K, V> delegate) {
-        return (ProducerFactory<K, V>) Proxy.newProxyInstance(
-                ProducerFactory.class.getClassLoader(), new Class<?>[]{ProducerFactory.class},
+        return (ProducerFactory<K, V>) Proxy.newProxyInstance(ProducerFactory.class.getClassLoader(), new Class<?>[]{ProducerFactory.class},
                 (proxy, method, args) -> method.invoke(delegate, args));
     }
 }

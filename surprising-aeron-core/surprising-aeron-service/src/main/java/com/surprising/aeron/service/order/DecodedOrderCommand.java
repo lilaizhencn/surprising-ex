@@ -16,10 +16,7 @@ public final class DecodedOrderCommand {
     private String routedSymbol;
     private int routedShard;
     public int matcherShard(com.surprising.aeron.service.matcher.OrderBookEngine adapter, String instrumentId) {
-        if (!instrumentId.equals(routedSymbol)) {
-            routedShard = adapter.matcherShardId(instrumentId);
-            routedSymbol = instrumentId;
-        }
+        if (!instrumentId.equals(routedSymbol)) { routedShard = adapter.matcherShardId(instrumentId); routedSymbol = instrumentId; }
         return routedShard;
     }
     private DecodedOrderCommand(Object value) { bindValue(value); }
@@ -81,9 +78,7 @@ public final class DecodedOrderCommand {
         CoreGuards.rejectStateIf(!type.isInstance(value), "decoded matching command type mismatch");
         return type.cast(value);
     }
-    public static DecodedOrderCommand decode(CoreMessage message) {
-        return new DecodedOrderCommand(decodeRawPayload(message));
-    }
+    public static DecodedOrderCommand decode(CoreMessage message) { return new DecodedOrderCommand(decodeRawPayload(message)); }
     private static Object decodeRawPayload(CoreMessage message) {
         return switch (message.header().messageType()) {
             case PLACE_ORDER -> TradingCommandCodec.decodePlaceOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), null);
@@ -93,11 +88,9 @@ public final class DecodedOrderCommand {
             case REPLACE_ORDER -> TradingCommandCodec.decodeReplaceOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), null);
             case AMEND_ORDER -> TradingCommandCodec.decodeAmendOrderInto(message.payloadUnsafe(), 0, message.payloadLength(), null);
             case AMEND_ORDER_BATCH -> TradingOrderBatchCodec.decodeAmendOrderBatch(message.payloadUnsafe(), message.payloadLength());
-            case EXECUTE_TRIGGER_ORDER ->
-                    com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeExecute(message.payloadUnsafe());
+            case EXECUTE_TRIGGER_ORDER -> com.surprising.aeron.protocol.CoreTriggerOrderCodec.decodeExecute(message.payloadUnsafe());
             case EXECUTE_LIQUIDATION -> TradingCommandCodec.decodeExecuteLiquidation(message.payloadUnsafe());
-            case EXECUTE_LIQUIDATION_BATCH ->
-                    TradingCommandCodec.decodeExecuteLiquidationBatch(message.payloadUnsafe());
+            case EXECUTE_LIQUIDATION_BATCH -> TradingCommandCodec.decodeExecuteLiquidationBatch(message.payloadUnsafe());
             case SETTLE_INSTRUMENT -> TradingCommandCodec.decodeSettleInstrument(message.payloadUnsafe());
             default -> message;
         };

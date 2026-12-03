@@ -66,14 +66,11 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                             || mark == null || mark.priceSequence() != value.triggerPriceSequence()) continue;
                     actions[index] = new com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView(value.liquidationId(),
                             value.userId(), instruments[index].instrumentId(), value.marginMode(), value.positionSide(),
-                            value.triggerPriceSequence(), value.signedQuantitySteps(), value.closeQuantitySteps(),
-                            mark.markPriceTicks(), value.status().name(),
-                            value.status() == com.surprising.aeron.model.CoreLiquidationState.Status.ORDERED
-                                    ? value.nextCancelOrderId() : 0);
+                            value.triggerPriceSequence(), value.signedQuantitySteps(), value.closeQuantitySteps(), mark.markPriceTicks(), value.status().name(),
+                            value.status() == com.surprising.aeron.model.CoreLiquidationState.Status.ORDERED ? value.nextCancelOrderId() : 0);
                     continue;
                 }
-                var required = purpose == CoreLiquidationWorkView.Purpose.INSURANCE
-                        ? com.surprising.aeron.model.CoreLiquidationState.Status.INSURANCE_REQUIRED
+                var required = purpose == CoreLiquidationWorkView.Purpose.INSURANCE ? com.surprising.aeron.model.CoreLiquidationState.Status.INSURANCE_REQUIRED
                         : com.surprising.aeron.model.CoreLiquidationState.Status.ADL_REQUIRED;
                 if (value.status() != required) continue;
                 var instrument = instruments[index];
@@ -99,8 +96,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
         try {
             for (CoreResultCode failure : failures) {
                 if (failure == null) continue;
-                complete(CoreQueryService.QueryResult.encoded(new CoreResponse(
-                        ResponseStatus.REJECTED, ResponseStatus.REJECTED, failure, commandCount)));
+                complete(CoreQueryService.QueryResult.encoded(new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, failure, commandCount)));
                 return;
             }
             var result = LiquidationQueries.workPage(owner.productLine(), requested, ids, actions, receipts, continuation, sourceComplete);
@@ -110,8 +106,7 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
             }
             response = new CoreResponse(ResponseStatus.OK, commandCount, CoreLiquidationWorkCodec.encodeWork(result));
         } catch (QueryTooLargeException tooLarge) {
-            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED,
-                    CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
+            response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.QUERY_RESPONSE_TOO_LARGE, commandCount);
         } catch (IllegalArgumentException | ArithmeticException invalid) {
             response = new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, CoreResultCode.INVALID_COMMAND, commandCount);
         }

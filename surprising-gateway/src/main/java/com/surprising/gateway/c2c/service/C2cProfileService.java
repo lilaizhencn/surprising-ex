@@ -66,9 +66,7 @@ public class C2cProfileService {
         return profileView(profile(user.userId(),false),user.userId());
     }
     @Transactional
-    public Map<String,Object> applyMerchant(JwtPrincipal user,long revision,String application) {
-        return applyMerchant(user,revision,application,null,null);
-    }
+    public Map<String,Object> applyMerchant(JwtPrincipal user,long revision,String application) { return applyMerchant(user,revision,application,null,null); }
     @Transactional
     public Map<String,Object> applyMerchant(JwtPrincipal user,long revision,String application,String targetFiat,String targetAsset) {
         conflictIf(!"NORMAL".equals(user.status()),"账户当前不能申请商家");
@@ -168,8 +166,7 @@ public class C2cProfileService {
     private List<Map<String,Object>> escrow(long userId) {
         return funds.escrowByOwner(userId).stream().map(r->{
             boolean known=r.pending()==0 && r.failed()==0 && r.held().signum()>=0 && r.held().compareTo(BigDecimal.valueOf(Long.MAX_VALUE))<=0;
-            return mapOf("asset",r.asset(),"assetScale",str(r.assetScale()),
-                    "confirmedEscrowUnits",known?r.held().toBigIntegerExact().toString():null,
+            return mapOf("asset",r.asset(),"assetScale",str(r.assetScale()), "confirmedEscrowUnits",known?r.held().toBigIntegerExact().toString():null,
                     "pendingIntentCount",str(r.pending()),"requiresReview",r.failed()>0 || r.held().signum()<0);
         }).toList();
     }

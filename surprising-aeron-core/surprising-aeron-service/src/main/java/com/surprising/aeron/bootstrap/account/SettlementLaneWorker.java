@@ -25,8 +25,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     private final int indexMask;
     private final int orderCheckIndexMask;
     private final AccountPartition lane;
-    @Getter
-    private final Thread thread;
+    @Getter private final Thread thread;
     private final PaddedSequence producerSequence = new PaddedSequence();
     private final PaddedSequence consumerSequence = new PaddedSequence();
     private long cachedConsumerSequence;
@@ -38,13 +37,11 @@ public final class SettlementLaneWorker implements AutoCloseable {
     private volatile boolean parked;
     private volatile boolean parkOnIdle;
     public void setParkOnIdle(boolean parkOnIdle) { this.parkOnIdle = parkOnIdle; }
-    @Getter
-    private volatile Throwable failure;
+    @Getter private volatile Throwable failure;
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity) {
         this(role, lane, requestedCapacity, ignored -> { });
     }
-    public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
-                         java.util.function.Consumer<Throwable> failurePublisher) {
+    public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity, java.util.function.Consumer<Throwable> failurePublisher) {
         this(role, lane, requestedCapacity, failurePublisher, 1);
     }
     public SettlementLaneWorker(String role, AccountPartition lane, int requestedCapacity,
@@ -85,9 +82,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
         long next = producerSequence.value;
         if (next - cachedConsumerSequence >= commands.length) {
             cachedConsumerSequence = consumerSequence.value;
-            if (next - cachedConsumerSequence >= commands.length) {
-                throw new RejectedExecutionException("settlement lane queue is full");
-            }
+            if (next - cachedConsumerSequence >= commands.length) { throw new RejectedExecutionException("settlement lane queue is full"); }
         }
         if (depth() >= commands.length) throw new RejectedExecutionException("settlement lane queue is full");
         commands[(int) next & indexMask] = command;
@@ -128,8 +123,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     public int depth() {
         long direct = 0;
         for (MatcherSettlementRing ring : matcherSettlementRings) direct += ring.depth();
-        return Math.toIntExact((producerSequence.value - consumerSequence.value)
-                + (orderCheckProducerSequence.value - orderCheckConsumerSequence.value) + direct);
+        return Math.toIntExact((producerSequence.value - consumerSequence.value) + (orderCheckProducerSequence.value - orderCheckConsumerSequence.value) + direct);
     }
     public int metricsQueueCapacity() {
         int capacity = Math.addExact(commands.length, orderCheckCommands.length);
@@ -150,8 +144,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             this.parkOnIdle = this.parkOnIdle || (configuration != null && configuration.parkOnIdle());
             int idleSpins = 0;
             while (running || next < (cachedProducerSeq = producerSequence.value)
-                    || orderCheckNext < (cachedOrderCheckProducerSeq = orderCheckProducerSequence.value)
-                    || hasMatcherSettlementWork()) {
+                    || orderCheckNext < (cachedOrderCheckProducerSeq = orderCheckProducerSequence.value) || hasMatcherSettlementWork()) {
                 if (completedHandoff > reboundHandoff) {
                     if (resumedHandoff < completedHandoff) {
                         if (!running) break;
@@ -162,9 +155,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
                     reboundHandoff = completedHandoff;
                 }
                 // 普通队首尚在等 Matcher 或账本输入时， 不能因此停止检查能够完成后续准入的消息。
-                if (orderCheckNext >= cachedOrderCheckProducerSeq) {
-                    cachedOrderCheckProducerSeq = orderCheckProducerSequence.value;
-                }
+                if (orderCheckNext >= cachedOrderCheckProducerSeq) { cachedOrderCheckProducerSeq = orderCheckProducerSequence.value; }
                 if (orderCheckNext < cachedOrderCheckProducerSeq) {
                     int orderCheckIndex = (int) orderCheckNext & orderCheckIndexMask;
                     AccountLaneCommand orderCheck = orderCheckCommands[orderCheckIndex];
@@ -221,9 +212,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             running = false;
             started = true;
             try { failurePublisher.accept(laneFailure); }
-            catch (Throwable reportingFailure) {
-                if (reportingFailure != laneFailure) laneFailure.addSuppressed(reportingFailure);
-            }
+            catch (Throwable reportingFailure) { if (reportingFailure != laneFailure) laneFailure.addSuppressed(reportingFailure); }
         } finally {
             lane.releaseOwnerForHandoff();
         }
@@ -241,8 +230,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
         if (laneFailure != null) throw new IllegalStateException("account lane failed", laneFailure);
     }
     private static boolean ready(Object command) {
-        return command instanceof TradeSettlement event ? event.readyForLane()
-                : ((AccountLaneCommand) command).accountReady();
+        return command instanceof TradeSettlement event ? event.readyForLane() : ((AccountLaneCommand) command).accountReady();
     }
     public boolean hasOrderCheckCapacity() {
         assertHealthy();
@@ -255,10 +243,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             TradeSettlement candidate = ring.peek();
             if (candidate == null) continue;
             long sequence = candidate.coreSequence();
-            if (selected == null || sequence < selectedSequence) {
-                selected = candidate;
-                selectedSequence = sequence;
-            }
+            if (selected == null || sequence < selectedSequence) { selected = candidate; selectedSequence = sequence; }
         }
         return selected;
     }
@@ -268,10 +253,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     }
     private void pollMatcherSettlement(TradeSettlement expected) {
         for (MatcherSettlementRing ring : matcherSettlementRings) {
-            if (ring.peek() == expected) {
-                ring.poll();
-                return;
-            }
+            if (ring.peek() == expected) { ring.poll(); return; }
         }
         throw new IllegalStateException("Matcher settlement publication disappeared");
     }
@@ -292,8 +274,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             return event.coreSequence();
         return 0;
     }
-    @Override
-    public void close() {
+    @Override public void close() {
         running = false;
         boolean interrupted = false;
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -321,16 +302,12 @@ public final class SettlementLaneWorker implements AutoCloseable {
         private static final java.lang.invoke.VarHandle CONSUMER_POSITION_VH;
         static {
             try {
-                CONSUMER_POSITION_VH = java.lang.invoke.MethodHandles.lookup()
-                        .findVarHandle(MatcherSettlementRing.class, "consumerPosition", long.class);
+                CONSUMER_POSITION_VH = java.lang.invoke.MethodHandles.lookup().findVarHandle(MatcherSettlementRing.class, "consumerPosition", long.class);
             } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
         }
         private final TradeSettlement[] events;
         private final int mask;
-        MatcherSettlementRing(int capacity) {
-            events = new TradeSettlement[capacity];
-            mask = capacity - 1;
-        }
+        MatcherSettlementRing(int capacity) { events = new TradeSettlement[capacity]; mask = capacity - 1; }
         boolean isFull() {
             long position = producerPosition;
             if (position - cachedConsumerPosition >= events.length) {
@@ -343,9 +320,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
             long position = producerPosition;
             if (position - cachedConsumerPosition >= events.length) {
                 cachedConsumerPosition = consumerPosition;
-                if (position - cachedConsumerPosition >= events.length) {
-                    throw new RejectedExecutionException("Matcher settlement ring is full");
-                }
+                if (position - cachedConsumerPosition >= events.length) { throw new RejectedExecutionException("Matcher settlement ring is full"); }
             }
             int index = (int) position & mask;
             CoreGuards.rejectStateIf(events[index] != null, "Matcher settlement ring slot was not released");
@@ -355,10 +330,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
         }
         TradeSettlement peek() {
             long position = consumerPosition;
-            if (position >= cachedProducerPosition) {
-                cachedProducerPosition = producerPosition;
-                if (position >= cachedProducerPosition) return null;
-            }
+            if (position >= cachedProducerPosition) { cachedProducerPosition = producerPosition; if (position >= cachedProducerPosition) return null; }
             return events[(int) position & mask];
         }
         void poll() {

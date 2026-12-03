@@ -15,10 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminTelegramBroadcastController {
     private final AuthService auth;
     private final TelegramBroadcastService broadcasts;
-    public AdminTelegramBroadcastController(AuthService auth, TelegramBroadcastService broadcasts) {
-        this.auth = auth;
-        this.broadcasts = broadcasts;
-    }
+    public AdminTelegramBroadcastController(AuthService auth, TelegramBroadcastService broadcasts) { this.auth = auth; this.broadcasts = broadcasts; }
     @GetMapping
     public BroadcastPage list(@RequestHeader("Authorization") String authorization) {
         authorize(authorization);

@@ -29,11 +29,7 @@ import com.surprising.aeron.support.concurrent.LaneSequenceQueue;
 import com.surprising.product.api.ProductLine;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.NavigableSet;
+import java.util.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.agrona.collections.Long2LongHashMap;
@@ -43,27 +39,20 @@ import org.eclipse.collections.impl.set.mutable.primitive.*;
 /** 交易账户与账本的运行时：按产品线和 Lane 保存可变业务状态，Owner 负责命令交接、变化收集和完成水位。 */
 @Accessors(fluent = true, chain = false)
 public final class AccountBook implements AutoCloseable {
-    @Getter
-    final OrderFundsReservation.PendingTracker pendingReservations = new OrderFundsReservation.PendingTracker(this);
-    @Getter
-    ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
+    @Getter final OrderFundsReservation.PendingTracker pendingReservations = new OrderFundsReservation.PendingTracker(this);
+    @Getter ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     long revision;
-    @Getter
-    final LaneTopology topology;
+    @Getter final LaneTopology topology;
     final AccountPartition[] accountLanes;
     final AccountLaneLifecycle laneLifecycle;
     final IntObjectHashMap<MarkPrice> markPrices = new IntObjectHashMap<>();
     final SystemFunds systemFunds = new SystemFunds();
     final IntObjectHashMap<CoreInstrument> instruments = new IntObjectHashMap<>();
     final LongHashSet changedUsers = new LongHashSet();
-    final StateChangeBuffer.OwnerIndexed<Order, Void> changedOrders =
-            new StateChangeBuffer.OwnerIndexed<>(new StateChangeBuffer.Orders());
+    final StateChangeBuffer.OwnerIndexed<Order, Void> changedOrders = new StateChangeBuffer.OwnerIndexed<>(new StateChangeBuffer.Orders());
     final LongHashSet changedReservations = new LongHashSet();
-    @Getter
-    final StateChangeBuffer.Indexed<RiskMarginCalculator.Snapshot, Boolean> changedRiskSnapshots =
-            new StateChangeBuffer.Indexed<>();
-    @Getter
-    final AccountTransactionRollback accountRollback;
+    @Getter final StateChangeBuffer.Indexed<RiskMarginCalculator.Snapshot, Boolean> changedRiskSnapshots = new StateChangeBuffer.Indexed<>();
+    @Getter final AccountTransactionRollback accountRollback;
     volatile Thread owner;
     private static final java.lang.invoke.VarHandle OWNER_THREAD;
     static final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList EMPTY_POSITION_KEYS =
@@ -91,8 +80,7 @@ public final class AccountBook implements AutoCloseable {
                 var route = bizIndex.activeOrders().activeOrderRoute(id);
                 if (route != null) metadataOrderUsers.put(id, route.userId());
             };
-    final StateChangeBuffer.OwnerIndexed<Position, Position.IndexValue> changedPositions =
-            new StateChangeBuffer.OwnerIndexed<>(new StateChangeBuffer.Positions());
+    final StateChangeBuffer.OwnerIndexed<Position, Position.IndexValue> changedPositions = new StateChangeBuffer.OwnerIndexed<>(new StateChangeBuffer.Positions());
     final StateChangeBuffer<RiskScanner.LiquidationOrder> changedLiquidations = new StateChangeBuffer<>();
     final IntHashSet changedMarkPrices = new IntHashSet();
     final IntHashSet changedRiskScans = new IntHashSet();
@@ -114,14 +102,10 @@ public final class AccountBook implements AutoCloseable {
     final int[] accountLaneQueueHighWaterMarks;
     final long[] publishedLaneCommittedSlots;
     final long[] dispatchedLaneCommitSequences;
-    final java.util.ArrayDeque<AccountPartitionCommit> laneCommitEventPool =
-            new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
-    final java.util.ArrayDeque<PlaceOrderCheckEvent> placeOrderCheckEventPool =
-            new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
-    final java.util.ArrayDeque<ReplaceOrderCheckEvent> replacementOrderCheckEventPool =
-            new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
-    final java.util.ArrayDeque<PlaceBatchCheckEvent> placeBatchOrderCheckEventPool =
-            new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
+    final java.util.ArrayDeque<AccountPartitionCommit> laneCommitEventPool = new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
+    final java.util.ArrayDeque<PlaceOrderCheckEvent> placeOrderCheckEventPool = new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
+    final java.util.ArrayDeque<ReplaceOrderCheckEvent> replacementOrderCheckEventPool = new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
+    final java.util.ArrayDeque<PlaceBatchCheckEvent> placeBatchOrderCheckEventPool = new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
     final java.util.ArrayDeque<TradeSettlement> matcherSettlementEventPool = new java.util.ArrayDeque<>();
     final AccountPartitionCommit.Delta[] laneDeltas;
     boolean orderBatchMutationScope;
@@ -218,9 +202,7 @@ public final class AccountBook implements AutoCloseable {
         requireLaneAccess(lane, userId);
         return lane;
     }
-    public AccountPartition accountLaneForUserReadOnly(long userId) {
-        return accountLanes[topology.accountLaneId(userId)];
-    }
+    public AccountPartition accountLaneForUserReadOnly(long userId) { return accountLanes[topology.accountLaneId(userId)]; }
     public void requireLaneAccess(AccountPartition lane, long userId) {
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != topology.accountLaneId(userId) || accountLanes[lane.laneId()] != lane, "account access crossed its owning Lane");
         lane.assertOwner();
@@ -232,10 +214,7 @@ public final class AccountBook implements AutoCloseable {
     public void publishMatcherSettlement(int laneId, int shard, com.surprising.aeron.service.settlement.TradeSettlement event) {
         laneLifecycle.worker(laneId).publishMatcherSettlement(shard, event);
     }
-    public void submitAccountCommand(int laneId, AccountLaneCommand command) {
-        assertOwner();
-        laneLifecycle.worker(laneId).submit(command);
-    }
+    public void submitAccountCommand(int laneId, AccountLaneCommand command) { assertOwner(); laneLifecycle.worker(laneId).submit(command); }
     public int laneWorkerDepth(int laneId) {
         assertOwner();
         CoreGuards.rejectIf(laneId < 0 || laneId >= accountLanes.length, "invalid Lane id");
@@ -268,18 +247,13 @@ public final class AccountBook implements AutoCloseable {
     public void startAccountLanes(TradingCpuAffinity affinity) { laneLifecycle.start(affinity); }
     public void setParkOnIdle(boolean parkOnIdle) { laneLifecycle.setParkOnIdle(parkOnIdle); }
     public boolean ownerLaneAccess() { return laneLifecycle.ownerHasAccess(); }
-    public void releaseCompletedSequentialLaneStage() {
-        if (ownerLaneAccess() && !orderBatchMutationScope) releaseOwnerLaneAccess();
-    }
+    public void releaseCompletedSequentialLaneStage() { if (ownerLaneAccess() && !orderBatchMutationScope) releaseOwnerLaneAccess(); }
     public boolean tryAcquireOwnerLaneAccess() { return laneLifecycle.tryAcquireOwnerAccess(); }
     public void acquireOwnerLaneAccess() { while (!tryAcquireOwnerLaneAccess()) Thread.onSpinWait(); }
     public void releaseOwnerLaneAccess() { laneLifecycle.releaseOwnerAccess(); }
     public void assertAccountLanesHealthy() { laneLifecycle.assertHealthy(); }
     public void recordFailure(Throwable problem) { laneLifecycle.recordFailure(problem); }
-    public void bindLedgerPositionOwner() {
-        assertOwner();
-        if (bizIndex != null) bizIndex.bindBusinessOwner(Thread.currentThread());
-    }
+    public void bindLedgerPositionOwner() { assertOwner(); if (bizIndex != null) bizIndex.bindBusinessOwner(Thread.currentThread()); }
     public long ledgerOrderCheckOpenInterest(String instrumentId) {
         CoreGuards.rejectStateIf(bizIndex == null, "position indexes are not bound");
         return bizIndex.openInterest().openInterestSteps(instrumentId);
@@ -300,10 +274,7 @@ public final class AccountBook implements AutoCloseable {
     }
     void rollbackLedgerControl() {
         if (ledgerControl == null) {
-            if (controlFundsValidated) {
-                rollbackLedgerPositions(controlPositionUndo);
-                controlFundsValidated = false;
-            }
+            if (controlFundsValidated) { rollbackLedgerPositions(controlPositionUndo); controlFundsValidated = false; }
             return;
         }
         ledgerControl.rollbackScope();
@@ -320,10 +291,7 @@ public final class AccountBook implements AutoCloseable {
         if (lane == null && accountLanes != null && accountLanes.length > 0) lane = accountLanes[0];
         CoreGuards.rejectStateIf(lane == null, "risk liquidation batch requires an owning Lane scope");
         RiskScanner.LiquidationBatch batch = lane.riskLiquidationBatch();
-        if (batch == null || batch.capacity() < capacity) {
-            batch = new RiskScanner.LiquidationBatch(capacity);
-            lane.riskLiquidationBatch(batch);
-        }
+        if (batch == null || batch.capacity() < capacity) { batch = new RiskScanner.LiquidationBatch(capacity); lane.riskLiquidationBatch(batch); }
         batch.reset();
         return batch;
     }
@@ -332,9 +300,7 @@ public final class AccountBook implements AutoCloseable {
     public Object controlLaneResult(int laneId) { return controlLanes.result(laneId); }
     public void readFence(long userId, long committedCoreSequence) { laneCoordinator.readFence(userId, committedCoreSequence); }
     public void readFenceAll(long committedCoreSequence) { laneCoordinator.readFenceAll(committedCoreSequence); }
-    public <T> T onLane(long userId, java.util.function.Function<AccountPartition, T> operation) {
-        return onLane(topology.accountLaneId(userId), operation);
-    }
+    public <T> T onLane(long userId, java.util.function.Function<AccountPartition, T> operation) { return onLane(topology.accountLaneId(userId), operation); }
     public <T> T onLane(int laneId, java.util.function.Function<AccountPartition, T> operation) {
         AccountPartition scoped = currentLaneCommandScope();
         if (scoped != null) {
@@ -343,9 +309,7 @@ public final class AccountBook implements AutoCloseable {
         }
         return inLaneCommandScope(accountLanes[laneId], operation);
     }
-    public <T> T onLaneReadOnly(int laneId, java.util.function.Function<AccountPartition, T> operation) {
-        return operation.apply(accountLanes[laneId]);
-    }
+    public <T> T onLaneReadOnly(int laneId, java.util.function.Function<AccountPartition, T> operation) { return operation.apply(accountLanes[laneId]); }
     public <T> T inLaneCommandScope(AccountPartition lane, java.util.function.Function<AccountPartition, T> operation) {
         enterLaneCommandScope(lane);
         try {
@@ -357,46 +321,35 @@ public final class AccountBook implements AutoCloseable {
     public AccountPartition currentLaneCommandScope() {
         Thread current = Thread.currentThread();
         if (current == owner) return ownerLaneScope;
-        if (current instanceof LaneThread laneThread) {
-            AccountPartition lane = laneThread.lane();
-            return lane.commandScopeActive() ? lane : null;
-        }
+        if (current instanceof LaneThread laneThread) { AccountPartition lane = laneThread.lane(); return lane.commandScopeActive() ? lane : null; }
         return null;
     }
     public <T> T readAccountLane(AccountPartition lane, java.util.function.Function<AccountPartition, T> query) {
         return laneCoordinator.readAccountLane(lane, query);
     }
-    public boolean dispatchAccountQuery(long laneMask, AccountLaneCommand query) {
-        return laneCoordinator.dispatchAccountQuery(laneMask, query);
-    }
+    public boolean dispatchAccountQuery(long laneMask, AccountLaneCommand query) { return laneCoordinator.dispatchAccountQuery(laneMask, query); }
     public TradeSettlementChanges currentMatcherSettlementChangesScope() {
         if (Thread.currentThread() == owner) return ownerMatcherSettlementChangesScope;
         AccountPartition lane = currentLaneCommandScope();
         return lane != null ? lane.matcherSettlementChanges() : null;
     }
     public void enterLaneCommandScope(AccountPartition lane) { laneCoordinator.enterLaneCommandScope(lane); }
-    public void enterMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) {
-        laneCoordinator.enterMatcherSettlementScope(lane, changes);
-    }
+    public void enterMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) { laneCoordinator.enterMatcherSettlementScope(lane, changes); }
     public void exitLaneCommandScope(AccountPartition lane) { laneCoordinator.exitLaneCommandScope(lane); }
-    public void exitMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) {
-        laneCoordinator.exitMatcherSettlementScope(lane, changes);
-    }
+    public void exitMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) { laneCoordinator.exitMatcherSettlementScope(lane, changes); }
     public void ensureLaneWorkerCapacity(long laneMask) { laneCoordinator.ensureLaneWorkerCapacity(laneMask); }
     public boolean currentLaneOwns(long userId) {
         AccountPartition scoped = currentLaneCommandScope();
         CoreGuards.rejectStateIf(scoped == null, "account lane command scope is required");
         return topology.accountLaneId(userId) == scoped.laneId();
     }
-    public void applyLaneUsers(AccountPartition lane, org.eclipse.collections.impl.list.mutable.primitive.LongArrayList users,
-                        long coreSequence) {
+    public void applyLaneUsers(AccountPartition lane, org.eclipse.collections.impl.list.mutable.primitive.LongArrayList users, long coreSequence) {
         laneCoordinator.applyLaneUsers(lane, users, coreSequence);
     }
     public void publishLaneCommittedSequence(AccountPartition lane) { laneCoordinator.publishLaneCommittedSequence(lane); }
     static AccountBalance copyBalance(IntObjectHashMap<AccountBalance> balances, int assetId) {
         AccountBalance balance = balances == null ? null : balances.get(assetId);
-        return balance == null ? null : new AccountBalance(balance.userId(), balance.assetId(),
-                balance.availableUnits(), balance.lockedUnits());
+        return balance == null ? null : new AccountBalance(balance.userId(), balance.assetId(), balance.availableUnits(), balance.lockedUnits());
     }
     static IntObjectHashMap<AccountBalance> copyBalances(IntObjectHashMap<AccountBalance> balances) {
         if (balances == null) return null;
@@ -405,8 +358,7 @@ public final class AccountBook implements AutoCloseable {
                         balance.availableUnits(), balance.lockedUnits())));
         return copy;
     }
-    public static LongObjectHashMap<IntObjectHashMap<AccountBalance>> copyAllBalances(
-            LongObjectHashMap<IntObjectHashMap<AccountBalance>> balances) {
+    public static LongObjectHashMap<IntObjectHashMap<AccountBalance>> copyAllBalances(LongObjectHashMap<IntObjectHashMap<AccountBalance>> balances) {
         LongObjectHashMap<IntObjectHashMap<AccountBalance>> copy = new LongObjectHashMap<>(balances.size());
         balances.forEachKeyValue((userId, userBalances) -> copy.put(userId, copyBalances(userBalances)));
         return copy;
@@ -462,35 +414,20 @@ public final class AccountBook implements AutoCloseable {
         TradeSettlementChanges changes = lane.matcherSettlementChanges();
         return changes == null ? laneDeltas[lane.laneId()] : changes.laneDelta(lane.laneId());
     }
-    public void publishUser(AccountPartition lane, long userId, UserAccount value) {
-        laneDelta(lane).putUser(userId, value);
-    }
-    public void publishOrder(AccountPartition lane, long orderId, Order value) {
-        laneDelta(lane).putOrder(orderId, value);
-    }
-    public void publishReservation(AccountPartition lane, long orderId, OrderFundsReservation value) {
-        laneDelta(lane).putReservation(orderId, value);
-    }
-    public void publishPosition(AccountPartition lane, long positionKey, Position value) {
-        laneDelta(lane).putPosition(positionKey, value);
-    }
+    public void publishUser(AccountPartition lane, long userId, UserAccount value) { laneDelta(lane).putUser(userId, value); }
+    public void publishOrder(AccountPartition lane, long orderId, Order value) { laneDelta(lane).putOrder(orderId, value); }
+    public void publishReservation(AccountPartition lane, long orderId, OrderFundsReservation value) { laneDelta(lane).putReservation(orderId, value); }
+    public void publishPosition(AccountPartition lane, long positionKey, Position value) { laneDelta(lane).putPosition(positionKey, value); }
     public void flushPublishedChanges(int laneId) { stateChanges.flushPublishedChanges(laneId, null, null); }
     public void flushPublishedChanges(int laneId, com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
                                com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
         stateChanges.flushPublishedChanges(laneId, changedUsers, changedOrders);
     }
-    public TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) {
-        return laneCoordinator.acquireMatcherSettlementChanges(laneMask);
-    }
-    public void releaseMatcherSettlementChanges(TradeSettlementChanges changes) {
-        laneCoordinator.releaseMatcherSettlementChanges(changes);
-    }
-    @Override
-    public void close() { laneLifecycle.close(); }
+    public TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) { return laneCoordinator.acquireMatcherSettlementChanges(laneMask); }
+    public void releaseMatcherSettlementChanges(TradeSettlementChanges changes) { laneCoordinator.releaseMatcherSettlementChanges(changes); }
+    @Override public void close() { laneLifecycle.close(); }
     public boolean workersStopped() { return laneLifecycle.workersStopped(); }
-    public org.eclipse.collections.api.map.primitive.LongLongMap metadataOrderUsers(Iterable<Long> orderIds) {
-        return stateChanges.metadataOrderUsers(orderIds);
-    }
+    public org.eclipse.collections.api.map.primitive.LongLongMap metadataOrderUsers(Iterable<Long> orderIds) { return stateChanges.metadataOrderUsers(orderIds); }
     public AccountPartitionCommit dispatchLaneMutation(long coreSequence, Iterable<Long> userIds,
             org.eclipse.collections.api.map.primitive.LongLongMap orderUsers, Iterable<Long> triggerIds, long timestamp, long position) {
         return laneCoordinator.dispatchLaneMutation(coreSequence, userIds, orderUsers, triggerIds, timestamp, position);
@@ -498,26 +435,21 @@ public final class AccountBook implements AutoCloseable {
     public AccountPartitionCommit dispatchBatchCommit(long coreSequence, Iterable<Long> userIds,
             org.eclipse.collections.api.map.primitive.LongLongMap orderUsers, long timestamp, long position, long responseUserId,
             OrderResultTarget target, IdIndex identities) {
-        return laneCoordinator.dispatchBatchCommit(coreSequence, userIds, orderUsers, timestamp, position,
-                responseUserId, target, identities);
+        return laneCoordinator.dispatchBatchCommit(coreSequence, userIds, orderUsers, timestamp, position, responseUserId, target, identities);
     }
     public boolean laneCommitComplete(AccountPartitionCommit event) { return laneCoordinator.laneCommitComplete(event); }
     public void releaseLaneCommit(AccountPartitionCommit event) { laneCoordinator.releaseLaneCommit(event); }
     public PlaceOrderCheckEvent acquirePlaceOrderCheck() { return laneCoordinator.acquirePlaceOrderCheck(); }
     public void discardPlaceOrderCheck(PlaceOrderCheckEvent event) { laneCoordinator.discardPlaceOrderCheck(event); }
-    public PlaceOrderCheckEvent dispatchPlaceOrderCheck(
-            long coreSequence, long userId, PlaceOrderCheckEvent event, java.util.UUID commandId,
+    public PlaceOrderCheckEvent dispatchPlaceOrderCheck(long coreSequence, long userId, PlaceOrderCheckEvent event, java.util.UUID commandId,
             SystemFunds.SettlementStatus settlementStatus, int assetId, IdIndex identities, long timestamp, long position) {
-        return laneCoordinator.dispatchPlaceOrderCheck(coreSequence, userId, event, commandId, settlementStatus,
-                assetId, identities, timestamp, position);
+        return laneCoordinator.dispatchPlaceOrderCheck(coreSequence, userId, event, commandId, settlementStatus, assetId, identities, timestamp, position);
     }
     public void releasePlaceOrderCheck(PlaceOrderCheckEvent event) { laneCoordinator.releasePlaceOrderCheck(event); }
-    public ReplaceOrderCheckEvent dispatchReplaceOrderCheck(long sequence, long userId,
-            long originalOrderId, com.surprising.aeron.protocol.AmendOrderCommand amend,
+    public ReplaceOrderCheckEvent dispatchReplaceOrderCheck(long sequence, long userId, long originalOrderId, com.surprising.aeron.protocol.AmendOrderCommand amend,
             com.surprising.aeron.protocol.ReplaceOrderCommand replace,
             com.surprising.aeron.service.order.OrderCheckService.Context decision, int matcherShard, IdIndex identities) {
-        return laneCoordinator.dispatchReplaceOrderCheck(sequence, userId, originalOrderId, amend, replace,
-                decision, matcherShard, identities);
+        return laneCoordinator.dispatchReplaceOrderCheck(sequence, userId, originalOrderId, amend, replace, decision, matcherShard, identities);
     }
     public void releaseReplaceOrderCheck(ReplaceOrderCheckEvent event) { laneCoordinator.releaseReplaceOrderCheck(event); }
     public PlaceBatchCheckEvent dispatchPlaceBatchOrderCheck(long coreSequence, long userId, java.util.UUID commandId,
@@ -548,22 +480,15 @@ public final class AccountBook implements AutoCloseable {
     public boolean hasMatchingNotifications() {
         assertOwner();
         assertAccountLanesHealthy();
-        return placeOrderCheckReadyLanes.get() != 0
-                || hasPlaceOrderCheckNotifications() || hasSettlementNotifications();
+        return placeOrderCheckReadyLanes.get() != 0 || hasPlaceOrderCheckNotifications() || hasSettlementNotifications();
     }
     public boolean hasPlaceOrderCheckNotifications() { return accountOrderCheckReadyShards.get() != 0; }
     public boolean hasSettlementNotifications() { return directSettlementReadyLanes.get() != 0; }
     public void publishDirectMatcherSettlementReady(int laneId) { directSettlementReadyLanes.setBit(laneId); }
     public long takeDirectMatcherSettlementReadyLaneMask() { return directSettlementReadyLanes.getAndClear(); }
-    public ResolvedPlaceOrder collectPlaceOrderCheck(PlaceOrderCheckEvent event) {
-        return laneCoordinator.collectPlaceOrderCheck(event);
-    }
-    public void dispatchMatcherFinancialSettlement(TradeSettlement event) {
-        laneCoordinator.dispatchMatcherFinancialSettlement(event);
-    }
-    public boolean pollMatcherFinancialSettlement(TradeSettlement event) {
-        return laneCoordinator.pollMatcherFinancialSettlement(event);
-    }
+    public ResolvedPlaceOrder collectPlaceOrderCheck(PlaceOrderCheckEvent event) { return laneCoordinator.collectPlaceOrderCheck(event); }
+    public void dispatchMatcherFinancialSettlement(TradeSettlement event) { laneCoordinator.dispatchMatcherFinancialSettlement(event); }
+    public boolean pollMatcherFinancialSettlement(TradeSettlement event) { return laneCoordinator.pollMatcherFinancialSettlement(event); }
     public boolean collectMatcherSettlement(TradeSettlement event, TerminalOrderSink terminalOrderSink,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
             com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
@@ -597,17 +522,12 @@ public final class AccountBook implements AutoCloseable {
     }
     public void rebuildAccountLaneHashes() {
         assertOwner();
-        for (AccountPartition lane : accountLanes) {
-            lane.rebuildLocalHashes();
-            publishLaneCommittedSequence(lane);
-        }
+        for (AccountPartition lane : accountLanes) { lane.rebuildLocalHashes(); publishLaneCommittedSequence(lane); }
     }
     public java.util.List<AccountLaneSnapshot> accountLaneSnapshots(long fenceSequence, TradingCoreState globalState) {
         return snapshotViews.accountLaneSnapshots(fenceSequence, globalState);
     }
-    public boolean selfTradeAllowed(long userId) {
-        return configuration != null && configuration.selfTradeAllowedUsers().contains(userId);
-    }
+    public boolean selfTradeAllowed(long userId) { return configuration != null && configuration.selfTradeAllowedUsers().contains(userId); }
     public boolean hasUnfinishedSettlementRing() { return snapshotViews.hasUnfinishedSettlementRing(); }
     public void requireSnapshotFenceReady() { snapshotViews.requireSnapshotFenceReady(); }
     public boolean hasUncommittedCommandChanges() {
@@ -615,17 +535,12 @@ public final class AccountBook implements AutoCloseable {
         return snapshotProjectionStateDirty() || systemFunds.hasChangedValues() || ledgerControl != null;
     }
     boolean snapshotProjectionStateDirty() {
-        return !changedUsers.isEmpty() || balancesChanged || !changedOrders.isEmpty()
-                || !changedReservations.isEmpty() || !changedPositions.isEmpty()
-                || !changedLiquidations.isEmpty() || !changedMarkPrices.isEmpty()
-                || !changedRiskSnapshots.isEmpty() || !changedRiskScans.isEmpty()
-                || !changedLeverages.isEmpty()
-                || !changedAlgoOrders.isEmpty() || !changedCancelAllAfterTimers.isEmpty()
-                || !changedTriggerOrders.isEmpty() || !changedFeePolicies.isEmpty()
-                || accountRollback.hasCaptured();
+        return !changedUsers.isEmpty() || balancesChanged || !changedOrders.isEmpty() || !changedReservations.isEmpty() || !changedPositions.isEmpty()
+                || !changedLiquidations.isEmpty() || !changedMarkPrices.isEmpty() || !changedRiskSnapshots.isEmpty() || !changedRiskScans.isEmpty()
+                || !changedLeverages.isEmpty() || !changedAlgoOrders.isEmpty() || !changedCancelAllAfterTimers.isEmpty()
+                || !changedTriggerOrders.isEmpty() || !changedFeePolicies.isEmpty() || accountRollback.hasCaptured();
     }
-    public void restoreAccountLaneSnapshots(java.util.List<AccountLaneSnapshot> snapshots, long fenceSequence,
-                                            TradingCoreState globalState) {
+    public void restoreAccountLaneSnapshots(java.util.List<AccountLaneSnapshot> snapshots, long fenceSequence, TradingCoreState globalState) {
         snapshotViews.restoreAccountLaneSnapshots(snapshots, fenceSequence, globalState);
     }
     public static void validateAccountLaneSnapshotManifest(java.util.List<AccountLaneSnapshot> snapshots, long fenceSequence,
@@ -664,25 +579,18 @@ public final class AccountBook implements AutoCloseable {
         systemFunds.endOrderBatchMutationScope();
         orderBatchMutationScope = false;
     }
-    void rejectUnsupportedOrderBatchMutation(String domain) {
-        CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain);
-    }
+    void rejectUnsupportedOrderBatchMutation(String domain) { CoreGuards.rejectStateIf(orderBatchMutationScope, "order batch cannot mutate " + domain); }
     public java.util.function.BooleanSupplier beginCommandRollback(long revisionCheckpoint, long coreSequence) {
         return snapshotViews.beginCommandRollback(revisionCheckpoint, coreSequence);
     }
-    public void rollbackActiveCommand(long revisionCheckpoint, long coreSequence) {
-        snapshotViews.rollbackActiveCommand(revisionCheckpoint, coreSequence);
-    }
+    public void rollbackActiveCommand(long revisionCheckpoint, long coreSequence) { snapshotViews.rollbackActiveCommand(revisionCheckpoint, coreSequence); }
     public void requireRevisionCapacity() {
         assertOwner();
         if (revision == Long.MAX_VALUE) throw new ArithmeticException("runtime command revision overflow");
     }
     public void incrementCommandRevision() {
         assertOwner();
-        if (controlLanes.active()) {
-            controlLanes.recordRevisionDelta();
-            return;
-        }
+        if (controlLanes.active()) { controlLanes.recordRevisionDelta(); return; }
         setMetadata(productLine, Math.incrementExact(revision));
     }
     public void setMetadata(ProductLine productLine, long revision) {
@@ -707,10 +615,7 @@ public final class AccountBook implements AutoCloseable {
         CoreGuards.rejectIf(user == null, "runtime user is not registered: " + userId);
         return user;
     }
-    public UserAccount user(AccountPartition lane, long userId) {
-        requireLaneAccess(lane, userId);
-        return lane.user(userId);
-    }
+    public UserAccount user(AccountPartition lane, long userId) { requireLaneAccess(lane, userId); return lane.user(userId); }
     public AccountBalance balance(long userId, int assetId) { return entityQueries.balance(userId, assetId); }
     public AccountBalance balance(AccountPartition lane, long userId, int assetId) {
         requireLaneAccess(lane, userId);
@@ -722,43 +627,25 @@ public final class AccountBook implements AutoCloseable {
         return copyBalances(lane.userBalances(userId));
     }
     public long nextRiskReservationId(long userId, long cursor) { return entityQueries.nextRiskReservationId(userId, cursor); }
-    public long nextRiskPositionKey(long userId, String cursor, IdIndex identities) {
-        return entityQueries.nextRiskPositionKey(userId, cursor, identities);
-    }
+    public long nextRiskPositionKey(long userId, String cursor, IdIndex identities) { return entityQueries.nextRiskPositionKey(userId, cursor, identities); }
     public boolean hasOpenAccountExposure(long userId) { return entityQueries.hasOpenAccountExposure(userId); }
-    public boolean hasOpenLeverageExposure(CoreLeverageKey key, int symbolId) {
-        return entityQueries.hasOpenLeverageExposure(key, symbolId);
-    }
+    public boolean hasOpenLeverageExposure(CoreLeverageKey key, int symbolId) { return entityQueries.hasOpenLeverageExposure(key, symbolId); }
     public void markUserChanged(long userId) {
         assertOwner();
         AccountPartition lane = currentLaneCommandScope();
         if (lane == null) changedUsers.add(userId);
         else laneDelta(lane.laneId()).putUser(userId, lane.user(userId));
     }
-    public long[] reservationIdsForUser(long userId) {
-        assertOwner();
-        return onLane(userId, lane -> reservationIdsForUser(lane, userId));
-    }
-    public int reservationCountForUser(long userId) {
-        assertOwner();
-        return onLane(userId, lane -> reservationCountForUser(lane, userId));
-    }
-    public long[] reservationIdsForUser(AccountPartition lane, long userId) {
-        return entityQueries.reservationIdsForUser(lane, userId);
-    }
+    public long[] reservationIdsForUser(long userId) { assertOwner(); return onLane(userId, lane -> reservationIdsForUser(lane, userId)); }
+    public int reservationCountForUser(long userId) { assertOwner(); return onLane(userId, lane -> reservationCountForUser(lane, userId)); }
+    public long[] reservationIdsForUser(AccountPartition lane, long userId) { return entityQueries.reservationIdsForUser(lane, userId); }
     public int reservationCountForUser(AccountPartition lane, long userId) {
         requireLaneAccess(lane, userId);
         var ids = lane.reservationIds(userId);
         return ids == null ? 0 : ids.size();
     }
-    public long[] positionKeysForUser(long userId) {
-        assertOwner();
-        return onLane(userId, lane -> positionKeysForUser(lane, userId));
-    }
-    public int positionCountForUser(long userId) {
-        assertOwner();
-        return onLane(userId, lane -> positionCountForUser(lane, userId));
-    }
+    public long[] positionKeysForUser(long userId) { assertOwner(); return onLane(userId, lane -> positionKeysForUser(lane, userId)); }
+    public int positionCountForUser(long userId) { assertOwner(); return onLane(userId, lane -> positionCountForUser(lane, userId)); }
     public long[] positionKeysForUser(AccountPartition lane, long userId) {
         requireLaneAccess(lane, userId);
         LongHashSet keys = lane.positionKeys(userId);
@@ -769,36 +656,22 @@ public final class AccountBook implements AutoCloseable {
         LongHashSet keys = lane.positionKeys(userId);
         return keys == null ? 0 : keys.size();
     }
-    public NavigableSet<CoreLeverageKey> leverageKeysForUser(AccountPartition lane, long userId) {
-        return entityQueries.leverageKeysForUser(lane, userId);
-    }
-    public Long leverage(AccountPartition lane, CoreLeverageKey key) {
-        requireLaneAccess(lane, key.userId());
-        return lane.leverage(key);
-    }
+    public NavigableSet<CoreLeverageKey> leverageKeysForUser(AccountPartition lane, long userId) { return entityQueries.leverageKeysForUser(lane, userId); }
+    public Long leverage(AccountPartition lane, CoreLeverageKey key) { requireLaneAccess(lane, key.userId()); return lane.leverage(key); }
     public Order order(AccountPartition lane, long orderId) { requireLaneAccess(lane); return lane.order(orderId); }
-    public OrderFundsReservation reservation(AccountPartition lane, long orderId) {
-        requireLaneAccess(lane);
-        return lane.reservation(orderId);
-    }
-    public Position position(AccountPartition lane, long positionKey) {
-        requireLaneAccess(lane);
-        return lane.position(positionKey);
-    }
+    public OrderFundsReservation reservation(AccountPartition lane, long orderId) { requireLaneAccess(lane); return lane.reservation(orderId); }
+    public Position position(AccountPartition lane, long positionKey) { requireLaneAccess(lane); return lane.position(positionKey); }
     public Order order(long orderId) { return entityQueries.order(orderId); }
     public OrderFundsReservation reservation(long orderId) { return entityQueries.reservation(orderId); }
     public Position position(long positionKey) { return entityQueries.position(positionKey); }
-    public org.eclipse.collections.impl.list.mutable.primitive.LongArrayList positionKeysForUserAndSymbolPrimitive(
-            long userId, int symbolId) {
+    public org.eclipse.collections.impl.list.mutable.primitive.LongArrayList positionKeysForUserAndSymbolPrimitive(long userId, int symbolId) {
         return entityQueries.positionKeysForUserAndSymbolPrimitive(userId, symbolId);
     }
     public RiskScanner.LiquidationOrder liquidation(long liquidationId) { return entityQueries.liquidation(liquidationId); }
     public RiskScanner.LiquidationOrder activeLiquidation(long userId, int symbolId, CorePositionSide positionSide) {
         return entityQueries.activeLiquidation(userId, symbolId, positionSide);
     }
-    public boolean hasUnresolvedLiquidation(String instrumentId, int symbolId) {
-        return entityQueries.hasUnresolvedLiquidation(instrumentId, symbolId);
-    }
+    public boolean hasUnresolvedLiquidation(String instrumentId, int symbolId) { return entityQueries.hasUnresolvedLiquidation(instrumentId, symbolId); }
     public MarkPrice markPrice(int symbolId) { assertOwner(); return markPrices.get(symbolId); }
     public MarkPrice markPrice(AccountPartition lane, int symbolId) { lane.assertOwner(); return markPrices.get(symbolId); }
     public RiskMarginCalculator.Snapshot riskSnapshot(long positionKey) {
@@ -816,14 +689,10 @@ public final class AccountBook implements AutoCloseable {
     public RiskScanner.State riskScan(int symbolId) { assertOwner(); return riskScans.get(symbolId); }
     public RiskScanner.State firstIncompleteRiskScan() { return marketCatalog.firstIncompleteRiskScan(); }
     public RiskScanner.State firstRiskIncompleteScan() { return marketCatalog.firstRiskIncompleteScan(); }
-    static int compareRiskProgress(RiskScanner.State left, RiskScanner.State right) {
-        return AccountMarketCatalog.compareRiskProgress(left, right);
-    }
+    static int compareRiskProgress(RiskScanner.State left, RiskScanner.State right) { return AccountMarketCatalog.compareRiskProgress(left, right); }
     public int incompleteRiskScanCount() { return marketCatalog.incompleteRiskScanCount(); }
     public long nextLiquidationId() { assertOwner(); return nextLiquidationId; }
-    public CoreTreasuryState systemFundsForQuery(IdIndex identities) {
-        return queryLedgerAtRest(ledger -> SnapshotWriter.writeSystemFunds(ledger, identities));
-    }
+    public CoreTreasuryState systemFundsForQuery(IdIndex identities) { return queryLedgerAtRest(ledger -> SnapshotWriter.writeSystemFunds(ledger, identities)); }
     public <T> T queryLedgerAtRest(java.util.function.Function<SystemFunds, T> read) {
         assertOwner();
         java.util.Objects.requireNonNull(read, "Ledger read is required");
@@ -848,9 +717,7 @@ public final class AccountBook implements AutoCloseable {
             public String next() { return values.next().instrumentId(); }
         };
     }
-    public CoreInstrument instrument(String instrumentId) {
-        return instrument(com.surprising.product.api.utils.InstrumentIds.parse(instrumentId));
-    }
+    public CoreInstrument instrument(String instrumentId) { return instrument(com.surprising.product.api.utils.InstrumentIds.parse(instrumentId)); }
     public CoreInstrument requireInstrument(String instrumentId) {
         CoreInstrument instrument = instrument(instrumentId);
         if (instrument == null) throw new CoreStateRejectedException("INSTRUMENT_NOT_FOUND", "instrument state is missing");
@@ -865,8 +732,7 @@ public final class AccountBook implements AutoCloseable {
     public void updateInstrumentConfiguration(CoreInstrument instrument, CoreInstrument updated) {
         marketCatalog.updateInstrumentConfiguration(instrument, updated);
     }
-    public void updateInstrumentMaintenance(CoreInstrument instrument,
-            com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance maintenance) {
+    public void updateInstrumentMaintenance(CoreInstrument instrument, com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance maintenance) {
         marketCatalog.updateInstrumentMaintenance(instrument, maintenance);
     }
     public Long leverage(CoreLeverageKey key) { assertOwner(); return onLane(key.userId(), lane -> lane.leverage(key)); }
@@ -884,10 +750,7 @@ public final class AccountBook implements AutoCloseable {
         onLane(key.userId(), lane -> {
             lane.storeLeverage(key, leveragePpm);
             HashSet<CoreLeverageKey> userKeys = lane.leverageKeys(key.userId());
-            if (userKeys == null) {
-                userKeys = new HashSet<>();
-                lane.storeLeverageKeys(key.userId(), userKeys);
-            }
+            if (userKeys == null) { userKeys = new HashSet<>(); lane.storeLeverageKeys(key.userId(), userKeys); }
             userKeys.add(key);
             return null;
         });
@@ -940,10 +803,7 @@ public final class AccountBook implements AutoCloseable {
             return null;
         });
     }
-    public CoreCancelAllAfterState cancelAllAfterTimer(CoreCancelAllAfterKey key) {
-        assertOwner();
-        return cancelAllAfterTimers.get(key);
-    }
+    public CoreCancelAllAfterState cancelAllAfterTimer(CoreCancelAllAfterKey key) { assertOwner(); return cancelAllAfterTimers.get(key); }
     public void putCancelAllAfterTimer(CoreCancelAllAfterKey key, CoreCancelAllAfterState timer) {
         assertOwner();
         rejectUnsupportedOrderBatchMutation("timer state");
@@ -951,9 +811,7 @@ public final class AccountBook implements AutoCloseable {
         cancelAllAfterTimers.put(key, timer);
         changedCancelAllAfterTimers.add(key);
     }
-    public void updateCancelAllAfter(long userId, CoreCancelAllAfterCommand command) {
-        algoOps.updateCancelAllAfter(userId, command);
-    }
+    public void updateCancelAllAfter(long userId, CoreCancelAllAfterCommand command) { algoOps.updateCancelAllAfter(userId, command); }
     public CoreTriggerOrderState changedTriggerOrder(long id) { assertOwner(); return changedTriggerOrders.get(id); }
     public CoreTriggerOrderState triggerOrder(long triggerOrderId) {
         assertOwner();
@@ -988,18 +846,13 @@ public final class AccountBook implements AutoCloseable {
     public Map<String, CoreInstrument> instrumentsForRuntime() { return marketCatalog.instrumentsForRuntime(); }
     public Map<CoreLeverageKey, Long> leveragesForRuntime() { return snapshotViews.leveragesForRuntime(); }
     public Map<Long, CoreAlgoOrderState> algoOrdersForRuntime() { return snapshotViews.algoOrdersForRuntime(); }
-    public Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimersForRuntime() {
-        assertOwner();
-        return cancelAllAfterTimers;
-    }
+    public Map<CoreCancelAllAfterKey, CoreCancelAllAfterState> cancelAllAfterTimersForRuntime() { assertOwner(); return cancelAllAfterTimers; }
     public boolean hasTriggerClient(long userId, String clientId) {
         return onLane(userId, lane -> {
             LongHashSet ids = lane.triggerIds(userId);
             if (ids == null) return false;
             var iterator = ids.longIterator();
-            while (iterator.hasNext()) {
-                if (lane.triggerOrder(iterator.next()).clientTriggerOrderId().equals(clientId)) return true;
-            }
+            while (iterator.hasNext()) { if (lane.triggerOrder(iterator.next()).clientTriggerOrderId().equals(clientId)) return true; }
             return false;
         });
     }
@@ -1012,13 +865,10 @@ public final class AccountBook implements AutoCloseable {
                 var iterator = ids.longIterator();
                 while (iterator.hasNext()) {
                     CoreTriggerOrderState trigger = lane.triggerOrder(iterator.next());
-                    if (!trigger.status().open() || !trigger.instrumentId().equals(view.instrumentId())
-                            || trigger.marginMode() != view.marginMode()
+                    if (!trigger.status().open() || !trigger.instrumentId().equals(view.instrumentId()) || trigger.marginMode() != view.marginMode()
                             || trigger.positionSide() != view.positionSide() || trigger.side() != view.side()) continue;
                     capacity = Math.addExact(capacity, trigger.quantitySteps());
-                    if (!view.ocoGroupId().isEmpty() && view.ocoGroupId().equals(trigger.ocoGroupId())) {
-                        sameOcoMax = Math.max(sameOcoMax, trigger.quantitySteps());
-                    }
+                    if (!view.ocoGroupId().isEmpty() && view.ocoGroupId().equals(trigger.ocoGroupId())) sameOcoMax = Math.max(sameOcoMax, trigger.quantitySteps());
                 }
             }
             return Math.addExact(Math.subtractExact(capacity, sameOcoMax), Math.max(sameOcoMax, view.quantitySteps()));
@@ -1066,9 +916,7 @@ public final class AccountBook implements AutoCloseable {
     public void advanceUserRevision(long userId) { advanceUserRevision(userId, 1); }
     public void advanceUserRevision(long userId, long count) { entityMutations.advanceUserRevision(userId, count); }
     public void advanceUserRevision(AccountPartition lane, long userId) { advanceUserRevision(lane, userId, 1); }
-    public void advanceUserRevision(AccountPartition lane, long userId, long count) {
-        entityMutations.advanceUserRevision(lane, userId, count);
-    }
+    public void advanceUserRevision(AccountPartition lane, long userId, long count) { entityMutations.advanceUserRevision(lane, userId, count); }
     public void setUserState(long userId, long revision, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode mode) {
         entityMutations.setUserState(userId, revision, mode);
     }
@@ -1089,31 +937,25 @@ public final class AccountBook implements AutoCloseable {
     }
     public Position updatePositionInLane(AccountPartition lane, long positionKey, long userId, int symbolId, int assetId,
                                          CoreInstrument instrument, long signedQuantitySteps, long entryPriceTicks, long entryValueTicks,
-                                         long realizedPnlUnits, long positionMarginUnits,
-                                         CoreMarginMode marginMode, CorePositionSide positionSide) {
+                                         long realizedPnlUnits, long positionMarginUnits, CoreMarginMode marginMode, CorePositionSide positionSide) {
         return entityMutations.updatePositionInLane(lane, positionKey, userId, symbolId, assetId, instrument,
                 signedQuantitySteps, entryPriceTicks, entryValueTicks, realizedPnlUnits, positionMarginUnits, marginMode, positionSide);
     }
     public Order updateOrderInLane(AccountPartition lane, long orderId, long executed, long remaining, long feeUnits,
-                                   long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision,
-                                   long commitTimestamp, long commitPosition) {
+                                   long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision, long commitTimestamp, long commitPosition) {
         return entityMutations.updateOrderInLane(lane, orderId, executed, remaining, feeUnits, executedValueHigh,
                 executedValueLow, status, revision, commitTimestamp, commitPosition);
     }
-    public Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision,
-                                         long commitTimestamp, long commitPosition) {
+    public Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision, long commitTimestamp, long commitPosition) {
         return entityMutations.updateOrderStatusInLane(lane, orderId, status, revision, commitTimestamp, commitPosition);
     }
-    public OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed, long nextReleased,
-                                               boolean publish) {
+    public OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed, long nextReleased, boolean publish) {
         return entityMutations.updateReservationInLane(lane, orderId, nextConsumed, nextReleased, publish);
     }
     public void replacePosition(long positionKey, Position position) { entityMutations.replacePosition(positionKey, position); }
     public void putLiquidation(RiskScanner.LiquidationOrder liquidation) { entityMutations.putLiquidation(liquidation); }
     public void putMarkPrice(MarkPrice markPrice) { marketCatalog.putMarkPrice(markPrice); }
-    public void putRiskSnapshot(long positionKey, RiskMarginCalculator.Snapshot snapshot) {
-        entityMutations.putRiskSnapshot(positionKey, snapshot);
-    }
+    public void putRiskSnapshot(long positionKey, RiskMarginCalculator.Snapshot snapshot) { entityMutations.putRiskSnapshot(positionKey, snapshot); }
     public void putRiskScan(RiskScanner.State scan) { marketCatalog.putRiskScan(scan); }
     public void updateRiskScanControl(UpdateRiskScanControlCommand command, long updatedAtEpochMillis) {
         marketCatalog.updateRiskScanControl(command, updatedAtEpochMillis);
@@ -1165,14 +1007,11 @@ public final class AccountBook implements AutoCloseable {
     public void rejectOrderInLane(AccountPartition lane, long userId, long orderId, long timestamp, long position) {
         orderOps.rejectOrderInLane(lane, userId, orderId, timestamp, position);
     }
-    public long releaseTerminalReservationInLane(AccountPartition lane, long orderId) {
-        return orderOps.releaseTerminalReservationInLane(lane, orderId);
-    }
+    public long releaseTerminalReservationInLane(AccountPartition lane, long orderId) { return orderOps.releaseTerminalReservationInLane(lane, orderId); }
     public long releaseTerminalReservationInLane(AccountPartition lane, Order preparedOrder, OrderFundsReservation preparedReservation) {
         return orderOps.releaseTerminalReservationInLane(lane, preparedOrder, preparedReservation);
     }
-    public long releaseTerminalReservationInLane(AccountPartition lane, long orderId,
-            Order preparedOrder, OrderFundsReservation preparedReservation) {
+    public long releaseTerminalReservationInLane(AccountPartition lane, long orderId, Order preparedOrder, OrderFundsReservation preparedReservation) {
         return orderOps.releaseTerminalReservationInLane(lane, orderId, preparedOrder, preparedReservation);
     }
     public void putClientOrder(long userId, long clientKey, long orderId) {
@@ -1199,20 +1038,14 @@ public final class AccountBook implements AutoCloseable {
     public void changedOrder(long orderId, Order order) { stateChanges.changedOrder(orderId, order); }
     void changedPosition(long positionKey) { stateChanges.changedPosition(positionKey); }
     void changedPosition(long positionKey, Position position) { stateChanges.changedPosition(positionKey, position); }
-    public org.eclipse.collections.api.iterator.LongIterator changedPositionIterator() {
-        assertOwner();
-        return changedPositions.longIterator();
-    }
+    public org.eclipse.collections.api.iterator.LongIterator changedPositionIterator() { assertOwner(); return changedPositions.longIterator(); }
     public boolean hasChangedPositions() { assertOwner(); return !changedPositions.isEmpty(); }
     public void applyChangedIndexes() { stateChanges.applyChangedIndexes(); }
     public void clearCommittedChanges(IdIndex identities) { stateChanges.clearCommittedChanges(identities); }
     public void retainDirectPositionIdentity(AccountPartition lane, IdIndex identities, CoreInstrument instrument, Order order) {
         stateChanges.retainDirectPositionIdentity(lane, identities, instrument, order);
     }
-    public long committedRevision() {
-        assertOwner();
-        return Math.subtractExact(revision, pendingReservations.totalPendingReservations());
-    }
+    public long committedRevision() { assertOwner(); return Math.subtractExact(revision, pendingReservations.totalPendingReservations()); }
     public void validateControlFunds(boolean externalAdjustment) { stateChanges.validateControlFunds(externalAdjustment); }
     public void appendControlAccountFunds(FundsTotal target) { stateChanges.appendControlAccountFunds(target); }
     public static void prepareBalanceFundsDelta(AccountTransactionRollback.BalancePatches patches, FundsTotal accumulator) {
@@ -1221,17 +1054,14 @@ public final class AccountBook implements AutoCloseable {
     static void appendBalanceFundsDelta(AccountTransactionRollback.BalancePatches balances, FundsTotal accumulator) {
         AccountStateChangeTracker.appendBalanceFundsDelta(balances, accumulator);
     }
-    public Position currentPatchPositionBefore(long positionKey) {
-        return accountRollback.currentPositionBefore(positionKey);
-    }
+    public Position currentPatchPositionBefore(long positionKey) { return accountRollback.currentPositionBefore(positionKey); }
     public void clearChangedKeys() { stateChanges.clearChangedKeys(); }
     static void clearChanged(LongHashSet values) { AccountStateChangeTracker.clearChanged(values); }
     static void clearChanged(IntHashSet values) { AccountStateChangeTracker.clearChanged(values); }
     public LongObjectHashMap<UserAccount> usersForSnapshot() { return snapshotViews.usersForSnapshot(); }
     public LongObjectHashMap<IntObjectHashMap<AccountBalance>> balancesForSnapshot() { return snapshotViews.balancesForSnapshot(); }
     public LongObjectHashMap<Order> ordersForSnapshot() { return snapshotViews.ordersForSnapshot(); }
-    public long openReduceOnlyQuantity(long userId, int symbolId, CorePositionSide positionSide,
-                                CoreOrderSide side, CoreMarginMode marginMode) {
+    public long openReduceOnlyQuantity(long userId, int symbolId, CorePositionSide positionSide, CoreOrderSide side, CoreMarginMode marginMode) {
         assertOwner();
         return onLane(userId, lane -> lane.openReduceOnlyQuantity(userId, symbolId, positionSide, side, marginMode));
     }
@@ -1243,9 +1073,7 @@ public final class AccountBook implements AutoCloseable {
     public LongObjectHashMap<RiskMarginCalculator.Snapshot> riskSnapshotsForSnapshot() { return snapshotViews.riskSnapshotsForSnapshot(); }
     public IntObjectHashMap<RiskScanner.State> riskScansForSnapshot() { return snapshotViews.riskScansForSnapshot(); }
     public int riskScanCount() { assertOwner(); return riskScans.size(); }
-    public void reserveOrder(Order order, OrderFundsReservation reservation, long clientKey) {
-        orderOps.reserveOrder(order, reservation, clientKey);
-    }
+    public void reserveOrder(Order order, OrderFundsReservation reservation, long clientKey) { orderOps.reserveOrder(order, reservation, clientKey); }
     public void reserveOrder(Order order, OrderFundsReservation reservation, long clientKey, long reservedUnits) {
         orderOps.reserveOrder(order, reservation, clientKey, reservedUnits);
     }
@@ -1253,11 +1081,9 @@ public final class AccountBook implements AutoCloseable {
             long userId, ResolvedPlaceOrder command, java.util.UUID commandId, int symbolId, long timestamp, long position) {
         return AccountOrderOperations.preparedOrder(productLine, userId, command, commandId, symbolId, timestamp, position);
     }
-    public void placeOrderInLane(AccountPartition lane, long userId, ResolvedPlaceOrder command,
-            java.util.UUID commandId, long requiredReservation, long clientKey,
+    public void placeOrderInLane(AccountPartition lane, long userId, ResolvedPlaceOrder command, java.util.UUID commandId, long requiredReservation, long clientKey,
             int symbolId, int assetId, long coreSequence, Order prepared, long timestamp, long position) {
-        orderOps.placeOrderInLane(lane, userId, command, commandId, requiredReservation, clientKey,
-                symbolId, assetId, coreSequence, prepared, timestamp, position);
+        orderOps.placeOrderInLane(lane, userId, command, commandId, requiredReservation, clientKey, symbolId, assetId, coreSequence, prepared, timestamp, position);
     }
     public void putPosition(long positionKey, Position position) {
         assertOwner();
@@ -1279,12 +1105,8 @@ public final class AccountBook implements AutoCloseable {
     private static void replacePositionIndexes(AccountPartition lane, long positionKey, Position previous, Position replacement) {
         PositionIndexOps.replacePositionIndexes(lane, positionKey, previous, replacement);
     }
-    public static void indexPosition(AccountPartition lane, long positionKey, Position position) {
-        PositionIndexOps.indexPosition(lane, positionKey, position);
-    }
-    public static void unindexPosition(AccountPartition lane, long positionKey, Position position) {
-        PositionIndexOps.unindexPosition(lane, positionKey, position);
-    }
+    public static void indexPosition(AccountPartition lane, long positionKey, Position position) { PositionIndexOps.indexPosition(lane, positionKey, position); }
+    public static void unindexPosition(AccountPartition lane, long positionKey, Position position) { PositionIndexOps.unindexPosition(lane, positionKey, position); }
     public void markBalancesChanged() { if (currentLaneCommandScope() == null) balancesChanged = true; }
     public static void putClientOrderIndex(AccountPartition lane, long userId, long clientKey, long orderId) {
         ClientOrderIndexOps.putClientOrderIndex(lane, userId, clientKey, orderId);
@@ -1299,15 +1121,13 @@ public final class AccountBook implements AutoCloseable {
         LiquidationIndexOps.removeActiveLiquidation(lane, liquidation);
     }
     static boolean active(RiskScanner.LiquidationOrder liquidation) { return LiquidationIndexOps.active(liquidation); }
-    public TradeSettlement prepareDirectMatcherSettlement(long sequence, long laneMask,
-            Order single, Order[] orders, int count, java.util.UUID commandId, int shard,
+    public TradeSettlement prepareDirectMatcherSettlement(long sequence, long laneMask, Order single, Order[] orders, int count, java.util.UUID commandId, int shard,
             IdIndex identities, long timestamp, long position, List<Long> cancellations, OrderResultTarget target) {
         return laneCoordinator.prepareDirectMatcherSettlement(sequence, laneMask, single, orders, count,
                 commandId, shard, identities, timestamp, position, cancellations, target);
     }
     public TradeSettlement prepareDirectMatcherSettlement(long sequence, long laneMask, PlaceOrderCheckEvent orderCheck,
-            java.util.UUID commandId, int shard, IdIndex identities,
-            long timestamp, long position, List<Long> cancellations, OrderResultTarget target) {
+            java.util.UUID commandId, int shard, IdIndex identities, long timestamp, long position, List<Long> cancellations, OrderResultTarget target) {
         return laneCoordinator.prepareDirectMatcherSettlement(sequence, laneMask, orderCheck, commandId, shard,
                 identities, timestamp, position, cancellations, target);
     }
@@ -1329,12 +1149,10 @@ public final class AccountBook implements AutoCloseable {
     }
     public TradeSettlement prepareDirectCancellation(long sequence, long userId, long orderId,
             java.util.UUID commandId, int shard, IdIndex identities, long timestamp, long position, OrderResultTarget resultTarget) {
-        return laneCoordinator.prepareDirectCancellation(sequence, userId, orderId, commandId, shard,
-                identities, timestamp, position, resultTarget);
+        return laneCoordinator.prepareDirectCancellation(sequence, userId, orderId, commandId, shard, identities, timestamp, position, resultTarget);
     }
     public TradeSettlement prepareDirectCancelBatch(long sequence, boolean finalChunk, long userId, long[] orders,
-            int count, java.util.UUID commandId, int shard, IdIndex identities,
-            long timestamp, long position, OrderResultTarget resultTarget) {
+            int count, java.util.UUID commandId, int shard, IdIndex identities, long timestamp, long position, OrderResultTarget resultTarget) {
         return laneCoordinator.prepareDirectCancelBatch(sequence, finalChunk, userId, orders, count,
                 commandId, shard, identities, timestamp, position, resultTarget);
     }
@@ -1368,8 +1186,7 @@ public final class AccountBook implements AutoCloseable {
                                long userId, com.surprising.aeron.protocol.CoreAlgoOrderCommand command, long clusterTimestamp) {
         algoOps.upsertAlgoOrder(identities, userId, command, clusterTimestamp);
     }
-    public void upsertAlgoOrder(long userId, com.surprising.aeron.protocol.CoreAlgoOrderCommand command,
-                               int symbolId, long clusterTimestamp) {
+    public void upsertAlgoOrder(long userId, com.surprising.aeron.protocol.CoreAlgoOrderCommand command, int symbolId, long clusterTimestamp) {
         algoOps.upsertAlgoOrder(userId, command, symbolId, clusterTimestamp);
     }
     public TriggerOrderOperations triggerOrders() { return triggerOps; }

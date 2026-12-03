@@ -22,18 +22,14 @@ public class C2cMarketService {
     public C2cConfiguration configuration(boolean lock) { return configuration.get(lock); }
     public List<C2cMarket> markets(boolean activeOnly) { return markets.list(activeOnly); }
     public C2cMarket market(UUID id, boolean requireActive) {
-        return markets.find(id, requireActive)
-                .orElseThrow(() -> new IllegalArgumentException("C2C 市场不存在或尚未开放"));
+        return markets.find(id, requireActive).orElseThrow(() -> new IllegalArgumentException("C2C 市场不存在或尚未开放"));
     }
     public boolean validMerchantBondIntent(C2cFundsRepository.Intent intent) {
         boolean reserve = intent.purpose().equals("MERCHANT_BOND");
         long owner = reserve ? intent.sourceUserId() : intent.targetUserId();
         long escrow = reserve ? intent.targetUserId() : intent.sourceUserId();
-        return escrow == configuration().escrowUserId()
-                && bonds.matches(intent.ownerId(), intent.asset(), intent.amountUnits(), owner);
+        return escrow == configuration().escrowUserId() && bonds.matches(intent.ownerId(), intent.asset(), intent.amountUnits(), owner);
     }
-    public void requireMerchantBond(long userId) {
-        if (!bonds.coversCurrentPolicy(userId)) throw C2cProblem.conflict("商家质押尚未确认，请先完成质押");
-    }
+    public void requireMerchantBond(long userId) { if (!bonds.coversCurrentPolicy(userId)) throw C2cProblem.conflict("商家质押尚未确认，请先完成质押"); }
     public void requireOpen() { if (!configuration().enabled()) throw C2cProblem.conflict("C2C 暂未开放"); }
 }

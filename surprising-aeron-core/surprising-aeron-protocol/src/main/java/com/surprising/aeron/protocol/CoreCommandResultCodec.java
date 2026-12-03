@@ -24,15 +24,12 @@ public final class CoreCommandResultCodec {
         CoreGuards.rejectIf(orders == null || executions == null, "command result fields are required");
         CoreGuards.rejectIf(orders.size() > MAX_ITEMS || executions.size() > MAX_ITEMS, "command result is too large");
         int ordersLength = Integer.BYTES * 2;
-        for (CoreOrderStateSource order : orders) {
-            ordersLength = Math.addExact(ordersLength, CoreStateQueryCodec.encodedOrderStateLength(order));
-        }
+        for (CoreOrderStateSource order : orders) { ordersLength = Math.addExact(ordersLength, CoreStateQueryCodec.encodedOrderStateLength(order)); }
         int length = Math.addExact(Integer.BYTES * 2, ordersLength);
         length = Math.addExact(length, Integer.BYTES);
         return Math.addExact(length, Math.multiplyExact(executions.size(), EXECUTION_LENGTH));
     }
-    public static int encodeInto(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions,
-                                 byte[] destination, int offset) {
+    public static int encodeInto(List<? extends CoreOrderStateSource> orders, List<CoreExecutionView> executions, byte[] destination, int offset) {
         CoreGuards.rejectIf(destination == null || offset < 0, "command result fields are required");
         int length = encodedLength(orders, executions);
         CoreGuards.rejectIf(offset > destination.length - length, "command result destination is too small");
@@ -81,23 +78,18 @@ public final class CoreCommandResultCodec {
         if (ordersLength < 0 || ordersLength > buffer.remaining() - Integer.BYTES) {
             throw new ProtocolException("invalid command result orders length: " + ordersLength);
         }
-        List<CoreOrderStateView> orderViews =
-                CoreStateQueryCodec.decodeOpenOrdersList(encoded, buffer.position(), ordersLength);
+        List<CoreOrderStateView> orderViews = CoreStateQueryCodec.decodeOpenOrdersList(encoded, buffer.position(), ordersLength);
         buffer.position(buffer.position() + ordersLength);
         requireRemaining(buffer, Integer.BYTES);
         int executionCount = buffer.getInt();
-        if (executionCount < 0 || executionCount > MAX_ITEMS
-                || (long) executionCount * EXECUTION_LENGTH != buffer.remaining()) {
+        if (executionCount < 0 || executionCount > MAX_ITEMS || (long) executionCount * EXECUTION_LENGTH != buffer.remaining()) {
             throw new ProtocolException("invalid command result execution count: " + executionCount);
         }
         java.util.ArrayList<CoreExecutionView> executions = new java.util.ArrayList<>(executionCount);
         for (int index = 0; index < executionCount; index++) {
-            executions.add(new CoreExecutionView(buffer.getLong(), buffer.getLong(), buffer.getLong(),
-                    buffer.getLong(), buffer.getLong(), buffer.getLong()));
+            executions.add(new CoreExecutionView(buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getLong()));
         }
         return new CoreCommandResultView(orderViews, executions);
     }
-    private static void requireRemaining(ByteBuffer buffer, int length) {
-        if (buffer.remaining() < length) throw new ProtocolException("truncated command result");
-    }
+    private static void requireRemaining(ByteBuffer buffer, int length) { if (buffer.remaining() < length) throw new ProtocolException("truncated command result"); }
 }

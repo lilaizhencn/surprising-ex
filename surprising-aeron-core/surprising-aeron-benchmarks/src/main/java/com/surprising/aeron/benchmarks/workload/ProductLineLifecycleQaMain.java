@@ -18,8 +18,7 @@ public final class ProductLineLifecycleQaMain {
         W4LifecycleQaMain.main(args);
         Path manifest = Path.of(manifestValue);
         List<String> normalized = Files.readAllLines(manifest, StandardCharsets.UTF_8).stream()
-                .map(line -> line.equals("W4_STATUS=REAL_PASS") ? "TEST_STATUS=PASS" : line)
-                .toList();
+                .map(line -> line.equals("W4_STATUS=REAL_PASS") ? "TEST_STATUS=PASS" : line).toList();
         Files.write(manifest, normalized, StandardCharsets.UTF_8);
         log.info("PRODUCT_LINE_TEST=PASS path={}", manifest);
     }

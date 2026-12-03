@@ -12,10 +12,7 @@ import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -45,18 +42,14 @@ public class TelegramTradeHandler {
     public void renderTradeCenter(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());
         Locale loc = locale(i18n, tgUser);
-        String text = t(i18n, "trade.title", loc, "⚡ <b>Surprising 交易中心</b>") + "\n" + DIV + "\n"
-                + t(i18n, "trade.choose_action", loc, "请选择交易方式：");
-        render(botClient, chatId, messageId, text, kb(
-                row(webApp(t(i18n, "menu.open_miniapp_btn", loc, "🚀 打开 Mini App"), properties.getWebappUrl())),
+        String text = t(i18n, "trade.title", loc, "⚡ <b>Surprising 交易中心</b>") + "\n" + DIV + "\n" + t(i18n, "trade.choose_action", loc, "请选择交易方式：");
+        render(botClient, chatId, messageId, text, kb(row(webApp(t(i18n, "menu.open_miniapp_btn", loc, "🚀 打开 Mini App"), properties.getWebappUrl())),
                 row(cb("🟢 Buy BTC", "trade:fast:BTC-USDT:BUY"), cb("🔴 Sell BTC", "trade:fast:BTC-USDT:SELL")),
                 row(cb("🟢 Buy ETH", "trade:fast:ETH-USDT:BUY"), cb("🔴 Sell ETH", "trade:fast:ETH-USDT:SELL")),
-                row(cb(t(i18n, "menu.btn.positions", loc, "📈 持仓"), "menu:positions"),
-                        cb(t(i18n, "menu.btn.back", loc, "⬅️ 返回"), "menu:main"))));
+                row(cb(t(i18n, "menu.btn.positions", loc, "📈 持仓"), "menu:positions"), cb(t(i18n, "menu.btn.back", loc, "⬅️ 返回"), "menu:main"))));
     }
     public void startFastTradeQtyStep(long chatId, Long messageId, TelegramUser tgUser, String symbol, String side) {
-        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.TRADE_AWAITING_QUANTITY,
-                Map.of("symbol", symbol, "side", side), 5);
+        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.TRADE_AWAITING_QUANTITY, Map.of("symbol", symbol, "side", side), 5);
         String text = """
                 🔢 <b>输入下单委托数量</b>
                 %s
@@ -84,8 +77,7 @@ public class TelegramTradeHandler {
 
                 """.formatted(DIV, symbol, sideLabel(side), qty.toPlainString()));
         sendSecurityConfirm(botClient, sessionService, chatId, tgUser.id(), securityService.getSettings(userId).securityMode(), state, sb,
-                "✅ 确认市价下单", "trade:confirm_execute", "❌ 取消下单", "❌ 取消", "menu:trade",
-                TelegramSessionState.Step.TRADE_AWAITING_CREDENTIAL, "下单");
+                "✅ 确认市价下单", "trade:confirm_execute", "❌ 取消下单", "❌ 取消", "menu:trade", TelegramSessionState.Step.TRADE_AWAITING_CREDENTIAL, "下单");
     }
 
     public void handleCredentialInput(long chatId, TelegramUser tgUser, String credential, TelegramSessionState state) {
@@ -125,8 +117,7 @@ public class TelegramTradeHandler {
                     📦 <b>委托数量:</b> <code>%s</code>
                     🆔 <b>客户端单号:</b> <code>%s</code>
                     ⚡ <b>状态:</b> 🟢 撮合核心已受理""".formatted(DIV, symbol, side == OrderSide.BUY ? "🟢 买入/做多" : "🔴 卖出/做空", qty.toPlainString(), clientOrderId);
-            render(botClient, chatId, messageId, text, kb(row(cb("📈 查看我的持仓", "menu:positions"), cb("⚡ 继续快捷交易", "menu:trade")),
-                    row(backMain())));
+            render(botClient, chatId, messageId, text, kb(row(cb("📈 查看我的持仓", "menu:positions"), cb("⚡ 继续快捷交易", "menu:trade")), row(backMain())));
         } else {
             String text = "❌ <b>下单未成功:</b> " + errMsg(errorMsg, "保证金不足或核心服务暂不可用") + "\n\n请检查账户保证金余额后重试。";
             render(botClient, chatId, messageId, text, kb(row(cb("🔄 重新下单", "menu:trade")), row(backMain())));

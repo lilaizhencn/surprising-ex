@@ -18,14 +18,9 @@ final class DeferredSessionResponses {
     private SessionQueue cursor;
     private int bytes, size;
     private final UnsafeBuffer buffer = new UnsafeBuffer(new byte[0]);
-    void offer(TransportSession session, DirectBuffer source, int length) {
-        offer(session, source, length, System::nanoTime);
-    }
+    void offer(TransportSession session, DirectBuffer source, int length) { offer(session, source, length, System::nanoTime); }
     void offer(TransportSession session, DirectBuffer source, int length, java.util.function.LongSupplier clock) {
-        if (session.isClosing()) {
-            if (size != 0) remove(session.id());
-            return;
-        }
+        if (session.isClosing()) { if (size != 0) remove(session.id()); return; }
         SessionQueue queue = size == 0 ? null : sessions.get(session.id());
         if (queue == null) {
             long result = session.offer(source, 0, length);
@@ -106,8 +101,7 @@ final class DeferredSessionResponses {
         queue.responses.clear();
     }
     private static boolean retryable(long result) {
-        return result == Publication.BACK_PRESSURED || result == Publication.ADMIN_ACTION
-                || result == Publication.NOT_CONNECTED;
+        return result == Publication.BACK_PRESSURED || result == Publication.ADMIN_ACTION || result == Publication.NOT_CONNECTED;
     }
     private static final byte[] EMPTY = new byte[0];
     @RequiredArgsConstructor(access = AccessLevel.PACKAGE)

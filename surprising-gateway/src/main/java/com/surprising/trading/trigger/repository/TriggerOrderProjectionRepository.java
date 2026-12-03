@@ -48,8 +48,7 @@ public class TriggerOrderProjectionRepository {
             boolean more = values.size() > limit;
             var page = List.copyOf(more ? values.subList(0, limit) : values);
             var last = page.isEmpty() ? null : page.getLast();
-            String next = !more ? null : AdminCursorPage.encodeCursor(
-                    Instant.ofEpochMilli(last.createdAtEpochMillis()), last.triggerOrderId());
+            String next = !more ? null : AdminCursorPage.encodeCursor(Instant.ofEpochMilli(last.createdAtEpochMillis()), last.triggerOrderId());
             return new Page(page, next, more, ordering);
         } catch (DataAccessException unavailable) { throw unavailable(unavailable); }
     }
@@ -67,11 +66,8 @@ public class TriggerOrderProjectionRepository {
             return v;
         } catch (RuntimeException invalid) { throw new ReadViewUnavailableException("TRIGGER_READ_VIEW_INVALID", invalid); }
     }
-    private static ReadViewUnavailableException unavailable(Exception cause) {
-        return new ReadViewUnavailableException("TRIGGER_READ_VIEW_UNAVAILABLE", cause);
-    }
-    private <T> List<T> readAssociated(ProductLine product, String sql, String orderBy,
-            com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper, Object... values) {
+    private static ReadViewUnavailableException unavailable(Exception cause) { return new ReadViewUnavailableException("TRIGGER_READ_VIEW_UNAVAILABLE", cause); }
+    private <T> List<T> readAssociated(ProductLine product, String sql, String orderBy, com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper, Object... values) {
         return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);
     }
 }

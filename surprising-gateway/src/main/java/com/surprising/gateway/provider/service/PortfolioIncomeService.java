@@ -50,8 +50,7 @@ public class PortfolioIncomeService {
         groups.put("trading", group(trading, data));
         for (var product : ProductLine.values())
             groups.put(accountType(product), product == ProductLine.SPOT ? groups.get("funding") : group(EnumSet.of(product), data));
-        return new Summary("USDT", PortfolioIncomePeriod.ZONE.getId(), Instant.ofEpochMilli(opening),
-                Instant.ofEpochMilli(now), Map.copyOf(groups));
+        return new Summary("USDT", PortfolioIncomePeriod.ZONE.getId(), Instant.ofEpochMilli(opening), Instant.ofEpochMilli(now), Map.copyOf(groups));
     }
     private Income group(Set<ProductLine> scope, Data data) {
         var candidates = new TreeSet<Long>(Comparator.reverseOrder());
@@ -75,8 +74,7 @@ public class PortfolioIncomeService {
         if (selected == data.opening()) return unavailable("PERIOD_START", current, selected);
         for (var product : scope) {
             var base = cut(data, product, data.opening());
-            if (base == null || !base.opening() || base.coveredFrom() > data.opening()
-                    || cut(data, product, selected).coveredFrom() > data.opening())
+            if (base == null || !base.opening() || base.coveredFrom() > data.opening() || cut(data, product, selected).coveredFrom() > data.opening())
                 return unavailable("HISTORY_UNAVAILABLE", current, selected);
         }
         if (!reconciled(scope, data.opening(), data)) return unavailable("HISTORY_UNAVAILABLE", current, selected);
@@ -173,7 +171,6 @@ public class PortfolioIncomeService {
     private record RateKey(String asset, long time, long position) {}
     private record Data(long user, long opening, long now, Map<ProductLine, NavigableMap<Long, Cut>> cuts,
                         List<Flow> flows, Map<String, Long> scales, Map<RateKey, Optional<BigDecimal>> rates) {}
-    public record Income(boolean available, String status, String amountUsdt, String percent,
-                         String currentEquityUsdt, String openingEquityUsdt, Instant asOf) {}
+    public record Income(boolean available, String status, String amountUsdt, String percent, String currentEquityUsdt, String openingEquityUsdt, Instant asOf) {}
     public record Summary(String currency, String timeZone, Instant periodStart, Instant generatedAt, Map<String, Income> groups) {}
 }

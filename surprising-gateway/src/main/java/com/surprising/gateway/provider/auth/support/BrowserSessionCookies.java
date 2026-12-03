@@ -26,10 +26,7 @@ public final class BrowserSessionCookies {
     public static String anySessionToken(HttpServletRequest request) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null) return null;
-        for (String client : CLIENTS) {
-            String val = findCookie(cookies, sessionCookieName(client));
-            if (val != null) return val;
-        }
+        for (String client : CLIENTS) { String val = findCookie(cookies, sessionCookieName(client)); if (val != null) return val; }
         return null;
     }
     public static String anySessionToken(String cookieHeader) {
@@ -53,7 +50,5 @@ public final class BrowserSessionCookies {
         if (Guards.hasText(domain)) b.domain(domain);
         return b.build();
     }
-    public static ResponseCookie clearedSessionCookie(GatewayProperties properties, String client) {
-        return sessionCookie(properties, client, "", Duration.ZERO);
-    }
+    public static ResponseCookie clearedSessionCookie(GatewayProperties properties, String client) { return sessionCookie(properties, client, "", Duration.ZERO); }
 }

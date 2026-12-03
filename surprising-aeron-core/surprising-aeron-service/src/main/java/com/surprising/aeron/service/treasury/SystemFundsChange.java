@@ -21,10 +21,7 @@ public final class SystemFundsChange {
     private long[] clearingUnits;
     private int size;
     public SystemFundsChange() { this(SINGLE_COMMAND_CAPACITY); }
-    public SystemFundsChange(int capacity) {
-        CoreGuards.rejectIf(capacity <= 0, "treasury delta capacity must be positive");
-        this.capacity = capacity;
-    }
+    public SystemFundsChange(int capacity) { CoreGuards.rejectIf(capacity <= 0, "treasury delta capacity must be positive"); this.capacity = capacity; }
     public void addFee(int assetId, long units) {
         int index = entry(assetId);
         if (feeUnits == null) firstFeeUnits = Math.addExact(firstFeeUnits, units);

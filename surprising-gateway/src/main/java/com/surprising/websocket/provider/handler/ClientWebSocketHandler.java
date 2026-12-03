@@ -25,8 +25,7 @@ public class ClientWebSocketHandler {
     private final WebSocketAuthenticator authenticator;
     private final com.surprising.gateway.provider.product.GatewayProductServices products;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
-    public ClientWebSocketHandler(ObjectMapper objectMapper, SubscriptionRegistry registry, WebSocketProperties properties,
-                                  WebSocketAuthenticator authenticator,
+    public ClientWebSocketHandler(ObjectMapper objectMapper, SubscriptionRegistry registry, WebSocketProperties properties, WebSocketAuthenticator authenticator,
                                   com.surprising.gateway.provider.product.GatewayProductServices products,
                                   com.surprising.gateway.provider.service.GatewayRequestLimits limits) {
         this.objectMapper = objectMapper;
@@ -84,8 +83,7 @@ public class ClientWebSocketHandler {
                 var proof = objectMapper.treeToValue(envelope, ApiKeyProof.class);
                 Guards.rejectIf(proof.id() != null && proof.id().length() > 64, "websocket id is too long");
                 var challenge = connection.apiChallenge();
-                long user = authenticator.authenticateApiKey(proof.apiKey(), connection.clientIp(),
-                        proof.timestamp(), proof.signature(), challenge.challenge());
+                long user = authenticator.authenticateApiKey(proof.apiKey(), connection.clientIp(), proof.timestamp(), proof.signature(), challenge.challenge());
                 try {
                     connection.renewLimits(limits.renewSocket(connection.clientIp(), user, connection.id()));
                     connection.authenticateApiKey(user, proof.apiKey(), challenge);
@@ -104,8 +102,7 @@ public class ClientWebSocketHandler {
             log.debug("ws.command.start session={} op={}", session.id(), op);
             switch (op) {
                 case "apichallenge" -> connection.send(objectMapper.writeValueAsString(new WsServerMessage(
-                        "apiChallenge", command.id(), null, null, null, null, null,
-                        connection.issueApiChallenge(), null, java.time.Instant.now())));
+                        "apiChallenge", command.id(), null, null, null, null, null, connection.issueApiChallenge(), null, java.time.Instant.now())));
                 case "authenticate" -> authenticate(connection, command);
                 case "subscribe" -> subscribe(connection, command);
                 case "unsubscribe" -> unsubscribe(connection, command);
@@ -155,8 +152,7 @@ public class ClientWebSocketHandler {
     }
     private void authenticate(ClientConnection connection, WsClientCommand command) {
         limits.checkSocketAuthentication(connection.clientIp());
-        String token = Guards.hasText(command.token())
-                ? command.token() : connection.browserSessionToken();
+        String token = Guards.hasText(command.token()) ? command.token() : connection.browserSessionToken();
         var principal = authenticator.principal(token, connection.clientIp());
         long userId = principal.operatingUserId();
         try {

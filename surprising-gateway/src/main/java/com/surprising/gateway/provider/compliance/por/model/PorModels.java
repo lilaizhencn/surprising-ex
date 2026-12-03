@@ -13,8 +13,7 @@ public final class PorModels {
     public record UserPorProofResponse(long userId, String snapshotId, String rootHash, long userLiabilityUsd, String userNonce,
             List<MerkleProofStep> proofPath, Instant snapshotTime
     ) {}
-    public record VerifyPorProofRequest(String rootHash, long userId, long userLiabilityUsd, String userNonce,
-            List<MerkleProofStep> proofPath
+    public record VerifyPorProofRequest(String rootHash, long userId, long userLiabilityUsd, String userNonce, List<MerkleProofStep> proofPath
     ) {}
     public record VerifyPorProofResponse(boolean valid, String computedRootHash, String expectedRootHash) {}
 }

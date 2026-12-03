@@ -16,9 +16,7 @@ public final class InstrumentIds {
         long result = 0;
         for (int index = 0; index < value.length(); index++) {
             char digit = value.charAt(index);
-            if (digit < '0' || digit > '9') {
-                throw new IllegalArgumentException("instrumentId must contain decimal digits only");
-            }
+            if (digit < '0' || digit > '9') { throw new IllegalArgumentException("instrumentId must contain decimal digits only"); }
             result = result * 10 + digit - '0';
         }
         if (result > Integer.MAX_VALUE) { throw new IllegalArgumentException("instrumentId exceeds supported range"); }
@@ -26,15 +24,11 @@ public final class InstrumentIds {
     }
 
     public static int parse(byte[] source, int offset, int length) {
-        if (source == null || length <= 0 || length > 10 || source[offset] == '0') {
-            throw new IllegalArgumentException("positive canonical instrumentId is required");
-        }
+        if (source == null || length <= 0 || length > 10 || source[offset] == '0') throw new IllegalArgumentException("positive canonical instrumentId is required");
         long result = 0;
         for (int index = 0; index < length; index++) {
             byte digit = source[offset + index];
-            if (digit < '0' || digit > '9') {
-                throw new IllegalArgumentException("instrumentId must contain decimal digits only");
-            }
+            if (digit < '0' || digit > '9') { throw new IllegalArgumentException("instrumentId must contain decimal digits only"); }
             result = result * 10 + digit - '0';
         }
         if (result > Integer.MAX_VALUE) { throw new IllegalArgumentException("instrumentId exceeds supported range"); }

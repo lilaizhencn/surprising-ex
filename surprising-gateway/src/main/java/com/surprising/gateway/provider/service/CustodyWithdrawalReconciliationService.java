@@ -23,8 +23,7 @@ public class CustodyWithdrawalReconciliationService {
     private final CustodyWithdrawalRefundService refundService;
     private final ObjectMapper objectMapper;
     public CustodyWithdrawalReconciliationService(CustodyWithdrawalRepository repository, CustodyWithdrawalStateService states,
-                                                  CustodyWalletClient walletClient, CustodyWithdrawalRefundService refundService,
-                                                  ObjectMapper objectMapper) {
+                                                  CustodyWalletClient walletClient, CustodyWithdrawalRefundService refundService, ObjectMapper objectMapper) {
         this.states = states;
         this.walletClient = walletClient;
         this.refundService = refundService;
@@ -32,8 +31,7 @@ public class CustodyWithdrawalReconciliationService {
     }
     public void reconcile(WithdrawalRecord record) {
         if (Guards.isBlank(record.externalReference())) return;
-        List<Map<String, Object>> matches = walletClient.withdrawalsByExternalReference(
-                record.externalReference(), record.chain(), record.assetSymbol(), 2);
+        List<Map<String, Object>> matches = walletClient.withdrawalsByExternalReference(record.externalReference(), record.chain(), record.assetSymbol(), 2);
         if (matches == null || matches.size() != 1 || !record.externalReference().equals(matches.getFirst().get("externalReference"))
                 || !matchesRecord(record, matches.getFirst())) return;
         Map<String, Object> walletRecord = matches.getFirst();
@@ -55,10 +53,8 @@ public class CustodyWithdrawalReconciliationService {
         String asset = stringValue(w.get("assetSymbol"), stringValue(w.get("asset"), null));
         String amount = stringValue(w.get("amount"), stringValue(w.get("withdrawalAmount"), null));
         if (walletId == null || (r.walletWithdrawalId() != null && !r.walletWithdrawalId().equals(walletId))
-                || !r.toAddress().equals(stringValue(w.get("toAddress"), null))
-                || !r.fundingSource().equals(w.get("fundingSource"))
-                || !("user:" + r.userId()).equals(stringValue(w.get("subject"), null))
-                || chain == null || asset == null || amount == null
+                || !r.toAddress().equals(stringValue(w.get("toAddress"), null)) || !r.fundingSource().equals(w.get("fundingSource"))
+                || !("user:" + r.userId()).equals(stringValue(w.get("subject"), null)) || chain == null || asset == null || amount == null
                 || !r.chain().equalsIgnoreCase(chain) || !r.assetSymbol().equalsIgnoreCase(asset))
             return false;
         try { return new BigDecimal(amount).compareTo(new BigDecimal(r.fees().receivedAmount())) == 0; }

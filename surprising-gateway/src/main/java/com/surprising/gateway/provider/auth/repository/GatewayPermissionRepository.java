@@ -3,9 +3,7 @@ package com.surprising.gateway.provider.auth.repository;
 import com.surprising.gateway.provider.auth.model.AuthModels.AdminPermissionResponse;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
@@ -16,8 +14,7 @@ public class GatewayPermissionRepository {
     private final JpaSqlOperations jdbcTemplate;
     public GatewayPermissionRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public List<AdminPermissionResponse> findAllResponses() {
-        return jdbcTemplate.query(
-                "SELECT permission_code, permission_name, description, created_at FROM gateway_permissions ORDER BY permission_code",
+        return jdbcTemplate.query("SELECT permission_code, permission_name, description, created_at FROM gateway_permissions ORDER BY permission_code",
                 AdminPermissionResponse.class);
     }
     public Map<String, PermissionRecord> findByCodes(Collection<String> permissionCodes) {

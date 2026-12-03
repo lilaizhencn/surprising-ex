@@ -13,10 +13,7 @@ import tools.jackson.databind.ObjectMapper;
 public class AnnouncementAuditRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-    public AnnouncementAuditRepository(JpaSqlOperations jdbc, ObjectMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
-    }
+    public AnnouncementAuditRepository(JpaSqlOperations jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
     public List<AuditEntry> list(long id) {
         return jdbc.query("""
                 SELECT audit_id, announcement_id, action, admin_user_id, admin_username, reason, snapshot::text AS snapshot, created_at

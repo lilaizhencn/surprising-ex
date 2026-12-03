@@ -10,21 +10,14 @@ import org.eclipse.collections.impl.map.mutable.primitive.*;
 public final class LiquidationIndexOps {
     private LiquidationIndexOps() {}
     public static boolean active(RiskScanner.LiquidationOrder liquidation) {
-        return liquidation.status() != CoreLiquidationState.Status.COMPLETED
-                && liquidation.status() != CoreLiquidationState.Status.CANCELED;
+        return liquidation.status() != CoreLiquidationState.Status.COMPLETED && liquidation.status() != CoreLiquidationState.Status.CANCELED;
     }
     public static void indexActiveLiquidation(AccountPartition lane, RiskScanner.LiquidationOrder liquidation) {
         if (!active(liquidation)) return;
         IntObjectHashMap<LongObjectHashMap<Long>> bySymbol = lane.activeLiquidations(liquidation.userId());
-        if (bySymbol == null) {
-            bySymbol = new IntObjectHashMap<>();
-            lane.storeActiveLiquidations(liquidation.userId(), bySymbol);
-        }
+        if (bySymbol == null) { bySymbol = new IntObjectHashMap<>(); lane.storeActiveLiquidations(liquidation.userId(), bySymbol); }
         LongObjectHashMap<Long> bySide = bySymbol.get(liquidation.symbolId());
-        if (bySide == null) {
-            bySide = new LongObjectHashMap<>();
-            bySymbol.put(liquidation.symbolId(), bySide);
-        }
+        if (bySide == null) { bySide = new LongObjectHashMap<>(); bySymbol.put(liquidation.symbolId(), bySide); }
         Long current = bySide.get(liquidation.positionSide().ordinal());
         CoreGuards.rejectStateIf(current != null && current != liquidation.liquidationId(), "multiple active runtime liquidations for one position");
         bySide.put(liquidation.positionSide().ordinal(), liquidation.liquidationId());

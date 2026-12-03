@@ -28,8 +28,7 @@ public class AuthController {
     }
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegisterRequest req, HttpServletRequest httpReq) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> authService.register(AuthRequestBinding.register(req), clients.bind(httpReq)));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> authService.register(AuthRequestBinding.register(req), clients.bind(httpReq)));
     }
     @PostMapping("/verify-email")
     public boolean verifyEmail(@RequestHeader("Authorization") String auth, @Valid @RequestBody EmailVerificationRequest req) {
@@ -80,7 +79,5 @@ public class AuthController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(authService.currentSession(principal));
     }
     @GetMapping("/me")
-    public JwtPrincipal me(@RequestHeader("Authorization") String auth) {
-        return GatewayAccessSupport.authenticateBearerPrincipal(authService, auth);
-    }
+    public JwtPrincipal me(@RequestHeader("Authorization") String auth) { return GatewayAccessSupport.authenticateBearerPrincipal(authService, auth); }
 }

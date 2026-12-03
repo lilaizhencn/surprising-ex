@@ -17,24 +17,15 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 @Accessors(fluent = true, chain = false)
 public final class OrderFundsReservation {
-    @Getter
-    private long orderId;
-    @Getter
-    private long userId;
-    @Getter
-    private int symbolId;
-    @Getter
-    private ReservationKind kind;
-    @Getter
-    private int assetId;
-    @Getter
-    private long totalReservedUnits;
-    @Getter
-    private long releasedUnits;
-    @Getter
-    private long consumedUnits;
-    @Getter
-    private long orderQuantitySteps;
+    @Getter private long orderId;
+    @Getter private long userId;
+    @Getter private int symbolId;
+    @Getter private ReservationKind kind;
+    @Getter private int assetId;
+    @Getter private long totalReservedUnits;
+    @Getter private long releasedUnits;
+    @Getter private long consumedUnits;
+    @Getter private long orderQuantitySteps;
     private boolean mutable;
     private boolean orderSlot;
     private boolean publicationSlot;
@@ -49,8 +40,7 @@ public final class OrderFundsReservation {
     }
     private static void validate(long orderId, long userId, int symbolId, ReservationKind kind,
                                  int assetId, long totalReservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
-        if (orderId <= 0 || userId <= 0 || symbolId < 0 || kind == null
-                || assetId < 0 || totalReservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0
+        if (orderId <= 0 || userId <= 0 || symbolId < 0 || kind == null || assetId < 0 || totalReservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0
                 || Math.addExact(releasedUnits, consumedUnits) > totalReservedUnits || orderQuantitySteps <= 0) {
             throw new IllegalArgumentException("invalid runtime reservation");
         }
@@ -114,44 +104,29 @@ public final class OrderFundsReservation {
         return new OrderFundsReservation(orderId, userId, symbolId, kind, assetId,
                 totalReservedUnits, Math.addExact(releasedUnits, units), consumedUnits, orderQuantitySteps);
     }
-    @Override
-    public boolean equals(Object other) {
+    @Override public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof OrderFundsReservation value)) return false;
-        return orderId == value.orderId && userId == value.userId && symbolId == value.symbolId
-                && assetId == value.assetId
+        return orderId == value.orderId && userId == value.userId && symbolId == value.symbolId && assetId == value.assetId
                 && totalReservedUnits == value.totalReservedUnits && releasedUnits == value.releasedUnits
-                && consumedUnits == value.consumedUnits && orderQuantitySteps == value.orderQuantitySteps
-                && kind == value.kind;
+                && consumedUnits == value.consumedUnits && orderQuantitySteps == value.orderQuantitySteps && kind == value.kind;
     }
-    @Override
-    public int hashCode() {
-        return java.util.Objects.hash(orderId, userId, symbolId, kind, assetId,
-                totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
+    @Override public int hashCode() {
+        return java.util.Objects.hash(orderId, userId, symbolId, kind, assetId, totalReservedUnits, releasedUnits, consumedUnits, orderQuantitySteps);
     }
-    @Override
-    public String toString() {
+    @Override public String toString() {
         return "OrderFundsReservation[orderId=" + orderId + ", userId=" + userId + ", assetId=" + assetId
-                + ", totalReservedUnits=" + totalReservedUnits + ", releasedUnits=" + releasedUnits
-                + ", consumedUnits=" + consumedUnits + "]";
+                + ", totalReservedUnits=" + totalReservedUnits + ", releasedUnits=" + releasedUnits + ", consumedUnits=" + consumedUnits + "]";
     }
 public static final class Snapshot {
-    @Getter
-    private final long orderId;
-    @Getter
-    private final String instrumentId;
-    @Getter
-    private final ReservationKind kind;
-    @Getter
-    private final String asset;
-    @Getter
-    private final long reservedUnits;
-    @Getter
-    private final long releasedUnits;
-    @Getter
-    private final long consumedUnits;
-    @Getter
-    private final long orderQuantitySteps;
+    @Getter private final long orderId;
+    @Getter private final String instrumentId;
+    @Getter private final ReservationKind kind;
+    @Getter private final String asset;
+    @Getter private final long reservedUnits;
+    @Getter private final long releasedUnits;
+    @Getter private final long consumedUnits;
+    @Getter private final long orderQuantitySteps;
     public Snapshot(long orderId, String instrumentId, ReservationKind kind,
                             String asset, long reservedUnits, long releasedUnits, long consumedUnits, long orderQuantitySteps) {
         CoreGuards.rejectIf(orderId <= 0 || kind == null || reservedUnits <= 0 || releasedUnits < 0 || consumedUnits < 0 || Math.addExact(releasedUnits, consumedUnits) > reservedUnits || orderQuantitySteps <= 0, "invalid order reservation");
@@ -164,16 +139,12 @@ public static final class Snapshot {
         this.consumedUnits = consumedUnits;
         this.orderQuantitySteps = orderQuantitySteps;
     }
-    @Override
-    public boolean equals(Object other) {
-        return this == other || other instanceof Snapshot value && orderId == value.orderId
-                && kind == value.kind && reservedUnits == value.reservedUnits
-                && releasedUnits == value.releasedUnits && consumedUnits == value.consumedUnits
-                && orderQuantitySteps == value.orderQuantitySteps
+    @Override public boolean equals(Object other) {
+        return this == other || other instanceof Snapshot value && orderId == value.orderId && kind == value.kind && reservedUnits == value.reservedUnits
+                && releasedUnits == value.releasedUnits && consumedUnits == value.consumedUnits && orderQuantitySteps == value.orderQuantitySteps
                 && instrumentId.equals(value.instrumentId) && asset.equals(value.asset);
     }
-    @Override
-    public int hashCode() {
+    @Override public int hashCode() {
         int hash = Long.hashCode(orderId);
         hash = 31 * hash + instrumentId.hashCode();
         hash = 31 * hash + kind.hashCode();
@@ -183,16 +154,12 @@ public static final class Snapshot {
         hash = 31 * hash + Long.hashCode(consumedUnits);
         return 31 * hash + Long.hashCode(orderQuantitySteps);
     }
-    @Override
-    public String toString() {
-        return "OrderFundsReservation.Snapshot[orderId=" + orderId + ", instrumentId=" + instrumentId
-                + ", kind=" + kind + ", asset=" + asset
+    @Override public String toString() {
+        return "OrderFundsReservation.Snapshot[orderId=" + orderId + ", instrumentId=" + instrumentId + ", kind=" + kind + ", asset=" + asset
                 + ", reservedUnits=" + reservedUnits + ", releasedUnits=" + releasedUnits
                 + ", consumedUnits=" + consumedUnits + ", orderQuantitySteps=" + orderQuantitySteps + "]";
     }
-    public long remainingUnits() {
-        return Math.subtractExact(reservedUnits, Math.addExact(releasedUnits, consumedUnits));
-    }
+    public long remainingUnits() { return Math.subtractExact(reservedUnits, Math.addExact(releasedUnits, consumedUnits)); }
 }
 @RequiredArgsConstructor
 public static final class PendingTracker {
@@ -201,19 +168,15 @@ public static final class PendingTracker {
     final Long2LongHashMap pendingReservationUsers = new Long2LongHashMap(4_096, 0.65f, 0);
     final LongIntHashMap pendingReservationCountsByUser = new LongIntHashMap(4_096);
     private final LongIntHashMap matcherRemovedByUserScratch = new LongIntHashMap(64);
-    @Getter
-    int totalPendingReservations;
+    @Getter int totalPendingReservations;
     final LongObjectHashMap<PendingBatch> batches = new LongObjectHashMap<>();
 
     /** 一批已准入订单的借用收据，保存原命令数组及剩余预留数。Owner 按完成项递减，归零后移除，必须先移除收据再让原批次归还订单租约。 */
     public static final class PendingBatch {
-        @Getter
-        final long userId;
+        @Getter final long userId;
         final Order[] orders;
-        @Getter
-        final int count;
-        @Getter
-        int remaining;
+        @Getter final int count;
+        @Getter int remaining;
         PendingBatch(long userId, Order[] orders, int count) {
             this.userId = userId; this.orders = orders; this.count = count; this.remaining = count;
         }
@@ -332,8 +295,7 @@ public static final class PendingTracker {
             reservations[index] = owner.onLane(userId, lane -> {
                 OrderFundsReservation reservation = lane.reservation(orderId);
                 if (reservation != null) owner.accountRollback().captureBalanceBefore(userId, reservation.assetId());
-                lane.clientKeysByOrderId().forEach(orderId,
-                        clientKey -> owner.accountRollback().captureClientOrderBefore(userId, clientKey));
+                lane.clientKeysByOrderId().forEach(orderId, clientKey -> owner.accountRollback().captureClientOrderBefore(userId, clientKey));
                 lane.requirePendingReservationCompletion(orderId, coreSequence);
                 return reservation;
             });
@@ -449,8 +411,7 @@ public static final class PendingTracker {
         int lanePendingReservations = 0;
         for (int laneId = 0; laneId < owner.accountLaneCount(); laneId++) {
             int currentLaneId = laneId;
-            lanePendingReservations = Math.addExact(lanePendingReservations,
-                    owner.onLane(currentLaneId, AccountPartition::pendingReservationCount));
+            lanePendingReservations = Math.addExact(lanePendingReservations, owner.onLane(currentLaneId, AccountPartition::pendingReservationCount));
         }
         if (lanePendingReservations != totalPendingReservations) {
             throw new IllegalStateException("pending reservation counters differ from account lanes, lane="
@@ -474,16 +435,10 @@ public static final class PendingTracker {
         }
         void add(long coreSequence, long orderId) {
             long firstOrderId = firstOrderBySequence.get(coreSequence);
-            if (firstOrderId == 0) {
-                firstOrderBySequence.put(coreSequence, orderId);
-                return;
-            }
+            if (firstOrderId == 0) { firstOrderBySequence.put(coreSequence, orderId); return; }
             CoreGuards.rejectStateIf(firstOrderId == orderId, "reservation is already indexed for sequence");
             LongHashSet additionalOrderIds = additionalOrdersBySequence.get(coreSequence);
-            if (additionalOrderIds == null) {
-                additionalOrderIds = new LongHashSet();
-                additionalOrdersBySequence.put(coreSequence, additionalOrderIds);
-            }
+            if (additionalOrderIds == null) { additionalOrderIds = new LongHashSet(); additionalOrdersBySequence.put(coreSequence, additionalOrderIds); }
             CoreGuards.rejectStateIf(!additionalOrderIds.add(orderId), "reservation is already indexed for sequence");
         }
         boolean containsKey(long coreSequence) { return firstOrderBySequence.containsKey(coreSequence); }
@@ -515,10 +470,7 @@ public static final class PendingTracker {
                 if (additionalOrderIds.isEmpty()) additionalOrdersBySequence.removeKey(coreSequence);
                 return;
             }
-            if (additionalOrderIds == null || additionalOrderIds.isEmpty()) {
-                firstOrderBySequence.remove(coreSequence);
-                return;
-            }
+            if (additionalOrderIds == null || additionalOrderIds.isEmpty()) { firstOrderBySequence.remove(coreSequence); return; }
             long promotedOrderId = additionalOrderIds.longIterator().next();
             additionalOrderIds.remove(promotedOrderId);
             firstOrderBySequence.put(coreSequence, promotedOrderId);

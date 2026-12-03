@@ -52,25 +52,17 @@ public enum CoreMessageType {
         for (CoreMessageType value : constants) max = Math.max(max, value.wireCode);
         BY_WIRE_CODE = new CoreMessageType[max + 1];
         for (CoreMessageType value : constants) {
-            if (value.wireCode < 0 || BY_WIRE_CODE[value.wireCode] != null) {
-                throw new ExceptionInInitializerError("duplicate or negative wire code");
-            }
+            if (value.wireCode < 0 || BY_WIRE_CODE[value.wireCode] != null) { throw new ExceptionInInitializerError("duplicate or negative wire code"); }
             BY_WIRE_CODE[value.wireCode] = value;
         }
     }
     private final int wireCode;
     private final WireMessageKind kind;
-    CoreMessageType(int wireCode, WireMessageKind kind) {
-        this.wireCode = wireCode;
-        this.kind = kind;
-    }
+    CoreMessageType(int wireCode, WireMessageKind kind) { this.wireCode = wireCode; this.kind = kind; }
     public int wireCode() { return wireCode; }
     public WireMessageKind kind() { return kind; }
     public static CoreMessageType fromWireCode(int wireCode) {
-        if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) {
-            CoreMessageType value = BY_WIRE_CODE[wireCode];
-            if (value != null) return value;
-        }
+        if (wireCode >= 0 && wireCode < BY_WIRE_CODE.length) { CoreMessageType value = BY_WIRE_CODE[wireCode]; if (value != null) return value; }
         throw new ProtocolException("unsupported message type: " + wireCode);
     }
 }

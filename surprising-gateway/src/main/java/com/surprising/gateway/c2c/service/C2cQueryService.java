@@ -90,9 +90,7 @@ public class C2cQueryService {
         var rows=orders.mine(userId,filter);var pm=pageMarkets(rows.stream().limit(filter.limit()).map(C2cOrder::marketId).toList());
         return pageMap(rows,filter.limit(),filter.offset(),o->C2cViews.order(o,pageMarket(pm,o.marketId())),true);
     }
-    private Map<UUID,C2cMarket> pageMarkets(List<UUID> ids) {
-        return marketRows.byIds(ids).stream().collect(Collectors.toMap(C2cMarket::id,Function.identity()));
-    }
+    private Map<UUID,C2cMarket> pageMarkets(List<UUID> ids) { return marketRows.byIds(ids).stream().collect(Collectors.toMap(C2cMarket::id,Function.identity())); }
     private static C2cMarket pageMarket(Map<UUID,C2cMarket> values,UUID id) {
         var m=values.get(id);require(m!=null,"交易市场不存在");return m;
     }
@@ -114,9 +112,7 @@ public class C2cQueryService {
                 "createdAt",a.createdAt().toString(),"resolvedAt",text(a.resolvedAt()))).toList());
         view.put("serverTime",Instant.now().toString());return view;
     }
-    public List<Map<String,Object>> paymentMethods(boolean enabledOnly) {
-        return methods.list(enabledOnly).stream().map(C2cViews::paymentMethod).toList();
-    }
+    public List<Map<String,Object>> paymentMethods(boolean enabledOnly) { return methods.list(enabledOnly).stream().map(C2cViews::paymentMethod).toList(); }
     public Map<String,Object> submission(long userId,String key,String kind,String hash) {
         var receipt=submissions.lookup(userId,key,kind,hash);var view=C2cViews.submission(userId,key,kind,hash,receipt);
         if (receipt!=null && "SUCCEEDED".equals(receipt.status())) {

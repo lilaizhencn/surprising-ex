@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.telegram.bot.broadcast.TelegramBroadcastR
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
@@ -23,9 +21,7 @@ public class TelegramBroadcastService {
     private long nextUnconfiguredCheck;
     private boolean unconfiguredChecked;
     @Autowired
-    public TelegramBroadcastService(TelegramBroadcastRepository broadcasts, TelegramBotClient bot) {
-        this(broadcasts, bot, System::nanoTime);
-    }
+    public TelegramBroadcastService(TelegramBroadcastRepository broadcasts, TelegramBotClient bot) { this(broadcasts, bot, System::nanoTime); }
     TelegramBroadcastService(TelegramBroadcastRepository broadcasts, TelegramBotClient bot, LongSupplier nanoTime) {
         this.broadcasts = broadcasts;
         this.bot = bot;
@@ -60,8 +56,7 @@ public class TelegramBroadcastService {
                 var outcome = bot.sendHtml(row.chatId(), row.html());
                 touched.add(row.broadcastId());
                 if (!outcome.retry()) {
-                    broadcasts.complete(row.broadcastId(), row.subject(), outcome.accepted() ? "SENT" : "FAILED",
-                            outcome.accepted() ? null : outcome.error());
+                    broadcasts.complete(row.broadcastId(), row.subject(), outcome.accepted() ? "SENT" : "FAILED", outcome.accepted() ? null : outcome.error());
                 }
             }
             touched.forEach(broadcasts::refresh);

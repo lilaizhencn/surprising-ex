@@ -5,9 +5,7 @@ import com.surprising.gateway.provider.interceptor.GatewayAccessSupport.GatewayI
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
-import java.util.Enumeration;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
@@ -30,8 +28,7 @@ public class MarketMakerClient {
         this.restClient = Objects.requireNonNull(restClient, "restClient");
     }
     public URI resolveTargetUri(HttpServletRequest request) {
-        String baseUrl = properties.getRoutes().containsKey("market-maker")
-                ? properties.getRoutes().get("market-maker").getBaseUrl()
+        String baseUrl = properties.getRoutes().containsKey("market-maker") ? properties.getRoutes().get("market-maker").getBaseUrl()
                 : "http://localhost:9096";
         if (baseUrl.endsWith("/")) { baseUrl = baseUrl.substring(0, baseUrl.length() - 1); }
         String path = request.getRequestURI();
@@ -45,20 +42,14 @@ public class MarketMakerClient {
         try {
             ResponseEntity<byte[]> response = GatewayRestCalls.exchange(restClient, targetUri, method, headers, body, byte[].class);
             HttpHeaders responseHeaders = new HttpHeaders();
-            if (response.getHeaders().getContentType() != null) {
-                responseHeaders.setContentType(response.getHeaders().getContentType());
-            }
-            return ResponseEntity.status(response.getStatusCode())
-                    .headers(responseHeaders)
-                    .body(response.getBody());
+            if (response.getHeaders().getContentType() != null) { responseHeaders.setContentType(response.getHeaders().getContentType()); }
+            return ResponseEntity.status(response.getStatusCode()).headers(responseHeaders).body(response.getBody());
         } catch (HttpStatusCodeException ex) {
             HttpHeaders responseHeaders = new HttpHeaders();
             if (ex.getResponseHeaders() != null && ex.getResponseHeaders().getContentType() != null) {
                 responseHeaders.setContentType(ex.getResponseHeaders().getContentType());
             }
-            return ResponseEntity.status(ex.getStatusCode())
-                    .headers(responseHeaders)
-                    .body(ex.getResponseBodyAsByteArray());
+            return ResponseEntity.status(ex.getStatusCode()).headers(responseHeaders).body(ex.getResponseBodyAsByteArray());
         } catch (ResourceAccessException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "market-maker backend unreachable", ex);
         }

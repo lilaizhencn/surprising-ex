@@ -41,25 +41,20 @@ final class MarketMakerSimulatedTrades {
         if (!trade.isEnabled()) { return false; }
         long accountId = activeTradeAccount(strategy, cycleSequence);
         if (accountId <= 0) { return false; }
-        List<ExternalTrade> prints = referenceMarketProvider.drainTrades(instrumentId, strategy.getProductLine(),
-                trade.getOrdersPerBatch() * 2);
+        List<ExternalTrade> prints = referenceMarketProvider.drainTrades(instrumentId, strategy.getProductLine(), trade.getOrdersPerBatch() * 2);
         if (prints.isEmpty()) return false;
-        OrderBookSnapshotResponse orderBook = marketFeed.fetchOrderBook(strategy.getProductLine(), instrumentId,
-                properties.getQuoting().getOrderBookDepth());
+        OrderBookSnapshotResponse orderBook = marketFeed.fetchOrderBook(strategy.getProductLine(), instrumentId, properties.getQuoting().getOrderBookDepth());
         PositionResponse position = marketFeed.currentPosition(strategy, accountId, instrumentId, instrument);
         List<PlaceOrderRequest> requests = MakerSimulatedTradeSupport.externalPrintOrders(properties.getTrade(),
                 strategy, instrumentId, accountId, instrument, orderBook, position.signedQuantitySteps(), prints,
                 () -> service.takerClientOrderId(strategy, instrumentId, accountId, cycleSequence));
         if (requests.isEmpty()) {
             log.debug("Market-maker simulated trade skipped empty requests strategyId={} instrumentId={} accountId={} asks={} bids={} pos={}",
-                    strategy.getStrategyId(), instrumentId, accountId,
-                    orderBook == null || orderBook.asks() == null ? -1 : orderBook.asks().size(),
+                    strategy.getStrategyId(), instrumentId, accountId, orderBook == null || orderBook.asks() == null ? -1 : orderBook.asks().size(),
                     orderBook == null || orderBook.bids() == null ? -1 : orderBook.bids().size(), position.signedQuantitySteps());
             return false;
         }
-        if (requests.size() > 1) {
-            return tradeBatch(strategy, instrumentId, accountId, cycleSequence, requests, state, now);
-        }
+        if (requests.size() > 1) { return tradeBatch(strategy, instrumentId, accountId, cycleSequence, requests, state, now); }
         PlaceOrderRequest request = requests.getFirst();
         OrderCommandReceipt receipt = aeronGateway.place(strategy.getProductLine(), request);
         OrderResponse response = MakerQuoteMatchingSupport.receiptResult(receipt, OrderResponse.class);
@@ -84,8 +79,7 @@ final class MarketMakerSimulatedTrades {
     List<PlaceOrderRequest> simulatedOrders(MarketMakerProperties.Strategy strategy, String instrumentId,
                                             long accountId, long cycleSequence, InstrumentResponse instrument,
                                             OrderBookSnapshotResponse book, MarkPriceResponse mark, long position, RandomGenerator random) {
-        return MakerSimulatedTradeSupport.simulatedOrders(properties.getTrade(), strategy, instrumentId,
-                accountId, instrument, book, mark, position, random,
+        return MakerSimulatedTradeSupport.simulatedOrders(properties.getTrade(), strategy, instrumentId, accountId, instrument, book, mark, position, random,
                 () -> service.takerClientOrderId(strategy, instrumentId, accountId, cycleSequence));
     }
     private boolean tradeBatch(MarketMakerProperties.Strategy strategy, String instrumentId, long accountId,
@@ -104,22 +98,18 @@ final class MarketMakerSimulatedTrades {
                 if (result.order() == null) missingOrderDetails++;
                 else if (result.order().executedQuantitySteps() > 0) executed++;
             } else if (rejectionReason == null) {
-                rejectionReason = result.order() != null && result.order().rejectReason() != null
-                        ? result.order().rejectReason() : result.message();
+                rejectionReason = result.order() != null && result.order().rejectReason() != null ? result.order().rejectReason() : result.message();
             }
         }
         state.addSubmitted(accepted);
         state.addRejected(count - accepted);
-        service.recordRunEvent(strategy, instrumentId, accountId, cycleSequence,
-                executed > 0 ? "TRADE_EXECUTED" : missingOrderDetails > 0 ? "TRADE_SUBMITTED"
+        service.recordRunEvent(strategy, instrumentId, accountId, cycleSequence, executed > 0 ? "TRADE_EXECUTED" : missingOrderDetails > 0 ? "TRADE_SUBMITTED"
                         : accepted > 0 ? "TRADE_NO_FILL" : "TRADE_REJECTED", accepted, 0, count - accepted,
                 executed > 0 || missingOrderDetails > 0 ? null : "NO_EXECUTION", rejectionReason, now);
         return executed > 0 || missingOrderDetails > 0;
     }
     private long activeTradeAccount(MarketMakerProperties.Strategy strategy, long cycleSequence) {
-        List<Long> accountIds = properties.getTrade().getAccountIds().isEmpty()
-                ? strategy.getAccountIds()
-                : properties.getTrade().getAccountIds();
+        List<Long> accountIds = properties.getTrade().getAccountIds().isEmpty() ? strategy.getAccountIds() : properties.getTrade().getAccountIds();
         if (Guards.isEmpty(accountIds)) { return 0L; }
         return accountIds.get((int) Math.floorMod(cycleSequence, accountIds.size()));
     }
@@ -128,8 +118,7 @@ final class MarketMakerSimulatedTrades {
         long anchor = MakerSimulatedTradeSupport.markPriceTicks(instrument, markPrice);
         if (anchor <= 0) { anchor = MakerSimulatedTradeSupport.midPriceTicks(orderBook); }
         if (anchor <= 0) { return currentVolatility(strategy, instrumentId); }
-        return priceStates.computeIfAbsent(MarketMakerParameterSupport.strategyKey(strategy) + ":" + instrumentId,
-                ignored -> new PriceState()).observe(anchor);
+        return priceStates.computeIfAbsent(MarketMakerParameterSupport.strategyKey(strategy) + ":" + instrumentId, ignored -> new PriceState()).observe(anchor);
     }
     long currentVolatility(MarketMakerProperties.Strategy strategy, String instrumentId) {
         PriceState state = priceStates.get(MarketMakerParameterSupport.strategyKey(strategy) + ":" + instrumentId);
@@ -143,8 +132,7 @@ final class MarketMakerSimulatedTrades {
             lock.lock();
             try {
                 if (lastPriceTicks > 0) {
-                    long delta = priceTicks >= lastPriceTicks
-                            ? priceTicks - lastPriceTicks : lastPriceTicks - priceTicks;
+                    long delta = priceTicks >= lastPriceTicks ? priceTicks - lastPriceTicks : lastPriceTicks - priceTicks;
                     volatilityTicks += (delta - volatilityTicks) / 4L;
                 }
                 lastPriceTicks = priceTicks;

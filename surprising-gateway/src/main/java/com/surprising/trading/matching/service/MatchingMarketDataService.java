@@ -7,9 +7,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -33,22 +31,11 @@ public class MatchingMarketDataService {
         var source = marketData.requireBook(product, instrumentId);
         CoreOrderBookView book = source.view();
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        List<OrderBookLevel> bids = book.levels().stream()
-                .filter(level -> level.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)
-                .sorted(Comparator.comparingLong(CoreBookLevelView::priceTicks).reversed())
-                .limit(availableDepth)
-                .map(MatchingMarketDataService::toLevel)
-                .toList();
-        List<OrderBookLevel> asks = book.levels().stream()
-                .filter(level -> level.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL)
-                .sorted(Comparator.comparingLong(CoreBookLevelView::priceTicks))
-                .limit(availableDepth)
-                .map(MatchingMarketDataService::toLevel)
-                .toList();
-        return new OrderBookSnapshotResponse(normalized, book.exportSequence(), availableDepth,
-                bids, asks, Instant.ofEpochMilli(source.refreshedAt()));
+        List<OrderBookLevel> bids = book.levels().stream().filter(level -> level.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)
+                .sorted(Comparator.comparingLong(CoreBookLevelView::priceTicks).reversed()).limit(availableDepth).map(MatchingMarketDataService::toLevel).toList();
+        List<OrderBookLevel> asks = book.levels().stream().filter(level -> level.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.SELL)
+                .sorted(Comparator.comparingLong(CoreBookLevelView::priceTicks)).limit(availableDepth).map(MatchingMarketDataService::toLevel).toList();
+        return new OrderBookSnapshotResponse(normalized, book.exportSequence(), availableDepth, bids, asks, Instant.ofEpochMilli(source.refreshedAt()));
     }
-    private static OrderBookLevel toLevel(CoreBookLevelView level) {
-        return new OrderBookLevel(level.priceTicks(), level.quantitySteps(), level.orderCount());
-    }
+    private static OrderBookLevel toLevel(CoreBookLevelView level) { return new OrderBookLevel(level.priceTicks(), level.quantitySteps(), level.orderCount()); }
 }

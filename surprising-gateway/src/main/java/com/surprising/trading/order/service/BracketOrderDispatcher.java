@@ -19,9 +19,7 @@ public class BracketOrderDispatcher {
     private static final Logger log = LoggerFactory.getLogger(BracketOrderDispatcher.class);
     private final TriggerOrderService triggerOrderService;
     private final Map<Long, PlaceOrderRequest> pendingBrackets = new ConcurrentHashMap<>();
-    public BracketOrderDispatcher(TriggerOrderService triggerOrderService) {
-        this.triggerOrderService = triggerOrderService;
-    }
+    public BracketOrderDispatcher(TriggerOrderService triggerOrderService) { this.triggerOrderService = triggerOrderService; }
 
     /**
      * 注册主订单的止盈止损需求。
@@ -32,9 +30,7 @@ public class BracketOrderDispatcher {
         // 如果主订单直接成交了部分或全部（例如市价单、IOC 或直接匹配的限价单）
         if (response.executedQuantitySteps() > 0) { deployBracketTriggers(request, response.executedQuantitySteps()); }
         // 如果还有剩余挂单未成交，暂存主订单信息以备后续成交触发
-        if (response.remainingQuantitySteps() > 0 && response.status() != OrderStatus.FILLED) {
-            pendingBrackets.put(response.orderId(), request);
-        }
+        if (response.remainingQuantitySteps() > 0 && response.status() != OrderStatus.FILLED) { pendingBrackets.put(response.orderId(), request); }
     }
 
     /**
@@ -58,8 +54,7 @@ public class BracketOrderDispatcher {
                 String tpClientId = boundedId("tp-", request.clientOrderId(), Math.floorMod(System.nanoTime(), 1_000_000L));
                 PlaceTriggerOrderRequest tpRequest = new PlaceTriggerOrderRequest(request.userId(), tpClientId, ocoGroupId,
                         request.instrumentId(), closeSide, TriggerOrderType.TAKE_PROFIT, request.takeProfitPriceTicks(), null, null,
-                        OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null,
-                        request.tpSlPriceSource()
+                        OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null, request.tpSlPriceSource()
                 );
                 triggerOrderService.place(tpRequest);
                 log.info("Bracket TP trigger placed: userId={}, instrumentId={}, price={}, qty={}",
@@ -74,8 +69,7 @@ public class BracketOrderDispatcher {
                 String slClientId = boundedId("sl-", request.clientOrderId(), Math.floorMod(System.nanoTime(), 1_000_000L));
                 PlaceTriggerOrderRequest slRequest = new PlaceTriggerOrderRequest(request.userId(), slClientId, ocoGroupId,
                         request.instrumentId(), closeSide, TriggerOrderType.STOP_LOSS, request.stopLossPriceTicks(), null, null,
-                        OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null,
-                        request.tpSlPriceSource()
+                        OrderType.MARKET, TimeInForce.IOC, 0L, quantitySteps, request.marginMode(), request.positionSide(), null, request.tpSlPriceSource()
                 );
                 triggerOrderService.place(slRequest);
                 log.info("Bracket SL trigger placed: userId={}, instrumentId={}, price={}, qty={}",

@@ -68,7 +68,5 @@ public class C2cMerchantRepository {
                     review_reason=NULL, reviewed_by=NULL, reviewed_at=NULL, revision=revision+1, updated_at=now() WHERE user_id=?
                 """, application, targetFiat, targetAsset, userId);
     }
-    public void withdraw(long userId) {
-        jdbc.update("UPDATE c2c_merchants SET status='WITHDRAWN', revision=revision+1, updated_at=now() WHERE user_id=?", userId);
-    }
+    public void withdraw(long userId) { jdbc.update("UPDATE c2c_merchants SET status='WITHDRAWN', revision=revision+1, updated_at=now() WHERE user_id=?", userId); }
 }

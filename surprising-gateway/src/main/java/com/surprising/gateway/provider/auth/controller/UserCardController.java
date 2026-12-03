@@ -14,10 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserCardController {
     private final AuthService auth;
     private final AuthPersistenceService users;
-    public UserCardController(AuthService auth, AuthPersistenceService users) {
-        this.auth = auth;
-        this.users = users;
-    }
+    public UserCardController(AuthService auth, AuthPersistenceService users) { this.auth = auth; this.users = users; }
     @PostMapping("/scan")
     public PublicProfile scan(@RequestHeader("Authorization") String authorization,
                               @Valid @RequestBody ScanRequest request) {
@@ -38,9 +35,7 @@ public class UserCardController {
         if (code == null || !USER_QR_PATTERN.matcher(code).matches())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user QR code");
         try { return Long.parseLong(code.substring("surprising://user/".length())); }
-        catch (NumberFormatException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user QR code");
-        }
+        catch (NumberFormatException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid user QR code"); }
     }
     public record ScanRequest(@NotBlank @Size(max = 128) String qrCode) {}
     public record PublicProfile(long userId, String displayName) {}

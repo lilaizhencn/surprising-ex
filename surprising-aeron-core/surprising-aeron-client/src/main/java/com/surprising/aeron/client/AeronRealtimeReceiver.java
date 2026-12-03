@@ -33,8 +33,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     public AeronRealtimeReceiver(String directory, String channel, int streamId, Consumer<RealtimeFrame> handler) {
         this(directory, channel, streamId, handler, null);
     }
-    public AeronRealtimeReceiver(String directory, String channel, int streamId,
-                                 Consumer<RealtimeFrame> handler, Consumer<Failure> failureHandler) {
+    public AeronRealtimeReceiver(String directory, String channel, int streamId, Consumer<RealtimeFrame> handler, Consumer<Failure> failureHandler) {
         this.handler = Objects.requireNonNull(handler, "handler");
         this.failureHandler = failureHandler;
         worker = Thread.ofPlatform().name("realtime-aeron-receiver").unstarted(() -> receive(directory, channel, streamId));
@@ -43,8 +42,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     private void receive(String directory, String channel, int streamId) {
         try {
             while (running) {
-                try (var aeron = Aeron.connect(new Aeron.Context().aeronDirectoryName(directory)
-                        .errorHandler(this::transportFailed))) {
+                try (var aeron = Aeron.connect(new Aeron.Context().aeronDirectoryName(directory).errorHandler(this::transportFailed))) {
                     activeAeron = aeron;
                     if (!running) break;
                     var assembler = new FragmentAssembler((buffer, offset, length, header) -> {
@@ -52,8 +50,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                         RealtimeFrame frame;
                         try {
                             CoreGuards.rejectIf(length > RealtimeFrameCodec.MAX_FRAME_BYTES, "oversized realtime message");
-                            ByteBuffer bytes = buffer.byteBuffer() != null
-                                    ? buffer.byteBuffer().duplicate() : ByteBuffer.wrap(buffer.byteArray());
+                            ByteBuffer bytes = buffer.byteBuffer() != null ? buffer.byteBuffer().duplicate() : ByteBuffer.wrap(buffer.byteArray());
                             int start = Math.addExact(buffer.wrapAdjustment(), offset);
                             bytes.position(start).limit(Math.addExact(start, length));
                             frame = RealtimeFrameCodec.decode(bytes);
@@ -77,10 +74,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                         }
                     }
                 } catch (RuntimeException failure) {
-                    if (running) {
-                        failed(FailureKind.TRANSPORT, null, failure);
-                        LockSupport.parkNanos(1_000_000_000L);
-                    }
+                    if (running) { failed(FailureKind.TRANSPORT, null, failure); LockSupport.parkNanos(1_000_000_000L); }
                 } finally {
                     activeAeron = null;
                     transportReady = false;
@@ -105,10 +99,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
     public long handlerFailures() { return handlerFailures.sum(); }
     public long transportFailures() { return transportFailures.sum(); }
     public boolean terminated() { return !worker.isAlive(); }
-    void transportFailed(Throwable failure) {
-        transportReady = false;
-        if (running) failed(FailureKind.TRANSPORT, null, failure);
-    }
+    void transportFailed(Throwable failure) { transportReady = false; if (running) failed(FailureKind.TRANSPORT, null, failure); }
     private void failed(FailureKind kind, RealtimeFrame frame, Throwable failure) {
         switch (kind) {
             case DECODE -> decodeFailures.increment();
@@ -116,29 +107,21 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
             case TRANSPORT -> transportFailures.increment();
         }
         var context = new Failure(kind, frame == null ? "unknown" : frame.productLine().name(),
-                frame == null ? "unknown" : frame.kind().name(), frame == null ? -1 : frame.sequence(),
-                frame == null ? -1 : frame.ordinal());
+                frame == null ? "unknown" : frame.kind().name(), frame == null ? -1 : frame.sequence(), frame == null ? -1 : frame.ordinal());
         if (failureHandler != null) {
-            synchronized (recoveryLock) {
-                recoveryRequired = true;
-                recoveryVersion++;
-            }
+            synchronized (recoveryLock) { recoveryRequired = true; recoveryVersion++; }
             try { failureHandler.accept(context); }
-            catch (RuntimeException notificationFailure) {
-                if (notificationFailure != failure) failure.addSuppressed(notificationFailure);
-            }
+            catch (RuntimeException notificationFailure) { if (notificationFailure != failure) failure.addSuppressed(notificationFailure); }
         }
         long now = System.nanoTime();
         long next = nextDiagnosticNanos.get();
         if ((next == 0 || now >= next) && nextDiagnosticNanos.compareAndSet(next, now + 5_000_000_000L)) {
             String stack = java.util.Arrays.stream(failure.getStackTrace()).limit(8)
                     .map(StackTraceElement::toString).collect(java.util.stream.Collectors.joining(" <- "));
-            LOG.log(System.Logger.Level.WARNING, "Realtime failure " + context + "; cause="
-                    + failure.getClass().getSimpleName() + "; at=" + stack);
+            LOG.log(System.Logger.Level.WARNING, "Realtime failure " + context + "; cause=" + failure.getClass().getSimpleName() + "; at=" + stack);
         }
     }
-    @Override
-    public void close() {
+    @Override public void close() {
         running = false;
         transportReady = false;
         worker.interrupt();

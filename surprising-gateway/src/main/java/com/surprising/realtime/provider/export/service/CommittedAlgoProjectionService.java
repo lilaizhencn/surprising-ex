@@ -25,8 +25,7 @@ public class CommittedAlgoProjectionService {
         for (var value : changes) {
             Guards.rejectIf(value.userId() <= 0 || value.algoOrderId() <= 0 || value.revision() <= 0 || value.createdAtEpochMillis() <= 0 || value.updatedAtEpochMillis() <= 0 || value.statusCode() < 0 || value.statusCode() > 5, "invalid committed algo state");
             var previous = latest.put(value.algoOrderId(), value);
-            if (previous != null && (previous.userId() != value.userId()
-                    || !previous.clientAlgoOrderId().equals(value.clientAlgoOrderId())
+            if (previous != null && (previous.userId() != value.userId() || !previous.clientAlgoOrderId().equals(value.clientAlgoOrderId())
                     || !previous.instrumentId().equals(value.instrumentId()) || previous.revision() > value.revision()))
                 throw new IllegalStateException("conflicting committed algo batch");
         }

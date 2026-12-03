@@ -15,9 +15,7 @@ public final class ProductLineClusterLayout {
     private static final int LOG_OFFSET = 4;
     private static final int TRANSFER_OFFSET = 5;
     private ProductLineClusterLayout() {}
-    public static int clusterId(ProductLine productLine) {
-        return 100 + Objects.requireNonNull(productLine, "productLine").ordinal();
-    }
+    public static int clusterId(ProductLine productLine) { return 100 + Objects.requireNonNull(productLine, "productLine").ordinal(); }
     public static int port(ProductLine productLine, int memberId, int offset) {
         CoreGuards.rejectIf(memberId < 0 || memberId >= MEMBER_COUNT, "memberId must be between 0 and 2");
         return BASE_PORT + productLine.ordinal() * PORTS_PER_PRODUCT_LINE + memberId * PORTS_PER_NODE + offset;
@@ -27,13 +25,11 @@ public final class ProductLineClusterLayout {
         StringBuilder members = new StringBuilder();
         for (int memberId = 0; memberId < hostnames.size(); memberId++) {
             String host = hostnames.get(memberId);
-            members.append(memberId)
-                    .append(',').append(host).append(':').append(port(productLine, memberId, CLIENT_FACING_OFFSET))
+            members.append(memberId).append(',').append(host).append(':').append(port(productLine, memberId, CLIENT_FACING_OFFSET))
                     .append(',').append(host).append(':').append(port(productLine, memberId, MEMBER_FACING_OFFSET))
                     .append(',').append(host).append(':').append(port(productLine, memberId, LOG_OFFSET))
                     .append(',').append(host).append(':').append(port(productLine, memberId, TRANSFER_OFFSET))
-                    .append(',').append(host).append(':').append(port(productLine, memberId, ARCHIVE_CONTROL_OFFSET))
-                    .append('|');
+                    .append(',').append(host).append(':').append(port(productLine, memberId, ARCHIVE_CONTROL_OFFSET)).append('|');
         }
         return members.toString();
     }
@@ -42,14 +38,12 @@ public final class ProductLineClusterLayout {
         StringBuilder endpoints = new StringBuilder();
         for (int memberId = 0; memberId < hostnames.size(); memberId++) {
             if (!endpoints.isEmpty()) endpoints.append(',');
-            endpoints.append(memberId).append('=').append(hostnames.get(memberId)).append(':')
-                    .append(port(productLine, memberId, CLIENT_FACING_OFFSET));
+            endpoints.append(memberId).append('=').append(hostnames.get(memberId)).append(':').append(port(productLine, memberId, CLIENT_FACING_OFFSET));
         }
         return endpoints.toString();
     }
     public static void requireHostnames(List<String> hostnames) {
-        if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != MEMBER_COUNT)
-                || hostnames.stream().anyMatch(host -> CoreGuards.isBlank(host))) {
+        if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != MEMBER_COUNT) || hostnames.stream().anyMatch(host -> CoreGuards.isBlank(host))) {
             throw new IllegalArgumentException("one or three non-blank hostnames are required");
         }
     }

@@ -2,9 +2,7 @@ package com.surprising.aeron.protocol;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 public final class CoreAlgoOrderCodec {
     private static final int VERSION = 5;
@@ -15,13 +13,11 @@ public final class CoreAlgoOrderCodec {
         Writer w = new Writer(128).intValue(COMMAND_VERSION);
         switch (command) {
             case CoreAlgoOrderCommand.Create v -> {
-                w.intValue(1).longValue(v.algoOrderId())
-                        .text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
+                w.intValue(1).longValue(v.algoOrderId()).text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
                         .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
                         .longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
                 if (v.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) w.longValue(v.intervalSeconds());
-                w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode())
-                        .intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
+                w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
                 if (v.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) w.intValue(v.timeInForce().wireCode());
                 w.longValue(v.startAtEpochMillis());
             }
@@ -44,10 +40,8 @@ public final class CoreAlgoOrderCodec {
                 long price = r.longValue(), qty = r.longValue(), childQty = r.longValue();
                 long interval = type == CoreAlgoOrderCommand.ICEBERG_TYPE_CODE ? 0 : r.longValue();
                 yield new CoreAlgoOrderCommand.Create(id, clientId, instrumentId, type, side, price, qty,
-                        childQty, interval, r.longValue(), CoreMarginMode.fromWireCode(r.intValue()),
-                        CorePositionSide.fromWireCode(r.intValue()), r.booleanValue(),
-                        type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC : CoreTimeInForce.fromWireCode(r.intValue()),
-                        r.longValue());
+                        childQty, interval, r.longValue(), CoreMarginMode.fromWireCode(r.intValue()), CorePositionSide.fromWireCode(r.intValue()), r.booleanValue(),
+                        type == CoreAlgoOrderCommand.TWAP_TYPE_CODE ? CoreTimeInForce.IOC : CoreTimeInForce.fromWireCode(r.intValue()), r.longValue());
             }
             case 2 -> new CoreAlgoOrderCommand.Update(r.longValue(), r.longValue(), r.intValue(),
                     r.longValue(), r.text(MAX_TEXT_BYTES, true), r.longValue(), r.longValue(), r.longValue());
@@ -70,21 +64,17 @@ public final class CoreAlgoOrderCodec {
         Writer w = new Writer(8 + values.size() * 200).intValue(VERSION).intValue(values.size());
         for (CoreAlgoOrderView v : values) {
             CoreGuards.rejectIf(v == null, "algo order is required");
-            w.longValue(v.algoOrderId()).longValue(v.userId())
-                    .text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
+            w.longValue(v.algoOrderId()).longValue(v.userId()).text(v.clientAlgoOrderId(), MAX_TEXT_BYTES, true).text(v.instrumentId(), MAX_TEXT_BYTES, true)
                     .intValue(v.algoTypeCode()).intValue(v.side().wireCode())
                     .longValue(v.priceTicks()).longValue(v.quantitySteps()).longValue(v.childQuantitySteps());
             if (v.algoTypeCode() != CoreAlgoOrderCommand.ICEBERG_TYPE_CODE) w.longValue(v.intervalSeconds());
-            w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode())
-                    .intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
+            w.longValue(v.durationSeconds()).intValue(v.marginMode().wireCode()).intValue(v.positionSide().wireCode()).bool(v.reduceOnly());
             if (v.algoTypeCode() != CoreAlgoOrderCommand.TWAP_TYPE_CODE) w.intValue(v.timeInForce().wireCode());
             w.intValue(v.statusCode()).longValue(v.currentOrderId()).text(v.rejectReason(), MAX_TEXT_BYTES, true)
                     .longValue(v.startAtEpochMillis()).longValue(v.nextSliceAtEpochMillis())
-                    .longValue(v.createdAtEpochMillis()).longValue(v.updatedAtEpochMillis()).longValue(v.revision())
-                    .intValue(v.childOrderIds().size());
+                    .longValue(v.createdAtEpochMillis()).longValue(v.updatedAtEpochMillis()).longValue(v.revision()).intValue(v.childOrderIds().size());
             for (Long childOrderId : v.childOrderIds()) w.longValue(childOrderId);
-            w.longValue(v.executedQuantitySteps()).longValue(v.activeQuantitySteps())
-                    .intValue(v.activeChildOrderCount()).longValue(v.pendingClosedChildId());
+            w.longValue(v.executedQuantitySteps()).longValue(v.activeQuantitySteps()).intValue(v.activeChildOrderCount()).longValue(v.pendingClosedChildId());
         }
         return w.toByteArray();
     }
@@ -118,8 +108,7 @@ public final class CoreAlgoOrderCodec {
         return List.copyOf(values);
     }
     public static byte[] encodeQuery(long userId, long algoOrderId, String instrumentId, long dueAtEpochMillis, int limit) {
-        return new Writer(64).longValue(userId).longValue(algoOrderId)
-                .text(Objects.requireNonNullElse(instrumentId, ""), MAX_TEXT_BYTES, true)
+        return new Writer(64).longValue(userId).longValue(algoOrderId).text(Objects.requireNonNullElse(instrumentId, ""), MAX_TEXT_BYTES, true)
                 .longValue(dueAtEpochMillis).intValue(limit).toByteArray();
     }
     public static Query decodeQuery(byte[] payload) {

@@ -12,19 +12,15 @@ import lombok.experimental.Accessors;
 
 @Accessors(fluent = true, chain = false)
 public final class PlaceBatchCheckEvent implements AccountLaneCommand {
-    @Getter
-    private long coreSequence;
+    @Getter private long coreSequence;
     private long timestamp, position;
-    @Getter
-    private long userId;
+    @Getter private long userId;
     private UUID commandId;
     private PendingOrderBatch source;
     private ResolvedPlaceOrder[] orders;
     private long[] clientKeys;
-    @Getter
-    private Order[] admittedOrders;
-    @Getter
-    private int itemCount;
+    @Getter private Order[] admittedOrders;
+    @Getter private int itemCount;
     private int admittedCount;
     private int laneId;
     private int matcherShard;
@@ -40,9 +36,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
             AccountBook accountBook, TradeSettlementChanges changes, IdIndex identities, PendingOrderBatch source, long timestamp, long position) {
         if (timestamp < 0 || position < 0 || coreSequence <= 0 || userId <= 0 || commandId == null || orders == null
                 || source == null || identities == null || clientKeys == null || admittedOrders == null || itemCount <= 0
-                || itemCount > orders.length || itemCount > clientKeys.length
-                || itemCount > admittedOrders.length
-                || laneId < 0 || matcherShard < 0
+                || itemCount > orders.length || itemCount > clientKeys.length || itemCount > admittedOrders.length || laneId < 0 || matcherShard < 0
                 || accountBook == null || matcherShard >= accountBook.topology().matchingEngineCount() || changes == null) {
             throw new IllegalArgumentException("invalid place batch admission event");
         }
@@ -76,13 +70,11 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
             try {
                 for (int index = 0; index < itemCount; index++) {
                     var decision = source.decision(index);
-                    ResolvedPlaceOrder order = OrderCheckService.resolveInto(
-                            source.resolvedOrderSlot(index), decision.context(), userId, source.intent(index));
+                    ResolvedPlaceOrder order = OrderCheckService.resolveInto(source.resolvedOrderSlot(index), decision.context(), userId, source.intent(index));
                     orders[index] = order;
                     int symbolId = order.symbolId();
                     int assetId = accountBook.productLine().isDerivative() ? decision.settleAssetId()
-                            : order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
-                            ? decision.quoteAssetId() : decision.baseAssetId();
+                            : order.side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY ? decision.quoteAssetId() : decision.baseAssetId();
                     long key = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, userId, order.clientOrderId()));
                     clientKeys[index] = key;
                     long positionKey = identities.findPositionKeyValueInLane(lane, userId, order.instrument(), order.positionSide());
@@ -142,14 +134,8 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         matcherShard = 0;
     }
     public boolean complete() { return completed; }
-    public RuntimeException rejection() {
-        CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete");
-        return rejection;
-    }
-    public UserAccount userBefore() {
-        CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete");
-        return userBefore;
-    }
+    public RuntimeException rejection() { CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete"); return rejection; }
+    public UserAccount userBefore() { CoreGuards.rejectStateIf(!complete(), "place batch admission is incomplete"); return userBefore; }
     Order admittedOrder(int index) { return admittedOrders[index]; }
     ResolvedPlaceOrder order(int index) { return orders[index]; }
     public TradeSettlementChanges takeChanges() {

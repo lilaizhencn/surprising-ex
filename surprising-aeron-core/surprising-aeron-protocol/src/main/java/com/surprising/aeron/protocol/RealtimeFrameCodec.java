@@ -72,8 +72,7 @@ public final class RealtimeFrameCodec {
         return length;
     }
     private static ByteBuffer beginFrame(ProductLine productLine, RealtimeFrame.Kind kind, long userId, long sequence,
-                                         int ordinal, long timestamp, long snapshotId, String symbolValue,
-                                         String entityId, int payloadLength) {
+                                         int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, int payloadLength) {
         int len = Math.addExact(64, Math.addExact(CoreStateQueryCodec.utf8Length(symbolValue),
                 Math.addExact(CoreStateQueryCodec.utf8Length(entityId), payloadLength)));
         ByteBuffer b = ByteBuffer.allocate(len).order(ByteOrder.LITTLE_ENDIAN);
@@ -88,15 +87,13 @@ public final class RealtimeFrameCodec {
         CoreStateQueryCodec.putText(b, entityId, true, 256);
     }
     private static void writeFrame(ByteBuffer b, ProductLine productLine, RealtimeFrame.Kind kind, long userId,
-                                   long sequence, int ordinal, long timestamp, long snapshotId,
-                                   String symbolValue, String entityId, byte[] payload) {
+                                   long sequence, int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, byte[] payload) {
         writeHeader(b, productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId);
         b.putInt(payload.length).put(payload);
     }
     public static byte[] encodeLongPayload(ProductLine productLine, RealtimeFrame.Kind kind, long userId, long sequence,
                                            int ordinal, long timestamp, long snapshotId, String symbolValue, String entityId, long value) {
-        return beginFrame(productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, Long.BYTES)
-                .putLong(value).array();
+        return beginFrame(productLine, kind, userId, sequence, ordinal, timestamp, snapshotId, symbolValue, entityId, Long.BYTES).putLong(value).array();
     }
     public static byte[] encodeTradePayload(ProductLine productLine, long sequence, int ordinal, long timestamp,
                                             long snapshotId, String symbolValue, String entityId,
@@ -137,8 +134,7 @@ public final class RealtimeFrameCodec {
             String entity = text(b,256);
             byte[] payload = get(b, MAX_FRAME_BYTES);
             CoreGuards.rejectIf(b.hasRemaining(), "trailing realtime bytes");
-            return new RealtimeFrame(PRODUCTS[product], KINDS[kind], user,
-                    sequence, ordinal, time, snapshot, instrumentId, entity, payload);
+            return new RealtimeFrame(PRODUCTS[product], KINDS[kind], user, sequence, ordinal, time, snapshot, instrumentId, entity, payload);
         } catch (java.nio.BufferUnderflowException e) {
             throw new IllegalArgumentException("truncated realtime frame", e);
         }

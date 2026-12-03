@@ -9,9 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PriceSequenceRepository {
     private final ObjectProvider<EntityManager> entityManagerProvider;
-    public PriceSequenceRepository(ObjectProvider<EntityManager> entityManagerProvider) {
-        this.entityManagerProvider = entityManagerProvider;
-    }
+    public PriceSequenceRepository(ObjectProvider<EntityManager> entityManagerProvider) { this.entityManagerProvider = entityManagerProvider; }
     @Transactional
     public long next(String module, String instrumentId) {
         EntityManager entityManager = entityManagerProvider.getObject();
@@ -22,13 +20,8 @@ public class PriceSequenceRepository {
                     sequence = price_symbol_sequences.sequence + 1,
                     updated_at = now()
                 RETURNING sequence
-                """)
-                .setParameter("module", module)
-                .setParameter("instrumentId", instrumentId)
-                .getSingleResult();
-        if (!(result instanceof Number sequence)) {
-            throw new IllegalStateException("Failed to allocate sequence for " + module + ":" + instrumentId);
-        }
+                """).setParameter("module", module).setParameter("instrumentId", instrumentId).getSingleResult();
+        if (!(result instanceof Number sequence)) { throw new IllegalStateException("Failed to allocate sequence for " + module + ":" + instrumentId); }
         return sequence.longValue();
     }
 }

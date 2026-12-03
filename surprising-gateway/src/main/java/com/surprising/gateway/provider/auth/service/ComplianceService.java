@@ -217,8 +217,7 @@ public class ComplianceService {
                 "PENDING".equals(status) ? null : now, faceStatus, now, expiry);
     }
     private void enqueueKycTransition(KycProfile previous, KycProfile updated) {
-        if (previous != null && !previous.status().equals(updated.status())
-                && ("VERIFIED".equals(updated.status()) || "REJECTED".equals(updated.status()))) {
+        if (previous != null && !previous.status().equals(updated.status()) && ("VERIFIED".equals(updated.status()) || "REJECTED".equals(updated.status()))) {
             authPersistence.user(updated.userId()).map(AuthenticatedUser::email).filter(e -> Guards.hasText(e))
                     .ifPresent(email -> notifications.kycResult(updated, email));
         }

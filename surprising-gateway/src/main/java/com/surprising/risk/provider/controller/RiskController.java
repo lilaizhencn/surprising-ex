@@ -72,8 +72,7 @@ public class RiskController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
     }
-    public record RuntimeConfigUpdate(Long expectedVersion, Boolean calculationEnabled, Long scanDelayMs, Integer scanBatchSize,
-            String reason) {
+    public record RuntimeConfigUpdate(Long expectedVersion, Boolean calculationEnabled, Long scanDelayMs, Integer scanBatchSize, String reason) {
     }
     private static String requireAdmin(String adminUserId) {
         Guards.requireNonBlank(adminUserId, "admin user header is required");

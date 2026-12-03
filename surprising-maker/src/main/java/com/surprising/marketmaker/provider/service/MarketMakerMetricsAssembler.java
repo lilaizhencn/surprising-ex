@@ -77,33 +77,23 @@ final class MarketMakerMetricsAssembler {
         }
         try {
             List<OrderResponse> openOrders = marketFeed.openOrders(productLine, accountId, instrumentId, now);
-            List<OrderResponse> ownedLive = openOrders.stream()
-                    .filter(order -> service.ownsOrder(accountPrefix, order))
-                    .filter(MakerQuoteMatchingSupport::isLive)
+            List<OrderResponse> ownedLive = openOrders.stream().filter(order -> service.ownsOrder(accountPrefix, order)).filter(MakerQuoteMatchingSupport::isLive)
                     .toList();
             InstrumentResponse instrument = marketFeed.currentInstrument(productLine, instrumentId);
             PositionResponse position = marketFeed.currentPosition(strategy, accountId, instrumentId, instrument);
-            OrderBookSnapshotResponse orderBook = marketFeed.fetchOrderBook(productLine, instrumentId,
-                    properties.getQuoting().getOrderBookDepth());
+            OrderBookSnapshotResponse orderBook = marketFeed.fetchOrderBook(productLine, instrumentId, properties.getQuoting().getOrderBookDepth());
             MarkPriceResponse markPrice = marketFeed.latestMarkPrice(productLine, instrumentId, instrument);
             ReferenceOrderBookSnapshot referenceOrderBook = referenceMarketProvider.snapshot(instrumentId, productLine, instrument);
-            QuotePlan plan = !service.isTradableForProduct(instrument, productLine)
-                    || properties.getReferenceMarket().isEnabled() && referenceOrderBook == null
+            QuotePlan plan = !service.isTradableForProduct(instrument, productLine) || properties.getReferenceMarket().isEnabled() && referenceOrderBook == null
                     ? new QuotePlan(0L, position.signedQuantitySteps(), List.of(), 0)
-                    : quotePlanner.plan(strategy, properties.getQuoting(), properties.getRisk(), instrument,
-                    orderBook, markPrice, position.signedQuantitySteps(),
+                    : quotePlanner.plan(strategy, properties.getQuoting(), properties.getRisk(), instrument, orderBook, markPrice, position.signedQuantitySteps(),
                     simulatedTrades.currentVolatility(strategy, instrumentId), referenceOrderBook, 0L);
-            long staleOwned = properties.getReferenceMarket().isEnabled() && referenceOrderBook == null
-                    ? ownedLive.size() : 0;
+            long staleOwned = properties.getReferenceMarket().isEnabled() && referenceOrderBook == null ? ownedLive.size() : 0;
             int desiredQuotes = plan.quotes().size();
             var quoting = properties.getQuoting();
-            long matchedDesired = plan.quotes().stream()
-                    .filter(quote -> MakerQuoteMatchingSupport.hasLiveQuote(ownedLive, quote, accountPrefix, quoting))
-                    .count();
-            long offTargetOwned = ownedLive.stream()
-                    .filter(order -> plan.quotes().stream()
-                            .noneMatch(quote -> MakerQuoteMatchingSupport.matchesQuote(order, quote, accountPrefix, quoting)))
-                    .count();
+            long matchedDesired = plan.quotes().stream().filter(quote -> MakerQuoteMatchingSupport.hasLiveQuote(ownedLive, quote, accountPrefix, quoting)).count();
+            long offTargetOwned = ownedLive.stream().filter(order -> plan.quotes().stream()
+                            .noneMatch(quote -> MakerQuoteMatchingSupport.matchesQuote(order, quote, accountPrefix, quoting))).count();
             long missingDesired = Math.max(0, desiredQuotes - matchedDesired);
             long maxInventory = effectiveMaxInventorySteps(strategy);
             long absInventory = Math.abs(position.signedQuantitySteps());
@@ -112,10 +102,8 @@ final class MarketMakerMetricsAssembler {
             long bestAsk = MakerSimulatedTradeSupport.bestAsk(orderBook);
             long spreadTicks = bestBid > 0 && bestAsk > 0 ? Math.max(0, bestAsk - bestBid) : 0;
             long midTicks = MakerSimulatedTradeSupport.midPriceTicks(orderBook);
-            long spreadPpm = midTicks <= 0 || spreadTicks <= 0 ? 0
-                    : Math.round(spreadTicks * 1_000_000.0d / midTicks);
-            long quoteCoveragePpm = desiredQuotes <= 0 ? 0
-                    : Math.round(matchedDesired * 1_000_000.0d / desiredQuotes);
+            long spreadPpm = midTicks <= 0 || spreadTicks <= 0 ? 0 : Math.round(spreadTicks * 1_000_000.0d / midTicks);
+            long quoteCoveragePpm = desiredQuotes <= 0 ? 0 : Math.round(matchedDesired * 1_000_000.0d / desiredQuotes);
             long markTicks = MakerSimulatedTradeSupport.markPriceTicks(instrument, markPrice);
             if (properties.getReferenceMarket().isEnabled() && referenceOrderBook == null) {
                 rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "REFERENCE_BOOK_UNAVAILABLE", strategyId,
@@ -126,8 +114,7 @@ final class MarketMakerMetricsAssembler {
                         productLine, instrumentId, accountId, absInventory, maxInventory, "signed inventory reached configured limit"));
             } else if (inventoryUsagePpm >= Math.max(0L, effectiveInventorySkewPpm(strategy))) {
                 rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "INVENTORY_SKEW_HIGH", strategyId,
-                        productLine, instrumentId, accountId, inventoryUsagePpm, effectiveInventorySkewPpm(strategy),
-                        "inventory usage exceeds skew threshold"));
+                        productLine, instrumentId, accountId, inventoryUsagePpm, effectiveInventorySkewPpm(strategy), "inventory usage exceeds skew threshold"));
             }
             if (desiredQuotes > 0 && missingDesired > 0) {
                 rowAnomalies.add(MakerMetricsSupport.anomaly("WARN", "MISSING_DESIRED_QUOTES", strategyId,
@@ -162,20 +149,17 @@ final class MarketMakerMetricsAssembler {
                 }
                 if (liquidity.bidNotionalWithinBandUnits() < liquidity.targetNotionalUnits()
                         || liquidity.askNotionalWithinBandUnits() < liquidity.targetNotionalUnits()) {
-                    rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "INSUFFICIENT_EXECUTABLE_DEPTH", strategyId,
-                            productLine, instrumentId, accountId,
+                    rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "INSUFFICIENT_EXECUTABLE_DEPTH", strategyId, productLine, instrumentId, accountId,
                             Math.min(liquidity.bidNotionalWithinBandUnits(), liquidity.askNotionalWithinBandUnits()),
                             liquidity.targetNotionalUnits(), "displayed depth inside the slippage band is below the configured target"));
                 }
             }
             anomalies.addAll(rowAnomalies);
-            return new MarketMakerStrategyMetric(
-                    strategyId, productLine, instrumentId, accountId, strategyStatus, MakerMetricsSupport.qualityStatus(rowAnomalies),
+            return new MarketMakerStrategyMetric(strategyId, productLine, instrumentId, accountId, strategyStatus, MakerMetricsSupport.qualityStatus(rowAnomalies),
                     strategy.isEnabled(), state.paused(), state.cycleSequence(), state.submittedOrders(),
                     state.canceledOrders(), state.rejectedOrders(), state.skippedCycles(),
                     position.signedQuantitySteps(), absInventory, maxInventory, inventoryUsagePpm,
-                    position.realizedPnlUnits(), position.updatedAt(), ownedLive.size(),
-                    ownedLive.stream().filter(order -> order.side() == OrderSide.BUY).count(),
+                    position.realizedPnlUnits(), position.updatedAt(), ownedLive.size(), ownedLive.stream().filter(order -> order.side() == OrderSide.BUY).count(),
                     ownedLive.stream().filter(order -> order.side() == OrderSide.SELL).count(), desiredQuotes,
                     plan.quotes().stream().filter(quote -> quote.side() == OrderSide.BUY).count(),
                     plan.quotes().stream().filter(quote -> quote.side() == OrderSide.SELL).count(),
@@ -183,24 +167,19 @@ final class MarketMakerMetricsAssembler {
                     spreadTicks, spreadPpm, markTicks, quoteCoveragePpm, state.lastError(), state.lastCycleTime(), null, liquidity);
         } catch (RuntimeException ex) {
             String message = ex.getMessage();
-            anomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "METRIC_COLLECTION_FAILED", strategyId,
-                    productLine, instrumentId, accountId, 1, 0, message));
+            anomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "METRIC_COLLECTION_FAILED", strategyId, productLine, instrumentId, accountId, 1, 0, message));
             warnings.add(new MarketMakerMetricWarning(strategyId, productLine, instrumentId, accountId, message));
-            return new MarketMakerStrategyMetric(
-                    strategyId, productLine, instrumentId, accountId, strategyStatus, "CRITICAL", strategy.isEnabled(), state.paused(),
+            return new MarketMakerStrategyMetric(strategyId, productLine, instrumentId, accountId, strategyStatus, "CRITICAL", strategy.isEnabled(), state.paused(),
                     state.cycleSequence(), state.submittedOrders(), state.canceledOrders(), state.rejectedOrders(),
                     state.skippedCycles(), 0, 0, effectiveMaxInventorySteps(strategy), 0, 0, null,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, state.lastError(), state.lastCycleTime(), message, null);
         }
     }
     private long effectiveMaxInventorySteps(MarketMakerProperties.Strategy strategy) {
-        return strategy.getMaxInventorySteps() == null || strategy.getMaxInventorySteps() <= 0
-                ? properties.getRisk().getMaxInventorySteps()
+        return strategy.getMaxInventorySteps() == null || strategy.getMaxInventorySteps() <= 0 ? properties.getRisk().getMaxInventorySteps()
                 : strategy.getMaxInventorySteps();
     }
     private long effectiveInventorySkewPpm(MarketMakerProperties.Strategy strategy) {
-        return strategy.getMaxInventorySkewPpm() == null
-                ? properties.getRisk().getMaxInventorySkewPpm()
-                : strategy.getMaxInventorySkewPpm();
+        return strategy.getMaxInventorySkewPpm() == null ? properties.getRisk().getMaxInventorySkewPpm() : strategy.getMaxInventorySkewPpm();
     }
 }

@@ -31,8 +31,7 @@ public class MarkPriceTickRepository {
     public void saveBatch(List<MarkPriceAuditRecord> records) {
         if (Guards.isEmpty(records)) return;
         jdbcTemplate.batchUpdate(INSERT_SQL, new BatchSetter() {
-            @Override
-            public void setValues(PreparedStatement ps, int i) throws SQLException {
+            @Override public void setValues(PreparedStatement ps, int i) throws SQLException {
                 MarkPriceAuditRecord r = records.get(i);
                 MarkPriceEvent e = r.event().result();
                 ps.setString(1, e.productLine().name());
@@ -60,18 +59,15 @@ public class MarkPriceTickRepository {
                 ps.setTimestamp(23, Timestamp.from(e.publishedAt()));
                 ps.setString(24, r.payloadJson());
             }
-            @Override
-            public int getBatchSize() { return records.size(); }
+            @Override public int getBatchSize() { return records.size(); }
         });
     }
     public int deleteBefore(Instant cutoff, int batchSize) {
-        return jdbcTemplate.update(
-                "DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM price_mark_ticks WHERE event_time < ? LIMIT ?)",
+        return jdbcTemplate.update("DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM price_mark_ticks WHERE event_time < ? LIMIT ?)",
                 Timestamp.from(cutoff), batchSize);
     }
     public List<MarkPriceResponse> history(String instrumentId, Instant startTime, Instant endTime, int limit) {
-        return jdbcTemplate.query(
-                "SELECT * FROM price_mark_ticks WHERE instrument_id = ? AND event_time >= ? AND event_time < ? ORDER BY event_time ASC LIMIT ?",
+        return jdbcTemplate.query("SELECT * FROM price_mark_ticks WHERE instrument_id = ? AND event_time >= ? AND event_time < ? ORDER BY event_time ASC LIMIT ?",
                 MarkPriceResponse.class, instrumentId, startTime, endTime, limit);
     }
 }

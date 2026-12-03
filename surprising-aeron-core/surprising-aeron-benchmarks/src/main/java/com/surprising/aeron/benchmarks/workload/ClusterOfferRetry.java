@@ -11,14 +11,12 @@ public final class ClusterOfferRetry {
     public static CompletableFuture<CoreResponse> submit(Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry) {
         return submit(operation, onRetry, TimeUnit.SECONDS.toNanos(10));
     }
-    public static CompletableFuture<CoreResponse> submit(
-            Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry, long timeoutNanos) {
+    public static CompletableFuture<CoreResponse> submit(Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry, long timeoutNanos) {
         CompletableFuture<CoreResponse> result = new CompletableFuture<>();
         attempt(operation, onRetry, System.nanoTime() + timeoutNanos, result);
         return result;
     }
-    private static void attempt(Supplier<CompletableFuture<CoreResponse>> operation,
-                                Runnable onRetry, long deadline, CompletableFuture<CoreResponse> result) {
+    private static void attempt(Supplier<CompletableFuture<CoreResponse>> operation, Runnable onRetry, long deadline, CompletableFuture<CoreResponse> result) {
         if (result.isDone()) return;
         CompletableFuture<CoreResponse> offered;
         try { offered = operation.get(); }
@@ -29,11 +27,9 @@ public final class ClusterOfferRetry {
             while (cause instanceof CompletionException && cause.getCause() != null) cause = cause.getCause();
             if (cause instanceof CoreCommandOutcome.NotAcceptedException rejected
                     && (rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.ADMIN_ACTION
-                    || rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.CLIENT_BACKPRESSURED)
-                    && System.nanoTime() - deadline < 0) {
+                    || rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.CLIENT_BACKPRESSURED) && System.nanoTime() - deadline < 0) {
                 onRetry.run();
-                CompletableFuture.delayedExecutor(1, TimeUnit.MILLISECONDS)
-                        .execute(() -> attempt(operation, onRetry, deadline, result));
+                CompletableFuture.delayedExecutor(1, TimeUnit.MILLISECONDS).execute(() -> attempt(operation, onRetry, deadline, result));
             } else result.completeExceptionally(cause);
         });
     }

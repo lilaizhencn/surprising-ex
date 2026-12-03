@@ -12,19 +12,12 @@ public final class CoreLaneMetricsCodec {
     public static byte[] encode(CoreLaneMetricsView view) {
         int laneCount = view.accountLaneCount();
         int capacity = Math.addExact(Math.addExact(Math.multiplyExact(FIXED_INT_COUNT, Integer.BYTES), Long.BYTES),
-                Math.multiplyExact(laneCount, Math.addExact(Math.multiplyExact(LANE_LONG_COUNT, Long.BYTES),
-                                Math.multiplyExact(LANE_INT_COUNT, Integer.BYTES))));
+                Math.multiplyExact(laneCount, Math.addExact(Math.multiplyExact(LANE_LONG_COUNT, Long.BYTES), Math.multiplyExact(LANE_INT_COUNT, Integer.BYTES))));
         ByteBuffer buffer = ByteBuffer.allocate(capacity).order(ByteOrder.LITTLE_ENDIAN);
-        buffer.putInt(VERSION).putInt(view.matchingEngineCount()).putInt(laneCount).putInt(view.matcherDispatchDepth())
-                .putInt(view.matcherDispatchCapacity())
-                .putInt(view.matcherDispatchHighWaterMark())
-                .putInt(view.matchingCompletionDepth())
-                .putInt(view.matchingCompletionCapacity())
-                .putInt(view.matchingCompletionHighWaterMark())
-                .putInt(view.commandContextDepth())
-                .putInt(view.commandContextCapacity())
-                .putInt(view.commandContextHighWaterMark())
-                .putLong(view.committedCoreSequence());
+        buffer.putInt(VERSION).putInt(view.matchingEngineCount()).putInt(laneCount).putInt(view.matcherDispatchDepth()).putInt(view.matcherDispatchCapacity())
+                .putInt(view.matcherDispatchHighWaterMark()).putInt(view.matchingCompletionDepth()).putInt(view.matchingCompletionCapacity())
+                .putInt(view.matchingCompletionHighWaterMark()).putInt(view.commandContextDepth()).putInt(view.commandContextCapacity())
+                .putInt(view.commandContextHighWaterMark()).putLong(view.committedCoreSequence());
         put(buffer, view.accountLaneRevisions());
         put(buffer, view.accountLaneAppliedSequences());
         put(buffer, view.accountLaneCommittedSequences());
@@ -58,17 +51,13 @@ public final class CoreLaneMetricsCodec {
             checkQueue(completionDepth, completionCapacity, completionHighWater);
             checkQueue(contextDepth, contextCapacity, contextHighWater);
             this.lanes = lanes;
-            buffer = ByteBuffer.allocate(FIXED_INT_COUNT * Integer.BYTES + Long.BYTES
-                    + lanes * (LANE_LONG_COUNT * Long.BYTES + LANE_INT_COUNT * Integer.BYTES))
+            buffer = ByteBuffer.allocate(FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (LANE_LONG_COUNT * Long.BYTES + LANE_INT_COUNT * Integer.BYTES))
                     .order(ByteOrder.LITTLE_ENDIAN);
-            buffer.putInt(VERSION).putInt(matchingEngines).putInt(lanes)
-                    .putInt(dispatchDepth).putInt(dispatchCapacity).putInt(dispatchHighWater)
+            buffer.putInt(VERSION).putInt(matchingEngines).putInt(lanes).putInt(dispatchDepth).putInt(dispatchCapacity).putInt(dispatchHighWater)
                     .putInt(completionDepth).putInt(completionCapacity).putInt(completionHighWater)
-                    .putInt(contextDepth).putInt(contextCapacity).putInt(contextHighWater)
-                    .putLong(committedSequence);
+                    .putInt(contextDepth).putInt(contextCapacity).putInt(contextHighWater).putLong(committedSequence);
         }
-        public void writeLane(int lane, long revision, long applied, long committed,
-                              int depth, int capacity, int highWater, long rejected, long oldestPending) {
+        public void writeLane(int lane, long revision, long applied, long committed, int depth, int capacity, int highWater, long rejected, long oldestPending) {
             checkLane(lane);
             checkQueue(depth, capacity, highWater);
             CoreGuards.rejectIf(revision < 0 || applied < committed || committed < 0 || rejected < 0 || oldestPending < 0, "invalid Account Lane metrics");
@@ -165,8 +154,7 @@ public final class CoreLaneMetricsCodec {
         long[] maxLatency = readLongs(buffer, operationValues);
         if (buffer.hasRemaining()) throw new ProtocolException("trailing Core Lane metrics payload bytes");
         try {
-            return new CoreLaneMetricsView(matchingEngineCount, laneCount,
-                    matcherDispatchDepth, matcherDispatchCapacity, matcherDispatchHighWaterMark,
+            return new CoreLaneMetricsView(matchingEngineCount, laneCount, matcherDispatchDepth, matcherDispatchCapacity, matcherDispatchHighWaterMark,
                     matchingCompletionDepth, matchingCompletionCapacity, matchingCompletionHighWaterMark,
                     commandContextDepth, commandContextCapacity, commandContextHighWaterMark,
                     committedCoreSequence, revisions, applied, committed, depths, capacities, highWaterMarks,
@@ -190,8 +178,6 @@ public final class CoreLaneMetricsCodec {
         return values;
     }
     private static void requireRemaining(ByteBuffer buffer, int length) {
-        if (length < 0 || buffer.remaining() < length) {
-            throw new ProtocolException("truncated Core Lane metrics payload");
-        }
+        if (length < 0 || buffer.remaining() < length) { throw new ProtocolException("truncated Core Lane metrics payload"); }
     }
 }

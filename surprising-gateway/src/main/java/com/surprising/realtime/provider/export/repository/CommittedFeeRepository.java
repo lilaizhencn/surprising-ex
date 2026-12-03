@@ -20,8 +20,7 @@ public class CommittedFeeRepository {
                 product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
     }
     public void observe(ProductLine product, CoreTradeFeeObservation value, CoreOrderStateView baseline) {
-        var previous = jdbc.queryForList(
-                "SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE product_line=? AND order_id=? FOR UPDATE",
+        var previous = jdbc.queryForList("SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE product_line=? AND order_id=? FOR UPDATE",
                 product, value.orderId());
         long priorPosition = previous.isEmpty() ? (baseline == null ? 0 : baseline.clusterPosition())
                 : ((Number) previous.getFirst().get("cluster_position")).longValue();

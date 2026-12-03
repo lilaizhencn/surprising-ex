@@ -16,8 +16,7 @@ public final class ClientOrderIdRegistry {
     @lombok.NonNull
     private final AccountPartition lane;
     final LongObjectHashMap<Long2LongHashMap> clientOrderIndex;
-    @Getter
-    final OrderKeyIndex clientKeysByOrderId = new OrderKeyIndex();
+    @Getter final OrderKeyIndex clientKeysByOrderId = new OrderKeyIndex();
     private final Long2LongHashMap rowsByKey = new Long2LongHashMap(16, 0.65f, 0);
     private long[] keys = new long[16];
     private long[] users = new long[16];
@@ -26,8 +25,7 @@ public final class ClientOrderIdRegistry {
     private int[] freeRows = new int[16];
     private int freeCount;
     private int nextRow;
-    @Getter
-    private volatile int publishedCount;
+    @Getter private volatile int publishedCount;
     private IdIndex releasingClientIdentities;
     private long releasingClientUser;
     private final LongProcedure releaseClientIdentity = this::releaseClientIdentity;
@@ -82,9 +80,7 @@ public final class ClientOrderIdRegistry {
         try { clientKeysByOrderId.forEach(orderId, releaseClientIdentity); }
         finally { releasingClientIdentities = null; releasingClientUser = 0; }
     }
-    private void releaseClientIdentity(long clientKey) {
-        releasingClientIdentities.releaseClientKeyInLane(lane, releasingClientUser, clientKey);
-    }
+    private void releaseClientIdentity(long clientKey) { releasingClientIdentities.releaseClientKeyInLane(lane, releasingClientUser, clientKey); }
     public void removeClientOrdersForOrder(long userId, long orderId) {
         assertOwner();
         CoreGuards.rejectStateIf(unlinkingClientOrders != null, "nested client order unlink");
@@ -97,9 +93,7 @@ public final class ClientOrderIdRegistry {
         }
         clientKeysByOrderId.remove(orderId);
     }
-    private void unlinkClientOrder(long clientKey) {
-        if (unlinkingClientOrders.get(clientKey) == unlinkingOrderId) unlinkingClientOrders.remove(clientKey);
-    }
+    private void unlinkClientOrder(long clientKey) { if (unlinkingClientOrders.get(clientKey) == unlinkingOrderId) unlinkingClientOrders.remove(clientKey); }
     private void requireIdentity(int row, long userId, String name) {
         CoreGuards.rejectStateIf(users[row] != userId || !names[row].equals(name), "deterministic client identity collision");
     }
@@ -140,10 +134,7 @@ public final class ClientOrderIdRegistry {
         private final Long2ObjectHashMap<LongHashSet> multiple = new Long2ObjectHashMap<>();
         public void add(long orderId, long key) {
             LongHashSet keys = multiple.get(orderId);
-            if (keys != null) {
-                keys.add(key);
-                return;
-            }
+            if (keys != null) { keys.add(key); return; }
             long previous = single.get(orderId);
             if (previous == -1) {
                 single.put(orderId, key);

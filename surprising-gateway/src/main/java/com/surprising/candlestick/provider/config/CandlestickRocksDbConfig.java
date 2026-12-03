@@ -1,9 +1,6 @@
 package com.surprising.candlestick.provider.config;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.kafka.streams.state.RocksDBConfigSetter;
 import org.rocksdb.BlockBasedTableConfig;
@@ -41,30 +38,22 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
     private static WriteBufferManager sharedWriteBufferManager;
     private static int openStores;
     private final Map<String, List<RocksObject>> storeResources = new ConcurrentHashMap<>();
-    @Override
-    public void setConfig(String storeName, Options options, Map<String, Object> configs) {
+    @Override public void setConfig(String storeName, Options options, Map<String, Object> configs) {
         List<RocksObject> resources = new ArrayList<>();
         Cache cache = sharedBlockCache(configs);
         BlockBasedTableConfig tableConfig = blockBasedTableConfig(options);
-        tableConfig.setBlockCache(cache)
-                .setBlockSize(getLong(configs, BLOCK_SIZE_BYTES_CONFIG, 16 * 1024L))
-                .setCacheIndexAndFilterBlocks(true)
-                .setCacheIndexAndFilterBlocksWithHighPriority(true)
-                .setPinL0FilterAndIndexBlocksInCache(true)
-                .setOptimizeFiltersForMemory(true);
+        tableConfig.setBlockCache(cache).setBlockSize(getLong(configs, BLOCK_SIZE_BYTES_CONFIG, 16 * 1024L)).setCacheIndexAndFilterBlocks(true)
+                .setCacheIndexAndFilterBlocksWithHighPriority(true).setPinL0FilterAndIndexBlocksInCache(true).setOptimizeFiltersForMemory(true);
         if (getBoolean(configs, BLOOM_FILTER_ENABLED_CONFIG, true)) {
             Filter bloomFilter = new BloomFilter(getDouble(configs, BLOOM_FILTER_BITS_PER_KEY_CONFIG, 10.0d), false);
             tableConfig.setFilterPolicy(bloomFilter);
             resources.add(bloomFilter);
         }
-        options.setTableFormatConfig(tableConfig)
-                .setWriteBufferSize(getLong(configs, WRITE_BUFFER_SIZE_BYTES_CONFIG, 64L * 1024L * 1024L))
-                .setWriteBufferManager(sharedWriteBufferManager(configs, cache))
-                .setMaxWriteBufferNumber(getInt(configs, MAX_WRITE_BUFFER_NUMBER_CONFIG, 3))
+        options.setTableFormatConfig(tableConfig).setWriteBufferSize(getLong(configs, WRITE_BUFFER_SIZE_BYTES_CONFIG, 64L * 1024L * 1024L))
+                .setWriteBufferManager(sharedWriteBufferManager(configs, cache)).setMaxWriteBufferNumber(getInt(configs, MAX_WRITE_BUFFER_NUMBER_CONFIG, 3))
                 .setMaxBackgroundJobs(getInt(configs, MAX_BACKGROUND_JOBS_CONFIG, 2))
                 .setTargetFileSizeBase(getLong(configs, TARGET_FILE_SIZE_BASE_BYTES_CONFIG, 64L * 1024L * 1024L))
-                .setBytesPerSync(getLong(configs, BYTES_PER_SYNC_CONFIG, 1024L * 1024L))
-                .setCompressionType(compressionType(configs))
+                .setBytesPerSync(getLong(configs, BYTES_PER_SYNC_CONFIG, 1024L * 1024L)).setCompressionType(compressionType(configs))
                 .setLevelCompactionDynamicLevelBytes(true);
         storeResources.put(storeName, resources);
     }
@@ -73,19 +62,13 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
         if (existing instanceof BlockBasedTableConfig blockBasedTableConfig) { return blockBasedTableConfig; }
         return new BlockBasedTableConfig();
     }
-    @Override
-    public void close(String storeName, Options options) {
+    @Override public void close(String storeName, Options options) {
         List<RocksObject> resources = storeResources.remove(storeName);
-        if (resources != null) {
-            resources.forEach(RocksObject::close);
-            releaseSharedResources();
-        }
+        if (resources != null) { resources.forEach(RocksObject::close); releaseSharedResources(); }
     }
     private Cache sharedBlockCache(Map<String, Object> configs) {
         synchronized (SHARED_RESOURCE_LOCK) {
-            if (sharedBlockCache == null) {
-                sharedBlockCache = new LRUCache(getLong(configs, BLOCK_CACHE_SIZE_BYTES_CONFIG, 256L * 1024L * 1024L));
-            }
+            if (sharedBlockCache == null) { sharedBlockCache = new LRUCache(getLong(configs, BLOCK_CACHE_SIZE_BYTES_CONFIG, 256L * 1024L * 1024L)); }
             openStores++;
             return sharedBlockCache;
         }
@@ -103,14 +86,8 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
         synchronized (SHARED_RESOURCE_LOCK) {
             openStores = Math.max(0, openStores - 1);
             if (openStores == 0) {
-                if (sharedWriteBufferManager != null) {
-                    sharedWriteBufferManager.close();
-                    sharedWriteBufferManager = null;
-                }
-                if (sharedBlockCache != null) {
-                    sharedBlockCache.close();
-                    sharedBlockCache = null;
-                }
+                if (sharedWriteBufferManager != null) { sharedWriteBufferManager.close(); sharedWriteBufferManager = null; }
+                if (sharedBlockCache != null) { sharedBlockCache.close(); sharedBlockCache = null; }
             }
         }
     }

@@ -11,9 +11,7 @@ import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.SystemFunds;
-import java.util.Collections;
-import java.util.Map;
-import java.util.TreeMap;
+import java.util.*;
 
 /** 标的注册、标记价、风控扫描、待完成划转、费率政策与辅助状态替换协作器。 */
 final class AccountMarketCatalog {
@@ -92,8 +90,7 @@ final class AccountMarketCatalog {
         }
         book.requireRevisionCapacity();
         book.setRiskScanControl(new CoreRiskScanControlView(Math.incrementExact(current.version()), command.ruleName(), command.enabled(),
-                command.scanDelayMs(), command.scanBatchSize(), command.adminUserId(), command.reason(),
-                Math.max(0, updatedAtEpochMillis)));
+                command.scanDelayMs(), command.scanBatchSize(), command.adminUserId(), command.reason(), Math.max(0, updatedAtEpochMillis)));
         book.incrementCommandRevision();
     }
     void replaceRiskScan(RiskScanner.State scan) {
@@ -134,8 +131,7 @@ final class AccountMarketCatalog {
     void restorePendingTransfers(Map<Long, TransferFundsCommand> restored) {
         book.assertOwner();
         CoreGuards.rejectStateIf(book.accountLanesStarted(), "transfer restore requires stopped Account Lanes");
-        if (restored == null || restored.size() > SystemFunds.MAX_PENDING_TRANSFERS
-                || restored.entrySet().stream().anyMatch(entry -> entry.getKey() == null
+        if (restored == null || restored.size() > SystemFunds.MAX_PENDING_TRANSFERS || restored.entrySet().stream().anyMatch(entry -> entry.getKey() == null
                 || entry.getValue() == null || entry.getKey() != entry.getValue().transferId()))
             throw new IllegalArgumentException("invalid pending transfer snapshot");
         book.systemFunds.clearPendingTransfers();
@@ -145,18 +141,9 @@ final class AccountMarketCatalog {
             book.accountLanes[book.topology.accountLaneId(transfer.sourceUserId())].storePendingTransfer(id, transfer);
         });
     }
-    boolean hasPendingTransferCapacity() {
-        book.assertOwner();
-        return book.systemFunds.hasPendingTransferCapacity();
-    }
-    void registerPendingTransferRoute(long id, long userId) {
-        book.assertOwner();
-        book.systemFunds.registerPendingTransferRoute(id, userId);
-    }
-    void completePendingTransferRoute(long id, long userId) {
-        book.assertOwner();
-        book.systemFunds.completePendingTransferRoute(id, userId);
-    }
+    boolean hasPendingTransferCapacity() { book.assertOwner(); return book.systemFunds.hasPendingTransferCapacity(); }
+    void registerPendingTransferRoute(long id, long userId) { book.assertOwner(); book.systemFunds.registerPendingTransferRoute(id, userId); }
+    void completePendingTransferRoute(long id, long userId) { book.assertOwner(); book.systemFunds.completePendingTransferRoute(id, userId); }
     void putPendingTransfer(TransferFundsCommand transfer) {
         book.assertOwner();
         book.rejectUnsupportedOrderBatchMutation("pending-transfer state");

@@ -21,19 +21,15 @@ public class PublicTradeEventMapper {
     private final InstrumentSnapshotCache snapshotCache;
     private final com.surprising.product.api.ProductLine productLine;
     private final Map<String, InstrumentScale> scales = new ConcurrentHashMap<>();
-    public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache) {
-        this(snapshotCache, com.surprising.product.api.ProductLine.LINEAR_PERPETUAL);
-    }
+    public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache) { this(snapshotCache, com.surprising.product.api.ProductLine.LINEAR_PERPETUAL); }
     @org.springframework.beans.factory.annotation.Autowired
     public PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache, CandlestickProperties properties) {
-        this(snapshotCache, properties == null || properties.getKafka() == null
-                        ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL
+        this(snapshotCache, properties == null || properties.getKafka() == null ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL
                         : properties.getProductLine());
     }
     private PublicTradeEventMapper(InstrumentSnapshotCache snapshotCache, com.surprising.product.api.ProductLine productLine) {
         this.snapshotCache = snapshotCache;
-        this.productLine = productLine == null
-                ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL : productLine;
+        this.productLine = productLine == null ? com.surprising.product.api.ProductLine.LINEAR_PERPETUAL : productLine;
     }
     public TradeEvent toTradeEvent(PublicTradeEvent publicTrade) {
         PublicTradeDecimals.validate(publicTrade);
@@ -41,19 +37,16 @@ public class PublicTradeEventMapper {
         InstrumentScale scale = scales.computeIfAbsent(instrumentId, this::loadScale);
         BigDecimal price = PublicTradeDecimals.toDecimal(publicTrade.priceTicks(), scale.priceTickUnits(), scale.quoteScaleUnits());
         BigDecimal quantity;
-        if (productLine == com.surprising.product.api.ProductLine.LINEAR_PERPETUAL
-                || productLine == com.surprising.product.api.ProductLine.LINEAR_DELIVERY) {
+        if (productLine == com.surprising.product.api.ProductLine.LINEAR_PERPETUAL || productLine == com.surprising.product.api.ProductLine.LINEAR_DELIVERY) {
             quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.contractMultiplierPpm(), 1_000_000L);
         } else if (productLine == com.surprising.product.api.ProductLine.INVERSE_PERPETUAL
                 || productLine == com.surprising.product.api.ProductLine.INVERSE_DELIVERY) {
             Guards.rejectIf(scale.notionalMultiplierUnits() <= 0, "inverse contract quote face must be positive");
             // Quote face / actual quote price gives executed base volume. Quote asset
             // scale cancels; quantityStepUnits is not the inverse contract face.
-            quantity = BigDecimal.valueOf(publicTrade.quantitySteps())
-                    .multiply(BigDecimal.valueOf(scale.notionalMultiplierUnits()))
+            quantity = BigDecimal.valueOf(publicTrade.quantitySteps()).multiply(BigDecimal.valueOf(scale.notionalMultiplierUnits()))
                     .divide(BigDecimal.valueOf(publicTrade.priceTicks())
-                            .multiply(BigDecimal.valueOf(scale.priceTickUnits())), PublicTradeDecimals.DISPLAY_SCALE, RoundingMode.HALF_UP)
-                    .stripTrailingZeros();
+                            .multiply(BigDecimal.valueOf(scale.priceTickUnits())), PublicTradeDecimals.DISPLAY_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
         } else if (scale.quantityStepUnits() > 0) {
             quantity = PublicTradeDecimals.toDecimal(publicTrade.quantitySteps(), scale.quantityStepUnits(), scale.baseScaleUnits());
         } else {

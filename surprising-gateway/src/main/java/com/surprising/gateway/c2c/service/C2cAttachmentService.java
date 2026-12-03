@@ -31,8 +31,7 @@ public class C2cAttachmentService {
     private final com.surprising.gateway.provider.service.UploadContentScanner scanner;
     public C2cAttachmentService(C2cAttachmentRepository attachments,C2cMessageRepository messages,GatewayUserRepository users,
                           C2cConversationService conversations,C2cOrdersRepository orders,C2cPaymentAccountService payments,
-                          C2cR2Storage storage,PlatformTransactionManager transactions,
-                          com.surprising.gateway.provider.service.GatewayRequestLimits limits,
+                          C2cR2Storage storage,PlatformTransactionManager transactions, com.surprising.gateway.provider.service.GatewayRequestLimits limits,
                           com.surprising.gateway.provider.service.UploadContentScanner scanner) {
         this.attachments=attachments;this.messages=messages;this.users=users;this.conversations=conversations;
         this.orders=orders;this.payments=payments;this.storage=storage;this.transactions=new TransactionTemplate(transactions);
@@ -86,8 +85,7 @@ public class C2cAttachmentService {
             scope(user,purpose,order,conversation);
             limits.checkUpload(user,bytes);
             var usage=attachments.usage(user);
-            if(usage.files()>=100 || usage.bytes()+bytes>104857600) throw new C2cProblem(C2cProblem.Reason.RATE_LIMITED,
-                    "C2C_UPLOAD_LIMIT","文件上传已达限额");
+            if(usage.files()>=100 || usage.bytes()+bytes>104857600) throw new C2cProblem(C2cProblem.Reason.RATE_LIMITED, "C2C_UPLOAD_LIMIT","文件上传已达限额");
             String key="c2c/"+user+"/"+id;
             attachments.insert(id,user,order,conversation,purpose,key,mime,bytes,hash,safeName);
             return attachments.find(id).orElseThrow();
@@ -151,8 +149,7 @@ public class C2cAttachmentService {
         if(!qrMatches(attachment,order)) throw C2cProblem.forbidden("收款码与订单快照不匹配");
     }
     private boolean qrMatches(C2cAttachment attachment,C2cOrder order) {
-        return attachment.user()==order.sellerUserId() && attachment.id().equals(
-                payments.details(order.sellerUserId(),order.paymentCiphertext()).qrAttachmentId());
+        return attachment.user()==order.sellerUserId() && attachment.id().equals(payments.details(order.sellerUserId(),order.paymentCiphertext()).qrAttachmentId());
     }
     private C2cAttachmentContent content(C2cAttachment attachment) {
         byte[] bytes=storage.read(attachment.key());

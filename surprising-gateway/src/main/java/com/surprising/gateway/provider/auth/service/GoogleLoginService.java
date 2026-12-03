@@ -57,11 +57,7 @@ public class GoogleLoginService {
         userRows.updateNickname(userId, profile.displayName(), now);
         return auth.loginGoogle(userId, request);
     }
-    private static String hash(String value) {
-        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value);
-    }
-    private static void requireDevice(String device) {
-        Guards.rejectIf(Guards.isBlank(device) || device.length() > 128, "Device identifier is required");
-    }
+    private static String hash(String value) { return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value); }
+    private static void requireDevice(String device) { Guards.rejectIf(Guards.isBlank(device) || device.length() > 128, "Device identifier is required"); }
     public record Challenge(String nonce, Instant expiresAt) {}
 }

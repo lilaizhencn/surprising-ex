@@ -8,9 +8,7 @@ import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlin
 import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeService;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 
 /** Telegram KOL 看板、层级树、团队成员列表、详情与海报的只读渲染器。 */
@@ -47,12 +45,10 @@ final class TelegramAffiliateViewRenderer {
                 • <b>待结算佣金:</b> <code>%s USDT</code>
                 %s
                 💡 <i>提示: 您可在此管理团队层级、查看单个成员业绩，以及调整下级分成比例。</i>
-                """.formatted(DIV_LONG, userId, s.ratePpm() / 10000.0, inviteCode, tgDeepLink,
-                s.directCount(), s.teamCount(), s.totalCommission(), s.pendingCommission(), DIV_LONG);
+                """.formatted(DIV_LONG, userId, s.ratePpm() / 10000.0, inviteCode, tgDeepLink, s.directCount(), s.teamCount(), s.totalCommission(), s.pendingCommission(), DIV_LONG);
         String shareUrl = shareUrl(tgDeepLink, "🚀 加入 Surprising 顶级交易平台！点击专属通道，享永久交易手续费优惠返现！");
         render(botClient, chatId, messageId, text, kb(row(url("🚀 一键转发到 TG 群组 / 好友", shareUrl)),
-                row(cb("👥 下级成员与分成管理", "kol:members"), cb("🌳 团队层级架构树", "kol:hierarchy")),
-                row(cb("🖼 生成专属二维码海报", "kol:poster"), cb("➕ 创建分比例邀请码", "kol:create_code")),
+                row(cb("👥 下级成员与分成管理", "kol:members"), cb("🌳 团队层级架构树", "kol:hierarchy")), row(cb("🖼 生成专属二维码海报", "kol:poster"), cb("➕ 创建分比例邀请码", "kol:create_code")),
                 row(cb("🔄 刷新推广数据", "kol:dashboard"), backMain())));
     }
 
@@ -105,8 +101,7 @@ final class TelegramAffiliateViewRenderer {
             }
         }
         sb.append(DIV_LONG).append("\n⏱ <i>更新时间: ").append(nowTime()).append("</i>");
-        markup.addRow(cb("🌳 查看层级架构", "kol:hierarchy"), cb("➕ 创建分比例邀请码", "kol:create_code"))
-                .addRow(cb("📊 返回推广看板", "kol:dashboard"), backMain());
+        markup.addRow(cb("🌳 查看层级架构", "kol:hierarchy"), cb("➕ 创建分比例邀请码", "kol:create_code")).addRow(cb("📊 返回推广看板", "kol:dashboard"), backMain());
         render(botClient, chatId, messageId, sb.toString(), markup.build());
     }
     void renderMemberDetail(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
@@ -134,8 +129,7 @@ final class TelegramAffiliateViewRenderer {
 
                 <i>您可以在下方一键调整分配给该成员的佣金比例（从您的佣金中直接切分给他作为扶持激励）：</i>""".formatted(DIV_LONG, memberUserId, joinDate, inviteCount, contributionStr, currentSharePpm / 10000.0);
         String pfx = "kol:do_share:" + memberUserId + ":";
-        render(botClient, chatId, messageId, text, kb(
-                row(cb("设为 5%", pfx + "50000"), cb("设为 10%", pfx + "100000"), cb("设为 20%", pfx + "200000")),
+        render(botClient, chatId, messageId, text, kb(row(cb("设为 5%", pfx + "50000"), cb("设为 10%", pfx + "100000"), cb("设为 20%", pfx + "200000")),
                 row(cb("设为 30%", pfx + "300000"), cb("设为 50%", pfx + "500000")), row(cb("✏️ 自定义输入比例", "kol:custom_share:" + memberUserId)),
                 row(cb("👥 返回成员列表", "kol:members"), cb("📊 推广看板", "kol:dashboard"))));
     }

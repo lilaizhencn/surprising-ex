@@ -14,24 +14,16 @@ public final class ClientIpResolver {
     private static final List<String> FALLBACK_CLIENT_IP_HEADERS = List.of("X-Real-IP", "X-Client-IP");
     private final GatewayProperties properties;
     public ClientIpResolver(GatewayProperties properties) { this.properties = properties; }
-    public String resolve(HttpServletRequest request) {
-        return request == null ? null : resolve(request.getRemoteAddr(), request::getHeader);
-    }
+    public String resolve(HttpServletRequest request) { return request == null ? null : resolve(request.getRemoteAddr(), request::getHeader); }
     public String resolve(String rawRemoteAddr, Function<String, String> headerLookup) {
         String remote = literalValue(rawRemoteAddr);
         if (remote == null) return rawRemoteAddr;
         List<String> trusted = properties.getSecurity().getTrustedProxyIpAllowlist();
         if (!isAllowed(remote, trusted)) return remote;
-        for (String h : CLIENT_IP_HEADERS) {
-            String ip = directHeaderIp(headerLookup.apply(h), h);
-            if (ip != null) return ip;
-        }
+        for (String h : CLIENT_IP_HEADERS) { String ip = directHeaderIp(headerLookup.apply(h), h); if (ip != null) return ip; }
         String forwarded = forwardedChainClientIp(headerLookup.apply("X-Forwarded-For"), remote, trusted);
         if (forwarded != null) return forwarded;
-        for (String h : FALLBACK_CLIENT_IP_HEADERS) {
-            String ip = literalValue(headerLookup.apply(h));
-            if (ip != null) return ip;
-        }
+        for (String h : FALLBACK_CLIENT_IP_HEADERS) { String ip = literalValue(headerLookup.apply(h)); if (ip != null) return ip; }
         return remote;
     }
     private String forwardedChainClientIp(String forwarded, String remote, List<String> trusted) {
@@ -69,10 +61,7 @@ public final class ClientIpResolver {
         if (Guards.isBlank(rule)) return null;
         String trimmed = rule.trim();
         int slash = trimmed.indexOf('/');
-        if (slash < 0) {
-            InetAddress net = parseLiteral(trimmed);
-            return net == null ? null : new Cidr(net.getAddress(), net.getAddress().length * 8);
-        }
+        if (slash < 0) { InetAddress net = parseLiteral(trimmed); return net == null ? null : new Cidr(net.getAddress(), net.getAddress().length * 8); }
         if (trimmed.indexOf('/', slash + 1) >= 0) return null;
         InetAddress net = parseLiteral(trimmed.substring(0, slash));
         if (net == null) return null;
@@ -100,9 +89,7 @@ public final class ClientIpResolver {
             if (c.indexOf(':') >= 0) {
                 for (int i = 0; i < c.length(); i++) {
                     char ch = c.charAt(i);
-                    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F') || ch == ':' || ch == '.')) {
-                        return null;
-                    }
+                    if (!((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F') || ch == ':' || ch == '.')) { return null; }
                 }
                 return InetAddress.getByName(c);
             }

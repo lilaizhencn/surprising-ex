@@ -14,8 +14,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 @ComponentScan(basePackages = "com.surprising.funding.provider",
         nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 public class FundingConfiguration {
-    @Bean
-    public FundingProperties fundingProperties(org.springframework.core.env.Environment environment, RiskProperties risk) {
+    @Bean public FundingProperties fundingProperties(org.springframework.core.env.Environment environment, RiskProperties risk) {
         var funding = new FundingProperties();
         funding.getKafka().setProductLine(risk.getProductLine());
         org.springframework.boot.context.properties.bind.Binder.get(environment).bind("surprising.funding.kafka",
@@ -24,8 +23,7 @@ public class FundingConfiguration {
         Guards.rejectStateIf(funding.getProductLine() != risk.getProductLine(), "funding and lifecycle must use the same product line");
         return funding;
     }
-    @Bean
-    public ThreadPoolTaskScheduler fundingScheduler() {
+    @Bean public ThreadPoolTaskScheduler fundingScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(2);
         scheduler.setThreadNamePrefix("funding-scheduler-");

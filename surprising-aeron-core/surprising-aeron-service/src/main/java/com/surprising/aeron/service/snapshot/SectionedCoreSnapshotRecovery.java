@@ -12,14 +12,10 @@ import org.agrona.DirectBuffer;
 /** 按字节片段接收 v30 快照的内部状态机：先封套，再逐个段头/负载，边接收边更新非页尾 CRC。它不自行调度线程，也不承诺接收异常后可回滚复用。 */
 public final class SectionedCoreSnapshotRecovery {
     private final int maximumSnapshotBytes;
-    public SectionedCoreSnapshotRecovery() {
-        this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes());
-    }
+    public SectionedCoreSnapshotRecovery() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes()); }
     public SectionedCoreSnapshotRecovery(int maximumSnapshotBytes) {
-        if (maximumSnapshotBytes < SectionedCoreSnapshotCodec.ENVELOPE_LENGTH
-                + SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
-                + SectionedCoreSnapshotCodec.FOOTER_LENGTH
-                || maximumSnapshotBytes > SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES) {
+        if (maximumSnapshotBytes < SectionedCoreSnapshotCodec.ENVELOPE_LENGTH + SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
+                + SectionedCoreSnapshotCodec.FOOTER_LENGTH || maximumSnapshotBytes > SectionedCoreSnapshotCodec.HARD_MAX_SNAPSHOT_BYTES) {
             throw new IllegalArgumentException("invalid maximum snapshot bytes");
         }
         this.maximumSnapshotBytes = maximumSnapshotBytes;
@@ -37,12 +33,8 @@ public final class SectionedCoreSnapshotRecovery {
     private boolean complete;
     private int sectionCount;
     public void accept(DirectBuffer source, int offset, int length) {
-        if (source == null || offset < 0 || length < 0 || offset > source.capacity() - length) {
-            throw new ProtocolException("invalid snapshot fragment");
-        }
-        if (length > maximumSnapshotBytes - totalLength) {
-            throw new ProtocolException("core snapshot exceeds maximum size");
-        }
+        if (source == null || offset < 0 || length < 0 || offset > source.capacity() - length) { throw new ProtocolException("invalid snapshot fragment"); }
+        if (length > maximumSnapshotBytes - totalLength) { throw new ProtocolException("core snapshot exceeds maximum size"); }
         int cursor = offset;
         int remaining = length;
         while (remaining > 0) {
@@ -84,16 +76,14 @@ public final class SectionedCoreSnapshotRecovery {
     }
     public TradingCore decode(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return components(expectedProductLine, configuration, deploymentTopology)
-                .restore(expectedProductLine, configuration, true);
+        return components(expectedProductLine, configuration, deploymentTopology).restore(expectedProductLine, configuration, true);
     }
     public TradingCore decodePassive(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
         return decodePassive(expectedProductLine, configuration, com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
     }
     public TradingCore decodePassive(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return components(expectedProductLine, configuration, deploymentTopology)
-                .restore(expectedProductLine, configuration, false);
+        return components(expectedProductLine, configuration, deploymentTopology).restore(expectedProductLine, configuration, false);
     }
     public CoreSnapshotManifest manifest(ProductLine expectedProductLine) {
         var components = components(expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone(),
@@ -105,13 +95,10 @@ public final class SectionedCoreSnapshotRecovery {
         ByteBuffer buffer = ByteBuffer.wrap(envelope).order(ByteOrder.LITTLE_ENDIAN);
         if (buffer.getInt() != SectionedCoreSnapshotCodec.MAGIC) throw new ProtocolException("invalid snapshot magic");
         int version = Short.toUnsignedInt(buffer.getShort());
-        if (version != SectionedCoreSnapshotCodec.VERSION) {
-            throw new ProtocolException("unsupported snapshot version: " + version);
-        }
+        if (version != SectionedCoreSnapshotCodec.VERSION) { throw new ProtocolException("unsupported snapshot version: " + version); }
         int reserved = Short.toUnsignedInt(buffer.getShort());
         sectionCount = buffer.getInt();
-        if (reserved != 0 || sectionCount < SectionedCoreSnapshotCodec.BASE_SECTION_COUNT + 1
-                || sectionCount > SectionedCoreSnapshotCodec.MAX_SECTION_COUNT) {
+        if (reserved != 0 || sectionCount < SectionedCoreSnapshotCodec.BASE_SECTION_COUNT + 1 || sectionCount > SectionedCoreSnapshotCodec.MAX_SECTION_COUNT) {
             throw new ProtocolException("invalid snapshot section count");
         }
         payloads = new byte[sectionCount][];
@@ -122,15 +109,12 @@ public final class SectionedCoreSnapshotRecovery {
         ByteBuffer buffer = ByteBuffer.wrap(sectionHeader).order(ByteOrder.LITTLE_ENDIAN);
         int sectionId = buffer.getInt();
         int sectionLength = buffer.getInt();
-        if (sectionIndex >= sectionCount || sectionId != sectionIndex + 1) {
-            throw new ProtocolException("invalid snapshot section order");
-        }
+        if (sectionIndex >= sectionCount || sectionId != sectionIndex + 1) { throw new ProtocolException("invalid snapshot section order"); }
         int minimumLength = switch (sectionIndex) {
             case 0 -> SectionedCoreSnapshotCodec.HEADER_LENGTH;
             case 1, 2 -> Integer.BYTES;
             case 3, 4, 5, 6, 7 -> 1;
-            default -> sectionIndex == sectionCount - 1 ? SectionedCoreSnapshotCodec.FOOTER_LENGTH
-                    : Integer.BYTES * 2 + Long.BYTES * 5;
+            default -> sectionIndex == sectionCount - 1 ? SectionedCoreSnapshotCodec.FOOTER_LENGTH : Integer.BYTES * 2 + Long.BYTES * 5;
         };
         if (sectionLength < minimumLength || sectionLength > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES
                 || sectionIndex == 0 && sectionLength != SectionedCoreSnapshotCodec.HEADER_LENGTH
@@ -153,8 +137,7 @@ public final class SectionedCoreSnapshotRecovery {
         payloadPosition = 0;
         Arrays.fill(sectionHeader, (byte) 0);
     }
-    private SectionedCoreSnapshotParser.Components components(ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+    private SectionedCoreSnapshotParser.Components components(ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         ensureComplete();
         try {
@@ -167,14 +150,10 @@ public final class SectionedCoreSnapshotRecovery {
     }
     private void ensureComplete() {
         CoreGuards.rejectStateIf(totalLength == 0, "incomplete Aeron core snapshot");
-        if (!complete || sectionIndex != sectionCount) {
-            throw new ProtocolException("snapshot is truncated or incomplete");
-        }
+        if (!complete || sectionIndex != sectionCount) { throw new ProtocolException("snapshot is truncated or incomplete"); }
     }
     private void ensureTotalCapacity(int additionalLength) {
-        if (additionalLength < 0 || totalLength > maximumSnapshotBytes - additionalLength) {
-            throw new ProtocolException("core snapshot exceeds maximum size");
-        }
+        if (additionalLength < 0 || totalLength > maximumSnapshotBytes - additionalLength) { throw new ProtocolException("core snapshot exceeds maximum size"); }
     }
     private static int copy(DirectBuffer source, int sourceOffset, int available, byte[] destination, int destinationOffset) {
         int copied = Math.min(available, destination.length - destinationOffset);

@@ -6,15 +6,11 @@ import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import com.surprising.product.api.utils.InstrumentIds;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import java.util.Comparator;
-import java.util.List;
-import java.util.NavigableSet;
-import java.util.TreeSet;
+import java.util.*;
 
 /** Owner 持有的算法单身份与调度索引。 */
 public final class AlgoOrderIndex {
-    private static final Comparator<AlgoDueKey> DUE_ORDER = Comparator.comparingLong(AlgoDueKey::nextSliceAtEpochMillis)
-            .thenComparingLong(AlgoDueKey::algoOrderId);
+    private static final Comparator<AlgoDueKey> DUE_ORDER = Comparator.comparingLong(AlgoDueKey::nextSliceAtEpochMillis).thenComparingLong(AlgoDueKey::algoOrderId);
     private final Long2ObjectOpenHashMap<NavigableSet<AlgoDueKey>> idsByUser = new Long2ObjectOpenHashMap<>();
     private final Int2ObjectOpenHashMap<NavigableSet<AlgoDueKey>> idsBySymbol = new Int2ObjectOpenHashMap<>();
     private final NavigableSet<AlgoDueKey> allDue = new TreeSet<>(DUE_ORDER);
@@ -30,15 +26,12 @@ public final class AlgoOrderIndex {
         int normalizedSymbol = instrumentId == null || instrumentId.isEmpty() ? 0 : InstrumentIds.parse(instrumentId);
         NavigableSet<AlgoDueKey> candidates = candidateSet(userId, normalizedSymbol);
         if (candidates == null) return List.of();
-        NavigableSet<AlgoDueKey> dueCandidates = dueAtEpochMillis == 0 ? candidates
-                : candidates.headSet(new AlgoDueKey(dueAtEpochMillis, Long.MAX_VALUE), true);
+        NavigableSet<AlgoDueKey> dueCandidates = dueAtEpochMillis == 0 ? candidates : candidates.headSet(new AlgoDueKey(dueAtEpochMillis, Long.MAX_VALUE), true);
         var result = new ImmutableLongArrayList.Builder(Math.min(boundedLimit, candidates.size()));
         for (AlgoDueKey key : dueCandidates) {
             AlgoRoute value = valuesById.get(key.algoOrderId());
-            if (value == null || (userId != 0 && value.userId() != userId)
-                    || (normalizedSymbol != 0 && value.instrumentId() != normalizedSymbol)
-                    || (dueAtEpochMillis != 0 && (value.nextSliceAtEpochMillis() == 0
-                    || value.nextSliceAtEpochMillis() > dueAtEpochMillis))) {
+            if (value == null || (userId != 0 && value.userId() != userId) || (normalizedSymbol != 0 && value.instrumentId() != normalizedSymbol)
+                    || (dueAtEpochMillis != 0 && (value.nextSliceAtEpochMillis() == 0 || value.nextSliceAtEpochMillis() > dueAtEpochMillis))) {
                 continue;
             }
             result.add(key.algoOrderId());
@@ -64,8 +57,7 @@ public final class AlgoOrderIndex {
         long due = value.nextSliceAtEpochMillis() > 0 ? value.nextSliceAtEpochMillis() : value.startAtEpochMillis();
         if (value.statusCode() < 2) {
             long duration = value.durationSeconds();
-            long deadline = duration > (Long.MAX_VALUE - value.startAtEpochMillis()) / 1000
-                    ? Long.MAX_VALUE : value.startAtEpochMillis() + duration * 1000;
+            long deadline = duration > (Long.MAX_VALUE - value.startAtEpochMillis()) / 1000 ? Long.MAX_VALUE : value.startAtEpochMillis() + duration * 1000;
             due = Math.min(due, deadline);
         }
         AlgoRoute route = new AlgoRoute(value.algoOrderId(), value.userId(), InstrumentIds.parse(value.instrumentId()), due);

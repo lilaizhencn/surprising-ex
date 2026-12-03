@@ -8,10 +8,7 @@ import com.surprising.aeron.service.matcher.OrderMatchingResult;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.support.collection.*;
-import java.util.AbstractList;
-import java.util.List;
-import java.util.Objects;
-import java.util.RandomAccess;
+import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -27,8 +24,7 @@ public final class CommandResultBuilder {
     private int responseLength;
     public CommandResultBuilder(TradingCore owner) {
         this.owner = owner;
-        this.responseSlotPool = owner == null ? new ResponseSlotPool(1, ResponseSlotPool.DEFAULT_SLOT_BYTES)
-                : owner.responseSlotPool();
+        this.responseSlotPool = owner == null ? new ResponseSlotPool(1, ResponseSlotPool.DEFAULT_SLOT_BYTES) : owner.responseSlotPool();
     }
     private Order commandSingleOrder;
     private final OrderSource commandSingleOrderSource = new OrderSource();
@@ -83,13 +79,9 @@ public final class CommandResultBuilder {
         owner.seedChangeAccumulators();
         commandChangedOrderIds = List.of();
         commandChangedUserIds = List.of();
-        for (CancellationOrder order : orders) {
-            changedOrderIds.add(order.orderId());
-            changedUserIds.add(order.userId());
-        }
+        for (CancellationOrder order : orders) { changedOrderIds.add(order.orderId()); changedUserIds.add(order.userId()); }
     }
-    public void addChangedUsersFromFundingPayments(
-            Iterable<? extends com.surprising.aeron.protocol.CoreProtocolModels.CoreFundingPaymentView> payments) {
+    public void addChangedUsersFromFundingPayments(Iterable<? extends com.surprising.aeron.protocol.CoreProtocolModels.CoreFundingPaymentView> payments) {
         owner.seedChangeAccumulators();
         commandChangedUserIds = List.of();
         if (payments == null) return;
@@ -120,10 +112,7 @@ public final class CommandResultBuilder {
         commandChangedOrderIds = directChangedOrders;
     }
     public void materializeCommandOrderViews(OrderCommand pending) {
-        if (pending.laneResultPrepared()) {
-            clearOrderViews();
-            return;
-        }
+        if (pending.laneResultPrepared()) { clearOrderViews(); return; }
         switch (pending.operation()) {
             case PLACE -> {
                 materializeResponseOrder(pending, pending.decodedCommand().placeOrder().orderId());
@@ -191,22 +180,12 @@ public final class CommandResultBuilder {
     }
     public byte[] commandResultData() { return commandResultData(null, null); }
     public byte[] commandResultData(OrderCommand pending, OrderMatchingResult matchingResult) {
-        if (commandRiskScanControl != null) {
-            return setResponse(CoreRiskScanControlCodec.encodeView(commandRiskScanControl));
-        }
+        if (commandRiskScanControl != null) { return setResponse(CoreRiskScanControlCodec.encodeView(commandRiskScanControl)); }
         if (commandFundingProgress != null) return setResponse(CoreFundingProgressCodec.encode(commandFundingProgress));
-        if (commandLiquidationProgress != null) {
-            return setResponse(CoreLiquidationProgressCodec.encode(commandLiquidationProgress));
-        }
-        if (commandLiquidationBatchResult != null) {
-            return setResponse(CoreLiquidationBatchResultCodec.encode(commandLiquidationBatchResult));
-        }
-        if (commandSettlementProgress != null) {
-            return setResponse(CoreSettlementProgressCodec.encode(commandSettlementProgress));
-        }
-        if (commandTriggerOrderViews != null) {
-            return setResponse(com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(commandTriggerOrderViews));
-        }
+        if (commandLiquidationProgress != null) { return setResponse(CoreLiquidationProgressCodec.encode(commandLiquidationProgress)); }
+        if (commandLiquidationBatchResult != null) { return setResponse(CoreLiquidationBatchResultCodec.encode(commandLiquidationBatchResult)); }
+        if (commandSettlementProgress != null) { return setResponse(CoreSettlementProgressCodec.encode(commandSettlementProgress)); }
+        if (commandTriggerOrderViews != null) { return setResponse(com.surprising.aeron.protocol.CoreTriggerOrderCodec.encodeList(commandTriggerOrderViews)); }
         if (pending != null) {
             byte[] prepared = pending.lanePreparedResponse();
             if (pending.laneResultPrepared()) {

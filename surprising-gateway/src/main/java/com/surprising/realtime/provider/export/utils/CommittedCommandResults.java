@@ -8,12 +8,9 @@ public final class CommittedCommandResults {
     private CommittedCommandResults() { }
     public static void requireSameResult(CommittedCommandResult expected, CommittedCommandResult actual) {
         if (expected.userId() != actual.userId() || expected.commandType() != actual.commandType()
-                || !Objects.equals(expected.clientOrderId(), actual.clientOrderId())
-                || !Objects.equals(expected.instrumentId(), actual.instrumentId())
-                || expected.status() != actual.status() || expected.code() != actual.code()
-                || expected.appliedCommandCount() != actual.appliedCommandCount()
+                || !Objects.equals(expected.clientOrderId(), actual.clientOrderId()) || !Objects.equals(expected.instrumentId(), actual.instrumentId())
+                || expected.status() != actual.status() || expected.code() != actual.code() || expected.appliedCommandCount() != actual.appliedCommandCount()
                 || !expected.cancelResults().equals(actual.cancelResults()))
-            throw new IllegalStateException("conflicting committed command result commandId=" + expected.commandId()
-                    + " first=" + expected + " second=" + actual);
+            throw new IllegalStateException("conflicting committed command result commandId=" + expected.commandId() + " first=" + expected + " second=" + actual);
     }
 }

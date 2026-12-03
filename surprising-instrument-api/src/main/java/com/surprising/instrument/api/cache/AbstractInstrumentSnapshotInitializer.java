@@ -16,8 +16,7 @@ public abstract class AbstractInstrumentSnapshotInitializer {
     private final InstrumentRpcApi instrumentRpcApi;
     protected final InstrumentSnapshotCache snapshotCache;
 
-    protected AbstractInstrumentSnapshotInitializer(InstrumentRpcApi instrumentRpcApi,
-                                                    InstrumentSnapshotCache snapshotCache) {
+    protected AbstractInstrumentSnapshotInitializer(InstrumentRpcApi instrumentRpcApi, InstrumentSnapshotCache snapshotCache) {
         this.instrumentRpcApi = instrumentRpcApi;
         this.snapshotCache = snapshotCache;
     }
@@ -30,11 +29,8 @@ public abstract class AbstractInstrumentSnapshotInitializer {
     protected void afterInitialize() {
     }
 
-    @PostConstruct
-    public final void initialize() {
-        for (ProductLine productLine : productLines()) {
-            InstrumentSnapshotSupport.initialize(instrumentRpcApi, snapshotCache, productLine, serviceName());
-        }
+    @PostConstruct public final void initialize() {
+        for (ProductLine productLine : productLines()) { InstrumentSnapshotSupport.initialize(instrumentRpcApi, snapshotCache, productLine, serviceName()); }
         afterInitialize();
     }
 }

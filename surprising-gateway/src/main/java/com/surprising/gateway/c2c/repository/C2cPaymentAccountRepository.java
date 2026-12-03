@@ -3,9 +3,7 @@ package com.surprising.gateway.c2c.repository;
 import com.surprising.gateway.c2c.model.C2cAdminRows.PaymentAccount;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_payment_accounts；常规审核列表明确排除付款密文和完整账号。 */
@@ -29,9 +27,7 @@ public class C2cPaymentAccountRepository {
     public Optional<C2cPaymentAccount> find(long userId, UUID id) {
         return jdbc.queryOptional(ACCOUNT_SELECT + " WHERE user_id=? AND account_id=?", C2cPaymentAccount.class, userId, id);
     }
-    public Optional<C2cPaymentAccount> lock(UUID id) {
-        return jdbc.queryOptional(ACCOUNT_SELECT + " WHERE account_id=? FOR UPDATE", C2cPaymentAccount.class, id);
-    }
+    public Optional<C2cPaymentAccount> lock(UUID id) { return jdbc.queryOptional(ACCOUNT_SELECT + " WHERE account_id=? FOR UPDATE", C2cPaymentAccount.class, id); }
     public void insert(UUID id, long userId, String fiat, String method, String encrypted, String masked) {
         jdbc.update("INSERT INTO c2c_payment_accounts(account_id, user_id, fiat, method_code, details_ciphertext, masked_label) VALUES (?, ?, ?, ?, ?, ?)",
                 id, userId, fiat, method, encrypted, masked);
@@ -51,9 +47,7 @@ public class C2cPaymentAccountRepository {
         jdbc.update("UPDATE c2c_payment_accounts SET status=?, review_reason=?, reviewed_by=?, reviewed_at=now(), revision=revision+1, updated_at=now() WHERE account_id=?",
                 status, reason, reviewer, id);
     }
-    public Optional<Long> owner(UUID id) {
-        return jdbc.queryOptional("SELECT user_id FROM c2c_payment_accounts WHERE account_id=?", Long.class, id);
-    }
+    public Optional<Long> owner(UUID id) { return jdbc.queryOptional("SELECT user_id FROM c2c_payment_accounts WHERE account_id=?", Long.class, id); }
     /** 一对一关联用户档案，仅为审核列表显示昵称；根记录仍按收款账号稳定分页。 */
     public List<PaymentAccount> adminPage(String status, Long userId, int count, int offset) {
         return jdbc.query("""

@@ -21,13 +21,9 @@ public final class GatewayProductSelection {
             "accountType", "account-type", "account_type", "contractType", "contract-type", "contract_type");
     private final GatewayProductServices products;
     private final ObjectMapper mapper;
-    public GatewayProductSelection(GatewayProductServices products, ObjectMapper mapper) {
-        this.products = products;
-        this.mapper = mapper;
-    }
+    public GatewayProductSelection(GatewayProductServices products, ObjectMapper mapper) { this.products = products; this.mapper = mapper; }
     public ProductLine resolve(HttpServletRequest request, byte[] body, boolean productRequired) {
-        if (request != null && request.getAttribute(RESOLVED_PRODUCT) instanceof ProductLine cached
-                && request.getAttribute(RESOLVED_BODY) == body) {
+        if (request != null && request.getAttribute(RESOLVED_PRODUCT) instanceof ProductLine cached && request.getAttribute(RESOLVED_BODY) == body) {
             if (productRequired) requireEnabled(cached);
             return cached;
         }
@@ -56,17 +52,12 @@ public final class GatewayProductSelection {
             product = products.enabled().getFirst();
         }
         if (product != null && productRequired) { requireEnabled(product); }
-        if (product != null && request != null) {
-            request.setAttribute(RESOLVED_PRODUCT, product);
-            request.setAttribute(RESOLVED_BODY, body);
-        }
+        if (product != null && request != null) { request.setAttribute(RESOLVED_PRODUCT, product); request.setAttribute(RESOLVED_BODY, body); }
         return product;
     }
     private void requireEnabled(ProductLine product) {
         try { products.requireEnabled(product); }
-        catch (ProductUnavailableException unavailable) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, unavailable.getMessage(), unavailable);
-        }
+        catch (ProductUnavailableException unavailable) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, unavailable.getMessage(), unavailable); }
     }
     private void collect(Set<ProductLine> selected, JsonNode node) {
         if (node == null) return;

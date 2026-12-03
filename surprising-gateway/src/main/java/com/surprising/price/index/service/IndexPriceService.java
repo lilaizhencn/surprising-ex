@@ -67,15 +67,10 @@ public class IndexPriceService {
         String instrumentId = normalizeSymbol(symbolConfig.getInstrumentId());
         if (!ownsSymbol(instrumentId)) { return; }
         Instant now = Instant.now();
-        List<CompletableFuture<SourceQuote>> futures = symbolConfig.getSources().stream()
-                .map(source -> websocketQuoteOrRest(instrumentId, source, now))
-                .toList();
-        List<SourceQuote> quotes = futures.stream()
-                .map(CompletableFuture::join)
-                .toList();
+        List<CompletableFuture<SourceQuote>> futures = symbolConfig.getSources().stream().map(source -> websocketQuoteOrRest(instrumentId, source, now)).toList();
+        List<SourceQuote> quotes = futures.stream().map(CompletableFuture::join).toList();
         long sequence = sequenceRepository.next(SEQUENCE_MODULE, instrumentId);
-        IndexPriceEvent event = indexPriceCalculator.calculate(instrumentId, sequence, symbolConfig.getMinValidSources(),
-                quotes, Instant.now());
+        IndexPriceEvent event = indexPriceCalculator.calculate(instrumentId, sequence, symbolConfig.getMinValidSources(), quotes, Instant.now());
         latestIndexPriceCache.update(event);
         markPriceService.acceptIndexPrice(event);
         kafkaTemplate.send(properties.getKafka().getPriceEventsTopic(), instrumentId, PricePublishedEvent.index(event));
@@ -88,14 +83,10 @@ public class IndexPriceService {
         if (!properties.getCoordination().isEnabled()) { return true; }
         return leaseRepository.acquire(SEQUENCE_MODULE, instrumentId, nodeId, properties.getCoordination().getLeaseDuration());
     }
-    private CompletableFuture<SourceQuote> websocketQuoteOrRest(String instrumentId, IndexPriceProperties.SourceConfig source,
-                                                                Instant now) {
+    private CompletableFuture<SourceQuote> websocketQuoteOrRest(String instrumentId, IndexPriceProperties.SourceConfig source, Instant now) {
         if (properties.getWebSocket().isEnabled() && source.isWebsocketEnabled()) {
-            return latestSourceQuoteStore.latest(instrumentId, source)
-                    .filter(quote -> freshEnough(quote, now))
-                    .map(CompletableFuture::completedFuture)
-                    .orElseGet(() -> properties.getWebSocket().isRestFallbackEnabled()
-                            ? externalSpotPriceClient.fetch(source)
+            return latestSourceQuoteStore.latest(instrumentId, source).filter(quote -> freshEnough(quote, now)).map(CompletableFuture::completedFuture)
+                    .orElseGet(() -> properties.getWebSocket().isRestFallbackEnabled() ? externalSpotPriceClient.fetch(source)
                             : CompletableFuture.completedFuture(webSocketUnavailable(source, now)));
         }
         return externalSpotPriceClient.fetch(source);

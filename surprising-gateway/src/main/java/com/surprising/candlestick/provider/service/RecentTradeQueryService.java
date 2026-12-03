@@ -8,10 +8,7 @@ import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Properties;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
@@ -55,8 +52,7 @@ public class RecentTradeQueryService {
     static Properties consumerConfig(CandlestickProperties properties) { return consumerConfig(properties, null); }
     static Properties consumerConfig(CandlestickProperties properties, String defaultBootstrapServers) {
         Properties config = new Properties();
-        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
-                KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
+        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
         config.put(ConsumerConfig.CLIENT_ID_CONFIG, "recent-trades-query-" + properties.getProductLine());
         config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         config.put(ConsumerConfig.ISOLATION_LEVEL_CONFIG, "read_committed");
@@ -94,8 +90,7 @@ public class RecentTradeQueryService {
             consumer.seek(selected, Math.max(beginning, end - MAX_SCAN));
             List<RecentTrade> found = new ArrayList<>();
             while (consumer.position(selected, remaining(deadline)) < end) {
-                var records = consumer.poll(remaining(deadline).compareTo(Duration.ofMillis(250)) < 0
-                        ? remaining(deadline) : Duration.ofMillis(250));
+                var records = consumer.poll(remaining(deadline).compareTo(Duration.ofMillis(250)) < 0 ? remaining(deadline) : Duration.ofMillis(250));
                 for (var record : records.records(selected)) {
                     if (record.offset() >= end || !normalized.equals(record.key())) continue;
                     PublicTradeEvent event = mapper.readValue(record.value(), PublicTradeEvent.class);
@@ -105,8 +100,7 @@ public class RecentTradeQueryService {
                             trade.side().name(), trade.price(), trade.quantity(), event.quantitySteps(), trade.tradeTime()));
                 }
             }
-            return found.stream().sorted(Comparator.comparingLong(RecentTrade::sequence).reversed())
-                    .limit(limit).toList();
+            return found.stream().sorted(Comparator.comparingLong(RecentTrade::sequence).reversed()).limit(limit).toList();
         } finally {
             consumerLock.unlock();
         }
@@ -116,16 +110,12 @@ public class RecentTradeQueryService {
         if (nanos <= 0) throw new TimeoutException("recent trade query timed out");
         return Duration.ofNanos(nanos);
     }
-    @PreDestroy
-    public void close() {
+    @PreDestroy public void close() {
         // Shutdown shares the ownership lock; an in-flight query has a bounded deadline.
         consumerLock.lock();
         try {
             closed = true;
-            if (consumer != null) {
-                consumer.close(Duration.ofSeconds(2));
-                consumer = null;
-            }
+            if (consumer != null) { consumer.close(Duration.ofSeconds(2)); consumer = null; }
         } finally {
             consumerLock.unlock();
         }

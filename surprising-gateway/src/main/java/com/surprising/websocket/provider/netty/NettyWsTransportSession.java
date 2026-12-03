@@ -32,60 +32,43 @@ public final class NettyWsTransportSession implements WsTransportSession {
         this.clientIp = clientIp;
         this.browserSessionToken = browserSessionToken;
     }
-    @Override
-    public String id() { return id; }
-    @Override
-    public String clientIp() { return clientIp; }
-    @Override
-    public String browserSessionToken() { return browserSessionToken; }
-    @Override
-    public boolean isOpen() { return !closed.get() && channel.isActive(); }
-    @Override
-    public boolean sendText(String payload) {
+    @Override public String id() { return id; }
+    @Override public String clientIp() { return clientIp; }
+    @Override public String browserSessionToken() { return browserSessionToken; }
+    @Override public boolean isOpen() { return !closed.get() && channel.isActive(); }
+    @Override public boolean sendText(String payload) {
         if (!isOpen() || !channel.isWritable()) { return false; }
         channel.writeAndFlush(new TextWebSocketFrame(payload), channel.voidPromise());
         return true;
     }
-    @Override
-    public boolean sendBatch(List<String> payloads) {
+    @Override public boolean sendBatch(List<String> payloads) {
         if (Guards.isEmpty(payloads)) { return true; }
         if (!isOpen() || !channel.isWritable()) { return false; }
-        if (payloads.size() == 1) {
-            channel.writeAndFlush(new TextWebSocketFrame(payloads.getFirst()), channel.voidPromise());
-            return true;
-        }
+        if (payloads.size() == 1) { channel.writeAndFlush(new TextWebSocketFrame(payloads.getFirst()), channel.voidPromise()); return true; }
         for (String payload : payloads) { channel.write(new TextWebSocketFrame(payload), channel.voidPromise()); }
         channel.flush();
         return true;
     }
-    @Override
-    public boolean supportsZeroCopyFrames() { return true; }
-    @Override
-    public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
+    @Override public boolean supportsZeroCopyFrames() { return true; }
+    @Override public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
         if (Guards.isEmpty(sharedFrames)) { return true; }
         if (!isOpen() || !channel.isWritable()) { return false; }
         if (sharedFrames.size() == 1) {
             channel.writeAndFlush(new TextWebSocketFrame(sharedFrames.getFirst().retainedDuplicate()), channel.voidPromise());
             return true;
         }
-        for (ByteBuf frame : sharedFrames) {
-            channel.write(new TextWebSocketFrame(frame.retainedDuplicate()), channel.voidPromise());
-        }
+        for (ByteBuf frame : sharedFrames) { channel.write(new TextWebSocketFrame(frame.retainedDuplicate()), channel.voidPromise()); }
         channel.flush();
         return true;
     }
-    @Override
-    public int queuedMessages() { return channel.isActive() && !channel.isWritable() ? 1 : 0; }
-    @Override
-    public int queueCapacity() { return 1; }
-    @Override
-    public void close(WsCloseStatus status) {
+    @Override public int queuedMessages() { return channel.isActive() && !channel.isWritable() ? 1 : 0; }
+    @Override public int queueCapacity() { return 1; }
+    @Override public void close(WsCloseStatus status) {
         if (!closed.compareAndSet(false, true)) { return; }
         WsCloseStatus effective = status == null ? WsCloseStatus.NORMAL : status;
         if (channel.isActive()) {
             String reason = effective.reason() == null ? "" : effective.reason();
-            channel.writeAndFlush(new CloseWebSocketFrame(effective.code(), reason))
-                    .addListener(ChannelFutureListener.CLOSE);
+            channel.writeAndFlush(new CloseWebSocketFrame(effective.code(), reason)).addListener(ChannelFutureListener.CLOSE);
         } else {
             channel.close();
         }

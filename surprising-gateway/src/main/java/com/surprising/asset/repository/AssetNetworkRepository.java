@@ -32,8 +32,7 @@ public class AssetNetworkRepository {
                     Boolean.TRUE.equals(v.isDefault()), v.depositEnabled(), v.withdrawalEnabled(),
                     Boolean.TRUE.equals(v.memoRequired()), Boolean.TRUE.equals(v.internalWithdrawEnabled()),
                     Boolean.TRUE.equals(v.autoWithdrawEnabled()), Boolean.TRUE.equals(v.maintenanceMode()),
-                    v.minDeposit(), v.minWithdrawal(), v.maxWithdrawal(), v.dailyMaxWithdrawal(),
-                    v.withdrawalFee(), v.autoAuditMaxAmount(), v.withdrawPrecision(),
+                    v.minDeposit(), v.minWithdrawal(), v.maxWithdrawal(), v.dailyMaxWithdrawal(), v.withdrawalFee(), v.autoAuditMaxAmount(), v.withdrawPrecision(),
                     v.confirmations(), v.unlockConfirmations(), v.estimatedArrivalMinutes(),
                     v.addressRegex(), v.memoRegex(), v.explorerTxUrlTemplate(), v.specialTips());
         }
@@ -45,12 +44,10 @@ public class AssetNetworkRepository {
                     auto_audit_max_amount=?,withdraw_precision=?,confirmations=?,unlock_confirmations=?,
                     estimated_arrival_minutes=?,address_regex=?,memo_regex=?,explorer_tx_url_template=?,special_tips=?,
                     revision=revision+1,updated_at=now()
-                 WHERE asset_id=? AND network_id=? RETURNING *""", Network.class, v.displayName(), v.tokenStandard(), Boolean.TRUE.equals(v.enabled()),
-                Boolean.TRUE.equals(v.isDefault()), v.depositEnabled(), v.withdrawalEnabled(),
+                 WHERE asset_id=? AND network_id=? RETURNING *""", Network.class, v.displayName(), v.tokenStandard(), Boolean.TRUE.equals(v.enabled()), Boolean.TRUE.equals(v.isDefault()), v.depositEnabled(), v.withdrawalEnabled(),
                 Boolean.TRUE.equals(v.memoRequired()), Boolean.TRUE.equals(v.internalWithdrawEnabled()),
                 Boolean.TRUE.equals(v.autoWithdrawEnabled()), Boolean.TRUE.equals(v.maintenanceMode()),
-                v.minDeposit(), v.minWithdrawal(), v.maxWithdrawal(), v.dailyMaxWithdrawal(),
-                v.withdrawalFee(), v.autoAuditMaxAmount(), v.withdrawPrecision(),
+                v.minDeposit(), v.minWithdrawal(), v.maxWithdrawal(), v.dailyMaxWithdrawal(), v.withdrawalFee(), v.autoAuditMaxAmount(), v.withdrawPrecision(),
                 v.confirmations(), v.unlockConfirmations(), v.estimatedArrivalMinutes(),
                 v.addressRegex(), v.memoRegex(), v.explorerTxUrlTemplate(), v.specialTips(), assetId, v.networkId());
     }

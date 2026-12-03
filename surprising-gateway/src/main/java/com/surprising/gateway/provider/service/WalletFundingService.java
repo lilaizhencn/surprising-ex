@@ -26,9 +26,7 @@ public class WalletFundingService {
     private final LongSupplier nanoTime;
     private final ReentrantLock catalogLock = new ReentrantLock();
     private volatile CatalogCache catalogCache;
-    public WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody) {
-        this(assets, networks, custody, null);
-    }
+    public WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody) { this(assets, networks, custody, null); }
     @Autowired
     public WalletFundingService(AssetRepository assets, AssetNetworkRepository networks, CustodyWalletClient custody,
                                 @Autowired(required = false) UserDepositAddressRepository addressRepository) {
@@ -56,8 +54,7 @@ public class WalletFundingService {
         }
         Map<String, Object> response = walletClient.createAddress(userId, chain, custodyVersion);
         if (response != null && addressRepository != null && response.get("address") instanceof String addr && !addr.isBlank()) {
-            addressRepository.save(userId, chain, resolveChainFamily(walletClient, chain), addr,
-                    Objects.toString(response.get("memo"), ""), cacheVersion);
+            addressRepository.save(userId, chain, resolveChainFamily(walletClient, chain), addr, Objects.toString(response.get("memo"), ""), cacheVersion);
         }
         return response;
     }
@@ -65,9 +62,7 @@ public class WalletFundingService {
         try {
             var chains = walletClient.chains();
             if (chains != null) {
-                for (var c : chains) {
-                    if (chain.equals(c.get("chain")) && c.get("family") instanceof String f) return f.toLowerCase(Locale.ROOT);
-                }
+                for (var c : chains) { if (chain.equals(c.get("chain")) && c.get("family") instanceof String f) return f.toLowerCase(Locale.ROOT); }
             }
         } catch (RuntimeException ex) { log.warn("Failed to resolve custody chain family for {}, defaulting to generic", chain, ex); }
         return "generic";
@@ -92,13 +87,10 @@ public class WalletFundingService {
     }
     private static List<FundingAsset> buildCatalog(String op, List<Asset> assets, List<Network> routes, List<Map<String, Object>> chains) {
         boolean deposit = "deposit".equals(op);
-        return assets.stream()
-                .filter(a -> a.listed() && a.visible() && (deposit ? a.depositEnabled() : a.withdrawalEnabled()))
-                .map(asset -> {
+        return assets.stream().filter(a -> a.listed() && a.visible() && (deposit ? a.depositEnabled() : a.withdrawalEnabled())).map(asset -> {
                     var supported = new ArrayList<FundingNetwork>();
                     for (var route : routes) {
-                        if (route.assetId() != asset.assetId() || !route.enabled()
-                                || !(deposit ? route.depositEnabled() : route.withdrawalEnabled())) continue;
+                        if (route.assetId() != asset.assetId() || !route.enabled() || !(deposit ? route.depositEnabled() : route.withdrawalEnabled())) continue;
                         var chain = chains.stream().filter(c -> supports(c, asset.asset(), route.networkCode(), op)).findFirst().orElse(null);
                         if (chain == null) continue;
                         if (!(chain.get("family") instanceof String family) || family.isBlank())
@@ -113,8 +105,7 @@ public class WalletFundingService {
         Guards.rejectIf(userId <= 0, "authenticated user required");
         var asset = assets.byAccountingCode(assetCode).filter(a -> a.listed() && a.depositEnabled())
                 .orElseThrow(() -> new IllegalArgumentException("asset is not supported for deposits"));
-        var route = networks.list(asset.assetId()).stream()
-                .filter(n -> n.networkCode().equals(networkCode) && n.enabled() && n.depositEnabled()).findFirst()
+        var route = networks.list(asset.assetId()).stream().filter(n -> n.networkCode().equals(networkCode) && n.enabled() && n.depositEnabled()).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("deposit network is disabled or does not belong to this asset"));
         Guards.rejectIf(route.maintenanceMode(), "deposit network is currently under maintenance");
         if (addressRepository != null) {
@@ -125,8 +116,7 @@ public class WalletFundingService {
                 .findFirst().orElseThrow(() -> new IllegalStateException("custody does not support this deposit network and asset"));
         String family = chainConfig.get("family") instanceof String f ? f.toLowerCase(Locale.ROOT) : "generic";
         var response = custody.createAddress(userId, route.networkCode(), 1L);
-        if (response == null || !(response.get("address") instanceof String addr) || addr.isBlank()
-                || !route.networkCode().equals(response.get("chain"))
+        if (response == null || !(response.get("address") instanceof String addr) || addr.isBlank() || !route.networkCode().equals(response.get("chain"))
                 || !custody.subject(userId).equals(response.get("subject")) || !"ACTIVE".equals(response.get("status")))
             throw new IllegalStateException("custody returned an invalid or inactive deposit address");
         String memo = Objects.toString(response.get("memo"), "");
@@ -145,8 +135,7 @@ public class WalletFundingService {
         }
     }
     private static boolean supports(Map<String, Object> chain, String asset, String network, String operation) {
-        return network.equals(chain.get("chain")) && Boolean.TRUE.equals(chain.get("enabled"))
-                && "ACTIVE".equals(chain.get("status"))
+        return network.equals(chain.get("chain")) && Boolean.TRUE.equals(chain.get("enabled")) && "ACTIVE".equals(chain.get("status"))
                 && Boolean.TRUE.equals(chain.get("deposit".equals(operation) ? "scanEnabled" : "withdrawalEnabled"))
                 && chain.get("assetSymbols") instanceof Collection<?> symbols && symbols.contains(asset);
     }

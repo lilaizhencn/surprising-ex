@@ -11,25 +11,16 @@ import lombok.experimental.Accessors;
 /** 把账户已发布变化应用到现有派生索引的入口。Owner 维护订单及条件任务轻量路由，持仓用户、未平仓量及 ADL 业务索引可绑定给 System Ledger。 */
 @Accessors(fluent = true, chain = false)
 public final class BizIndex {
-    @Getter
-    private final PositionUserIndex positionUsers;
-    @Getter
-    private final OpenInterestIndex openInterest;
-    @Getter
-    private final TriggerOrderIndex triggers;
-    @Getter
-    private final AlgoOrderIndex algos;
-    @Getter
-    private final LiquidationIndex liquidations;
-    @Getter
-    private final CancelAllAfterIndex timers;
-    @Getter
-    private final ActiveOrderIndex activeOrders;
-    @Getter
-    private final AdlPositionIndex adlPositions;
+    @Getter private final PositionUserIndex positionUsers;
+    @Getter private final OpenInterestIndex openInterest;
+    @Getter private final TriggerOrderIndex triggers;
+    @Getter private final AlgoOrderIndex algos;
+    @Getter private final LiquidationIndex liquidations;
+    @Getter private final CancelAllAfterIndex timers;
+    @Getter private final ActiveOrderIndex activeOrders;
+    @Getter private final AdlPositionIndex adlPositions;
     public BizIndex(PositionUserIndex positionUsers, OpenInterestIndex openInterest, TriggerOrderIndex triggers, AlgoOrderIndex algos,
-                                LiquidationIndex liquidations, CancelAllAfterIndex timers,
-                                ActiveOrderIndex activeOrders, AdlPositionIndex adlPositions) {
+                                LiquidationIndex liquidations, CancelAllAfterIndex timers, ActiveOrderIndex activeOrders, AdlPositionIndex adlPositions) {
         this.positionUsers = require(positionUsers, "position-user");
         this.openInterest = require(openInterest, "open-interest");
         this.triggers = require(triggers, "trigger");
@@ -56,25 +47,19 @@ public final class BizIndex {
             Position.IndexValue prepared = positions.preparedAt(slot);
             boolean hasPrepared = positions.hasPreparedAt(slot);
             long userId = hasPrepared ? prepared == null ? 0 : prepared.userId() : value == null ? 0 : value.userId();
-            String symbol = hasPrepared ? prepared == null ? null : prepared.instrumentId()
-                    : value == null ? null : identities.instrumentId(value.symbolId());
-            String asset = hasPrepared ? prepared == null ? null : prepared.asset()
-                    : value == null ? null : identities.asset(value.assetId());
-            var side = hasPrepared ? prepared == null ? null : prepared.positionSide()
-                    : value == null ? null : value.positionSide();
-            long quantity = hasPrepared ? prepared == null ? 0 : prepared.signedQuantitySteps()
-                    : value == null ? 0 : value.signedQuantitySteps();
+            String symbol = hasPrepared ? prepared == null ? null : prepared.instrumentId() : value == null ? null : identities.instrumentId(value.symbolId());
+            String asset = hasPrepared ? prepared == null ? null : prepared.asset() : value == null ? null : identities.asset(value.assetId());
+            var side = hasPrepared ? prepared == null ? null : prepared.positionSide() : value == null ? null : value.positionSide();
+            long quantity = hasPrepared ? prepared == null ? 0 : prepared.signedQuantitySteps() : value == null ? 0 : value.signedQuantitySteps();
             var previous = adlPositions.value(key);
-            if (previous == null && userId == 0 || previous != null && previous.userId() == userId
-                    && previous.signedQuantitySteps() == quantity
+            if (previous == null && userId == 0 || previous != null && previous.userId() == userId && previous.signedQuantitySteps() == quantity
                     && java.util.Objects.equals(previous.instrumentId(), symbol)
                     && java.util.Objects.equals(previous.asset(), asset) && previous.positionSide() == side) continue;
             if (undo != null) undo.capture(key, previous);
             applyPosition(key, previous, userId, symbol, asset, side, quantity);
         }
     }
-    public void applyControlPositions(StateChangeBuffer.OwnerIndexed<Position, Position.IndexValue> positions,
-            IdIndex identities, PositionUndo undo) {
+    public void applyControlPositions(StateChangeBuffer.OwnerIndexed<Position, Position.IndexValue> positions, IdIndex identities, PositionUndo undo) {
         applyPositions(positions.directBuffer(), identities, undo);
         long remaining = positions.retainedLaneMask();
         while (remaining != 0) {
@@ -122,8 +107,7 @@ public final class BizIndex {
     private void applyPosition(long key, AdlPositionIndex.IndexedPosition previous,
             long userId, String symbol, String asset, com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide side, long quantity) {
         positionUsers.applyRoutes(previous == null ? 0 : previous.userId(), previous == null ? null : previous.instrumentId(), userId, symbol);
-        openInterest.applyQuantities(previous == null ? null : previous.instrumentId(),
-                previous == null ? 0 : previous.signedQuantitySteps(), symbol, quantity);
+        openInterest.applyQuantities(previous == null ? null : previous.instrumentId(), previous == null ? 0 : previous.signedQuantitySteps(), symbol, quantity);
         adlPositions.apply(key, previous, userId, symbol, asset, side, quantity);
     }
     public void applyPosition(long positionKey, Position after, IdIndex identities) {
@@ -131,8 +115,5 @@ public final class BizIndex {
                 after == null ? null : identities.asset(after.assetId()),
                 after == null ? null : after.positionSide(), after == null ? 0 : after.signedQuantitySteps());
     }
-    private static <T> T require(T index, String name) {
-        CoreGuards.rejectIf(index == null, name + " index is required");
-        return index;
-    }
+    private static <T> T require(T index, String name) { CoreGuards.rejectIf(index == null, name + " index is required"); return index; }
 }

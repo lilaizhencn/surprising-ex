@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -27,8 +25,7 @@ public class GatewayApiKeyRepository {
         return created;
     }
     public Optional<ApiKeyRecord> active(String apiKey) {
-        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_api_keys WHERE api_key = ? AND status = 'ACTIVE'",
-                ApiKeyRecord.class, apiKey);
+        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_api_keys WHERE api_key = ? AND status = 'ACTIVE'", ApiKeyRecord.class, apiKey);
     }
     public List<ApiKeyRecord> list(long userId) { return listForUsers(List.of(userId)); }
     public List<ApiKeyRecord> listForUsers(List<Long> userIds) {
@@ -58,8 +55,7 @@ public class GatewayApiKeyRepository {
     }
     public Optional<ApiKeyRecord> findActiveForUsers(List<Long> userIds, String apiKey) {
         if (Guards.isEmpty(userIds) || Guards.isBlank(apiKey)) return Optional.empty();
-        return jdbcTemplate.queryOptional(
-                "SELECT " + COLS + " FROM gateway_api_keys WHERE user_id = ANY(?) AND api_key = ? AND status = 'ACTIVE'",
+        return jdbcTemplate.queryOptional("SELECT " + COLS + " FROM gateway_api_keys WHERE user_id = ANY(?) AND api_key = ? AND status = 'ACTIVE'",
                 ApiKeyRecord.class, (Object) userIds.toArray(Long[]::new), apiKey);
     }
     public record ApiKeyRecord(UUID apiKeyId, long userId, String apiKey, String secretCiphertext,

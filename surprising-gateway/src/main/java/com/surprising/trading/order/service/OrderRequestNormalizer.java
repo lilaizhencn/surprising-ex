@@ -16,17 +16,12 @@ import java.util.Comparator;
 final class OrderRequestNormalizer {
     private OrderRequestNormalizer() {
     }
-    static void requireBatchSize(int size, int max, String field) {
-        Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]");
-    }
+    static void requireBatchSize(int size, int max, String field) { Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]"); }
     static <T> T terminalBatchResult(OrderCommandReceipt receipt, Class<T> type) {
         if (type.isInstance(receipt.result())) { return type.cast(receipt.result()); }
-        if ("RESULT_UNKNOWN".equals(receipt.code())) {
-            throw new com.surprising.aeron.client.ResultUnknownException(receipt.commandId(), receipt.message());
-        }
+        if ("RESULT_UNKNOWN".equals(receipt.code())) { throw new com.surprising.aeron.client.ResultUnknownException(receipt.commandId(), receipt.message()); }
         if ("NOT_ACCEPTED".equals(receipt.outcome())) {
-            throw new CoreCommandOutcome.NotAcceptedException(new CoreCommandOutcome.NotAccepted(
-                            CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
+            throw new CoreCommandOutcome.NotAcceptedException(new CoreCommandOutcome.NotAccepted(CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
                             receipt.rawOfferResult() == null ? 0L : receipt.rawOfferResult()));
         }
         throw new IllegalStateException(receipt.code() + ": batch result is unavailable");
@@ -47,12 +42,10 @@ final class OrderRequestNormalizer {
         PositionSide positionSide = PositionSide.defaultIfNull(request.positionSide());
         Guards.rejectIf(currentProductLine == ProductLine.SPOT && positionSide.isHedgeSide(), "现货订单不支持 LONG/SHORT 仓位方向");
         MarginMode marginMode = MarginMode.defaultIfNull(request.marginMode());
-        boolean reduceOnly = request.reduceOnly()
-                || positionSide.isHedgeSide() && positionSide.isClosingSide(request.side());
+        boolean reduceOnly = request.reduceOnly() || positionSide.isHedgeSide() && positionSide.isClosingSide(request.side());
         if (request.bboPriceMode() == null && clientOrderId.equals(request.clientOrderId())
                 && instrumentId.equals(request.instrumentId()) && priceTicks == request.priceTicks()
-                && marginMode == request.marginMode() && positionSide == request.positionSide()
-                && reduceOnly == request.reduceOnly()) {
+                && marginMode == request.marginMode() && positionSide == request.positionSide() && reduceOnly == request.reduceOnly()) {
             return request;
         }
         return new PlaceOrderRequest(request.userId(), clientOrderId, instrumentId, request.side(), request.orderType(),
@@ -67,13 +60,10 @@ final class OrderRequestNormalizer {
         boolean buyBook = (request.side() == OrderSide.BUY) == mode.sameSide();
         var bookSide = buyBook ? CoreOrderSide.BUY : CoreOrderSide.SELL;
         var book = bboOrderBook.orderBookSnapshot(instrumentId, mode.depth());
-        var prices = (buyBook ? book.bids() : book.asks()).stream()
-                .filter(level -> level.quantitySteps() > 0 && level.priceTicks() > 0)
-                .map(OrderBookLevel::priceTicks).distinct()
-                .sorted(buyBook ? Comparator.reverseOrder() : Comparator.naturalOrder()).toList();
+        var prices = (buyBook ? book.bids() : book.asks()).stream().filter(level -> level.quantitySteps() > 0 && level.priceTicks() > 0)
+                .map(OrderBookLevel::priceTicks).distinct().sorted(buyBook ? Comparator.reverseOrder() : Comparator.naturalOrder()).toList();
         if (prices.size() < mode.depth()) {
-            throw new IllegalArgumentException("BBO_DEPTH_UNAVAILABLE: requested " + mode.depth()
-                    + " levels on " + bookSide + ", available " + prices.size());
+            throw new IllegalArgumentException("BBO_DEPTH_UNAVAILABLE: requested " + mode.depth() + " levels on " + bookSide + ", available " + prices.size());
         }
         return prices.get(mode.depth() - 1);
     }
@@ -83,8 +73,7 @@ final class OrderRequestNormalizer {
         String newClientOrderId = normalizeClientOrderId(request.newClientOrderId());
         Guards.rejectIf(request.priceTicks() != null && request.priceTicks() <= 0, "priceTicks must be positive for amend");
         Guards.rejectIf(request.quantitySteps() != null && request.quantitySteps() <= 0, "quantitySteps must be positive for amend");
-        if (request.priceTicks() == null && request.quantitySteps() == null
-                && request.timeInForce() == null && request.postOnly() == null) {
+        if (request.priceTicks() == null && request.quantitySteps() == null && request.timeInForce() == null && request.postOnly() == null) {
             throw new IllegalArgumentException("amend request must change price, quantity, timeInForce or postOnly");
         }
         Guards.rejectIf(request.timeInForce() == TimeInForce.IOC || request.timeInForce() == TimeInForce.FOK, "amended resting order requires GTC or GTX");

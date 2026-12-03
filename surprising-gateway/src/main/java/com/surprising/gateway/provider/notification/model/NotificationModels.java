@@ -14,8 +14,7 @@ public final class NotificationModels {
             boolean assetTransferInApp, boolean c2cOrderPush, boolean c2cOrderInApp, Instant updatedAt
     ) {
         public static NotificationPreference defaultForUser(long userId) {
-            return new NotificationPreference(userId, true, true, new BigDecimal("5.00"), true, true, true, true, true, true, true, true,
-                    true, true, Instant.now()
+            return new NotificationPreference(userId, true, true, new BigDecimal("5.00"), true, true, true, true, true, true, true, true, true, true, Instant.now()
             );
         }
     }

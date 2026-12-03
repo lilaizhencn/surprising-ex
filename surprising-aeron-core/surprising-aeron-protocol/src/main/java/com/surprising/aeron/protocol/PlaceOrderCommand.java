@@ -50,27 +50,22 @@ public final class PlaceOrderCommand {
             clientNameBytes.put(payload, offset, length).flip();
             clientNameChars.clear();
             clientNameDecoder.reset();
-            if (!clientNameDecoder.decode(clientNameBytes, clientNameChars, true).isUnderflow()
-                    || !clientNameDecoder.flush(clientNameChars).isUnderflow())
+            if (!clientNameDecoder.decode(clientNameBytes, clientNameChars, true).isUnderflow() || !clientNameDecoder.flush(clientNameChars).isUnderflow())
                 throw new ProtocolException("client order id exceeds decode buffer");
             return new String(clientNameChars.array(), 0, clientNameChars.position());
         }
         return new String(payload, offset, length, StandardCharsets.UTF_8);
     }
     void decodeInto(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks, long quantitySteps, boolean reduceOnly,
-        CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly,
-        String clientOrderId) {
+        CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly, String clientOrderId) {
         CoreGuards.rejectStateIf(!commandSlot, "place order is not a decoder slot");
         assign(orderId, instrumentId, side, limitPriceTicks, quantitySteps, reduceOnly, marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId);
     }
     private void assign(long orderId, String instrumentId, CoreOrderSide side, long limitPriceTicks, long quantitySteps, boolean reduceOnly,
-        CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly,
-        String clientOrderId) {
+        CoreMarginMode marginMode, CorePositionSide positionSide, CoreOrderType orderType, CoreTimeInForce timeInForce, boolean postOnly, String clientOrderId) {
         if (orderId <= 0 || CoreGuards.isBlank(instrumentId) || side == null || limitPriceTicks < 0
-                || quantitySteps <= 0 || marginMode == null || positionSide == null
-                || orderType == null || timeInForce == null
-                || clientOrderId == null || clientOrderId.length() > 64
-                || orderType == CoreOrderType.LIMIT && limitPriceTicks <= 0
+                || quantitySteps <= 0 || marginMode == null || positionSide == null || orderType == null || timeInForce == null
+                || clientOrderId == null || clientOrderId.length() > 64 || orderType == CoreOrderType.LIMIT && limitPriceTicks <= 0
                 || postOnly && (orderType != CoreOrderType.LIMIT || timeInForce != CoreTimeInForce.GTX)) {
             throw new IllegalArgumentException("invalid place order command");
         }

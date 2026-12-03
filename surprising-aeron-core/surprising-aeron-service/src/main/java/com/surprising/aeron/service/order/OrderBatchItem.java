@@ -31,10 +31,7 @@ final class OrderBatchItem {
         resultOrder = order == null ? null : (resultCopy = order.copyIntoCommandSlot(resultCopy));
     }
     int captureExecutions(List<MatcherEvent> events) {
-        if (events.isEmpty()) {
-            executionEvents = List.of();
-            return 0;
-        }
+        if (events.isEmpty()) { executionEvents = List.of(); return 0; }
         if (executionSlot == null) executionSlot = exchange.core2.core.common.MatcherResult.commandSlot();
         executionSlot.captureEvents(events);
         executionEvents = executionSlot.events();

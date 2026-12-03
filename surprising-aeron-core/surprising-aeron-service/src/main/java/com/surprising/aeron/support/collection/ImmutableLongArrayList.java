@@ -1,10 +1,7 @@
 package com.surprising.aeron.support.collection;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import java.util.AbstractList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.RandomAccess;
+import java.util.*;
 import java.util.function.LongConsumer;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -27,17 +24,10 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
     public static final class Builder {
         private long[] values;
         @Accessors(fluent = true, chain = false)
-        @Getter
-        private int size;
+        @Getter private int size;
         public Builder(int initialCapacity) { values = new long[Math.max(1, initialCapacity)]; }
-        public void add(long value) {
-            if (size == values.length) values = Arrays.copyOf(values, values.length << 1);
-            values[size++] = value;
-        }
-        public long last() {
-            CoreGuards.rejectStateIf(size == 0, "empty primitive list");
-            return values[size - 1];
-        }
+        public void add(long value) { if (size == values.length) values = Arrays.copyOf(values, values.length << 1); values[size++] = value; }
+        public long last() { CoreGuards.rejectStateIf(size == 0, "empty primitive list"); return values[size - 1]; }
         public ImmutableLongArrayList freeze() {
             if (size == 0) return EMPTY;
             return takeOwnership(size == values.length ? values : Arrays.copyOf(values, size));
@@ -46,34 +36,23 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
     public long valueAt(int index) { return values[index]; }
     @Override public int primitiveSize() { return values.length; }
     @Override public long primitiveValueAt(int index) { return values[index]; }
-    public boolean containsLong(long value) {
-        for (long candidate : values) if (candidate == value) return true;
-        return false;
-    }
+    public boolean containsLong(long value) { for (long candidate : values) if (candidate == value) return true; return false; }
     public long[] toPrimitiveArray() { return values.clone(); }
     public void forEachLong(LongConsumer consumer) { for (long value : values) consumer.accept(value); }
-    @Override
-    public Long get(int index) { return values[index]; }
-    @Override
-    public int size() { return values.length; }
-    @Override
-    public boolean contains(Object value) {
+    @Override public Long get(int index) { return values[index]; }
+    @Override public int size() { return values.length; }
+    @Override public boolean contains(Object value) {
         if (!(value instanceof Long number)) return false;
         long expected = number;
         for (long candidate : values) if (candidate == expected) return true;
         return false;
     }
-    @Override
-    public Object[] toArray() {
+    @Override public Object[] toArray() {
         Long[] boxed = new Long[values.length];
         for (int index = 0; index < values.length; index++) boxed[index] = values[index];
         return boxed;
     }
+    @Override public <T> T[] toArray(T[] destination) { return super.toArray(destination); }
     @Override
-    public <T> T[] toArray(T[] destination) { return super.toArray(destination); }
-    @Override
-    public boolean containsAll(Collection<?> collection) {
-        for (Object value : collection) if (!contains(value)) return false;
-        return true;
-    }
+    public boolean containsAll(Collection<?> collection) { for (Object value : collection) if (!contains(value)) return false; return true; }
 }

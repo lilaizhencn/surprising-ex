@@ -13,10 +13,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ComplianceRiskTagRepository {
     private static final String COLS = "tag_id, user_id, tag_code, severity, status, source, reason, created_by_user_id, resolved_by_user_id, created_at, resolved_at, updated_at";
-    private static final List<AdminCursorPage.SortSpec> SORTS = List.of(
-            new AdminCursorPage.SortSpec("createdAt", "created_at", "tag_id", true),
-            new AdminCursorPage.SortSpec("createdAt", "created_at", "tag_id", false),
-            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", true),
+    private static final List<AdminCursorPage.SortSpec> SORTS = List.of(new AdminCursorPage.SortSpec("createdAt", "created_at", "tag_id", true),
+            new AdminCursorPage.SortSpec("createdAt", "created_at", "tag_id", false), new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", true),
             new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", false));
     private final JpaSqlOperations jdbcTemplate;
     public ComplianceRiskTagRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }

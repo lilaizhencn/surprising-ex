@@ -2,11 +2,7 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cProfileRows.Profile;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_profiles，验证设置的共享锁由调用方事务持有。 */
@@ -18,8 +14,7 @@ public class C2cProfileRepository {
         return jdbc.queryOptional("SELECT verification_minutes FROM c2c_profiles WHERE user_id=? FOR SHARE", Integer.class, userId);
     }
     public Optional<Profile> find(long userId, boolean lock) {
-        return jdbc.queryOptional("SELECT *, receive_strangers AS strangers FROM c2c_profiles WHERE user_id=?" + (lock ? " FOR UPDATE" : ""),
-                Profile.class, userId);
+        return jdbc.queryOptional("SELECT *, receive_strangers AS strangers FROM c2c_profiles WHERE user_id=?" + (lock ? " FOR UPDATE" : ""), Profile.class, userId);
     }
     public boolean isBlacklisted(long userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT COALESCE((SELECT blacklisted FROM c2c_profiles WHERE user_id=?), false)", Boolean.class, userId));
@@ -44,8 +39,7 @@ public class C2cProfileRepository {
     public void reviewUnblockAppeal(long userId, boolean approve, String reviewNote) {
         jdbc.update(approve
                 ? "UPDATE c2c_profiles SET blacklisted=false, timeout_strikes=0, blacklist_reason=NULL, unblock_appeal_status='APPROVED', unblock_review_note=?, updated_at=now() WHERE user_id=?"
-                : "UPDATE c2c_profiles SET unblock_appeal_status='REJECTED', unblock_review_note=?, updated_at=now() WHERE user_id=?",
-                reviewNote, userId);
+                : "UPDATE c2c_profiles SET unblock_appeal_status='REJECTED', unblock_review_note=?, updated_at=now() WHERE user_id=?", reviewNote, userId);
     }
     public List<Map<String, Object>> adminBlacklistAppeals(String status, int limit, int offset) {
         return jdbc.query("""
@@ -70,8 +64,7 @@ public class C2cProfileRepository {
                 }, status, status, limit, offset);
     }
     public void insert(long userId, String nickname, boolean strangers, int minutes) {
-        jdbc.update("INSERT INTO c2c_profiles(user_id, nickname, receive_strangers, verification_minutes) VALUES(?, ?, ?, ?)",
-                userId, nickname, strangers, minutes);
+        jdbc.update("INSERT INTO c2c_profiles(user_id, nickname, receive_strangers, verification_minutes) VALUES(?, ?, ?, ?)", userId, nickname, strangers, minutes);
     }
     public void update(long userId, String nickname, boolean strangers, int minutes) {
         jdbc.update("UPDATE c2c_profiles SET nickname=?, receive_strangers=?, verification_minutes=?, revision=revision+1, updated_at=now() WHERE user_id=?",

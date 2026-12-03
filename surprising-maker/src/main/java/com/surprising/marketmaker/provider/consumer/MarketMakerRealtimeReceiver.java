@@ -46,9 +46,7 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
         this.wakeups = wakeups;
         this.mapper = mapper;
         this.channel = env.getProperty("surprising.realtime.channel", "aeron:udp?endpoint=127.0.0.1:40130");
-        String directoryPath = mediaDriver != null
-                ? mediaDriver.aeronDirectoryName()
-                : env.getProperty("AERON_DIR", env.getProperty("surprising.realtime.directory",
+        String directoryPath = mediaDriver != null ? mediaDriver.aeronDirectoryName() : env.getProperty("AERON_DIR", env.getProperty("surprising.realtime.directory",
                         io.aeron.CommonContext.getAeronDirectoryName()));
         int streamId = env.getProperty("surprising.realtime.stream", Integer.class, 2103);
         AeronRealtimeReceiver activeReceiver = null;
@@ -74,10 +72,7 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
     private void handleMarkPrice(RealtimeFrame frame) {
         try {
             MarkPriceEvent event = mapper.readValue(frame.payload(), MarkPriceEvent.class);
-            if (event != null) {
-                markPriceCache.update(event);
-                wakeups.onMarkPriceUpdated(event);
-            }
+            if (event != null) { markPriceCache.update(event); wakeups.onMarkPriceUpdated(event); }
         } catch (Exception ex) {
             log.warn("做市商 UDP MARK 帧解码跳过: instrumentId={} error={}", frame.instrumentId(), ex.getMessage());
         }
@@ -85,8 +80,7 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
     public boolean isReady() { return ready; }
     public String getChannel() { return channel; }
     @Override
-    @PreDestroy
-    public void close() {
+    @PreDestroy public void close() {
         ready = false;
         if (receiver != null) { receiver.close(); }
     }

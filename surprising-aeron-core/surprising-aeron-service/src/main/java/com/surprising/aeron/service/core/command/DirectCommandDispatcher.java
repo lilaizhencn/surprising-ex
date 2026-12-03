@@ -62,8 +62,7 @@ public final class DirectCommandDispatcher
         owner.requestCommitPublication();
     }
     private void executeUpdateInstrumentMaintenance(CoreMessage message) {
-        InstrumentConfigurationCommands.updateMaintenance(owner.accountBook(), owner.identities(),
-                CoreMaintenanceCodec.decodeCommand(message.payloadUnsafe()));
+        InstrumentConfigurationCommands.updateMaintenance(owner.accountBook(), owner.identities(), CoreMaintenanceCodec.decodeCommand(message.payloadUnsafe()));
         owner.requestCommitPublication();
     }
     private void executeAdjustInsuranceFund(CoreMessage message) {
@@ -74,8 +73,7 @@ public final class DirectCommandDispatcher
     private void executeApplyFunding(CoreMessage message) {
         var command = TradingCommandCodec.decodeApplyFunding(message.payloadUnsafe());
         Iterable<Long> indexedUserIds = owner.positionUserIndex().usersAfter(command.instrumentId(), command.cursorUserId());
-        var work = FundingSettlementService.prepare(owner.directCommand.reusableFundingWork(), command,
-                indexedUserIds, owner.accountBook(), owner.identities());
+        var work = FundingSettlementService.prepare(owner.directCommand.reusableFundingWork(), command, indexedUserIds, owner.accountBook(), owner.identities());
         owner.directCommand.deferFundingControl(work);
     }
     private void executeApplyMarkPrice(CoreMessage message) {
@@ -85,8 +83,7 @@ public final class DirectCommandDispatcher
         RiskMarginCalculator.applyMarkPriceRuntime(command, owner.accountBook(), owner.identities());
         owner.initializeTriggerScan(command);
         owner.requestCommitPublication();
-        owner.logRiskScan("mark-price", command.instrumentId(), owner.accountBook().riskScanControl().scanBatchSize(),
-                pendingBefore, startedAt);
+        owner.logRiskScan("mark-price", command.instrumentId(), owner.accountBook().riskScanControl().scanBatchSize(), pendingBefore, startedAt);
     }
     private void executeContinueRiskScan(CoreMessage message) {
         var command = TradingCommandCodec.decodeContinueRiskScan(message.payloadUnsafe());
@@ -104,11 +101,8 @@ public final class DirectCommandDispatcher
         long beforeRevision = owner.accountBook().revision();
         int riskBudget = activeScan.triggerComplete() ? maxWork : maxWork / 2;
         RiskScanner risk = null;
-        if (!activeScan.riskComplete() && riskBudget > 0) {
-            risk = owner.directCommand.reusableRiskScanCoordinator(riskBudget);
-        }
-        owner.directCommand.deferRiskScanControl(risk, activeScan.symbolId(), instrumentId, maxWork,
-                pendingBefore, startedAt, beforeRevision);
+        if (!activeScan.riskComplete() && riskBudget > 0) { risk = owner.directCommand.reusableRiskScanCoordinator(riskBudget); }
+        owner.directCommand.deferRiskScanControl(risk, activeScan.symbolId(), instrumentId, maxWork, pendingBefore, startedAt, beforeRevision);
     }
     private void executeUpdateRiskScanControl(CoreMessage message, long clusterTimestamp) {
         var command = CoreRiskScanControlCodec.decodeCommand(message.payloadUnsafe());
@@ -180,14 +174,12 @@ public final class DirectCommandDispatcher
         var command = TradingCommandCodec.decodeUpdateLeverage(message.payloadUnsafe());
         owner.directCommand.deferLeverageChange(userId, command);
     }
-    @Override
-    public Object apply(int laneId) {
+    @Override public Object apply(int laneId) {
         CoreGuards.rejectStateIf(laneId != 0 || pendingFeePolicy == null, "fee policy reached the wrong configuration Lane");
         owner.accountBook().upsertFeePolicy(pendingFeePolicy);
         return null;
     }
-    @Override
-    public boolean getAsBoolean() {
+    @Override public boolean getAsBoolean() {
         try {
             if (!owner.accountBook().pollControlLanes()) return false;
         } catch (RuntimeException | Error failure) { pendingFeePolicy = null; throw failure; }

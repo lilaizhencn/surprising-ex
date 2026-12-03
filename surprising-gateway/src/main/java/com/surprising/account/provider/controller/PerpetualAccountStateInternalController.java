@@ -35,17 +35,13 @@ public class PerpetualAccountStateInternalController {
             var margins = state.positions().stream().map(value -> new PerpetualAccountStateUpdatedEvent.PositionMargin(
                     value.instrumentId(), value.marginAsset(), MarginMode.valueOf(value.marginMode().name()),
                     PositionSide.valueOf(value.positionSide().name()), value.positionMarginUnits())).toList();
-            var locks = state.reservations().stream().collect(java.util.stream.Collectors.groupingBy(
-                            CoreReservationView::asset, java.util.TreeMap::new,
+            var locks = state.reservations().stream().collect(java.util.stream.Collectors.groupingBy(CoreReservationView::asset, java.util.TreeMap::new,
                     java.util.stream.Collectors.summingLong(value -> Math.subtractExact(value.reservedUnits(),
                             Math.addExact(value.releasedUnits(), value.consumedUnits())))))
-                    .entrySet().stream().map(entry -> new PerpetualAccountStateUpdatedEvent.OrderLock(
-                            entry.getKey(), entry.getValue())).toList();
+                    .entrySet().stream().map(entry -> new PerpetualAccountStateUpdatedEvent.OrderLock(entry.getKey(), entry.getValue())).toList();
             long revision = Math.max(1L, state.revision());
-            return new PerpetualAccountStateUpdatedEvent(
-                    PerpetualAccountStateUpdatedEvent.CURRENT_SCHEMA_VERSION, revision, revision, productLine, userId,
-                    accountType(productLine).name(), balances, List.of(), positions, margins, locks,
-                    PositionMode.valueOf(state.positionMode().name()), now);
+            return new PerpetualAccountStateUpdatedEvent(PerpetualAccountStateUpdatedEvent.CURRENT_SCHEMA_VERSION, revision, revision, productLine, userId,
+                    accountType(productLine).name(), balances, List.of(), positions, margins, locks, PositionMode.valueOf(state.positionMode().name()), now);
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, exception.getMessage(), exception);
         } catch (IllegalStateException exception) {

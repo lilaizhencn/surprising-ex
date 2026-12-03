@@ -29,10 +29,7 @@ public final class OwnerIngressRing {
         producedEntries++;
         return true;
     }
-    public Entry first() {
-        if (consumedEntries >= producedEntries) return null;
-        return entries[(int) consumedEntries & MASK];
-    }
+    public Entry first() { if (consumedEntries >= producedEntries) return null; return entries[(int) consumedEntries & MASK]; }
     public int size() { return (int) Math.max(0L, producedEntries - consumedEntries); }
     public void remove() {
         CoreGuards.rejectStateIf(consumedEntries >= producedEntries, "empty owner ingress");
@@ -51,15 +48,12 @@ public final class OwnerIngressRing {
 
     /** 可复用输入条目。 */
     public static final class Entry {
-        @Getter
-        CoreMessage command;
-        @Getter
-        long sessionId = NO_SESSION_ID;
+        @Getter CoreMessage command;
+        @Getter long sessionId = NO_SESSION_ID;
         long timestamp, position;
         @Getter @Setter
         boolean ownerObserved;
-        @Getter
-        CommandFingerprint fingerprint;
+        @Getter CommandFingerprint fingerprint;
         private void clear() {
             command = null;
             fingerprint = null;

@@ -27,9 +27,7 @@ public interface WsTransportSession {
      * Zero-copy broadcast hook for Netty channels: sends retained duplicates of pre-encoded UTF-8 frames
      * and flushes once. Callers retain ownership of {@code sharedFrames} and release them after fanout.
      */
-    default boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
-        return sendBatch(fallbackPayloads);
-    }
+    default boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) { return sendBatch(fallbackPayloads); }
     default int queuedMessages() { return 0; }
     default int queueCapacity() { return 0; }
     void close(WsCloseStatus status);

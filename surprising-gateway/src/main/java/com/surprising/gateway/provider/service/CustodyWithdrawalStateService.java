@@ -6,9 +6,7 @@ import com.surprising.gateway.provider.repository.*;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -62,16 +60,13 @@ public class CustodyWithdrawalStateService {
     public void recordWebhookObservation(UUID id, String walletWithdrawalId, String payload, String reason, String providerEventId) {
         WithdrawalRecord record = repository.find(id);
         Guards.rejectStateIf(record == null, "withdrawal intent does not exist");
-        events.append(id, "WEBHOOK_IDEMPOTENT", "CUSTODY_WALLET", record.status(), record.status(),
-                walletWithdrawalId, providerEventId, payload, reason);
+        events.append(id, "WEBHOOK_IDEMPOTENT", "CUSTODY_WALLET", record.status(), record.status(), walletWithdrawalId, providerEventId, payload, reason);
     }
     @Transactional
-    public boolean recordLateBroadcastUnknownObservation(UUID id, String walletWithdrawalId, String payload,
-                                                         String reason, String providerEventId) {
+    public boolean recordLateBroadcastUnknownObservation(UUID id, String walletWithdrawalId, String payload, String reason, String providerEventId) {
         WithdrawalRecord record = lockAndValidateWalletReference(id, walletWithdrawalId);
         if (!LATE_BROADCAST_STATUSES.contains(record.status())) return false;
-        events.append(id, "WEBHOOK_IDEMPOTENT", "CUSTODY_WALLET", record.status(), record.status(),
-                walletWithdrawalId, providerEventId, payload, reason);
+        events.append(id, "WEBHOOK_IDEMPOTENT", "CUSTODY_WALLET", record.status(), record.status(), walletWithdrawalId, providerEventId, payload, reason);
         return true;
     }
     @Transactional
@@ -142,8 +137,7 @@ public class CustodyWithdrawalStateService {
     }
     @Transactional
     public WithdrawalRecord markDebited(UUID id, String reason) {
-        return applyOutcomeTransition(id, "DEBITED", "SPOT_ACCOUNT", "cannot transition withdrawal to DEBITED",
-                "{}", reason, () -> repository.markDebitedRow(id));
+        return applyOutcomeTransition(id, "DEBITED", "SPOT_ACCOUNT", "cannot transition withdrawal to DEBITED", "{}", reason, () -> repository.markDebitedRow(id));
     }
     @Transactional
     public WithdrawalRecord markDebitUnknown(UUID id, String error) {
@@ -156,8 +150,7 @@ public class CustodyWithdrawalStateService {
     }
     @Transactional
     public WithdrawalRecord markSubmitted(UUID id, String walletResponse, String walletWithdrawalId, String providerEventId) {
-        return applyWalletTransition(id, "SUBMITTED", "cannot mark withdrawal submitted",
-                walletWithdrawalId, walletResponse, null, providerEventId, false,
+        return applyWalletTransition(id, "SUBMITTED", "cannot mark withdrawal submitted", walletWithdrawalId, walletResponse, null, providerEventId, false,
                 () -> repository.markSubmittedRow(id, walletResponse, walletWithdrawalId));
     }
     @Transactional
@@ -169,8 +162,7 @@ public class CustodyWithdrawalStateService {
         return markBroadcastUnknown(id, walletResponse, error, walletWithdrawalId, null);
     }
     @Transactional
-    public WithdrawalRecord markBroadcastUnknown(UUID id, String walletResponse, String error,
-                                                 String walletWithdrawalId, String providerEventId) {
+    public WithdrawalRecord markBroadcastUnknown(UUID id, String walletResponse, String error, String walletWithdrawalId, String providerEventId) {
         return applyWalletTransition(id, "BROADCAST_UNKNOWN", "cannot mark withdrawal broadcast unknown",
                 walletWithdrawalId, walletResponse, error, providerEventId, false,
                 () -> repository.markBroadcastUnknownRow(id, walletResponse, error, walletWithdrawalId));
@@ -181,8 +173,7 @@ public class CustodyWithdrawalStateService {
     }
     @Transactional
     public WithdrawalRecord markCompleted(UUID id, String walletResponse, String walletWithdrawalId, String providerEventId) {
-        return applyWalletTransition(id, "COMPLETED", "cannot mark withdrawal completed",
-                walletWithdrawalId, walletResponse, null, providerEventId, true,
+        return applyWalletTransition(id, "COMPLETED", "cannot mark withdrawal completed", walletWithdrawalId, walletResponse, null, providerEventId, true,
                 () -> repository.markCompletedRow(id, walletResponse, walletWithdrawalId));
     }
     @Transactional
@@ -190,8 +181,7 @@ public class CustodyWithdrawalStateService {
         return markFailurePending(id, walletResponse, error, walletWithdrawalId, null);
     }
     @Transactional
-    public WithdrawalRecord markFailurePending(UUID id, String walletResponse, String error,
-                                               String walletWithdrawalId, String providerEventId) {
+    public WithdrawalRecord markFailurePending(UUID id, String walletResponse, String error, String walletWithdrawalId, String providerEventId) {
         return applyWalletTransition(id, "FAILED_PENDING", "cannot mark withdrawal failure pending",
                 walletWithdrawalId, walletResponse, error, providerEventId, false,
                 () -> repository.markFailurePendingRow(id, walletResponse, error, walletWithdrawalId));
@@ -219,12 +209,10 @@ public class CustodyWithdrawalStateService {
         WithdrawalRecord before = repository.find(id);
         int updated = updater.getAsInt();
         WithdrawalRecord record = requireRow(id, updated, errorMsg, targetStatus::equals);
-        recordTransitionEvent(id, targetStatus, source, before, record, updated,
-                record == null ? null : record.walletWithdrawalId(), payload, reason, null);
+        recordTransitionEvent(id, targetStatus, source, before, record, updated, record == null ? null : record.walletWithdrawalId(), payload, reason, null);
         return record;
     }
-    private WithdrawalRecord applyWalletTransition(UUID id, String targetStatus, String errorMsg,
-                                                   String walletWithdrawalId, String walletResponse, String reason,
+    private WithdrawalRecord applyWalletTransition(UUID id, String targetStatus, String errorMsg, String walletWithdrawalId, String walletResponse, String reason,
                                                    String providerEventId, boolean recognizeFee, IntSupplier updater) {
         WithdrawalRecord before = lockAndValidateWalletReference(id, walletWithdrawalId);
         int updated;
@@ -235,8 +223,7 @@ public class CustodyWithdrawalStateService {
         }
         WithdrawalRecord record = requireRow(id, updated, errorMsg, targetStatus::equals);
         if (recognizeFee) fees.recognize(record);
-        recordTransitionEvent(id, targetStatus, "CUSTODY_WALLET", before, record, updated,
-                walletWithdrawalId, walletResponse, reason, providerEventId);
+        recordTransitionEvent(id, targetStatus, "CUSTODY_WALLET", before, record, updated, walletWithdrawalId, walletResponse, reason, providerEventId);
         return record;
     }
     private WithdrawalRecord requireRow(UUID id, int updated, String message, Predicate<String> idempotentStatus) {

@@ -26,8 +26,7 @@ public class AffiliateQueryService {
   public Page<Map<String, Object>> entries(long user, String product, long after
   ) {
     var rows = ledger.entries(user, product, after, 51);
-    return new Page<>(List.copyOf(rows.subList(0, Math.min(50, rows.size()))),
-      rows.size() > 50 ? rows.get(49).get("commissionId").toString() : null
+    return new Page<>(List.copyOf(rows.subList(0, Math.min(50, rows.size()))), rows.size() > 50 ? rows.get(49).get("commissionId").toString() : null
     );
   }
   public Map<String, Object> payouts(long user) { return Map.of("items", ledger.payouts(user, 0, 50)); }

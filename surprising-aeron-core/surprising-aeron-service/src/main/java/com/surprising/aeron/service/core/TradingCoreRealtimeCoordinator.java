@@ -26,14 +26,12 @@ final class TradingCoreRealtimeCoordinator {
         pendingRealtimeSnapshot = null;
         try {
             var snapshot = future.join();
-            core.state.realtimeCapture.begin(core.state.realtimeSnapshotPosition,
-                    core.state.realtimeSnapshotTimestamp, core.state.realtimeSnapshotId);
+            core.state.realtimeCapture.begin(core.state.realtimeSnapshotPosition, core.state.realtimeSnapshotTimestamp, core.state.realtimeSnapshotId);
             core.state.realtimeCapture.snapshot(core.state.realtimeSnapshotUser, snapshot, core.state.realtimeSnapshotExportSequence);
             core.state.realtimeCapture.commit();
         } catch (RuntimeException failure) {
             core.state.realtimeCapture.failed();
-            core.state.realtimeCapture.begin(core.state.realtimeSnapshotPosition,
-                    core.state.realtimeSnapshotTimestamp, core.state.realtimeSnapshotId);
+            core.state.realtimeCapture.begin(core.state.realtimeSnapshotPosition, core.state.realtimeSnapshotTimestamp, core.state.realtimeSnapshotId);
             core.state.realtimeCapture.emit(RealtimeFrame.Kind.SNAPSHOT_UNAVAILABLE, core.state.realtimeSnapshotUser, "", "", new byte[0]);
             core.state.realtimeCapture.commit();
         }

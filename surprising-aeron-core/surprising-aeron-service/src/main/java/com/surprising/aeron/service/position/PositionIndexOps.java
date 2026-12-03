@@ -8,12 +8,8 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 public final class PositionIndexOps {
     private PositionIndexOps() {}
     public static void replacePositionIndexes(AccountPartition lane, long positionKey, Position previous, Position replacement) {
-        if (previous == null) {
-            indexPosition(lane, positionKey, replacement);
-            return;
-        }
-        if (previous.symbolId() == replacement.symbolId()
-                && (previous.signedQuantitySteps() != 0) == (replacement.signedQuantitySteps() != 0)) {
+        if (previous == null) { indexPosition(lane, positionKey, replacement); return; }
+        if (previous.symbolId() == replacement.symbolId() && (previous.signedQuantitySteps() != 0) == (replacement.signedQuantitySteps() != 0)) {
             return;
         }
         unindexOpenPosition(lane, positionKey, previous);
@@ -26,15 +22,9 @@ public final class PositionIndexOps {
     public static void indexOpenPosition(AccountPartition lane, long positionKey, Position position) {
         if (position.signedQuantitySteps() == 0) return;
         LongObjectHashMap<LongArrayList> byUser = lane.symbolPositionKeys(position.symbolId());
-        if (byUser == null) {
-            byUser = new LongObjectHashMap<>();
-            lane.storeSymbolPositionKeys(position.symbolId(), byUser);
-        }
+        if (byUser == null) { byUser = new LongObjectHashMap<>(); lane.storeSymbolPositionKeys(position.symbolId(), byUser); }
         LongArrayList keys = byUser.get(position.userId());
-        if (keys == null) {
-            keys = new LongArrayList(2);
-            byUser.put(position.userId(), keys);
-        }
+        if (keys == null) { keys = new LongArrayList(2); byUser.put(position.userId(), keys); }
         int index = keys.binarySearch(positionKey);
         if (index < 0) keys.addAtIndex(-index - 1, positionKey);
     }

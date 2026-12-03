@@ -87,8 +87,7 @@ public class C2cChatRealtime {
             } catch(Exception failure) {
                 closed(entry.getKey());
                 // 身份失效由 requireUser 关闭整个连接；聊天存储暂不可用只停止聊天，保留行情。
-                if(subscription.connection.isOpen()) send(subscription,Map.of("op","c2c.error","channel","c2c.messages",
-                        "message","聊天暂不可用，请重新订阅"));
+                if(subscription.connection.isOpen()) send(subscription,Map.of("op","c2c.error","channel","c2c.messages", "message","聊天暂不可用，请重新订阅"));
             } finally {subscription.lock.unlock();}
         }
     }

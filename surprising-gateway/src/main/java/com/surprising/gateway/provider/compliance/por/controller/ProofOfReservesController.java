@@ -25,7 +25,5 @@ public class ProofOfReservesController {
         }
     }
     @PostMapping("/verify")
-    public VerifyPorProofResponse verify(@Valid @RequestBody VerifyPorProofRequest request) {
-        return porService.verifyProof(request);
-    }
+    public VerifyPorProofResponse verify(@Valid @RequestBody VerifyPorProofRequest request) { return porService.verifyProof(request); }
 }

@@ -28,9 +28,7 @@ public class AuthState {
     private final LocalCache<ApiKeyState> apiKeys = new LocalCache<>();
     private final LocalCache<Long> telegramIds = new LocalCache<>();
     @Autowired
-    public AuthState(AuthStateBackend backend, GatewayProperties properties) {
-        this(backend, properties, System::currentTimeMillis);
-    }
+    public AuthState(AuthStateBackend backend, GatewayProperties properties) { this(backend, properties, System::currentTimeMillis); }
     public AuthState(AuthStateBackend backend, GatewayProperties properties, LongSupplier clock) {
         this.backend = backend;
         this.properties = properties;
@@ -73,10 +71,7 @@ public class AuthState {
     public void endSessions(Collection<Long> sessionIds) {
         if (sessionIds.isEmpty()) return;
         backend.delete(sessionIds.stream().map(AuthState::sessionKey).toArray(String[]::new));
-        for (long sid : sessionIds) {
-            sessions.remove(sessionKey(sid));
-            broadcast("session:" + sid);
-        }
+        for (long sid : sessionIds) { sessions.remove(sessionKey(sid)); broadcast("session:" + sid); }
     }
     public UserState user(long userId) {
         String key = userKey(userId);
@@ -98,9 +93,7 @@ public class AuthState {
             return f.isEmpty() ? null : ApiKeyState.fromFields(apiKey, f);
         });
     }
-    public void putApiKey(ApiKeyState state) {
-        putAndBroadcast(apiKeys, apiKeyKey(state.apiKey()), state.toFields(), null, "apikey:" + state.apiKey());
-    }
+    public void putApiKey(ApiKeyState state) { putAndBroadcast(apiKeys, apiKeyKey(state.apiKey()), state.toFields(), null, "apikey:" + state.apiKey()); }
     public void deleteApiKey(String apiKey) { deleteAndBroadcast(apiKeys, apiKeyKey(apiKey), "apikey:" + apiKey); }
     public boolean apiKeyExists(String apiKey) { return backend.exists(apiKeyKey(apiKey)); }
     public Long telegramUserId(String subject) {
@@ -114,9 +107,7 @@ public class AuthState {
     public void putTelegramIdentity(String subject, long userId) {
         putAndBroadcast(telegramIds, telegramKey(subject), Map.of("uid", Long.toString(userId)), null, "telegram:" + subject);
     }
-    public void deleteTelegramIdentity(String subject) {
-        deleteAndBroadcast(telegramIds, telegramKey(subject), "telegram:" + subject);
-    }
+    public void deleteTelegramIdentity(String subject) { deleteAndBroadcast(telegramIds, telegramKey(subject), "telegram:" + subject); }
     static String sessionKey(long sessionId) { return "auth:session:" + sessionId; }
     static String userKey(long userId) { return "auth:user:" + userId; }
     static String apiKeyKey(String apiKey) { return "auth:apikey:" + apiKey; }
@@ -137,9 +128,7 @@ public class AuthState {
         LocalCache.Entry<V> cached = cache.entry(key);
         if (cached != null) {
             long age = now - cached.loadedAtMillis;
-            if (age < properties.getSecurity().getAuthLocalCacheTtl().toMillis() || (now < cached.retryAtMillis && age < staleTtl)) {
-                return cached.value;
-            }
+            if (age < properties.getSecurity().getAuthLocalCacheTtl().toMillis() || (now < cached.retryAtMillis && age < staleTtl)) { return cached.value; }
         }
         try {
             V value = remote.get();
@@ -147,10 +136,7 @@ public class AuthState {
             else cache.put(key, value, now);
             return value;
         } catch (AuthStateUnavailableException ex) {
-            if (cached != null && now - cached.loadedAtMillis < staleTtl) {
-                cached.retryAtMillis = now + 1000;
-                return cached.value;
-            }
+            if (cached != null && now - cached.loadedAtMillis < staleTtl) { cached.retryAtMillis = now + 1000; return cached.value; }
             throw ex;
         }
     }

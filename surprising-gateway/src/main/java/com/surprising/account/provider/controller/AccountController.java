@@ -75,8 +75,7 @@ public class AccountController {
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
             return history.productLedger(userId, accountType, AccountHistoryRequestBinding.optionalAsset(asset),
-                    AccountHistoryRequestBinding.optionalReferenceType(referenceType),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+                    AccountHistoryRequestBinding.optionalReferenceType(referenceType), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     @GetMapping("/api/v1/admin/accounts/adjustments")
@@ -95,8 +94,7 @@ public class AccountController {
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
             AccountHistoryRequestBinding.userId(filterAdminUserId);
-            return history.adminBalanceAdjustments(filterAdminUserId, userId,
-                    AccountHistoryRequestBinding.optionalAdjustmentKind(adjustmentKind), accountType,
+            return history.adminBalanceAdjustments(filterAdminUserId, userId, AccountHistoryRequestBinding.optionalAdjustmentKind(adjustmentKind), accountType,
                     AccountHistoryRequestBinding.optionalAsset(asset), AccountHistoryRequestBinding.optionalReferenceId(referenceId),
                     AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
@@ -128,8 +126,7 @@ public class AccountController {
             @RequestParam("instrumentId") String instrumentId,
             @RequestParam(value = "marginMode", required = false) String marginMode) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return executeQuery(() -> accountService.positionMargin(userId,
-                AccountInputBinding.instrument(instrumentId), AccountInputBinding.marginMode(marginMode)));
+        return executeQuery(() -> accountService.positionMargin(userId, AccountInputBinding.instrument(instrumentId), AccountInputBinding.marginMode(marginMode)));
     }
     @GetMapping("/api/v1/admin/accounts/positions")
     public PositionQueryResponse adminPositions(
@@ -186,8 +183,7 @@ public class AccountController {
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
             return history.productLedger(userId, accountType, AccountHistoryRequestBinding.optionalAsset(asset),
-                    AccountHistoryRequestBinding.optionalReferenceType(referenceType),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+                    AccountHistoryRequestBinding.optionalReferenceType(referenceType), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     @GetMapping("/api/v1/accounts/position-mode")
@@ -221,14 +217,11 @@ public class AccountController {
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
             return history.accountLedger(userId, AccountHistoryRequestBinding.optionalAsset(asset),
-                    AccountHistoryRequestBinding.optionalReferenceType(referenceType),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+                    AccountHistoryRequestBinding.optionalReferenceType(referenceType), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     @PostMapping("/api/v1/accounts/transfers")
-    public ProductTransferResponse transfer(@RequestBody ProductTransferRequest request) {
-        return executeCommand(() -> commandGateway.transfer(request));
-    }
+    public ProductTransferResponse transfer(@RequestBody ProductTransferRequest request) { return executeCommand(() -> commandGateway.transfer(request)); }
     @GetMapping("/api/v1/accounts/positions")
     public PositionQueryResponse positions(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -294,8 +287,7 @@ public class AccountController {
         return executeQuery(() -> {
             AccountHistoryRequestBinding.userId(userId);
             return history.accountLedger(userId, AccountHistoryRequestBinding.optionalAsset(asset),
-                    AccountHistoryRequestBinding.optionalReferenceType(referenceType),
-                    AccountHistoryRequestBinding.page(limit, cursor, sort));
+                    AccountHistoryRequestBinding.optionalReferenceType(referenceType), AccountHistoryRequestBinding.page(limit, cursor, sort));
         });
     }
     private static <T> T executeCommand(Supplier<T> action) {

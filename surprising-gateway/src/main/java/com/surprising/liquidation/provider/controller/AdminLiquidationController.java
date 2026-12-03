@@ -12,9 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/admin/liquidations")
 public class AdminLiquidationController {
     private final LiquidationService liquidationService;
-    public AdminLiquidationController(LiquidationService liquidationService) {
-        this.liquidationService = liquidationService;
-    }
+    public AdminLiquidationController(LiquidationService liquidationService) { this.liquidationService = liquidationService; }
     @GetMapping("/orders")
     public LiquidationOrderQueryResponse orders(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -38,8 +36,6 @@ public class AdminLiquidationController {
         return liquidationService.processWork();
     }
     private void requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
-        }
+        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required"); }
     }
 }

@@ -9,18 +9,14 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
 
 @Component
 public class SumsubKycProvider implements KycProvider {
-    private static final java.time.format.DateTimeFormatter SUMSUB_TIMESTAMP =
-            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss[.SSS]");
+    private static final java.time.format.DateTimeFormatter SUMSUB_TIMESTAMP = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss[.SSS]");
     private final GatewayProperties properties;
     private final ObjectMapper mapper;
     private final HttpClient http;
@@ -47,8 +43,7 @@ public class SumsubKycProvider implements KycProvider {
             if (applicantId.isBlank()) {
                 String country = new java.util.Locale.Builder().setRegion(request.country()).build().getISO3Country();
                 String applicant = requestBody(Map.of("externalUserId", externalUserId,
-                        "type", "BUSINESS".equals(request.applicantType()) ? "company" : "individual",
-                        "fixedInfo", "BUSINESS".equals(request.applicantType())
+                        "type", "BUSINESS".equals(request.applicantType()) ? "company" : "individual", "fixedInfo", "BUSINESS".equals(request.applicantType())
                                 ? Map.of("companyInfo",Map.of("country",country)) : Map.of("country",country)));
                 JsonNode created = request("POST", "/resources/applicants?levelName=" + enc(levelName), applicant);
                 applicantId = created.path("id").asString("");
@@ -141,16 +136,12 @@ public class SumsubKycProvider implements KycProvider {
         return mapper.readTree(res.body());
     }
     private String requestBody(Object value) { return mapper.writeValueAsString(value); }
-    private static String externalUserId(long userId,String applicantType) {
-        return Long.toString(userId) + ("BUSINESS".equals(applicantType) ? ":BUSINESS" : "");
-    }
+    private static String externalUserId(long userId,String applicantType) { return Long.toString(userId) + ("BUSINESS".equals(applicantType) ? ":BUSINESS" : ""); }
     public static String hmac(String secret, String algorithm, byte[] data) {
-        return HexFormat.of().formatHex(com.surprising.gateway.provider.support.Sha256Digests.hmac(
-                algorithm, secret.getBytes(StandardCharsets.UTF_8), data));
+        return HexFormat.of().formatHex(com.surprising.gateway.provider.support.Sha256Digests.hmac(algorithm, secret.getBytes(StandardCharsets.UTF_8), data));
     }
     public static boolean constantTimeEquals(String supplied, String expected) {
-        return supplied != null && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
-                supplied.toLowerCase(), expected);
+        return supplied != null && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(supplied.toLowerCase(), expected);
     }
     public static String header(Map<String, String> headers, String name) { return headers.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(name)).map(Map.Entry::getValue).findFirst().orElse(""); }
     public static String sha256(byte[] body) { return com.surprising.gateway.provider.support.Sha256Digests.hex(body); }

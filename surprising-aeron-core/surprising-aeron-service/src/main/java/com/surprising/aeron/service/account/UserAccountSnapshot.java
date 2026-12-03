@@ -7,32 +7,22 @@ import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.support.collection.StateMapSupport;
 import com.surprising.product.api.ProductLine;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
 /** 物化后的完整用户业务状态，保存余额、订单冻结、持仓及模式。 */
 @Accessors(fluent = true, chain = false)
 public final class UserAccountSnapshot {
-    @Getter
-    private final ProductLine productLine;
-    @Getter
-    private final long userId;
-    @Getter
-    private final long revision;
-    @Getter
-    private final Map<String, AssetBalance> balances;
-    @Getter
-    private final Map<Long, OrderFundsReservation.Snapshot> reservations;
-    @Getter
-    private final Map<String, CorePositionState> positions;
-    @Getter
-    private final CorePositionMode positionMode;
+    @Getter private final ProductLine productLine;
+    @Getter private final long userId;
+    @Getter private final long revision;
+    @Getter private final Map<String, AssetBalance> balances;
+    @Getter private final Map<Long, OrderFundsReservation.Snapshot> reservations;
+    @Getter private final Map<String, CorePositionState> positions;
+    @Getter private final CorePositionMode positionMode;
     public UserAccountSnapshot(ProductLine productLine, long userId, long revision, Map<String, AssetBalance> balances,
-                               Map<Long, OrderFundsReservation.Snapshot> reservations, Map<String, CorePositionState> positions,
-                               CorePositionMode positionMode) {
+                               Map<Long, OrderFundsReservation.Snapshot> reservations, Map<String, CorePositionState> positions, CorePositionMode positionMode) {
         CoreGuards.rejectIf(productLine == null || userId <= 0 || revision < 0 || balances == null || reservations == null || positions == null || positionMode == null, "invalid user state");
         validateEntries(balances, reservations, positions);
         validateLocks(balances, reservations, positions);
@@ -73,22 +63,16 @@ public final class UserAccountSnapshot {
             CoreGuards.rejectStateIf(balance == null || units > balance.lockedUnits(), "reservation locks exceed balance asset=" + asset);
         });
     }
-    @Override
-    public boolean equals(Object value) {
+    @Override public boolean equals(Object value) {
         if (this == value) return true;
         if (!(value instanceof UserAccountSnapshot other)) return false;
         return userId == other.userId && revision == other.revision && productLine == other.productLine
                 && balances.equals(other.balances) && reservations.equals(other.reservations)
                 && positions.equals(other.positions) && positionMode == other.positionMode;
     }
-    @Override
-    public int hashCode() {
-        return Objects.hash(productLine, userId, revision, balances, reservations, positions, positionMode);
-    }
-    @Override
-    public String toString() {
+    @Override public int hashCode() { return Objects.hash(productLine, userId, revision, balances, reservations, positions, positionMode); }
+    @Override public String toString() {
         return "UserAccountSnapshot[productLine=" + productLine + ", userId=" + userId + ", revision=" + revision
-                + ", balances=" + balances + ", reservations=" + reservations + ", positions=" + positions
-                + ", positionMode=" + positionMode + ']';
+                + ", balances=" + balances + ", reservations=" + reservations + ", positions=" + positions + ", positionMode=" + positionMode + ']';
     }
 }

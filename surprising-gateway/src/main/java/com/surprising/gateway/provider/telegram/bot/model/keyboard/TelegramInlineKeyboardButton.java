@@ -13,9 +13,7 @@ public record TelegramInlineKeyboardButton(
     public static TelegramInlineKeyboardButton callback(String text, String callbackData) {
         return new TelegramInlineKeyboardButton(text, callbackData, null, null);
     }
-    public static TelegramInlineKeyboardButton url(String text, String url) {
-        return new TelegramInlineKeyboardButton(text, null, url, null);
-    }
+    public static TelegramInlineKeyboardButton url(String text, String url) { return new TelegramInlineKeyboardButton(text, null, url, null); }
     public static TelegramInlineKeyboardButton webApp(String text, String webAppUrl) {
         return new TelegramInlineKeyboardButton(text, null, null, new TelegramWebAppInfo(webAppUrl));
     }

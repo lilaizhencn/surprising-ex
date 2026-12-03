@@ -29,8 +29,7 @@ public final class DirectOrderCommand {
     @Getter(value = AccessLevel.PACKAGE)
     private long commitFenceTimestamp;
     private long commitFenceClusterPosition;
-    @Getter
-    private boolean active;
+    @Getter private boolean active;
     private long beforeRevision;
     @Getter(value = AccessLevel.PACKAGE)
     private long checkpoint;
@@ -42,21 +41,17 @@ public final class DirectOrderCommand {
     private CoreResultCode resultCode;
     @Getter @Setter
     private com.surprising.aeron.service.core.change.AccountPartitionCommit commitEvent;
-    @Getter
-    private boolean finalizationPrepared;
+    @Getter private boolean finalizationPrepared;
     private final FundingControlContinuation fundingControl = new FundingControlContinuation();
     private final RiskScanControlContinuation riskScanControl = new RiskScanControlContinuation();
     private final AdlControlContinuation adlControl = new AdlControlContinuation();
-    private final LiquidationResolutionControlContinuation liquidationResolutionControl =
-            new LiquidationResolutionControlContinuation();
+    private final LiquidationResolutionControlContinuation liquidationResolutionControl = new LiquidationResolutionControlContinuation();
     private final AccountCommandService accountControl = new AccountCommandService();
     private final BooleanSupplier accountControlWork;
     private final TriggerControlContinuation triggerControl = new TriggerControlContinuation();
     private static final BooleanSupplier COMPLETE_CONTROL = () -> true;
-    @Getter
-    private FundingSettlementService.FundingWork reusableFundingWork;
-    @Getter
-    private AdlService.AdlWork reusableAdlWork;
+    @Getter private FundingSettlementService.FundingWork reusableFundingWork;
+    @Getter private AdlService.AdlWork reusableAdlWork;
     private LiquidationService.ResolutionWork reusableResolutionWork;
     private RiskScanner reusableRiskCoordinator;
     public DirectOrderCommand(TradingCore owner) {
@@ -81,10 +76,7 @@ public final class DirectOrderCommand {
         active = true;
     }
     public boolean hasControlWork() { return controlWork != null; }
-    public void result(ResponseStatus status, CoreResultCode resultCode) {
-        this.status = status;
-        this.resultCode = resultCode;
-    }
+    public void result(ResponseStatus status, CoreResultCode resultCode) { this.status = status; this.resultCode = resultCode; }
     public void markFinalizationPrepared() { finalizationPrepared = true; }
     public void clearFinalizationPrepared() { finalizationPrepared = false; }
     public void clearCommitEvent() { commitEvent = null; }
@@ -97,8 +89,7 @@ public final class DirectOrderCommand {
         reusableFundingWork = Objects.requireNonNull(work);
         controlWork = fundingControl;
     }
-    public void deferRiskScanControl(RiskScanner risk, int symbolId,
-            String instrumentId, int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
+    public void deferRiskScanControl(RiskScanner risk, int symbolId, String instrumentId, int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         riskScanControl.prepare(risk, symbolId, instrumentId, maxUsers, pendingBefore, startedAt, beforeRevision);
         controlWork = riskScanControl;
@@ -157,8 +148,7 @@ public final class DirectOrderCommand {
         owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
         controlWork = triggerControl;
     }
-    public void deferTriggerUpsertControl(long userId, CoreTriggerOrderStateView trigger, int symbolId, long positionKey,
-            boolean instrumentSettled) {
+    public void deferTriggerUpsertControl(long userId, CoreTriggerOrderStateView trigger, int symbolId, long positionKey, boolean instrumentSettled) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareTriggerUpsert(userId, trigger, symbolId, positionKey, instrumentSettled);
         owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
@@ -198,8 +188,7 @@ public final class DirectOrderCommand {
             }
             controlWork = null;
         }
-        if (status != ResponseStatus.APPLIED && (owner.commits.publication.dirty()
-                || owner.accountBook().revision() != beforeRevision
+        if (status != ResponseStatus.APPLIED && (owner.commits.publication.dirty() || owner.accountBook().revision() != beforeRevision
                 || owner.accountBook().hasUncommittedCommandChanges())) {
             if (controlWork == null) {
                 owner.commits.publication.clearBatchState();
@@ -253,8 +242,7 @@ public final class DirectOrderCommand {
         private long startedAt;
         private long beforeRevision;
         private BooleanSupplier triggers;
-        void prepare(RiskScanner risk, int symbolId, String instrumentId,
-                int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
+        void prepare(RiskScanner risk, int symbolId, String instrumentId, int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
             this.risk = risk;
             this.symbolId = symbolId;
             this.instrumentId = Objects.requireNonNull(instrumentId);
@@ -318,14 +306,12 @@ public final class DirectOrderCommand {
         private int symbolId;
         private long positionKey;
         private boolean instrumentSettled;
-        void prepareMutation(long userId, TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2,
-                long arg3, boolean flag, String text) {
+        void prepareMutation(long userId, TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2, long arg3, boolean flag, String text) {
             clear(); kind = MUTATION; this.userId = userId;
             this.mutation = Objects.requireNonNull(mutation); this.triggerOrderId = triggerOrderId;
             this.arg1 = arg1; this.arg2 = arg2; this.arg3 = arg3; this.flag = flag; this.text = text;
         }
-        void prepareTriggerUpsert(long userId, CoreTriggerOrderStateView trigger, int symbolId, long positionKey,
-                boolean instrumentSettled) {
+        void prepareTriggerUpsert(long userId, CoreTriggerOrderStateView trigger, int symbolId, long positionKey, boolean instrumentSettled) {
             clear(); kind = TRIGGER_UPSERT;
             this.userId = userId; this.trigger = Objects.requireNonNull(trigger); this.symbolId = symbolId;
             this.positionKey = positionKey; this.instrumentSettled = instrumentSettled;
@@ -345,15 +331,13 @@ public final class DirectOrderCommand {
                 case MUTATION -> switch (mutation) {
                     case CANCEL -> accountBook.triggerOrders().cancelTriggerOrder(userId, triggerOrderId);
                     case CLAIM -> accountBook.triggerOrders().claimTriggerOrder(triggerOrderId, arg1, arg2, arg3);
-                    case COMPLETE -> accountBook.triggerOrders().completeTriggerOrder(triggerOrderId,
-                            flag, arg1, Objects.requireNonNullElse(text, ""), arg2);
+                    case COMPLETE -> accountBook.triggerOrders().completeTriggerOrder(triggerOrderId, flag, arg1, Objects.requireNonNullElse(text, ""), arg2);
                     case TRAILING -> accountBook.triggerOrders().updateTrailingTriggerOrder(triggerOrderId, arg1, arg2, arg3);
                     case EXPIRE -> accountBook.triggerOrders().expireTriggerOrder(triggerOrderId, arg1);
                     case RETRY -> accountBook.triggerOrders().retryTriggerOrder(triggerOrderId, arg1, arg2);
                 };
                 case TRIGGER_UPSERT -> {
-                    if (secondTrigger == null) accountBook.triggerOrders().upsertTriggerOrder(userId, trigger, symbolId,
-                            positionKey, instrumentSettled);
+                    if (secondTrigger == null) accountBook.triggerOrders().upsertTriggerOrder(userId, trigger, symbolId, positionKey, instrumentSettled);
                     else accountBook.triggerOrders().placeOcoPair(userId, trigger, secondTrigger, symbolId, positionKey, instrumentSettled);
                     yield secondTrigger == null ? accountBook.triggerOrder(trigger.triggerOrderId()).view()
                             : java.util.List.of(accountBook.triggerOrder(trigger.triggerOrderId()).view(),

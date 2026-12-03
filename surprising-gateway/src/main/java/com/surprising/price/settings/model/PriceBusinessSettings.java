@@ -3,9 +3,7 @@ package com.surprising.price.settings.model;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.net.URI;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 
 /** 完整价格业务规则；构造时验证领域不变量，因此数据库损坏也不能安装到运行状态。 */
 public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAgeMs, BigDecimal indexOutlierThreshold,
@@ -49,14 +47,8 @@ public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAg
         fiatQuoteCurrencies = List.copyOf(fiatQuoteCurrencies);
         currency(fiatBaseCurrency); currency(stableCurrency); currency(stableFiatCurrency);
         var seen = new HashSet<String>();
-        for (var value : fiatQuoteCurrencies) {
-            currency(value);
-            Guards.rejectIf(!seen.add(value), "duplicate fiat currency");
-        }
-        if (fiatEnabled) {
-            endpoint(fiatBaseUrl, fiatPath, "fiat");
-            Guards.rejectIf(seen.isEmpty(), "fiatQuoteCurrencies required when enabled");
-        }
+        for (var value : fiatQuoteCurrencies) { currency(value); Guards.rejectIf(!seen.add(value), "duplicate fiat currency"); }
+        if (fiatEnabled) { endpoint(fiatBaseUrl, fiatPath, "fiat"); Guards.rejectIf(seen.isEmpty(), "fiatQuoteCurrencies required when enabled"); }
         if (stableEnabled) {
             Guards.rejectIf(!fiatEnabled, "stable feed requires fiat conversion enabled");
             endpoint(stableBaseUrl, stablePath, "stable");

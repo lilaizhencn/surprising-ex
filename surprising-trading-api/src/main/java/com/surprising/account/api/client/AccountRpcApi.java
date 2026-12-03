@@ -36,9 +36,7 @@ public interface AccountRpcApi {
                               @RequestParam("instrumentId") @NotBlank String instrumentId,
                               @RequestParam(value = "marginMode", required = false) String marginMode,
                               @RequestParam(value = "positionSide", required = false) String positionSide);
-    default PositionResponse position(long userId, String instrumentId, String marginMode) {
-        return position(userId, instrumentId, marginMode, null);
-    }
+    default PositionResponse position(long userId, String instrumentId, String marginMode) { return position(userId, instrumentId, marginMode, null); }
     @GetMapping("/api/v1/accounts/position-margin")
     PositionMarginResponse positionMargin(@RequestParam("userId") @Positive long userId,
                                           @RequestParam("instrumentId") @NotBlank String instrumentId,

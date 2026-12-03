@@ -10,11 +10,7 @@ import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -36,19 +32,15 @@ public class AdminSystemService {
     public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public SystemRoutesResponse routes(String authorization) {
         authenticateAdmin(authorization);
-        return new SystemRoutesResponse(Instant.now(), routeResponses("public", properties.getRoutes()),
-                routeResponses("admin", properties.getAdminRoutes()));
+        return new SystemRoutesResponse(Instant.now(), routeResponses("public", properties.getRoutes()), routeResponses("admin", properties.getAdminRoutes()));
     }
     public SystemHealthResponse health(String authorization, boolean includePublicRoutes) {
         authenticateAdmin(authorization);
         Map<String, HealthTarget> targets = new LinkedHashMap<>();
         properties.getAdminRoutes().forEach((service, route) -> addTarget(targets, "admin", service, route));
-        if (includePublicRoutes) {
-            properties.getRoutes().forEach((service, route) -> addTarget(targets, "public", service, route));
-        }
+        if (includePublicRoutes) { properties.getRoutes().forEach((service, route) -> addTarget(targets, "public", service, route)); }
         List<SystemHealthItem> items = targets.values().stream()
-                .map(target -> healthClient.probe(target.routeType(), target.service(), target.route(), target.baseUrl()))
-                .toList();
+                .map(target -> healthClient.probe(target.routeType(), target.service(), target.route(), target.baseUrl())).toList();
         long up = items.stream().filter(item -> "UP".equals(item.status())).count();
         long down = items.stream().filter(item -> "DOWN".equals(item.status())).count();
         long unknown = items.size() - up - down;
@@ -61,22 +53,17 @@ public class AdminSystemService {
             throw new AdminSystemUnauthorizedException(ex.getMessage(), ex);
         } catch (IllegalStateException ex) { throw new AdminSystemForbiddenException(ex.getMessage(), ex); }
     }
-    private static final java.util.Set<String> LOCAL_SERVICES = java.util.Set.of(
-            "instrument", "instrument-admin", "trading", "trading-orders", "trading-leverage",
+    private static final java.util.Set<String> LOCAL_SERVICES = java.util.Set.of("instrument", "instrument-admin", "trading", "trading-orders", "trading-leverage",
             "trading-fees", "trading-market", "trading-trigger", "account", "account-public");
-    private static boolean isLocalService(String service) {
-        return service != null && LOCAL_SERVICES.contains(service.toLowerCase(java.util.Locale.ROOT));
-    }
+    private static boolean isLocalService(String service) { return service != null && LOCAL_SERVICES.contains(service.toLowerCase(java.util.Locale.ROOT)); }
     private List<RouteResponse> routeResponses(String routeType, Map<String, BackendRoute> routes) {
         List<RouteResponse> responses = new ArrayList<>();
         routes.forEach((service, route) -> responses.add(new RouteResponse(routeType, service,
-                isLocalService(service) ? "local:" : route.getBaseUrl(), route.getTargetPrefix(), route.isPrivateRoute(),
-                route.hasBasicAuth())));
+                isLocalService(service) ? "local:" : route.getBaseUrl(), route.getTargetPrefix(), route.isPrivateRoute(), route.hasBasicAuth())));
         return responses;
     }
     private void addTarget(Map<String, HealthTarget> targets, String routeType, String service, BackendRoute route) {
-        String baseUrl = isLocalService(service)
-                ? "local:" : trimTrailingSlash(route.getBaseUrl());
+        String baseUrl = isLocalService(service) ? "local:" : trimTrailingSlash(route.getBaseUrl());
         String key = baseUrl + "|" + route.hasBasicAuth();
         targets.putIfAbsent(key, new HealthTarget(routeType, service, route, baseUrl));
     }

@@ -11,11 +11,7 @@ import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.*;
 import com.surprising.aeron.service.snapshot.state.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 import org.eclipse.collections.impl.map.mutable.primitive.*;
 
@@ -140,10 +136,8 @@ final class AccountSnapshotViews {
             }
             for (AccountLaneSnapshot snapshot : snapshots) {
                 boolean unchanged = book.onLane(snapshot.laneId(), lane -> lane.revision() == snapshot.revision()
-                                && lane.appliedSequence() == snapshot.appliedSequence()
-                                && lane.committedSequence() == snapshot.committedSequence()
-                                && lane.localStateHash() == snapshot.localStateHash()
-                                && lane.localFundsHash() == snapshot.localFundsHash());
+                                && lane.appliedSequence() == snapshot.appliedSequence() && lane.committedSequence() == snapshot.committedSequence()
+                                && lane.localStateHash() == snapshot.localStateHash() && lane.localFundsHash() == snapshot.localFundsHash());
                 CoreGuards.rejectStateIf(!unchanged, "account lane changed during snapshot capture");
             }
             return List.copyOf(snapshots);
@@ -180,9 +174,7 @@ final class AccountSnapshotViews {
         for (AccountLaneSnapshot snapshot : snapshots) {
             int laneId = snapshot.laneId();
             for (Long userId : snapshot.userIds()) {
-                if (!book.onLane(laneId, lane -> lane.user(userId) != null)) {
-                    throw new IllegalArgumentException("account lane contains an incorrectly routed user");
-                }
+                if (!book.onLane(laneId, lane -> lane.user(userId) != null)) throw new IllegalArgumentException("account lane contains an incorrectly routed user");
             }
         }
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
@@ -203,8 +195,7 @@ final class AccountSnapshotViews {
         }
         book.pendingReservations.clearRestoredPendingReservations();
     }
-    static void validateAccountLaneSnapshotManifest(List<AccountLaneSnapshot> snapshots, long fenceSequence,
-            TradingCoreState globalState, LaneTopology topology) {
+    static void validateAccountLaneSnapshotManifest(List<AccountLaneSnapshot> snapshots, long fenceSequence, TradingCoreState globalState, LaneTopology topology) {
         CoreGuards.rejectIf(snapshots == null || topology == null || snapshots.size() != topology.accountLaneCount() || globalState == null || fenceSequence < 0, "incomplete account lane snapshot set");
         @SuppressWarnings("unchecked")
         TreeSet<Long>[] expectedUsers = new TreeSet[topology.accountLaneCount()];
@@ -215,8 +206,7 @@ final class AccountSnapshotViews {
             int laneId = snapshot.laneId();
             CoreGuards.rejectIf(laneId < 0 || laneId >= present.length || present[laneId] || snapshot.appliedSequence() != fenceSequence || snapshot.committedSequence() != fenceSequence, "invalid account lane snapshot manifest");
             TreeSet<Long> actualUsers = new TreeSet<>(snapshot.userIds());
-            if (actualUsers.size() != snapshot.userIds().size()
-                    || actualUsers.stream().anyMatch(userId -> topology.accountLaneId(userId) != laneId)) {
+            if (actualUsers.size() != snapshot.userIds().size() || actualUsers.stream().anyMatch(userId -> topology.accountLaneId(userId) != laneId)) {
                 throw new IllegalArgumentException("account lane contains an incorrectly routed user");
             }
             CoreGuards.rejectIf(!expectedUsers[laneId].equals(actualUsers), "account lane user manifest differs from global state");
@@ -277,8 +267,7 @@ final class AccountSnapshotViews {
         book.assertOwner();
         if (book.realtimeCapture != null && book.realtimeCapture.active()) book.realtimeCapture.abort();
         CoreGuards.rejectIf(revisionCheckpoint < 0 || coreSequence <= 0, "invalid runtime command rollback checkpoint");
-        if (book.pendingReservations.containsSequence(coreSequence)
-                || book.pendingReservations.hasBatch(coreSequence)) {
+        if (book.pendingReservations.containsSequence(coreSequence) || book.pendingReservations.hasBatch(coreSequence)) {
             book.pendingReservations.completePendingReservations(coreSequence);
         }
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {

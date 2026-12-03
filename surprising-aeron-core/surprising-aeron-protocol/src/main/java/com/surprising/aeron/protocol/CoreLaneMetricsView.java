@@ -11,41 +11,25 @@ public record CoreLaneMetricsView(int matchingEngineCount, int accountLaneCount,
     public CoreLaneMetricsView {
         int operationValues = Math.multiplyExact(accountLaneCount, OPERATION_TYPE_COUNT);
         if (matchingEngineCount <= 0 || accountLaneCount <= 0 || matcherDispatchDepth < 0
-                || matcherDispatchCapacity <= 0 || matcherDispatchDepth > matcherDispatchCapacity
-                || matcherDispatchHighWaterMark < matcherDispatchDepth
-                || matcherDispatchHighWaterMark > matcherDispatchCapacity
-                || matchingCompletionDepth < 0 || matchingCompletionCapacity <= 0
-                || matchingCompletionDepth > matchingCompletionCapacity
-                || matchingCompletionHighWaterMark < matchingCompletionDepth
-                || matchingCompletionHighWaterMark > matchingCompletionCapacity
-                || commandContextDepth < 0 || commandContextCapacity <= 0
-                || commandContextDepth > commandContextCapacity
-                || commandContextHighWaterMark < commandContextDepth
-                || commandContextHighWaterMark > commandContextCapacity
-                || committedCoreSequence < 0
-                || !length(accountLaneRevisions, accountLaneCount)
-                || !length(accountLaneAppliedSequences, accountLaneCount)
-                || !length(accountLaneCommittedSequences, accountLaneCount)
-                || !length(accountLaneQueueDepths, accountLaneCount)
-                || !length(accountLaneQueueCapacities, accountLaneCount)
-                || !length(accountLaneQueueHighWaterMarks, accountLaneCount)
-                || !length(accountLaneRejectedSubmissions, accountLaneCount)
-                || !length(accountLaneOldestPendingSequences, accountLaneCount)
-                || !length(accountLaneCompletedOperations, operationValues)
-                || !length(accountLaneLatencySamples, operationValues)
-                || !length(accountLaneTotalLatencyNanos, operationValues)
+                || matcherDispatchCapacity <= 0 || matcherDispatchDepth > matcherDispatchCapacity || matcherDispatchHighWaterMark < matcherDispatchDepth
+                || matcherDispatchHighWaterMark > matcherDispatchCapacity || matchingCompletionDepth < 0 || matchingCompletionCapacity <= 0
+                || matchingCompletionDepth > matchingCompletionCapacity || matchingCompletionHighWaterMark < matchingCompletionDepth
+                || matchingCompletionHighWaterMark > matchingCompletionCapacity || commandContextDepth < 0 || commandContextCapacity <= 0
+                || commandContextDepth > commandContextCapacity || commandContextHighWaterMark < commandContextDepth
+                || commandContextHighWaterMark > commandContextCapacity || committedCoreSequence < 0 || !length(accountLaneRevisions, accountLaneCount)
+                || !length(accountLaneAppliedSequences, accountLaneCount) || !length(accountLaneCommittedSequences, accountLaneCount)
+                || !length(accountLaneQueueDepths, accountLaneCount) || !length(accountLaneQueueCapacities, accountLaneCount)
+                || !length(accountLaneQueueHighWaterMarks, accountLaneCount) || !length(accountLaneRejectedSubmissions, accountLaneCount)
+                || !length(accountLaneOldestPendingSequences, accountLaneCount) || !length(accountLaneCompletedOperations, operationValues)
+                || !length(accountLaneLatencySamples, operationValues) || !length(accountLaneTotalLatencyNanos, operationValues)
                 || !length(accountLaneMaxLatencyNanos, operationValues)) {
             throw new IllegalArgumentException("invalid Core Lane metrics view");
         }
         for (int laneId = 0; laneId < accountLaneCount; laneId++) {
-            if (accountLaneRevisions[laneId] < 0
-                    || accountLaneAppliedSequences[laneId] < accountLaneCommittedSequences[laneId]
-                    || accountLaneCommittedSequences[laneId] < 0
-                    || accountLaneQueueDepths[laneId] < 0 || accountLaneQueueCapacities[laneId] <= 0
-                    || accountLaneQueueDepths[laneId] > accountLaneQueueCapacities[laneId]
-                    || accountLaneQueueHighWaterMarks[laneId] < accountLaneQueueDepths[laneId]
-                    || accountLaneQueueHighWaterMarks[laneId] > accountLaneQueueCapacities[laneId]
-                    || accountLaneRejectedSubmissions[laneId] < 0
+            if (accountLaneRevisions[laneId] < 0 || accountLaneAppliedSequences[laneId] < accountLaneCommittedSequences[laneId]
+                    || accountLaneCommittedSequences[laneId] < 0 || accountLaneQueueDepths[laneId] < 0 || accountLaneQueueCapacities[laneId] <= 0
+                    || accountLaneQueueDepths[laneId] > accountLaneQueueCapacities[laneId] || accountLaneQueueHighWaterMarks[laneId] < accountLaneQueueDepths[laneId]
+                    || accountLaneQueueHighWaterMarks[laneId] > accountLaneQueueCapacities[laneId] || accountLaneRejectedSubmissions[laneId] < 0
                     || accountLaneOldestPendingSequences[laneId] < 0) {
                 throw new IllegalArgumentException("invalid Account Lane metrics view");
             }

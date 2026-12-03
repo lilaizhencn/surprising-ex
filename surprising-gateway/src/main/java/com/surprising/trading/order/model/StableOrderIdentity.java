@@ -22,8 +22,7 @@ public final class StableOrderIdentity {
     private static final byte[] REPLACEMENT_COMMAND_NAMESPACE = "replacement-command\u0000".getBytes(StandardCharsets.UTF_8);
     private static final byte[] TRIGGER_COMMAND_NAMESPACE = "trigger-command\u0000".getBytes(StandardCharsets.UTF_8);
     private static final byte[] ALGO_COMMAND_NAMESPACE = "algo-command\u0000".getBytes(StandardCharsets.UTF_8);
-    private static final VarHandle LONG_LE =
-            MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
+    private static final VarHandle LONG_LE = MethodHandles.byteArrayViewVarHandle(long[].class, ByteOrder.LITTLE_ENDIAN);
     private StableOrderIdentity() {
     }
     public static long orderId(ProductLine productLine, long userId, String clientOrderId) {
@@ -54,30 +53,15 @@ public final class StableOrderIdentity {
         Guards.requireNonNull(productLine, "product line is required");
         Guards.rejectIf(userId <= 0, "userId must be positive");
         byte[] keyBytes = requireKey(clientKey).getBytes(StandardCharsets.UTF_8);
-        byte[] header = ByteBuffer.allocate(Integer.BYTES * 6 + Long.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(Integer.BYTES)
-                .putInt(IDENTITY_VERSION)
-                .putInt(Integer.BYTES)
-                .putInt(ProductLineWireCode.encode(productLine))
-                .putInt(Long.BYTES)
-                .putLong(userId)
-                .putInt(namespace.length + keyBytes.length)
+        byte[] header = ByteBuffer.allocate(Integer.BYTES * 6 + Long.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(Integer.BYTES).putInt(IDENTITY_VERSION)
+                .putInt(Integer.BYTES).putInt(ProductLineWireCode.encode(productLine)).putInt(Long.BYTES).putLong(userId).putInt(namespace.length + keyBytes.length)
                 .array();
         MessageDigest md = Sha256Digests.newDigest();
         md.update(header);
         md.update(namespace);
         return md.digest(keyBytes);
     }
-    private static long positiveLong(byte[] digest) {
-        long value = (long) LONG_LE.get(digest, 0) & Long.MAX_VALUE;
-        return value == 0 ? 1 : value;
-    }
-    private static UUID uuid(byte[] digest) {
-        return new UUID((long) LONG_LE.get(digest, 0), (long) LONG_LE.get(digest, Long.BYTES));
-    }
-    private static String requireKey(String key) {
-        Guards.requireNonBlank(key, "client identity key is required");
-        return key;
-    }
+    private static long positiveLong(byte[] digest) { long value = (long) LONG_LE.get(digest, 0) & Long.MAX_VALUE; return value == 0 ? 1 : value; }
+    private static UUID uuid(byte[] digest) { return new UUID((long) LONG_LE.get(digest, 0), (long) LONG_LE.get(digest, Long.BYTES)); }
+    private static String requireKey(String key) { Guards.requireNonBlank(key, "client identity key is required"); return key; }
 }

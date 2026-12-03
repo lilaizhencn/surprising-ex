@@ -29,8 +29,7 @@ public final class OptionContractMath {
         try {
             return Math.multiplyExact(Math.multiplyExact(priceTicks, quantitySteps), instrument.notionalMultiplierUnits());
         } catch (ArithmeticException overflow) {
-            return big(priceTicks).multiply(big(quantitySteps))
-                    .multiply(big(instrument.notionalMultiplierUnits())).longValueExact();
+            return big(priceTicks).multiply(big(quantitySteps)).multiply(big(instrument.notionalMultiplierUnits())).longValueExact();
         }
     }
     public static long optionMarketValueUnits(CoreInstrument instrument, long signedQuantitySteps, long markPriceTicks) {
@@ -38,22 +37,19 @@ public final class OptionContractMath {
         return signedQuantitySteps > 0 ? value : Math.negateExact(value);
     }
     private static long optionOutOfMoneyTicks(CoreInstrument instrument, long forwardPriceTicks) {
-        return instrument.optionType() == OptionType.CALL
-                ? Math.max(0, Math.subtractExact(instrument.strikePriceTicks(), forwardPriceTicks))
+        return instrument.optionType() == OptionType.CALL ? Math.max(0, Math.subtractExact(instrument.strikePriceTicks(), forwardPriceTicks))
                 : Math.max(0, Math.subtractExact(forwardPriceTicks, instrument.strikePriceTicks()));
     }
     public static void requireOptionRiskPrices(long indexPriceTicks, long forwardPriceTicks) {
         if (indexPriceTicks <= 0 || forwardPriceTicks <= 0) {
-            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING",
-                    "option margin requires index and same-expiry forward prices");
+            throw new CoreStateRejectedException("OPTION_RISK_PRICE_MISSING", "option margin requires index and same-expiry forward prices");
         }
     }
     public static long optionSettlementCashUnits(CoreInstrument instrument, long underlyingSettlementPriceTicks) {
         CoreGuards.rejectIf(!instrument.contractType().isOption() || underlyingSettlementPriceTicks <= 0 || instrument.optionType() == null || instrument.strikePriceTicks() <= 0, "invalid option settlement input");
         BigInteger settlement = big(underlyingSettlementPriceTicks);
         BigInteger strike = big(instrument.strikePriceTicks());
-        BigInteger intrinsic = instrument.optionType() == OptionType.CALL
-                ? settlement.subtract(strike).max(BigInteger.ZERO)
+        BigInteger intrinsic = instrument.optionType() == OptionType.CALL ? settlement.subtract(strike).max(BigInteger.ZERO)
                 : strike.subtract(settlement).max(BigInteger.ZERO);
         return intrinsic.multiply(big(instrument.notionalMultiplierUnits())).longValueExact();
     }
@@ -64,23 +60,20 @@ public final class OptionContractMath {
         long premium = optionPremiumUnits(instrument, priceTicks, quantitySteps);
         long outOfMoneyTicks = optionOutOfMoneyTicks(instrument, forwardPriceTicks);
         long outOfMoneyRatePpm = scalePpmFloor(outOfMoneyTicks, forwardPriceTicks);
-        long riskRatePpm = Math.max(instrument.initialMarginRatePpm(),
-                Math.max(0, Math.subtractExact(initialMarginRatePpm, outOfMoneyRatePpm)));
+        long riskRatePpm = Math.max(instrument.initialMarginRatePpm(), Math.max(0, Math.subtractExact(initialMarginRatePpm, outOfMoneyRatePpm)));
         long riskTicks = scalePpmSquaredCeiling(indexPriceTicks, riskRatePpm, optionMarginFactorPpm);
         long risk = optionPremiumUnits(instrument, riskTicks, quantitySteps);
         return Math.addExact(premium, risk);
     }
     public static long maintenanceMarginUnits(CoreInstrument instrument, long signedQuantitySteps,
-                long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, CoreRiskLimitBracket bracket,
-                long maintenanceMarginRatePpm) {
+                long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, CoreRiskLimitBracket bracket, long maintenanceMarginRatePpm) {
         if (signedQuantitySteps > 0) return 0;
         requireOptionRiskPrices(indexPriceTicks, forwardPriceTicks);
         long quantity = Math.absExact(signedQuantitySteps);
         long factor = bracket.optionMarginFactorPpm();
         long underlyingRiskTicks = scalePpmSquaredCeiling(indexPriceTicks, maintenanceMarginRatePpm, factor);
         long riskTicks = instrument.optionType() == OptionType.PUT ? Math.max(underlyingRiskTicks,
-                scalePpmSquaredCeiling(markPriceTicks, maintenanceMarginRatePpm, factor))
-                : underlyingRiskTicks;
+                scalePpmSquaredCeiling(markPriceTicks, maintenanceMarginRatePpm, factor)) : underlyingRiskTicks;
         return Math.addExact(optionPremiumUnits(instrument, markPriceTicks, quantity), optionPremiumUnits(instrument, riskTicks, quantity));
     }
 }

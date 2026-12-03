@@ -27,25 +27,19 @@ final class CustodyWithdrawalPayloadSupport {
         return json(mapper, p);
     }
     static String canonical(ObjectMapper mapper, WithdrawalRequest r) {
-        return json(mapper, List.of(
-                r.chain().trim().toUpperCase(Locale.ROOT), r.assetSymbol().trim().toUpperCase(Locale.ROOT), r.toAddress().trim(),
-                new BigDecimal(r.amount().trim()).stripTrailingZeros().toPlainString(),
-                r.externalReference() == null ? "" : r.externalReference().trim(),
-                r.custodyAddressId() == null ? "" : r.custodyAddressId().toString(),
-                r.networkRevision() == null ? "" : r.networkRevision().toString()));
+        return json(mapper, List.of(r.chain().trim().toUpperCase(Locale.ROOT), r.assetSymbol().trim().toUpperCase(Locale.ROOT), r.toAddress().trim(),
+                new BigDecimal(r.amount().trim()).stripTrailingZeros().toPlainString(), r.externalReference() == null ? "" : r.externalReference().trim(),
+                r.custodyAddressId() == null ? "" : r.custodyAddressId().toString(), r.networkRevision() == null ? "" : r.networkRevision().toString()));
     }
     static String json(ObjectMapper mapper, Object value) {
         try { return mapper.writeValueAsString(value); }
         catch (JacksonException ex) { throw new IllegalStateException("withdrawal payload cannot be serialized", ex); }
     }
-    static String stringValue(Object value, String fallback) {
-        return value == null || String.valueOf(value).isBlank() ? fallback : String.valueOf(value);
-    }
+    static String stringValue(Object value, String fallback) { return value == null || String.valueOf(value).isBlank() ? fallback : String.valueOf(value); }
     static boolean matchesPayload(WithdrawalRecord r, Map<String, Object> p) {
         if (p == null) return false;
         try {
-            return r.fundingSource().equals(p.get("fundingSource"))
-                    && ("user:" + r.userId()).equals(p.get("subject"))
+            return r.fundingSource().equals(p.get("fundingSource")) && ("user:" + r.userId()).equals(p.get("subject"))
                     && r.chain().equalsIgnoreCase(String.valueOf(p.get("chain")))
                     && r.assetSymbol().equalsIgnoreCase(stringValue(p.get("assetSymbol"), stringValue(p.get("asset"), "")))
                     && r.toAddress().equals(p.get("toAddress"))
@@ -55,8 +49,7 @@ final class CustodyWithdrawalPayloadSupport {
     static boolean terminal(String status) { return TERMINAL_STATUSES.contains(status); }
     static void validateInput(long userId, String key, WithdrawalRequest r) {
         if (userId <= 0L || key == null || !key.matches("[A-Za-z0-9._:-]{8,128}") || r == null || r.custodyAddressId() != null
-                || invalidText(r.chain(), 32) || invalidText(r.assetSymbol(), 32)
-                || invalidText(r.toAddress(), 160) || invalidText(r.amount(), 120)
+                || invalidText(r.chain(), 32) || invalidText(r.assetSymbol(), 32) || invalidText(r.toAddress(), 160) || invalidText(r.amount(), 120)
                 || (r.externalReference() != null && r.externalReference().length() > 160))
             throw new IllegalArgumentException("withdrawal request is invalid");
     }
@@ -64,8 +57,7 @@ final class CustodyWithdrawalPayloadSupport {
     static String sha256(String value) { return Sha256Digests.hex(value); }
     static String message(Throwable t) { return t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage(); }
     static String custodyIdempotencyKey(WithdrawalRecord r) {
-        return Guards.hasText(r.externalReference())
-                ? r.externalReference() : "custody-wallet-idempotency:" + sha256(r.userId() + ":" + r.idempotencyKey());
+        return Guards.hasText(r.externalReference()) ? r.externalReference() : "custody-wallet-idempotency:" + sha256(r.userId() + ":" + r.idempotencyKey());
     }
     static WithdrawalResponse response(WithdrawalRecord r) {
         return new WithdrawalResponse(r.withdrawalId(), r.status(), r.walletWithdrawalId(), r.usdtValue(),

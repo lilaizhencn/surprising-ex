@@ -34,16 +34,12 @@ public class AffiliateScheduling {
       try {
         var result = accrual.accrueBatch(product.name());
         boolean more = result.more();
-        if (!result.busy()) more |= accrual
-          .retryDeferred(product.name())
-          .more();
+        if (!result.busy()) more |= accrual.retryDeferred(product.name()).more();
         failures[slot] = 0;
         nextPoll[slot] = System.nanoTime() + (more ? 0 : 10_000_000_000L);
       } catch (RuntimeException failure) {
         failures[slot] = Math.min(6, failures[slot] + 1);
-        nextPoll[slot] =
-          System.nanoTime() +
-          Math.min(60, 1L << failures[slot]) * 1_000_000_000L;
+        nextPoll[slot] = System.nanoTime() + Math.min(60, 1L << failures[slot]) * 1_000_000_000L;
         try {
           ledger.sourceError(product.name(), "核算已暂停并保留游标：来源、历史关系、处理上限或数据库需要核对"
           );

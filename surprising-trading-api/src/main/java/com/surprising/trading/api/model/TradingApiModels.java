@@ -5,9 +5,7 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 
 public final class TradingApiModels {
     private TradingApiModels() {}
@@ -18,8 +16,7 @@ public final class TradingApiModels {
     public record AdminTradeResponse(String tradeId, ProductLine productLine, String instrumentId,
             OrderSide takerSide, PositionSide takerPositionSide, PositionSide makerPositionSide,
             long priceTicks, long quantitySteps, long takerOrderId, long makerOrderId,
-            long takerUserId, long makerUserId, long takerFeeRatePpm, long makerFeeRatePpm,
-            Instant eventTime, long clusterPosition, int executionIndex) {}
+            long takerUserId, long makerUserId, long takerFeeRatePpm, long makerFeeRatePpm, Instant eventTime, long clusterPosition, int executionIndex) {}
     public record AdminTriggerOrderTimelineEvent(String eventType, TriggerOrderStatus status, Long triggerSequence, Long triggerPriceTicks,
             Long placedOrderId, String reason, Instant eventTime) {
     }
@@ -51,8 +48,7 @@ public final class TradingApiModels {
     }
     public record AmendOrderBatchItemResponse(int index, boolean success, String message, AmendOrderResponse amend) {
     }
-    public record AmendOrderBatchResponse(int requested, int completed, int failed,
-            List<AmendOrderBatchItemResponse> results) implements OrderCommandResult {
+    public record AmendOrderBatchResponse(int requested, int completed, int failed, List<AmendOrderBatchItemResponse> results) implements OrderCommandResult {
         public AmendOrderBatchResponse {
             results = results == null ? List.of() : List.copyOf(results);
         }
@@ -115,10 +111,7 @@ public final class TradingApiModels {
         OPPONENT_1(false, 1), OPPONENT_5(false, 5), SAME_SIDE_1(true, 1), SAME_SIDE_5(true, 5);
         private final boolean sameSide;
         private final int depth;
-        BboPriceMode(boolean sameSide, int depth) {
-            this.sameSide = sameSide;
-            this.depth = depth;
-        }
+        BboPriceMode(boolean sameSide, int depth) { this.sameSide = sameSide; this.depth = depth; }
         public boolean sameSide() { return sameSide; }
         public int depth() { return depth; }
     }
@@ -200,9 +193,7 @@ public final class TradingApiModels {
     }
     public enum MarginMode {
         CROSS, ISOLATED;
-        public static MarginMode defaultIfNull(MarginMode marginMode) {
-            return Objects.requireNonNullElse(marginMode, CROSS);
-        }
+        public static MarginMode defaultIfNull(MarginMode marginMode) { return Objects.requireNonNullElse(marginMode, CROSS); }
         public static MarginMode fromNullableDbValue(String value) {
             if (value == null || value.isBlank()) { return CROSS; }
             return MarginMode.valueOf(value.trim().toUpperCase());
@@ -210,16 +201,14 @@ public final class TradingApiModels {
     }
     public record OrderBatchItemResponse(int index, boolean success, String message, OrderResponse order) {
     }
-    public record OrderBatchResponse(int requested, int completed, int failed,
-            List<OrderBatchItemResponse> results) implements OrderCommandResult {
+    public record OrderBatchResponse(int requested, int completed, int failed, List<OrderBatchItemResponse> results) implements OrderCommandResult {
         public OrderBatchResponse {
             results = results == null ? List.of() : List.copyOf(results);
         }
     }
     public record OrderBookLevel(long priceTicks, long quantitySteps, long orderCount) {
     }
-    public record OrderBookSnapshotResponse(String instrumentId, long sequence, int depth, List<OrderBookLevel> bids,
-            List<OrderBookLevel> asks, Instant eventTime) {
+    public record OrderBookSnapshotResponse(String instrumentId, long sequence, int depth, List<OrderBookLevel> bids, List<OrderBookLevel> asks, Instant eventTime) {
     }
     public record OrderCommandReceipt(UUID commandId, String outcome, String code, String message, String commandResultUrl,
             List<Long> prospectiveOrderIds, OrderCommandResult result, Long rawOfferResult) {
@@ -228,13 +217,9 @@ public final class TradingApiModels {
             outcome = requireText(outcome, "outcome");
             code = requireText(code, "code");
             prospectiveOrderIds = prospectiveOrderIds == null ? List.of() : List.copyOf(prospectiveOrderIds);
-            if (prospectiveOrderIds.stream().anyMatch(id -> id == null || id <= 0L)) {
-                throw new IllegalArgumentException("prospective order ids must be positive");
-            }
+            if (prospectiveOrderIds.stream().anyMatch(id -> id == null || id <= 0L)) throw new IllegalArgumentException("prospective order ids must be positive");
         }
-        public static String commandResultUrl(UUID commandId) {
-            return "/api/v1/trading/orders/commands/" + Objects.requireNonNull(commandId, "commandId");
-        }
+        public static String commandResultUrl(UUID commandId) { return "/api/v1/trading/orders/commands/" + Objects.requireNonNull(commandId, "commandId"); }
         private static String requireText(String value, String field) {
             Guards.rejectIf(value == null || value.isBlank(), field + " is required");
             return value.trim();
@@ -244,9 +229,7 @@ public final class TradingApiModels {
     /** 用户端预估市价单资金预留时使用的当前产品线保护参数；最终准入由 Core 裁决。 */
     public record OrderPriceProtectionResponse(ProductLine productLine, long marketMaxSlippagePpm) { }
     public record OrderQueryResponse(int count, List<OrderResponse> orders, String nextCursor, boolean hasMore, String sort, int limit) {
-        public OrderQueryResponse(int count, List<OrderResponse> orders) {
-            this(count, orders, null, false, "createdAt.desc", count);
-        }
+        public OrderQueryResponse(int count, List<OrderResponse> orders) { this(count, orders, null, false, "createdAt.desc", count); }
     }
     public enum OrderSide {
         BUY, SELL
@@ -272,8 +255,7 @@ public final class TradingApiModels {
             @Positive long childQuantitySteps,
             long intervalSeconds,
             @Min(1) @Max(86_400) long durationSeconds,
-            MarginMode marginMode, PositionSide positionSide, boolean reduceOnly, boolean postOnly, TimeInForce timeInForce,
-            Instant startAt) {
+            MarginMode marginMode, PositionSide positionSide, boolean reduceOnly, boolean postOnly, TimeInForce timeInForce, Instant startAt) {
         public PlaceAlgoOrderRequest {
             if (algoType == AlgoOrderType.ICEBERG) intervalSeconds = 0;
             else if (algoType == AlgoOrderType.TWAP) {
@@ -287,36 +269,24 @@ public final class TradingApiModels {
     }
     public enum PositionMode {
         ONE_WAY, HEDGE;
-        public static PositionMode defaultIfNull(PositionMode positionMode) {
-            return Objects.requireNonNullElse(positionMode, ONE_WAY);
-        }
-        public static PositionMode fromNullableDbValue(String value) {
-            return value == null || value.isBlank() ? ONE_WAY : PositionMode.valueOf(value);
-        }
+        public static PositionMode defaultIfNull(PositionMode positionMode) { return Objects.requireNonNullElse(positionMode, ONE_WAY); }
+        public static PositionMode fromNullableDbValue(String value) { return value == null || value.isBlank() ? ONE_WAY : PositionMode.valueOf(value); }
     }
     public enum PositionSide {
         NET, LONG, SHORT;
-        public static PositionSide defaultIfNull(PositionSide positionSide) {
-            return Objects.requireNonNullElse(positionSide, NET);
-        }
+        public static PositionSide defaultIfNull(PositionSide positionSide) { return Objects.requireNonNullElse(positionSide, NET); }
         public boolean isHedgeSide() { return this == LONG || this == SHORT; }
-        public static PositionSide fromNullableDbValue(String value) {
-            return value == null || value.isBlank() ? NET : PositionSide.valueOf(value);
-        }
+        public static PositionSide fromNullableDbValue(String value) { return value == null || value.isBlank() ? NET : PositionSide.valueOf(value); }
         public boolean isOpeningSide(OrderSide orderSide) {
-            return (this == NET)
-                    || (this == LONG && orderSide == OrderSide.BUY)
-                    || (this == SHORT && orderSide == OrderSide.SELL);
+            return (this == NET) || (this == LONG && orderSide == OrderSide.BUY) || (this == SHORT && orderSide == OrderSide.SELL);
         }
         public boolean isClosingSide(OrderSide orderSide) {
-            return (this == LONG && orderSide == OrderSide.SELL)
-                    || (this == SHORT && orderSide == OrderSide.BUY);
+            return (this == LONG && orderSide == OrderSide.SELL) || (this == SHORT && orderSide == OrderSide.BUY);
         }
     }
 
     /** Public trade from committed business replay; no private account fields. Sequence is monotonic per product exporter. */
-    public record PublicTradeEvent(String tradeId, long sequence, String instrumentId, OrderSide takerSide, long priceTicks,
-            long quantitySteps, Instant eventTime) {
+    public record PublicTradeEvent(String tradeId, long sequence, String instrumentId, OrderSide takerSide, long priceTicks, long quantitySteps, Instant eventTime) {
     }
 
     /**
@@ -324,9 +294,7 @@ public final class TradingApiModels {
      */
     public enum SelfTradePreventionMode {
         NONE, EXPIRE_MAKER, EXPIRE_TAKER, EXPIRE_BOTH;
-        public static SelfTradePreventionMode defaultIfNull(SelfTradePreventionMode mode) {
-            return Objects.requireNonNullElse(mode, NONE);
-        }
+        public static SelfTradePreventionMode defaultIfNull(SelfTradePreventionMode mode) { return Objects.requireNonNullElse(mode, NONE); }
     }
     public record TestOrderResponse(boolean accepted, String rejectReason, long instrumentChangeId, String validationStage,
             String accountType, String asset, long estimatedReserveUnits) {

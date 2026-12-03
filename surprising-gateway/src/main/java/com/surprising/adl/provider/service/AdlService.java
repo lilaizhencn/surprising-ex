@@ -10,9 +10,7 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.trading.api.model.TradingApiModels.PositionSide;
 import com.surprising.trading.api.utils.*;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -37,8 +35,7 @@ public class AdlService {
     }
     private AdlCycle processResidualDeficitsInternal() {
         if (!properties.getScanner().isEnabled()) return AdlCycle.disabled();
-        CoreLiquidationWorkView work = aeron.resolutionWork(CoreLiquidationWorkView.Purpose.ADL, 0,
-                properties.getScanner().getBatchSize(), 1_048_576);
+        CoreLiquidationWorkView work = aeron.resolutionWork(CoreLiquidationWorkView.Purpose.ADL, 0, properties.getScanner().getBatchSize(), 1_048_576);
         requireOwnedWork(work);
         int executed = 0;
         for (CoreLiquidationWorkView.Resolution resolution : work.resolutions()) {
@@ -50,9 +47,7 @@ public class AdlService {
     private void requireOwnedWork(CoreLiquidationWorkView work) {
         Guards.rejectStateIf(work.productLine() != properties.getProductLine(), "Core ADL work ProductLine mismatch");
         if (!work.actions().isEmpty() || work.resolutions().stream()
-                .anyMatch(value -> value.purpose() != CoreLiquidationWorkView.Purpose.ADL)) {
-            throw new IllegalStateException("Core ADL authority mismatch");
-        }
+                .anyMatch(value -> value.purpose() != CoreLiquidationWorkView.Purpose.ADL)) { throw new IllegalStateException("Core ADL authority mismatch"); }
     }
     private int process(CoreAdlLiquidationProjection liquidation) {
         long remaining = liquidation.deficitUnits();
@@ -61,15 +56,12 @@ public class AdlService {
         int executed = 0;
         for (CoreAdlCandidateView candidate : aeron.candidates(liquidation.asset(), candidateLimit)) {
             if (remaining <= 0 || executed >= max) break;
-            if (!candidate.instrumentId().equals(liquidation.instrumentId())
-                    || candidate.userId() == liquidation.userId()
+            if (!candidate.instrumentId().equals(liquidation.instrumentId()) || candidate.userId() == liquidation.userId()
                     || Long.signum(candidate.signedQuantitySteps()) == Long.signum(liquidation.signedQuantitySteps())) {
                 continue;
             }
-            long closeSteps = AdlMath.closeStepsForCover(remaining,
-                    Math.absExact(candidate.signedQuantitySteps()), candidate.unrealizedProfitUnits());
-            long realized = AdlMath.proportionalUnits(candidate.unrealizedProfitUnits(), closeSteps,
-                    Math.absExact(candidate.signedQuantitySteps()));
+            long closeSteps = AdlMath.closeStepsForCover(remaining, Math.absExact(candidate.signedQuantitySteps()), candidate.unrealizedProfitUnits());
+            long realized = AdlMath.proportionalUnits(candidate.unrealizedProfitUnits(), closeSteps, Math.absExact(candidate.signedQuantitySteps()));
             long covered = Math.min(remaining, realized);
             if (closeSteps <= 0 || covered <= 0) continue;
             UUID commandId = UUID.nameUUIDFromBytes((properties.getProductLine() + ":ADL:"
@@ -77,8 +69,7 @@ public class AdlService {
                     + candidate.markPriceSequence() + ':' + closeSteps).getBytes(StandardCharsets.UTF_8));
             aeron.execute(commandId, TradingCommandCodec.encodeExecuteAdl(new ExecuteAdlCommand(
                     liquidation.liquidationId(), candidate.userId(), candidate.instrumentId(), candidate.marginMode(),
-                    candidate.positionSide(), candidate.signedQuantitySteps(), candidate.entryPriceTicks(),
-                    candidate.markPriceSequence(), closeSteps, covered)));
+                    candidate.positionSide(), candidate.signedQuantitySteps(), candidate.entryPriceTicks(), candidate.markPriceSequence(), closeSteps, covered)));
             remaining = Math.subtractExact(remaining, covered);
             executed++;
         }
@@ -105,20 +96,15 @@ public class AdlService {
         return new AdlQueuePositionResponse(value.userId(), value.asset(), value.instrumentId(),
                 positionSide(value.positionSide()), value.signedQuantitySteps() > 0 ? AdlSide.LONG : AdlSide.SHORT,
                 value.signedQuantitySteps(), value.entryPriceTicks(), value.markPriceTicks(), value.notionalUnits(),
-                value.unrealizedProfitUnits(), value.marginUnits(), value.profitRatePpm(),
-                value.effectiveLeveragePpm(), value.priorityScorePpm());
+                value.unrealizedProfitUnits(), value.marginUnits(), value.profitRatePpm(), value.effectiveLeveragePpm(), value.priorityScorePpm());
     }
     private static boolean isAfter(CoreAdlCandidateView value, CoreAdlCandidateView cursor) {
-        return value.priorityScorePpm() < cursor.priorityScorePpm()
-                || value.priorityScorePpm() == cursor.priorityScorePpm()
-                && (value.unrealizedProfitUnits() < cursor.unrealizedProfitUnits()
-                || value.unrealizedProfitUnits() == cursor.unrealizedProfitUnits()
-                && (value.userId() > cursor.userId()
-                || value.userId() == cursor.userId() && value.instrumentId().compareTo(cursor.instrumentId()) > 0));
+        return value.priorityScorePpm() < cursor.priorityScorePpm() || value.priorityScorePpm() == cursor.priorityScorePpm()
+                && (value.unrealizedProfitUnits() < cursor.unrealizedProfitUnits() || value.unrealizedProfitUnits() == cursor.unrealizedProfitUnits()
+                && (value.userId() > cursor.userId() || value.userId() == cursor.userId() && value.instrumentId().compareTo(cursor.instrumentId()) > 0));
     }
     private static String encodeCursor(CoreAdlCandidateView value) {
-        String raw = value.priorityScorePpm() + ":" + value.unrealizedProfitUnits() + ":"
-                + value.userId() + ":" + value.instrumentId();
+        String raw = value.priorityScorePpm() + ":" + value.unrealizedProfitUnits() + ":" + value.userId() + ":" + value.instrumentId();
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
     private static CoreAdlCandidateView decodeCursor(String cursor) {
@@ -133,10 +119,7 @@ public class AdlService {
     private static PositionSide positionSide(CorePositionSide side) {
         return switch (side) { case NET -> PositionSide.NET; case LONG -> PositionSide.LONG; case SHORT -> PositionSide.SHORT; };
     }
-    private int normalizeLimit(int limit) {
-        Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
-        return limit;
-    }
+    private int normalizeLimit(int limit) { Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]"); return limit; }
     private String normalizeAsset(String asset) {
         if (asset == null || !asset.trim().toUpperCase().matches("[A-Z0-9]{2,20}")) {
             throw new IllegalArgumentException("invalid asset");

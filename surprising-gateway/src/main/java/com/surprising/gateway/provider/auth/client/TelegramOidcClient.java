@@ -43,15 +43,11 @@ public class TelegramOidcClient {
         http = RestClient.builder().requestFactory(factory).build();
         decoder = decoder(clientId, ISSUER + "/.well-known/jwks.json", factory);
     }
-    public static NimbusJwtDecoder decoder(String clientId, String jwksUri,
-                                    org.springframework.http.client.ClientHttpRequestFactory factory) {
-        var result = NimbusJwtDecoder.withJwkSetUri(jwksUri)
-                .jwsAlgorithm(SignatureAlgorithm.RS256)
-                .restOperations(JwkRestOperations.adapt(RestClient.builder().requestFactory(factory).build()))
-                .build();
+    public static NimbusJwtDecoder decoder(String clientId, String jwksUri, org.springframework.http.client.ClientHttpRequestFactory factory) {
+        var result = NimbusJwtDecoder.withJwkSetUri(jwksUri).jwsAlgorithm(SignatureAlgorithm.RS256)
+                .restOperations(JwkRestOperations.adapt(RestClient.builder().requestFactory(factory).build())).build();
         result.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(ISSUER), token ->
-                token.getAudience().contains(clientId) && token.getExpiresAt() != null
-                        ? OAuth2TokenValidatorResult.success()
+                token.getAudience().contains(clientId) && token.getExpiresAt() != null ? OAuth2TokenValidatorResult.success()
                         : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"))));
         return result;
     }
@@ -59,18 +55,15 @@ public class TelegramOidcClient {
         if (clientId.isBlank() || clientSecret.isBlank() || redirectUri.isBlank()) return false;
         try {
             var uri = java.net.URI.create(redirectUri);
-            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
-                    && uri.getQuery() == null && uri.getFragment() == null
+            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null && uri.getQuery() == null && uri.getFragment() == null
                     && "/api/v1/auth/telegram/callback".equals(uri.getPath());
         } catch (IllegalArgumentException ex) { return false; }
     }
     public String authorizationUrl(String state, String nonce, String challenge) {
         Guards.rejectStateIf(!enabled(), "Telegram login is not configured");
         return org.springframework.web.util.UriComponentsBuilder.fromUriString(ISSUER + "/auth")
-                .queryParam("client_id", clientId).queryParam("redirect_uri", redirectUri)
-                .queryParam("response_type", "code").queryParam("scope", "openid profile")
-                .queryParam("state", state).queryParam("nonce", nonce)
-                .queryParam("code_challenge", challenge).queryParam("code_challenge_method", "S256")
+                .queryParam("client_id", clientId).queryParam("redirect_uri", redirectUri).queryParam("response_type", "code").queryParam("scope", "openid profile")
+                .queryParam("state", state).queryParam("nonce", nonce).queryParam("code_challenge", challenge).queryParam("code_challenge_method", "S256")
                 .build().encode().toUriString();
     }
     public Profile exchange(String code, String verifier, String expectedNonce) {
@@ -80,18 +73,15 @@ public class TelegramOidcClient {
         form.add("redirect_uri", redirectUri);
         form.add("client_id", clientId);
         form.add("code_verifier", verifier);
-        var response = http.post().uri(ISSUER + "/token")
-                .headers(headers -> headers.setBasicAuth(clientId, clientSecret))
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
-                .retrieve().body(TokenResponse.class);
+        var response = http.post().uri(ISSUER + "/token").headers(headers -> headers.setBasicAuth(clientId, clientSecret))
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form).retrieve().body(TokenResponse.class);
         Guards.rejectIf(response == null || response.id_token() == null, "invalid Telegram response");
         return validate(decoder.decode(response.id_token()), expectedNonce, Instant.now());
     }
     public static Profile validate(Jwt token, String expectedNonce, Instant now) {
         if (expectedNonce == null || !expectedNonce.equals(token.getClaimAsString("nonce"))
                 || token.getSubject() == null || !TELEGRAM_SUBJECT.matcher(token.getSubject()).matches()
-                || token.getIssuedAt() == null || token.getIssuedAt().isAfter(now.plusSeconds(30))
-                || token.getIssuedAt().isBefore(now.minusSeconds(600))
+                || token.getIssuedAt() == null || token.getIssuedAt().isAfter(now.plusSeconds(30)) || token.getIssuedAt().isBefore(now.minusSeconds(600))
                 || token.getExpiresAt() == null || !token.getExpiresAt().isAfter(now))
             throw new IllegalArgumentException("invalid Telegram identity");
         String name = token.getClaimAsString("name");

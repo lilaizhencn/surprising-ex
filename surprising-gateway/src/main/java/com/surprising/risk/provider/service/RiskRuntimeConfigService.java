@@ -17,8 +17,7 @@ public class RiskRuntimeConfigService {
         return response(riskService.updateRiskRule("RISK_SCAN_CONTROL", adminUserId, command));
     }
     private RiskRuleResponse scanControl() {
-        return riskService.riskRules().rules().stream()
-                .filter(rule -> "RISK_SCAN_CONTROL".equals(rule.ruleCode()))
+        return riskService.riskRules().rules().stream().filter(rule -> "RISK_SCAN_CONTROL".equals(rule.ruleCode()))
                 .findFirst().orElseThrow(() -> new IllegalStateException("risk scan control is missing"));
     }
     private static Map<String, Object> response(RiskRuleResponse control) {

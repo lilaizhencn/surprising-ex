@@ -7,8 +7,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 /** Keeps liquidation, insurance and ADL independent of funding scheduler waits. */
 @Configuration(proxyBeanMethods = false)
 public class LifecycleSchedulingConfiguration {
-    @Bean
-    public ThreadPoolTaskScheduler taskScheduler(
+    @Bean public ThreadPoolTaskScheduler taskScheduler(
             @Value("${spring.task.scheduling.pool.size:6}") int poolSize) {
         var scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(poolSize);

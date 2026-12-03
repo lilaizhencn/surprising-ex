@@ -4,9 +4,7 @@ import com.surprising.aeron.protocol.export.CoreExportModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.repository.*;
 import com.surprising.trading.api.utils.Guards;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** Export-thread financial read model; authoritative balances remain solely in the Core. */
@@ -18,8 +16,7 @@ public class CommittedPortfolioHistoryService {
     private final PortfolioCashFlowRepository cashFlows;
     private final PortfolioEquityRepository equities;
     private final CommittedBalanceAdjustmentRepository balanceAdjustments;
-    public CommittedPortfolioHistoryService(PortfolioCutoffRepository cutoffs,
-            PortfolioCashFlowRepository cashFlows, PortfolioEquityRepository equities,
+    public CommittedPortfolioHistoryService(PortfolioCutoffRepository cutoffs, PortfolioCashFlowRepository cashFlows, PortfolioEquityRepository equities,
             CommittedBalanceAdjustmentRepository balanceAdjustments,
             @org.springframework.beans.factory.annotation.Qualifier("committedProjectionTransactions") TransactionTemplate transaction) {
         this.cutoffs=cutoffs; this.cashFlows=cashFlows; this.equities=equities; this.transaction=transaction;
@@ -27,10 +24,7 @@ public class CommittedPortfolioHistoryService {
     }
 
     /** One atomic export batch; SQL rejects a conflict even when JDBC rewrites batch inserts. */
-    public void persist(List<CommittedBalanceFlow> flows) {
-        if (flows.isEmpty()) return;
-        transaction.executeWithoutResult(tx -> persistFacts(flows));
-    }
+    public void persist(List<CommittedBalanceFlow> flows) { if (flows.isEmpty()) return; transaction.executeWithoutResult(tx -> persistFacts(flows)); }
     private void persistFacts(List<CommittedBalanceFlow> flows) {
         balanceAdjustments.persist(flows);
         // PostgreSQL's rewritten multi-row UPSERT cannot affect one key twice.
@@ -49,10 +43,7 @@ public class CommittedPortfolioHistoryService {
     public void publish(CommittedPortfolioSnapshot snapshot, long position, long stateSequence, long flowCoveredFrom, boolean opening) {
         transaction.executeWithoutResult(tx -> {
             int inserted = cutoffs.insert(snapshot, position, stateSequence, flowCoveredFrom, opening);
-            if (inserted == 0) {
-                if (opening) cutoffs.markOpening(snapshot.productLine(), snapshot.asOfEpochMillis());
-                return;
-            }
+            if (inserted == 0) { if (opening) cutoffs.markOpening(snapshot.productLine(), snapshot.asOfEpochMillis()); return; }
             equities.persist(snapshot);
         });
     }

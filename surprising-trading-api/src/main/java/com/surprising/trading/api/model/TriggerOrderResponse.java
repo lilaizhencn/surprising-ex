@@ -14,12 +14,10 @@ public record TriggerOrderResponse(long triggerOrderId, long userId, String clie
         positionSide = PositionSide.defaultIfNull(positionSide);
         priceSource = priceSource == null ? TriggerPriceSource.MARK : priceSource;
     }
-    public TriggerOrderResponse(long triggerOrderId, long userId, String clientTriggerOrderId,
-                                String ocoGroupId, String instrumentId, OrderSide side,
+    public TriggerOrderResponse(long triggerOrderId, long userId, String clientTriggerOrderId, String ocoGroupId, String instrumentId, OrderSide side,
                                 TriggerOrderType triggerType, TriggerCondition triggerCondition,
                                 long triggerPriceTicks, Long activationPriceTicks, Long callbackRatePpm,
-                                Long highestPriceTicks, Long lowestPriceTicks, Instant activatedAt,
-                                OrderType orderType, TimeInForce timeInForce, long priceTicks,
+                                Long highestPriceTicks, Long lowestPriceTicks, Instant activatedAt, OrderType orderType, TimeInForce timeInForce, long priceTicks,
                                 long quantitySteps, MarginMode marginMode, PositionSide positionSide,
                                 TriggerOrderStatus status, Long placedOrderId, Long triggerSequence,
                                 Long triggeredPriceTicks, String rejectReason, Instant expiresAt, Instant triggeredAt, Instant createdAt, Instant updatedAt) {
@@ -43,8 +41,7 @@ public record TriggerOrderResponse(long triggerOrderId, long userId, String clie
                                 OrderSide side, TriggerOrderType triggerType, TriggerCondition triggerCondition, long triggerPriceTicks,
                                 OrderType orderType, TimeInForce timeInForce, long priceTicks, long quantitySteps, MarginMode marginMode,
                                 PositionSide positionSide, TriggerOrderStatus status, Long placedOrderId, Long triggerSequence,
-                                Long triggeredPriceTicks, String rejectReason, Instant expiresAt, Instant triggeredAt, Instant createdAt,
-                                Instant updatedAt) {
+                                Long triggeredPriceTicks, String rejectReason, Instant expiresAt, Instant triggeredAt, Instant createdAt, Instant updatedAt) {
         this(triggerOrderId, userId, clientTriggerOrderId, ocoGroupId, instrumentId, side, triggerType,
                 triggerCondition, triggerPriceTicks, null, null, null, null, null, orderType, timeInForce,
                 priceTicks, quantitySteps, marginMode, positionSide, status, placedOrderId, triggerSequence,

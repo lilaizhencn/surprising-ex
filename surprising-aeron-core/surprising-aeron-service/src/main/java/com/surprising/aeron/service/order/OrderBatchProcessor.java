@@ -9,11 +9,7 @@ import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
 
@@ -30,10 +26,8 @@ public final class OrderBatchProcessor {
         return pending == null ? null : pending.orderBatch;
     }
     void registerBatch(OrderCommand pending, PendingOrderBatch batch) {
-        if (pending.orderBatch != null || pending.sequence() != batch.sequence
-                || owner.pendingMatching().get(batch.sequence) != pending
-                || batch.previousBatch != null || batch.nextBatch != null
-                || lastBatch != null && lastBatch.sequence >= batch.sequence)
+        if (pending.orderBatch != null || pending.sequence() != batch.sequence || owner.pendingMatching().get(batch.sequence) != pending
+                || batch.previousBatch != null || batch.nextBatch != null || lastBatch != null && lastBatch.sequence >= batch.sequence)
             throw new IllegalStateException("invalid batch command registration");
         pending.orderBatch = batch;
         batch.previousBatch = lastBatch;
@@ -53,9 +47,7 @@ public final class OrderBatchProcessor {
         pending.orderBatch = null;
         batchCount--;
     }
-    public void clearPendingBatches() {
-        while (firstBatch != null) unregisterBatch(owner.pendingMatching().get(firstBatch.sequence), firstBatch);
-    }
+    public void clearPendingBatches() { while (firstBatch != null) unregisterBatch(owner.pendingMatching().get(firstBatch.sequence), firstBatch); }
     final HashMap<String, PendingOrderBatch> pipelinedBatchBySymbol = new HashMap<>();
     int activePipelinedOrderBatches;
     final java.util.ArrayDeque<PendingOrderBatch> orderBatchPendingPool = new java.util.ArrayDeque<>();
@@ -84,8 +76,7 @@ public final class OrderBatchProcessor {
         owner.pendingMatching().registerSubmission(sequence, orderBatchMatcherShard(batch));
         owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
         CoreResponse completed = tryActivatePipelinedOrderBatch(batch, pending) ? null
-                : !pending.clusterIndependent && owner.pendingMatching().firstSequence() == sequence
-                ? activateOrderBatch(batch, pending, false) : null;
+                : !pending.clusterIndependent && owner.pendingMatching().firstSequence() == sequence ? activateOrderBatch(batch, pending, false) : null;
         if (completed != null) return completed;
         owner.accountBook().releaseOwnerLaneAccess();
         return message.matchingPendingResponse(com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
@@ -119,10 +110,7 @@ public final class OrderBatchProcessor {
             return false;
         }
         batch.activated(true);
-        if (!preparePipelinedPlaceBatch(batch, pending)) {
-            batch.activated(false);
-            return false;
-        }
+        if (!preparePipelinedPlaceBatch(batch, pending)) { batch.activated(false); return false; }
         registerPipelinedBatchSymbols(batch, pending);
         dispatchPipelinedPlaceBatchOrderCheck(pending, batch);
         return true;
@@ -152,8 +140,7 @@ public final class OrderBatchProcessor {
             for (int index = 0; index < batch.items.size(); index++) {
                 OrderBatchItem item = batch.items.get(index);
                 PlaceOrderCommand command = (PlaceOrderCommand) item.command;
-                int itemMatcherShard = batch.decodedCommand == null
-                        ? owner.matchingAdapter().matcherShardId(command.instrumentId())
+                int itemMatcherShard = batch.decodedCommand == null ? owner.matchingAdapter().matcherShardId(command.instrumentId())
                         : batch.decodedCommand.matcherShard(owner.matchingAdapter(), command.instrumentId());
                 if (batchMatcherShard == -1) batchMatcherShard = itemMatcherShard;
                 else if (batchMatcherShard != itemMatcherShard) throw new TradingCore.PipelinedBatchNotApplicable();
@@ -174,8 +161,7 @@ public final class OrderBatchProcessor {
         }
     }
     void dispatchPipelinedPlaceBatchOrderCheck(OrderCommand pending, PendingOrderBatch batch) {
-        int shard = batch.decodedCommand == null
-                ? owner.matchingAdapter().matcherShardId(batch.preparedSymbols.getFirst())
+        int shard = batch.decodedCommand == null ? owner.matchingAdapter().matcherShardId(batch.preparedSymbols.getFirst())
                 : batch.decodedCommand.matcherShard(owner.matchingAdapter(), batch.preparedSymbols.getFirst());
         batch.placeBatchOrderCheckEvent = owner.accountBook().dispatchPlaceBatchOrderCheck(
                 pending.sequence(), pending.command().header().userId(), pending.command().header().commandId(),
@@ -186,11 +172,9 @@ public final class OrderBatchProcessor {
         pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
         long userId = pending.command().header().userId();
         int shard = owner.matchingAdapter().matcherShardId(batch.preparedSymbols.getFirst());
-        batch.settlementEvent = owner.accountBook().prepareDirectMatcherSettlement(
-                pending.sequence(), owner.commits.validAccountLaneMask(),
+        batch.settlementEvent = owner.accountBook().prepareDirectMatcherSettlement(pending.sequence(), owner.commits.validAccountLaneMask(),
                 null, batch.preparedAdmittedOrders, batch.items.size(), pending.command().header().commandId(),
-                shard, owner.identities(), pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(),
-                pending.preMatchingCancellationOrderIds(), batch);
+                shard, owner.identities(), pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.preMatchingCancellationOrderIds(), batch);
         batch.settlementEvent.reserveMatcherPublication();
         batch.pipelinedPlaceBatchSubmission.prepare(this, pending, batch, userId, shard);
         owner.matcherPipeline().submit(shard, pending.sequence(), batch.pipelinedPlaceBatchSubmission, batch.settlementEvent);
@@ -198,8 +182,7 @@ public final class OrderBatchProcessor {
         batch.markPredispatched();
         pending.countPipelinedSettlement();
         owner.commits.dispatchedSettlementInFlight(owner.commits.dispatchedSettlementInFlight() + 1);
-        owner.commits.dispatchedSettlementHighWaterMark(Math.max(owner.commits.dispatchedSettlementHighWaterMark(),
-                owner.commits.dispatchedSettlementInFlight()));
+        owner.commits.dispatchedSettlementHighWaterMark(Math.max(owner.commits.dispatchedSettlementHighWaterMark(), owner.commits.dispatchedSettlementInFlight()));
     }
     Object submitPreparedPipelinedPlaceBatch(OrderCommand pending, PendingOrderBatch batch, long userId, int shard) {
         try {
@@ -209,17 +192,13 @@ public final class OrderBatchProcessor {
                 OrderBatchItem item = batch.items.get(index);
                 PlaceOrderCommand command = (PlaceOrderCommand) item.command;
                 ResolvedPlaceOrder matchingOrder = batch.preparedOrders[index];
-                var result = owner.matchingAdapter().placeDirectBatchItem(
-                        shard, index, pending.sequence(), pending.command().header().commandId(),
+                var result = owner.matchingAdapter().placeDirectBatchItem(shard, index, pending.sequence(), pending.command().header().commandId(),
                         pending.command().header().submittedAtEpochMillis(), userId, matchingOrder, batch.settlementEvent);
                 if (firstNative == null) firstNative = result;
                 item.realtimeTakerOrder = item.admittedOrder;
                 int trades = item.captureExecutions(result.events());
                 item.executionTakerUserId = userId;
-                if (trades != 0) {
-                    item.executionCount += trades;
-                    batch.tradeCount = Math.addExact(batch.tradeCount, trades);
-                }
+                if (trades != 0) { item.executionCount += trades; batch.tradeCount = Math.addExact(batch.tradeCount, trades); }
                 boolean accepted = result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
                         || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
                 item.status = accepted ? ResponseStatus.APPLIED : ResponseStatus.REJECTED;
@@ -232,14 +211,12 @@ public final class OrderBatchProcessor {
             throw failure;
         }
     }
-    CoreResponse startOrderBatchItem(PendingOrderBatch batch, OrderCommand pending, long clusterTimestamp, long clusterPosition,
-                                             boolean deferCompletion) {
+    CoreResponse startOrderBatchItem(PendingOrderBatch batch, OrderCommand pending, long clusterTimestamp, long clusterPosition, boolean deferCompletion) {
         batch.sequentialOrderCheck = true;
         while (batch.nextIndex < batch.items.size()) {
             OrderBatchItem item = batch.items.get(batch.nextIndex);
             boolean orderCheckPending = batch.itemOrderCheck != null || batch.replacementOrderCheckEvent != null;
-            long runtimeRevisionBefore = !orderCheckPending
-                    ? owner.accountBook().revision() : batch.itemOrderCheckRevision;
+            long runtimeRevisionBefore = !orderCheckPending ? owner.accountBook().revision() : batch.itemOrderCheckRevision;
             try {
                 if (!orderCheckPending) {
                     batch.itemOrderCheckRevision = runtimeRevisionBefore;
@@ -304,16 +281,14 @@ public final class OrderBatchProcessor {
         String settleAsset = instrument.settleAsset();
         int baseAssetId = owner.identities().assetId(baseAsset);
         int quoteAssetId = baseAsset.equals(quoteAsset) ? baseAssetId : owner.identities().assetId(quoteAsset);
-        int settleAssetId = quoteAsset.equals(settleAsset) ? quoteAssetId
-                : baseAsset.equals(settleAsset) ? baseAssetId : owner.identities().assetId(settleAsset);
+        int settleAssetId = quoteAsset.equals(settleAsset) ? quoteAssetId : baseAsset.equals(settleAsset) ? baseAssetId : owner.identities().assetId(settleAsset);
         var decision = new PendingOrderBatch.Decision(context, 0, baseAssetId, quoteAssetId, settleAssetId);
         index = batch.preparedSymbols.size();
         batch.preparedSymbols.add(instrumentId);
         batch.preparedContextDecisions[index] = decision;
         return decision;
     }
-    private java.util.function.BooleanSupplier beginBatchReservation(PendingOrderBatch batch, long userId,
-                                                                    PlaceOrderCommand command, UUID commandId) {
+    private java.util.function.BooleanSupplier beginBatchReservation(PendingOrderBatch batch, long userId, PlaceOrderCommand command, UUID commandId) {
         var decision = prepareBatchDecision(batch, command.instrumentId());
         var work = batch.placeReservation;
         work.prepare(owner.accountBook(), owner.identities(), batch.sequence, userId, commandId, command, decision, batch, batch.nextIndex);
@@ -350,17 +325,14 @@ public final class OrderBatchProcessor {
                     var order = route;
                     if (order == null)
                         throw new CoreStateRejectedException("ORDER_NOT_FOUND", "active order does not exist");
-                    if (order.userId() != userId) {
-                        throw new CoreStateRejectedException("ORDER_OWNER_MISMATCH", "order belongs to another user");
-                    }
+                    if (order.userId() != userId) { throw new CoreStateRejectedException("ORDER_OWNER_MISMATCH", "order belongs to another user"); }
                 }
                 case AMEND -> {
                     AmendOrderCommand command = (AmendOrderCommand) item.command;
                     var route = owner.activeOrderIndex().activeOrderRoute(command.originalOrderId());
                     if (route != null && route.userId() != userId)
                         throw new CoreStateRejectedException("ORDER_OWNER_MISMATCH", "order belongs to another user");
-                    String instrumentId = route == null
-                            ? previousBatchOrderInstrument(batch, command.originalOrderId()) : route.instrumentId();
+                    String instrumentId = route == null ? previousBatchOrderInstrument(batch, command.originalOrderId()) : route.instrumentId();
                     if (instrumentId == null)
                         throw new CoreStateRejectedException("ORDER_NOT_FOUND", "order does not exist");
                     if (command.replacementOrderId() == command.originalOrderId())
@@ -379,8 +351,7 @@ public final class OrderBatchProcessor {
     private String previousBatchOrderInstrument(PendingOrderBatch batch, long orderId) {
         for (int index = 0; index < batch.nextIndex; index++) {
             OrderBatchItem previous = batch.items.get(index);
-            if (previous.orderId() == orderId && previous.status == ResponseStatus.APPLIED
-                    && previous.admittedOrder != null)
+            if (previous.orderId() == orderId && previous.status == ResponseStatus.APPLIED && previous.admittedOrder != null)
                 return previous.admittedOrder.instrument().instrumentId();
         }
         return null;
@@ -422,8 +393,7 @@ public final class OrderBatchProcessor {
             Order admitted = item.admittedOrder;
             CoreGuards.rejectStateIf(admitted == null, "batch item admission order is missing");
             pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
-            direct = owner.accountBook().prepareDirectMatcherSettlement(
-                    pending.sequence(), 0, owner.commits.validAccountLaneMask(), admitted, null, 1,
+            direct = owner.accountBook().prepareDirectMatcherSettlement(pending.sequence(), 0, owner.commits.validAccountLaneMask(), admitted, null, 1,
                     pending.command().header().commandId(), shard, owner.identities(),
                     pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.preMatchingCancellationOrderIds(), batch);
             direct.reserveMatcherPublication();
@@ -432,8 +402,7 @@ public final class OrderBatchProcessor {
         if (batch.kind == OrderBatchKind.AMEND) {
             pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
             direct = owner.accountBook().prepareDirectReplacement(pending.sequence(), 0, owner.commits.validAccountLaneMask(),
-                    java.util.Objects.requireNonNull(batch.replacementOrderCheck),
-                    pending.command().header().commandId(), shard, owner.identities(),
+                    java.util.Objects.requireNonNull(batch.replacementOrderCheck), pending.command().header().commandId(), shard, owner.identities(),
                     pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.preMatchingCancellationOrderIds(), null);
             direct.reserveMatcherPublication();
             batch.itemSettlementEvent = direct;
@@ -471,10 +440,7 @@ public final class OrderBatchProcessor {
         int chunkEnd = end;
         boolean finalChunk = true;
         for (int index = end; index < batch.items.size(); index++) {
-            if (owner.activeOrderIndex().activeOrderRoute(batch.items.get(index).orderId) != null) {
-                finalChunk = false;
-                break;
-            }
+            if (owner.activeOrderIndex().activeOrderRoute(batch.items.get(index).orderId) != null) { finalChunk = false; break; }
         }
         pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
         var direct = owner.accountBook().prepareDirectCancelBatch(pending.sequence(), finalChunk, pending.command().header().userId(),
@@ -485,8 +451,7 @@ public final class OrderBatchProcessor {
         batch.cancelBatchChunkSubmission.prepare(this, pending, batch, shard, start, chunkEnd, direct);
         owner.matcherPipeline().submit(shard, pending.sequence(), batch.cancelBatchChunkSubmission, direct);
     }
-    public CoreResponse completeOrderBatchMatching(long sequence, OrderMatchingResult matchingResult,
-                                                    long clusterTimestamp, long clusterPosition) {
+    public CoreResponse completeOrderBatchMatching(long sequence, OrderMatchingResult matchingResult, long clusterTimestamp, long clusterPosition) {
         OrderCommand pending = owner.pendingMatching().get(sequence);
         PendingOrderBatch batch = batch(sequence);
         if (pending == null || batch == null || matchingResult == null) return null;
@@ -535,10 +500,7 @@ public final class OrderBatchProcessor {
             owner.suspendMatchingCommitContext(pending);
             return null;
         }
-        if (batch.itemOrderCheck != null) {
-            owner.suspendMatchingCommitContext(pending);
-            return null;
-        }
+        if (batch.itemOrderCheck != null) { owner.suspendMatchingCommitContext(pending); return null; }
         return startOrderBatchItem(batch, pending, clusterTimestamp, clusterPosition, false);
     }
     public CoreResponse completeOrderBatchItemSettlement(PendingOrderBatch batch, OrderCommand pending, long timestamp, long position) {
@@ -546,8 +508,7 @@ public final class OrderBatchProcessor {
             var settledEvent = batch.itemSettlementEvent;
             owner.accountBook().collectOrderBatchMatcherSettlement(settledEvent, owner.completedOrderArchive());
             if (batch.kind == OrderBatchKind.AMEND && batch.lastMatchingResult.accepted()) {
-                owner.accountBook().setMetadata(owner.productLine(), Math.addExact(owner.accountBook().revision(),
-                        owner.productLine() == ProductLine.SPOT ? 2 : 1));
+                owner.accountBook().setMetadata(owner.productLine(), Math.addExact(owner.accountBook().revision(), owner.productLine() == ProductLine.SPOT ? 2 : 1));
             }
             if (batch.kind != OrderBatchKind.CANCEL) finishOrderBatchItem(batch, pending, batch.lastMatchingResult);
             owner.accountBook().releaseMatcherSettlement(settledEvent);
@@ -588,8 +549,7 @@ public final class OrderBatchProcessor {
     public FatalMatchingDivergenceException failOrderBatch(PendingOrderBatch batch, OrderCommand pending, String detail, Throwable cause) {
         // 已发生的撮合事实不能在此撤销。
         // 标记故障并停止续步，将原命令交恢复边界处理，不能继续当成普通拒单。
-        owner.matchingAdapter().poisonFromOwner("fatal order batch divergence sequence=" + batch.sequence
-                + " detail=" + detail);
+        owner.matchingAdapter().poisonFromOwner("fatal order batch divergence sequence=" + batch.sequence + " detail=" + detail);
         owner.orderChecks().clearQueuedMatching();
         owner.pendingMatching().forEach(value -> {
             if (value.claimed) value.resetMatchingContinuation();
@@ -597,18 +557,13 @@ public final class OrderBatchProcessor {
         owner.accountBook().endOrderBatchMutationScope();
         return owner.failMatching(pending, detail, cause);
     }
-    void applyOrderBatchMatcherResult(PendingOrderBatch batch, OrderBatchItem item, OrderCommand pending,
-            OrderMatchingResult matchingResult) {
+    void applyOrderBatchMatcherResult(PendingOrderBatch batch, OrderBatchItem item, OrderCommand pending, OrderMatchingResult matchingResult) {
         CoreGuards.rejectStateIf(item.admittedOrder == null && batch.kind == OrderBatchKind.PLACE, "batch place admission receipt is missing");
-        if (item.realtimeTakerOrder == null && owner.realtimeCapture() != null
-                && owner.realtimeCapture().active()) item.realtimeTakerOrder = item.admittedOrder;
+        if (item.realtimeTakerOrder == null && owner.realtimeCapture() != null && owner.realtimeCapture().active()) item.realtimeTakerOrder = item.admittedOrder;
         if (batch.kind != OrderBatchKind.CANCEL) {
             int trades = item.captureExecutions(matchingResult.matcherEvents());
             item.executionTakerUserId = pending.command().header().userId();
-            if (trades != 0) {
-                item.executionCount += trades;
-                batch.tradeCount = Math.addExact(batch.tradeCount, trades);
-            }
+            if (trades != 0) { item.executionCount += trades; batch.tradeCount = Math.addExact(batch.tradeCount, trades); }
         }
         switch (batch.kind) {
             case PLACE -> {
@@ -628,10 +583,7 @@ public final class OrderBatchProcessor {
         item.resultCode = resultCode;
     }
     public CoreResponse finishOrderBatch(PendingOrderBatch batch, OrderCommand pending, long clusterTimestamp, long clusterPosition) {
-        if (!batch.finishing()) {
-            owner.activateFactContext(pending.command(), pending.fingerprint());
-            batch.finishing(true);
-        }
+        if (!batch.finishing()) { owner.activateFactContext(pending.command(), pending.fingerprint()); batch.finishing(true); }
         initializeOrderBatchLaneContext(batch, pending);
         if (batch.settlementEvent != null && !batch.settlementsCollected()) {
             long settlementLaneMask = batch.settlementEvent.requiredLaneMask();
@@ -642,26 +594,19 @@ public final class OrderBatchProcessor {
             }
             owner.accountBook().releaseMatcherSettlement(batch.settlementEvent);
             batch.settlementsCollected(true);
-            if (finalLaneCommit) {
-                pending.completeLanes(settlementLaneMask);
-                batch.laneCommitCompleted(true);
-            }
+            if (finalLaneCommit) { pending.completeLanes(settlementLaneMask); batch.laneCommitCompleted(true); }
             owner.commits.publication.request();
         }
         owner.accountBook().pendingReservations().completePendingReservations(batch.sequence);
         if (!batch.laneCommitCompleted() || batch.preparedResponse == null) {
             if (batch.laneCommitEvent == null) {
                 owner.accountBook().releaseOwnerLaneAccess();
-                batch.laneCommitEvent = owner.accountBook().dispatchBatchCommit(batch.sequence,
-                        batch.laneCommitCompleted() ? List.of() : batch.changedUserIds,
+                batch.laneCommitEvent = owner.accountBook().dispatchBatchCommit(batch.sequence, batch.laneCommitCompleted() ? List.of() : batch.changedUserIds,
                         batch.laneCommitCompleted() ? null : owner.accountBook().metadataOrderUsers(batch.runtimeChangedOrderIds),
                         clusterTimestamp, clusterPosition, pending.command().header().userId(), batch, owner.identities());
             }
             if (batch.laneCommitEvent != null) {
-                if (!owner.accountBook().laneCommitComplete(batch.laneCommitEvent)) {
-                    owner.suspendMatchingCommitContext(pending);
-                    return null;
-                }
+                if (!owner.accountBook().laneCommitComplete(batch.laneCommitEvent)) { owner.suspendMatchingCommitContext(pending); return null; }
                 pending.completeLanes(batch.laneCommitEvent.committedLaneMask());
                 owner.accountBook().releaseLaneCommit(batch.laneCommitEvent);
                 batch.laneCommitEvent = null;
@@ -672,9 +617,7 @@ public final class OrderBatchProcessor {
         // 全局发布消费 runtime 变更，不能再复制到普通单结果容器。
         owner.resultBuilder.commandChangedUserIds = List.of();
         owner.resultBuilder.commandChangedOrderIds = List.of();
-        if (pending.expectedLaneMask() != batch.actualLaneMask) {
-            throw failOrderBatch(batch, pending, "order batch account lane mask mismatch", null);
-        }
+        if (pending.expectedLaneMask() != batch.actualLaneMask) { throw failOrderBatch(batch, pending, "order batch account lane mask mismatch", null); }
         try {
             owner.accountBook().setMetadata(owner.productLine(), Math.incrementExact(owner.accountBook().revision()));
             CoreGuards.rejectStateIf(pending.completedLaneMask() != pending.expectedLaneMask(), "order batch account lane mask mismatch");
@@ -718,9 +661,7 @@ public final class OrderBatchProcessor {
             expectedLaneMask |= owner.matchingAdapter().topology().accountLaneMask(batch.changedUserIds.valueAt(index));
         }
         batch.actualLaneMask = expectedLaneMask;
-        var finalMatchingResult = batch.lastMatchingResult == null
-                ? batch.noNativeCommandResult.withCoreSequenceInPlace(batch.sequence)
-                : batch.lastMatchingResult;
+        var finalMatchingResult = batch.lastMatchingResult == null ? batch.noNativeCommandResult.withCoreSequenceInPlace(batch.sequence) : batch.lastMatchingResult;
         pending.result(finalMatchingResult, expectedLaneMask, owner.commits.validAccountLaneMask());
         if (batch.laneCommitCompleted() && expectedLaneMask != 0) pending.completeLanes(expectedLaneMask);
         batch.laneContextInitialized(true);
@@ -731,16 +672,12 @@ public final class OrderBatchProcessor {
     }
     long remainingMatcherShardMask(PendingOrderBatch batch) {
         long mask = 0;
-        if (batch.pipelined && batch.sequence != 0
-                && owner.pendingMatching().get(batch.sequence).isMatchingSubmitted()) return 0;
+        if (batch.pipelined && batch.sequence != 0 && owner.pendingMatching().get(batch.sequence).isMatchingSubmitted()) return 0;
         int firstUnsubmitted = batch.nextIndex;
-        if (batch.itemSettlementEvent != null) {
-            firstUnsubmitted = batch.kind == OrderBatchKind.CANCEL ? batch.cancellationChunkEnd : batch.nextIndex + 1;
-        }
+        if (batch.itemSettlementEvent != null) { firstUnsubmitted = batch.kind == OrderBatchKind.CANCEL ? batch.cancellationChunkEnd : batch.nextIndex + 1; }
         for (int index = firstUnsubmitted; index < batch.items.size(); index++) {
             if (batch.kind != OrderBatchKind.PLACE && owner.activeOrderIndex().activeOrderRoute(
-                    batch.kind == OrderBatchKind.CANCEL ? batch.items.get(index).orderId()
-                            : batch.items.get(index).originalOrderId()) == null) continue;
+                    batch.kind == OrderBatchKind.CANCEL ? batch.items.get(index).orderId() : batch.items.get(index).originalOrderId()) == null) continue;
             mask |= 1L << matcherShardForBatchItem(batch, batch.items.get(index));
         }
         return mask;
@@ -758,8 +695,7 @@ public final class OrderBatchProcessor {
                 yield route == null ? Objects.requireNonNullElse(previous, "") : route.instrumentId();
             }
         };
-        return instrumentId.isBlank() ? 0 : batch.decodedCommand == null
-                ? owner.matchingAdapter().matcherShardId(instrumentId)
+        return instrumentId.isBlank() ? 0 : batch.decodedCommand == null ? owner.matchingAdapter().matcherShardId(instrumentId)
                 : batch.decodedCommand.matcherShard(owner.matchingAdapter(), instrumentId);
     }
     void beginOrderBatchCommitContext(PendingOrderBatch batch, OrderCommand pending) {
@@ -783,9 +719,7 @@ public final class OrderBatchProcessor {
     }
     boolean conflictsWithEarlierPipelinedBatch(PendingOrderBatch candidate) {
         if (activePipelinedOrderBatches != pendingBatchCount() - 1) return true;
-        for (OrderBatchItem item : candidate.items) {
-            if (pipelinedBatchBySymbol.containsKey(((PlaceOrderCommand) item.command).instrumentId())) return true;
-        }
+        for (OrderBatchItem item : candidate.items) { if (pipelinedBatchBySymbol.containsKey(((PlaceOrderCommand) item.command).instrumentId())) return true; }
         return false;
     }
     private void captureCommittedBatchTrades(PendingOrderBatch batch) {
@@ -800,14 +734,12 @@ public final class OrderBatchProcessor {
                 for (int eventIndex = 0; eventIndex < item.executionEvents.size(); eventIndex++) {
                     MatcherEvent event = item.executionEvents.get(eventIndex);
                     if (event.eventType() == MatcherEventType.TRADE)
-                        owner.realtimeCapture().trade(taker, batch.sequence, fill++, event.price(), event.size(),
-                                event.matchedOrderId(), event.matchedOrderUid());
+                        owner.realtimeCapture().trade(taker, batch.sequence, fill++, event.price(), event.size(), event.matchedOrderId(), event.matchedOrderUid());
                 }
             } catch (RuntimeException failure) { owner.realtimeCapture().failed(); }
         }
     }
-    PendingOrderBatch decodeOrderBatch(CoreMessage message, DecodedOrderCommand decodedCommand,
-                                               long clusterTimestamp, long clusterPosition) {
+    PendingOrderBatch decodeOrderBatch(CoreMessage message, DecodedOrderCommand decodedCommand, long clusterTimestamp, long clusterPosition) {
         CoreMessageType type = message.header().messageType();
         if (type == CoreMessageType.PLACE_ORDER_BATCH) {
             PlaceOrderBatchCommand command = decodedCommand.placeOrderBatch();
@@ -872,9 +804,7 @@ public final class OrderBatchProcessor {
         for (OrderBatchItem item : batch.items) {
             long orderId = batch.kind == OrderBatchKind.CANCEL ? item.orderId : item.originalOrderId;
             var route = owner.activeOrderIndex().activeOrderRoute(orderId);
-            if (route != null && route.userId() != userId) {
-                throw new CoreStateRejectedException("ORDER_OWNER_MISMATCH", "order batch contains another user's order");
-            }
+            if (route != null && route.userId() != userId) throw new CoreStateRejectedException("ORDER_OWNER_MISMATCH", "order batch contains another user's order");
         }
     }
     void requireUnchangedRejectedBatchItem(OrderCommand pending, long runtimeRevisionBefore, RuntimeException exception) {
@@ -883,8 +813,7 @@ public final class OrderBatchProcessor {
             throw owner.failMatching(pending, "order batch item mutated before rejection", exception);
         }
     }
-    java.util.function.Supplier<?> prepareOrderBatchMatchingCommand(
-            OrderCommand pending, PendingOrderBatch batch, OrderBatchItem item, int shard,
+    java.util.function.Supplier<?> prepareOrderBatchMatchingCommand(OrderCommand pending, PendingOrderBatch batch, OrderBatchItem item, int shard,
             com.surprising.aeron.service.settlement.TradeSettlement direct) {
         java.util.Objects.requireNonNull(direct, "batch item requires its direct settlement");
         pending.matcherPreCancellations(owner.matchingFlow.preMatchingCancellationOrders(pending));
@@ -922,8 +851,7 @@ public final class OrderBatchProcessor {
             userId = 0;
             shard = 0;
         }
-        @Override
-        public Object get() {
+        @Override public Object get() {
             executor.owner.matchingAdapter().prepareOrderRoutes(userId, batch.preparedSymbols);
             return executor.submitPreparedPipelinedPlaceBatch(pending, batch, userId, shard);
         }
@@ -957,15 +885,13 @@ public final class OrderBatchProcessor {
             chunkEnd = 0;
             direct = null;
         }
-        @Override
-        public Object get() {
+        @Override public Object get() {
             exchange.core2.core.common.MatcherResult firstNative = null;
             for (int index = start; index < chunkEnd; index++) {
                 OrderBatchItem item = batch.items.get(index);
                 var result = executor.owner.matchingAdapter().cancelDirectBatchItem(
                         shard, index - start, pending.sequence(), pending.command().header().commandId(), item.orderId,
-                        pending.command().header().submittedAtEpochMillis(),
-                        pending.command().header().userId(), item.cancelSymbol, direct);
+                        pending.command().header().submittedAtEpochMillis(), pending.command().header().userId(), item.cancelSymbol, direct);
                 if (firstNative == null) firstNative = result;
             }
             batch.lastMatchingResult = direct;

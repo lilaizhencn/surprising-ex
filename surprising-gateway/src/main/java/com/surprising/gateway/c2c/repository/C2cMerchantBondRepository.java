@@ -2,9 +2,7 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_merchant_bonds；此处不读取或修改 Core 账户余额。 */
@@ -34,8 +32,7 @@ public class C2cMerchantBondRepository {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchant_bonds WHERE user_id=? AND request_id=?)", Boolean.class, userId, requestId));
     }
     public Optional<C2cMerchantBond> findOwned(long userId, UUID id, boolean lock) {
-        return jdbc.queryOptional(BOND_SELECT + " WHERE b.bond_id=? AND b.user_id=?" + (lock ? " FOR UPDATE OF b" : ""),
-                C2cMerchantBond.class, id, userId);
+        return jdbc.queryOptional(BOND_SELECT + " WHERE b.bond_id=? AND b.user_id=?" + (lock ? " FOR UPDATE OF b" : ""), C2cMerchantBond.class, id, userId);
     }
     public Optional<C2cMerchantBond> latest(long userId, UUID requestId) {
         return jdbc.queryOptional(BOND_SELECT + " WHERE user_id=? AND (CAST(? AS uuid) IS NULL OR request_id=?) ORDER BY created_at DESC, bond_id DESC LIMIT 1",
@@ -45,9 +42,7 @@ public class C2cMerchantBondRepository {
         jdbc.update("INSERT INTO c2c_merchant_bonds(bond_id, user_id, request_id, asset, amount_units, status) VALUES(?, ?, ?, ?, ?, 'RESERVING')",
                 id, userId, requestId, asset, units);
     }
-    public void updateStatus(UUID id, String status) {
-        jdbc.update("UPDATE c2c_merchant_bonds SET status=?, updated_at=now() WHERE bond_id=?", status, id);
-    }
+    public void updateStatus(UUID id, String status) { jdbc.update("UPDATE c2c_merchant_bonds SET status=?, updated_at=now() WHERE bond_id=?", status, id); }
     /** 当前最早在途质押为批次根；只读原资金意图终态，锁仅由业务事务持有质押行。 */
     public List<C2cBondConfirmation> lockConfirmable(int limit) {
         var bondMapper = JpaSqlOperations.mapperFor(C2cMerchantBond.class);

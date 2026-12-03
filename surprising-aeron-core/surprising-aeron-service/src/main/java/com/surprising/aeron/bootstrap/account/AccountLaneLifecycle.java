@@ -70,10 +70,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         assertOwner.run();
         if (ownerHasAccess && started) for (AccountPartition lane : lanes) lane.releaseOwnerForHandoff();
         ownerHasAccess = false;
-        if (handoffRequested) {
-            for (SettlementLaneWorker worker : workers) worker.resumeHandoff(handoffEpoch);
-            handoffRequested = false;
-        }
+        if (handoffRequested) { for (SettlementLaneWorker worker : workers) worker.resumeHandoff(handoffEpoch); handoffRequested = false; }
     }
     public void assertHealthy() {
         Throwable problem = failure.get();
@@ -90,8 +87,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
         for (SettlementLaneWorker worker : workers) if (worker != null && worker.thread().isAlive()) return false;
         return true;
     }
-    @Override
-    public void close() {
+    @Override public void close() {
         Throwable problem = null;
         try { releaseOwnerAccess(); }
         catch (RuntimeException | Error releaseFailure) { problem = releaseFailure; }

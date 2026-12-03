@@ -105,10 +105,7 @@ public final class GatewayRequestLimits {
     public void checkIp(String ip, int cost, boolean login) {
         String actor = properties.getNamespace() + ":{ip:" + ip + "}:";
         Charge requestCharge = new Charge(actor + "requests", properties.getIp(), cost);
-        if (!login) {
-            consume(List.of(requestCharge), "IP");
-            return;
-        }
+        if (!login) { consume(List.of(requestCharge), "IP"); return; }
         consume(List.of(requestCharge, new Charge(actor + "login", properties.getLoginIp(), 1)), "IP");
     }
     public void checkLoginAccount(String identifier) {
@@ -136,8 +133,7 @@ public final class GatewayRequestLimits {
         String destination = digest(recipient.strip().toLowerCase(Locale.ROOT));
         consume(List.of(new Charge(actor + destination + ":cooldown", properties.getEmailCooldown(), 1),
                 new Charge(actor + destination + ":hour", properties.getEmailHourly(), 1, true),
-                new Charge(actor + destination + ":day", properties.getEmailDaily(), 1, true),
-                new Charge(actor + "provider", properties.getEmailGlobal(), 1),
+                new Charge(actor + destination + ":day", properties.getEmailDaily(), 1, true), new Charge(actor + "provider", properties.getEmailGlobal(), 1),
                 new Charge(actor + "provider:day", properties.getEmailGlobal(), 1, true)), "EMAIL");
     }
     public void checkUpload(long user, long bytes) {
@@ -152,9 +148,7 @@ public final class GatewayRequestLimits {
         consume(List.of(new Charge(actor + user + ":verify", properties.getUploadVerification(), 1),
                 new Charge(actor + "global-verify", properties.getUploadGlobalVerification(), 1)), "UPLOAD_VERIFY");
     }
-    private static String digest(String value) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hex(value);
-    }
+    private static String digest(String value) { return com.surprising.gateway.provider.support.Sha256Digests.hex(value); }
     public void checkUser(long user, String apiKey, Group group, ProductLine product, int cost) {
         String actor = properties.getNamespace() + ":{user:" + user + "}:";
         var charges = new ArrayList<Charge>();
@@ -229,8 +223,7 @@ public final class GatewayRequestLimits {
         consume(List.of(new Charge(properties.getNamespace() + ":{ip:" + ip + "}:socket-opens", properties.getNewWebSocket(), 1)), "WEBSOCKET");
     }
     public void checkSocketAuthentication(String ip) {
-        consume(List.of(new Charge(properties.getNamespace() + ":{ip:" + ip + "}:socket-auth",
-                properties.getSocketAuthentication(), 1)), "WEBSOCKET_AUTH");
+        consume(List.of(new Charge(properties.getNamespace() + ":{ip:" + ip + "}:socket-auth", properties.getSocketAuthentication(), 1)), "WEBSOCKET_AUTH");
     }
     public void checkSocketMessage(com.surprising.websocket.provider.session.ClientConnection connection) {
         if (!properties.isEnabled()) return;
@@ -250,9 +243,7 @@ public final class GatewayRequestLimits {
             }
         }
     }
-    private static long refillMillis(Rule rule) {
-        return ((long) rule.burst() * rule.period().toMillis() + rule.rate() - 1) / rule.rate();
-    }
+    private static long refillMillis(Rule rule) { return ((long) rule.burst() * rule.period().toMillis() + rule.rate() - 1) / rule.rate(); }
     public long renewSocket(String ip, Long user, String connectionId) {
         long started = System.nanoTime();
         if (!properties.isEnabled()) return Long.MAX_VALUE;

@@ -7,14 +7,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
@@ -42,23 +35,14 @@ final class MarketMakerQuoteReconciler {
                               QuotePlan plan, List<OrderResponse> openOrders, long cycleSequence) {
         String accountPrefix = service.accountPrefix(strategy, instrumentId, accountId);
         var quoting = properties.getQuoting();
-        List<OrderResponse> owned = openOrders.stream()
-                .filter(order -> service.ownsOrder(accountPrefix, order))
-                .filter(MakerQuoteMatchingSupport::isLive)
-                .sorted(Comparator.comparing(OrderResponse::createdAt, Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+        List<OrderResponse> owned = openOrders.stream().filter(order -> service.ownsOrder(accountPrefix, order)).filter(MakerQuoteMatchingSupport::isLive)
+                .sorted(Comparator.comparing(OrderResponse::createdAt, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
         List<OrderResponse> kept = new ArrayList<>(owned);
-        long highestBid = plan.quotes().stream().filter(q -> q.side() == OrderSide.BUY)
-                .mapToLong(DesiredQuote::priceTicks).max().orElse(0L);
-        long lowestAsk = plan.quotes().stream().filter(q -> q.side() == OrderSide.SELL)
-                .mapToLong(DesiredQuote::priceTicks).min().orElse(Long.MAX_VALUE);
-        long previousBid = owned.stream().filter(order -> order.side() == OrderSide.BUY)
-                .mapToLong(OrderResponse::priceTicks).max().orElse(0);
-        long previousAsk = owned.stream().filter(order -> order.side() == OrderSide.SELL)
-                .mapToLong(OrderResponse::priceTicks).min().orElse(Long.MAX_VALUE);
-        List<OrderResponse> drifted = owned.stream()
-                .filter(order -> !MakerQuoteMatchingSupport.shouldKeep(order, plan.quotes(), accountPrefix, quoting))
-                .toList();
+        long highestBid = plan.quotes().stream().filter(q -> q.side() == OrderSide.BUY).mapToLong(DesiredQuote::priceTicks).max().orElse(0L);
+        long lowestAsk = plan.quotes().stream().filter(q -> q.side() == OrderSide.SELL).mapToLong(DesiredQuote::priceTicks).min().orElse(Long.MAX_VALUE);
+        long previousBid = owned.stream().filter(order -> order.side() == OrderSide.BUY).mapToLong(OrderResponse::priceTicks).max().orElse(0);
+        long previousAsk = owned.stream().filter(order -> order.side() == OrderSide.SELL).mapToLong(OrderResponse::priceTicks).min().orElse(Long.MAX_VALUE);
+        List<OrderResponse> drifted = owned.stream().filter(order -> !MakerQuoteMatchingSupport.shouldKeep(order, plan.quotes(), accountPrefix, quoting)).toList();
         List<OrderResponse> crossing = new ArrayList<>();
         List<OrderResponse> nonCrossing = new ArrayList<>();
         for (OrderResponse order : drifted) {
@@ -75,15 +59,12 @@ final class MarketMakerQuoteReconciler {
         List<OrderResponse> toUpdate = new ArrayList<>(crossing.size() + nonCrossing.size());
         toUpdate.addAll(crossing);
         toUpdate.addAll(nonCrossing);
-        List<CancelOrderRequest> cancelRequests = toUpdate.stream()
-                .sorted(Comparator.<OrderResponse>comparingInt(order ->
+        List<CancelOrderRequest> cancelRequests = toUpdate.stream().sorted(Comparator.<OrderResponse>comparingInt(order ->
                         order.side() == OrderSide.SELL && order.priceTicks() <= highestBid
                                 || order.side() == OrderSide.BUY && order.priceTicks() >= lowestAsk ? 0 : 1)
-                        .thenComparingLong(order -> (order.side() == OrderSide.BUY
-                                ? highestBid > previousBid : lowestAsk < previousAsk)
+                        .thenComparingLong(order -> (order.side() == OrderSide.BUY ? highestBid > previousBid : lowestAsk < previousAsk)
                                 ? -order.remainingQuantitySteps() : order.remainingQuantitySteps()))
-                .map(order -> new CancelOrderRequest(accountId, order.orderId()))
-                .toList();
+                .map(order -> new CancelOrderRequest(accountId, order.orderId())).toList();
         int replacementBatchSize = Math.max(1, Math.min(MAX_BATCH_PLACE_ORDERS, owned.size() / 10));
         long canceled = 0L;
         long submitted = 0L;
@@ -134,8 +115,7 @@ final class MarketMakerQuoteReconciler {
         if (old == null) return null;
         int level = MakerQuoteMatchingSupport.quoteLevel(old.clientOrderId(), prefix, old.side());
         if (level < 0) return null;
-        boolean linearLiquidity = quoting.getLinearLiquidityTargetNotionalUnits() != 0
-                && (strategy.getProductLine() == ProductLine.LINEAR_PERPETUAL
+        boolean linearLiquidity = quoting.getLinearLiquidityTargetNotionalUnits() != 0 && (strategy.getProductLine() == ProductLine.LINEAR_PERPETUAL
                 || strategy.getProductLine() == ProductLine.LINEAR_DELIVERY);
         if (!linearLiquidity && !quoting.isPreferInPlaceAmend()) return null;
         long best = old.side() == OrderSide.BUY ? bid : ask;
@@ -151,8 +131,7 @@ final class MarketMakerQuoteReconciler {
         if (amendments.isEmpty()) return List.of();
         List<AmendOrderRequest> requests = amendments.entrySet().stream().map(entry -> {
             var quote = quoteRequest(strategy, accountId, instrumentId, entry.getValue(), cycleSequence);
-            return new AmendOrderRequest(accountId, entry.getKey(), quote.clientOrderId(),
-                    quote.priceTicks(), quote.quantitySteps(), TimeInForce.GTX, true);
+            return new AmendOrderRequest(accountId, entry.getKey(), quote.clientOrderId(), quote.priceTicks(), quote.quantitySteps(), TimeInForce.GTX, true);
         }).toList();
         List<OrderResponse> updated = new ArrayList<>();
         try {
@@ -161,8 +140,7 @@ final class MarketMakerQuoteReconciler {
                 var receipt = aeronGateway.amendBatch(strategy.getProductLine(), new BatchAmendOrdersRequest(batch));
                 var result = MakerQuoteMatchingSupport.receiptResult(receipt, AmendOrderBatchResponse.class);
                 Guards.rejectStateIf(result == null, "quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
-                if (result.failed() != 0 || result.completed() != batch.size()
-                        || result.results().size() != batch.size()) {
+                if (result.failed() != 0 || result.completed() != batch.size() || result.results().size() != batch.size()) {
                     throw new PartialAmendException("quote amendments not confirmed: " + MakerQuoteMatchingSupport.receiptMessage(receipt));
                 }
                 boolean[] confirmed = new boolean[batch.size()];
@@ -189,8 +167,7 @@ final class MarketMakerQuoteReconciler {
         }
     }
     private ReconcileResult placeMissingQuotes(MarketMakerProperties.Strategy strategy, long accountId,
-                                               String instrumentId, QuotePlan plan, List<OrderResponse> kept,
-                                               String accountPrefix, long cycleSequence) {
+                                               String instrumentId, QuotePlan plan, List<OrderResponse> kept, String accountPrefix, long cycleSequence) {
         long submitted = 0L;
         long rejected = 0L;
         String rejectionReason = null;
@@ -211,8 +188,7 @@ final class MarketMakerQuoteReconciler {
         for (DesiredQuote quote : plan.quotes()) {
             if (kept.size() >= maxOpenOrders) { break; }
             if (MakerQuoteMatchingSupport.occupiedOrCrossingQuote(kept, quote, accountPrefix)) { continue; }
-            if (quote.side() == OrderSide.BUY && quote.quantitySteps() > bidCapacity
-                    || quote.side() == OrderSide.SELL && quote.quantitySteps() > askCapacity) {
+            if (quote.side() == OrderSide.BUY && quote.quantitySteps() > bidCapacity || quote.side() == OrderSide.SELL && quote.quantitySteps() > askCapacity) {
                 continue;
             }
             missingQuotes.add(quote);
@@ -221,9 +197,7 @@ final class MarketMakerQuoteReconciler {
             else askCapacity -= quote.quantitySteps();
         }
         if (!missingQuotes.isEmpty()) {
-            List<PlaceOrderRequest> requests = missingQuotes.stream()
-                    .map(quote -> quoteRequest(strategy, accountId, instrumentId, quote, cycleSequence))
-                    .toList();
+            List<PlaceOrderRequest> requests = missingQuotes.stream().map(quote -> quoteRequest(strategy, accountId, instrumentId, quote, cycleSequence)).toList();
             for (int start = 0; start < requests.size(); start += MAX_BATCH_PLACE_ORDERS) {
                 List<PlaceOrderRequest> batchRequests = requests.subList(start, Math.min(start + MAX_BATCH_PLACE_ORDERS, requests.size()));
                 ReconcileResult batchOutcome = placeQuoteBatch(strategy, accountId, instrumentId, batchRequests, kept);
@@ -247,8 +221,7 @@ final class MarketMakerQuoteReconciler {
             List<OrderResponse> confirmedOrders = new ArrayList<>(batchRequests.size());
             var resultsByIndex = new com.surprising.trading.api.model.TradingApiModels.OrderBatchItemResponse[batchRequests.size()];
             for (var result : batch.results()) {
-                if (result != null && result.index() >= 0 && result.index() < resultsByIndex.length
-                        && resultsByIndex[result.index()] == null) {
+                if (result != null && result.index() >= 0 && result.index() < resultsByIndex.length && resultsByIndex[result.index()] == null) {
                     resultsByIndex[result.index()] = result;
                 }
             }
@@ -290,16 +263,14 @@ final class MarketMakerQuoteReconciler {
                 OrderCommandReceipt receipt = aeronGateway.cancelBatch(productLine, new BatchCancelOrdersRequest(batchRequests));
                 OrderBatchResponse response = MakerQuoteMatchingSupport.receiptResult(receipt, OrderBatchResponse.class);
                 if (response == null) {
-                    log.warn("做市批量撤单未返回终态结果 accountId={} instrumentId={} receipt={}", accountId, instrumentId,
-                            MakerQuoteMatchingSupport.receiptMessage(receipt));
+                    log.warn("做市批量撤单未返回终态结果 accountId={} instrumentId={} receipt={}", accountId, instrumentId, MakerQuoteMatchingSupport.receiptMessage(receipt));
                     failed.addAll(batchRequests);
                     continue;
                 }
                 List<Long> confirmedIds = new ArrayList<>(batchRequests.size());
                 for (int i = 0; i < batchRequests.size(); i++) {
                     int requestIndex = i;
-                    boolean success = response.results().stream()
-                            .anyMatch(item -> item != null && item.index() == requestIndex && item.success());
+                    boolean success = response.results().stream().anyMatch(item -> item != null && item.index() == requestIndex && item.success());
                     CancelOrderRequest request = batchRequests.get(i);
                     if (success) {
                         canceled++;
@@ -316,14 +287,12 @@ final class MarketMakerQuoteReconciler {
         }
         return new CancelResult(canceled, List.copyOf(failed));
     }
-    private PlaceOrderRequest quoteRequest(MarketMakerProperties.Strategy strategy, long accountId,
-                                           String instrumentId, DesiredQuote quote, long cycleSequence) {
+    private PlaceOrderRequest quoteRequest(MarketMakerProperties.Strategy strategy, long accountId, String instrumentId, DesiredQuote quote, long cycleSequence) {
         String accountPrefix = service.accountPrefix(strategy, instrumentId, accountId);
         String clientOrderId = service.quotePrefix(accountPrefix, quote.side(), quote.level())
                 + cycleSequence + "-" + Long.toUnsignedString(quoteRequestSequence.incrementAndGet(), 36) + "-" + orderNonce;
         return new PlaceOrderRequest(accountId, clientOrderId, instrumentId, quote.side(),
-                OrderType.LIMIT, TimeInForce.GTX, quote.priceTicks(), quote.quantitySteps(),
-                strategy.getMarginMode(), PositionSide.NET, false, true);
+                OrderType.LIMIT, TimeInForce.GTX, quote.priceTicks(), quote.quantitySteps(), strategy.getMarginMode(), PositionSide.NET, false, true);
     }
     static final class PartialAmendException extends IllegalStateException {
         PartialAmendException(String message) { super(message); }

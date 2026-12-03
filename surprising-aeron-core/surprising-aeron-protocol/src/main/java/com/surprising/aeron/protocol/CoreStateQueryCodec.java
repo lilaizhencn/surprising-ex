@@ -3,9 +3,7 @@ package com.surprising.aeron.protocol;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.WireCodec.*;
 import com.surprising.product.api.ProductLine;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 public final class CoreStateQueryCodec {
     private static final int VERSION = 6;
@@ -44,9 +42,7 @@ public final class CoreStateQueryCodec {
         reader.requireConsumed();
         return instrumentId;
     }
-    public static byte[] encodeSettlementProgressQuery(String instrumentId) {
-        return encodeFundingProgressQuery(instrumentId);
-    }
+    public static byte[] encodeSettlementProgressQuery(String instrumentId) { return encodeFundingProgressQuery(instrumentId); }
     public static String decodeSettlementProgressQuery(byte[] encoded) { return decodeFundingProgressQuery(encoded); }
     public static byte[] encodeCommandResultQuery(UUID commandId) {
         CoreGuards.rejectIf(commandId == null, "commandId is required");
@@ -140,55 +136,43 @@ public final class CoreStateQueryCodec {
     }
     public static byte[] encodeSingleBalanceUserState(ProductLine productLine, long userId, String asset, long available, long locked) {
         return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 64 + textLength(asset))
-                .intValue(1).text(asset).longValue(available).longValue(locked)
-                .intValue(0).intValue(0).intValue(0).toByteArray();
+                .intValue(1).text(asset).longValue(available).longValue(locked).intValue(0).intValue(0).intValue(0).toByteArray();
     }
     public static byte[] encodeSingleReservationUserState(ProductLine productLine, long userId, long orderId, String instrumentId,
                                                            ReservationKind kind, String asset, long reserved, long released, long consumed, long orderSteps) {
         return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 96 + textLength(instrumentId) + textLength(asset))
                 .intValue(0).intValue(1).longValue(orderId).text(instrumentId).intValue(kind.wireCode()).text(asset)
-                .longValue(reserved).longValue(released).longValue(consumed).longValue(orderSteps)
-                .intValue(0).intValue(0).toByteArray();
+                .longValue(reserved).longValue(released).longValue(consumed).longValue(orderSteps).intValue(0).intValue(0).toByteArray();
     }
     public static byte[] encodeSinglePositionUserState(ProductLine productLine, long userId, String instrumentId, String marginAsset,
                                                         CoreMarginMode marginMode, CorePositionSide positionSide, long signedQuantitySteps,
                                                         long entryPriceTicks, long entryValueTicks, long realizedPnlUnits, long positionMarginUnits) {
         return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 96 + textLength(instrumentId) + textLength(marginAsset))
-                .intValue(0).intValue(0).intValue(1).text(instrumentId).text(marginAsset)
-                .intValue(marginMode.wireCode()).intValue(positionSide.wireCode())
+                .intValue(0).intValue(0).intValue(1).text(instrumentId).text(marginAsset).intValue(marginMode.wireCode()).intValue(positionSide.wireCode())
                 .longValue(signedQuantitySteps).longValue(entryPriceTicks).longValue(entryValueTicks)
                 .longValue(realizedPnlUnits).longValue(positionMarginUnits).intValue(0).toByteArray();
     }
-    public static byte[] encodeSingleLeverageUserState(ProductLine productLine, long userId, String instrumentId,
-                                                        CoreMarginMode marginMode, long leveragePpm) {
-        return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 64 + textLength(instrumentId))
-                .intValue(0).intValue(0).intValue(0).intValue(1)
+    public static byte[] encodeSingleLeverageUserState(ProductLine productLine, long userId, String instrumentId, CoreMarginMode marginMode, long leveragePpm) {
+        return userStateHeader(productLine, userId, 0, CorePositionMode.ONE_WAY, 64 + textLength(instrumentId)).intValue(0).intValue(0).intValue(0).intValue(1)
                 .text(instrumentId).intValue(marginMode.wireCode()).longValue(leveragePpm).toByteArray();
     }
     public static byte[] encodeUserMetadataState(ProductLine productLine, long userId, long revision, CorePositionMode positionMode) {
-        return userStateHeader(productLine, userId, revision, positionMode, 48)
-                .intValue(0).intValue(0).intValue(0).intValue(0).toByteArray();
+        return userStateHeader(productLine, userId, revision, positionMode, 48).intValue(0).intValue(0).intValue(0).intValue(0).toByteArray();
     }
     public static int encodedUserStateLength(CoreUserStateView state) {
         CoreGuards.rejectIf(state == null, "user state is required");
         long length = Integer.BYTES * 4L + Long.BYTES * 2L;
-        for (CoreBalanceView balance : state.balances()) {
-            length = Math.addExact(length, textLength(balance.asset()) + Long.BYTES * 2L);
-        }
+        for (CoreBalanceView balance : state.balances()) { length = Math.addExact(length, textLength(balance.asset()) + Long.BYTES * 2L); }
         length = Math.addExact(length, Integer.BYTES);
         for (CoreReservationView reservation : state.reservations()) {
-            length = Math.addExact(length, Long.BYTES + textLength(reservation.instrumentId())
-                    + Integer.BYTES + textLength(reservation.asset()) + Long.BYTES * 4L);
+            length = Math.addExact(length, Long.BYTES + textLength(reservation.instrumentId()) + Integer.BYTES + textLength(reservation.asset()) + Long.BYTES * 4L);
         }
         length = Math.addExact(length, Integer.BYTES);
         for (CorePositionView position : state.positions()) {
-            length = Math.addExact(length, textLength(position.instrumentId()) + textLength(position.marginAsset())
-                    + Integer.BYTES * 2L + Long.BYTES * 5L);
+            length = Math.addExact(length, textLength(position.instrumentId()) + textLength(position.marginAsset()) + Integer.BYTES * 2L + Long.BYTES * 5L);
         }
         length = Math.addExact(length, Integer.BYTES);
-        for (CoreLeverageView leverage : state.leverages()) {
-            length = Math.addExact(length, textLength(leverage.instrumentId()) + Integer.BYTES + Long.BYTES);
-        }
+        for (CoreLeverageView leverage : state.leverages()) { length = Math.addExact(length, textLength(leverage.instrumentId()) + Integer.BYTES + Long.BYTES); }
         return Math.toIntExact(length);
     }
     public static CoreUserStateView decodeUserState(byte[] encoded) {
@@ -201,14 +185,12 @@ public final class CoreStateQueryCodec {
         int balanceCount = reader.count("balances");
         List<CoreBalanceView> balances = new ArrayList<>(balanceCount);
         for (int index = 0; index < balanceCount; index++) {
-            balances.add(new CoreBalanceView(reader.text(), reader.nonNegativeLong("availableUnits"),
-                    reader.nonNegativeLong("lockedUnits")));
+            balances.add(new CoreBalanceView(reader.text(), reader.nonNegativeLong("availableUnits"), reader.nonNegativeLong("lockedUnits")));
         }
         int reservationCount = reader.count("reservations");
         List<CoreReservationView> reservations = new ArrayList<>(reservationCount);
         for (int index = 0; index < reservationCount; index++) {
-            reservations.add(new CoreReservationView(reader.positiveLong("orderId"), reader.text(),
-                    ReservationKind.fromWireCode(reader.intValue()), reader.text(),
+            reservations.add(new CoreReservationView(reader.positiveLong("orderId"), reader.text(), ReservationKind.fromWireCode(reader.intValue()), reader.text(),
                     reader.positiveLong("reservedUnits"), reader.nonNegativeLong("releasedUnits"),
                     reader.nonNegativeLong("consumedUnits"), reader.positiveLong("orderQuantitySteps")));
         }
@@ -226,15 +208,13 @@ public final class CoreStateQueryCodec {
         int leverageCount = reader.count("leverages");
         List<CoreLeverageView> leverages = new ArrayList<>(leverageCount);
         for (int index = 0; index < leverageCount; index++) {
-            leverages.add(new CoreLeverageView(reader.text(), CoreMarginMode.fromWireCode(reader.intValue()),
-                    reader.positiveLong("leveragePpm")));
+            leverages.add(new CoreLeverageView(reader.text(), CoreMarginMode.fromWireCode(reader.intValue()), reader.positiveLong("leveragePpm")));
         }
         reader.requireConsumed();
         return new CoreUserStateView(productLine, userId, revision, positionMode, balances, reservations, positions, leverages);
     }
     public static byte[] encodeOrderState(CoreOrderStateView state) {
-        var output = java.nio.ByteBuffer.allocate(encodedOrderStateLength(state))
-                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        var output = java.nio.ByteBuffer.allocate(encodedOrderStateLength(state)).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         writeOrderState(output, state);
         return output.array();
     }
@@ -251,8 +231,7 @@ public final class CoreStateQueryCodec {
         return Math.toIntExact(length);
     }
     static void writeOrderState(java.nio.ByteBuffer output, CoreOrderStateSource state) {
-        output.putInt(VERSION).putLong(state.orderId())
-                .putInt(ProductLineWireCode.encode(state.productLine())).putLong(state.userId());
+        output.putInt(VERSION).putLong(state.orderId()).putInt(ProductLineWireCode.encode(state.productLine())).putLong(state.userId());
         putText(output, state.instrumentId(), false);
         output.putInt(state.side().wireCode()).putLong(state.priceTicks()).putLong(state.quantitySteps())
                 .putLong(state.executedQuantitySteps()).putLong(state.remainingQuantitySteps())
@@ -267,12 +246,9 @@ public final class CoreStateQueryCodec {
         putText(output, state.status(), false);
         output.putLong(state.revision());
     }
-    static void putText(java.nio.ByteBuffer output, String value, boolean optional) {
-        putText(output, value, optional, MAX_TEXT_BYTES);
-    }
+    static void putText(java.nio.ByteBuffer output, String value, boolean optional) { putText(output, value, optional, MAX_TEXT_BYTES); }
     static void putText(java.nio.ByteBuffer output, String value, boolean optional, int maxBytes) {
-        if (value == null) throw new IllegalArgumentException(optional
-                ? "optional query text is required" : "query text is required");
+        if (value == null) throw new IllegalArgumentException(optional ? "optional query text is required" : "query text is required");
         // The caller sizes the complete message first. Backfill the byte count while
         // encoding instead of scanning every string a second time for its length.
         int lengthOffset = output.position();
@@ -290,8 +266,7 @@ public final class CoreStateQueryCodec {
             } else if (current < 0x800) {
                 output.put((byte) (0xc0 | current >>> 6));
                 output.put((byte) (0x80 | current & 0x3f));
-            } else if (Character.isHighSurrogate(current) && index + 1 < value.length()
-                    && Character.isLowSurrogate(value.charAt(index + 1))) {
+            } else if (Character.isHighSurrogate(current) && index + 1 < value.length() && Character.isLowSurrogate(value.charAt(index + 1))) {
                 int codePoint = Character.toCodePoint(current, value.charAt(++index));
                 output.put((byte) (0xf0 | codePoint >>> 18));
                 output.put((byte) (0x80 | codePoint >>> 12 & 0x3f));
@@ -324,8 +299,7 @@ public final class CoreStateQueryCodec {
             char current = value.charAt(index);
             if (current < 0x80) length++;
             else if (current < 0x800) length += 2;
-            else if (Character.isHighSurrogate(current) && index + 1 < value.length()
-                    && Character.isLowSurrogate(value.charAt(index + 1))) {
+            else if (Character.isHighSurrogate(current) && index + 1 < value.length() && Character.isLowSurrogate(value.charAt(index + 1))) {
                 length += 4;
                 index++;
             } else if (Character.isSurrogate(current)) length++;
@@ -364,9 +338,7 @@ public final class CoreStateQueryCodec {
         writer.text(state.status());
         writer.longValue(state.revision());
     }
-    public static CoreOrderStateView decodeOrderState(byte[] encoded) {
-        return decodeOrderState(encoded, 0, encoded == null ? 0 : encoded.length);
-    }
+    public static CoreOrderStateView decodeOrderState(byte[] encoded) { return decodeOrderState(encoded, 0, encoded == null ? 0 : encoded.length); }
     static CoreOrderStateView decodeOrderState(byte[] encoded, int offset, int length) {
         Reader reader = new Reader(encoded, offset, length);
         CoreOrderStateView state = readOrderState(reader);
@@ -400,11 +372,9 @@ public final class CoreStateQueryCodec {
         long createdAt = reader.nonNegativeLong("createdAt");
         long updatedAt = reader.nonNegativeLong("updatedAt");
         long clusterPosition = reader.nonNegativeLong("clusterPosition");
-        return new CoreOrderStateView(orderId, productLine, userId, instrumentId,
-                side, priceTicks, quantitySteps, executed, remaining, reduceOnly,
+        return new CoreOrderStateView(orderId, productLine, userId, instrumentId, side, priceTicks, quantitySteps, executed, remaining, reduceOnly,
                 marginMode, positionSide, orderType, timeInForce, postOnly, clientOrderId, commandId,
-                makerFee, takerFee, cumulativeFee, valueHigh, valueLow, createdAt, updatedAt, clusterPosition,
-                reader.text(), reader.positiveLong("revision"));
+                makerFee, takerFee, cumulativeFee, valueHigh, valueLow, createdAt, updatedAt, clusterPosition, reader.text(), reader.positiveLong("revision"));
     }
     public static byte[] encodeOpenOrdersQuery(CoreOpenOrdersQuery query) {
         Writer writer = new Writer(Integer.BYTES * 2 + Long.BYTES + optionalTextLength(query.instrumentId()));
@@ -417,8 +387,7 @@ public final class CoreStateQueryCodec {
     public static CoreOpenOrdersQuery decodeOpenOrdersQuery(byte[] encoded) {
         Reader reader = new Reader(encoded);
         reader.version(1);
-        CoreOpenOrdersQuery query = new CoreOpenOrdersQuery(reader.optionalText(),
-                reader.nonNegativeLong("beforeOrderId"), reader.intValue());
+        CoreOpenOrdersQuery query = new CoreOpenOrdersQuery(reader.optionalText(), reader.nonNegativeLong("beforeOrderId"), reader.intValue());
         reader.requireConsumed();
         return query;
     }
@@ -450,8 +419,7 @@ public final class CoreStateQueryCodec {
     private static void writeBookLevels(Writer w, List<CoreBookLevelView> levels) {
         w.intValue(levels.size());
         for (CoreBookLevelView l : levels) {
-            w.text(l.instrumentId()).intValue(l.side().wireCode())
-                    .longValue(l.priceTicks()).longValue(l.quantitySteps()).longValue(l.orderCount());
+            w.text(l.instrumentId()).intValue(l.side().wireCode()).longValue(l.priceTicks()).longValue(l.quantitySteps()).longValue(l.orderCount());
         }
     }
     private static List<CoreBookLevelView> readBookLevels(Reader r) {
@@ -481,8 +449,7 @@ public final class CoreStateQueryCodec {
     }
     public static byte[] encodeOrderBookBootstrapQuery(CoreOrderBookBootstrapQuery q) {
         return new Writer(Integer.BYTES * 3 + optionalTextLength(q.snapshotId()) + optionalTextLength(q.symbolCursor()))
-                .intValue(1).optionalText(q.snapshotId()).optionalText(q.symbolCursor())
-                .intValue(q.limit()).intValue(q.depth()).toByteArray();
+                .intValue(1).optionalText(q.snapshotId()).optionalText(q.symbolCursor()).intValue(q.limit()).intValue(q.depth()).toByteArray();
     }
     public static CoreOrderBookBootstrapQuery decodeOrderBookBootstrapQuery(byte[] encoded) {
         Reader r = new Reader(encoded);

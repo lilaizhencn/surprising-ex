@@ -4,9 +4,7 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.*;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 public final class CandlestickApiModels {
     private CandlestickApiModels() {}
@@ -17,10 +15,7 @@ public final class CandlestickApiModels {
         D1("1d", Duration.ofDays(1)), W1("1w", Duration.ofDays(7));
         private final String code;
         private final Duration duration;
-        CandlePeriod(String code, Duration duration) {
-            this.code = code;
-            this.duration = duration;
-        }
+        CandlePeriod(String code, Duration duration) { this.code = code; this.duration = duration; }
         public String code() { return code; }
         public Duration duration() { return duration; }
         public Instant floor(Instant instant) {
@@ -31,9 +26,7 @@ public final class CandlestickApiModels {
         public Instant closeTime(Instant openTime) { return openTime.plus(duration); }
         public static CandlePeriod fromCode(String code) {
             String normalized = code == null ? "" : code.trim().toLowerCase(Locale.ROOT);
-            return Arrays.stream(values())
-                    .filter(period -> period.code.equals(normalized) || period.name().equalsIgnoreCase(normalized))
-                    .findFirst()
+            return Arrays.stream(values()).filter(period -> period.code.equals(normalized) || period.name().equalsIgnoreCase(normalized)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Unsupported candle period: " + code));
         }
     }
@@ -41,8 +34,7 @@ public final class CandlestickApiModels {
     }
     public record CandleResponse(String instrumentId, String period, Instant openTime, Instant closeTime, BigDecimal openPrice,
             BigDecimal highPrice, BigDecimal lowPrice, BigDecimal closePrice, BigDecimal baseVolume, BigDecimal quoteVolume,
-            long tradeCount, String firstTradeId, String lastTradeId, Long firstSequence, Long lastSequence, CandleStatus status,
-            Instant updatedAt) {
+            long tradeCount, String firstTradeId, String lastTradeId, Long firstSequence, Long lastSequence, CandleStatus status, Instant updatedAt) {
     }
     public enum CandleStatus {
         PARTIAL, CLOSED

@@ -15,13 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/admin/system")
 public class AdminSystemController {
     private final AdminSystemService adminSystemService;
-    public AdminSystemController(AdminSystemService adminSystemService) {
-        this.adminSystemService = adminSystemService;
-    }
+    public AdminSystemController(AdminSystemService adminSystemService) { this.adminSystemService = adminSystemService; }
     @GetMapping("/routes")
-    public SystemRoutesResponse routes(@RequestHeader("Authorization") String authorization) {
-        return execute(() -> adminSystemService.routes(authorization));
-    }
+    public SystemRoutesResponse routes(@RequestHeader("Authorization") String authorization) { return execute(() -> adminSystemService.routes(authorization)); }
     @GetMapping("/health")
     public SystemHealthResponse health(
             @RequestHeader("Authorization") String authorization,

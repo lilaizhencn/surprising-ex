@@ -13,10 +13,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
@@ -87,10 +84,8 @@ public final class MarketListAggregator {
         for (var entry : spotTicks.entrySet()) {
             long[] factors = encoding.get(entry.getKey());
             if (factors == null) continue;
-            BigDecimal price = BigDecimal.valueOf(entry.getValue())
-                    .multiply(BigDecimal.valueOf(factors[0]))
-                    .divide(BigDecimal.valueOf(factors[1]), PRICE_SCALE, RoundingMode.HALF_UP)
-                    .stripTrailingZeros();
+            BigDecimal price = BigDecimal.valueOf(entry.getValue()).multiply(BigDecimal.valueOf(factors[0]))
+                    .divide(BigDecimal.valueOf(factors[1]), PRICE_SCALE, RoundingMode.HALF_UP).stripTrailingZeros();
             if (price.signum() > 0) prices.put(entry.getKey(), price.toPlainString());
             spotTicks.remove(entry.getKey(), entry.getValue());
         }
@@ -102,8 +97,7 @@ public final class MarketListAggregator {
             for (InstrumentResponse instrument : snapshot.instruments()) {
                 Long scale = snapshot.assetScales().get(instrument.quoteAsset());
                 if (scale == null || scale <= 0 || instrument.priceTickUnits() <= 0) continue;
-                encoding.put(key(ProductLine.SPOT, Integer.toString(instrument.instrumentId())),
-                        new long[] {instrument.priceTickUnits(), scale});
+                encoding.put(key(ProductLine.SPOT, Integer.toString(instrument.instrumentId())), new long[] {instrument.priceTickUnits(), scale});
             }
             return encoding;
         } catch (RuntimeException unavailable) { return Map.of(); }
@@ -124,9 +118,7 @@ public final class MarketListAggregator {
             fingerprint.append(quote.get("instrumentId")).append('=').append(quote.get("price")).append(';');
         return fingerprint.toString();
     }
-    private static boolean usableMark(String status) {
-        return "HEALTHY".equals(status) || "DEGRADED".equals(status) || "CLAMPED".equals(status);
-    }
+    private static boolean usableMark(String status) { return "HEALTHY".equals(status) || "DEGRADED".equals(status) || "CLAMPED".equals(status); }
     private static BigDecimal decimal(JsonNode node) {
         if (node == null || node.isNull() || node.isMissingNode()) return null;
         try {

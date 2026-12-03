@@ -18,10 +18,7 @@ public class NotificationPreferenceRepository {
         jpa.upsert(p.userId(), p.marketVolatilityPush(), p.marketVolatilityInApp(),
                 p.marketVolatilityThresholdPct() != null ? p.marketVolatilityThresholdPct() : DEFAULT_THRESHOLD,
                 p.securityLoginPush(), p.securityLoginEmail(), p.tradingFillPush(), p.tradingFillInApp(),
-                p.liquidationRiskPush(), p.liquidationRiskInApp(), p.assetTransferPush(), p.assetTransferInApp(),
-                p.c2cOrderPush(), p.c2cOrderInApp(), now);
+                p.liquidationRiskPush(), p.liquidationRiskInApp(), p.assetTransferPush(), p.assetTransferInApp(), p.c2cOrderPush(), p.c2cOrderInApp(), now);
     }
-    public List<Long> findVolatilityAlertUserIds(BigDecimal absChangePct, int limit) {
-        return jpa.findVolatilityAlertUserIds(absChangePct, limit);
-    }
+    public List<Long> findVolatilityAlertUserIds(BigDecimal absChangePct, int limit) { return jpa.findVolatilityAlertUserIds(absChangePct, limit); }
 }

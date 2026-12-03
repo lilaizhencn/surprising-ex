@@ -6,8 +6,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 
-@Getter
-public class GatewaySecurityProperties {
+@Getter public class GatewaySecurityProperties {
     private static final List<String> DEFAULT_ADMIN_ROLES = List.of("SUPPORT", "ADMIN", "SUPER_ADMIN");
     @Setter private List<String> corsAllowedOrigins = List.of("http://localhost:5173", "http://127.0.0.1:5173",
             "http://localhost:5174", "http://127.0.0.1:5174", "http://localhost:4173", "http://127.0.0.1:4173",

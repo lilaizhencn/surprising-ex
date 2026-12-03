@@ -42,9 +42,7 @@ public final class ClusterServiceEgress {
         void close();
     }
     public ClusterServiceEgress() { this(SessionResponsePublication::new); }
-    public ClusterServiceEgress(EgressFactory egressFactory) {
-        this.egressFactory = Objects.requireNonNull(egressFactory);
-    }
+    public ClusterServiceEgress(EgressFactory egressFactory) { this.egressFactory = Objects.requireNonNull(egressFactory); }
     public void start(Cluster cluster) {
         this.cluster = Objects.requireNonNull(cluster);
         epoch = 0;
@@ -89,14 +87,8 @@ public final class ClusterServiceEgress {
             TransportSession session = sessions.get(sessionId);
             if (session == null || session.isClosing()) return;
             int length = CoreMessageCodec.encodedResponseLength(header, response);
-            if (length > MAX_RESPONSE_PAYLOAD) {
-                session.close();
-                return;
-            }
-            if (sendScratch.length < length) {
-                sendScratch = new byte[length];
-                sendBuffer.wrap(sendScratch);
-            }
+            if (length > MAX_RESPONSE_PAYLOAD) { session.close(); return; }
+            if (sendScratch.length < length) { sendScratch = new byte[length]; sendBuffer.wrap(sendScratch); }
             CoreMessageCodec.encodeResponse(header, response, committedSequence, sendScratch);
             deferred.offer(session, sendBuffer, length);
         } finally {
@@ -114,23 +106,18 @@ public final class ClusterServiceEgress {
     public final class TransportSession {
         private final ClientSession actual;
         @Accessors(fluent = true, chain = false)
-        @Getter
-        private final long id;
+        @Getter private final long id;
         private boolean closeRequested;
         private SessionEgress egress;
         private TransportSession(ClientSession actual) { this.actual = actual; this.id = actual.id(); }
         private void connect() { if (egress == null) egress = egressFactory.open(cluster, actual); }
         private void disconnect() {
-            if (egress != null) {
-                egress.close();
-                egress = null;
-            }
+            if (egress != null) { egress.close(); egress = null; }
         }
         boolean isClosing() { return closeRequested || actual.isClosing(); }
         void close() { closeRequested = true; closeRequests = true; }
         long offer(DirectBuffer buffer, int offset, int length) {
-            return egress == null ? io.aeron.Publication.NOT_CONNECTED
-                    : egress.offer(leadershipTermId, cluster.time(), buffer, offset, length);
+            return egress == null ? io.aeron.Publication.NOT_CONNECTED : egress.offer(leadershipTermId, cluster.time(), buffer, offset, length);
         }
     }
 
@@ -143,12 +130,10 @@ public final class ClusterServiceEgress {
             publication = cluster.aeron().addPublication(session.responseChannel(), session.responseStreamId());
             encoder.wrapAndApplyHeader(header, 0, new MessageHeaderEncoder()).clusterSessionId(session.id());
         }
-        @Override
-        public long offer(long leadershipTermId, long timestamp, DirectBuffer source, int offset, int length) {
+        @Override public long offer(long leadershipTermId, long timestamp, DirectBuffer source, int offset, int length) {
             encoder.leadershipTermId(leadershipTermId).timestamp(timestamp);
             return publication.offer(header, 0, header.capacity(), source, offset, length, null);
         }
-        @Override
-        public void close() { publication.close(); }
+        @Override public void close() { publication.close(); }
     }
 }

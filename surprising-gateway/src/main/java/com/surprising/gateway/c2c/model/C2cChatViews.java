@@ -2,9 +2,7 @@ package com.surprising.gateway.c2c.model;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import tools.jackson.databind.JsonNode;
 
 /** int64按既有字符串协议序列化，进程内仍使用原生游标，发送确认不再反解HTTP字段。 */

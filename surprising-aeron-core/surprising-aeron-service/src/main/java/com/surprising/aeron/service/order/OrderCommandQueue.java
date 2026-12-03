@@ -22,16 +22,13 @@ public final class OrderCommandQueue {
     private final int[] submissionTails;
     private final CommandIdIndex entriesByCommandId;
     private final LongIntHashMap pendingByUser;
-    @Getter
-    private final OrderCommandQueue.Pool contexts;
+    @Getter private final OrderCommandQueue.Pool contexts;
     private final int mask;
     private int head = -1;
     private int tail = -1;
     private int ledgerDispatchHead = -1;
-    @Getter
-    private int size;
-    @Getter
-    private long dispatchRevision;
+    @Getter private int size;
+    @Getter private long dispatchRevision;
     public void progressChanged() { dispatchRevision++; }
     public OrderCommandQueue(int requestedCapacity, int matcherShardCount) {
         CoreGuards.rejectIf(requestedCapacity <= 0 || requestedCapacity > 1 << 30, "pending matching capacity must be positive");
@@ -72,8 +69,7 @@ public final class OrderCommandQueue {
         }
         CoreGuards.rejectStateIf(size == contexts.capacity(), "pending matching ring is full");
         requireAvailableCommandId(pending, null);
-        OrderCommand context = contexts.claimed(pending.sequence())
-                ? contexts.required(pending.sequence()) : contexts.claim(pending.sequence());
+        OrderCommand context = contexts.claimed(pending.sequence()) ? contexts.required(pending.sequence()) : contexts.claim(pending.sequence());
         CoreGuards.rejectStateIf(context != pending, "command must use its claimed slot");
         previousSlots[index] = tail;
         nextSlots[index] = -1;
@@ -89,8 +85,7 @@ public final class OrderCommandQueue {
                         com.surprising.aeron.protocol.CommandFingerprint fingerprint, java.util.List<Long> preMatchingCancellationOrderIds,
                         DecodedOrderCommand decodedCommand, ReplaceOrderCheck orderCheck) {
         OrderCommand context = contexts.claim(sequence);
-        OrderCommand pending = context.initialize(sequence, operation, command, fingerprint,
-                preMatchingCancellationOrderIds, decodedCommand, orderCheck);
+        OrderCommand pending = context.initialize(sequence, operation, command, fingerprint, preMatchingCancellationOrderIds, decodedCommand, orderCheck);
         CoreGuards.rejectStateIf(context != pending, "command must use its claimed slot");
         return pending;
     }
@@ -158,14 +153,8 @@ public final class OrderCommandQueue {
         int index = indexOf(sequence);
         return index >= 0 && submissionHeads[matcherShard] == index;
     }
-    int submissionShard(long sequence) {
-        int index = indexOf(sequence);
-        return index < 0 ? -1 : submissionShards[index];
-    }
-    OrderCommand submissionHead(int matcherShard) {
-        int index = submissionHeads[matcherShard];
-        return index < 0 ? null : pendingAt(index);
-    }
+    int submissionShard(long sequence) { int index = indexOf(sequence); return index < 0 ? -1 : submissionShards[index]; }
+    OrderCommand submissionHead(int matcherShard) { int index = submissionHeads[matcherShard]; return index < 0 ? null : pendingAt(index); }
     OrderCommand firstDeferred() {
         for (int index = head; index >= 0; index = nextSlots[index]) {
             OrderCommand pending = pendingAt(index);
@@ -182,14 +171,9 @@ public final class OrderCommandQueue {
         }
         return count;
     }
-    void completeSubmission(long sequence) {
-        int index = indexOf(sequence);
-        if (index >= 0) removeFromSubmissionOrder(index);
-    }
+    void completeSubmission(long sequence) { int index = indexOf(sequence); if (index >= 0) removeFromSubmissionOrder(index); }
     public OrderCommand findByCommandId(long msb, long lsb) { return entriesByCommandId.get(msb, lsb); }
-    public OrderCommand findByCommandId(UUID commandId) {
-        return commandId == null ? null : entriesByCommandId.get(commandId);
-    }
+    public OrderCommand findByCommandId(UUID commandId) { return commandId == null ? null : entriesByCommandId.get(commandId); }
     public boolean hasUser(long userId) { return userId > 0 && pendingByUser.get(userId) > 0; }
     boolean hasEarlierUser(long sequence, long userId) {
         if (sequence <= 0 || userId <= 0 || pendingByUser.get(userId) <= 1) return false;
@@ -285,8 +269,7 @@ public static final class Pool {
         int slot = (int) coreSequence & mask;
         OrderCommand context = contexts[slot];
         if (!context.claimed || context.coreSequence != coreSequence) {
-            throw new IllegalStateException("unknown lane command context sequence=" + coreSequence
-                    + " slot=" + slot + " actual=" + context.coreSequence
+            throw new IllegalStateException("unknown lane command context sequence=" + coreSequence + " slot=" + slot + " actual=" + context.coreSequence
                     + " inFlight=" + inFlight + " capacity=" + contexts.length);
         }
         return context;
@@ -296,10 +279,8 @@ public static final class Pool {
         OrderCommand context = required(coreSequence);
         if (!context.complete() || context.submittedMatcherShard() != -1)
             throw new IllegalStateException("incomplete lane command context complete=" + context.complete()
-                    + " submittedMatcherShard=" + context.submittedMatcherShard()
-                    + " matchingResult=" + (context.matchingResult() != null)
-                    + " completedLaneMask=" + context.completedLaneMask()
-                    + " expectedLaneMask=" + context.expectedLaneMask());
+                    + " submittedMatcherShard=" + context.submittedMatcherShard() + " matchingResult=" + (context.matchingResult() != null)
+                    + " completedLaneMask=" + context.completedLaneMask() + " expectedLaneMask=" + context.expectedLaneMask());
         context.clear();
         inFlight--;
     }
@@ -345,10 +326,7 @@ static final class CommandIdIndex {
         CoreGuards.rejectIf(value == null, "command value is required");
         int index = index(most, least);
         while (values[index] != null) {
-            if (mostSignificantBits[index] == most && leastSignificantBits[index] == least) {
-                values[index] = value;
-                return;
-            }
+            if (mostSignificantBits[index] == most && leastSignificantBits[index] == least) { values[index] = value; return; }
             index = (index + 1) & mask;
         }
         mostSignificantBits[index] = most;
@@ -408,12 +386,10 @@ public static final class IngressWindow {
     private final Entry[] entries;
     private final int indexMask;
     private int head;
-    @Getter
-    private int size;
+    @Getter private int size;
     private long headAbsSeq = 1L;
     private long tailAbsSeq;
-    @Getter
-    private long lastMatchingSequence;
+    @Getter private long lastMatchingSequence;
     private long lastMatchingAbsSeq;
     private final org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap userLastAbsSeq;
     private org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap activeOrderLastAbsSeq;
@@ -429,9 +405,7 @@ public static final class IngressWindow {
     private CoreMessage decodedSource;
     private DecodedOrderCommand decoded;
     private DecodedOrderCommand candidateDecoder = DecodedOrderCommand.commandSlot();
-    public IngressWindow() {
-        this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().ownerCommandWindow());
-    }
+    public IngressWindow() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().ownerCommandWindow()); }
     public IngressWindow(int capacity) {
         CoreGuards.rejectIf(capacity < 64 || capacity > 4096 || Integer.bitCount(capacity) != 1, "owner command window must be a power of two in [64,4096]");
         entries = new Entry[capacity];
@@ -466,10 +440,7 @@ public static final class IngressWindow {
         long candidateUserId = candidateRouted ? candidateUser : 0;
         if (candidateUserId != 0) {
             long userAbsSeq = userLastAbsSeq.get(candidateUserId);
-            if (userAbsSeq >= headAbsSeq) {
-                int userPrefix = (int) (userAbsSeq - headAbsSeq + 1L);
-                if (userPrefix > exactPrefix) return userPrefix;
-            }
+            if (userAbsSeq >= headAbsSeq) { int userPrefix = (int) (userAbsSeq - headAbsSeq + 1L); if (userPrefix > exactPrefix) return userPrefix; }
         }
         return exactPrefix;
     }
@@ -489,35 +460,23 @@ public static final class IngressWindow {
     private int maxOrderPrefix(int prefix, long orderId) {
         if (orderId <= 0) return prefix;
         long orderAbsSeq = activeOrderLastAbsSeq.get(orderId);
-        if (orderAbsSeq < headAbsSeq && previousOrderMaxAbsSeq >= headAbsSeq) {
-            orderAbsSeq = previousOrderLastAbsSeq.get(orderId);
-        }
+        if (orderAbsSeq < headAbsSeq && previousOrderMaxAbsSeq >= headAbsSeq) { orderAbsSeq = previousOrderLastAbsSeq.get(orderId); }
         if (orderAbsSeq >= headAbsSeq) return Math.max(prefix, (int) (orderAbsSeq - headAbsSeq + 1L));
         return prefix;
     }
     public DecodedOrderCommand decoded(CoreMessage request) {
-        if (decodedSource != request) {
-            decodedSource = request;
-            decoded = null;
-        }
-        if (decoded == null) {
-            candidateDecoder.decodeInto(request);
-            decoded = candidateDecoder;
-        }
+        if (decodedSource != request) { decodedSource = request; decoded = null; }
+        if (decoded == null) { candidateDecoder.decodeInto(request); decoded = candidateDecoder; }
         return decoded;
     }
-    public DecodedOrderCommand decodedIfPresent(CoreMessage request) {
-        return decodedSource == request ? decoded : null;
-    }
+    public DecodedOrderCommand decodedIfPresent(CoreMessage request) { return decodedSource == request ? decoded : null; }
     public void releaseDecoded() {
         if (decoded == candidateDecoder) candidateDecoder.clearCommandSlot();
         if (routedSource == decodedSource) routedSource = null;
         decodedSource = null;
         decoded = null;
     }
-    public void retainDecoded(CoreMessage pendingHead) {
-        if (pendingHead == null || decodedSource != pendingHead) releaseDecoded();
-    }
+    public void retainDecoded(CoreMessage pendingHead) { if (pendingHead == null || decodedSource != pendingHead) releaseDecoded(); }
     public Entry add(long sessionId, CoreMessage request, long timestamp, long position) {
         CoreGuards.rejectStateIf(size == entries.length, "cluster command window is full");
         CoreGuards.rejectStateIf(!candidateRouted, "ingress route is missing");
@@ -605,10 +564,7 @@ public static final class IngressWindow {
         head = (head + count) & indexMask;
         size -= count;
         headAbsSeq += count;
-        if (lastMatchingAbsSeq < headAbsSeq) {
-            lastMatchingSequence = 0;
-            lastMatchingAbsSeq = 0;
-        }
+        if (lastMatchingAbsSeq < headAbsSeq) { lastMatchingSequence = 0; lastMatchingAbsSeq = 0; }
         if (size == 0 && userLastAbsSeq.size() > orderIndexRotationThreshold) userLastAbsSeq.clear();
     }
 
@@ -626,31 +582,20 @@ public static final class IngressWindow {
 public static final class PipelineState {
     public static final int COMPLETION_BATCH_SIZE = 64;
     static final long COMMAND_TIMEOUT_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
-    @Getter
-    private final OrderCommandQueue.IngressWindow commandWindow;
-    public PipelineState() {
-        this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().ownerCommandWindow());
-    }
-    public PipelineState(int commandWindowCapacity) {
-        commandWindow = new OrderCommandQueue.IngressWindow(commandWindowCapacity);
-    }
-    @Getter
-    private OwnerIngressRing.Entry activeControl;
+    @Getter private final OrderCommandQueue.IngressWindow commandWindow;
+    public PipelineState() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().ownerCommandWindow()); }
+    public PipelineState(int commandWindowCapacity) { commandWindow = new OrderCommandQueue.IngressWindow(commandWindowCapacity); }
+    @Getter private OwnerIngressRing.Entry activeControl;
     @Getter @Setter
     private CoreResponse controlResponse;
     private long matchingResponseSequence;
-    @Getter
-    private CoreResponse matchingResponse;
-    @Getter
-    private OrderCommandQueue.IngressWindow.Entry committingHead;
-    @Getter
-    private long progressDeadline;
+    @Getter private CoreResponse matchingResponse;
+    @Getter private OrderCommandQueue.IngressWindow.Entry committingHead;
+    @Getter private long progressDeadline;
     private CoreMessage blockedIngress;
     private OrderCommandQueue.IngressWindow.Entry blockedThrough;
-    @Getter
-    private long commandProgress;
-    @Getter
-    private int commandWindowHighWaterMark;
+    @Getter private long commandProgress;
+    @Getter private int commandWindowHighWaterMark;
     public void reset() {
         commandWindow.clear();
         activeControl = null;
@@ -682,10 +627,7 @@ public static final class PipelineState {
         matchingResponseSequence = 0;
         matchingResponse = null;
     }
-    public void rememberMatchingResponseSequence(long sequence) {
-        matchingResponseSequence = sequence;
-        matchingResponse = null;
-    }
+    public void rememberMatchingResponseSequence(long sequence) { matchingResponseSequence = sequence; matchingResponse = null; }
     public boolean hasMatchingResponseSequence() { return matchingResponseSequence != 0; }
     public void finishControl() {
         activeControl = null;
@@ -723,13 +665,8 @@ public static final class PipelineState {
         CoreGuards.rejectStateIf(matchingResponse != null, "duplicate control matching completion");
         matchingResponse = response;
     }
-    public void recordOrderCheck() {
-        commandProgress++;
-        commandWindowHighWaterMark = Math.max(commandWindowHighWaterMark, commandWindow.size());
-    }
+    public void recordOrderCheck() { commandProgress++; commandWindowHighWaterMark = Math.max(commandWindowHighWaterMark, commandWindow.size()); }
     public void recordControlProgress() { commandProgress++; }
-    public String terminationSummary() {
-        return "highWaterMark=" + commandWindowHighWaterMark + " pending=" + commandWindow.size();
-    }
+    public String terminationSummary() { return "highWaterMark=" + commandWindowHighWaterMark + " pending=" + commandWindow.size(); }
 }
 }

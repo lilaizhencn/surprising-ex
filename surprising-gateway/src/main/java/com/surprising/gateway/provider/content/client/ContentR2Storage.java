@@ -33,15 +33,12 @@ public class ContentR2Storage {
         publicBase = properties.publicBaseUrl().replaceAll("/+$", "");
         if (!properties.enabled()) { client = null; return; }
         URI endpoint = URI.create(properties.endpoint());
-        if (!"https".equals(endpoint.getScheme()) || endpoint.getHost()==null
-                || !endpoint.getHost().endsWith(".r2.cloudflarestorage.com")
-                || Guards.isBlank(properties.accessKeyId())
-                || Guards.isBlank(properties.secretAccessKey()))
+        if (!"https".equals(endpoint.getScheme()) || endpoint.getHost()==null || !endpoint.getHost().endsWith(".r2.cloudflarestorage.com")
+                || Guards.isBlank(properties.accessKeyId()) || Guards.isBlank(properties.secretAccessKey()))
             throw new IllegalArgumentException("public content R2 configuration is incomplete");
         client = S3Client.builder().region(Region.US_EAST_1).endpointOverride(endpoint).forcePathStyle(true)
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create(properties.accessKeyId(),properties.secretAccessKey())))
-                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(120)).apiCallAttemptTimeout(Duration.ofSeconds(60)))
-                .build();
+                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(120)).apiCallAttemptTimeout(Duration.ofSeconds(60))).build();
     }
     public void requireAvailable() {
         if (client==null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Article media upload is unavailable. Please try again later.");
@@ -56,8 +53,6 @@ public class ContentR2Storage {
         client.deleteObject(DeleteObjectRequest.builder().bucket(properties.bucket()).key(key).build());
     }
     public URI publicUrl(String key) { requireKey(key); return URI.create(publicBase+"/"+key); }
-    private void requireKey(String key) {
-        Guards.rejectIf(key==null || !KEY.matcher(key).matches(), "invalid article media key");
-    }
+    private void requireKey(String key) { Guards.rejectIf(key==null || !KEY.matcher(key).matches(), "invalid article media key"); }
     @PreDestroy public void close() { if (client!=null) client.close(); }
 }

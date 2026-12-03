@@ -24,8 +24,7 @@ public class WebSocketAuthenticator {
     }
     public long authenticateApiKey(String apiKey, String ip, long timestamp, String signature, String challenge) {
         Guards.rejectIf(apiKey == null || !API_KEY_PATTERN.matcher(apiKey).matches() || signature == null || !HEX_64_PATTERN.matcher(signature).matches() || Guards.isBlank(ip), "invalid websocket API key proof");
-        return keys.authenticate(new com.surprising.gateway.provider.auth.model.AuthModels.ApiKeyAuthenticationRequest(
-                apiKey, ip, timestamp, 5000, signature,
+        return keys.authenticate(new com.surprising.gateway.provider.auth.model.AuthModels.ApiKeyAuthenticationRequest(apiKey, ip, timestamp, 5000, signature,
                 com.surprising.gateway.provider.auth.utils.ApiSignatureFormats.websocketRequest(challenge, apiKey, timestamp)), "READ");
     }
     public long apiKeyUser(String apiKey, String ip) { return keys.requireWebSocketAccess(apiKey, ip); }

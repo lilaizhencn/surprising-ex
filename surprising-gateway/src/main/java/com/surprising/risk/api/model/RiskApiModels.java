@@ -19,8 +19,7 @@ public final class RiskApiModels {
         NEW, PROCESSING, COMPLETED, CANCELED
     }
     public record RiskAccountSnapshotResponse(long snapshotId, long userId, String accountType, String settleAsset, long walletBalanceUnits,
-            long unrealizedPnlUnits, long equityUnits, long maintenanceMarginUnits, long marginRatioPpm, RiskStatus status,
-            Instant eventTime) {
+            long unrealizedPnlUnits, long equityUnits, long maintenanceMarginUnits, long marginRatioPpm, RiskStatus status, Instant eventTime) {
         public RiskAccountSnapshotResponse {
             Guards.requireNonBlank(accountType, "accountType is required");
             accountType = accountType.trim().toUpperCase();

@@ -12,8 +12,7 @@ public class LoginFactorRepository {
     private final JpaSqlOperations jdbc;
     public LoginFactorRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public List<Factor> factors(long userId) {
-        return jdbc.query(
-                "SELECT method, destination, enabled, verified_at, updated_at FROM gateway_login_factors WHERE user_id = ? ORDER BY method",
+        return jdbc.query("SELECT method, destination, enabled, verified_at, updated_at FROM gateway_login_factors WHERE user_id = ? ORDER BY method",
                 Factor.class, userId);
     }
     public void saveFactor(long userId, String method, String destination, boolean enabled, Instant now) {

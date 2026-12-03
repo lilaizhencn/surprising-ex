@@ -11,8 +11,7 @@ final class GatewayRestCalls {
     static <T> ResponseEntity<T> exchange(RestClient client, URI uri, HttpMethod method, HttpHeaders headers, Object body, Class<T> type) {
         return spec(client, uri, method, headers, body).retrieve().toEntity(type);
     }
-    static <T> ResponseEntity<T> exchange(RestClient client, URI uri, HttpMethod method,
-                                          HttpHeaders headers, Object body, ParameterizedTypeReference<T> type) {
+    static <T> ResponseEntity<T> exchange(RestClient client, URI uri, HttpMethod method, HttpHeaders headers, Object body, ParameterizedTypeReference<T> type) {
         return spec(client, uri, method, headers, body).retrieve().toEntity(type);
     }
     private static RestClient.RequestBodySpec spec(RestClient client, URI uri, HttpMethod method, HttpHeaders headers, Object body) {

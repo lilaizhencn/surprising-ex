@@ -11,11 +11,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.buffer.ByteBufAllocator;
 import io.netty.buffer.ByteBufUtil;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Consumer;
@@ -28,10 +24,7 @@ final class DepthSubscriptionFanout {
         static final EncodedDepth EMPTY = new EncodedDepth(null, null);
         final String message;
         final ByteBuf frame;
-        EncodedDepth(String message, ByteBuf frame) {
-            this.message = message;
-            this.frame = frame;
-        }
+        EncodedDepth(String message, ByteBuf frame) { this.message = message; this.frame = frame; }
     }
     private final ObjectMapper objectMapper;
     private final Map<SubscriptionTopic, Set<ClientConnection>> subscribers;
@@ -53,8 +46,7 @@ final class DepthSubscriptionFanout {
     }
     void registerTopic(SubscriptionTopic topic) {
         if (topic.channel() == WsChannel.DEPTH && topic.productLine() != null) {
-            depthTopics.computeIfAbsent(new DepthBookKey(topic.productLine(), topic.instrumentId()),
-                    ignored -> ConcurrentHashMap.newKeySet()).add(topic);
+            depthTopics.computeIfAbsent(new DepthBookKey(topic.productLine(), topic.instrumentId()), ignored -> ConcurrentHashMap.newKeySet()).add(topic);
         }
     }
     void removeBaseline(SubscriptionTopic topic, String sessionId) {
@@ -73,10 +65,7 @@ final class DepthSubscriptionFanout {
             }
         }
     }
-    void clear() {
-        depthBaselines.clear();
-        depthTopics.clear();
-    }
+    void clear() { depthBaselines.clear(); depthTopics.clear(); }
     boolean hasSubscribers(ProductLine productLine, String instrumentId) {
         if (productLine == null || instrumentId == null) return false;
         Set<SubscriptionTopic> active = depthTopics.get(new DepthBookKey(productLine, instrumentId));
@@ -86,9 +75,7 @@ final class DepthSubscriptionFanout {
         Guards.rejectIf(topic.channel() != WsChannel.DEPTH || topic.productLine() == null, "depth requires an explicit product line");
         Set<SubscriptionTopic> active = depthTopics.get(new DepthBookKey(topic.productLine(), topic.instrumentId()));
         if (Guards.isEmpty(active)) return;
-        for (SubscriptionTopic subscribedTopic : active) {
-            publishDepthForTopic(subscribedTopic, book, version, entityId, eventTime);
-        }
+        for (SubscriptionTopic subscribedTopic : active) { publishDepthForTopic(subscribedTopic, book, version, entityId, eventTime); }
     }
     private void publishDepthForTopic(SubscriptionTopic topic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
         var connections = subscribers.get(topic);
@@ -110,9 +97,7 @@ final class DepthSubscriptionFanout {
                         } else {
                             String message = objectMapper.writeValueAsString(WsServerMessage.event(topic,
                                     new RealtimeWebSocketDispatcher.VersionedEvent(version, entityId, update), eventTime));
-                            ByteBuf frame = connection.supportsZeroCopyFrames()
-                                    ? ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, message)
-                                    : null;
+                            ByteBuf frame = connection.supportsZeroCopyFrames() ? ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, message) : null;
                             encoded = new EncodedDepth(message, frame);
                         }
                         encodedByBaseline.put(previous, encoded);
@@ -122,13 +107,8 @@ final class DepthSubscriptionFanout {
                     fanoutMessages.increment();
                     boolean accepted;
                     if (connection.supportsZeroCopyFrames()) {
-                        ByteBuf frame = encoded.frame != null
-                                ? encoded.frame
-                                : ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, encoded.message);
-                        if (encoded.frame == null) {
-                            encoded = new EncodedDepth(encoded.message, frame);
-                            encodedByBaseline.put(previous, encoded);
-                        }
+                        ByteBuf frame = encoded.frame != null ? encoded.frame : ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, encoded.message);
+                        if (encoded.frame == null) { encoded = new EncodedDepth(encoded.message, frame); encodedByBaseline.put(previous, encoded); }
                         accepted = connection.sendFrames(List.of(frame), List.of(encoded.message));
                     } else {
                         accepted = connection.send(encoded.message);

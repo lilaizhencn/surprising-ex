@@ -4,11 +4,7 @@ import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
@@ -32,15 +28,13 @@ public class GatewayUserRoleRepository {
         return Map.copyOf(roleIdsByUser);
     }
     public void add(long userId, long roleId, Instant now) {
-        jdbcTemplate.update(
-                "INSERT INTO gateway_user_roles (user_id, role_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, role_id) DO NOTHING",
+        jdbcTemplate.update("INSERT INTO gateway_user_roles (user_id, role_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, role_id) DO NOTHING",
                 userId, roleId, now);
     }
     public void replace(long userId, Collection<Long> roleIds, Instant now) {
         jdbcTemplate.update("DELETE FROM gateway_user_roles WHERE user_id = ?", userId);
         if (!roleIds.isEmpty()) {
-            jdbcTemplate.batchUpdate(
-                    "INSERT INTO gateway_user_roles (user_id, role_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, role_id) DO NOTHING",
+            jdbcTemplate.batchUpdate("INSERT INTO gateway_user_roles (user_id, role_id, created_at) VALUES (?, ?, ?) ON CONFLICT (user_id, role_id) DO NOTHING",
                     roleIds.stream().map(roleId -> new Object[]{userId, roleId, now}).toList());
         }
         if (authState != null) authState.reloadUser(userId);

@@ -33,24 +33,16 @@ public final class SectionedCoreSnapshotCodec {
         CoreGuards.rejectIf(accountLaneCount < 1 || accountLaneCount > Long.SIZE, "invalid account lane section count");
         return BASE_SECTION_COUNT + accountLaneCount;
     }
-    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine) {
-        return recovery(snapshot).decode(expectedProductLine);
-    }
-    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine) { return recovery(snapshot).decode(expectedProductLine); }
+    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return recovery(snapshot, configuration.snapshot().maxBytes())
-                .decode(expectedProductLine, configuration, deploymentTopology);
+        return recovery(snapshot, configuration.snapshot().maxBytes()).decode(expectedProductLine, configuration, deploymentTopology);
     }
-    public static TradingCore decodePassive(byte[] snapshot, ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+    public static TradingCore decodePassive(byte[] snapshot, ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return recovery(snapshot, configuration.snapshot().maxBytes())
-                .decodePassive(expectedProductLine, configuration, deploymentTopology);
+        return recovery(snapshot, configuration.snapshot().maxBytes()).decodePassive(expectedProductLine, configuration, deploymentTopology);
     }
-    public static CoreSnapshotManifest manifest(byte[] snapshot, ProductLine expectedProductLine) {
-        return recovery(snapshot).manifest(expectedProductLine);
-    }
+    public static CoreSnapshotManifest manifest(byte[] snapshot, ProductLine expectedProductLine) { return recovery(snapshot).manifest(expectedProductLine); }
     private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot) {
         return recovery(snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes());
     }
@@ -63,21 +55,13 @@ public final class SectionedCoreSnapshotCodec {
 
     /** 编码后的有序字节片段与总长度。 */
     public static final class SectionedSnapshot {
-        @Getter
-        private final List<byte[]> chunks;
-        @Getter
-        private final int length;
-        public SectionedSnapshot(List<byte[]> chunks, int length) {
-            this.chunks = List.copyOf(chunks);
-            this.length = length;
-        }
+        @Getter private final List<byte[]> chunks;
+        @Getter private final int length;
+        public SectionedSnapshot(List<byte[]> chunks, int length) { this.chunks = List.copyOf(chunks); this.length = length; }
         public byte[] toByteArray() {
             byte[] snapshot = new byte[length];
             int offset = 0;
-            for (byte[] chunk : chunks()) {
-                System.arraycopy(chunk, 0, snapshot, offset, chunk.length);
-                offset += chunk.length;
-            }
+            for (byte[] chunk : chunks()) { System.arraycopy(chunk, 0, snapshot, offset, chunk.length); offset += chunk.length; }
             return snapshot;
         }
     }

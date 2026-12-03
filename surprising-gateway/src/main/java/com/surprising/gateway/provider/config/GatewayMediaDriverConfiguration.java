@@ -15,9 +15,7 @@ public class GatewayMediaDriverConfiguration {
     public MediaDriver appMediaDriver(Environment environment) {
         String directory = environment.getRequiredProperty("surprising.realtime.directory");
         Guards.rejectIf(directory.isBlank(), "Realtime driver directory is required");
-        return MediaDriver.launch(new MediaDriver.Context()
-                .aeronDirectoryName(directory)
-                .threadingMode(ThreadingMode.SHARED)
+        return MediaDriver.launch(new MediaDriver.Context().aeronDirectoryName(directory).threadingMode(ThreadingMode.SHARED)
                 // Never delete a live driver's files. Aeron checks the heartbeat before reclaiming stale files.
                 .dirDeleteOnStart(false)
                 // External clients must detect shutdown before reconnecting to the next driver instance.

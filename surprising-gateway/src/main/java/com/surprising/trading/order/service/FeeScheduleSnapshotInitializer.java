@@ -21,8 +21,7 @@ public class FeeScheduleSnapshotInitializer {
         this.cache = cache;
         this.coreImporter = coreImporter;
     }
-    @PostConstruct
-    public void initialize() {
+    @PostConstruct public void initialize() {
         ProductLine productLine = properties.getProductLine();
         var schedules = repository.loadSnapshotSchedules(productLine);
         schedules.forEach(coreImporter::importPolicy);

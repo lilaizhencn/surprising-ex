@@ -8,9 +8,7 @@ import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import java.util.concurrent.locks.LockSupport;
@@ -56,8 +54,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private long occupancySamples;
     private long occupancySum;
     private ClusterCapacityMain(ProductLine productLine, List<String> hosts, String egress, List<String> symbols, long seed, int workers,
-            int connections, int userCount, int asyncInFlight, int warmupSeconds, int durationSeconds, long offeredCommandsPerSecond,
-            Workload workload) {
+            int connections, int userCount, int asyncInFlight, int warmupSeconds, int durationSeconds, long offeredCommandsPerSecond, Workload workload) {
         this.productLine = productLine;
         this.symbols = List.copyOf(symbols);
         this.seed = seed;
@@ -70,34 +67,24 @@ public final class ClusterCapacityMain implements AutoCloseable {
         this.durationSeconds = durationSeconds;
         this.offeredCommandsPerSecond = offeredCommandsPerSecond;
         this.workload = workload;
-        this.ordersPerRequest = workload == Workload.MATCH_BATCH_STREAM
-                ? positiveInt("surprising.aeron.capacity-batch-size", 20) : 1;
+        this.ordersPerRequest = workload == Workload.MATCH_BATCH_STREAM ? positiveInt("surprising.aeron.capacity-batch-size", 20) : 1;
         CoreGuards.rejectIf(ordersPerRequest > PlaceOrderBatchCommand.MAX_ORDERS, "capacity-batch-size exceeds protocol limit");
-        this.symbolLocks = java.util.stream.IntStream.range(0, symbols.size())
-                .mapToObj(ignored -> new Object()).toArray(Object[]::new);
-        this.markGates = java.util.stream.IntStream.range(0, symbols.size())
-                .mapToObj(ignored -> new ClusterMarkPriceGate()).toArray(ClusterMarkPriceGate[]::new);
-        this.capacityMetrics = new CapacityMetrics(offeredCommandsPerSecond == 0
-                ? 0 : Math.max(1, 1_000_000_000L / offeredCommandsPerSecond));
-        this.clients = new AeronClientPool("capacity", productLine, hosts, egress, Duration.ofSeconds(10),
-                connections, "capacity-" + productLine + '-' + seed);
+        this.symbolLocks = java.util.stream.IntStream.range(0, symbols.size()).mapToObj(ignored -> new Object()).toArray(Object[]::new);
+        this.markGates = java.util.stream.IntStream.range(0, symbols.size()).mapToObj(ignored -> new ClusterMarkPriceGate()).toArray(ClusterMarkPriceGate[]::new);
+        this.capacityMetrics = new CapacityMetrics(offeredCommandsPerSecond == 0 ? 0 : Math.max(1, 1_000_000_000L / offeredCommandsPerSecond));
+        this.clients = new AeronClientPool("capacity", productLine, hosts, egress, Duration.ofSeconds(10), connections, "capacity-" + productLine + '-' + seed);
         this.nextOrderId = new AtomicLong(40_000_000_000L + seed * 1_000_000L);
     }
     public static void main(String[] args) throws Exception {
-        if (args.length > 0 && "--local-baseline".equals(args[0])) {
-            runLocalBaseline(args);
-            return;
-        }
+        if (args.length > 0 && "--local-baseline".equals(args[0])) { runLocalBaseline(args); return; }
         ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "LINEAR_PERPETUAL"));
-        List<String> hosts = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(","))
-                .map(String::trim).toList();
+        List<String> hosts = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).toList();
         String egress = System.getProperty("surprising.aeron.egress-hostname", "localhost");
         String symbolPrefix = System.getProperty("surprising.aeron.instrumentId", "15").trim().toUpperCase();
         int symbolCount = positiveInt("surprising.aeron.capacity-instrumentId-count", 128);
         int baseSymbolId = Integer.parseInt(symbolPrefix);
         List<String> symbols = java.util.stream.IntStream.range(0, symbolCount)
-                .mapToObj(index -> String.valueOf(symbolCount == 1 ? baseSymbolId : baseSymbolId * 1000 + index + 1))
-                .toList();
+                .mapToObj(index -> String.valueOf(symbolCount == 1 ? baseSymbolId : baseSymbolId * 1000 + index + 1)).toList();
         long seed = positiveLong("surprising.aeron.capacity-seed", 9901);
         int workers = positiveInt("surprising.aeron.capacity-workers", 4);
         int connections = positiveInt("surprising.aeron.capacity-connections", workers);
@@ -154,25 +141,20 @@ public final class ClusterCapacityMain implements AutoCloseable {
         SteadyMetricsSnapshot steady = capacityMetrics.steadySnapshot(steadyNanos);
         long drainFinalized = Math.subtractExact(metrics.finalized(), steady.finalized());
         if (workload.asynchronous() && (metrics.offered() != metrics.finalized()
-                || metrics.accepted() != metrics.finalized() || metrics.finalized() != 2 * matchCount
-                || metrics.finalized() % ordersPerRequest != 0
+                || metrics.accepted() != metrics.finalized() || metrics.finalized() != 2 * matchCount || metrics.finalized() % ordersPerRequest != 0
                 || submittedRequests.get() != metrics.finalized() / ordersPerRequest + marketDataCommands.get())) {
             throw new IllegalStateException("terminal business/Core/fill counters disagree: offered="
                     + metrics.offered() + " accepted=" + metrics.accepted() + " terminal=" + metrics.finalized()
-                    + " fills=" + matchCount + " submitted=" + submittedRequests.get()
-                    + " mark=" + marketDataCommands.get());
+                    + " fills=" + matchCount + " submitted=" + submittedRequests.get() + " mark=" + marketDataCommands.get());
         }
         log.info("{}", String.format(java.util.Locale.ROOT, "capacity=PASS scope=CLUSTER_NETWORK productLine=%s workload=%s symbols=%d users=%d workers=%d connections=%d "
                         + "targetOfferedPerSec=%d offered=%d accepted=%d finalized=%d matches=%d failures=%d elapsedSeconds=%.3f "
                         + "inclusiveFinalizedPerSec=%.3f inclusiveCoreMatchEventsPerSec=%.3f requestToTerminalP50Micros=%d "
-                        + "requestToTerminalP99Micros=%d requestToTerminalP999Micros=%d "
-                        + "pendingMax=-1 completionQueueMax=-1 fundsDiff=0 bookLevels=0%n",
+                        + "requestToTerminalP99Micros=%d requestToTerminalP999Micros=%d " + "pendingMax=-1 completionQueueMax=-1 fundsDiff=0 bookLevels=0%n",
                 productLine, workload, symbols.size(), userCount, workers, connections, offeredCommandsPerSecond,
                 metrics.offered(), metrics.accepted(), metrics.finalized(), matchCount, failures.get(), elapsedSeconds,
-                metrics.finalizedPerSecond(), matchCount / elapsedSeconds, metrics.p50Micros(), metrics.p99Micros(),
-                metrics.p999Micros()).stripTrailing());
-        log.info("{}", String.format(java.util.Locale.ROOT,
-                "steadyCapacity elapsedSeconds=%.6f terminalBusinessOperations=%d businessOpsPerSec=%.3f "
+                metrics.finalizedPerSecond(), matchCount / elapsedSeconds, metrics.p50Micros(), metrics.p99Micros(), metrics.p999Micros()).stripTrailing());
+        log.info("{}", String.format(java.util.Locale.ROOT, "steadyCapacity elapsedSeconds=%.6f terminalBusinessOperations=%d businessOpsPerSec=%.3f "
                         + "requestToTerminalP50Micros=%d requestToTerminalP90Micros=%d requestToTerminalP95Micros=%d "
                         + "requestToTerminalP99Micros=%d requestToTerminalP999Micros=%d requestToTerminalMaxMicros=%d%n",
                 steadyNanos / 1e9, steady.finalized(), steady.finalizedPerSecond(), steady.p50Micros(),
@@ -261,8 +243,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             start.countDown();
             if (measured) {
                 log.info("measurementStartEpochMillis={} measurementEndEpochMillis={} measurementDurationNanos={}",
-                        startedEpochMillis, Math.addExact(startedEpochMillis, TimeUnit.SECONDS.toMillis(seconds)),
-                        deadline.get() - startedNanos);
+                        startedEpochMillis, Math.addExact(startedEpochMillis, TimeUnit.SECONDS.toMillis(seconds)), deadline.get() - startedNanos);
             }
             executor.shutdown();
             long lastReport = System.nanoTime();
@@ -287,9 +268,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 }
             }
         }
-        if (failures.get() != 0) {
-            throw new IllegalStateException("capacity workload failed count=" + failures.get(), firstFailure.get());
-        }
+        if (failures.get() != 0) { throw new IllegalStateException("capacity workload failed count=" + failures.get(), firstFailure.get()); }
         return new MeasurementWindow(startedNanos, deadline.get(), System.nanoTime());
     }
 
@@ -384,16 +363,14 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     if (batch) {
                         var orders = new java.util.ArrayList<PlaceOrderCommand>(ordersPerRequest);
                         for (int item = 0; item < ordersPerRequest; item++) {
-                            orders.add(order(instrumentId, firstOrderId + item,
-                                    buy ? CoreOrderSide.BUY : CoreOrderSide.SELL, CoreTimeInForce.GTC));
+                            orders.add(order(instrumentId, firstOrderId + item, buy ? CoreOrderSide.BUY : CoreOrderSide.SELL, CoreTimeInForce.GTC));
                         }
                         payload = TradingOrderBatchCodec.encodePlaceOrderBatch(new PlaceOrderBatchCommand(orders));
                     } else {
                         payload = TradingCommandCodec.encodePlaceOrder(order(instrumentId, firstOrderId,
                                 buy ? CoreOrderSide.BUY : CoreOrderSide.SELL, CoreTimeInForce.GTC));
                     }
-                    return commandAsync(batch ? CoreMessageType.PLACE_ORDER_BATCH : CoreMessageType.PLACE_ORDER,
-                            stableId("stream:" + firstOrderId), user, payload);
+                    return commandAsync(batch ? CoreMessageType.PLACE_ORDER_BATCH : CoreMessageType.PLACE_ORDER, stableId("stream:" + firstOrderId), user, payload);
                 }, (response, nanos) -> {
                     CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "stream command rejected " + response.resultCode());
                     long fills = workload == Workload.MATCH_BATCH_STREAM
@@ -443,10 +420,8 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 CoreGuards.rejectStateIf(execution.takerOrderId() != item.orderId() || execution.priceTicks() != PRICE_TICKS || execution.quantitySteps() != QUANTITY_STEPS, "unexpected batch stream execution " + execution);
                 executed += execution.quantitySteps();
             }
-            if (executed > QUANTITY_STEPS || (order == null && executed != QUANTITY_STEPS)
-                    || (order != null && (order.orderId() != item.orderId()
-                    || order.quantitySteps() != QUANTITY_STEPS || order.priceTicks() != PRICE_TICKS
-                    || order.executedQuantitySteps() != executed
+            if (executed > QUANTITY_STEPS || (order == null && executed != QUANTITY_STEPS) || (order != null && (order.orderId() != item.orderId()
+                    || order.quantitySteps() != QUANTITY_STEPS || order.priceTicks() != PRICE_TICKS || order.executedQuantitySteps() != executed
                     || order.remainingQuantitySteps() != QUANTITY_STEPS - executed))) {
                 throw new IllegalStateException("invalid batch stream quantities item=" + item);
             }
@@ -505,17 +480,13 @@ public final class ClusterCapacityMain implements AutoCloseable {
         throttle();
         long started = System.nanoTime();
         if (measured) capacityMetrics.recordOffered();
-        var response = clients.command(CoreMessageType.PLACE_ORDER, stableId("order:" + command.orderId()), userId,
-                TradingCommandCodec.encodePlaceOrder(command));
+        var response = clients.command(CoreMessageType.PLACE_ORDER, stableId("order:" + command.orderId()), userId, TradingCommandCodec.encodePlaceOrder(command));
         CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "capacity order rejected orderId=" + command.orderId() + " userId=" + userId + " status=" + response.commandStatus() + " result=" + response.resultCode());
         record(response, System.nanoTime() - started, measured);
     }
     private void record(CoreResponse response, long latencyNanos, boolean measured) {
         CoreGuards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, "capacity command rejected status=" + response.commandStatus());
-        if (measured) {
-            capacityMetrics.recordAccepted();
-            capacityMetrics.recordFinalized(latencyNanos);
-        }
+        if (measured) { capacityMetrics.recordAccepted(); capacityMetrics.recordFinalized(latencyNanos); }
     }
     private void throttle() {
         if (offeredCommandsPerSecond == 0) return;
@@ -524,9 +495,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         long remaining = permit - System.nanoTime();
         if (remaining > 0) LockSupport.parkNanos(remaining);
     }
-    private void refreshMarkIfDue(String instrumentId, boolean measured) {
-        refreshMarkAsync(instrumentId, measured).join();
-    }
+    private void refreshMarkIfDue(String instrumentId, boolean measured) { refreshMarkAsync(instrumentId, measured).join(); }
     private CompletableFuture<Void> refreshMarkAsync(String instrumentId, boolean measured) {
         if (productLine == ProductLine.SPOT) return CompletableFuture.completedFuture(null);
         int index = symbols.indexOf(instrumentId);
@@ -562,8 +531,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             var response = clients.query(CoreMessageType.LANE_METRICS_QUERY, stableId("lane-metrics:" + phase), 0, new byte[0]);
             CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, "Lane metrics query failed: " + response.resultCode());
             return CoreLaneMetricsCodec.decode(response.data());
-        }, positiveInt("surprising.aeron.matching-engines", 1),
-                positiveInt("surprising.aeron.account-lanes", 2), TimeUnit.SECONDS.toNanos(30));
+        }, positiveInt("surprising.aeron.matching-engines", 1), positiveInt("surprising.aeron.account-lanes", 2), TimeUnit.SECONDS.toNanos(30));
         log.info("actualLaneMetrics phase={} matchingEngines={} accountLanes={} matcherDispatchDepth={} "
                         + "matchingCompletionDepth={} commandContextDepth={} accountQueueDepths={} "
                         + "accountQueueHighWater={} committedCoreSequence={}", phase, view.matchingEngineCount(),
@@ -597,15 +565,11 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private long economicFunds(long userId) {
         var response = clients.query(CoreMessageType.USER_STATE_QUERY, stableId("user-query:" + userId), userId, new byte[0]);
         var user = CoreStateQueryCodec.decodeUserState(response.data());
-        if (productLine == ProductLine.SPOT) {
-            return user.balances().stream().mapToLong(value -> Math.addExact(value.availableUnits(), value.lockedUnits())).sum();
-        }
+        if (productLine == ProductLine.SPOT) return user.balances().stream().mapToLong(value -> Math.addExact(value.availableUnits(), value.lockedUnits())).sum();
         return user.balances().stream().filter(value -> value.asset().equals(settleAsset()))
                 .mapToLong(value -> Math.addExact(value.availableUnits(), value.lockedUnits())).sum();
     }
-    private String instrumentId(int worker, long cycle) {
-        return symbols.get(Math.floorMod(worker + cycle, symbols.size()));
-    }
+    private String instrumentId(int worker, long cycle) { return symbols.get(Math.floorMod(worker + cycle, symbols.size())); }
     private PlaceOrderCommand order(String instrumentId, long orderId, CoreOrderSide side, CoreTimeInForce timeInForce) {
         return order(instrumentId, orderId, side, timeInForce, PRICE_TICKS);
     }
@@ -616,14 +580,12 @@ public final class ClusterCapacityMain implements AutoCloseable {
         ContractType type = ContractType.valueOf(productLine.contractTypeCode());
         long expiry = type.isDelivery() || type.isOption() ? 2_000_000_000_000L : 0;
         return new RegisterInstrumentCommand(instrumentId, "BTC", "USDT", settleAsset(), 1, 1, type.isInverse() ? 1_000 : 1,
-                (type == ContractType.SPOT ? null : new CoreInstrumentRiskLimits(
-                        100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
+                (type == ContractType.SPOT ? null : new CoreInstrumentRiskLimits(100_000, (1_000_000_000_000L / (100_000)), Long.MAX_VALUE, 0, Long.MAX_VALUE,
                         java.util.List.of(new CoreRiskLimitBracket(Long.MAX_VALUE, (1_000_000_000_000L / (100_000)), 100_000, 50_000)))),
                 0, 0, expiry, type.isOption() ? 0 : -1, type.isOption() ? 100 : 0);
     }
     private void adjust(long userId, String asset, long units) {
-        applied(CoreMessageType.ADJUST_BALANCE, userId,
-                TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(asset, units)),
+        applied(CoreMessageType.ADJUST_BALANCE, userId, TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(asset, units)),
                 stableId("fund:" + userId + ':' + asset));
     }
     private void applied(CoreMessageType type, long userId, byte[] payload, UUID commandId) {
@@ -642,8 +604,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private long firstUser(int pair) { return 50_000_000_000L + seed * 1_000L + pair * 2L; }
     private long secondUser(int pair) { return firstUser(pair) + 1; }
     private String settleAsset() {
-        return productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY
-                ? "BTC" : "USDT";
+        return productLine == ProductLine.INVERSE_PERPETUAL || productLine == ProductLine.INVERSE_DELIVERY ? "BTC" : "USDT";
     }
     private static void runLocalBaseline(String[] args) {
         long seed = args.length > 1 ? Long.parseLong(args[1]) : 9901L;
@@ -651,8 +612,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         int makerDepth = args.length > 2 ? Integer.parseInt(args[2]) : 1;
         CoreAcceptFreezeBenchmark.main(new String[]{"25", "5"});
         CoreInMemoryBenchmark.main(new String[]{"25", "5"});
-        CorePerpetualEndToEndBenchmark.BaselineResult perpetual =
-                CorePerpetualEndToEndBenchmark.measure(25, 5, makerDepth);
+        CorePerpetualEndToEndBenchmark.BaselineResult perpetual = CorePerpetualEndToEndBenchmark.measure(25, 5, makerDepth);
         CapacityMetrics finalizationMetrics = new CapacityMetrics(TimeUnit.MILLISECONDS.toNanos(1));
         for (long latency : perpetual.latenciesNanos()) {
             finalizationMetrics.recordOffered();
@@ -661,10 +621,8 @@ public final class ClusterCapacityMain implements AutoCloseable {
         }
         MetricsSnapshot finalization = finalizationMetrics.snapshot(perpetual.elapsedNanos());
         log.info("{}", String.format(java.util.Locale.ROOT, "perpetualEndToEndBenchmark=PASS cycles=%d makerDepth=%d orders=%d matchedQuantity=%d elapsedSeconds=%.3f "
-                        + "finalizedPerSec=%.3f corrected=true expectedIntervalMicros=1000 "
-                        + "p50Micros=%d p99Micros=%d p999Micros=%d pendingMatching=%d%n",
-                perpetual.cycles(), perpetual.makerDepth(), perpetual.finalizedOrders(), perpetual.matchedQuantity(),
-                perpetual.elapsedNanos() / 1_000_000_000.0,
+                        + "finalizedPerSec=%.3f corrected=true expectedIntervalMicros=1000 " + "p50Micros=%d p99Micros=%d p999Micros=%d pendingMatching=%d%n",
+                perpetual.cycles(), perpetual.makerDepth(), perpetual.finalizedOrders(), perpetual.matchedQuantity(), perpetual.elapsedNanos() / 1_000_000_000.0,
                 finalization.finalizedPerSecond(), finalization.p50Micros(), finalization.p99Micros(),
                 finalization.p999Micros(), perpetual.pendingMatching()).stripTrailing());
         log.info("clusterCapacityBaseline=PASS seed={} suite=baseline makerDepth={}", seed, makerDepth);
@@ -691,17 +649,13 @@ public final class ClusterCapacityMain implements AutoCloseable {
             measurementStart = startNanos;
             measurementEnd = endNanos;
         }
-        void recordFinalized(long acceptanceToFinalizationNanos) {
-            recordFinalizedAt(acceptanceToFinalizationNanos, System.nanoTime());
-        }
+        void recordFinalized(long acceptanceToFinalizationNanos) { recordFinalizedAt(acceptanceToFinalizationNanos, System.nanoTime()); }
         synchronized void recordFinalizedAt(long acceptanceToFinalizationNanos, long terminalNanos) {
             CoreGuards.rejectIf(acceptanceToFinalizationNanos <= 0, "acceptance-to-finalization latency must be positive");
-            finalizationLatency.recordValueWithExpectedInterval(
-                    Math.min(acceptanceToFinalizationNanos, HIGHEST_TRACKABLE_NANOS), expectedIntervalNanos);
+            finalizationLatency.recordValueWithExpectedInterval(Math.min(acceptanceToFinalizationNanos, HIGHEST_TRACKABLE_NANOS), expectedIntervalNanos);
             finalized++;
             if (terminalNanos >= measurementStart && terminalNanos < measurementEnd) {
-                steadyFinalizationLatency.recordValueWithExpectedInterval(
-                        Math.min(acceptanceToFinalizationNanos, HIGHEST_TRACKABLE_NANOS), expectedIntervalNanos);
+                steadyFinalizationLatency.recordValueWithExpectedInterval(Math.min(acceptanceToFinalizationNanos, HIGHEST_TRACKABLE_NANOS), expectedIntervalNanos);
                 steadyFinalized++;
             }
         }
@@ -710,8 +664,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             return new SteadyMetricsSnapshot(steadyFinalized, steadyFinalized * 1_000_000_000.0 / elapsedNanos,
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(50)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(99)),
-                    TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(99.9)),
-                    steadyFinalizationLatency.getTotalCount(),
+                    TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(99.9)), steadyFinalizationLatency.getTotalCount(),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(90)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(95)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getMaxValue()));
@@ -740,17 +693,13 @@ public final class ClusterCapacityMain implements AutoCloseable {
             finalizationLatency.reset();
             steadyFinalizationLatency.reset();
         }
-        private long micros(double percentile) {
-            return TimeUnit.NANOSECONDS.toMicros(finalizationLatency.getValueAtPercentile(percentile));
-        }
+        private long micros(double percentile) { return TimeUnit.NANOSECONDS.toMicros(finalizationLatency.getValueAtPercentile(percentile)); }
     }
     record MetricsSnapshot(long offered, long accepted, long finalized, double finalizedPerSecond,
-                           long p50Micros, long p99Micros, long p999Micros, long correctedSampleCount,
-                           long p90Micros, long p95Micros, long maxMicros) {}
+                           long p50Micros, long p99Micros, long p999Micros, long correctedSampleCount, long p90Micros, long p95Micros, long maxMicros) {}
 
     /** Terminal increments and latency within the fixed window, excluding warmup and drain. */
-    record SteadyMetricsSnapshot(long finalized, double finalizedPerSecond,
-                                 long p50Micros, long p99Micros, long p999Micros, long correctedSampleCount,
+    record SteadyMetricsSnapshot(long finalized, double finalizedPerSecond, long p50Micros, long p99Micros, long p999Micros, long correctedSampleCount,
                                  long p90Micros, long p95Micros, long maxMicros) { }
     private static void printLatency(String business, SteadyMetricsSnapshot m) {
         log.info("latencyBusiness={} samples={} requestToTerminalMicros p50={} p90={} p95={} p99={} p999={} max={}", business, m.finalized(), m.p50Micros(), m.p90Micros(), m.p95Micros(), m.p99Micros(), m.p999Micros(), m.maxMicros());
@@ -785,6 +734,5 @@ public final class ClusterCapacityMain implements AutoCloseable {
         boolean stream() { return this == MATCH_STREAM || this == MATCH_BATCH_STREAM; }
         boolean asynchronous() { return this == MATCH_ASYNC || stream(); }
     }
-    @Override
-    public void close() { clients.close(); }
+    @Override public void close() { clients.close(); }
 }

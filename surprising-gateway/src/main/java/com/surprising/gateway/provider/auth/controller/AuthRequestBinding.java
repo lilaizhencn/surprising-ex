@@ -4,9 +4,7 @@ import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import com.surprising.trading.api.utils.Guards;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
 
 /** HTTP身份及权限输入绑定；账号开关、认证和权限决策留在Service。 */
 public final class AuthRequestBinding {

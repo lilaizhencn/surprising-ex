@@ -14,7 +14,5 @@ public class ProductTransferReconciliationTask {
         this.properties = properties;
     }
     @Scheduled(fixedDelayString = "${surprising.gateway.product-transfer.reconciliation-delay:5s}")
-    public void reconcileProductTransfers() {
-        coordinator.reconcile(properties.getProductTransfer().getReconciliationBatchSize());
-    }
+    public void reconcileProductTransfers() { coordinator.reconcile(properties.getProductTransfer().getReconciliationBatchSize()); }
 }

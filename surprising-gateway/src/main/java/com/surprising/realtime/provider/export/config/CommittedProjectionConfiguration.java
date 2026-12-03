@@ -30,12 +30,9 @@ public class CommittedProjectionConfiguration {
             throw failure;
         }
     }
-    @Bean
-    public static PersistenceExceptionTranslationPostProcessor committedProjectionExceptionTranslation() {
+    @Bean public static PersistenceExceptionTranslationPostProcessor committedProjectionExceptionTranslation() {
         return new PersistenceExceptionTranslationPostProcessor();
     }
     @Bean
-    public TransactionTemplate committedProjectionTransactions(PlatformTransactionManager transactions) {
-        return new TransactionTemplate(transactions);
-    }
+    public TransactionTemplate committedProjectionTransactions(PlatformTransactionManager transactions) { return new TransactionTemplate(transactions); }
 }

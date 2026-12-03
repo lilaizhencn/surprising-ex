@@ -15,16 +15,13 @@ import org.springframework.security.web.csrf.CsrfTokenRepository;
  */
 public final class BrowserCsrfTokens implements CsrfTokenRepository {
     private final Map<String, CookieCsrfTokenRepository> repositories;
-    public BrowserCsrfTokens(GatewayProperties properties) {
-        repositories = Map.of("web", repository(properties, "web"), "admin", repository(properties, "admin"));
-    }
+    public BrowserCsrfTokens(GatewayProperties properties) { repositories = Map.of("web", repository(properties, "web"), "admin", repository(properties, "admin")); }
     private static CookieCsrfTokenRepository repository(GatewayProperties properties, String client) {
         var repository = new CookieCsrfTokenRepository();
         repository.setCookieName(BrowserSessionCookies.csrfCookieName(client));
         repository.setHeaderName("X-CSRF-Token");
         repository.setCookieCustomizer(cookie -> {
-            cookie.httpOnly(false).secure(properties.getSecurity().isBrowserCookieSecure())
-                    .sameSite("Lax").path("/");
+            cookie.httpOnly(false).secure(properties.getSecurity().isBrowserCookieSecure()).sameSite("Lax").path("/");
             String domain = properties.getSecurity().getBrowserCookieDomain();
             if (Guards.hasText(domain)) cookie.domain(domain);
         });

@@ -10,8 +10,7 @@ public final class SubAccountModels {
             @NotBlank @Size(min = 3, max = 32) String subAccountName,
             String permissions) {
     }
-    public record SubAccountRecord(long id, long parentUserId, long subUserId, String subAccountName, String permissions, String status,
-            Instant createdAt) {
+    public record SubAccountRecord(long id, long parentUserId, long subUserId, String subAccountName, String permissions, String status, Instant createdAt) {
     }
     public record SubAccountTransferRequest(
             @Positive long subUserId,
@@ -20,8 +19,7 @@ public final class SubAccountModels {
             @Positive long amountUnits,
             ProductLine productLine) {
     }
-    public record SubAccountTransferResponse(String transferId, long fromUserId, long toUserId, String asset, long amountUnits,
-            String status, Instant timestamp) {
+    public record SubAccountTransferResponse(String transferId, long fromUserId, long toUserId, String asset, long amountUnits, String status, Instant timestamp) {
     }
     public record SwitchOperatingAccountRequest(Long userId) {
     }

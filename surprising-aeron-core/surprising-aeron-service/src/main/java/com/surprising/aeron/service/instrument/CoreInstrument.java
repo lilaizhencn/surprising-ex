@@ -14,14 +14,10 @@ import lombok.experimental.Accessors;
 /** 单个标的的身份与配置外壳。整数身份固定，配置和维护状态以两个 volatile 引用分别发布。业务转换保留外壳供已有订单引用，更新时换不可变配置。volatile 只保证各引用可见，不把两项变更合成原子事务。 */
 @Accessors(fluent = true, chain = false)
 public final class CoreInstrument {
-    @Getter
-    private final String instrumentId;
-    @Getter
-    private final int instrumentIdValue;
-    @Getter
-    private volatile Configuration configuration;
-    @Getter
-    private volatile CoreInstrumentMaintenance maintenance;
+    @Getter private final String instrumentId;
+    @Getter private final int instrumentIdValue;
+    @Getter private volatile Configuration configuration;
+    @Getter private volatile CoreInstrumentMaintenance maintenance;
     public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
@@ -50,35 +46,29 @@ public final class CoreInstrument {
         this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
                 settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
                 strikePriceTicks, maintenance, instrumentStatus, marketOrderEnabled, postOnlyEnabled, reduceOnlyEnabled,
-                supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits,
-                contractType == ContractType.SPOT ? null : CoreOrderProtection.initial());
+                supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits, contractType == ContractType.SPOT ? null : CoreOrderProtection.initial());
     }
     public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
             CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
             OptionType optionType, long strikePriceTicks, CoreInstrumentMaintenance maintenance,
             InstrumentStatus instrumentStatus, boolean marketOrderEnabled, boolean postOnlyEnabled,
-            boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits,
-            CoreOrderProtection orderProtection) {
+            boolean reduceOnlyEnabled, int supportedOrderTypeMask, int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
         this.instrumentIdValue = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         this.instrumentId = instrumentId;
-        this.configuration = new Configuration(
-                Objects.requireNonNull(contractType, "contractType"), AssetBalance.normalizeAsset(baseAsset),
+        this.configuration = new Configuration(Objects.requireNonNull(contractType, "contractType"), AssetBalance.normalizeAsset(baseAsset),
                 AssetBalance.normalizeAsset(quoteAsset), AssetBalance.normalizeAsset(settleAsset),
                 notionalMultiplierUnits, priceTickUnits, settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm,
-                expiryEpochMillis, optionType, strikePriceTicks,
-                Objects.requireNonNull(instrumentStatus, "instrumentStatus"), marketOrderEnabled, postOnlyEnabled,
+                expiryEpochMillis, optionType, strikePriceTicks, Objects.requireNonNull(instrumentStatus, "instrumentStatus"), marketOrderEnabled, postOnlyEnabled,
                 reduceOnlyEnabled, supportedOrderTypeMask, supportedTimeInForceMask, quantityStepUnits, orderProtection);
         this.maintenance = Objects.requireNonNull(maintenance, "maintenance");
         validate();
     }
     public CoreInstrument(String instrumentId, ContractType contractType, String baseAsset, String quoteAsset, String settleAsset,
             long notionalMultiplierUnits, long priceTickUnits, long settleScaleUnits,
-            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis,
-            OptionType optionType, long strikePriceTicks) {
+            CoreInstrumentRiskLimits riskLimits, long makerFeeRatePpm, long takerFeeRatePpm, long expiryEpochMillis, OptionType optionType, long strikePriceTicks) {
         this(instrumentId, contractType, baseAsset, quoteAsset, settleAsset, notionalMultiplierUnits, priceTickUnits,
-                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType,
-                strikePriceTicks, CoreInstrumentMaintenance.TRADING);
+                settleScaleUnits, riskLimits, makerFeeRatePpm, takerFeeRatePpm, expiryEpochMillis, optionType, strikePriceTicks, CoreInstrumentMaintenance.TRADING);
     }
     public CoreInstrument captureForQuery() { return new CoreInstrument(instrumentId, configuration, maintenance); }
     private CoreInstrument(String instrumentId, Configuration configuration, CoreInstrumentMaintenance maintenance) {
@@ -123,9 +113,7 @@ public final class CoreInstrument {
     public boolean reduceOnlyEnabled() { return configuration.reduceOnlyEnabled(); }
     public int supportedOrderTypeMask() { return configuration.supportedOrderTypeMask(); }
     public int supportedTimeInForceMask() { return configuration.supportedTimeInForceMask(); }
-    public void updateMaintenance(CoreInstrumentMaintenance maintenance) {
-        this.maintenance = Objects.requireNonNull(maintenance, "maintenance");
-    }
+    public void updateMaintenance(CoreInstrumentMaintenance maintenance) { this.maintenance = Objects.requireNonNull(maintenance, "maintenance"); }
     public void requireTrading(boolean reduceOnly) {
         InstrumentStatus status = instrumentStatus();
         if (status != InstrumentStatus.TRADING && !(status == InstrumentStatus.SETTLING && reduceOnly)) {
@@ -139,37 +127,27 @@ public final class CoreInstrument {
                 && !(mode == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.REDUCE_ONLY && reduceOnly)) {
             throw new CoreStateRejectedException("INSTRUMENT_NOT_TRADING", "instrument is under maintenance");
         }
-        if (reduceOnly && !reduceOnlyEnabled()) {
-            throw new CoreStateRejectedException("REDUCE_ONLY_DISABLED", "reduce-only orders are disabled");
-        }
+        if (reduceOnly && !reduceOnlyEnabled()) { throw new CoreStateRejectedException("REDUCE_ONLY_DISABLED", "reduce-only orders are disabled"); }
     }
     public void requireOrderEnabled(com.surprising.aeron.protocol.PlaceOrderCommand command) {
         requireOrderEnabled(command.orderType(), command.timeInForce(), command.postOnly(), command.reduceOnly());
     }
     public void requireOrderEnabled(com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType orderType,
-                                    com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce,
-                                    boolean postOnly, boolean reduceOnly) {
+                                    com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce timeInForce, boolean postOnly, boolean reduceOnly) {
         requireTrading(reduceOnly);
         int orderTypeBit = 1 << (orderType.wireCode() - 1);
         int timeInForceBit = 1 << (timeInForce.wireCode() - 1);
-        if ((supportedOrderTypeMask() & orderTypeBit) == 0) {
-            throw new CoreStateRejectedException("ORDER_TYPE_DISABLED", "order type is not enabled");
-        }
-        if ((supportedTimeInForceMask() & timeInForceBit) == 0) {
-            throw new CoreStateRejectedException("TIME_IN_FORCE_DISABLED", "time in force is not enabled");
-        }
+        if ((supportedOrderTypeMask() & orderTypeBit) == 0) { throw new CoreStateRejectedException("ORDER_TYPE_DISABLED", "order type is not enabled"); }
+        if ((supportedTimeInForceMask() & timeInForceBit) == 0) { throw new CoreStateRejectedException("TIME_IN_FORCE_DISABLED", "time in force is not enabled"); }
         if (orderType == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.MARKET && !marketOrderEnabled()) {
             throw new CoreStateRejectedException("MARKET_ORDER_DISABLED", "market orders are disabled");
         }
-        if (postOnly && !postOnlyEnabled()) {
-            throw new CoreStateRejectedException("POST_ONLY_DISABLED", "post-only orders are disabled");
-        }
+        if (postOnly && !postOnlyEnabled()) { throw new CoreStateRejectedException("POST_ONLY_DISABLED", "post-only orders are disabled"); }
     }
     public boolean administrativeSettlement(com.surprising.aeron.protocol.CoreProtocolModels.SettleInstrumentCommand command) {
         var maintenance = maintenance();
         return maintenance.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.SETTLEMENT
-                && maintenance.taskId() == command.settlementId()
-                && maintenance.settlementPriceTicks() == command.settlementPriceTicks();
+                && maintenance.taskId() == command.settlementId() && maintenance.settlementPriceTicks() == command.settlementPriceTicks();
     }
     private void validate() {
         Configuration configuration = this.configuration;
@@ -177,33 +155,25 @@ public final class CoreInstrument {
             throw new CoreStateRejectedException("INVALID_COMMAND", "base and quote assets must differ");
         }
         if (configuration.notionalMultiplierUnits() <= 0 || configuration.priceTickUnits() <= 0 || configuration.quantityStepUnits() <= 0
-                || configuration.settleScaleUnits() <= 0
-                || configuration.instrumentStatus() == null
-                || configuration.supportedOrderTypeMask() <= 0
-                || (configuration.supportedOrderTypeMask() & ~0b11) != 0
-                || configuration.supportedTimeInForceMask() <= 0
+                || configuration.settleScaleUnits() <= 0 || configuration.instrumentStatus() == null || configuration.supportedOrderTypeMask() <= 0
+                || (configuration.supportedOrderTypeMask() & ~0b11) != 0 || configuration.supportedTimeInForceMask() <= 0
                 || (configuration.supportedTimeInForceMask() & ~0b1111) != 0) {
             throw new IllegalArgumentException("invalid instrument");
         }
         CoreGuards.rejectIf(configuration.contractType().isDelivery() && configuration.expiryEpochMillis() <= 0, "delivery instrument requires expiry time");
         if (configuration.contractType().isOption()) {
-            if (configuration.expiryEpochMillis() <= 0 || configuration.optionType() == null
-                    || configuration.strikePriceTicks() <= 0) {
+            if (configuration.expiryEpochMillis() <= 0 || configuration.optionType() == null || configuration.strikePriceTicks() <= 0) {
                 throw new IllegalArgumentException("option instrument requires expiry, type, and strike");
             }
         }
     }
-    @Override
-    public boolean equals(Object other) {
+    @Override public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof CoreInstrument that)) return false;
-        return instrumentId.equals(that.instrumentId) && configuration.equals(that.configuration)
-                && maintenance.equals(that.maintenance);
+        return instrumentId.equals(that.instrumentId) && configuration.equals(that.configuration) && maintenance.equals(that.maintenance);
     }
-    @Override
-    public int hashCode() { return Objects.hash(instrumentId, configuration); }
-    @Override
-    public String toString() {
+    @Override public int hashCode() { return Objects.hash(instrumentId, configuration); }
+    @Override public String toString() {
         Configuration current = configuration;
         return "CoreInstrument[instrumentId=" + instrumentId + ", contractType=" + current.contractType()
                 + ", baseAsset=" + current.baseAsset() + ", quoteAsset=" + current.quoteAsset()
@@ -236,20 +206,13 @@ public final class CoreInstrument {
             int supportedTimeInForceMask, long quantityStepUnits, CoreOrderProtection orderProtection) {
         public Configuration {
             Objects.requireNonNull(contractType, "contractType");
-            orderProtection = contractType == ContractType.SPOT ? null
-                    : Objects.requireNonNull(orderProtection, "orderProtection");
+            orderProtection = contractType == ContractType.SPOT ? null : Objects.requireNonNull(orderProtection, "orderProtection");
             CoreGuards.rejectIf((contractType == ContractType.SPOT) != (riskLimits == null), "risk limits are required only for derivative instruments");
             if (riskLimits != null) riskLimits = riskLimits.forProduct(contractType.productLine());
             if (contractType != ContractType.SPOT) quantityStepUnits = 1;
-            if (!contractType.isInverse()) {
-                priceTickUnits = 1;
-                settleScaleUnits = 1;
-            }
+            if (!contractType.isInverse()) { priceTickUnits = 1; settleScaleUnits = 1; }
             if (!contractType.isDelivery() && !contractType.isOption()) expiryEpochMillis = 0;
-            if (!contractType.isOption()) {
-                optionType = null;
-                strikePriceTicks = 0;
-            }
+            if (!contractType.isOption()) { optionType = null; strikePriceTicks = 0; }
             Objects.requireNonNull(instrumentStatus, "instrumentStatus");
         }
     }

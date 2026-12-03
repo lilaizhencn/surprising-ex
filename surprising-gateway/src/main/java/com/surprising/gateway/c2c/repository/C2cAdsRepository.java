@@ -83,8 +83,7 @@ public class C2cAdsRepository {
                 INSERT INTO c2c_ads(ad_id, maker_user_id, market_id, side, price, total_units, available_units, min_fiat, max_fiat,
                     method_codes, payment_account_ids, payment_window_seconds, terms, min_counterparty_completed, status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text[], ?::uuid[], ?, ?, ?, ?) RETURNING *
-                """, this::read, id, userId, market, side, price, quantity, quantity, minFiat, maxFiat,
-                array(methods), array(accounts), window, terms, minCompleted, status);
+                """, this::read, id, userId, market, side, price, quantity, quantity, minFiat, maxFiat, array(methods), array(accounts), window, terms, minCompleted, status);
     }
     public List<C2cAd> mine(long userId, int limit) {
         return jdbc.query("SELECT * FROM c2c_ads WHERE maker_user_id=? ORDER BY created_at DESC, ad_id LIMIT ?", this::read, userId, limit);
@@ -98,9 +97,7 @@ public class C2cAdsRepository {
                 ORDER BY a.updated_at, a.ad_id LIMIT ?
                 """, this::read, limit);
     }
-    public void setStatus(UUID id, String status) {
-        jdbc.update("UPDATE c2c_ads SET status=?, revision=revision+1, updated_at=now() WHERE ad_id=?", status, id);
-    }
+    public void setStatus(UUID id, String status) { jdbc.update("UPDATE c2c_ads SET status=?, revision=revision+1, updated_at=now() WHERE ad_id=?", status, id); }
     public void allocate(C2cAd ad, long units) {
         if (jdbc.update("UPDATE c2c_ads SET available_units=available_units-?, reserved_units=reserved_units+?, updated_at=now() WHERE ad_id=? AND status='ACTIVE' AND revision=? AND available_units>=?",
                 units, units, ad.id(), ad.revision(), units) != 1)
@@ -124,8 +121,7 @@ public class C2cAdsRepository {
                 r.getLong("completed_units"), r.getLong("closed_units"), r.getBigDecimal("min_fiat"), r.getBigDecimal("max_fiat"),
                 Arrays.stream((String[]) r.getArray("method_codes").getArray()).toList(),
                 Arrays.stream((UUID[]) r.getArray("payment_account_ids").getArray()).toList(),
-                r.getInt("payment_window_seconds"), r.getString("terms"), r.getInt("min_counterparty_completed"),
-                r.getString("status"), r.getLong("revision"));
+                r.getInt("payment_window_seconds"), r.getString("terms"), r.getInt("min_counterparty_completed"), r.getString("status"), r.getLong("revision"));
     }
     private static String array(List<?> values) {
         return "{" + String.join(",", values.stream().map(Object::toString).toList()) + "}";

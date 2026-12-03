@@ -37,8 +37,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
         this.wakeups = wakeups;
         this.marketMakerServiceProvider = marketMakerServiceProvider;
     }
-    @Override
-    protected Set<ProductLine> productLines() {
+    @Override protected Set<ProductLine> productLines() {
         var lines = new java.util.LinkedHashSet<ProductLine>();
         if (properties.getProductLine() != null) { lines.add(properties.getProductLine()); }
         for (var strategy : properties.getStrategies()) {
@@ -49,8 +48,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
         }
         return java.util.Collections.unmodifiableSet(lines);
     }
-    @Override
-    protected String serviceName() { return "做市服务"; }
+    @Override protected String serviceName() { return "做市服务"; }
 
     /**
      * 定时通过 RPC 拉取合约最新快照，检测状态或规格变更并实时调整做市状态。
@@ -70,9 +68,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
         if (snapshot == null || snapshot.instruments() == null) return;
         MarketMakerService service = marketMakerServiceProvider.getIfAvailable();
         for (InstrumentResponse latest : snapshot.instruments()) {
-            if (latest == null || latest.contractType() == null || latest.contractType().productLine() != productLine) {
-                continue;
-            }
+            if (latest == null || latest.contractType() == null || latest.contractType().productLine() != productLine) { continue; }
             int instrumentId = latest.instrumentId();
             String idStr = String.valueOf(instrumentId);
             var currentOpt = snapshotCache.current(productLine, instrumentId);
@@ -81,10 +77,8 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
                 isChanged = true;
             } else {
                 InstrumentResponse existing = currentOpt.get();
-                if (existing.status() != latest.status()
-                        || existing.changeId() != latest.changeId()
-                        || !Objects.equals(existing.makerFeeRatePpm(), latest.makerFeeRatePpm())
-                        || existing.priceTickUnits() != latest.priceTickUnits()
+                if (existing.status() != latest.status() || existing.changeId() != latest.changeId()
+                        || !Objects.equals(existing.makerFeeRatePpm(), latest.makerFeeRatePpm()) || existing.priceTickUnits() != latest.priceTickUnits()
                         || existing.quantityStepUnits() != latest.quantityStepUnits()) {
                     isChanged = true;
                     log.info("检测到合约规格/状态变更: productLine={} instrumentId={} 旧状态={} 新状态={} 版本={}",

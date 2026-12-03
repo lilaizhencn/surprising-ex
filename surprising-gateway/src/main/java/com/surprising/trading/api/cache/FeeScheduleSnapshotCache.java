@@ -4,13 +4,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -20,8 +14,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * replace/apply 入口更新，避免不同节点出现不同的优先级解析逻辑。</p>
  */
 public final class FeeScheduleSnapshotCache {
-    private static final Comparator<FeeScheduleResponse> EFFECTIVE_ORDER =
-            Comparator.comparingInt((FeeScheduleResponse value) -> sourcePriority(value.sourceType()))
+    private static final Comparator<FeeScheduleResponse> EFFECTIVE_ORDER = Comparator.comparingInt((FeeScheduleResponse value) -> sourcePriority(value.sourceType()))
                     .thenComparingInt(value -> value.instrumentId() == null ? 1 : 0)
                     .thenComparing(FeeScheduleResponse::effectiveTime, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(Comparator.comparingLong(FeeScheduleResponse::feeScheduleId).reversed());
@@ -52,19 +45,14 @@ public final class FeeScheduleSnapshotCache {
      * 分叉，不能让后到事件静默覆盖前一个费率。</p>
      */
     public ApplyResult apply(FeeScheduleEvent event) {
-        if (event == null || event.schedule() == null || event.productLine() != event.schedule().productLine()) {
-            return ApplyResult.INVALID;
-        }
+        if (event == null || event.schedule() == null || event.productLine() != event.schedule().productLine()) { return ApplyResult.INVALID; }
         ProductLine productLine = event.productLine();
         ScheduleKey key = new ScheduleKey(productLine, event.feeScheduleId());
         FeeScheduleResponse incoming = immutable(event.schedule());
         ApplyResult[] result = {ApplyResult.APPLIED};
         state.updateAndGet(previous -> {
             FeeScheduleResponse existing = previous.schedules().get(key);
-            if (existing != null && compareRevision(incoming, existing) < 0) {
-                result[0] = ApplyResult.STALE;
-                return previous;
-            }
+            if (existing != null && compareRevision(incoming, existing) < 0) { result[0] = ApplyResult.STALE; return previous; }
             if (existing != null && compareRevision(incoming, existing) == 0) {
                 result[0] = existing.equals(incoming) ? ApplyResult.STALE : ApplyResult.CONFLICT;
                 return previous;
@@ -77,16 +65,11 @@ public final class FeeScheduleSnapshotCache {
         });
         return result[0];
     }
-    public boolean initialized(ProductLine productLine) {
-        return productLine != null && state.get().initializedProductLines().contains(productLine);
-    }
+    public boolean initialized(ProductLine productLine) { return productLine != null && state.get().initializedProductLines().contains(productLine); }
     public List<FeeScheduleResponse> schedules(ProductLine productLine) {
         if (productLine == null) { return List.of(); }
-        return state.get().schedules().entrySet().stream()
-                .filter(entry -> entry.getKey().productLine() == productLine)
-                .map(Map.Entry::getValue)
-                .sorted(Comparator.comparingLong(FeeScheduleResponse::feeScheduleId))
-                .toList();
+        return state.get().schedules().entrySet().stream().filter(entry -> entry.getKey().productLine() == productLine).map(Map.Entry::getValue)
+                .sorted(Comparator.comparingLong(FeeScheduleResponse::feeScheduleId)).toList();
     }
 
     /** 读取单条本地费率事实；管理写入和禁用都必须基于该快照，不得回查数据库。 */
@@ -100,14 +83,10 @@ public final class FeeScheduleSnapshotCache {
         if (!initialized(productLine) || userId <= 0 || Guards.isBlank(instrumentId)) { return Optional.empty(); }
         String normalizedSymbol = normalize(instrumentId);
         Instant effectiveAt = now == null ? Instant.now() : now;
-        return state.get().schedules().values().stream()
-                .filter(value -> value.productLine() == productLine && value.userId() == userId
-                        && (value.instrumentId() == null || normalizedSymbol.equals(normalize(value.instrumentId())))
-                        && value.status() == FeeScheduleStatus.ACTIVE
+        return state.get().schedules().values().stream().filter(value -> value.productLine() == productLine && value.userId() == userId
+                        && (value.instrumentId() == null || normalizedSymbol.equals(normalize(value.instrumentId()))) && value.status() == FeeScheduleStatus.ACTIVE
                         && (value.effectiveTime() == null || !value.effectiveTime().isAfter(effectiveAt))
-                        && (value.expireTime() == null || value.expireTime().isAfter(effectiveAt)))
-                .sorted(EFFECTIVE_ORDER)
-                .findFirst();
+                        && (value.expireTime() == null || value.expireTime().isAfter(effectiveAt))).sorted(EFFECTIVE_ORDER).findFirst();
     }
     private static FeeScheduleResponse immutable(FeeScheduleResponse value) {
         return new FeeScheduleResponse(value.feeScheduleId(), value.productLine(), value.userId(),
@@ -133,9 +112,7 @@ public final class FeeScheduleSnapshotCache {
         };
     }
     private static String normalize(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
-    private static void requireProductLine(ProductLine productLine) {
-        Guards.requireNonNull(productLine, "productLine is required");
-    }
+    private static void requireProductLine(ProductLine productLine) { Guards.requireNonNull(productLine, "productLine is required"); }
     private record ScheduleKey(ProductLine productLine, long feeScheduleId) {
     }
     private record State(Map<ScheduleKey, FeeScheduleResponse> schedules, Set<ProductLine> initializedProductLines) {

@@ -66,16 +66,14 @@ public class CustodyWalletController {
                                               @RequestParam(required = false) String chain,
                                               @RequestParam(required = false) String asset,
                                               @RequestParam(defaultValue = "50") int limit) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> walletClient.deposits(principal(authorization).userId(), chain, asset, limit));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> walletClient.deposits(principal(authorization).userId(), chain, asset, limit));
     }
     @GetMapping("/withdrawals")
     public List<Map<String, Object>> withdrawals(@RequestHeader("Authorization") String authorization,
                                                  @RequestParam(required = false) String chain,
                                                  @RequestParam(required = false) String asset,
                                                  @RequestParam(defaultValue = "50") int limit) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE,
-                () -> withdrawalService.history(principal(authorization).userId(), chain, asset, limit));
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> withdrawalService.history(principal(authorization).userId(), chain, asset, limit));
     }
     @GetMapping("/withdrawals/submission")
     public Map<String, Object> submission(@RequestHeader("Authorization") String authorization, @RequestParam String reference) {
@@ -146,17 +144,11 @@ public class CustodyWalletController {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "security verification is required or invalid");
         }
     }
-    private JwtPrincipal principal(String authorization) {
-        return GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization);
-    }
+    private JwtPrincipal principal(String authorization) { return GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization); }
     private void requireParentOperatingAccount(JwtPrincipal principal) {
-        if (principal.operatingUserId() != principal.userId()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "sub-account cannot withdraw");
-        }
+        if (principal.operatingUserId() != principal.userId()) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, "sub-account cannot withdraw"); }
     }
-    private ResponseStatusException badRequest(IllegalArgumentException ex) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-    }
+    private ResponseStatusException badRequest(IllegalArgumentException ex) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
     public record DepositAddressRequest(@NotBlank @Pattern(regexp = "[A-Z0-9]{2,20}") String asset,
                                         @NotBlank @Pattern(regexp = "[A-Z0-9][A-Z0-9_-]{0,31}") String network) {
     }

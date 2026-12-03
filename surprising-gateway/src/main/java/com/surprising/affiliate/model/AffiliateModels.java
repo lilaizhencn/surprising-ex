@@ -30,8 +30,7 @@ public final class AffiliateModels {
     @NotBlank @Pattern(regexp = "[1-9][0-9]{0,18}") String userId,
     @NotBlank @Size(max = 1000) String reason
   ) {}
-  public record Invitation(String code, String inviterId, String targetUserId, boolean cooperation, Integer sharePpm, Instant expiresAt,
-    String acceptedBy
+  public record Invitation(String code, String inviterId, String targetUserId, boolean cooperation, Integer sharePpm, Instant expiresAt, String acceptedBy
   ) {}
   public record TeamTerm(long termId, long parentId, long childId, int sharePpm) {}
   public record Node(long userId, boolean kolEnabled, Integer ratePpm) {}

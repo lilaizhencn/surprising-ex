@@ -52,11 +52,8 @@ public final class CoreInMemoryBenchmark {
     private static PlaceOrderCommand place(long orderId) {
         return new PlaceOrderCommand(orderId, SYMBOL, CoreOrderSide.BUY, 1_000, 1, false, CoreMarginMode.CROSS, CorePositionSide.NET, CoreOrderType.LIMIT, CoreTimeInForce.GTC, false, "bench-" + orderId);
     }
-    private static RegisterInstrumentCommand instrument() {
-        return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0);
-    }
-    private static void applied(TradingCore state, CoreMessageType type, CommandSource source,
-                                long sourceSequence, long correlationId, byte[] payload) {
+    private static RegisterInstrumentCommand instrument() { return new RegisterInstrumentCommand(SYMBOL, "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0); }
+    private static void applied(TradingCore state, CoreMessageType type, CommandSource source, long sourceSequence, long correlationId, byte[] payload) {
         CoreMessage message = new CoreMessage(CoreMessageHeader.command(type, UUID.randomUUID(), ProductLine.SPOT,
                 source, source == CommandSource.OPERATIONS ? 9 : 7, sourceSequence, USER_ID, 1_000, correlationId), payload);
         int pendingBefore = state.pendingMatching().size();
@@ -73,8 +70,7 @@ public final class CoreInMemoryBenchmark {
         while (state.pendingMatching().size() > pendingBefore) {
             long sequence = state.pendingMatching().firstSequence();
             long deadline = System.nanoTime() + 30_000_000_000L;
-            com.surprising.aeron.service.matcher.OrderMatchingResult matching =
-                    BenchmarkMatchingAwait.awaitMatchingResult(state, sequence, 30_000_000_000L);
+            com.surprising.aeron.service.matcher.OrderMatchingResult matching = BenchmarkMatchingAwait.awaitMatchingResult(state, sequence, 30_000_000_000L);
             CoreGuards.rejectStateIf(matching == null, "benchmark matching timed out");
             CoreResponse completed = null;
             while (completed == null && System.nanoTime() < deadline) {

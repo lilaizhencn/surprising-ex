@@ -36,8 +36,7 @@ public class MfaRecoveryService {
     private final SecurityNotificationService notifications;
     public MfaRecoveryService(AuthPersistenceService users, GatewayAuthChallengeRepository challenges,
                               LoginVerificationService loginVerification, MfaRecoveryRepository recovery, ComplianceKycRepository kyc,
-                              KycDocumentService documents, PasswordHasher passwords,
-                              GatewayProperties properties, EmailMessageSender email,
+                              KycDocumentService documents, PasswordHasher passwords, GatewayProperties properties, EmailMessageSender email,
                               ObjectProvider<SmsMessageSender> sms, AdminAuditRepository audit, SecurityNotificationService notifications) {
         this.users = users; this.challenges = challenges; this.loginVerification = loginVerification;
         this.recovery = recovery;
@@ -71,8 +70,7 @@ public class MfaRecoveryService {
         Guards.rejectStateIf(challenges.findActive(userId, PURPOSE, destination, now).isPresent(), "A recovery code was already sent. Check your inbox or messages.");
         boolean simulated = properties.getSecurity().isSimulatedVerificationCodesEnabled();
         String code = AuthCodeFormats.sixDigitCode(simulated);
-        var challenge = challenges.create(userId, PURPOSE, channel, destination,
-                digest(code, userId, destination), now.plusSeconds(300), requestIp, now);
+        var challenge = challenges.create(userId, PURPOSE, channel, destination, digest(code, userId, destination), now.plusSeconds(300), requestIp, now);
         try {
             if (simulated) return new RecoveryChallenge(challenge.challengeId(), channel, mask(destination), challenge.expiresAt(), true);
             if ("EMAIL".equals(channel)) {
@@ -115,16 +113,12 @@ public class MfaRecoveryService {
     public MfaRecoveryRepository.RecoveryRequest decide(long requestId, JwtPrincipal administrator, boolean approved, String reason,
                                                         String userAgent, String ipAddress, Instant now) {
         MfaRecoveryRepository.RecoveryRequest request = recovery.decide(requestId, administrator.userId(), approved, reason, now);
-        if (approved) {
-            users.disableMfa(request.userId(), now);
-            users.recordSecurityChange(request.userId(), now);
-        }
+        if (approved) { users.disableMfa(request.userId(), now); users.recordSecurityChange(request.userId(), now); }
         audit.recordRequired(new com.surprising.gateway.provider.auth.model.AuthModels.AdminOperationRecord(
                 administrator.userId(), administrator.username(), administrator.roles(),
                 "gateway", "POST", "/api/v1/admin/compliance/mfa-recovery/" + requestId + "/decision",
                 null, null, null, 200, null, true, null, userAgent, ipAddress, now));
-        users.user(request.userId()).map(AuthenticatedUser::email)
-                .filter(address -> Guards.hasText(address))
+        users.user(request.userId()).map(AuthenticatedUser::email).filter(address -> Guards.hasText(address))
                 .ifPresent(address -> notifications.mfaRecoveryDecision(request, address));
         return request;
     }
@@ -139,14 +133,12 @@ public class MfaRecoveryService {
         Guards.rejectIf(!passwords.matches(password, credential.passwordHash()), "current password is invalid");
     }
     private String digest(String code, long userId, String destination) {
-        String payload = properties.getSecurity().getVerificationCodePepper() + "|" + PURPOSE + "|"
-                + userId + "|" + destination + "|" + code;
+        String payload = properties.getSecurity().getVerificationCodePepper() + "|" + PURPOSE + "|" + userId + "|" + destination + "|" + code;
         return com.surprising.gateway.provider.support.Sha256Digests.base64Url(payload);
     }
     private String mask(String destination) {
         int at = destination.indexOf('@');
-        return at > 0 ? destination.substring(0, 1) + "***" + destination.substring(at)
-                : "***" + destination.substring(Math.max(0, destination.length() - 4));
+        return at > 0 ? destination.substring(0, 1) + "***" + destination.substring(at) : "***" + destination.substring(Math.max(0, destination.length() - 4));
     }
     public record RecoveryChallenge(long challengeId, String channel, String destination, Instant expiresAt, boolean simulated) {}
     public record RecoverySubmission(long challengeId, String currentPassword, String code, String reason) {}

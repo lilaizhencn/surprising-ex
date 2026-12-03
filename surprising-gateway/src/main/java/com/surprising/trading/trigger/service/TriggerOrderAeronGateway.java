@@ -7,18 +7,14 @@ import com.surprising.trading.api.model.TriggerOrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.CompletionStage;
 import org.springframework.stereotype.Service;
 
 @Service
 public final class TriggerOrderAeronGateway {
     private final AeronClientPool clients;
-    public TriggerOrderAeronGateway(AeronClientPool clients) {
-        this.clients = Objects.requireNonNull(clients, "clients");
-    }
+    public TriggerOrderAeronGateway(AeronClientPool clients) { this.clients = Objects.requireNonNull(clients, "clients"); }
     public CoreResponse command(CoreMessageType type, UUID id, long userId, byte[] payload) {
         CoreResponse response = clients.command(type, id, userId, payload);
         Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED, response.resultCode().name());
@@ -41,31 +37,25 @@ public final class TriggerOrderAeronGateway {
                         .orElseThrow(() -> new IllegalStateException("Aeron trigger placement returned no state")));
     }
     public List<CoreTriggerOrderStateView> placeOcoPair(UUID id, long userId, List<PlaceTriggerOrderCommand> legs) {
-        return CoreTriggerOrderCodec.decodeList(command(CoreMessageType.PLACE_TRIGGER_OCO_PAIR, id,
-                userId, CoreTriggerOrderCodec.encodePlacementList(legs)).data());
+        return CoreTriggerOrderCodec.decodeList(command(CoreMessageType.PLACE_TRIGGER_OCO_PAIR, id, userId, CoreTriggerOrderCodec.encodePlacementList(legs)).data());
     }
     public List<CoreTriggerOrderStateView> openOrders(long userId, String instrumentId, long before, int limit) {
         return openOrders(userId, instrumentId, before, limit, null);
     }
-    public List<CoreTriggerOrderStateView> openOrders(long userId, String instrumentId, long before, int limit,
-                                                       CoreTriggerOrderStatus status) {
+    public List<CoreTriggerOrderStateView> openOrders(long userId, String instrumentId, long before, int limit, CoreTriggerOrderStatus status) {
         return openOrders(userId, instrumentId, before, limit, status, 0);
     }
     public List<CoreTriggerOrderStateView> openOrders(long userId, String instrumentId, long before, int limit,
                                                        CoreTriggerOrderStatus status, long expiresBeforeEpochMillis) {
-        return query(CoreMessageType.USER_OPEN_TRIGGER_ORDERS_QUERY, userId, 0, instrumentId, before, limit, status,
-                expiresBeforeEpochMillis);
+        return query(CoreMessageType.USER_OPEN_TRIGGER_ORDERS_QUERY, userId, 0, instrumentId, before, limit, status, expiresBeforeEpochMillis);
     }
-    public List<CoreTriggerOrderStateView> query(long userId, long triggerOrderId, String instrumentId, long before,
-                                                  int limit, CoreTriggerOrderStatus status) {
+    public List<CoreTriggerOrderStateView> query(long userId, long triggerOrderId, String instrumentId, long before, int limit, CoreTriggerOrderStatus status) {
         return query(CoreMessageType.TRIGGER_ORDER_QUERY, userId, triggerOrderId, instrumentId, before, limit, status, 0);
     }
-    private List<CoreTriggerOrderStateView> query(CoreMessageType messageType, long userId, long triggerOrderId,
-                                                   String instrumentId, long before, int limit,
+    private List<CoreTriggerOrderStateView> query(CoreMessageType messageType, long userId, long triggerOrderId, String instrumentId, long before, int limit,
                                                    CoreTriggerOrderStatus status, long expiresBeforeEpochMillis) {
         CoreResponse response = clients.query(messageType, UUID.randomUUID(), userId,
-                CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(triggerOrderId, instrumentId, before, limit,
-                        status, expiresBeforeEpochMillis)));
+                CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(triggerOrderId, instrumentId, before, limit, status, expiresBeforeEpochMillis)));
         requireOk(response);
         return CoreTriggerOrderCodec.decodeList(response.data());
     }
@@ -80,10 +70,8 @@ public final class TriggerOrderAeronGateway {
     }
     public CompletionStage<CoreTriggerOrderStateView> getAsync(long userId, long triggerOrderId) {
         return clients.queryAsync(CoreMessageType.TRIGGER_ORDER_QUERY, UUID.randomUUID(), userId,
-                        CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(triggerOrderId, "", 0, 1)))
-                .thenApply(response -> {
-                    if (response.status() == ResponseStatus.REJECTED
-                            && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) return null;
+                        CoreTriggerOrderCodec.encodeQuery(new CoreTriggerOrderQuery(triggerOrderId, "", 0, 1))).thenApply(response -> {
+                    if (response.status() == ResponseStatus.REJECTED && response.resultCode() == CoreResultCode.ENTITY_NOT_FOUND) return null;
                     requireOk(response);
                     return CoreTriggerOrderCodec.decodeList(response.data()).stream().findFirst().orElse(null);
                 });
@@ -94,8 +82,7 @@ public final class TriggerOrderAeronGateway {
     }
     public void cancel(long userId, long id) { command(CoreMessageType.CANCEL_TRIGGER_ORDER, cancellationCommandId(userId, id), userId, CoreTriggerOrderCodec.encodeId(id)); }
     public CompletionStage<CoreResponse> cancelAsync(long userId, long id) {
-        return commandAsync(CoreMessageType.CANCEL_TRIGGER_ORDER, cancellationCommandId(userId, id),
-                userId, CoreTriggerOrderCodec.encodeId(id));
+        return commandAsync(CoreMessageType.CANCEL_TRIGGER_ORDER, cancellationCommandId(userId, id), userId, CoreTriggerOrderCodec.encodeId(id));
     }
     public void claim(long id, long sequence, long price, long at) { command(CoreMessageType.CLAIM_TRIGGER_ORDER, stable("TRIGGER_CLAIM:" + id + ':' + sequence), 0, CoreTriggerOrderCodec.encodeClaim(id, sequence, price, at)); }
     public void execute(long id, long sequence, long price, long at) { command(CoreMessageType.EXECUTE_TRIGGER_ORDER, stable("TRIGGER_EXECUTE:" + id + ':' + sequence), 0, CoreTriggerOrderCodec.encodeExecute(id, sequence, price, at)); }
@@ -105,12 +92,10 @@ public final class TriggerOrderAeronGateway {
                 0, CoreTriggerOrderCodec.encodeTrailing(id, highest, lowest, activatedAt));
     }
     public void expire(long id, long expiredAt) {
-        command(CoreMessageType.EXPIRE_TRIGGER_ORDER, stable("TRIGGER_EXPIRE:" + id + ':' + expiredAt), 0,
-                CoreTriggerOrderCodec.encodeLifecycle(id, expiredAt));
+        command(CoreMessageType.EXPIRE_TRIGGER_ORDER, stable("TRIGGER_EXPIRE:" + id + ':' + expiredAt), 0, CoreTriggerOrderCodec.encodeLifecycle(id, expiredAt));
     }
     public void retry(long id, long staleBefore, long retryAt) {
-        command(CoreMessageType.RETRY_TRIGGER_ORDER, stable("TRIGGER_RETRY:" + id + ':' + retryAt), 0,
-                CoreTriggerOrderCodec.encodeLifecycle(id, staleBefore));
+        command(CoreMessageType.RETRY_TRIGGER_ORDER, stable("TRIGGER_RETRY:" + id + ':' + retryAt), 0, CoreTriggerOrderCodec.encodeLifecycle(id, staleBefore));
     }
     private void requireOk(CoreResponse response) { Guards.rejectStateIf(response.status() != ResponseStatus.OK, response.resultCode().name() + ": Aeron trigger query failed"); }
     private static UUID stable(String value) { return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }

@@ -12,23 +12,15 @@ import org.springframework.scheduling.TaskScheduler;
 public abstract class DynamicIntervalScheduling implements SmartLifecycle {
     private final List<Job> jobs = new ArrayList<>();
     private volatile boolean running;
-    protected final void addJob(TaskScheduler scheduler, Runnable action, LongSupplier delayMillis) {
-        jobs.add(new Job(scheduler, action, delayMillis));
-    }
+    protected final void addJob(TaskScheduler scheduler, Runnable action, LongSupplier delayMillis) { jobs.add(new Job(scheduler, action, delayMillis)); }
     protected final void refreshJobs() { jobs.forEach(Job::refresh); }
-    @Override
-    public synchronized void start() {
+    @Override public synchronized void start() {
         if (running) return;
         jobs.forEach(Job::start);
         running = true;
     }
-    @Override
-    public synchronized void stop() {
-        running = false;
-        jobs.forEach(Job::stop);
-    }
-    @Override
-    public boolean isRunning() { return running; }
+    @Override public synchronized void stop() { running = false; jobs.forEach(Job::stop); }
+    @Override public boolean isRunning() { return running; }
     private static final class Job {
         private final TaskScheduler scheduler;
         private final Runnable action;
@@ -52,10 +44,7 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
             long period = positiveDelay();
             if (period == periodMillis) return;
             periodMillis = period;
-            if (!stopped && !executing) {
-                if (future != null) future.cancel(false);
-                schedule();
-            }
+            if (!stopped && !executing) { if (future != null) future.cancel(false); schedule(); }
         }
         synchronized void stop() {
             stopped = true;
@@ -70,8 +59,7 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
         private void schedule() {
             long token = ++generation;
             long now = System.nanoTime();
-            long remaining = lastStartedNanos == 0 ? 0
-                    : Math.max(TimeUnit.MILLISECONDS.toNanos(periodMillis) - (now - lastStartedNanos),
+            long remaining = lastStartedNanos == 0 ? 0 : Math.max(TimeUnit.MILLISECONDS.toNanos(periodMillis) - (now - lastStartedNanos),
                             TimeUnit.MILLISECONDS.toNanos(25) - (now - lastCompletedNanos));
             future = scheduler.schedule(() -> run(token), scheduler.getClock().instant().plusNanos(Math.max(0, remaining)));
         }

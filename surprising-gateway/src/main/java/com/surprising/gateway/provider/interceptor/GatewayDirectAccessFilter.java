@@ -10,9 +10,7 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.*;
@@ -67,8 +65,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     private final AdminApprovalService adminOperations;
     private final GatewayProductSelection productSelection;
     public GatewayDirectAccessFilter(GatewayProperties properties, AuthService authService, ObjectProvider<GatewayApiKeyService> apiKeys,
-                                     ObjectProvider<AdminApprovalService> adminOperations,
-                                     ObjectProvider<GatewayProductSelection> productSelection) {
+                                     ObjectProvider<AdminApprovalService> adminOperations, ObjectProvider<GatewayProductSelection> productSelection) {
         this.properties = properties;
         this.authService = authService;
         this.apiKeys = apiKeys.getIfAvailable();
@@ -76,23 +73,16 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         this.adminOperations = adminOperations.getIfAvailable();
         this.productSelection = productSelection.getIfAvailable();
     }
-    @Override
-    protected boolean shouldNotFilter(HttpServletRequest request) {
+    @Override protected boolean shouldNotFilter(HttpServletRequest request) {
         DirectRoute route = matchRoute(request.getRequestURI());
         if (route == null) { return true; }
         request.setAttribute(MATCHED_ROUTE_ATTR, route);
         return false;
     }
-    @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+    @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        DirectRoute route = request.getAttribute(MATCHED_ROUTE_ATTR) instanceof DirectRoute cached
-                ? cached
-                : matchRoute(request.getRequestURI());
-        if (route == null) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        DirectRoute route = request.getAttribute(MATCHED_ROUTE_ATTR) instanceof DirectRoute cached ? cached : matchRoute(request.getRequestURI());
+        if (route == null) { filterChain.doFilter(request, response); return; }
         long startedNanos = System.nanoTime();
         byte[] body = cachedBody(request);
         GatewayIdentity identity = null;
@@ -100,14 +90,11 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         HttpStatus failureStatus = null;
         String failureReason = null;
         try {
-            ProductLine product = productSelection == null ? null
-                    : productSelection.resolve(request, body, !route.shared());
-            identity = route.admin()
-                    ? GatewayAccessSupport.authenticateAdmin(authService, properties, request, "admin route requires auth service")
+            ProductLine product = productSelection == null ? null : productSelection.resolve(request, body, !route.shared());
+            identity = route.admin() ? GatewayAccessSupport.authenticateAdmin(authService, properties, request, "admin route requires auth service")
                     : enforceIdentity(route, request, body);
             if (route.admin()) {
-                GatewayAccessSupport.enforceAdminPermission(authService, route.service(),
-                        GatewayAccessSupport.isReadMethod(request.getMethod()), identity);
+                GatewayAccessSupport.enforceAdminPermission(authService, route.service(), GatewayAccessSupport.isReadMethod(request.getMethod()), identity);
                 bodyHash = GatewayAccessSupport.bodySha256(body, true);
                 enforceAdminApprovalIfRequired(route.service(), request, bodyHash, identity);
             } else if (identity != null) {
@@ -118,47 +105,33 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         } catch (ResponseStatusException ex) {
             failureStatus = HttpStatus.resolve(ex.getStatusCode().value());
             failureReason = ex.getReason();
-            GatewaySecurityErrors.write(response, ex.getStatusCode().value(),
-                    ex.getReason() != null ? ex.getReason() : ex.getStatusCode().toString());
+            GatewaySecurityErrors.write(response, ex.getStatusCode().value(), ex.getReason() != null ? ex.getReason() : ex.getStatusCode().toString());
         } finally {
             if (route.admin()) {
                 int status = failureStatus != null ? failureStatus.value() : response.getStatus();
                 boolean success = failureStatus == null && status < 400;
                 long elapsedMs = TimeUnit.NANOSECONDS.toMillis(Math.max(0L, System.nanoTime() - startedNanos));
                 GatewayAccessSupport.recordAdminOperation(adminOperations, identity, route.service(),
-                        request.getMethod(), request, request.getRequestURI(), bodyHash, status,
-                        elapsedMs, success, failureReason, request.getRemoteAddr());
+                        request.getMethod(), request, request.getRequestURI(), bodyHash, status, elapsedMs, success, failureReason, request.getRemoteAddr());
             }
         }
     }
     private DirectRoute matchRoute(String uri) {
         if (uri == null || !uri.startsWith("/api/v1/")) return null;
         boolean hasAdminSegment = uri.contains("/admin/");
-        if (uri.startsWith("/api/v1/price/index")) {
-            return hasAdminSegment ? ROUTE_PRICE_INDEX_ADMIN : ROUTE_PRICE_INDEX_PUBLIC;
-        }
+        if (uri.startsWith("/api/v1/price/index")) { return hasAdminSegment ? ROUTE_PRICE_INDEX_ADMIN : ROUTE_PRICE_INDEX_PUBLIC; }
         if (uri.startsWith("/api/v1/price/fx")) return hasAdminSegment ? ROUTE_PRICE_FX_ADMIN : ROUTE_PRICE_FX_PUBLIC;
-        if (uri.startsWith("/api/v1/price/mark")) {
-            return hasAdminSegment ? ROUTE_PRICE_MARK_ADMIN : ROUTE_PRICE_MARK_PUBLIC;
-        }
-        if (uri.startsWith("/api/v1/candlestick")) {
-            return hasAdminSegment ? ROUTE_CANDLESTICK_ADMIN : ROUTE_CANDLESTICK_PUBLIC;
-        }
+        if (uri.startsWith("/api/v1/price/mark")) { return hasAdminSegment ? ROUTE_PRICE_MARK_ADMIN : ROUTE_PRICE_MARK_PUBLIC; }
+        if (uri.startsWith("/api/v1/candlestick")) { return hasAdminSegment ? ROUTE_CANDLESTICK_ADMIN : ROUTE_CANDLESTICK_PUBLIC; }
         if (uri.startsWith("/api/v1/funding")) { return hasAdminSegment ? ROUTE_FUNDING_ADMIN : ROUTE_FUNDING_PUBLIC; }
         if (uri.startsWith("/api/v1/admin/risk")) { return ROUTE_RISK_ADMIN; }
         if (uri.startsWith("/api/v1/risk")) { return hasAdminSegment ? ROUTE_RISK_ADMIN : ROUTE_RISK_PRIVATE; }
         if (uri.startsWith("/api/v1/admin/liquidations")) { return ROUTE_LIQUIDATION_ADMIN; }
-        if (uri.startsWith("/api/v1/liquidations")) {
-            return hasAdminSegment ? ROUTE_LIQUIDATION_ADMIN : ROUTE_LIQUIDATION_PRIVATE;
-        }
-        if (uri.startsWith("/api/v1/insurance")) {
-            return hasAdminSegment ? ROUTE_INSURANCE_ADMIN : ROUTE_INSURANCE_PRIVATE;
-        }
+        if (uri.startsWith("/api/v1/liquidations")) { return hasAdminSegment ? ROUTE_LIQUIDATION_ADMIN : ROUTE_LIQUIDATION_PRIVATE; }
+        if (uri.startsWith("/api/v1/insurance")) { return hasAdminSegment ? ROUTE_INSURANCE_ADMIN : ROUTE_INSURANCE_PRIVATE; }
         if (uri.startsWith("/api/v1/adl")) { return hasAdminSegment ? ROUTE_ADL_ADMIN : ROUTE_ADL_PRIVATE; }
         if (uri.startsWith("/api/v1/admin/websocket")) { return ROUTE_WEBSOCKET_ADMIN; }
-        if (uri.startsWith("/api/v1/accounts/admin/") || uri.startsWith("/api/v1/admin/accounts/")) {
-            return ROUTE_ACCOUNT_ADMIN;
-        }
+        if (uri.startsWith("/api/v1/accounts/admin/") || uri.startsWith("/api/v1/admin/accounts/")) { return ROUTE_ACCOUNT_ADMIN; }
         if (uri.startsWith("/api/v1/accounts/")) { return ROUTE_ACCOUNT_PRIVATE; }
         if (uri.startsWith("/api/v1/trading/market/")) { return ROUTE_TRADING_MARKET; }
         if (uri.startsWith("/api/v1/admin/trading/trigger-orders")) { return ROUTE_TRADING_TRIGGER_ADMIN; }
@@ -179,19 +152,14 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         if (!route.privateRoute() || !properties.getSecurity().isRequireIdentityForPrivateRoutes()) { return null; }
         String internalToken = request.getHeader("X-Internal-Service-Token");
         String expectedSecret = properties.getSecurity().getInternalServiceToken();
-        if (("trading".equals(route.service()) || "account".equals(route.service()))
-                && !route.admin()
-                && Guards.hasText(internalToken)
-                && Guards.hasText(expectedSecret)
-                && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(internalToken, expectedSecret)) {
+        if (("trading".equals(route.service()) || "account".equals(route.service())) && !route.admin() && Guards.hasText(internalToken)
+                && Guards.hasText(expectedSecret) && com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(internalToken, expectedSecret)) {
             return null;
         }
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
         String apiKey = request.getHeader("X-API-Key");
         if (Guards.hasText(apiKey)) {
-            if (Guards.hasText(authorization)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "choose bearer or API key authentication");
-            }
+            if (Guards.hasText(authorization)) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "choose bearer or API key authentication"); }
             String requiredScope;
             if (GatewayAccessSupport.isReadMethod(request.getMethod())) {
                 requiredScope = "READ";
@@ -211,12 +179,8 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     }
     private void enforceAdminApprovalIfRequired(String service, HttpServletRequest request, String bodyHash, GatewayIdentity identity) {
         if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return; }
-        if (adminOperations == null) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available");
-        }
-        if (!adminOperations.requiresGatewayApproval(service, request.getMethod(), request.getRequestURI(), true)) {
-            return;
-        }
+        if (adminOperations == null) { throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available"); }
+        if (!adminOperations.requiresGatewayApproval(service, request.getMethod(), request.getRequestURI(), true)) { return; }
         GatewayAccessSupport.consumeAdminApproval(adminOperations, properties, service, request.getMethod(), request, bodyHash, identity);
     }
     private static void enforceQueryUserIdOwnership(HttpServletRequest request, GatewayIdentity identity) {
@@ -294,17 +258,13 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             if (productLine != null && name.equalsIgnoreCase("x-product-line")) { return productLine; }
             return UNMATCHED;
         }
-        @Override
-        public String getHeader(String name) {
+        @Override public String getHeader(String name) {
             String resolved = resolveOverride(name);
             return resolved != UNMATCHED ? resolved : super.getHeader(name);
         }
-        @Override
-        public Enumeration<String> getHeaders(String name) {
+        @Override public Enumeration<String> getHeaders(String name) {
             String resolved = resolveOverride(name);
-            if (resolved != UNMATCHED) {
-                return resolved == null ? Collections.emptyEnumeration() : Collections.enumeration(List.of(resolved));
-            }
+            if (resolved != UNMATCHED) { return resolved == null ? Collections.emptyEnumeration() : Collections.enumeration(List.of(resolved)); }
             return super.getHeaders(name);
         }
     }

@@ -5,15 +5,12 @@ import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioS
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.support.math.*;
 import java.math.BigInteger;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 
 /** 独立 Archive 回放中的只读权益物化辅助。 */
 public final class CommittedPortfolioSnapshotCapture {
     private CommittedPortfolioSnapshotCapture() {}
-    public static CommittedPortfolioSnapshot capture(TradingCoreState state, long sourceTimestamp,
-                                                     long asOf, long maximumMarkAgeMillis, Set<Long> pendingUsers) {
+    public static CommittedPortfolioSnapshot capture(TradingCoreState state, long sourceTimestamp, long asOf, long maximumMarkAgeMillis, Set<Long> pendingUsers) {
         CoreGuards.rejectIf(state == null || pendingUsers == null || sourceTimestamp < 0 || asOf <= 0 || sourceTimestamp > asOf || maximumMarkAgeMillis <= 0, "invalid committed portfolio boundary");
         var users = new TreeMap<Long, CommittedPortfolioSnapshot.UserEquity>();
         state.users().forEach((userId, user) -> {
@@ -25,16 +22,14 @@ public final class CommittedPortfolioSnapshotCapture {
                 if (position.signedQuantitySteps() == 0) continue;
                 var instrument = state.instruments().get(position.instrumentId());
                 var mark = state.riskState().markPrices().get(position.instrumentId());
-                if (instrument == null || mark == null || mark.generatedAtEpochMillis() > asOf
-                        || asOf - mark.generatedAtEpochMillis() > maximumMarkAgeMillis) {
+                if (instrument == null || mark == null || mark.generatedAtEpochMillis() > asOf || asOf - mark.generatedAtEpochMillis() > maximumMarkAgeMillis) {
                     complete = false;
                     continue;
                 }
                 try {
                     long equityDelta = instrument.contractType().isOption()
                             ? OptionContractMath.optionMarketValueUnits(instrument, position.signedQuantitySteps(), mark.markPriceTicks())
-                            : CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(),
-                                    position.entryPriceTicks(), mark.markPriceTicks());
+                            : CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(), position.entryPriceTicks(), mark.markPriceTicks());
                     units.merge(position.marginAsset(), BigInteger.valueOf(equityDelta), BigInteger::add);
                 } catch (ArithmeticException unrepresentablePosition) { complete = false; }
             }

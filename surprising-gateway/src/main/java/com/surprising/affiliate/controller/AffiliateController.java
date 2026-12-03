@@ -50,8 +50,7 @@ public class AffiliateController {
     @RequestParam(defaultValue = "0") String cursor
   ) {
     service.ensureRegistered(user);
-    return service.members(user, parentId == null ? user : AffiliateService.positive(parentId),
-      cursor.equals("0") ? 0 : AffiliateService.positive(cursor)
+    return service.members(user, parentId == null ? user : AffiliateService.positive(parentId), cursor.equals("0") ? 0 : AffiliateService.positive(cursor)
     );
   }
   @GetMapping("/members/{memberId}")

@@ -70,8 +70,7 @@ public class GatewayProductsHealth {
                     continue;
                 }
                 try {
-                    var res = products.service(product, AccountAeronGateway.class)
-                            .query(CoreMessageType.LANE_METRICS_QUERY, UUID.randomUUID(), new byte[0]);
+                    var res = products.service(product, AccountAeronGateway.class).query(CoreMessageType.LANE_METRICS_QUERY, UUID.randomUUID(), new byte[0]);
                     boolean up = res.status() == ResponseStatus.OK;
                     details.put(product.name(), up ? "UP" : res.resultCode().name());
                     ready &= up;

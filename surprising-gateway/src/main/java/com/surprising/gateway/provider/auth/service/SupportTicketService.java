@@ -29,8 +29,7 @@ public class SupportTicketService {
     }
     public SupportTicketService(SupportTicketRepository ticketRepository, SupportTicketNoteRepository noteRepository,
                                 AuthService authService, ComplianceService complianceService) {
-        this(ticketRepository, noteRepository, new AdminAuthService(authService.properties(), authService.persistence(), authService),
-                complianceService);
+        this(ticketRepository, noteRepository, new AdminAuthService(authService.properties(), authService.persistence(), authService), complianceService);
     }
     public SupportOverview adminOverview(String authorization, long userId) {
         supportPrincipal(authorization, "admin.support.read");
@@ -88,27 +87,18 @@ public class SupportTicketService {
         KycProfile kyc = complianceService.kyc(userId);
         List<RiskTag> activeTags = complianceService.riskTags(userId, "ACTIVE", 100);
         List<AmlCase> openCases = complianceService.amlCases(userId, null, 100).stream()
-                .filter(item -> !"CLOSED".equals(item.status()) && !"CLEARED".equals(item.status()))
-                .toList();
-        long criticalTags = activeTags.stream()
-                .filter(item -> "CRITICAL".equals(item.severity()))
-                .count();
-        int maxAmlRiskScore = openCases.stream()
-                .mapToInt(AmlCase::riskScore)
-                .max()
-                .orElse(0);
+                .filter(item -> !"CLOSED".equals(item.status()) && !"CLEARED".equals(item.status())).toList();
+        long criticalTags = activeTags.stream().filter(item -> "CRITICAL".equals(item.severity())).count();
+        int maxAmlRiskScore = openCases.stream().mapToInt(AmlCase::riskScore).max().orElse(0);
         return new SupportComplianceSummary(kyc == null ? "NONE" : kyc.kycLevel(), kyc == null ? "UNVERIFIED" : kyc.status(),
-                kyc == null ? null : kyc.country(), kyc == null ? null : kyc.expiresAt(), activeTags.size(), criticalTags, openCases.size(),
-                maxAmlRiskScore);
+                kyc == null ? null : kyc.country(), kyc == null ? null : kyc.expiresAt(), activeTags.size(), criticalTags, openCases.size(), maxAmlRiskScore);
     }
     @Transactional
     public TicketMutation createTicket(long userId, String priority, String category, String title, Long assignedAdminUserId,
                                        long createdByUserId, String initialNote, Instant now) {
         SupportTicket ticket = ticketRepository.createTicket(userId, priority, category, title, assignedAdminUserId, createdByUserId, now);
         List<SupportTicketNote> notes = new ArrayList<>();
-        if (initialNote != null) {
-            notes.add(noteRepository.addNote(ticket.ticketId(), createdByUserId, "NOTE", "INTERNAL", initialNote, now));
-        }
+        if (initialNote != null) { notes.add(noteRepository.addNote(ticket.ticketId(), createdByUserId, "NOTE", "INTERNAL", initialNote, now)); }
         return new TicketMutation(ticket, List.copyOf(notes));
     }
     @Transactional

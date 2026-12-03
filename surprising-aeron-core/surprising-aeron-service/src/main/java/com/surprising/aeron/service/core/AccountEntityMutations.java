@@ -49,10 +49,7 @@ final class AccountEntityMutations {
     void advanceUserRevision(AccountPartition lane, long userId, long count) {
         book.requireLaneAccess(lane, userId);
         if (count <= 0) return;
-        if (lane.matcherSettlementChanges() == null) {
-            advanceUserRevision(userId, count);
-            return;
-        }
+        if (lane.matcherSettlementChanges() == null) { advanceUserRevision(userId, count); return; }
         CoreGuards.rejectIf(lane.user(userId) == null, "runtime user is not registered: " + userId);
         lane.matcherSettlementChanges().addUserRevision(lane.laneId(), userId, count);
     }
@@ -82,31 +79,19 @@ final class AccountEntityMutations {
             book.accountRollback.captureUserBefore(userId);
             book.accountRollback.captureBalanceBefore(userId, assetId);
             IntObjectHashMap<AccountBalance> userBalances = lane.userBalances(userId);
-            if (userBalances == null) {
-                userBalances = new IntObjectHashMap<>();
-                lane.storeUserBalances(userId, userBalances);
-            }
+            if (userBalances == null) { userBalances = new IntObjectHashMap<>(); lane.storeUserBalances(userId, userBalances); }
             userBalances.put(assetId, new AccountBalance(userId, assetId, availableUnits, lockedUnits));
             book.accountRollback.captureBalanceAfter(lane, userId, assetId);
             return null;
         });
-        if (book.currentLaneCommandScope() == null) {
-            book.markBalancesChanged();
-            book.markUserChanged(userId);
-        }
+        if (book.currentLaneCommandScope() == null) { book.markBalancesChanged(); book.markUserChanged(userId); }
     }
     void putBalance(AccountPartition lane, AccountBalance balance) {
         book.requireLaneAccess(lane, balance.userId());
-        if (lane.matcherSettlementChanges() == null) {
-            putBalance(balance);
-            return;
-        }
+        if (lane.matcherSettlementChanges() == null) { putBalance(balance); return; }
         book.accountRollback.captureBalanceBefore(lane, balance.userId(), balance.assetId());
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(balance.userId());
-        if (balances == null) {
-            balances = new IntObjectHashMap<>();
-            lane.storeUserBalances(balance.userId(), balances);
-        }
+        if (balances == null) { balances = new IntObjectHashMap<>(); lane.storeUserBalances(balance.userId(), balances); }
         balances.put(balance.assetId(), balance);
         book.accountRollback.captureBalanceAfter(lane, balance.userId(), balance.assetId());
     }
@@ -152,10 +137,7 @@ final class AccountEntityMutations {
         CoreGuards.rejectIf(previous != null && previous.userId() != order.userId(), "runtime order owner cannot change");
         book.onLane(order.userId(), lane -> { lane.putOrder(order); return null; });
         book.publishOrder(order.orderId(), order);
-        if (book.currentMatcherSettlementChangesScope() == null) {
-            book.changedOrder(order.orderId(), order);
-            book.markUserChanged(order.userId());
-        }
+        if (book.currentMatcherSettlementChangesScope() == null) { book.changedOrder(order.orderId(), order); book.markUserChanged(order.userId()); }
     }
     void replaceBalance(long userId, int assetId, long availableUnits, long lockedUnits) {
         book.assertOwner();
@@ -185,10 +167,7 @@ final class AccountEntityMutations {
     }
     void replaceBalance(AccountPartition lane, long userId, int assetId, long available, long locked) {
         book.requireLaneAccess(lane, userId);
-        if (lane.matcherSettlementChanges() == null) {
-            replaceBalance(userId, assetId, available, locked);
-            return;
-        }
+        if (lane.matcherSettlementChanges() == null) { replaceBalance(userId, assetId, available, locked); return; }
         book.accountRollback.captureBalanceBefore(lane, userId, assetId);
         replaceBalanceInLane(lane, userId, assetId, available, locked);
     }
@@ -217,8 +196,7 @@ final class AccountEntityMutations {
         return current;
     }
     Order updateOrderInLane(AccountPartition lane, long orderId, long executed, long remaining, long feeUnits,
-            long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision,
-            long commitTimestamp, long commitPosition) {
+            long executedValueHigh, long executedValueLow, CoreOrderStatus status, long revision, long commitTimestamp, long commitPosition) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(lane == null, "order update must execute in its owning Account Lane");
         Order order = lane.updateOrderInPlace(orderId, executed, remaining, feeUnits, status, revision, commitTimestamp, commitPosition);
@@ -226,16 +204,14 @@ final class AccountEntityMutations {
         book.publishOrder(lane, orderId, order);
         return order;
     }
-    Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision,
-            long commitTimestamp, long commitPosition) {
+    Order updateOrderStatusInLane(AccountPartition lane, long orderId, CoreOrderStatus status, long revision, long commitTimestamp, long commitPosition) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(lane == null, "order status update must execute in its owning Account Lane");
         Order order = lane.updateOrderStatusInPlace(orderId, status, revision, commitTimestamp, commitPosition);
         book.publishOrder(lane, orderId, order);
         return order;
     }
-    OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed,
-            long nextReleased, boolean publish) {
+    OrderFundsReservation updateReservationInLane(AccountPartition lane, long orderId, long nextConsumed, long nextReleased, boolean publish) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(lane == null, "reservation update must execute in its owning Account Lane");
         OrderFundsReservation reservation = lane.reservation(orderId);
@@ -276,9 +252,7 @@ final class AccountEntityMutations {
             book.publishLiquidation(liquidation.liquidationId(), liquidation);
             return null;
         });
-        if (book.currentLaneCommandScope() == null) {
-            book.changedLiquidations.put(liquidation.liquidationId(), liquidation);
-        }
+        if (book.currentLaneCommandScope() == null) { book.changedLiquidations.put(liquidation.liquidationId(), liquidation); }
         book.markUserChanged(liquidation.userId());
     }
     void putRiskSnapshot(long positionKey, RiskMarginCalculator.Snapshot snapshot) {

@@ -33,9 +33,7 @@ public class InsuranceController {
         return insuranceService.coverDeficits();
     }
     @GetMapping("/balances")
-    public InsuranceFundBalanceQueryResponse balances(@RequestParam(required = false) String asset) {
-        return insuranceService.balances(asset);
-    }
+    public InsuranceFundBalanceQueryResponse balances(@RequestParam(required = false) String asset) { return insuranceService.balances(asset); }
     @GetMapping("/admin/balances")
     public InsuranceFundBalanceQueryResponse adminBalances(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -81,9 +79,7 @@ public class InsuranceController {
         }
     }
     @GetMapping("/admin/runtime-config")
-    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
-        return runtimeConfigService.current();
-    }
+    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
     @PostMapping("/admin/runtime-config")
     public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
                                                    @RequestBody RuntimeConfigUpdate request) {
@@ -102,9 +98,7 @@ public class InsuranceController {
     public record RuntimeConfigUpdate(Boolean coverageEnabled, Long scanDelayMs, Integer batchSize, Long expectedVersion, String reason) {
     }
     private void requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
-        }
+        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required"); }
     }
     private InsuranceHistoryPageQuery historyPage(int limit, String cursor, String sort) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
@@ -112,8 +106,7 @@ public class InsuranceController {
         Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), "unsupported sort: " + sort);
         try {
             var after = AdminCursorPage.decodeCursor(cursor);
-            return new InsuranceHistoryPageQuery(limit, after == null ? null : after.timestamp(),
-                    after == null ? 0L : after.id(), order.equals("createdAt.desc"));
+            return new InsuranceHistoryPageQuery(limit, after == null ? null : after.timestamp(), after == null ? 0L : after.id(), order.equals("createdAt.desc"));
         } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
     private String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
@@ -125,8 +118,5 @@ public class InsuranceController {
         }
         return normalized;
     }
-    private Long positiveUser(Long value) {
-        Guards.rejectIf(value != null && value <= 0, "userId must be positive");
-        return value;
-    }
+    private Long positiveUser(Long value) { Guards.rejectIf(value != null && value <= 0, "userId must be positive"); return value; }
 }

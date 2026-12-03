@@ -25,14 +25,12 @@ public class SystemHealthClient {
         try {
             if ("local:".equals(baseUrl)) {
                 String status = healthEndpoint.health().getStatus().getCode();
-                return new SystemHealthItem(routeType, service, baseUrl,
-                        healthUri.toString(), route.getTargetPrefix(), route.isPrivateRoute(),
+                return new SystemHealthItem(routeType, service, baseUrl, healthUri.toString(), route.getTargetPrefix(), route.isPrivateRoute(),
                         false, status, null, Duration.between(startedAt, Instant.now()).toMillis(), null, null);
             }
             HttpHeaders headers = new HttpHeaders();
             if (route.hasBasicAuth()) headers.setBasicAuth(route.getBasicAuthUsername(), route.getBasicAuthPassword());
-            ResponseEntity<String> response = GatewayRestCalls.exchange(
-                    restClient, healthUri, HttpMethod.GET, headers, null, String.class);
+            ResponseEntity<String> response = GatewayRestCalls.exchange(restClient, healthUri, HttpMethod.GET, headers, null, String.class);
             long latencyMs = Duration.between(startedAt, Instant.now()).toMillis();
             String status = response.getStatusCode().is2xxSuccessful() ? "UP" : "DOWN";
             return new SystemHealthItem(routeType, service, baseUrl, healthUri.toString(), route.getTargetPrefix(), route.isPrivateRoute(),

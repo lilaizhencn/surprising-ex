@@ -8,8 +8,7 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code gateway_user_kyc_profiles} 表。 */
 @Repository
 public class ComplianceKycRepository {
-    private static final String COLS =
-            "user_id, kyc_level, status, country, document_type, provider, provider_reference, reviewed_by_user_id, reviewed_at, "
+    private static final String COLS = "user_id, kyc_level, status, country, document_type, provider, provider_reference, reviewed_by_user_id, reviewed_at, "
             + "rejection_reason, expires_at, created_at, updated_at, applicant_type, submitted_documents::text, face_verification_status";
     private final JpaSqlOperations jdbcTemplate;
     public ComplianceKycRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }

@@ -16,9 +16,7 @@ public record TelegramUpdate(
     }
     public Long getChatId() {
         if (message != null && message.chat() != null) { return message.chat().id(); }
-        if (callbackQuery != null && callbackQuery.message() != null && callbackQuery.message().chat() != null) {
-            return callbackQuery.message().chat().id();
-        }
+        if (callbackQuery != null && callbackQuery.message() != null && callbackQuery.message().chat() != null) { return callbackQuery.message().chat().id(); }
         return null;
     }
 }

@@ -6,9 +6,7 @@ import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
 import com.surprising.product.api.ProductLine;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Arrays;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -29,8 +27,7 @@ public final class ClusterFundsReconcileMain {
                 .map(String::trim).filter(host -> !host.isEmpty()).toList();
         CoreGuards.rejectIf(hosts.isEmpty(), "AERON_HOSTNAMES must contain a host");
         FundsReconciliation.Result result;
-        try (var client = SurprisingAeronClient.connect(productLine, hosts,
-                value("AERON_EGRESS_HOSTNAME", "localhost"), Duration.ofSeconds(10))) {
+        try (var client = SurprisingAeronClient.connect(productLine, hosts, value("AERON_EGRESS_HOSTNAME", "localhost"), Duration.ofSeconds(10))) {
             result = FundsReconciliation.reconcile(config, (type, userId, payload) -> query(client, productLine, type, userId, payload));
         }
         log.info("fundsReconcile=PASS productLine={} users={} makers={} treasury=1 liquidationPages={} fundsDiff={} coreStateHash={} stateHash={} fundsHash={} assets={}", productLine, result.userCount(), result.makerCount(), result.liquidationPages(),

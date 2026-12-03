@@ -6,10 +6,7 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import java.util.Map;
-import java.util.NavigableSet;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.*;
 import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 
 /** Owner 强平路由及未结束任务索引。 */
@@ -21,8 +18,7 @@ public final class LiquidationIndex {
     public NavigableSet<Long> activeIds() { return allActiveIds; }
 
     /** 强平路由的不可变用户、标的、方向及未结束/可执行标志，不保留资金和持仓正文。 */
-    public record LiquidationRoute(long userId, String instrumentId, CorePositionSide positionSide,
-                                   boolean unresolved, boolean executable) {
+    public record LiquidationRoute(long userId, String instrumentId, CorePositionSide positionSide, boolean unresolved, boolean executable) {
         LiquidationKey key() { return new LiquidationKey(userId, instrumentId, positionSide); }
     }
     public LiquidationRoute route(long id) { return keysById.get(id); }
@@ -49,12 +45,10 @@ public final class LiquidationIndex {
         state.riskState().liquidations().values().forEach(this::add);
     }
     private static boolean isActive(CoreLiquidationState value) {
-        return value != null && value.status() != CoreLiquidationState.Status.COMPLETED
-                && value.status() != CoreLiquidationState.Status.CANCELED;
+        return value != null && value.status() != CoreLiquidationState.Status.COMPLETED && value.status() != CoreLiquidationState.Status.CANCELED;
     }
     private static boolean isActive(RiskScanner.LiquidationOrder value) {
-        return value != null && value.status() != CoreLiquidationState.Status.COMPLETED
-                && value.status() != CoreLiquidationState.Status.CANCELED;
+        return value != null && value.status() != CoreLiquidationState.Status.COMPLETED && value.status() != CoreLiquidationState.Status.CANCELED;
     }
     private void add(CoreLiquidationState value) {
         LiquidationKey key = new LiquidationKey(value.userId(), value.instrumentId(), value.positionSide());
@@ -81,8 +75,7 @@ public final class LiquidationIndex {
         private LiquidationKey {
             instrumentId = InstrumentId.requireValid(instrumentId);
         }
-        @Override
-        public int compareTo(LiquidationKey other) {
+        @Override public int compareTo(LiquidationKey other) {
             int user = Long.compare(userId, other.userId);
             if (user != 0) return user;
             int symbolCompare = instrumentId.compareTo(other.instrumentId);

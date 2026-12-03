@@ -7,9 +7,7 @@ import com.surprising.product.api.utils.ProductTopicNames;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.*;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Properties;
+import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
@@ -32,8 +30,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** 与 surprising-trading-api 中 PublicTradeEvent JSON 结构完全一致。 */
-    private record PublicTradePayload(String tradeId, long sequence, String instrumentId, String takerSide, long priceTicks,
-            long quantitySteps, Instant eventTime
+    private record PublicTradePayload(String tradeId, long sequence, String instrumentId, String takerSide, long priceTicks, long quantitySteps, Instant eventTime
     ) {}
     public record ExportItem(long exportSequence, long clusterPosition, long occurredAt, List<RealtimeFrame> orderChanges,
             CommittedCommandResult commandResult, List<CoreAlgoOrderView> algoChanges, CommittedBalanceFlow balanceFlow,
@@ -73,8 +70,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
         worker.setDaemon(true);
         worker.start();
         log.info("CoreProjectionExporter started productLine={} bootstrapServers={} tradesTopic={} projectionTopic={}",
-                productLine, bootstrapServers, ProductTopicNames.of(productLine).matchTradesTopic(),
-                CoreProjectionBatchEvent.projectionTopic(productLine));
+                productLine, bootstrapServers, ProductTopicNames.of(productLine).matchTradesTopic(), CoreProjectionBatchEvent.projectionTopic(productLine));
     }
     public void offer(ExportItem item) {
         if (!enabled() || !leader.get() || item == null) return;
@@ -83,8 +79,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
             long now = System.nanoTime();
             if (now - lastDropLogNanos >= 5_000_000_000L) {
                 lastDropLogNanos = now;
-                log.warn("CoreProjectionExporter queue full; dropped={} productLine={} clusterPosition={}",
-                        dropped, productLine, item.clusterPosition());
+                log.warn("CoreProjectionExporter queue full; dropped={} productLine={} clusterPosition={}", dropped, productLine, item.clusterPosition());
             }
         }
     }
@@ -162,9 +157,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
             maxOccurredAt = Math.max(maxOccurredAt, item.occurredAt());
             if (item.orderChanges() != null) {
                 for (var frame : item.orderChanges()) {
-                    if (frame.kind() == RealtimeFrame.Kind.TRADE && frame.payloadLength() == 25) {
-                        sendPublicTrade(producer, tradesTopic, frame);
-                    }
+                    if (frame.kind() == RealtimeFrame.Kind.TRADE && frame.payloadLength() == 25) { sendPublicTrade(producer, tradesTopic, frame); }
                     orderChanges.add(frame);
                 }
             }
@@ -213,8 +206,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
             Thread.sleep(millis);
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
-    @Override
-    public synchronized void close() {
+    @Override public synchronized void close() {
         running.set(false);
         if (worker != null) {
             worker.interrupt();

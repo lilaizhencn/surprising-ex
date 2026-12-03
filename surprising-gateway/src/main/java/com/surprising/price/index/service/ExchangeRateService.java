@@ -26,8 +26,7 @@ public class ExchangeRateService {
     private final FiatRateClient fiatRateClient;
     @org.springframework.beans.factory.annotation.Autowired
     public ExchangeRateService(IndexPriceProperties properties, ExchangeRateRepository exchangeRateRepository,
-                               ExternalSpotPriceClient externalSpotPriceClient, FiatRateClient fiatRateClient,
-                               ExchangeRateSnapshotCache snapshotCache) {
+                               ExternalSpotPriceClient externalSpotPriceClient, FiatRateClient fiatRateClient, ExchangeRateSnapshotCache snapshotCache) {
         this.properties = properties;
         this.exchangeRateRepository = exchangeRateRepository;
         this.snapshotCache = snapshotCache;
@@ -61,42 +60,31 @@ public class ExchangeRateService {
         String stableCurrency = CurrencyFormats.normalize(stableCoin.getCurrency());
         String fiatCurrency = CurrencyFormats.normalize(stableCoin.getFiatCurrency());
         try {
-            BigDecimal rate = externalSpotPriceClient.fetchTickerPrice(
-                    stableCoin.getBaseUrl(), stableCoin.getPath(), stableCoin.getParser());
+            BigDecimal rate = externalSpotPriceClient.fetchTickerPrice(stableCoin.getBaseUrl(), stableCoin.getPath(), stableCoin.getParser());
             saveRateAndInverse(stableCurrency, fiatCurrency, rate, "STABLE_COIN:" + stableCoin.getParser(), Instant.now(), Instant.now());
         } catch (Exception ex) {
             log.warn("Failed to refresh stable coin rate {}->{}: {}", stableCurrency, fiatCurrency, ex.getMessage());
-            if (snapshotCache.latest(stableCurrency, fiatCurrency).isEmpty()
-                    && stableCoin.getFallbackRate() != null
-                    && stableCoin.getFallbackRate().signum() > 0) {
-                saveRateAndInverse(stableCurrency, fiatCurrency, stableCoin.getFallbackRate(), "STABLE_FALLBACK",
-                        Instant.now(), Instant.now());
+            if (snapshotCache.latest(stableCurrency, fiatCurrency).isEmpty() && stableCoin.getFallbackRate() != null && stableCoin.getFallbackRate().signum() > 0) {
+                saveRateAndInverse(stableCurrency, fiatCurrency, stableCoin.getFallbackRate(), "STABLE_FALLBACK", Instant.now(), Instant.now());
             }
         }
     }
-    public ExchangeRateResponse latest(String baseCurrency, String quoteCurrency) {
-        return resolveDirect(baseCurrency, quoteCurrency).toResponse();
-    }
+    public ExchangeRateResponse latest(String baseCurrency, String quoteCurrency) { return resolveDirect(baseCurrency, quoteCurrency).toResponse(); }
     public ExchangeRateQueryResponse rates(String baseCurrency) {
         String normalized = baseCurrency;
-        List<ExchangeRateResponse> rates = snapshotCache.byBaseCurrency(normalized).stream()
-                .filter(this::freshEnough)
-                .toList();
+        List<ExchangeRateResponse> rates = snapshotCache.byBaseCurrency(normalized).stream().filter(this::freshEnough).toList();
         return new ExchangeRateQueryResponse(normalized, rates.size(), rates);
     }
     public ExchangeRateConvertResponse convert(BigDecimal amount, String fromCurrency, String toCurrency) {
         String from = fromCurrency;
         String to = toCurrency;
-        if (from.equals(to)) {
-            return new ExchangeRateConvertResponse(from, to, amount, amount, BigDecimal.ONE, from + "->" + to, Instant.now());
-        }
+        if (from.equals(to)) { return new ExchangeRateConvertResponse(from, to, amount, amount, BigDecimal.ONE, from + "->" + to, Instant.now()); }
         ResolvedRate direct = tryResolveDirect(from, to);
         if (direct != null) return convertWithRate(amount, direct.rate(), from, to, direct.route(), direct.rateTime());
         String bridge = CurrencyFormats.normalize(properties.getFiat().getBaseCurrency());
         ResolvedRate first = resolveDirect(from, bridge);
         ResolvedRate second = resolveDirect(bridge, to);
-        BigDecimal rate = first.rate().multiply(second.rate())
-                .setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
+        BigDecimal rate = first.rate().multiply(second.rate()).setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
         Instant rateTime = first.rateTime().isBefore(second.rateTime()) ? first.rateTime() : second.rateTime();
         return convertWithRate(amount, rate, from, to, first.route() + "->" + to, rateTime);
     }
@@ -110,14 +98,11 @@ public class ExchangeRateService {
             String value = snapshot.rates().get(quoteCurrency);
             if (value != null) {
                 BigDecimal rate = new BigDecimal(value);
-                if (rate.signum() > 0) {
-                    saveRateAndInverse(baseCurrency, quoteCurrency, rate, provider, rateTime, updatedAt);
-                }
+                if (rate.signum() > 0) { saveRateAndInverse(baseCurrency, quoteCurrency, rate, provider, rateTime, updatedAt); }
             }
         }
     }
-    private void saveRateAndInverse(String baseCurrency, String quoteCurrency, BigDecimal rate,
-                                    String provider, Instant rateTime, Instant updatedAt) {
+    private void saveRateAndInverse(String baseCurrency, String quoteCurrency, BigDecimal rate, String provider, Instant rateTime, Instant updatedAt) {
         Guards.rejectIf(rate == null || rate.signum() <= 0, "exchange rate must be positive");
         BigDecimal normalizedRate = rate.setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
         exchangeRateRepository.upsert(baseCurrency, quoteCurrency, normalizedRate, provider, rateTime, updatedAt);
@@ -128,10 +113,8 @@ public class ExchangeRateService {
             snapshotCache.put(new ExchangeRateResponse(quoteCurrency, baseCurrency, inverse, provider + ":INVERSE", rateTime, updatedAt));
         }
     }
-    private ExchangeRateConvertResponse convertWithRate(BigDecimal amount, BigDecimal rate, String from,
-                                                        String to, String route, Instant rateTime) {
-        BigDecimal convertedAmount = amount.multiply(rate)
-                .setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
+    private ExchangeRateConvertResponse convertWithRate(BigDecimal amount, BigDecimal rate, String from, String to, String route, Instant rateTime) {
+        BigDecimal convertedAmount = amount.multiply(rate).setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
         return new ExchangeRateConvertResponse(from, to, amount, convertedAmount, rate, route, rateTime);
     }
     private ResolvedRate resolveDirect(String baseCurrency, String quoteCurrency) {
@@ -143,15 +126,12 @@ public class ExchangeRateService {
         if (baseCurrency.equals(quoteCurrency)) {
             return new ResolvedRate(BigDecimal.ONE, baseCurrency + "->" + quoteCurrency, "INTERNAL", Instant.now(), Instant.now());
         }
-        return snapshotCache.latest(baseCurrency, quoteCurrency)
-                .filter(this::freshEnough)
-                .map(rate -> new ResolvedRate(rate.rate(), rate.baseCurrency() + "->" + rate.quoteCurrency(),
-                        rate.provider(), rate.rateTime(), rate.updatedAt()))
+        return snapshotCache.latest(baseCurrency, quoteCurrency).filter(this::freshEnough)
+                .map(rate -> new ResolvedRate(rate.rate(), rate.baseCurrency() + "->" + rate.quoteCurrency(), rate.provider(), rate.rateTime(), rate.updatedAt()))
                 .orElse(null);
     }
     private boolean freshEnough(ExchangeRateResponse rate) {
-        Duration staleAfter = involvesStableCoin(rate.baseCurrency(), rate.quoteCurrency())
-                ? properties.getFiat().getStableCoin().getStaleAfter()
+        Duration staleAfter = involvesStableCoin(rate.baseCurrency(), rate.quoteCurrency()) ? properties.getFiat().getStableCoin().getStaleAfter()
                 : properties.getFiat().getStaleAfter();
         return Duration.between(rate.updatedAt(), Instant.now()).compareTo(staleAfter) <= 0;
     }

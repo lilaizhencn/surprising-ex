@@ -43,9 +43,7 @@ public class C2cOrdersRepository {
         return jdbc.queryOptional("SELECT * FROM c2c_orders WHERE order_id=?" + (lock ? " FOR UPDATE" : ""), this::readOrder, id)
                 .orElseThrow(() -> new IllegalArgumentException("订单不存在"));
     }
-    public C2cOrder byQuote(UUID id) {
-        return jdbc.queryOptional("SELECT * FROM c2c_orders WHERE quote_id=?", this::readOrder, id).orElse(null);
-    }
+    public C2cOrder byQuote(UUID id) { return jdbc.queryOptional("SELECT * FROM c2c_orders WHERE quote_id=?", this::readOrder, id).orElse(null); }
     public void insert(C2cOrderPlacement order) {
         jdbc.update("""
                 INSERT INTO c2c_orders(order_id, quote_id, ad_id, market_id, creator_user_id, buyer_user_id, seller_user_id,
@@ -66,8 +64,7 @@ public class C2cOrdersRepository {
                 Long.class, userId, userId);
     }
     public Long completedCount(long userId) {
-        return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE status='COMPLETED' AND (buyer_user_id=? OR seller_user_id=?)",
-                Long.class, userId, userId);
+        return jdbc.queryForObject("SELECT count(*) FROM c2c_orders WHERE status='COMPLETED' AND (buyer_user_id=? OR seller_user_id=?)", Long.class, userId, userId);
     }
     public void awaitingPayment(C2cOrder order) {
         jdbc.update("UPDATE c2c_orders SET status='PAYMENT_PENDING', payment_expires_at=now()+payment_window_seconds*interval '1 second', revision=revision+1, updated_at=now() WHERE order_id=? AND status='RESERVING'", order.id());

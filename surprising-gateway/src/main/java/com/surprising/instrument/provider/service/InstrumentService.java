@@ -43,8 +43,7 @@ public class InstrumentService {
     }
     InstrumentService(InstrumentStorageService storageService, InstrumentValidator instrumentValidator,
                       InstrumentProperties properties, InstrumentOutboxService outboxService,
-                      MarketSummaryService marketSummaries, ApplicationEventPublisher eventPublisher,
-                      java.util.function.LongSupplier nanoTime) {
+                      MarketSummaryService marketSummaries, ApplicationEventPublisher eventPublisher, java.util.function.LongSupplier nanoTime) {
         this.nanoTime = nanoTime;
         this.storageService = storageService;
         this.instrumentValidator = instrumentValidator;
@@ -66,18 +65,14 @@ public class InstrumentService {
     }
     public InstrumentResponse publicLatest(int instrumentId, ProductLine productLine) {
         var result = latest(instrumentId, productLine);
-        if (!publiclyVisible(result) && !(result.contractType().productLine().isDeliveryProduct()
-                && result.status() == InstrumentStatus.CLOSED))
+        if (!publiclyVisible(result) && !(result.contractType().productLine().isDeliveryProduct() && result.status() == InstrumentStatus.CLOSED))
             throw new InstrumentOperationException(NOT_FOUND, "instrument is not listed");
         return result;
     }
     public InstrumentCatalog publicCatalog(ProductLine line, InstrumentType type, InstrumentStatus status, boolean includeSummary) {
-        var allVisible = (line == null
-                ? java.util.Arrays.stream(ProductLine.values()).flatMap(product -> snapshot(product).instruments().stream())
+        var allVisible = (line == null ? java.util.Arrays.stream(ProductLine.values()).flatMap(product -> snapshot(product).instruments().stream())
                 : snapshot(line).instruments().stream()).filter(InstrumentService::publiclyVisible).toList();
-        var visible = allVisible.stream()
-                .filter(row -> type == null || row.instrumentType() == type)
-                .filter(row -> status == null || row.status() == status)
+        var visible = allVisible.stream().filter(row -> type == null || row.instrumentType() == type).filter(row -> status == null || row.status() == status)
                 .sorted(Comparator.comparing(InstrumentResponse::symbol)).toList();
         var response = new InstrumentQueryResponse(visible.size(), visible);
         var summaries = includeSummary ? marketSummaries.summaries(line,
@@ -90,8 +85,7 @@ public class InstrumentService {
     }
     // 结算中的交割合约可供持仓和减仓定位；开仓权限仍由交易校验控制。
     private static boolean publiclyVisible(InstrumentResponse instrument) {
-        return instrument.status().visible() || (instrument.contractType().productLine().isDeliveryProduct()
-                && instrument.status() == InstrumentStatus.SETTLING);
+        return instrument.status().visible() || (instrument.contractType().productLine().isDeliveryProduct() && instrument.status() == InstrumentStatus.SETTLING);
     }
     public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(ProductLine line,int instrumentId,long id) { return storageService.tradeEncoding(line,instrumentId,id); }
     public InstrumentQueryResponse list(InstrumentType type, InstrumentStatus status) {
@@ -142,18 +136,14 @@ public class InstrumentService {
 
     /** 本节点配置事务提交后失效；其他节点每五秒核对持久版本。 */
     @org.springframework.context.event.EventListener
-    public void onInstrumentEvent(InstrumentEvent event) {
-        if (event != null) catalogSnapshots.remove(event.productLine());
-    }
+    public void onInstrumentEvent(InstrumentEvent event) { if (event != null) catalogSnapshots.remove(event.productLine()); }
     public InstrumentQueryResponse list(InstrumentType type, InstrumentStatus status, InstrumentPageQuery query) {
         var page = storageService.listPage(type, status, query);
-        return new InstrumentQueryResponse(page.instruments().size(), page.instruments(), page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        return new InstrumentQueryResponse(page.instruments().size(), page.instruments(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public InstrumentQueryResponse list(ProductLine productLine, InstrumentType type, InstrumentStatus status, InstrumentPageQuery query) {
         var page = storageService.listPage(productLine, type, status, query);
-        return new InstrumentQueryResponse(page.instruments().size(), page.instruments(), page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        return new InstrumentQueryResponse(page.instruments().size(), page.instruments(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public java.util.List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(
             int instrumentId,ProductLine line,long beforeId,int limit) {
@@ -178,16 +168,12 @@ public class InstrumentService {
         return upsert(request, InstrumentEventType.UPSERTED, operator, reason);
     }
     @Transactional
-    public InstrumentResponse editStatus(int instrumentId, ProductLine line, InstrumentStatus status,
-                                         String operator, String reason, long expectedChangeId) {
+    public InstrumentResponse editStatus(int instrumentId, ProductLine line, InstrumentStatus status, String operator, String reason, long expectedChangeId) {
         requireEditVersion(instrumentId, line, expectedChangeId);
         return updateStatus(instrumentId, line, status, operator, reason);
     }
     private void requireEditVersion(Integer instrumentId, ProductLine line, long expectedChangeId) {
-        if (instrumentId == null) {
-            Guards.rejectIf(expectedChangeId != 0, "new instrument requires expectedChangeId 0");
-            return;
-        }
+        if (instrumentId == null) { Guards.rejectIf(expectedChangeId != 0, "new instrument requires expectedChangeId 0"); return; }
         storageService.lockForUpdate(instrumentId, line);
         if (expectedChangeId <= 0 || latest(instrumentId, line).lastChangeId() != expectedChangeId)
             throw new InstrumentOperationException(CONFLICT, "合约配置已更新，请重新加载后检查修改；本次修改未保存");
@@ -213,8 +199,7 @@ public class InstrumentService {
         InstrumentUpsertRequest request = new InstrumentUpsertRequest(
                 current.instrumentId(), current.symbol(), current.instrumentType(), current.contractType(), current.baseAssetId(), current.quoteAssetId(), current.settleAssetId(), current.contractMultiplierPpm(), current.contractValueAssetId(),
                 current.priceTickUnits(), current.quantityStepUnits(), current.minQuantitySteps(), current.maxQuantitySteps(),
-                current.minNotionalUnits(), current.maxNotionalUnits(), current.notionalMultiplierUnits(),
-                current.pricePrecision(), current.quantityPrecision(),
+                current.minNotionalUnits(), current.maxNotionalUnits(), current.notionalMultiplierUnits(), current.pricePrecision(), current.quantityPrecision(),
                 current.supportedOrderTypes(), current.supportedTimeInForce(), current.postOnlyEnabled(),
                 current.reduceOnlyEnabled(), current.marketOrderEnabled(), current.maxLeveragePpm(),
                 current.initialMarginRatePpm(), current.maintenanceMarginRatePpm(), current.makerFeeRatePpm(),
@@ -232,13 +217,11 @@ public class InstrumentService {
     private void publish(InstrumentResponse response, InstrumentEventType eventType) {
         Instant eventTime = Instant.now();
         InstrumentEvent event = new InstrumentEvent(response.instrumentId(), response.symbol(), response.lastChangeId(), response.status(),
-                eventType, eventTime, response, response.contractType().productLine(), response.lastChangeId(),
-                storageService.assetScales());
+                eventType, eventTime, response, response.contractType().productLine(), response.lastChangeId(), storageService.assetScales());
         if (eventPublisher != null) {
             if (TransactionSynchronizationManager.isSynchronizationActive()) {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() { eventPublisher.publishEvent(event); }
+                    @Override public void afterCommit() { eventPublisher.publishEvent(event); }
                 });
             } else {
                 eventPublisher.publishEvent(event);
@@ -246,9 +229,7 @@ public class InstrumentService {
         }
     }
     @Transactional
-    public void publishProductLifecycleEvent(InstrumentResponse response) {
-        throw new IllegalStateException("生命周期事件必须由结算价确认入口发布");
-    }
+    public void publishProductLifecycleEvent(InstrumentResponse response) { throw new IllegalStateException("生命周期事件必须由结算价确认入口发布"); }
 
     /** 只有带不可变结算价的入口才能发布到期结算事件。 */
     @Transactional
@@ -258,8 +239,7 @@ public class InstrumentService {
             outboxService.enqueue("INSTRUMENT", response.lastChangeId(), response.contractType().productLine().name(),
                     Integer.toString(response.instrumentId()), "DELIVERY_SETTLEMENT", new DeliverySettlementEvent(
                     Integer.toString(response.instrumentId()), response.changeId(), response.contractType(), settlementPriceTicks,
-                    response.expiryTime(), response.deliveryTime(), response.settlementMethod(), response.status(), eventTime,
-                    response), eventTime);
+                    response.expiryTime(), response.deliveryTime(), response.settlementMethod(), response.status(), eventTime, response), eventTime);
             return;
         }
         if (response.instrumentType() == InstrumentType.OPTION) {
@@ -277,12 +257,9 @@ public class InstrumentService {
      * 关闭到期品种时，把状态变更和产品结算事件写入同一个数据库事务。
      */
     @Transactional
-    public InstrumentResponse closeForSettlement(int instrumentId) {
-        throw new IllegalStateException("关闭到期合约前必须确认结算价");
-    }
+    public InstrumentResponse closeForSettlement(int instrumentId) { throw new IllegalStateException("关闭到期合约前必须确认结算价"); }
     @Transactional
-    public InstrumentResponse closeForSettlement(int instrumentId, ProductLine productLine, long settlementPriceTicks,
-                                                 long underlyingSettlementPriceUnits) {
+    public InstrumentResponse closeForSettlement(int instrumentId, ProductLine productLine, long settlementPriceTicks, long underlyingSettlementPriceUnits) {
         return closeForSettlement(instrumentId,productLine,settlementPriceTicks,underlyingSettlementPriceUnits,"SYSTEM:LIFECYCLE","Confirm settlement");
     }
     @Transactional
@@ -294,9 +271,7 @@ public class InstrumentService {
         current = latest(instrumentId, productLine);
         // 已关闭合约的重复请求必须幂等返回，不能再次创建版本或重复发布资金事件。
         if (current.status() == InstrumentStatus.CLOSED) { return current; }
-        if (current.status() != InstrumentStatus.SETTLING) {
-            throw new InstrumentOperationException(CONFLICT, "合约必须先进入 SETTLING 才能确认结算: " + current.symbol());
-        }
+        if (current.status() != InstrumentStatus.SETTLING) { throw new InstrumentOperationException(CONFLICT, "合约必须先进入 SETTLING 才能确认结算: " + current.symbol()); }
         InstrumentResponse closed = updateStatus(instrumentId, productLine, InstrumentStatus.CLOSED,operator,reason);
         publishProductLifecycleEvent(closed, settlementPriceTicks, underlyingSettlementPriceUnits);
         return closed;
@@ -309,22 +284,17 @@ public class InstrumentService {
     private long optionCashSettlementUnitsPerContract(InstrumentResponse option, long underlyingSettlementPriceUnits) {
         Guards.rejectIf(underlyingSettlementPriceUnits <= 0L || option.strikePriceUnits() == null || Guards.isBlank(option.underlyingInstrumentId()) || option.optionType() == null, "期权行权缺少完整标的结算信息");
         InstrumentResponse underlying = latest(com.surprising.product.api.utils.InstrumentIds.parse(option.underlyingInstrumentId()), option.underlyingProductLine());
-        if (underlying.instrumentType() == InstrumentType.OPTION
-                || underlying.priceTickUnits() <= 0L
-                || underlying.settleAssetId() != option.settleAssetId()) {
+        if (underlying.instrumentType() == InstrumentType.OPTION || underlying.priceTickUnits() <= 0L || underlying.settleAssetId() != option.settleAssetId()) {
             throw new InstrumentOperationException(CONFLICT, "期权标的合约规格不可用于现金结算: " + option.underlyingInstrumentId());
         }
         BigInteger underlyingPrice = BigInteger.valueOf(underlyingSettlementPriceUnits);
         BigInteger strike = BigInteger.valueOf(option.strikePriceUnits());
         BigInteger intrinsic = option.optionType() == com.surprising.instrument.api.model.InstrumentApiModels.OptionType.CALL
-                ? underlyingPrice.subtract(strike).max(BigInteger.ZERO)
-                : strike.subtract(underlyingPrice).max(BigInteger.ZERO);
+                ? underlyingPrice.subtract(strike).max(BigInteger.ZERO) : strike.subtract(underlyingPrice).max(BigInteger.ZERO);
         BigInteger tick = BigInteger.valueOf(option.priceTickUnits());
         BigInteger[] quotientAndRemainder = intrinsic.divideAndRemainder(tick);
         Guards.rejectIf(quotientAndRemainder[1].signum() != 0, "标的结算价未落在期权价格档位");
-        return quotientAndRemainder[0]
-                .multiply(BigInteger.valueOf(option.notionalMultiplierUnits()))
-                .longValueExact();
+        return quotientAndRemainder[0].multiply(BigInteger.valueOf(option.notionalMultiplierUnits())).longValueExact();
     }
     private String normalizeSymbol(String symbol) { return symbol.trim().toUpperCase(java.util.Locale.ROOT); }
 }

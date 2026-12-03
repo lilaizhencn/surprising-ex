@@ -5,10 +5,7 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
@@ -44,14 +41,12 @@ public class CustodyWalletClient {
     public List<Map<String, Object>> deposits(long userId, String chain, String asset, int limit) {
         String query = query(Map.of("chain", optional(chain), "assetSymbol", optional(asset), "subject", subject(userId),
                 "limit", Integer.toString(Math.max(1, Math.min(limit, 200))), "offset", "0"));
-        return ownedHistory(userId, exchange(HttpMethod.GET, API_PREFIX + "/deposits" + query, null,
-                new ParameterizedTypeReference<>() {}, null));
+        return ownedHistory(userId, exchange(HttpMethod.GET, API_PREFIX + "/deposits" + query, null, new ParameterizedTypeReference<>() {}, null));
     }
     public List<Map<String, Object>> withdrawals(long userId, String chain, String asset, int limit) {
         String query = query(Map.of("chain", optional(chain), "assetSymbol", optional(asset), "subject", subject(userId),
                 "limit", Integer.toString(Math.max(1, Math.min(limit, 200))), "offset", "0"));
-        return ownedHistory(userId, exchange(HttpMethod.GET, API_PREFIX + "/withdrawals" + query, null,
-                new ParameterizedTypeReference<>() {}, null));
+        return ownedHistory(userId, exchange(HttpMethod.GET, API_PREFIX + "/withdrawals" + query, null, new ParameterizedTypeReference<>() {}, null));
     }
     private List<Map<String, Object>> ownedHistory(long userId, List<Map<String, Object>> rows) {
         Guards.rejectStateIf(rows == null, "custody wallet history is unavailable");
@@ -62,12 +57,10 @@ public class CustodyWalletClient {
     public List<Map<String, Object>> withdrawalsByExternalReference(String externalReference, String chain, String asset, int limit) {
         return withdrawalsByExternalReference(externalReference, chain, asset, limit, 0);
     }
-    public List<Map<String, Object>> withdrawalsByExternalReference(String externalReference, String chain, String asset, int limit,
-                                                                     int offset) {
+    public List<Map<String, Object>> withdrawalsByExternalReference(String externalReference, String chain, String asset, int limit, int offset) {
         return withdrawalsByExternalReference(externalReference, chain, asset, limit, (long) offset);
     }
-    public List<Map<String, Object>> withdrawalsByExternalReference(String externalReference, String chain, String asset, int limit,
-                                                                     long offset) {
+    public List<Map<String, Object>> withdrawalsByExternalReference(String externalReference, String chain, String asset, int limit, long offset) {
         Guards.requireNonBlank(externalReference, "externalReference is required");
         Guards.rejectIf(offset < 0L, "offset must not be negative");
         String query = query(Map.of("chain", optional(chain), "assetSymbol", optional(asset), "externalReference", externalReference.trim(),
@@ -80,17 +73,11 @@ public class CustodyWalletClient {
         }
         return exchange(HttpMethod.POST, API_PREFIX + "/withdrawals", withdrawal, Map.class, idempotencyKey);
     }
-    public String subject(long userId) {
-        Guards.rejectIf(userId <= 0L, "userId must be positive");
-        return "user:" + userId;
-    }
+    public String subject(long userId) { Guards.rejectIf(userId <= 0L, "userId must be positive"); return "user:" + userId; }
     String canonicalRequest(long timestampSeconds, String nonce, String method, String requestTarget, byte[] body) {
-        return timestampSeconds + "\n" + nonce + "\n" + method.toUpperCase(Locale.ROOT)
-                + "\n" + requestTarget + "\n" + sha256(body == null ? new byte[0] : body);
+        return timestampSeconds + "\n" + nonce + "\n" + method.toUpperCase(Locale.ROOT) + "\n" + requestTarget + "\n" + sha256(body == null ? new byte[0] : body);
     }
-    String sign(String secret, String canonical) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hmacSha256Base64Url(secret, canonical);
-    }
+    String sign(String secret, String canonical) { return com.surprising.gateway.provider.support.Sha256Digests.hmacSha256Base64Url(secret, canonical); }
     private <T> T exchange(HttpMethod method, String path, Object payload, Class<T> responseType, String idempotencyKey) {
         byte[] body = serialize(payload);
         GatewayProperties.CustodyWallet wallet = properties.getCustodyWallet();
@@ -102,8 +89,7 @@ public class CustodyWalletClient {
         try {
             ResponseEntity<T> response = GatewayRestCalls.exchange(restClient,
                     java.net.URI.create(trimTrailingSlash(wallet.getBaseUrl()) + path), method, headers, body, responseType);
-            if (response != null && !response.getStatusCode().is2xxSuccessful()
-                    && resolvableSubmission(path, idempotencyKey, response.getStatusCode().value())) {
+            if (response != null && !response.getStatusCode().is2xxSuccessful() && resolvableSubmission(path, idempotencyKey, response.getStatusCode().value())) {
                 return responseType.cast(resolveSubmission(payload, idempotencyKey));
             }
             requireSuccess(response, "custody wallet");
@@ -111,14 +97,11 @@ public class CustodyWalletClient {
         } catch (RestClientResponseException ex) {
             int status = ex.getStatusCode().value();
             String responseBody = ex.getResponseBodyAsString();
-            if (resolvableSubmission(path, idempotencyKey, status)) {
-                return responseType.cast(resolveSubmission(payload, idempotencyKey));
-            }
+            if (resolvableSubmission(path, idempotencyKey, status)) { return responseType.cast(resolveSubmission(payload, idempotencyKey)); }
             throw new IllegalStateException("custody wallet request status is unknown", ex);
         } catch (RestClientException ex) { throw new IllegalStateException("custody wallet request failed", ex); }
     }
-    private <T> T exchange(HttpMethod method, String path, Object payload,
-                           ParameterizedTypeReference<T> responseType, String idempotencyKey) {
+    private <T> T exchange(HttpMethod method, String path, Object payload, ParameterizedTypeReference<T> responseType, String idempotencyKey) {
         byte[] body = serialize(payload);
         GatewayProperties.CustodyWallet wallet = properties.getCustodyWallet();
         ensureConfigured(wallet);
@@ -137,8 +120,7 @@ public class CustodyWalletClient {
             throw new IllegalStateException("custody wallet request status is unknown", ex);
         } catch (RestClientException ex) { throw new IllegalStateException("custody wallet request failed", ex); }
     }
-    private HttpHeaders signedHeaders(GatewayProperties.CustodyWallet wallet, long timestamp, String nonce, HttpMethod method, String path,
-                                      byte[] body) {
+    private HttpHeaders signedHeaders(GatewayProperties.CustodyWallet wallet, long timestamp, String nonce, HttpMethod method, String path, byte[] body) {
         String canonical = canonicalRequest(timestamp, nonce, method.name(), path, body);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
@@ -167,24 +149,19 @@ public class CustodyWalletClient {
         values.forEach((key, value) -> {
             if (Guards.hasText(value)) {
                 if (result.length() > 1) result.append('&');
-                result.append(java.net.URLEncoder.encode(key, StandardCharsets.UTF_8))
-                        .append('=')
+                result.append(java.net.URLEncoder.encode(key, StandardCharsets.UTF_8)).append('=')
                         .append(java.net.URLEncoder.encode(value, StandardCharsets.UTF_8));
             }
         });
         return result.length() == 1 ? "" : result.toString();
     }
-    private static String sha256(byte[] bytes) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hex(bytes);
-    }
+    private static String sha256(byte[] bytes) { return com.surprising.gateway.provider.support.Sha256Digests.hex(bytes); }
     private String requireText(String value, String field) {
         Guards.requireNonBlank(value, field + " is required");
         return value.trim().toUpperCase(Locale.ROOT);
     }
     private String optional(String value) { return value == null ? "" : value.trim(); }
-    private String trimTrailingSlash(String value) {
-        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
-    }
+    private String trimTrailingSlash(String value) { return value.endsWith("/") ? value.substring(0, value.length() - 1) : value; }
     private void requireSuccess(ResponseEntity<?> response, String service) {
         if (response == null || !response.getStatusCode().is2xxSuccessful()) {
             int status = response == null ? 0 : response.getStatusCode().value();
@@ -199,8 +176,7 @@ public class CustodyWalletClient {
         } catch (JacksonException ex) { return String.valueOf(body); }
     }
     private boolean resolvableSubmission(String path, String key, int status) {
-        return (API_PREFIX + "/withdrawals").equals(path) && key != null
-                && (status == 400 || status == 409 || status == 422);
+        return (API_PREFIX + "/withdrawals").equals(path) && key != null && (status == 400 || status == 409 || status == 422);
     }
     private Map<String, Object> resolveSubmission(Object payload, String key) {
         if (!(payload instanceof Map<?, ?> request)) throw new IllegalStateException("withdrawal identity is unavailable");
@@ -218,8 +194,7 @@ public class CustodyWalletClient {
     }
     public static String withdrawalRequestHash(Map<?, ?> request) {
         String amount = String.valueOf(request.get("amount")).trim();
-        String canonical = request.get("fundingSource") + "\n" + request.get("custodyAddressId") + "\n"
-                + String.valueOf(request.get("subject")).trim() + "\n"
+        String canonical = request.get("fundingSource") + "\n" + request.get("custodyAddressId") + "\n" + String.valueOf(request.get("subject")).trim() + "\n"
                 + String.valueOf(request.get("chain")).trim().toUpperCase(Locale.ROOT) + "\n"
                 + String.valueOf(request.get("assetSymbol")).trim().toUpperCase(Locale.ROOT) + "\n"
                 + String.valueOf(request.get("toAddress")).trim() + "\n" + amount + "\n"
@@ -231,23 +206,18 @@ public class CustodyWalletClient {
         private final String responseBody;
         private final String idempotencyKey;
         private final String requestHash;
-        public CustodyWalletRejectedException(String message, int status, Throwable cause) {
-            this(message, status, null, cause);
-        }
+        public CustodyWalletRejectedException(String message, int status, Throwable cause) { this(message, status, null, cause); }
         public CustodyWalletRejectedException(String message, int status, String responseBody, Throwable cause) {
             this(message,status,responseBody,cause,null,null);
         }
-        private CustodyWalletRejectedException(String message, int status, String responseBody, Throwable cause,
-                                              String idempotencyKey, String requestHash) {
+        private CustodyWalletRejectedException(String message, int status, String responseBody, Throwable cause, String idempotencyKey, String requestHash) {
             super(message, cause);
             this.status = status;
             this.responseBody = responseBody;
             this.idempotencyKey = idempotencyKey;
             this.requestHash = requestHash;
         }
-        public boolean matches(String key, Map<String, Object> request) {
-            return key.equals(idempotencyKey) && withdrawalRequestHash(request).equals(requestHash);
-        }
+        public boolean matches(String key, Map<String, Object> request) { return key.equals(idempotencyKey) && withdrawalRequestHash(request).equals(requestHash); }
         public int status() { return status; }
         public String responseBody() { return responseBody; }
     }

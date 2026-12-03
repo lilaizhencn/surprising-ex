@@ -9,9 +9,7 @@ import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
-import java.util.Locale;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -46,14 +44,12 @@ public class TelegramTransferHandler {
 
                 👇 请点击下方按钮选择：""".formatted(DIV);
         render(botClient, chatId, messageId, text, kb(row(cb("💳 现货 ➔ 📈 U本位合约", "transfer:dir:SPOT:LINEAR_PERPETUAL:USDT"),
-                        cb("📈 U本位合约 ➔ 💳 现货", "transfer:dir:LINEAR_PERPETUAL:SPOT:USDT")),
-                row(cb("💳 现货 ➔ 🪙 币本位合约", "transfer:dir:SPOT:INVERSE_PERPETUAL:BTC"),
+                        cb("📈 U本位合约 ➔ 💳 现货", "transfer:dir:LINEAR_PERPETUAL:SPOT:USDT")), row(cb("💳 现货 ➔ 🪙 币本位合约", "transfer:dir:SPOT:INVERSE_PERPETUAL:BTC"),
                         cb("🪙 币本位合约 ➔ 💳 现货", "transfer:dir:INVERSE_PERPETUAL:SPOT:BTC")), row(backMain())));
     }
 
     public void startTransferAmountStep(long chatId, Long messageId, TelegramUser tgUser, String fromAcc, String toAcc, String asset) {
-        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.TRANSFER_AWAITING_AMOUNT,
-                Map.of("from", fromAcc, "to", toAcc, "asset", asset), 5);
+        startStep(sessionService, tgUser.id(), TelegramSessionState.Step.TRANSFER_AWAITING_AMOUNT, Map.of("from", fromAcc, "to", toAcc, "asset", asset), 5);
         String text = """
                 🔢 <b>输入划转金额</b>
                 %s
@@ -68,11 +64,9 @@ public class TelegramTransferHandler {
         BigDecimal amount = parsePositive(botClient, chatId, amountText, "❌ 划转金额必须大于 0，请重新输入：", "❌ 金额格式无效，请输入有效数字（例如: 100）：");
         if (amount == null) return;
         long userId = authHandler.resolveUserId(tgUser);
-        String from = (String) state.getData().get("from"), to = (String) state.getData().get("to"),
-                asset = (String) state.getData().get("asset");
+        String from = (String) state.getData().get("from"), to = (String) state.getData().get("to"), asset = (String) state.getData().get("asset");
         var cmd = new ProductTransferCommand(userId, "tg_tf_" + UUID.randomUUID().toString().substring(0, 16),
-                parseAccountType(from), parseAccountType(to), asset, amount.movePointRight(8).longValue(),
-                "TG_TRANSFER", "Telegram Bot user quick transfer");
+                parseAccountType(from), parseAccountType(to), asset, amount.movePointRight(8).longValue(), "TG_TRANSFER", "Telegram Bot user quick transfer");
         boolean success = false;
         String errorMsg = null;
         try {
@@ -105,7 +99,5 @@ public class TelegramTransferHandler {
         }
         throw new IllegalArgumentException("Unsupported account type: " + raw);
     }
-    private static String accountName(String typeStr) {
-        return typeStr == null ? "" : ACCOUNT_NAMES.getOrDefault(typeStr.toUpperCase(Locale.ROOT), typeStr);
-    }
+    private static String accountName(String typeStr) { return typeStr == null ? "" : ACCOUNT_NAMES.getOrDefault(typeStr.toUpperCase(Locale.ROOT), typeStr); }
 }

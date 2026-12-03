@@ -14,10 +14,7 @@ import tools.jackson.databind.ObjectMapper;
 public class OrderBusinessSettingsRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-    public OrderBusinessSettingsRepository(JpaSqlOperations jdbc, ObjectMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
-    }
+    public OrderBusinessSettingsRepository(JpaSqlOperations jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
     public void initialize(ProductLine line, OrderBusinessSettings initial) {
         jdbc.update("INSERT INTO order_business_settings(product_line,settings,version,updated_by,reason) VALUES (?,?::jsonb,1,'SYSTEM','initial order settings') ON CONFLICT DO NOTHING",
                 line, json.writeValueAsString(initial));

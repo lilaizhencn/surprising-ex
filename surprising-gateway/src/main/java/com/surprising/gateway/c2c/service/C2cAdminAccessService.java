@@ -43,8 +43,7 @@ public class C2cAdminAccessService {
         if (reference == null || !reference.canonicalPositive() || reference.value() == null) throw approvalRequired();
         try {
             long id = reference.value();
-            var approved=approvals.consumeApproved(id,administrator.userId(),"c2c",request.method(),request.path(),
-                    request.query(),hash(body),Instant.now());
+            var approved=approvals.consumeApproved(id,administrator.userId(),"c2c",request.method(),request.path(), request.query(),hash(body),Instant.now());
             if(approved.approverUserId()==null || approved.approverUserId()==administrator.userId()) throw approvalRequired();
             var reviewer=users.find(approved.approverUserId());
             if(reviewer.isEmpty() || "FROZEN".equals(reviewer.get().status())) throw approvalRequired();
@@ -67,11 +66,6 @@ public class C2cAdminAccessService {
                 principal==null?List.of():principal.roles(),"c2c",request.method(),request.path(),request.query(),null,hash(body),status,
                 null,success,error,request.userAgent(),request.ip(),Instant.now());
     }
-    public static String hash(byte[] body) {
-        if(body==null || body.length==0) return null;
-        return Sha256Digests.hex(body);
-    }
-    private static C2cProblem approvalRequired() {
-        return new C2cProblem(C2cProblem.Reason.ACCESS_DENIED,"C2C_APPROVAL_REQUIRED","需要另一位有权限的管理员审批当前完整请求");
-    }
+    public static String hash(byte[] body) { if(body==null || body.length==0) return null; return Sha256Digests.hex(body); }
+    private static C2cProblem approvalRequired() { return new C2cProblem(C2cProblem.Reason.ACCESS_DENIED,"C2C_APPROVAL_REQUIRED","需要另一位有权限的管理员审批当前完整请求"); }
 }

@@ -29,14 +29,10 @@ public final class AmendOrderCommand {
     public CoreTimeInForce timeInForce() { return timeInForce; }
     public byte rawPostOnly() { return rawPostOnly; }
     private void assign(long originalOrderId, long replacementOrderId, String newClientOrderId, long rawPriceTicks, long rawQuantitySteps, CoreTimeInForce timeInForce, byte rawPostOnly) {
-        if (originalOrderId <= 0 || replacementOrderId <= 0 || originalOrderId == replacementOrderId
-                || (rawPriceTicks != 0 && rawPriceTicks <= 0)
-                || (rawQuantitySteps != 0 && rawQuantitySteps <= 0)
-                || (newClientOrderId != null && newClientOrderId.length() > 64)
-                || rawPostOnly < UNCHANGED_POST_ONLY || rawPostOnly > 1
-                || timeInForce == CoreTimeInForce.IOC || timeInForce == CoreTimeInForce.FOK
-                || (rawPriceTicks == 0 && rawQuantitySteps == 0 && timeInForce == null
-                        && rawPostOnly == UNCHANGED_POST_ONLY && newClientOrderId == null)) {
+        if (originalOrderId <= 0 || replacementOrderId <= 0 || originalOrderId == replacementOrderId || (rawPriceTicks != 0 && rawPriceTicks <= 0)
+                || (rawQuantitySteps != 0 && rawQuantitySteps <= 0) || (newClientOrderId != null && newClientOrderId.length() > 64)
+                || rawPostOnly < UNCHANGED_POST_ONLY || rawPostOnly > 1 || timeInForce == CoreTimeInForce.IOC || timeInForce == CoreTimeInForce.FOK
+                || (rawPriceTicks == 0 && rawQuantitySteps == 0 && timeInForce == null && rawPostOnly == UNCHANGED_POST_ONLY && newClientOrderId == null)) {
             throw new IllegalArgumentException("invalid amend order command");
         }
         this.originalOrderId = originalOrderId;
@@ -63,8 +59,7 @@ public final class AmendOrderCommand {
     public AmendOrderCommand(long originalOrderId, long replacementOrderId, String newClientOrderId, Long priceTicks, Long quantitySteps,
             CoreTimeInForce timeInForce, Boolean postOnly) {
         this(originalOrderId, replacementOrderId, newClientOrderId, Objects.requireNonNullElse(priceTicks, UNCHANGED_PRICE),
-                Objects.requireNonNullElse(quantitySteps, UNCHANGED_QUANTITY), timeInForce,
-                postOnly == null ? UNCHANGED_POST_ONLY : (byte) (postOnly ? 1 : 0));
+                Objects.requireNonNullElse(quantitySteps, UNCHANGED_QUANTITY), timeInForce, postOnly == null ? UNCHANGED_POST_ONLY : (byte) (postOnly ? 1 : 0));
     }
     public boolean hasPriceTicks() { return rawPriceTicks > 0; }
     public boolean hasQuantitySteps() { return rawQuantitySteps > 0; }
@@ -74,20 +69,16 @@ public final class AmendOrderCommand {
     public Long quantitySteps() { return rawQuantitySteps > 0 ? rawQuantitySteps : null; }
     public Boolean postOnly() { return rawPostOnly >= 0 ? rawPostOnly == 1 : null; }
     @Override public boolean equals(Object other) {
-        return other instanceof AmendOrderCommand value
-                && originalOrderId == value.originalOrderId && replacementOrderId == value.replacementOrderId
+        return other instanceof AmendOrderCommand value && originalOrderId == value.originalOrderId && replacementOrderId == value.replacementOrderId
                 && rawPriceTicks == value.rawPriceTicks && rawQuantitySteps == value.rawQuantitySteps
-                && rawPostOnly == value.rawPostOnly && timeInForce == value.timeInForce
-                && java.util.Objects.equals(newClientOrderId, value.newClientOrderId);
+                && rawPostOnly == value.rawPostOnly && timeInForce == value.timeInForce && java.util.Objects.equals(newClientOrderId, value.newClientOrderId);
     }
     @Override public int hashCode() {
-        return java.util.Objects.hash(originalOrderId, replacementOrderId, newClientOrderId,
-                rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly);
+        return java.util.Objects.hash(originalOrderId, replacementOrderId, newClientOrderId, rawPriceTicks, rawQuantitySteps, timeInForce, rawPostOnly);
     }
     @Override public String toString() {
         return "AmendOrderCommand[originalOrderId=" + originalOrderId + ", replacementOrderId="
                 + replacementOrderId + ", newClientOrderId=" + newClientOrderId + ", rawPriceTicks="
-                + rawPriceTicks + ", rawQuantitySteps=" + rawQuantitySteps + ", timeInForce="
-                + timeInForce + ", rawPostOnly=" + rawPostOnly + "]";
+                + rawPriceTicks + ", rawQuantitySteps=" + rawQuantitySteps + ", timeInForce=" + timeInForce + ", rawPostOnly=" + rawPostOnly + "]";
     }
 }

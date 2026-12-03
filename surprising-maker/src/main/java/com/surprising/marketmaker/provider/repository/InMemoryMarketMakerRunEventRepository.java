@@ -30,12 +30,9 @@ public class InMemoryMarketMakerRunEventRepository implements MarketMakerRunEven
         Comparator<MarketMakerRunEventRecord> comparator = Comparator.comparing(MarketMakerRunEventRecord::createdAt)
                 .thenComparingLong(MarketMakerRunEventRecord::eventId);
         if (order.descending()) comparator = comparator.reversed();
-        var rows = events.stream().filter(v -> (line == null || v.productLine() == line)
-                && (strategy == null || v.strategyId().equalsIgnoreCase(strategy))
-                && (instrument == null || v.instrumentId().equals(instrument))
-                && (account == null || account.equals(v.accountId()))
-                && (type == null || type.equals(v.eventType())))
-                .filter(v -> {
+        var rows = events.stream().filter(v -> (line == null || v.productLine() == line) && (strategy == null || v.strategyId().equalsIgnoreCase(strategy))
+                && (instrument == null || v.instrumentId().equals(instrument)) && (account == null || account.equals(v.accountId()))
+                && (type == null || type.equals(v.eventType()))).filter(v -> {
                     if (after == null) return true;
                     int compared = v.createdAt().compareTo(after.timestamp());
                     if (compared == 0) compared = Long.compare(v.eventId(), after.id());
@@ -44,7 +41,5 @@ public class InMemoryMarketMakerRunEventRepository implements MarketMakerRunEven
         var page = AdminCursorPage.page(rows, count, order, MarketMakerRunEventRecord::createdAt, MarketMakerRunEventRecord::eventId);
         return new CursorPage<>(page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    private static String truncate(String value, int max) {
-        return value == null || value.length() <= max ? value : value.substring(0, max);
-    }
+    private static String truncate(String value, int max) { return value == null || value.length() <= max ? value : value.substring(0, max); }
 }

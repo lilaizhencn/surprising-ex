@@ -13,9 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class TradingMarketController {
     private final MatchingMarketDataService marketDataService;
-    public TradingMarketController(MatchingMarketDataService marketDataService) {
-        this.marketDataService = marketDataService;
-    }
+    public TradingMarketController(MatchingMarketDataService marketDataService) { this.marketDataService = marketDataService; }
     @GetMapping("/api/v1/trading/market/orderbook")
     public OrderBookSnapshotResponse orderBook(
             @RequestParam("instrumentId") String instrumentId,

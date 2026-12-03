@@ -22,8 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 public final class TradingControllerSupport {
     private TradingControllerSupport() {
     }
-    public static EffectiveTradingFeeResponse effectiveFee(TradingFeeService service, long userId,
-                                                           String instrumentId, long instrumentChangeId,
+    public static EffectiveTradingFeeResponse effectiveFee(TradingFeeService service, long userId, String instrumentId, long instrumentChangeId,
                                                            String headerProductLine, String queryProductLine) {
         try {
             String normalized = normalizeOptionalSymbol(instrumentId);
@@ -35,12 +34,10 @@ public final class TradingControllerSupport {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
-    public static LeverageSettingResponse setLeverage(LeverageService service, LeverageSettingRequest request,
-                                                      String headerProductLine, String queryProductLine) {
+    public static LeverageSettingResponse setLeverage(LeverageService service, LeverageSettingRequest request, String headerProductLine, String queryProductLine) {
         try {
             ProductLine line = productLine(queryProductLine, headerProductLine);
-            LeverageSettingRequest bound = request == null || request.productLine() != null || line == null
-                    ? request
+            LeverageSettingRequest bound = request == null || request.productLine() != null || line == null ? request
                     : new LeverageSettingRequest(request.userId(), line, request.instrumentId(),
                             request.marginMode(), request.leveragePpm(), request.reason(), request.repriceCrossMargin());
             return service.set(bound);
@@ -115,10 +112,7 @@ public final class TradingControllerSupport {
     public static <T> CompletionStage<T> mapAsyncFailure(CompletionStage<T> stage, HttpStatus illegalStateStatus) {
         CompletableFuture<T> mapped = new CompletableFuture<>();
         stage.whenComplete((value, failure) -> {
-            if (failure == null) {
-                mapped.complete(value);
-                return;
-            }
+            if (failure == null) { mapped.complete(value); return; }
             Throwable cause = failure;
             while (cause instanceof CompletionException && cause.getCause() != null) { cause = cause.getCause(); }
             if (cause instanceof IllegalArgumentException) {
@@ -137,8 +131,7 @@ public final class TradingControllerSupport {
             case "CLIENT_BACKPRESSURED" -> HttpStatus.TOO_MANY_REQUESTS;
             case "MATCHING_PENDING", "RESULT_UNKNOWN" -> HttpStatus.ACCEPTED;
             case "RESULT_UNKNOWN_OUTSIDE_RETENTION" -> HttpStatus.GONE;
-            case "NOT_CONNECTED", "ADMIN_ACTION", "CLOSED", "MAX_POSITION_EXCEEDED", "UNKNOWN" ->
-                    HttpStatus.SERVICE_UNAVAILABLE;
+            case "NOT_CONNECTED", "ADMIN_ACTION", "CLOSED", "MAX_POSITION_EXCEEDED", "UNKNOWN" -> HttpStatus.SERVICE_UNAVAILABLE;
             default -> HttpStatus.OK;
         };
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(receipt);

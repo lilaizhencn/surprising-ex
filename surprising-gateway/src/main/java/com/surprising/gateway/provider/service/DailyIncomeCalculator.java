@@ -4,9 +4,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.*;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * 日初及期末完整权益、外部资金按发生时汇率估值后，计算期间净收益。
@@ -15,8 +13,7 @@ import java.util.Objects;
  */
 public final class DailyIncomeCalculator {
     private DailyIncomeCalculator() {}
-    public static Income calculate(Instant start, Instant asOf, BigDecimal openingEquity,
-                                   BigDecimal closingEquity, List<ExternalFlow> flows) {
+    public static Income calculate(Instant start, Instant asOf, BigDecimal openingEquity, BigDecimal closingEquity, List<ExternalFlow> flows) {
         Objects.requireNonNull(start, "period start is required");
         Objects.requireNonNull(asOf, "valuation time is required");
         Objects.requireNonNull(openingEquity, "opening equity is required");
@@ -42,8 +39,7 @@ public final class DailyIncomeCalculator {
         // Modified Dietz weights funds by time in the account. A depleted or
         // negative capital base has no meaningful percentage, even when income exists.
         BigDecimal weightedCapital = openingEquity.add(weightedFlows.divide(elapsed, MathContext.DECIMAL128));
-        BigDecimal percent = weightedCapital.signum() <= 0 ? null
-                : income.multiply(BigDecimal.valueOf(100)).divide(weightedCapital, MathContext.DECIMAL128);
+        BigDecimal percent = weightedCapital.signum() <= 0 ? null : income.multiply(BigDecimal.valueOf(100)).divide(weightedCapital, MathContext.DECIMAL128);
         return new Income(income, percent, netFlows);
     }
     public record ExternalFlow(String referenceId, Instant occurredAt, BigDecimal value) {}

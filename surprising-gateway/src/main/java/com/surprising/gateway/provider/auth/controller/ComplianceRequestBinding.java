@@ -16,8 +16,7 @@ public final class ComplianceRequestBinding {
         String provider = ComplianceValidation.provider(r.provider());
         return new KycUpdateRequest(ComplianceValidation.kycLevel(r.kycLevel()), ComplianceValidation.kycStatus(r.status()),
                 ComplianceValidation.country(r.country()), ComplianceValidation.blankToNull(r.documentType()), provider,
-                ComplianceValidation.providerReference(provider, r.providerReference()),
-                ComplianceValidation.blankToNull(r.rejectionReason()), r.expiresAt());
+                ComplianceValidation.providerReference(provider, r.providerReference()), ComplianceValidation.blankToNull(r.rejectionReason()), r.expiresAt());
     }
     public static KycSubmissionRequest submission(KycSubmissionRequest r) {
         return new KycSubmissionRequest(ComplianceValidation.applicantType(r.applicantType()), ComplianceValidation.kycLevel(r.kycLevel()),
@@ -41,8 +40,7 @@ public final class ComplianceRequestBinding {
         try {
             var content = loader.get();
             MediaType mediaType = MediaType.parseMediaType(content.document().contentType());
-            String ext = MediaType.APPLICATION_PDF.includes(mediaType) ? ".pdf"
-                    : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
+            String ext = MediaType.APPLICATION_PDF.includes(mediaType) ? ".pdf" : MediaType.IMAGE_PNG.includes(mediaType) ? ".png" : ".jpg";
             return ResponseEntity.ok().contentType(mediaType).contentLength(content.content().length)
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"kyc-document-" + content.document().documentId() + ext + "\"")
                     .body(content.content());

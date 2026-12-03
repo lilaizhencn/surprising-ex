@@ -24,8 +24,7 @@ public final class MarketMakerAdminModels {
         }
         public int count() { return events == null ? 0 : events.size(); }
     }
-    public record MarketMakerStrategyConfigResponse(MarketMakerStrategyConfig configured, MarketMakerStrategyConfig effective,
-                                                    StrategyConfigOverride override) {
+    public record MarketMakerStrategyConfigResponse(MarketMakerStrategyConfig configured, MarketMakerStrategyConfig effective, StrategyConfigOverride override) {
     }
     public record MarketMakerStrategyConfig(String strategyId, ProductLine productLine, boolean enabled, List<Long> accountIds,
                                             List<String> instrumentIds, long baseQuantitySteps, MarginMode marginMode, long spreadTicks,
@@ -54,7 +53,6 @@ public final class MarketMakerAdminModels {
     public record MarketMakerAnomaly(String severity, String type, String strategyId, ProductLine productLine, String instrumentId,
                                      long accountId, long metricValue, long threshold, String summary) {
     }
-    public record MarketMakerMetricWarning(String strategyId, ProductLine productLine, String instrumentId, long accountId,
-                                           String message) {
+    public record MarketMakerMetricWarning(String strategyId, ProductLine productLine, String instrumentId, long accountId, String message) {
     }
 }

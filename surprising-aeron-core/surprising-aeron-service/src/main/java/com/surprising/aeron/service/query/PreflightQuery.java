@@ -36,14 +36,10 @@ final class PreflightQuery extends CompletableFuture<CoreQueryService.QueryResul
     @Override public CoreResponse apply(AccountPartition lane) {
         var order = com.surprising.aeron.service.order.OrderCheckService.resolve(context, userId, command);
         long reserved = com.surprising.aeron.service.order.OrderCheckService.requiredReservationForQuery(
-                owner.accountBook(), lane, userId, order, openInterest, context.symbolId(),
-                owner.identities().findClientKeyValue(userId, command.clientOrderId()),
-                owner.identities().findPositionKeyValueInLane(lane, userId, context.instrument(), command.positionSide()),
-                context.settlementStatus());
+                owner.accountBook(), lane, userId, order, openInterest, context.symbolId(), owner.identities().findClientKeyValue(userId, command.clientOrderId()),
+                owner.identities().findPositionKeyValueInLane(lane, userId, context.instrument(), command.positionSide()), context.settlementStatus());
         return new CoreResponse(ResponseStatus.OK, commandCount, com.surprising.aeron.protocol.CoreOrderPreflightCodec.encode(
                 new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderPreflightView(order.reservationAsset(), reserved)));
     }
-    private CoreResponse rejected(CoreResultCode code) {
-        return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, code, commandCount);
-    }
+    private CoreResponse rejected(CoreResultCode code) { return new CoreResponse(ResponseStatus.REJECTED, ResponseStatus.REJECTED, code, commandCount); }
 }

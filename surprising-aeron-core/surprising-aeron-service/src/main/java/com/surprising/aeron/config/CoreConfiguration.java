@@ -19,23 +19,15 @@ import org.springframework.core.env.StandardEnvironment;
 @EnableConfigurationProperties({CoreRuntimeConfiguration.class, CoreTransportConfiguration.class, RealtimeConfiguration.class})
 @ConfigurationProperties(prefix = "surprising.aeron")
 public class CoreConfiguration {
-    @Setter
-    private int matchingEngines = LaneTopology.DEFAULT_MATCHING_ENGINE_COUNT;
-    @Setter
-    private int accountLanes = LaneTopology.DEFAULT_ACCOUNT_LANE_COUNT;
-    @Setter
-    private long accountLaneSeed = LaneTopology.DEFAULT_ACCOUNT_LANE_SEED;
-    @Setter
-    private int matcherWindowSize = LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE;
-    @Setter
-    private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
-    @Setter
-    private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
-    @Bean
-    public LaneTopology laneTopology() { return createLaneTopology(); }
+    @Setter private int matchingEngines = LaneTopology.DEFAULT_MATCHING_ENGINE_COUNT;
+    @Setter private int accountLanes = LaneTopology.DEFAULT_ACCOUNT_LANE_COUNT;
+    @Setter private long accountLaneSeed = LaneTopology.DEFAULT_ACCOUNT_LANE_SEED;
+    @Setter private int matcherWindowSize = LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE;
+    @Setter private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
+    @Setter private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
+    @Bean public LaneTopology laneTopology() { return createLaneTopology(); }
     private LaneTopology createLaneTopology() {
-        return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize,
-                matchingCompletionCapacity, accountLaneQueueCapacity);
+        return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize, matchingCompletionCapacity, accountLaneQueueCapacity);
     }
     public static LaneTopology standaloneLaneTopology() {
         return Binder.get(new StandardEnvironment()).bind("surprising.aeron", Bindable.of(CoreConfiguration.class))
@@ -43,33 +35,25 @@ public class CoreConfiguration {
     }
     private final CpuAffinity cpuAffinity = new CpuAffinity();
     @Setter
-    @Getter
-    public static final class CpuAffinity {
+    @Getter public static final class CpuAffinity {
         private boolean enabled;
         private int ownerCpu = -1;
         private int matcherCpu = -1;
         private int lane0Cpu = -1;
         private int lane1Cpu = -1;
     }
-    @Bean
-    public TradingCpuAffinity tradingCpuAffinity() {
-        return new TradingCpuAffinity(cpuAffinity.enabled, cpuAffinity.ownerCpu,
-                cpuAffinity.matcherCpu, cpuAffinity.lane0Cpu, cpuAffinity.lane1Cpu);
+    @Bean public TradingCpuAffinity tradingCpuAffinity() {
+        return new TradingCpuAffinity(cpuAffinity.enabled, cpuAffinity.ownerCpu, cpuAffinity.matcherCpu, cpuAffinity.lane0Cpu, cpuAffinity.lane1Cpu);
     }
     private String productLine;
-    @Setter
-    private int nodeId;
+    @Setter private int nodeId;
     private String hostnames = "localhost,localhost,localhost";
     private Path dataDir = Path.of("data/aeron");
-    public void setProductLine(String productLine) {
-        this.productLine = productLine == null ? null : productLine.trim();
-    }
+    public void setProductLine(String productLine) { this.productLine = productLine == null ? null : productLine.trim(); }
     public void setHostnames(String hostnames) { if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim(); }
     public void setDataDir(Path dataDir) { if (dataDir != null) this.dataDir = dataDir; }
-    @Bean
-    public ClusterTopology clusterTopology() {
+    @Bean public ClusterTopology clusterTopology() {
         CoreGuards.rejectStateIf(CoreGuards.isBlank(productLine), "surprising.aeron.product-line is required");
-        return new ClusterTopology(ProductLine.requireExternalCode(productLine), nodeId,
-                Arrays.stream(hostnames.split(",")).map(String::trim).toList(), dataDir);
+        return new ClusterTopology(ProductLine.requireExternalCode(productLine), nodeId, Arrays.stream(hostnames.split(",")).map(String::trim).toList(), dataDir);
     }
 }

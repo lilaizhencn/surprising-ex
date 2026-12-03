@@ -13,9 +13,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.*;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
@@ -33,15 +31,10 @@ public class ExternalSpotPriceClient {
         this.objectMapper = objectMapper;
         this.executorService = Executors.newVirtualThreadPerTaskExecutor();
         this.requestPermits = new Semaphore(Math.max(1, properties.getHttp().getMaxConcurrentRequests()));
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(properties.getHttp().getConnectTimeout())
-                .proxy(properties.getHttp().proxySelector())
-                .build();
+        this.httpClient = HttpClient.newBuilder().connectTimeout(properties.getHttp().getConnectTimeout()).proxy(properties.getHttp().proxySelector()).build();
     }
     public CompletableFuture<SourceQuote> fetch(IndexPriceProperties.SourceConfig source) {
-        if (!source.isEnabled()) {
-            return CompletableFuture.completedFuture(error(source, SourceStatus.DISABLED, "source disabled", Instant.now(), null));
-        }
+        if (!source.isEnabled()) { return CompletableFuture.completedFuture(error(source, SourceStatus.DISABLED, "source disabled", Instant.now(), null)); }
         return CompletableFuture.supplyAsync(() -> fetchBlocking(source), executorService);
     }
     public SourceQuote parsePayload(IndexPriceProperties.SourceConfig source, String payload, Instant receivedAt, Long latencyMillis) {
@@ -65,12 +58,10 @@ public class ExternalSpotPriceClient {
     public BigDecimal fetchTickerPrice(String baseUrl, String path, String parser) throws Exception {
         HttpResponse<String> response = sendGet(baseUrl + path);
         Guards.rejectIf(response.statusCode() < 200 || response.statusCode() >= 300, "ticker http status " + response.statusCode());
-        ParsedTicker ticker = ExternalSpotTickerParser.parseTicker(
-                parser, objectMapper.readTree(response.body()), properties.getCalculation().getScale());
+        ParsedTicker ticker = ExternalSpotTickerParser.parseTicker(parser, objectMapper.readTree(response.body()), properties.getCalculation().getScale());
         return ticker.price();
     }
-    @PreDestroy
-    public void close() { executorService.shutdownNow(); }
+    @PreDestroy public void close() { executorService.shutdownNow(); }
     private SourceQuote fetchBlocking(IndexPriceProperties.SourceConfig source) {
         Instant start = Instant.now();
         try {
@@ -88,11 +79,8 @@ public class ExternalSpotPriceClient {
         try {
             requestPermits.acquire();
             acquired = true;
-            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                    .timeout(properties.getHttp().getRequestTimeout())
-                    .header("User-Agent", properties.getHttp().getUserAgent())
-                    .GET()
-                    .build();
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url)).timeout(properties.getHttp().getRequestTimeout())
+                    .header("User-Agent", properties.getHttp().getUserAgent()).GET().build();
             return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         } finally {
             if (acquired) { requestPermits.release(); }
@@ -120,16 +108,14 @@ public class ExternalSpotPriceClient {
                     Instant.parse(root.path("expiryTime").asString()));
             var index = new BigDecimal(root.path("indexPrice").asString());
             var timestamp = Instant.ofEpochMilli(root.path("timestamp").asLong());
-            if (index.signum() <= 0 || timestamp.toEpochMilli() <= 0 || timestamp.isAfter(receivedAt)
-                    || !reference.expiryTime().isAfter(receivedAt))
+            if (index.signum() <= 0 || timestamp.toEpochMilli() <= 0 || timestamp.isAfter(receivedAt) || !reference.expiryTime().isAfter(receivedAt))
                 throw new IllegalArgumentException("option quote requires positive index, non-future timestamp and unexpired expiry");
             return new SourceQuote(source.getName(), source.getSourceSymbol(), index, null, null,
                     source.getWeight(), SourceStatus.HEALTHY, null, timestamp, receivedAt, latencyMillis,
                     websocket ? QuoteTransport.PUBLIC_WEBSOCKET : QuoteTransport.REST, reference);
         }
         ParsedTicker ticker = ExternalSpotTickerParser.parseTicker(parser, root, properties.getCalculation().getScale());
-        if (websocket && ticker.instrument() != null
-                && !ExternalSpotTickerParser.sameInstrument(ticker.instrument(), source.getSourceSymbol())) {
+        if (websocket && ticker.instrument() != null && !ExternalSpotTickerParser.sameInstrument(ticker.instrument(), source.getSourceSymbol())) {
             return null;
         }
         ConvertedTicker converted = convertToTargetQuote(source, ticker);
@@ -145,24 +131,17 @@ public class ExternalSpotPriceClient {
     private ConvertedTicker convertToTargetQuote(IndexPriceProperties.SourceConfig source, ParsedTicker ticker) {
         String quote = normalizedCurrency(source.getQuoteCurrency());
         String targetQuote = normalizedCurrency(source.getTargetQuoteCurrency());
-        if (quote.equals(targetQuote)) {
-            return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), BigDecimal.ONE, null);
-        }
+        if (quote.equals(targetQuote)) { return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), BigDecimal.ONE, null); }
         Guards.rejectIf(!"USD".equals(quote) || !"USDT".equals(targetQuote), "Unsupported quote conversion: " + quote + " -> " + targetQuote);
         try {
             BigDecimal rate = fetchConversionRate(source);
             return new ConvertedTicker(applyConversion(ticker.price(), rate, source), applyConversion(ticker.bidPrice(), rate, source),
-                    applyConversion(ticker.askPrice(), rate, source), BigDecimal.ONE,
-                    "converted " + quote + " to " + targetQuote + " using rate=" + rate
+                    applyConversion(ticker.askPrice(), rate, source), BigDecimal.ONE, "converted " + quote + " to " + targetQuote + " using rate=" + rate
                             + " operation=" + conversionOperation(source));
         } catch (Exception ex) {
             String mode = source.getConversionMode() == null ? "DISCOUNT" : source.getConversionMode().toUpperCase(Locale.ROOT);
-            if ("DISABLE".equals(mode)) {
-                throw new IllegalArgumentException("conversion failed and source disabled: " + ex.getMessage(), ex);
-            }
-            BigDecimal multiplier = source.getFallbackWeightMultiplier() == null
-                    ? BigDecimal.ZERO
-                    : source.getFallbackWeightMultiplier();
+            if ("DISABLE".equals(mode)) { throw new IllegalArgumentException("conversion failed and source disabled: " + ex.getMessage(), ex); }
+            BigDecimal multiplier = source.getFallbackWeightMultiplier() == null ? BigDecimal.ZERO : source.getFallbackWeightMultiplier();
             return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), multiplier,
                     "conversion failed; used raw " + quote + " price with weight multiplier=" + multiplier);
         }
@@ -182,27 +161,18 @@ public class ExternalSpotPriceClient {
         if (value == null) { return null; }
         Guards.rejectIf(rate == null || rate.signum() <= 0, "conversion rate must be positive");
         String operation = conversionOperation(source);
-        if ("DIVIDE".equals(operation)) {
-            return value.divide(rate, properties.getCalculation().getScale(), RoundingMode.HALF_UP);
-        }
-        if ("MULTIPLY".equals(operation)) {
-            return value.multiply(rate).setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP);
-        }
+        if ("DIVIDE".equals(operation)) { return value.divide(rate, properties.getCalculation().getScale(), RoundingMode.HALF_UP); }
+        if ("MULTIPLY".equals(operation)) { return value.multiply(rate).setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP); }
         throw new IllegalArgumentException("Unsupported conversion operation: " + operation);
     }
     private String conversionOperation(IndexPriceProperties.SourceConfig source) {
-        return Guards.isBlank(source.getConversionOperation())
-                ? "MULTIPLY"
-                : source.getConversionOperation().trim().toUpperCase(Locale.ROOT);
+        return Guards.isBlank(source.getConversionOperation()) ? "MULTIPLY" : source.getConversionOperation().trim().toUpperCase(Locale.ROOT);
     }
-    private SourceQuote error(IndexPriceProperties.SourceConfig source, SourceStatus status, String reason,
-                              Instant receivedAt, Long latencyMillis) {
+    private SourceQuote error(IndexPriceProperties.SourceConfig source, SourceStatus status, String reason, Instant receivedAt, Long latencyMillis) {
         return new SourceQuote(source.getName(), source.getSourceSymbol(), null, null, null, source.getWeight(),
                 status, reason, null, receivedAt, latencyMillis, QuoteTransport.REST);
     }
-    private String normalizedCurrency(String currency) {
-        return Guards.isBlank(currency) ? "USDT" : currency.trim().toUpperCase(Locale.ROOT);
-    }
+    private String normalizedCurrency(String currency) { return Guards.isBlank(currency) ? "USDT" : currency.trim().toUpperCase(Locale.ROOT); }
     private Long elapsedMillis(Instant start, Instant end) { return Duration.between(start, end).toMillis(); }
     private record ConvertedTicker(BigDecimal price, BigDecimal bidPrice, BigDecimal askPrice, BigDecimal weightMultiplier, String reason) {
     }

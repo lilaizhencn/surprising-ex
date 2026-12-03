@@ -13,8 +13,7 @@ public final class FeePolicyCoreImporter {
     public FeePolicyCoreImporter(OrderAeronGateway aeron) { this.aeron = aeron; }
     public void importPolicy(FeeScheduleResponse policy) {
         long revision = policy.updatedAt().toEpochMilli();
-        UpsertFeePolicyCommand command = new UpsertFeePolicyCommand(
-                policy.feeScheduleId(), revision, policy.userId(), policy.instrumentId(),
+        UpsertFeePolicyCommand command = new UpsertFeePolicyCommand(policy.feeScheduleId(), revision, policy.userId(), policy.instrumentId(),
                 policy.makerFeeRatePpm(), policy.takerFeeRatePpm(), sourcePriority(policy.sourceType()),
                 policy.status() == FeeScheduleStatus.ACTIVE, policy.effectiveTime().toEpochMilli(),
                 policy.expireTime() == null ? 0 : policy.expireTime().toEpochMilli());
@@ -23,8 +22,7 @@ public final class FeePolicyCoreImporter {
         // from retention even though the fee policy itself remains authoritative.
         UUID commandId = UUID.randomUUID();
         try {
-            aeron.command(CoreMessageType.UPSERT_FEE_POLICY, commandId, policy.userId(),
-                    TradingCommandCodec.encodeUpsertFeePolicy(command));
+            aeron.command(CoreMessageType.UPSERT_FEE_POLICY, commandId, policy.userId(), TradingCommandCodec.encodeUpsertFeePolicy(command));
         } catch (ResultUnknownException unknown) {
             // The command was admitted. Resolve its existing outcome; never resubmit it.
             var result = aeron.commandResult(commandId);

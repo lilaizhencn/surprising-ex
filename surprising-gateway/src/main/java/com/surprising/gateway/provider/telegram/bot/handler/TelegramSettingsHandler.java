@@ -29,18 +29,13 @@ public class TelegramSettingsHandler {
         Locale loc = i18n.resolveLocale(tgUser);
         String modeKey = "settings.mode." + settings.securityMode().name().toLowerCase(Locale.ROOT);
         String pinDesc = i18n.t(settings.hasTradePin() ? "settings.pin_set" : "settings.pin_unset", loc);
-        String text = i18n.t("settings.title", loc) + "\n" + DIV + "\n"
-                + i18n.t("settings.uid", loc, userId) + "\n"
-                + i18n.t("settings.mode_label", loc) + "\n" + i18n.t(modeKey, loc) + "\n"
-                + i18n.t("settings.pin_status", loc) + " " + pinDesc + "\n"
-                + "🌐 <b>" + i18n.t("settings.lang.current", loc, TelegramI18nService.getLanguageDisplayName(loc)) + "</b>\n\n"
-                + i18n.t("settings.intro_hint", loc);
+        String text = i18n.t("settings.title", loc) + "\n" + DIV + "\n" + i18n.t("settings.uid", loc, userId) + "\n"
+                + i18n.t("settings.mode_label", loc) + "\n" + i18n.t(modeKey, loc) + "\n" + i18n.t("settings.pin_status", loc) + " " + pinDesc + "\n"
+                + "🌐 <b>" + i18n.t("settings.lang.current", loc, TelegramI18nService.getLanguageDisplayName(loc)) + "</b>\n\n" + i18n.t("settings.intro_hint", loc);
         render(botClient, chatId, messageId, text, kb(row(cb(i18n.t("settings.btn.set_confirm_only", loc), "settings:mode:CONFIRM_ONLY"),
                         cb(i18n.t("settings.btn.set_trade_password", loc), "settings:mode:TRADE_PASSWORD")),
-                row(cb(i18n.t("settings.btn.set_otp_verify", loc), "settings:mode:OTP_VERIFY")),
-                row(cb(i18n.t("settings.btn.setup_pin", loc), "settings:begin_pin"),
-                        cb(i18n.t("settings.btn.lang_menu", loc), "settings:lang:menu")),
-                row(cb(i18n.t("menu.btn.back", loc), "menu:main"))));
+                row(cb(i18n.t("settings.btn.set_otp_verify", loc), "settings:mode:OTP_VERIFY")), row(cb(i18n.t("settings.btn.setup_pin", loc), "settings:begin_pin"),
+                        cb(i18n.t("settings.btn.lang_menu", loc), "settings:lang:menu")), row(cb(i18n.t("menu.btn.back", loc), "menu:main"))));
     }
     public void renderLanguageSettings(long chatId, Long messageId, TelegramUser tgUser) {
         Locale current = i18n.resolveLocale(tgUser);
@@ -69,10 +64,8 @@ public class TelegramSettingsHandler {
             renderSettings(chatId, messageId, tgUser);
         } catch (IllegalStateException ex) {
             botClient.answerCallbackQuery(null, ex.getMessage(), true);
-            botClient.editMessageText(chatId, messageId,
-                    "⚠️ <b>" + i18n.t("settings.pin_required_alert", loc) + "</b>\n\n" + ex.getMessage(),
-                    kb(row(cb(i18n.t("settings.btn.setup_pin", loc), "settings:begin_pin")),
-                            row(cb(i18n.t("menu.btn.back", loc), "menu:settings"))));
+            botClient.editMessageText(chatId, messageId, "⚠️ <b>" + i18n.t("settings.pin_required_alert", loc) + "</b>\n\n" + ex.getMessage(),
+                    kb(row(cb(i18n.t("settings.btn.setup_pin", loc), "settings:begin_pin")), row(cb(i18n.t("menu.btn.back", loc), "menu:settings"))));
         }
     }
     public void startPinSetupStep(long chatId, Long messageId, TelegramUser tgUser) {

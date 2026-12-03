@@ -31,11 +31,9 @@ public class TelegramDepositHandler {
     }
     public void renderChainSelection(long chatId, Long messageId, TelegramUser tgUser) {
         Locale loc = locale(i18n, tgUser);
-        String text = t(i18n, "deposit.title", loc, "deposit.title") + "\n" + DIV + "\n"
-                + t(i18n, "deposit.choose_network", loc, "deposit.choose_network") + "\n\n"
+        String text = t(i18n, "deposit.title", loc, "deposit.title") + "\n" + DIV + "\n" + t(i18n, "deposit.choose_network", loc, "deposit.choose_network") + "\n\n"
                 + "• <b>USDT - TRC20 (Tron)</b>\n• <b>USDT - ERC20 (Ethereum)</b>\n• <b>BTC (Bitcoin)</b>\n";
-        render(botClient, chatId, messageId, text, kb(
-                row(cb("🟢 USDT - TRC20", "deposit:get:TRON"), cb("🔵 USDT - ERC20", "deposit:get:ETHEREUM")),
+        render(botClient, chatId, messageId, text, kb(row(cb("🟢 USDT - TRC20", "deposit:get:TRON"), cb("🔵 USDT - ERC20", "deposit:get:ETHEREUM")),
                 row(cb("🟠 BTC (Bitcoin)", "deposit:get:BITCOIN")), row(cb(t(i18n, "menu.btn.back", loc, "menu.btn.back"), "menu:main"))));
     }
     public void handleGetAddress(long chatId, Long messageId, TelegramUser tgUser, String chain) {
@@ -50,10 +48,8 @@ public class TelegramDepositHandler {
             log.warn("Wallet client createAddress failed for userId={} chain={}: {}", userId, normalizedChain, ex.getMessage());
         }
         if (Guards.isBlank(address)) {
-            String errorText = "❌ <b>充值地址暂不可用</b>\n" + DIV + "\n网络: <b>" + normalizedChain
-                    + "</b>\n托管钱包地址服务当前不可用，请稍后重试。";
-            render(botClient, chatId, messageId, errorText, kb(
-                    row(cb(t(i18n, "deposit.btn.change_network", loc, "deposit.btn.change_network"), "menu:deposit")),
+            String errorText = "❌ <b>充值地址暂不可用</b>\n" + DIV + "\n网络: <b>" + normalizedChain + "</b>\n托管钱包地址服务当前不可用，请稍后重试。";
+            render(botClient, chatId, messageId, errorText, kb(row(cb(t(i18n, "deposit.btn.change_network", loc, "deposit.btn.change_network"), "menu:deposit")),
                     row(cb(t(i18n, "menu.btn.back", loc, "menu.btn.back"), "menu:main"))));
             return;
         }
@@ -62,8 +58,7 @@ public class TelegramDepositHandler {
                 + t(i18n, "menu.account_uid", loc, "menu.account_uid", userId) + "\n\n"
                 + t(i18n, "deposit.address_label", loc, "deposit.address_label") + "\n<code>" + address + "</code>\n\n"
                 + t(i18n, "deposit.safety_tip", loc, "deposit.safety_tip");
-        TelegramInlineKeyboardMarkup markup = kb(
-                row(cb(t(i18n, "deposit.btn.change_network", loc, "deposit.btn.change_network"), "menu:deposit"),
+        TelegramInlineKeyboardMarkup markup = kb(row(cb(t(i18n, "deposit.btn.change_network", loc, "deposit.btn.change_network"), "menu:deposit"),
                         cb(t(i18n, "deposit.btn.view_assets", loc, "deposit.btn.view_assets"), "menu:assets")),
                 row(cb(t(i18n, "menu.btn.back", loc, "menu.btn.back"), "menu:main")));
         try {

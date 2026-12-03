@@ -27,10 +27,7 @@ public final class CoreMessageCodec {
         message.copyPayloadTo(destination, headerLength(message.header()));
         return encodedLength;
     }
-    public static int headerLength(CoreMessageHeader header) {
-        Objects.requireNonNull(header, "header");
-        return CoreProtocol.HEADER_LENGTH;
-    }
+    public static int headerLength(CoreMessageHeader header) { Objects.requireNonNull(header, "header"); return CoreProtocol.HEADER_LENGTH; }
     public static int encodedResponseLength(CoreMessageHeader header, CoreResponse response) {
         Objects.requireNonNull(header, "header");
         return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
@@ -65,23 +62,17 @@ public final class CoreMessageCodec {
         CoreProtocol.putInt(destination, cursor, payloadLength);
     }
     public static CoreMessage decode(byte[] encoded) {
-        if (encoded == null || encoded.length < CoreProtocol.HEADER_LENGTH) {
-            throw new ProtocolException("message shorter than fixed header");
-        }
+        if (encoded == null || encoded.length < CoreProtocol.HEADER_LENGTH) { throw new ProtocolException("message shorter than fixed header"); }
         ByteBuffer buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
         int magic = buffer.getInt();
         if (magic != CoreProtocol.MAGIC) throw new ProtocolException("invalid protocol magic");
         int schemaVersion = Short.toUnsignedInt(buffer.getShort());
-        if (schemaVersion != CoreProtocol.SCHEMA_VERSION) {
-            throw new ProtocolException("unsupported schema version: " + schemaVersion);
-        }
+        if (schemaVersion != CoreProtocol.SCHEMA_VERSION) { throw new ProtocolException("unsupported schema version: " + schemaVersion); }
         var productLine = ProductLineWireCode.decode(Byte.toUnsignedInt(buffer.get()));
         CoreMessageType messageType = CoreMessageType.fromWireCode(Short.toUnsignedInt(buffer.getShort()));
         CommandSource source = CommandSource.fromWireCode(Byte.toUnsignedInt(buffer.get()));
         int headerLength = Short.toUnsignedInt(buffer.getShort());
-        if (headerLength != CoreProtocol.HEADER_LENGTH) {
-            throw new ProtocolException("invalid header length: " + headerLength);
-        }
+        if (headerLength != CoreProtocol.HEADER_LENGTH) { throw new ProtocolException("invalid header length: " + headerLength); }
         long commandIdMsb = buffer.getLong();
         long commandIdLsb = buffer.getLong();
         long sourceId = buffer.getLong();
@@ -90,8 +81,7 @@ public final class CoreMessageCodec {
         long submittedAtEpochMillis = buffer.getLong();
         long correlationId = buffer.getLong();
         int payloadLength = buffer.getInt();
-        if (payloadLength < 0 || payloadLength > MAX_PAYLOAD_LENGTH
-                || CoreProtocol.HEADER_LENGTH + payloadLength != encoded.length) {
+        if (payloadLength < 0 || payloadLength > MAX_PAYLOAD_LENGTH || CoreProtocol.HEADER_LENGTH + payloadLength != encoded.length) {
             throw new ProtocolException("invalid payload length: " + payloadLength);
         }
         byte[] payload = payloadLength == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLength];

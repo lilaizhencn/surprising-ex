@@ -8,9 +8,7 @@ import com.surprising.instrument.provider.repository.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -31,9 +29,7 @@ public class InstrumentStorageService {
         this.riskBracketRepository=riskBracketRepository; this.indexSourceRepository=indexSourceRepository;
         this.assetScaleRepository=assetScaleRepository; this.json=json;
     }
-    public void lockForUpdate(int instrumentId, ProductLine line) {
-        instrumentRepository.lockForUpdate(instrumentId, line);
-    }
+    public void lockForUpdate(int instrumentId, ProductLine line) { instrumentRepository.lockForUpdate(instrumentId, line); }
     @Transactional
     public InstrumentResponse save(String symbol,InstrumentUpsertRequest request,String operator,String reason,Instant now) {
         var line=request.contractType().productLine();
@@ -54,8 +50,7 @@ public class InstrumentStorageService {
         }
         for (int assetId : new java.util.TreeSet<>(java.util.List.of(request.baseAssetId(), request.quoteAssetId(),
                 request.settleAssetId(), request.contractValueAssetId()))) {
-            var asset = assetScaleRepository.lock(assetId)
-                    .orElseThrow(() -> new IllegalArgumentException("instrument asset not found: " + assetId));
+            var asset = assetScaleRepository.lock(assetId).orElseThrow(() -> new IllegalArgumentException("instrument asset not found: " + assetId));
             if (assetId == request.quoteAssetId() && request.indexSources() != null) {
                 for (var source : request.indexSources()) {
                     Guards.rejectIf(!asset.asset().equalsIgnoreCase(source.targetQuoteCurrency()), "index source target quote currency must match the instrument quote asset");
@@ -125,12 +120,8 @@ public class InstrumentStorageService {
     public List<com.surprising.instrument.api.model.InstrumentApiModels.InstrumentChangeEntry> changes(ProductLine line,int instrumentId,long beforeId,int limit) {
         return changeLog.list(line,instrumentId,beforeId,limit);
     }
-    public Optional<InstrumentResponse> firstTrading(ProductLine line) {
-        return instrumentRepository.firstTradingId(line).flatMap(id -> latest(id, line));
-    }
-    public Optional<InstrumentResponse> latest(int instrumentId, ProductLine line) {
-        return instrumentRepository.current(instrumentId,line).map(this::enrich);
-    }
+    public Optional<InstrumentResponse> firstTrading(ProductLine line) { return instrumentRepository.firstTradingId(line).flatMap(id -> latest(id, line)); }
+    public Optional<InstrumentResponse> latest(int instrumentId, ProductLine line) { return instrumentRepository.current(instrumentId,line).map(this::enrich); }
     public List<InstrumentResponse> list(InstrumentType type,InstrumentStatus status) { return list(null,type,status); }
     public List<InstrumentResponse> list(ProductLine line,InstrumentType type,InstrumentStatus status) {
         return enrich(instrumentRepository.list(line,type,status));
@@ -141,12 +132,8 @@ public class InstrumentStorageService {
     public InstrumentRepository.InstrumentPage listPage(ProductLine line,InstrumentType type,InstrumentStatus status,InstrumentPageQuery query) {
         return enrich(instrumentRepository.listPage(line,type,status,query));
     }
-    public List<InstrumentResponse> expiringContractsDue(Instant now,int limit) {
-        return enrich(instrumentRepository.expiringContractsDue(null,now,limit));
-    }
-    public List<InstrumentResponse> settlingContractsDue(Instant now,int limit) {
-        return enrich(instrumentRepository.settlingContractsDue(null,now,limit));
-    }
+    public List<InstrumentResponse> expiringContractsDue(Instant now,int limit) { return enrich(instrumentRepository.expiringContractsDue(null,now,limit)); }
+    public List<InstrumentResponse> settlingContractsDue(Instant now,int limit) { return enrich(instrumentRepository.settlingContractsDue(null,now,limit)); }
     public InstrumentTradeEncoding tradeEncoding(ProductLine line,int instrumentId,long id) { return changeLog.tradeEncoding(line,instrumentId,id); }
 
     /** 版本及完整配置使用同一已提交快照；未变化只执行一条轻量版本查询。 */
@@ -158,30 +145,22 @@ public class InstrumentStorageService {
         return new Configuration(version, list(line, null, null), assetScales());
     }
     public record Configuration(String version, List<InstrumentResponse> instruments, Map<String, Long> assetScales) {}
-    public Map<String, Long> assetScales() {
-        return assetScaleRepository == null ? Map.of() : assetScaleRepository.findAll();
-    }
+    public Map<String, Long> assetScales() { return assetScaleRepository == null ? Map.of() : assetScaleRepository.findAll(); }
     private InstrumentRepository.InstrumentPage enrich(InstrumentRepository.InstrumentPage page) {
-        return new InstrumentRepository.InstrumentPage(
-                enrich(page.instruments()), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new InstrumentRepository.InstrumentPage(enrich(page.instruments()), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     private InstrumentResponse enrich(InstrumentResponse instrument) { return enrich(List.of(instrument)).getFirst(); }
     private List<InstrumentResponse> enrich(List<InstrumentResponse> instruments) {
         if (instruments.isEmpty()) { return List.of(); }
-        List<InstrumentKey> keys = instruments.stream()
-                .map(instrument -> new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId()))
+        List<InstrumentKey> keys = instruments.stream().map(instrument -> new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId()))
                 .toList();
         Map<InstrumentKey, List<RiskLimitBracket>> brackets = riskBracketRepository.findAll(keys);
         Map<InstrumentKey, List<IndexSourceConfig>> sources = indexSourceRepository.findAll(keys);
-        List<InstrumentResponse> enriched = instruments.stream()
-                .map(instrument -> withDetails(instrument, brackets.getOrDefault(key(instrument), List.of()),
-                        sources.getOrDefault(key(instrument), List.of())))
-                .toList();
+        List<InstrumentResponse> enriched = instruments.stream().map(instrument -> withDetails(instrument, brackets.getOrDefault(key(instrument), List.of()),
+                        sources.getOrDefault(key(instrument), List.of()))).toList();
         return enriched;
     }
-    private InstrumentKey key(InstrumentResponse instrument) {
-        return new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId());
-    }
+    private InstrumentKey key(InstrumentResponse instrument) { return new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId()); }
     private InstrumentResponse withDetails(InstrumentResponse value, List<RiskLimitBracket> brackets, List<IndexSourceConfig> sources) {
         return new InstrumentResponse(
                 value.instrumentId(), value.baseAssetId(), value.quoteAssetId(), value.settleAssetId(), value.contractValueAssetId(), value.symbol(), value.changeId(), value.instrumentType(), value.contractType(),

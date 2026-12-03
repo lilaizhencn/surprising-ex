@@ -19,30 +19,22 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true, chain = false)
 public final class CoreSnapshotLifecycle {
     final TradingCore owner;
-    @Getter
-    final AtomicReference<CompletionStage<OrderBookSnapshot>> inFlightMatcherSnapshot = new AtomicReference<>();
-    @Getter
-    SnapshotFence snapshotFence;
-    @Setter
-    long lastSnapshotId;
+    @Getter final AtomicReference<CompletionStage<OrderBookSnapshot>> inFlightMatcherSnapshot = new AtomicReference<>();
+    @Getter SnapshotFence snapshotFence;
+    @Setter long lastSnapshotId;
     public CompletionStage<OrderBookSnapshot> captureMatcherSnapshot(long snapshotId, long coreSequence, long businessStateHash,
             TradingCoreState state, Iterable<CoreOrderState> activeOrders) {
-        return owner.matcherPipeline().readEachAsync(shardId ->
-                        owner.matchingAdapter().captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders))
-                .thenApply(shards -> owner.matchingAdapter().finishShardedSnapshot(
-                        snapshotId, coreSequence, businessStateHash, state, shards))
+        return owner.matcherPipeline().readEachAsync(shardId -> owner.matchingAdapter().captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders))
+                .thenApply(shards -> owner.matchingAdapter().finishShardedSnapshot(snapshotId, coreSequence, businessStateHash, state, shards))
                 .whenComplete((snapshot, failure) -> {
                     if (failure != null) owner.matchingAdapter().discardSnapshot(snapshotId);
                 }).minimalCompletionStage();
     }
-    public byte[] snapshot() {
-        return snapshot(Math.max(Math.addExact(lastSnapshotId, 1), Math.max(1, Math.addExact(owner.appliedCommandCount(), 1))));
-    }
+    public byte[] snapshot() { return snapshot(Math.max(Math.addExact(lastSnapshotId, 1), Math.max(1, Math.addExact(owner.appliedCommandCount(), 1)))); }
     public byte[] snapshot(long snapshotId) {
         if (!owner.activated()) owner.activate();
         owner.assertHealthy();
-        long deadlineNanos = Math.addExact(System.nanoTime(), java.util.concurrent.TimeUnit.SECONDS.toNanos(
-                owner.configuration().snapshotTimeoutSeconds()));
+        long deadlineNanos = Math.addExact(System.nanoTime(), java.util.concurrent.TimeUnit.SECONDS.toNanos(owner.configuration().snapshotTimeoutSeconds()));
         beginSnapshot(snapshotId, deadlineNanos);
         while (true) {
             SectionedCoreSnapshotCodec.SectionedSnapshot snapshot = pollSnapshotSections(0, 0, System.nanoTime());
@@ -58,10 +50,7 @@ public final class CoreSnapshotLifecycle {
         if (owner.directCommand.active() || owner.commits.controlPending(owner.pendingMatching().firstSequence()))
             throw new TradingCore.SnapshotNotReadyException();
         if (snapshotFence != null) {
-            if (snapshotFence.snapshotId == snapshotId) {
-                snapshotFence.deadlineNanos = Math.min(snapshotFence.deadlineNanos, deadlineNanos);
-                return;
-            }
+            if (snapshotFence.snapshotId == snapshotId) { snapshotFence.deadlineNanos = Math.min(snapshotFence.deadlineNanos, deadlineNanos); return; }
             throw new TradingCore.SnapshotNotReadyException();
         }
         if (inFlightMatcherSnapshot.get() != null) throw new TradingCore.SnapshotNotReadyException();
@@ -72,22 +61,14 @@ public final class CoreSnapshotLifecycle {
         owner.assertHealthy();
         SnapshotFence fence = snapshotFence;
         CoreGuards.rejectStateIf(fence == null, "snapshot fence is not active");
-        if (Thread.currentThread().isInterrupted()) {
-            releaseSnapshotFence();
-            throw new IllegalStateException("snapshot fence interrupted");
-        }
-        if (nowNanos >= fence.deadlineNanos) {
-            releaseSnapshotFence();
-            throw new TradingCore.SnapshotFenceTimeoutException();
-        }
+        if (Thread.currentThread().isInterrupted()) { releaseSnapshotFence(); throw new IllegalStateException("snapshot fence interrupted"); }
+        if (nowNanos >= fence.deadlineNanos) { releaseSnapshotFence(); throw new TradingCore.SnapshotFenceTimeoutException(); }
         try {
             owner.matchingProgress.drainMatchingCompletions();
             while (!owner.pendingMatching().isEmpty()) {
                 long sequence = owner.pendingMatching().firstSequence();
                 OrderCommand pending = owner.pendingMatching().get(sequence);
-                OrderMatchingResult result = pending != null && pending.settlementEvent() != null
-                                ? pending.matchingResult()
-                                : pending.takeMatchingCompletion();
+                OrderMatchingResult result = pending != null && pending.settlementEvent() != null ? pending.matchingResult() : pending.takeMatchingCompletion();
                 if (result == null && pending != null && pending.settlementEvent() != null
                         && pending.settlementEvent().direct() && pending.settlementEvent().ready())
                     result = pending.settlementEvent().directResult();
@@ -112,15 +93,11 @@ public final class CoreSnapshotLifecycle {
                 }
                 if (fence.matcherSnapshot == null) {
                     fence.coreSequence = owner.appliedCommandCount();
-                    CompletionStage<OrderBookSnapshot> matcherSnapshot = captureMatcherSnapshot(
-                            fence.snapshotId, fence.coreSequence, fence.businessStateHash,
+                    CompletionStage<OrderBookSnapshot> matcherSnapshot = captureMatcherSnapshot(fence.snapshotId, fence.coreSequence, fence.businessStateHash,
                             fence.snapshotState, fence.snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList());
-                    if (!inFlightMatcherSnapshot.compareAndSet(null, matcherSnapshot)) {
-                        throw new TradingCore.SnapshotNotReadyException();
-                    }
+                    if (!inFlightMatcherSnapshot.compareAndSet(null, matcherSnapshot)) { throw new TradingCore.SnapshotNotReadyException(); }
                     fence.matcherSnapshot = matcherSnapshot.toCompletableFuture();
-                    matcherSnapshot.whenComplete((ignored, failure) ->
-                            inFlightMatcherSnapshot.compareAndSet(matcherSnapshot, null));
+                    matcherSnapshot.whenComplete((ignored, failure) -> inFlightMatcherSnapshot.compareAndSet(matcherSnapshot, null));
                 }
                 if (!fence.matcherSnapshot.isDone()) return null;
                 OrderBookSnapshot matcherSnapshot = fence.matcherSnapshot.getNow(null);
@@ -128,8 +105,7 @@ public final class CoreSnapshotLifecycle {
                 CoreSnapshotImage image = SectionedCoreSnapshotWriter.capture(owner, matcherSnapshot, fence.snapshotId,
                         fence.coreSequence, clusterTimestamp, clusterPosition, fence.snapshotState,
                         fence.feePolicies, fence.pendingTransfers, fence.businessStateHash);
-                SectionedCoreSnapshotCodec.SectionedSnapshot encoded = SectionedCoreSnapshotWriter.encode(
-                        image, owner.configuration().snapshot().maxBytes());
+                SectionedCoreSnapshotCodec.SectionedSnapshot encoded = SectionedCoreSnapshotWriter.encode(image, owner.configuration().snapshot().maxBytes());
                 lastSnapshotId = Math.max(lastSnapshotId, fence.snapshotId);
                 snapshotFence = null;
                 return encoded;
@@ -148,15 +124,11 @@ public final class CoreSnapshotLifecycle {
         final long snapshotId;
         long deadlineNanos;
         long coreSequence = -1;
-        @Getter
-        TradingCoreState snapshotState;
+        @Getter TradingCoreState snapshotState;
         long businessStateHash;
         java.util.Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies;
         java.util.Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers;
         CompletableFuture<OrderBookSnapshot> matcherSnapshot;
-        SnapshotFence(long snapshotId, long deadlineNanos) {
-            this.snapshotId = snapshotId;
-            this.deadlineNanos = deadlineNanos;
-        }
+        SnapshotFence(long snapshotId, long deadlineNanos) { this.snapshotId = snapshotId; this.deadlineNanos = deadlineNanos; }
 }
 }

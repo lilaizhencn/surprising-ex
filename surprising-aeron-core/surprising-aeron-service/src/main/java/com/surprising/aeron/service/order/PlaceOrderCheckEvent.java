@@ -18,17 +18,13 @@ import lombok.experimental.Accessors;
 
 @Accessors(fluent = true, chain = false)
 public final class PlaceOrderCheckEvent extends OrderCheckEvent implements AccountLaneCommand {
-    @Getter
-    private long coreSequence;
+    @Getter private long coreSequence;
     private long timestamp, position;
-    @Getter
-    private long userId;
+    @Getter private long userId;
     private UUID commandId;
     private SystemFunds.SettlementStatus settlementStatus;
-    @Getter
-    private int assetId;
-    @Getter
-    private int laneId;
+    @Getter private int assetId;
+    @Getter private int laneId;
     private AccountBook accountBook;
     private IdIndex identities;
     private com.surprising.aeron.service.market.MarkPrice decisionMark;
@@ -64,8 +60,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         matcherConsumed = false;
         return this;
     }
-    @Override
-    public void clear() {
+    @Override public void clear() {
         CoreGuards.rejectStateIf(!complete(), "cannot recycle an incomplete place admission");
         CoreGuards.rejectStateIf(!matcherConsumed, "cannot recycle a place admission before matcher handoff");
         clearBaseOrderCheck();
@@ -92,12 +87,10 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                 long positionKey = identities.findPositionKeyValueInLane(lane, userId, instrument(), positionSide());
                 int symbolId = symbolId();
                 long requiredReservation = OrderCheckService.requiredReservationPrepared(
-                        accountBook, lane, userId, this, openInterestSteps, preparedClientKey, positionKey,
-                        lifecycleSettled, fundingInProgress);
+                        accountBook, lane, userId, this, openInterestSteps, preparedClientKey, positionKey, lifecycleSettled, fundingInProgress);
                 Position currentPosition = positionKey == 0 ? null : lane.position(positionKey);
                 if (instrument().contractType().productLine().isDerivative() && !reduceOnly()
-                        && currentPosition != null && currentPosition.signedQuantitySteps() != 0
-                        && (currentPosition.signedQuantitySteps() > 0)
+                        && currentPosition != null && currentPosition.signedQuantitySteps() != 0 && (currentPosition.signedQuantitySteps() > 0)
                         != (side() == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY)) {
                     closeCapacityCancellations = Position.CloseCapacity.conflictsFor(
                             lane, userId, symbolId, positionKey, positionSide(), side(), orderId(), quantitySteps());
@@ -143,10 +136,8 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
             Thread.onSpinWait();
             CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "place admission wait was interrupted");
         }
-        CoreResultCode resultCode = rejection == null ? CoreResultCode.NONE
-                : rejection instanceof CoreStateRejectedException stateRejected
-                ? CoreResultCode.fromRejectionCode(stateRejected.code())
-                : rejection instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW
+        CoreResultCode resultCode = rejection == null ? CoreResultCode.NONE : rejection instanceof CoreStateRejectedException stateRejected
+                ? CoreResultCode.fromRejectionCode(stateRejected.code()) : rejection instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW
                 : CoreResultCode.INVALID_COMMAND;
         target.orderCheckReceipt(orderId(), rejection == null, resultCode.wireCode());
         if (rejection == null) target.addOrderCheckCancellations(closeCapacityCancellations);
@@ -164,8 +155,5 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         CoreGuards.rejectStateIf(!complete() || !resolvedOrderInitialized() || rejection != null, "place admission is not accepted");
         return this;
     }
-    public ResolvedPlaceOrder matchingOrder() {
-        CoreGuards.rejectStateIf(intent() == null, "place admission is not prepared");
-        return this;
-    }
+    public ResolvedPlaceOrder matchingOrder() { CoreGuards.rejectStateIf(intent() == null, "place admission is not prepared"); return this; }
 }

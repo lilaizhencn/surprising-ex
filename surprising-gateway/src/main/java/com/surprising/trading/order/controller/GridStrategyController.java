@@ -13,9 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/trading/grid")
 public class GridStrategyController {
     private final GridStrategyService gridStrategyService;
-    public GridStrategyController(GridStrategyService gridStrategyService) {
-        this.gridStrategyService = gridStrategyService;
-    }
+    public GridStrategyController(GridStrategyService gridStrategyService) { this.gridStrategyService = gridStrategyService; }
     @PostMapping("/create")
     public GridStrategyRecord create(@OperatingUser long userId,
                                      @Valid @RequestBody CreateGridStrategyRequest request,
@@ -27,9 +25,7 @@ public class GridStrategyController {
         }
     }
     @GetMapping("/list")
-    public List<GridStrategyRecord> list(@OperatingUser long userId) {
-        return gridStrategyService.listStrategies(userId);
-    }
+    public List<GridStrategyRecord> list(@OperatingUser long userId) { return gridStrategyService.listStrategies(userId); }
     @GetMapping("/{strategyId}")
     public GridStrategyDetailResponse detail(@OperatingUser long userId,
                                              @PathVariable long strategyId) {

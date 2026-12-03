@@ -17,8 +17,7 @@ import org.springframework.stereotype.Repository;
 public class AccountLedgerRepository {
     private final JpaSqlOperations jdbcTemplate;
     public AccountLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    public AdminCursorPage.CursorPage<AccountLedgerEntryResponse> page(Long userId, String asset, String referenceType,
-                                                                       AccountHistoryPageQuery pageQuery) {
+    public AdminCursorPage.CursorPage<AccountLedgerEntryResponse> page(Long userId, String asset, String referenceType, AccountHistoryPageQuery pageQuery) {
         int safeLimit = pageQuery.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "entry_id", pageQuery.descending());
         AdminCursorPage.Cursor decodedCursor = pageQuery.after();
@@ -35,8 +34,7 @@ public class AccountLedgerRepository {
                  WHERE (CAST(? AS text) IS NULL OR user_id = ?)
                    AND (CAST(? AS text) IS NULL OR asset = ?)
                    AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                        sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
+                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, decodedCursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()),
                 JpaSqlOperations.mapperFor(AccountLedgerEntryResponse.class), args.toArray());
         return AdminCursorPage.page(rows, safeLimit, sortSpec, AccountLedgerEntryResponse::createdAt, AccountLedgerEntryResponse::entryId);
     }

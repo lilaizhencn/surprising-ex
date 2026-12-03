@@ -29,8 +29,7 @@ public class CommittedBalanceAdjustmentRepository {
                     UPDATE account_balance_adjustments SET balance_after_units = COALESCE(balance_after_units, ?), created_at = COALESCE(created_at, ?)
                      WHERE product_line = ? AND command_id = ? AND admin_user_id IS NOT NULL
                     RETURNING user_id, asset, amount_units, balance_after_units, created_at""", row -> {
-                if (row.getLong("user_id") != flow.userId() || !row.getString("asset").equals(flow.asset())
-                        || row.getLong("amount_units") != amount
+                if (row.getLong("user_id") != flow.userId() || !row.getString("asset").equals(flow.asset()) || row.getLong("amount_units") != amount
                         || !row.getBigDecimal("balance_after_units").toBigIntegerExact().equals(after)
                         || !row.getTimestamp("created_at").toInstant().equals(occurred))
                     throw new IllegalStateException("conflicting committed balance adjustment");

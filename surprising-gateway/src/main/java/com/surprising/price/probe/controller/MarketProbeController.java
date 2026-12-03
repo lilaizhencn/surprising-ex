@@ -9,9 +9,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/price/market-probe")
 public class MarketProbeController {
     private final MarketProbeService marketProbeService;
-    public MarketProbeController(MarketProbeService marketProbeService) {
-        this.marketProbeService = marketProbeService;
-    }
+    public MarketProbeController(MarketProbeService marketProbeService) { this.marketProbeService = marketProbeService; }
     @GetMapping
     public MarketProbeService.MarketProbeSnapshot snapshot(@RequestParam("instrumentId") String instrumentId,
                                                             @RequestParam(value = "sourceMode",

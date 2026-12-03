@@ -34,8 +34,7 @@ public class ExpiringContractSettlementFanoutService {
     }
     private void submit(String instrumentId, long settlementPriceTicks, Instant settlementTime) {
         long settlementId = settlementTime.toEpochMilli();
-        String identity = properties.getProductLine() + ":lifecycle:" + instrumentId.toUpperCase()
-                + ':' + settlementId + ':' + UUID.randomUUID();
+        String identity = properties.getProductLine() + ":lifecycle:" + instrumentId.toUpperCase() + ':' + settlementId + ':' + UUID.randomUUID();
         long cursor = 0;
         CoreSettlementProgressView persisted = decodeProgressOrQuery(instrumentId, settlementId, null);
         if (persisted != null && persisted.complete() && persisted.settlementId() != 0) return;
@@ -45,12 +44,10 @@ public class ExpiringContractSettlementFanoutService {
             cursor = persisted.ordersComplete() ? persisted.nextCursorUserId() : 0;
         }
         for (;;) {
-            UUID commandId = UUID.nameUUIDFromBytes((identity + ':' + orderCursor + ':' + cursor)
-                    .getBytes(StandardCharsets.UTF_8));
+            UUID commandId = UUID.nameUUIDFromBytes((identity + ':' + orderCursor + ':' + cursor).getBytes(StandardCharsets.UTF_8));
             CoreResponse response = aeron.command(CoreMessageType.SETTLE_INSTRUMENT, commandId, 0,
                     TradingCommandCodec.encodeSettleInstrument(new SettleInstrumentCommand(settlementId, instrumentId,
-                            settlementPriceTicks, cursor, SettleInstrumentCommand.DEFAULT_MAX_USERS, orderCursor,
-                            SettleInstrumentCommand.DEFAULT_MAX_ORDERS)));
+                            settlementPriceTicks, cursor, SettleInstrumentCommand.DEFAULT_MAX_USERS, orderCursor, SettleInstrumentCommand.DEFAULT_MAX_ORDERS)));
             Guards.rejectStateIf(response == null, "Aeron settlement response missing");
             CoreSettlementProgressView progress = decodeProgressOrQuery(instrumentId, settlementId, response);
             if (progress.complete()) return;
@@ -70,12 +67,10 @@ public class ExpiringContractSettlementFanoutService {
         CoreResponse effective = response;
         Guards.rejectStateIf(response != null && response.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED, "Aeron settlement command rejected: " + response.resultCode());
         if (effective == null || effective.data().length == 0) {
-            effective = aeron.query(CoreMessageType.SETTLEMENT_PROGRESS_QUERY, UUID.randomUUID(),
-                    CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId));
+            effective = aeron.query(CoreMessageType.SETTLEMENT_PROGRESS_QUERY, UUID.randomUUID(), CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId));
         }
         if (effective == null || (effective.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK
-                && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED)
-                || effective.data().length == 0) {
+                && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED) || effective.data().length == 0) {
             throw new IllegalStateException("Aeron settlement progress unavailable or rejected");
         }
         CoreSettlementProgressView progress = CoreSettlementProgressCodec.decode(effective.data());

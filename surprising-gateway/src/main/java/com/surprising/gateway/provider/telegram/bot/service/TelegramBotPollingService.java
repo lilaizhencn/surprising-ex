@@ -28,8 +28,7 @@ public class TelegramBotPollingService implements SmartLifecycle {
         this.dispatcher = dispatcher;
         this.sessionService = sessionService;
     }
-    @Override
-    public void start() {
+    @Override public void start() {
         if (!properties.isConfigured()) { log.info("Telegram Bot token not configured. Bot polling disabled."); return; }
         boolean shouldPoll = properties.isPollingEnabled() || Guards.isBlank(properties.getWebhookUrl());
         if (!shouldPoll) { log.info("Telegram Bot webhook configured at {}. Long polling disabled.", properties.getWebhookUrl()); return; }
@@ -58,10 +57,6 @@ public class TelegramBotPollingService implements SmartLifecycle {
     }
     @Scheduled(fixedRate = 60000)
     public void scheduledCleanup() { sessionService.cleanupExpired(); }
-    @Override
-    public void stop() {
-        if (running.compareAndSet(true, false) && pollingThread != null) pollingThread.interrupt();
-    }
-    @Override
-    public boolean isRunning() { return running.get(); }
+    @Override public void stop() { if (running.compareAndSet(true, false) && pollingThread != null) pollingThread.interrupt(); }
+    @Override public boolean isRunning() { return running.get(); }
 }

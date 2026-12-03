@@ -15,30 +15,25 @@ public record CoreTriggerOrderState(long triggerOrderId, long userId, String cli
         CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence, long triggeredPriceTicks,
         String rejectReason, long expiresAtEpochMillis, long triggeredAtEpochMillis,
         long createdAtEpochMillis, long updatedAtEpochMillis, long revision, CoreTriggerPriceSource priceSource) {
-    public CoreTriggerOrderState(long triggerOrderId, long userId, String clientTriggerOrderId, String ocoGroupId,
-                                 CoreInstrument instrument, CoreOrderSide side,
+    public CoreTriggerOrderState(long triggerOrderId, long userId, String clientTriggerOrderId, String ocoGroupId, CoreInstrument instrument, CoreOrderSide side,
                                  CoreTriggerOrderType triggerType, CoreTriggerCondition triggerCondition,
                                  long triggerPriceTicks, long activationPriceTicks, long callbackRatePpm,
                                  long highestPriceTicks, long lowestPriceTicks, long activatedAtEpochMillis,
                                  CoreOrderType orderType, CoreTimeInForce timeInForce, long priceTicks,
                                  long quantitySteps, CoreMarginMode marginMode, CorePositionSide positionSide,
-                                 CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence,
-                                 long triggeredPriceTicks, String rejectReason,
-                                 long expiresAtEpochMillis, long triggeredAtEpochMillis, long createdAtEpochMillis,
-                                 long updatedAtEpochMillis, long revision) {
+                                 CoreTriggerOrderStatus status, long placedOrderId, long triggerSequence, long triggeredPriceTicks, String rejectReason,
+                                 long expiresAtEpochMillis, long triggeredAtEpochMillis, long createdAtEpochMillis, long updatedAtEpochMillis, long revision) {
         this(triggerOrderId, userId, clientTriggerOrderId, ocoGroupId, instrument, side, triggerType,
                 triggerCondition, triggerPriceTicks, activationPriceTicks, callbackRatePpm, highestPriceTicks,
                 lowestPriceTicks, activatedAtEpochMillis, orderType, timeInForce, priceTicks, quantitySteps,
                 marginMode, positionSide, status, placedOrderId, triggerSequence, triggeredPriceTicks,
-                rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis,
-                updatedAtEpochMillis, revision, CoreTriggerPriceSource.MARK);
+                rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis, updatedAtEpochMillis, revision, CoreTriggerPriceSource.MARK);
     }
     public CoreTriggerOrderState {
         clientTriggerOrderId = Objects.requireNonNullElse(clientTriggerOrderId, "");
         ocoGroupId = Objects.requireNonNullElse(ocoGroupId, "");
         rejectReason = Objects.requireNonNullElse(rejectReason, "");
-        if (triggerOrderId <= 0 || userId <= 0 || instrument == null
-                || side == null || triggerType == null || triggerCondition == null || triggerPriceTicks < 0
+        if (triggerOrderId <= 0 || userId <= 0 || instrument == null || side == null || triggerType == null || triggerCondition == null || triggerPriceTicks < 0
                 || callbackRatePpm < 0 || orderType == null || timeInForce == null || quantitySteps <= 0
                 || marginMode == null || positionSide == null || status == null || priceSource == null || revision < 0) {
             throw new IllegalArgumentException("invalid trigger order state");
@@ -51,8 +46,7 @@ public record CoreTriggerOrderState(long triggerOrderId, long userId, String cli
                 instrumentId(), side, triggerType, triggerCondition, triggerPriceTicks, activationPriceTicks, callbackRatePpm,
                 highestPriceTicks, lowestPriceTicks, activatedAtEpochMillis, orderType, timeInForce, priceTicks,
                 quantitySteps, marginMode, positionSide, status, placedOrderId, triggerSequence, triggeredPriceTicks,
-                rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis,
-                updatedAtEpochMillis, revision, priceSource);
+                rejectReason, expiresAtEpochMillis, triggeredAtEpochMillis, createdAtEpochMillis, updatedAtEpochMillis, revision, priceSource);
     }
     public static CoreTriggerOrderState from(CoreTriggerOrderStateView view, CoreInstrument instrument) {
         CoreGuards.rejectIf(view == null || instrument == null || !instrument.instrumentId().equals(view.instrumentId()) || instrument.contractType().productLine() != view.productLine(), "trigger order instrument mismatch");
@@ -77,17 +71,13 @@ public record CoreTriggerOrderState(long triggerOrderId, long userId, String cli
         CoreGuards.rejectStateIf(status != CoreTriggerOrderStatus.TRIGGERING, "invalid rejected trigger completion");
         return transition(CoreTriggerOrderStatus.TRIGGER_FAILED, 0, triggerSequence, triggeredPriceTicks, reason, updatedAt);
     }
-    public CoreTriggerOrderState transition(CoreTriggerOrderStatus nextStatus, long nextPlacedOrderId,
-                                           long nextTriggerSequence, long nextTriggeredPriceTicks,
+    public CoreTriggerOrderState transition(CoreTriggerOrderStatus nextStatus, long nextPlacedOrderId, long nextTriggerSequence, long nextTriggeredPriceTicks,
                                            String nextRejectReason, long nextUpdatedAt) {
         return new CoreTriggerOrderState(triggerOrderId, userId, clientTriggerOrderId, ocoGroupId,
-                instrument, side, triggerType, triggerCondition, triggerPriceTicks,
-                activationPriceTicks, callbackRatePpm, highestPriceTicks, lowestPriceTicks,
+                instrument, side, triggerType, triggerCondition, triggerPriceTicks, activationPriceTicks, callbackRatePpm, highestPriceTicks, lowestPriceTicks,
                 activatedAtEpochMillis, orderType, timeInForce, priceTicks, quantitySteps,
-                marginMode, positionSide, nextStatus, nextPlacedOrderId, nextTriggerSequence,
-                nextTriggeredPriceTicks, nextRejectReason, expiresAtEpochMillis,
-                nextStatus == CoreTriggerOrderStatus.TRIGGERED || nextStatus == CoreTriggerOrderStatus.TRIGGER_FAILED
-                        ? nextUpdatedAt : triggeredAtEpochMillis,
+                marginMode, positionSide, nextStatus, nextPlacedOrderId, nextTriggerSequence, nextTriggeredPriceTicks, nextRejectReason, expiresAtEpochMillis,
+                nextStatus == CoreTriggerOrderStatus.TRIGGERED || nextStatus == CoreTriggerOrderStatus.TRIGGER_FAILED ? nextUpdatedAt : triggeredAtEpochMillis,
                 createdAtEpochMillis, nextUpdatedAt, Math.incrementExact(revision), priceSource);
     }
 }

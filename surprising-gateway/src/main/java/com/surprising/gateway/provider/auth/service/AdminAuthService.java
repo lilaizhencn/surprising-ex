@@ -33,8 +33,7 @@ public class AdminAuthService {
     public AdminSessionQueryResponse adminSessions(String authorizationHeader, Long userId, Boolean active, AuthPageQuery pageQuery) {
         authService.authenticateAdminBearer(authorizationHeader);
         var page = repository.sessionsPage(userId, active, pageQuery);
-        return new AdminSessionQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        return new AdminSessionQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     @Transactional
     public AdminSessionRevokeResponse revokeSession(String authorizationHeader, long sessionId) {
@@ -98,8 +97,7 @@ public class AdminAuthService {
         return new AdminRolePermissionsResponse(roleCode, repository.rolePermissions(roleCode));
     }
     @Transactional
-    public AdminRolePermissionsResponse replaceRolePermissions(String authorizationHeader, String roleCode,
-                                                               AdminRolePermissionsRequest request) {
+    public AdminRolePermissionsResponse replaceRolePermissions(String authorizationHeader, String roleCode, AdminRolePermissionsRequest request) {
         authService.requireAdminPermission(authorizationHeader, "admin.permissions.write");
         Guards.rejectIf("SUPER_ADMIN".equals(roleCode), "SUPER_ADMIN permissions are managed by system policy");
         Instant now = Instant.now();
@@ -108,8 +106,7 @@ public class AdminAuthService {
     }
     public AdminMfaStatusResponse adminMfaStatus(String authorizationHeader) {
         JwtPrincipal principal = authService.authenticateAdminBearer(authorizationHeader);
-        return repository.mfaCredential(principal.userId())
-                .map(credential -> new AdminMfaStatusResponse(credential.enabled(), credential.verifiedAt()))
+        return repository.mfaCredential(principal.userId()).map(credential -> new AdminMfaStatusResponse(credential.enabled(), credential.verifiedAt()))
                 .orElseGet(() -> new AdminMfaStatusResponse(false, null));
     }
     public JwtPrincipal requireAdminPermission(String authorizationHeader, String permission) {

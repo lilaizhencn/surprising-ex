@@ -17,8 +17,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 @Slf4j
 public class AdminAuditRepository {
-    private static final String BASE_SQL =
-            "SELECT operation_id, admin_user_id, admin_username, admin_roles, service, http_method, request_path, query_string, "
+    private static final String BASE_SQL = "SELECT operation_id, admin_user_id, admin_username, admin_roles, service, http_method, request_path, query_string, "
             + "target_uri, request_body_sha256, response_status, duration_ms, success, error_message, user_agent, ip_address, created_at "
             + "FROM gateway_admin_operation_logs WHERE (CAST(? AS text) IS NULL OR admin_user_id = ?) "
             + "AND (CAST(? AS text) IS NULL OR service = ?) AND (CAST(? AS text) IS NULL OR http_method = ?) AND (CAST(? AS text) IS NULL OR success = ?)";
@@ -28,8 +27,7 @@ public class AdminAuditRepository {
         try {
             recordRequired(record);
         } catch (DataAccessException ex) {
-            log.warn("admin operation audit write failed service={} method={} path={}",
-                    record.service(), record.httpMethod(), record.requestPath(), ex);
+            log.warn("admin operation audit write failed service={} method={} path={}", record.service(), record.httpMethod(), record.requestPath(), ex);
         }
     }
     /** Internal financial operations must record intent before issuing a Core command. */
@@ -37,15 +35,12 @@ public class AdminAuditRepository {
         jdbcTemplate.update(
                 "INSERT INTO gateway_admin_operation_logs (admin_user_id, admin_username, admin_roles, service, http_method, request_path, query_string, target_uri, request_body_sha256, response_status, duration_ms, success, error_message, user_agent, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 record.adminUserId(), record.adminUsername(), record.adminRoles() == null ? null : String.join(",", record.adminRoles()),
-                normalizeService(record.service()), normalizeMethod(record.httpMethod()),
-                truncate(record.requestPath(), 2048), truncate(record.queryString(), 2048),
+                normalizeService(record.service()), normalizeMethod(record.httpMethod()), truncate(record.requestPath(), 2048), truncate(record.queryString(), 2048),
                 truncate(record.targetUri(), 4096), record.requestBodySha256(), record.responseStatus(),
-                record.durationMs(), record.success(), truncate(record.errorMessage(), 1024),
-                truncate(record.userAgent(), 512), truncate(record.ipAddress(), 128),
+                record.durationMs(), record.success(), truncate(record.errorMessage(), 1024), truncate(record.userAgent(), 512), truncate(record.ipAddress(), 128),
                 record.createdAt() == null ? Instant.now() : record.createdAt());
     }
-    public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogPage(Long adminUserId, String service,
-                                                                                  String method, Boolean success,
+    public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogPage(Long adminUserId, String service, String method, Boolean success,
                                                                                   CreatedAtPageQuery query) {
         var sort = new AdminCursorPage.SortSpec("createdAt", "created_at", "operation_id", query.descending());
         return AuthCursorQueries.query(jdbcTemplate, BASE_SQL, sort, query.after(), query.limit(), this::toResponse,
@@ -72,7 +67,5 @@ public class AdminAuditRepository {
         String m = Guards.isBlank(method) ? null : method.trim().toUpperCase(Locale.ROOT);
         return m == null || !m.matches("[A-Z]{3,16}") ? "GET" : m;
     }
-    private static String truncate(String value, int maxLength) {
-        return value == null || value.length() <= maxLength ? value : value.substring(0, maxLength);
-    }
+    private static String truncate(String value, int maxLength) { return value == null || value.length() <= maxLength ? value : value.substring(0, maxLength); }
 }

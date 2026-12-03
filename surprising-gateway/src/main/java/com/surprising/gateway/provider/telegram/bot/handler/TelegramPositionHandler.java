@@ -13,9 +13,7 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -39,8 +37,7 @@ public class TelegramPositionHandler {
         var markup = TelegramInlineKeyboardMarkup.builder();
         if (active.isEmpty()) {
             sb.append("<i>您当前暂无未平仓合约持仓。</i>\n\n💡 您可以随时进行快捷开仓，或在 Mini App 中体验全功能交易！\n");
-            markup.addRow(cb("⚡ 快捷开多 BTC", "trade:fast:BTC-USDT:BUY"), cb("🔴 快捷做空 BTC", "trade:fast:BTC-USDT:SELL"))
-                    .addRow(cb("🔄 刷新持仓", "menu:positions"));
+            markup.addRow(cb("⚡ 快捷开多 BTC", "trade:fast:BTC-USDT:BUY"), cb("🔴 快捷做空 BTC", "trade:fast:BTC-USDT:SELL")).addRow(cb("🔄 刷新持仓", "menu:positions"));
         } else {
             sb.append("📊 活跃合约持仓共 <b>").append(active.size()).append("</b> 笔：\n\n");
             DecimalFormat pf = new DecimalFormat("#,##0.00"), qf = new DecimalFormat("#,##0.0000");
@@ -50,11 +47,9 @@ public class TelegramPositionHandler {
                 BigDecimal entry = BigDecimal.valueOf(p.entryPriceTicks()).movePointLeft(2);
                 sb.append("<b>#").append(idx++).append(" ").append(p.instrumentId()).append("</b> (")
                         .append(p.signedQuantitySteps() > 0 ? "🟢 做多 (LONG)" : "🔴 做空 (SHORT)").append(")\n")
-                        .append("• 模式: <code>").append(p.marginMode()).append("</code>\n")
-                        .append("• 持仓数量: <code>").append(qf.format(qty)).append("</code>\n")
+                        .append("• 模式: <code>").append(p.marginMode()).append("</code>\n").append("• 持仓数量: <code>").append(qf.format(qty)).append("</code>\n")
                         .append("• 开仓均价: <code>$").append(pf.format(entry)).append("</code>\n")
-                        .append("• 开仓名义价值: <code>$").append(pf.format(qty.multiply(entry))).append("</code>\n")
-                        .append("────────────────────────────\n");
+                        .append("• 开仓名义价值: <code>$").append(pf.format(qty.multiply(entry))).append("</code>\n").append("────────────────────────────\n");
                 String key = p.instrumentId() + ":" + p.marginMode();
                 markup.addRow(cb("⚡ 市价全平 100%", "pos:confirm_close:" + key + ":100"), cb("⚖️ 平半仓 50%", "pos:confirm_close:" + key + ":50"));
             }
@@ -64,8 +59,7 @@ public class TelegramPositionHandler {
         markup.addRow(backMain());
         render(botClient, chatId, messageId, sb.toString(), markup.build());
     }
-    public void renderConfirmClose(long chatId, long messageId, TelegramUser tgUser,
-                                   String instrumentId, String marginModeStr, String percent) {
+    public void renderConfirmClose(long chatId, long messageId, TelegramUser tgUser, String instrumentId, String marginModeStr, String percent) {
         String pct = (Guards.hasText(percent)) ? percent : "100";
         String actionName = "100".equals(pct) ? "市价全平 (100%)" : "平半仓 (" + pct + "%)";
         String text = """
@@ -80,8 +74,7 @@ public class TelegramPositionHandler {
                 cb("✅ 确认平仓", "pos:do_close:" + instrumentId + ":" + marginModeStr + ":" + pct), cb("❌ 取消返回", "menu:positions")));
     }
 
-    public void executeClosePosition(long chatId, long messageId, TelegramUser tgUser,
-                                     String instrumentId, String marginModeStr, String percent) {
+    public void executeClosePosition(long chatId, long messageId, TelegramUser tgUser, String instrumentId, String marginModeStr, String percent) {
         long userId = authHandler.resolveUserId(tgUser);
         String clientOrderId = "tg_close_" + UUID.randomUUID().toString().substring(0, 12);
         var req = new ClosePositionRequest(userId, clientOrderId, instrumentId, MarginMode.valueOf(marginModeStr), PositionSide.NET);
@@ -112,8 +105,7 @@ public class TelegramPositionHandler {
     private List<PositionResponse> loadActivePositions(long userId, ProductLine line) {
         try {
             PositionQueryResponse res = products.service(line, AccountService.class).positions(userId);
-            return res == null || res.positions() == null ? List.of()
-                    : res.positions().stream().filter(p -> p.signedQuantitySteps() != 0).toList();
+            return res == null || res.positions() == null ? List.of() : res.positions().stream().filter(p -> p.signedQuantitySteps() != 0).toList();
         } catch (Exception ex) {
             log.warn("Failed to query positions for userId={} line={}: {}", userId, line, ex.getMessage());
             return List.of();

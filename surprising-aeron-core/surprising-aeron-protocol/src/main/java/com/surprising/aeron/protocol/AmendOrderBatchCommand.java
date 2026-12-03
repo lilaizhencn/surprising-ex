@@ -25,10 +25,7 @@ public final class AmendOrderBatchCommand {
     public List<AmendOrderCommand> orders() { return orders; }
     public int size() { return orders.size(); }
     public AmendOrderCommand orderAt(int index) { return orders.get(index); }
-    void activeCount(int count) {
-        CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot");
-        slots.count = count;
-    }
+    void activeCount(int count) { CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot"); slots.count = count; }
     AmendOrderCommand orderSlot(int index) {
         CoreGuards.rejectStateIf(slots == null || index < 0 || index >= slots.count, "invalid amend decoder item");
         if (slots.values[index] == null) slots.values[index] = AmendOrderCommand.commandSlot();
@@ -50,9 +47,7 @@ public final class AmendOrderBatchCommand {
         }
         @Override public int size() { return count; }
     }
-    @Override public boolean equals(Object other) {
-        return other instanceof AmendOrderBatchCommand value && orders.equals(value.orders);
-    }
+    @Override public boolean equals(Object other) { return other instanceof AmendOrderBatchCommand value && orders.equals(value.orders); }
     @Override public int hashCode() { return orders.hashCode(); }
     @Override public String toString() { return "AmendOrderBatchCommand[orders=" + orders + "]"; }
     public List<AmendOrderCommand> items() { return orders; }

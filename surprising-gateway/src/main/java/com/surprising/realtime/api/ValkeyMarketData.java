@@ -16,16 +16,12 @@ public final class ValkeyMarketData {
     private static final long MAX_AGE_MILLIS = 5_000;
     private final StringRedisTemplate redis;
     private final ValkeySnapshotRequests requests;
-    public ValkeyMarketData(StringRedisTemplate redis) {
-        this.redis = redis;
-        requests = new ValkeySnapshotRequests(redis);
-    }
+    public ValkeyMarketData(StringRedisTemplate redis) { this.redis = redis; requests = new ValkeySnapshotRequests(redis); }
 
     /** Called only by the router after it has assembled the complete BOOK commit. */
     public void install(RealtimeFrame frame, String epoch, long now) {
         Guards.rejectIf(frame.kind() != RealtimeFrame.Kind.BOOK || frame.userId() != 0 || !InstrumentIds.valid(frame.instrumentId()) || epoch == null, "invalid public book");
-        String value = epoch + "\n" + now + "\n"
-                + Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame));
+        String value = epoch + "\n" + now + "\n" + Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame));
         redis.opsForValue().set(key(frame.productLine(), frame.instrumentId()), value, Duration.ofMillis(MAX_AGE_MILLIS));
     }
     public Book requireBook(ProductLine product, String instrumentId) {
@@ -62,9 +58,7 @@ public final class ValkeyMarketData {
             throw unavailable();
         }
     }
-    private static ReadViewUnavailableException unavailable() {
-        return new ReadViewUnavailableException("MARKET_BOOK_UNAVAILABLE");
-    }
+    private static ReadViewUnavailableException unavailable() { return new ReadViewUnavailableException("MARKET_BOOK_UNAVAILABLE"); }
     private static String key(ProductLine product, String instrumentId) {
         return "rt:book:{" + product.name() + ":" + instrumentId + "}";
     }

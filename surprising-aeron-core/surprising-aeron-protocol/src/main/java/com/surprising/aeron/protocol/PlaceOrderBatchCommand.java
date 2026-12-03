@@ -25,10 +25,7 @@ public final class PlaceOrderBatchCommand {
     public List<PlaceOrderCommand> orders() { return orders; }
     public int size() { return orders.size(); }
     public PlaceOrderCommand orderAt(int index) { return orders.get(index); }
-    void activeCount(int count) {
-        CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot");
-        slots.count = count;
-    }
+    void activeCount(int count) { CoreGuards.rejectStateIf(slots == null, "batch is not a decoder slot"); slots.count = count; }
     PlaceOrderCommand orderSlot(int index) {
         CoreGuards.rejectStateIf(slots == null || index < 0 || index >= slots.count, "invalid decoder item");
         if (slots.values[index] == null) slots.values[index] = PlaceOrderCommand.commandSlot();

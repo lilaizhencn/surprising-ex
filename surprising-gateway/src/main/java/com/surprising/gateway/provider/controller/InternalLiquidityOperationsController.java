@@ -20,8 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class InternalLiquidityOperationsController {
     private final String token;
     private final LiquidityOperationsService operations;
-    public InternalLiquidityOperationsController(@Value("${surprising.gateway.operations.token:}") String token,
-            LiquidityOperationsService operations) {
+    public InternalLiquidityOperationsController(@Value("${surprising.gateway.operations.token:}") String token, LiquidityOperationsService operations) {
         this.token=token;
         this.operations=operations;
     }
@@ -56,17 +55,14 @@ public class InternalLiquidityOperationsController {
     }
     private void authorize(HttpServletRequest request) {
         String remote = request.getRemoteAddr();
-        boolean loopback = "127.0.0.1".equals(remote) || "::1".equals(remote)
-                || "0:0:0:0:0:0:0:1".equals(remote);
+        boolean loopback = "127.0.0.1".equals(remote) || "::1".equals(remote) || "0:0:0:0:0:0:0:1".equals(remote);
         String supplied = request.getHeader("X-Operations-Token");
-        if (token.length() < 32 || supplied == null || !loopback
-                || request.getHeader("Forwarded") != null || request.getHeader("X-Forwarded-For") != null
+        if (token.length() < 32 || supplied == null || !loopback || request.getHeader("Forwarded") != null || request.getHeader("X-Forwarded-For") != null
                 || !com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(token, supplied))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "host-local operations authentication required");
     }
     private LiquidityOperationMetadata metadata(HttpServletRequest request,String reference,String reason) {
-        if (Guards.isBlank(reference) || reference.length() > 128
-                || Guards.isBlank(reason) || reason.length() > 128)
+        if (Guards.isBlank(reference) || reference.length() > 128 || Guards.isBlank(reason) || reason.length() > 128)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"operation reference and reason are required (max 128)");
         return new LiquidityOperationMetadata(reference,reason,request.getRequestURI(),request.getRemoteAddr());
     }

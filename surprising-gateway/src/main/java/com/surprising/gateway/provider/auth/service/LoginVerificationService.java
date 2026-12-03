@@ -34,8 +34,7 @@ public class LoginVerificationService {
     private final EmailMessageSender email;
     private final ObjectProvider<SmsMessageSender> sms;
     private final PasswordHasher passwordHasher;
-    public LoginVerificationService(LoginChallengeRepository challenges, LoginFactorRepository factors,
-                                    GatewayUserRepository userRows, GatewayUserMfaRepository mfa,
+    public LoginVerificationService(LoginChallengeRepository challenges, LoginFactorRepository factors, GatewayUserRepository userRows, GatewayUserMfaRepository mfa,
                                     AuthPersistenceService users, GatewayProperties properties, TotpService totp,
                                     EmailMessageSender email, ObjectProvider<SmsMessageSender> sms, PasswordHasher passwordHasher) {
         this.challenges = challenges;
@@ -85,10 +84,7 @@ public class LoginVerificationService {
             };
         }
         if (valid && step >= 0) valid = login ? mfa.consumeVerifiedLoginCode(c.userId(), step) : users.consumeMfaCode(c.userId(), step);
-        if (!valid) {
-            challenges.failed(c.tokenHash());
-            throw new VerificationFailure("LOGIN_VERIFICATION_INVALID");
-        }
+        if (!valid) { challenges.failed(c.tokenHash()); throw new VerificationFailure("LOGIN_VERIFICATION_INVALID"); }
     }
     public List<Method> methods(long userId) {
         var cred = users.credential(userId).orElseThrow(() -> new VerificationFailure("LOGIN_CHALLENGE_EXPIRED"));
@@ -134,9 +130,7 @@ public class LoginVerificationService {
                 pwdRequired || authenticatedAt == null ? null : authenticatedAt.plusSeconds(300));
     }
     @Transactional(noRollbackFor = VerificationFailure.class)
-    public BindingResponse beginBinding(long userId, String method, SettingRequest request, Instant now) {
-        return beginBinding(userId, method, request, now, null);
-    }
+    public BindingResponse beginBinding(long userId, String method, SettingRequest request, Instant now) { return beginBinding(userId, method, request, now, null); }
     @Transactional(noRollbackFor = VerificationFailure.class)
     public BindingResponse beginBinding(long userId, String method, SettingRequest req, Instant now, Instant authenticatedAt) {
         requireSettingMethod(method);
@@ -148,8 +142,7 @@ public class LoginVerificationService {
             throw new VerificationFailure("LOGIN_MFA_ENROLLMENT_REQUIRED");
         String destination = null, enrollmentSecret = null;
         List<Setting> currentSettings = settings(userId);
-        String enrollmentContact = "TOTP".equals(method) && req.enabled()
-                ? availableContactMethod(currentSettings, account.email(), account.phone()) : null;
+        String enrollmentContact = "TOTP".equals(method) && req.enabled() ? availableContactMethod(currentSettings, account.email(), account.phone()) : null;
         if ("TOTP".equals(method)) {
             var mfaCred = users.mfaCredential(userId).orElse(null);
             if (mfaCred == null || mfaCred.verifiedAt() == null) {
@@ -199,15 +192,12 @@ public class LoginVerificationService {
             };
             required.add(new Method(rm, mask(dest)));
         }
-        if (required.stream().noneMatch(i -> i.type().equals("TOTP"))
-                || required.stream().noneMatch(i -> i.type().equals("EMAIL") || i.type().equals("PHONE")))
+        if (required.stream().noneMatch(i -> i.type().equals("TOTP")) || required.stream().noneMatch(i -> i.type().equals("EMAIL") || i.type().equals("PHONE")))
             throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
         return issue(userId, method, required, c.destination(), true, now);
     }
     @Transactional(noRollbackFor = VerificationFailure.class)
-    public void confirmBinding(long userId, String method, SettingConfirmation request, Instant now) {
-        confirmBinding(userId, method, request, now, null);
-    }
+    public void confirmBinding(long userId, String method, SettingConfirmation request, Instant now) { confirmBinding(userId, method, request, now, null); }
     @Transactional(noRollbackFor = VerificationFailure.class)
     public void confirmBinding(long userId, String method, SettingConfirmation req, Instant now, Instant authenticatedAt) {
         requireSettingMethod(method);
@@ -215,10 +205,7 @@ public class LoginVerificationService {
         if (c.userId() != userId) throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
         try { requirePassword(userId, req.currentPassword(), now, authenticatedAt); }
         catch (VerificationFailure failure) { challenges.failed(c.tokenHash()); throw failure; }
-        if (!c.fingerprint().equals(fingerprint(userId))) {
-            challenges.consume(c.tokenHash());
-            throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED");
-        }
+        if (!c.fingerprint().equals(fingerprint(userId))) { challenges.consume(c.tokenHash()); throw new VerificationFailure("LOGIN_CHALLENGE_EXPIRED"); }
         verifyCodes(c, req.codes(), now, false);
         if ("TOTP".equals(method)) {
             if (c.targetEnabled()) users.enableMfa(userId, now);
@@ -242,9 +229,7 @@ public class LoginVerificationService {
         if (validPhone) return "PHONE";
         throw new VerificationFailure("LOGIN_CONTACT_MISSING");
     }
-    private void requireSettingMethod(String method) {
-        Guards.rejectIf(!SETTING_METHODS.contains(method), "unsupported verification method");
-    }
+    private void requireSettingMethod(String method) { Guards.rejectIf(!SETTING_METHODS.contains(method), "unsupported verification method"); }
     private boolean recent(Instant authenticatedAt, Instant now) {
         return authenticatedAt != null && !authenticatedAt.isAfter(now) && authenticatedAt.isAfter(now.minusSeconds(300));
     }

@@ -17,11 +17,9 @@ public class LifecycleBusinessSettingsRepository {
     private final ObjectReader rules;
     public LifecycleBusinessSettingsRepository(JpaSqlOperations jdbc, ObjectMapper json) {
         this.jdbc = jdbc; this.json = json;
-        rules = json.rebuild().disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+        rules = json.rebuild().disable(MapperFeature.ALLOW_COERCION_OF_SCALARS).disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
                 .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES,
-                        DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .build().readerFor(LifecycleBusinessSettings.class);
+                        DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build().readerFor(LifecycleBusinessSettings.class);
     }
     public void initialize(ProductLine line, LifecycleBusinessSettings initial) {
         jdbc.update("""
@@ -33,8 +31,7 @@ public class LifecycleBusinessSettingsRepository {
         return jdbc.queryForObject("SELECT version,settings,updated_by,reason,updated_at FROM lifecycle_business_settings WHERE product_line=?",
                 (rs, row) -> decode(rs), line.name());
     }
-    public Optional<LifecycleSettingsSnapshot> save(ProductLine line, LifecycleBusinessSettings settings,
-                                                   long expectedVersion, String admin, String reason) {
+    public Optional<LifecycleSettingsSnapshot> save(ProductLine line, LifecycleBusinessSettings settings, long expectedVersion, String admin, String reason) {
         return jdbc.queryOptional("""
                 UPDATE lifecycle_business_settings SET settings=?::jsonb,version=version+1,updated_by=?,reason=?,updated_at=now()
                 WHERE product_line=? AND version=? RETURNING version,settings,updated_by,reason,updated_at

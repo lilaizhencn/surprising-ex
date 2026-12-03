@@ -3,17 +3,13 @@ package com.surprising.gateway.provider.config;
 import static com.surprising.gateway.provider.config.ConfigValues.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
 
 public final class GatewayKycProperties {
     private GatewayKycProperties() {}
-    @Getter
-    public static class KycDocuments {
+    @Getter public static class KycDocuments {
         @Setter private boolean enabled;
         private String type = "s3";
         private String endpoint = "";
@@ -34,8 +30,7 @@ public final class GatewayKycProperties {
         public void setPrefix(String v) { prefix = stripSlashes(nonBlankTrim(v, "kyc")); }
         public void setMaxFileSizeBytes(long v) { maxFileSizeBytes = v <= 0 ? 15L * 1024L * 1024L : v; }
     }
-    @Getter
-    public static class Kyc {
+    @Getter public static class Kyc {
         private String provider = "SUMSUB";
         private Duration validity = Duration.ofDays(365);
         @Setter private boolean simulationEnabled = true;
@@ -49,8 +44,7 @@ public final class GatewayKycProperties {
         public void setSumsub(Sumsub v) { sumsub = orNew(v, Sumsub::new); }
         public void setVeriff(Veriff v) { veriff = orNew(v, Veriff::new); }
     }
-    @Getter
-    public static class Sumsub {
+    @Getter public static class Sumsub {
         @Setter private String appToken = "";
         @Setter private String secretKey = "";
         @Setter private String webhookSecret = "";
@@ -74,8 +68,7 @@ public final class GatewayKycProperties {
         }
         public void setBaseUrl(String v) { baseUrl = stripTrailingSlashes(nonBlankTrim(v, "https://api.sumsub.com")); }
     }
-    @Getter
-    public static class Veriff {
+    @Getter public static class Veriff {
         private String kycLevel = "BASIC";
         @Setter private String apiKey = "";
         @Setter private String sharedSecret = "";

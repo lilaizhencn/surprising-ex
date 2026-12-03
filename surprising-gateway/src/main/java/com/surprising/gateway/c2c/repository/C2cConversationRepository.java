@@ -24,9 +24,7 @@ public class C2cConversationRepository {
         return jdbc.queryOptional("SELECT conversation_id AS id, low_user_id AS low, high_user_id AS high, order_id FROM c2c_conversations WHERE conversation_id=?" + (lock ? " FOR UPDATE" : ""),
                 C2cConversation.class, id);
     }
-    public Optional<UUID> forOrder(UUID order) {
-        return jdbc.queryOptional("SELECT conversation_id FROM c2c_conversations WHERE order_id=?", UUID.class, order);
-    }
+    public Optional<UUID> forOrder(UUID order) { return jdbc.queryOptional("SELECT conversation_id FROM c2c_conversations WHERE order_id=?", UUID.class, order); }
     public void touch(UUID id) { jdbc.update("UPDATE c2c_conversations SET updated_at=now() WHERE conversation_id=?", id); }
     public List<Inbox> page(long user, String search, int count, int offset) { return inbox(user, null, search, count, offset); }
     public Optional<Inbox> inbox(long user, UUID id) { return inbox(user, id, "", 1, 0).stream().findFirst(); }

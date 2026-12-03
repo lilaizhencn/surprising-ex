@@ -12,15 +12,13 @@ public class InstrumentProperties {
     private Lifecycle lifecycle = new Lifecycle();
     private Outbox outbox = new Outbox();
     @Getter
-    @Setter
-    public static class Lifecycle {
+    @Setter public static class Lifecycle {
         private boolean enabled = true;
         private long pollDelayMs = 1000L;
         private int batchSize = 100;
     }
     @Getter
-    @Setter
-    public static class Outbox {
+    @Setter public static class Outbox {
         private int batchSize = 100;
         private long publishDelayMs = 100L;
         private long cleanupDelayMs = 60_000L;

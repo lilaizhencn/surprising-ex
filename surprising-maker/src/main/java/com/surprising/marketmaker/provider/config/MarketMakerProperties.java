@@ -44,8 +44,7 @@ public class MarketMakerProperties {
         var engine = getEngine();
         var referenceMarket = getReferenceMarket();
         if (engine.quoteWatchdogInterval == null || engine.minQuoteInterval == null || engine.tradeInterval == null
-                || (engine.quoteWatchdogInterval.isNegative() || engine.quoteWatchdogInterval.toMillis() < 100)
-                || engine.minQuoteInterval.isNegative()
+                || (engine.quoteWatchdogInterval.isNegative() || engine.quoteWatchdogInterval.toMillis() < 100) || engine.minQuoteInterval.isNegative()
                 || engine.tradeInterval.isNegative())
             throw new IllegalArgumentException("maker minQuoteInterval/tradeInterval must be non-negative and quote watchdog at least 100ms");
         var identities = new java.util.HashSet<String>();
@@ -61,12 +60,9 @@ public class MarketMakerProperties {
     @Setter
     @Valid
     private List<Strategy> strategies = new ArrayList<>();
-    public void setReferenceMarket(ReferenceMarket referenceMarket) {
-        this.referenceMarket = referenceMarket == null ? new ReferenceMarket() : referenceMarket;
-    }
+    public void setReferenceMarket(ReferenceMarket referenceMarket) { this.referenceMarket = referenceMarket == null ? new ReferenceMarket() : referenceMarket; }
     @Getter
-    @Setter
-    public static class Engine {
+    @Setter public static class Engine {
         private boolean enabled;
         @com.fasterxml.jackson.annotation.JsonIgnore
         private String nodeId;
@@ -78,8 +74,7 @@ public class MarketMakerProperties {
         private Duration tradeInterval = Duration.ZERO;
     }
     @Getter
-    @Setter
-    public static class Quoting {
+    @Setter public static class Quoting {
         @Min(1)
         @Max(200)
         private int orderBookDepth = 20;
@@ -144,8 +139,7 @@ public class MarketMakerProperties {
         private boolean preferInPlaceAmend = false;
     }
     @Getter
-    @Setter
-    public static class Risk {
+    @Setter public static class Risk {
         @Positive
         private long maxInventorySteps = 10_000L;
         @Min(0)
@@ -153,8 +147,7 @@ public class MarketMakerProperties {
         private long maxInventorySkewPpm = 800_000L;
     }
     @Getter
-    @Setter
-    public static class Trade {
+    @Setter public static class Trade {
         /** Normal core batch size for simulated users; not a per-cycle operation quota. */
         @Min(1) @Max(20)
         private int ordersPerBatch = 1;
@@ -171,16 +164,11 @@ public class MarketMakerProperties {
         private int maxSweepLevels = 1;
         @PositiveOrZero
         private long inventoryThresholdSteps = 5_000L;
-        public void setAccountIds(List<Long> accountIds) {
-            this.accountIds = accountIds == null ? new ArrayList<>() : new ArrayList<>(accountIds);
-        }
+        public void setAccountIds(List<Long> accountIds) { this.accountIds = accountIds == null ? new ArrayList<>() : new ArrayList<>(accountIds); }
     }
-    @Getter
-    public static class ReferenceMarket {
-        @Setter
-        private boolean enabled = true;
-        @Setter
-        private boolean webSocketEnabled = true;
+    @Getter public static class ReferenceMarket {
+        @Setter private boolean enabled = true;
+        @Setter private boolean webSocketEnabled = true;
         @Setter
         @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
         private Duration refreshInterval = Duration.ofMillis(500);
@@ -210,13 +198,9 @@ public class MarketMakerProperties {
         @Size(max = 1000)
         @Valid
         private List<Source> sources = new ArrayList<>();
-        public void setSources(List<Source> sources) {
-            this.sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources);
-        }
-        @Getter
-        public static class Source {
-            @Setter
-            private boolean enabled = true;
+        public void setSources(List<Source> sources) { this.sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources); }
+        @Getter public static class Source {
+            @Setter private boolean enabled = true;
             /** External contracts converted into our base-asset quantity; 1_000_000 means 1:1. */
             @Setter
             @Min(1)
@@ -252,14 +236,11 @@ public class MarketMakerProperties {
             @Setter
             @Size(max = 64)
             private String webSocketParser;
-            public void setProductLine(ProductLine productLine) {
-                this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-            }
+            public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
         }
     }
     @Getter
-    @Setter
-    public static class Strategy {
+    @Setter public static class Strategy {
         @NotBlank @Size(max = 64)
         private String strategyId;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
@@ -287,9 +268,7 @@ public class MarketMakerProperties {
         private Long maxInventorySkewPpm;
         @Min(0) @Max(50)
         private Integer orderLevels;
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
+        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
         public MarginMode getMarginMode() { return MarginMode.defaultIfNull(marginMode); }
         public void setMarginMode(MarginMode marginMode) { this.marginMode = MarginMode.defaultIfNull(marginMode); }
     }

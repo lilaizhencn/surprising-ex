@@ -31,8 +31,7 @@ public class PortfolioIncomeCutoffRepository {
             var units = absent ? Map.<String, BigInteger>of() : units(rs.getString("net_asset_units"));
             return new Cut(ProductLine.valueOf(rs.getString("product_line")), rs.getLong("cutoff_epoch_ms"),
                     rs.getLong("cluster_position"), rs.getLong("state_sequence"), rs.getLong("flow_covered_from_epoch_ms"),
-                    rs.getBoolean("day_opening"), units != null && (absent || rs.getBoolean("complete")),
-                    Objects.requireNonNullElse(units, Map.of()));
+                    rs.getBoolean("day_opening"), units != null && (absent || rs.getBoolean("complete")), Objects.requireNonNullElse(units, Map.of()));
         }, userId, opening, oldestCurrent, newestCurrent);
     }
     private Map<String, BigInteger> units(String text) {

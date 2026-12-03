@@ -11,13 +11,8 @@ public final class RiskRequestBinding {
     private static final java.util.regex.Pattern ASSET_PATTERN = java.util.regex.Pattern.compile("[A-Z0-9]{2,20}");
     private static final java.util.regex.Pattern RULE_CODE_PATTERN = java.util.regex.Pattern.compile("[A-Z0-9_.:-]{2,96}");
     private RiskRequestBinding() { }
-    public static long userId(long value) {
-        Guards.rejectIf(value <= 0, "userId must be positive");
-        return value;
-    }
-    public static String accountType(String value) {
-        return Guards.isBlank(value) ? null : value.trim().toUpperCase(Locale.ROOT);
-    }
+    public static long userId(long value) { Guards.rejectIf(value <= 0, "userId must be positive"); return value; }
+    public static String accountType(String value) { return Guards.isBlank(value) ? null : value.trim().toUpperCase(Locale.ROOT); }
     public static LiquidationCandidatePageQuery candidates(String status, int limit, String cursor, String sort) {
         LiquidationCandidateStatus requested = LiquidationCandidateStatus.valueOf(requireText(status, "status").toUpperCase(Locale.ROOT));
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be between 1 and 1000");
@@ -52,8 +47,5 @@ public final class RiskRequestBinding {
         Guards.rejectIf(normalized.length() > 120, "ruleName must be at most 120 characters");
         return normalized;
     }
-    private static String requireText(String value, String field) {
-        Guards.requireNonBlank(value, field + " is required");
-        return value.trim();
-    }
+    private static String requireText(String value, String field) { Guards.requireNonBlank(value, field + " is required"); return value.trim(); }
 }

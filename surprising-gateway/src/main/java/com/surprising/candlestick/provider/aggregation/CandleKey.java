@@ -16,12 +16,8 @@ public record CandleKey(String instrumentId, CandlePeriod period, Instant openTi
     /**
      * Compact string key for Kafka Streams key-value state stores.
      */
-    public String value() {
-        return normalizeSymbol(instrumentId) + "|" + period.code() + "|" + openTime.toEpochMilli();
-    }
-    public static CandleKey of(String instrumentId, CandlePeriod period, Instant openTime) {
-        return new CandleKey(normalizeSymbol(instrumentId), period, openTime);
-    }
+    public String value() { return normalizeSymbol(instrumentId) + "|" + period.code() + "|" + openTime.toEpochMilli(); }
+    public static CandleKey of(String instrumentId, CandlePeriod period, Instant openTime) { return new CandleKey(normalizeSymbol(instrumentId), period, openTime); }
 
     /**
      * Normalizes and validates symbols before they are used in Kafka state keys or SQL filters.

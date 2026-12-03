@@ -19,8 +19,7 @@ public class AdlEventRepository {
                     rs.getString("asset"), rs.getString("instrument_id"), AdlSide.valueOf(rs.getString("target_side")),
                     PositionSide.fromNullableDbValue(rs.getString("target_position_side")),
                     rs.getLong("closed_quantity_steps"), rs.getLong("entry_price_ticks"), rs.getLong("mark_price_ticks"),
-                    rs.getLong("requested_deficit_units"), rs.getLong("realized_profit_units"),
-                    rs.getLong("covered_units"), rs.getLong("remaining_deficit_units"),
+                    rs.getLong("requested_deficit_units"), rs.getLong("realized_profit_units"), rs.getLong("covered_units"), rs.getLong("remaining_deficit_units"),
                     rs.getLong("priority_score_ppm"), rs.getString("reason"), rs.getTimestamp("created_at").toInstant());
     private final JpaSqlOperations jdbcTemplate;
     public AdlEventRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
@@ -41,12 +40,10 @@ public class AdlEventRepository {
         Guards.rejectStateIf(rows != 0 && rows != 1, "failed to write ADL event audit");
     }
 
-    public AdminCursorPage.CursorPage<AdlEventResponse> page(String accountType, Long userId, String asset,
-                                                             String instrumentId, AdlEventPageQuery query) {
+    public AdminCursorPage.CursorPage<AdlEventResponse> page(String accountType, Long userId, String asset, String instrumentId, AdlEventPageQuery query) {
         int safeLimit = query.limit();
         var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "event_id", query.descending());
-        AdminCursorPage.Cursor decodedCursor = query.afterTime() == null ? null
-                : new AdminCursorPage.Cursor(query.afterTime(), query.afterId());
+        AdminCursorPage.Cursor decodedCursor = query.afterTime() == null ? null : new AdminCursorPage.Cursor(query.afterTime(), query.afterId());
         List<Object> args = new ArrayList<>();
         args.add(accountType);
         args.add(userId); args.add(userId); args.add(userId);

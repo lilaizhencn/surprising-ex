@@ -17,10 +17,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class RiskService {
-    private static final AdminCursorPage.SortSpec ASC =
-            new AdminCursorPage.SortSpec("eventTime", "updated_at_epoch_ms", "liquidation_id", false);
-    private static final AdminCursorPage.SortSpec DESC =
-            new AdminCursorPage.SortSpec("eventTime", "updated_at_epoch_ms", "liquidation_id", true);
+    private static final AdminCursorPage.SortSpec ASC = new AdminCursorPage.SortSpec("eventTime", "updated_at_epoch_ms", "liquidation_id", false);
+    private static final AdminCursorPage.SortSpec DESC = new AdminCursorPage.SortSpec("eventTime", "updated_at_epoch_ms", "liquidation_id", true);
     private final RiskProperties properties;
     private final RiskAeronGateway aeron;
     private final CoreRiskLiquidationProjectionRepository liquidations;
@@ -39,14 +37,10 @@ public class RiskService {
         CoreUserStateView user = aeron.userState(userId);
         Guards.rejectStateIf(user == null, "risk snapshot not found");
         requireProductLine(user.productLine());
-        List<CoreRiskSnapshotView> snapshots = riskState(userId).stream()
-                .filter(value -> value.settleAsset().equals(asset))
-                .toList();
+        List<CoreRiskSnapshotView> snapshots = riskState(userId).stream().filter(value -> value.settleAsset().equals(asset)).toList();
         long wallet = snapshots.stream().mapToLong(CoreRiskSnapshotView::walletBalanceUnits).findFirst()
-                .orElseGet(() -> user.balances().stream().filter(value -> value.asset().equals(asset))
-                        .mapToLong(RiskService::total).findFirst().orElse(0L));
-        List<CoreRiskSnapshotView> cross = snapshots.stream()
-                .filter(value -> value.marginMode().name().equals(MarginMode.CROSS.name())).toList();
+                .orElseGet(() -> user.balances().stream().filter(value -> value.asset().equals(asset)).mapToLong(RiskService::total).findFirst().orElse(0L));
+        List<CoreRiskSnapshotView> cross = snapshots.stream().filter(value -> value.marginMode().name().equals(MarginMode.CROSS.name())).toList();
         long unrealized = sum(cross, CoreRiskSnapshotView::unrealizedPnlUnits);
         long maintenance = sum(cross, CoreRiskSnapshotView::maintenanceMarginUnits);
         // Core values cross equity from the same current prices, including option premium value.
@@ -59,19 +53,16 @@ public class RiskService {
     public RiskPositionQueryResponse latestPositions(long userId) {
         Instant now = Instant.now();
         List<CoreRiskSnapshotView> snapshots = riskState(userId);
-        List<RiskPositionSnapshotResponse> rows = snapshots.stream()
-                .map(value -> position(value, snapshots, now)).toList();
+        List<RiskPositionSnapshotResponse> rows = snapshots.stream().map(value -> position(value, snapshots, now)).toList();
         return new RiskPositionQueryResponse(rows.size(), rows);
     }
     public LiquidationCandidateQueryResponse liquidationCandidates(LiquidationCandidatePageQuery query) {
         AdminCursorPage.SortSpec sorting = query.descending() ? DESC : ASC;
-        List<LiquidationCandidateResponse> fetched = liquidations.find(query.status(), query.limit() + 1,
-                query.afterId(), query.descending());
+        List<LiquidationCandidateResponse> fetched = liquidations.find(query.status(), query.limit() + 1, query.afterId(), query.descending());
         AdminCursorPage.CursorPage<LiquidationCandidateResponse> page = AdminCursorPage.page(fetched,
                 query.limit(), sorting, LiquidationCandidateResponse::eventTime, LiquidationCandidateResponse::candidateId);
         List<LiquidationCandidateResponse> enriched = page.items().stream().map(this::enrich).toList();
-        return new LiquidationCandidateQueryResponse(enriched.size(), enriched, page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        return new LiquidationCandidateQueryResponse(enriched.size(), enriched, page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public RiskRulesResponse riskRules() {
         CoreRiskScanControlView scan = aeron.riskScanControl();
@@ -87,49 +78,37 @@ public class RiskService {
         } else if ("RISK_SCAN_CONTROL".equals(code)) {
             Guards.rejectIf(command.expectedVersion() == null || command.expectedVersion() <= 0, "expectedVersion must be positive");
             CoreRiskScanControlView current = aeron.riskScanControl();
-            var update = new UpdateRiskScanControlCommand(command.expectedVersion(),
-                    command.ruleName() == null ? current.ruleName() : command.ruleName(),
+            var update = new UpdateRiskScanControlCommand(command.expectedVersion(), command.ruleName() == null ? current.ruleName() : command.ruleName(),
                     command.enabled() == null ? current.enabled() : command.enabled(),
                     nonNegative(command.scanDelayMs() == null ? current.scanDelayMs() : command.scanDelayMs(), "scanDelayMs"),
-                    bounded(command.scanBatchSize() == null ? current.scanBatchSize() : command.scanBatchSize(), 1, 4_096, "scanBatchSize"),
-                    admin, reason);
+                    bounded(command.scanBatchSize() == null ? current.scanBatchSize() : command.scanBatchSize(), 1, 4_096, "scanBatchSize"), admin, reason);
             return ruleFrom(aeron.updateRiskScanControl(update));
         } else {
             throw new IllegalArgumentException("unsupported risk rule: " + ruleCode);
         }
     }
     private LiquidationCandidateResponse enrich(LiquidationCandidateResponse candidate) {
-        CoreRiskSnapshotView risk = riskState(candidate.userId()).stream()
-                .filter(value -> value.instrumentId().equals(candidate.instrumentId()))
+        CoreRiskSnapshotView risk = riskState(candidate.userId()).stream().filter(value -> value.instrumentId().equals(candidate.instrumentId()))
                 .filter(value -> value.positionSide().name().equals(candidate.positionSide().name()))
-                .filter(value -> value.marginMode().name().equals(candidate.marginMode().name()))
-                .findFirst().orElse(null);
+                .filter(value -> value.marginMode().name().equals(candidate.marginMode().name())).findFirst().orElse(null);
         if (risk == null) return candidate;
         return new LiquidationCandidateResponse(candidate.candidateId(), risk.priceSequence(), candidate.userId(),
                 candidate.instrumentId(), candidate.marginMode(), candidate.positionSide(),
                 candidate.accountType(), candidate.settleAsset(), candidate.signedQuantitySteps(),
-                risk.markPriceTicks(), risk.equityUnits(), risk.maintenanceMarginUnits(), risk.marginRatioPpm(),
-                candidate.status(), candidate.eventTime());
+                risk.markPriceTicks(), risk.equityUnits(), risk.maintenanceMarginUnits(), risk.marginRatioPpm(), candidate.status(), candidate.eventTime());
     }
     private List<CoreRiskSnapshotView> riskState(long userId) {
-        return aeron.riskState(userId).stream()
-                .filter(value -> value.userId() == userId)
-                .sorted(Comparator.comparing(CoreRiskSnapshotView::instrumentId)
-                        .thenComparing(value -> value.positionSide().name()))
-                .toList();
+        return aeron.riskState(userId).stream().filter(value -> value.userId() == userId).sorted(Comparator.comparing(CoreRiskSnapshotView::instrumentId)
+                        .thenComparing(value -> value.positionSide().name())).toList();
     }
-    private RiskPositionSnapshotResponse position(CoreRiskSnapshotView value,
-                                                  List<CoreRiskSnapshotView> accountPositions, Instant eventTime) {
+    private RiskPositionSnapshotResponse position(CoreRiskSnapshotView value, List<CoreRiskSnapshotView> accountPositions, Instant eventTime) {
         return new RiskPositionSnapshotResponse(value.priceSequence(), value.userId(), value.instrumentId(),
                 MarginMode.valueOf(value.marginMode().name()), PositionSide.valueOf(value.positionSide().name()),
-                value.settleAsset(), value.signedQuantitySteps(), value.entryPriceTicks(),
-                value.markPriceTicks(), value.notionalUnits(), value.unrealizedPnlUnits(),
+                value.settleAsset(), value.signedQuantitySteps(), value.entryPriceTicks(), value.markPriceTicks(), value.notionalUnits(), value.unrealizedPnlUnits(),
                 value.maintenanceMarginUnits(), value.positionMarginUnits(), value.marginRatioPpm(),
                 RiskStatus.valueOf(value.status()), eventTime, liquidationPrices.price(value, accountPositions));
     }
-    private void requireProductLine(ProductLine actual) {
-        Guards.rejectStateIf(actual != properties.getProductLine(), "Aeron user product line mismatch");
-    }
+    private void requireProductLine(ProductLine actual) { Guards.rejectStateIf(actual != properties.getProductLine(), "Aeron user product line mismatch"); }
     private static long total(CoreBalanceView value) { return Math.addExact(value.availableUnits(), value.lockedUnits()); }
     private static long snapshotSequence(List<CoreRiskSnapshotView> values, long fallback) {
         return values.stream().mapToLong(CoreRiskSnapshotView::priceSequence).max().orElse(fallback);
@@ -150,10 +129,7 @@ public class RiskService {
         if (snapshots.stream().anyMatch(value -> "WARNING".equals(value.status()))) { return RiskStatus.WARNING; }
         return RiskStatus.NORMAL;
     }
-    private static long nonNegative(long value, String field) {
-        Guards.rejectIf(value < 0, field + " must be non-negative");
-        return value;
-    }
+    private static long nonNegative(long value, String field) { Guards.rejectIf(value < 0, field + " must be non-negative"); return value; }
     private static int bounded(int value, int min, int max, String field) {
         Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;

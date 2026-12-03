@@ -6,11 +6,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.NavigableMap;
-import java.util.TreeMap;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 
@@ -44,8 +40,7 @@ public final class OpenInterestIndex {
     void applyQuantities(String previousSymbol, long previousQuantity, String currentSymbol, long currentQuantity) {
         assertBusinessOwner();
         if (previousSymbol != null && previousSymbol.equals(currentSymbol)) {
-            adjust(currentSymbol, longQuantity(currentQuantity) - longQuantity(previousQuantity),
-                    shortQuantity(currentQuantity) - shortQuantity(previousQuantity));
+            adjust(currentSymbol, longQuantity(currentQuantity) - longQuantity(previousQuantity), shortQuantity(currentQuantity) - shortQuantity(previousQuantity));
             return;
         }
         if (previousSymbol != null) adjust(previousSymbol, -longQuantity(previousQuantity), -shortQuantity(previousQuantity));
@@ -75,9 +70,7 @@ public final class OpenInterestIndex {
         current.longQuantity = longs; current.shortQuantity = shorts;
     }
     private static long longQuantity(long signedQuantity) { return signedQuantity > 0 ? signedQuantity : 0; }
-    private static long shortQuantity(long signedQuantity) {
-        return signedQuantity < 0 ? Math.negateExact(signedQuantity) : 0;
-    }
+    private static long shortQuantity(long signedQuantity) { return signedQuantity < 0 ? Math.negateExact(signedQuantity) : 0; }
 
     /** 查询复制出的单合约只读多空总量，两个方向都保存非负绝对步数，不把空头写成负数。 */
     public record Totals(long longQuantity, long shortQuantity) {}

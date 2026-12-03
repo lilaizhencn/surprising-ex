@@ -11,10 +11,8 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code gateway_support_tickets} 表。 */
 @Repository
 public class SupportTicketRepository {
-    private static final List<AdminCursorPage.SortSpec> TICKET_SORTS = List.of(
-            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "ticket_id", true),
-            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "ticket_id", false),
-            new AdminCursorPage.SortSpec("createdAt", "created_at", "ticket_id", true),
+    private static final List<AdminCursorPage.SortSpec> TICKET_SORTS = List.of(new AdminCursorPage.SortSpec("updatedAt", "updated_at", "ticket_id", true),
+            new AdminCursorPage.SortSpec("updatedAt", "updated_at", "ticket_id", false), new AdminCursorPage.SortSpec("createdAt", "created_at", "ticket_id", true),
             new AdminCursorPage.SortSpec("createdAt", "created_at", "ticket_id", false));
     private final JpaSqlOperations jdbcTemplate;
     public SupportTicketRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
@@ -23,12 +21,10 @@ public class SupportTicketRepository {
         Function<SupportTicket, Instant> ts = "createdAt".equals(sort.field()) ? SupportTicket::createdAt : SupportTicket::updatedAt;
         var page = AuthCursorQueries.query(jdbcTemplate,
                 "SELECT * FROM gateway_support_tickets WHERE (CAST(? AS text) IS NULL OR user_id = ?) AND (CAST(? AS text) IS NULL OR status = ?)",
-                sort, pageQuery.after(), pageQuery.limit(), SupportTicket.class, ts, SupportTicket::ticketId,
-                userId, userId, status, status);
+                sort, pageQuery.after(), pageQuery.limit(), SupportTicket.class, ts, SupportTicket::ticketId, userId, userId, status, status);
         return new CursorPage<>(page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    public SupportTicket createTicket(long userId, String priority, String category, String title,
-                                      Long assignedAdminUserId, long createdByUserId, Instant now) {
+    public SupportTicket createTicket(long userId, String priority, String category, String title, Long assignedAdminUserId, long createdByUserId, Instant now) {
         return jdbcTemplate.queryForObject(
                 "INSERT INTO gateway_support_tickets (user_id, status, priority, category, title, assigned_admin_user_id, created_by_user_id, created_at, updated_at) VALUES (?, 'OPEN', ?, ?, ?, ?, ?, ?, ?) RETURNING *",
                 SupportTicket.class, userId, priority, category, title, assignedAdminUserId, createdByUserId, now, now);

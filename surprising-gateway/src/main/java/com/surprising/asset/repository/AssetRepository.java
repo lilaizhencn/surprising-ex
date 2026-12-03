@@ -2,9 +2,7 @@ package com.surprising.asset.repository;
 
 import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.jpa.JpaSqlOperations;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
 
@@ -25,10 +23,8 @@ public class AssetRepository {
                         display_decimals,sort_order,collateral_haircut_ppm,official_website,explorer_url,
                         listed,visible,trading_enabled,deposit_enabled,withdrawal_enabled,transfer_enabled,
                         internal_transfer_enabled,c2c_enabled,collateral_enabled)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *""", Asset.class, v.asset(), v.displayName(), v.aliasName(), v.assetType(), v.logoUrl(),
-                    v.scaleUnits(), v.displayDecimals(), v.sortOrder(), v.collateralHaircutPpm(),
-                    v.officialWebsite(), v.explorerUrl(), v.listed(),
-                    Boolean.TRUE.equals(v.visible()), v.tradingEnabled(), v.depositEnabled(),
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING *""", Asset.class, v.asset(), v.displayName(), v.aliasName(), v.assetType(), v.logoUrl(), v.scaleUnits(), v.displayDecimals(), v.sortOrder(), v.collateralHaircutPpm(),
+                    v.officialWebsite(), v.explorerUrl(), v.listed(), Boolean.TRUE.equals(v.visible()), v.tradingEnabled(), v.depositEnabled(),
                     v.withdrawalEnabled(), v.transferEnabled(), Boolean.TRUE.equals(v.internalTransferEnabled()),
                     Boolean.TRUE.equals(v.c2cEnabled()), Boolean.TRUE.equals(v.collateralEnabled()));
         }
@@ -40,7 +36,6 @@ public class AssetRepository {
                  WHERE asset_id=? RETURNING *""", Asset.class, v.displayName(), v.aliasName(), v.assetType(), v.logoUrl(), v.displayDecimals(), v.sortOrder(), v.collateralHaircutPpm(),
                 v.officialWebsite(), v.explorerUrl(), v.listed(), Boolean.TRUE.equals(v.visible()),
                 v.tradingEnabled(), v.depositEnabled(), v.withdrawalEnabled(), v.transferEnabled(),
-                Boolean.TRUE.equals(v.internalTransferEnabled()), Boolean.TRUE.equals(v.c2cEnabled()),
-                Boolean.TRUE.equals(v.collateralEnabled()), v.assetId());
+                Boolean.TRUE.equals(v.internalTransferEnabled()), Boolean.TRUE.equals(v.c2cEnabled()), Boolean.TRUE.equals(v.collateralEnabled()), v.assetId());
     }
 }

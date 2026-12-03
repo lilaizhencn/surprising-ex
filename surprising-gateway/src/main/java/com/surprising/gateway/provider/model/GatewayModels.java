@@ -10,8 +10,7 @@ public final class GatewayModels {
     private GatewayModels() {}
 
     /** 数据库中保存的产品线接入意图，与本机连接状态分开。 */
-    public record GatewayProductSetting(ProductLine productLine, boolean enabled, long configurationVersion,
-                                        String updatedBy, String reason, Instant updatedAt) { }
+    public record GatewayProductSetting(ProductLine productLine, boolean enabled, long configurationVersion, String updatedBy, String reason, Instant updatedAt) { }
 
     /** Controller完成Multipart绑定/格式校验后的文档；字节只在同步上传调用内交接。 */
     public record KycDocumentUpload(String documentType, byte[] content, String contentType, String filename, String extension) {
@@ -46,15 +45,13 @@ public final class GatewayModels {
     public record ProductTransferWireRequest(String sourceAccountType, String targetAccountType, String asset,
             java.math.BigDecimal amountUnits, String referenceId, String reason, Long recipientUserId) {
     }
-    public record RouteResponse(String routeType, String service, String baseUrl, String targetPrefix, boolean privateRoute,
-                boolean basicAuthConfigured) {
+    public record RouteResponse(String routeType, String service, String baseUrl, String targetPrefix, boolean privateRoute, boolean basicAuthConfigured) {
     }
 
     /** 已提交安全通知的一次投递租约；只在后台任务中使用，不作为用户接口返回。 */
     public record SecurityEmailDelivery(UUID notificationId, UUID leaseId, String recipient, String subject, String body, int attempts) { }
     public record SystemHealthItem(String routeType, String service, String baseUrl, String healthUrl, String targetPrefix,
-                boolean privateRoute, boolean basicAuthConfigured, String status, Integer httpStatus, long latencyMs, String responseBody,
-                String error) {
+                boolean privateRoute, boolean basicAuthConfigured, String status, Integer httpStatus, long latencyMs, String responseBody, String error) {
     }
     public record SystemHealthResponse(Instant generatedAt, int count, long up, long down, long unknown, List<SystemHealthItem> services) {
     }

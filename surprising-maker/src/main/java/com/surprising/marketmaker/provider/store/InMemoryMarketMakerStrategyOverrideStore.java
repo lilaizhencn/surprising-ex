@@ -18,8 +18,7 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
     public InMemoryMarketMakerStrategyOverrideStore(MarketMakerProperties properties) {
         for (var s : properties.getStrategies()) {
             var definition = new MarketMakerStrategyDefinition(s.getStrategyId(), s.getProductLine(), s.isEnabled(),
-                    s.getAccountIds(), s.getInstrumentIds(), s.getBaseQuantitySteps(), s.getMarginMode(),
-                    s.getSpreadTicks(), s.getLevelSpacingTicks(),
+                    s.getAccountIds(), s.getInstrumentIds(), s.getBaseQuantitySteps(), s.getMarginMode(), s.getSpreadTicks(), s.getLevelSpacingTicks(),
                     s.getMaxInventorySteps() == null ? properties.getRisk().getMaxInventorySteps() : s.getMaxInventorySteps(),
                     s.getMaxInventorySkewPpm() == null ? properties.getRisk().getMaxInventorySkewPpm() : s.getMaxInventorySkewPpm(),
                     (s.getOrderLevels() == null || s.getOrderLevels() == 0) ? properties.getQuoting().getOrderLevels() : s.getOrderLevels(),
@@ -40,25 +39,19 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
                 throw new MarketMakerSettingsConflictException("做市配置已更新，请重新加载");
             return new MarketMakerStrategyDefinition(d.strategyId(), d.productLine(), d.enabled(), d.accountIds(),
                     d.instrumentIds(), d.baseQuantitySteps(), d.marginMode(), d.spreadTicks(), d.levelSpacingTicks(),
-                    d.maxInventorySteps(), d.maxInventorySkewPpm(), d.orderLevels(), d.initialAnchorPriceTicks(),
-                    Math.addExact(d.version(), 1));
+                    d.maxInventorySteps(), d.maxInventorySkewPpm(), d.orderLevels(), d.initialAnchorPriceTicks(), Math.addExact(d.version(), 1));
         });
         overrides.remove(key);
         return saved;
     }
     @Override public List<StrategyConfigOverride> findAll() { return List.copyOf(overrides.values()); }
-    @Override public Optional<StrategyConfigOverride> find(ProductLine line, String strategy) {
-        return Optional.ofNullable(overrides.get(key(line, strategy)));
-    }
+    @Override public Optional<StrategyConfigOverride> find(ProductLine line, String strategy) { return Optional.ofNullable(overrides.get(key(line, strategy))); }
     @Override public StrategyConfigOverride save(StrategyConfigOverride v) {
         String key = key(v.productLine(), v.strategyId());
-        return overrides.compute(key, (ignored, old) ->
-                new StrategyConfigOverride(v.strategyId(), v.productLine(), v.enabled(), v.baseQuantitySteps(),
+        return overrides.compute(key, (ignored, old) -> new StrategyConfigOverride(v.strategyId(), v.productLine(), v.enabled(), v.baseQuantitySteps(),
                         v.marginMode(), v.spreadTicks(), v.levelSpacingTicks(), v.maxInventorySteps(), v.maxInventorySkewPpm(),
                         v.orderLevels(), v.updatedByAdminUserId(), v.reason(), Instant.now(), old == null ? 1 : old.version() + 1));
     }
     @Override public void delete(ProductLine line, String strategy) { overrides.remove(key(line, strategy)); }
-    private static String key(ProductLine line, String strategy) {
-        return line.name() + ":" + strategy.toLowerCase(Locale.ROOT);
-    }
+    private static String key(ProductLine line, String strategy) { return line.name() + ":" + strategy.toLowerCase(Locale.ROOT); }
 }

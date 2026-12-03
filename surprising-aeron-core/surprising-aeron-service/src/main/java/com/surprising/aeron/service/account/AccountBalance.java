@@ -6,14 +6,10 @@ import lombok.experimental.Accessors;
 /** 账户分片持有的某用户某资产余额，可原位冻结、释放、消耗或入账。本对象只更新两项金额，不自行组织线程或核对整笔交易的资金守恒。 */
 @Accessors(fluent = true, chain = false)
 public final class AccountBalance {
-    @Getter
-    private final long userId;
-    @Getter
-    private final int assetId;
-    @Getter
-    private long availableUnits;
-    @Getter
-    private long lockedUnits;
+    @Getter private final long userId;
+    @Getter private final int assetId;
+    @Getter private long availableUnits;
+    @Getter private long lockedUnits;
     public AccountBalance(long userId, int assetId, long availableUnits, long lockedUnits) {
         CoreGuards.rejectIf(userId <= 0 || assetId < 0 || availableUnits < 0 || lockedUnits < 0, "invalid runtime balance");
         this.userId = userId;
@@ -40,8 +36,5 @@ public final class AccountBalance {
         lockedUnits = nextLockedUnits;
         availableUnits = nextAvailableUnits;
     }
-    public void credit(long units) {
-        CoreGuards.rejectIf(units < 0, "invalid runtime credit");
-        availableUnits = Math.addExact(availableUnits, units);
-    }
+    public void credit(long units) { CoreGuards.rejectIf(units < 0, "invalid runtime credit"); availableUnits = Math.addExact(availableUnits, units); }
 }

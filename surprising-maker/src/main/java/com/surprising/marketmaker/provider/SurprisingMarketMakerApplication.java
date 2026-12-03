@@ -15,11 +15,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class SurprisingMarketMakerApplication {
     private final MarketMakerProperties properties;
     public SurprisingMarketMakerApplication(MarketMakerProperties properties) { this.properties = properties; }
-    @PostConstruct
-    void logEffectiveMarketMatrixConfiguration() {
+    @PostConstruct void logEffectiveMarketMatrixConfiguration() {
         properties.validateBusinessSettings();
-        log.info("Single-instance maker: YAML startup configuration, in-memory administrator changes; productLine={}",
-                properties.getProductLine());
+        log.info("Single-instance maker: YAML startup configuration, in-memory administrator changes; productLine={}", properties.getProductLine());
     }
     public static void main(String[] args) { SpringApplication.run(SurprisingMarketMakerApplication.class, args); }
 }

@@ -20,9 +20,7 @@ public class FundingController {
         this.runtimeConfigService = runtimeConfigService;
     }
     @GetMapping("/rates/latest")
-    public FundingRateResponse latestRate(@RequestParam String instrumentId) {
-        return fundingService.latestRate(instrumentId);
-    }
+    public FundingRateResponse latestRate(@RequestParam String instrumentId) { return fundingService.latestRate(instrumentId); }
     @GetMapping("/rates/history")
     public FundingRateQueryResponse rateHistory(@RequestParam String instrumentId,
                                                 @RequestParam(defaultValue = "100") int limit) {
@@ -88,9 +86,7 @@ public class FundingController {
         return payments(userId, instrumentId, limit, cursor, sort);
     }
     @GetMapping("/admin/runtime-config")
-    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
-        return runtimeConfigService.current();
-    }
+    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
     @PostMapping("/admin/run-cycle")
     public FundingService.SettlementCycle runCycle(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
@@ -117,8 +113,7 @@ public class FundingController {
     }
     public record RuntimeConfigUpdate(Boolean calculationEnabled, Boolean settlementEnabled, Boolean coordinationEnabled,
             Long calculationPublishDelayMs, Long settleDelayMs, Integer settlementBatchSize, Integer paymentPageSize,
-            Integer maxPagesPerRun, Integer reconcileBatchSize,
-            Long expectedVersion, Long maxMarkAgeMs, Long maxRateAgeMs, Long leaseDurationMs, String reason) {
+            Integer maxPagesPerRun, Integer reconcileBatchSize, Long expectedVersion, Long maxMarkAgeMs, Long maxRateAgeMs, Long leaseDurationMs, String reason) {
     }
     private static FundingPageQuery pageQuery(int limit, String cursor, String sort, String field) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
@@ -133,8 +128,6 @@ public class FundingController {
         return normalized;
     }
     private void requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required");
-        }
+        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required"); }
     }
 }

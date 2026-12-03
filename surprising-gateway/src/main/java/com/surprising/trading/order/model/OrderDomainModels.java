@@ -19,8 +19,7 @@ public final class OrderDomainModels {
     public record AlgoOrderRecord(long algoOrderId, ProductLine productLine, long userId, String clientAlgoOrderId, String instrumentId,
             AlgoOrderType algoType, OrderSide side, long priceTicks, long quantitySteps, long childQuantitySteps, long intervalSeconds,
             long durationSeconds, MarginMode marginMode, PositionSide positionSide, boolean reduceOnly, TimeInForce timeInForce,
-            AlgoOrderStatus status, Long currentOrderId, String rejectReason, Instant startAt, Instant nextSliceAt, Instant createdAt,
-            Instant updatedAt) {
+            AlgoOrderStatus status, Long currentOrderId, String rejectReason, Instant startAt, Instant nextSliceAt, Instant createdAt, Instant updatedAt) {
         public AlgoOrderRecord {
             if (algoType == AlgoOrderType.TWAP) timeInForce = TimeInForce.IOC;
             productLine = Objects.requireNonNull(productLine, "productLine");
@@ -31,15 +30,11 @@ public final class OrderDomainModels {
     /** 费率历史查询的原生分页；入口解析文本，Repository映射固定SQL列。 */
     public record FeeSchedulePageQuery(int limit, Cursor after, Order order) {
         public enum Order {
-            UPDATED_DESC("updatedAt", true), UPDATED_ASC("updatedAt", false),
-            CREATED_DESC("createdAt", true), CREATED_ASC("createdAt", false),
+            UPDATED_DESC("updatedAt", true), UPDATED_ASC("updatedAt", false), CREATED_DESC("createdAt", true), CREATED_ASC("createdAt", false),
             EFFECTIVE_DESC("effectiveTime", true), EFFECTIVE_ASC("effectiveTime", false);
             private final String field;
             private final boolean descending;
-            Order(String field, boolean descending) {
-                this.field = field;
-                this.descending = descending;
-            }
+            Order(String field, boolean descending) { this.field = field; this.descending = descending; }
             public String field() { return field; }
             public boolean descending() { return descending; }
             public String token() { return field + "." + (descending ? "desc" : "asc"); }
@@ -92,21 +87,17 @@ public final class OrderDomainModels {
     }
 
     /** 单一产品线数据库版本与完整订单规则。 */
-    public record OrderSettingsSnapshot(long configurationVersion, OrderBusinessSettings settings,
-                                        String updatedBy, String reason, Instant updatedAt) { }
+    public record OrderSettingsSnapshot(long configurationVersion, OrderBusinessSettings settings, String updatedBy, String reason, Instant updatedAt) { }
 
     /** core_trading_statistics_snapshot的原生持久化事实，JSON保持Core投影的原始版本与数值。 */
     public record StoredTradingMetrics(long clusterPosition, long generatedAtEpochMs, String metricsJson) {}
-    public record ValidationResult(boolean accepted, String rejectReason, long instrumentChangeId, InstrumentType instrumentType,
-            ContractType contractType) {
+    public record ValidationResult(boolean accepted, String rejectReason, long instrumentChangeId, InstrumentType instrumentType, ContractType contractType) {
         public ValidationResult {
             instrumentType = instrumentType == null ? InstrumentType.PERPETUAL : instrumentType;
             contractType = contractType == null ? defaultContractType(instrumentType) : contractType;
         }
         public static ValidationResult ok() { return ok(0L); }
-        public static ValidationResult ok(long instrumentChangeId) {
-            return ok(instrumentChangeId, InstrumentType.PERPETUAL);
-        }
+        public static ValidationResult ok(long instrumentChangeId) { return ok(instrumentChangeId, InstrumentType.PERPETUAL); }
         public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType) {
             return ok(instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
@@ -120,8 +111,7 @@ public final class OrderDomainModels {
         public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType) {
             return reject(rejectReason, instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
-        public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType,
-                                              ContractType contractType) {
+        public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType, ContractType contractType) {
             return new ValidationResult(false, rejectReason, instrumentChangeId, instrumentType, contractType);
         }
         private static ContractType defaultContractType(InstrumentType instrumentType) {

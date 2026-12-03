@@ -10,18 +10,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/user/notification-preferences")
 public class NotificationPreferenceController {
     private final NotificationPreferenceService preferenceService;
-    public NotificationPreferenceController(NotificationPreferenceService preferenceService) {
-        this.preferenceService = preferenceService;
-    }
+    public NotificationPreferenceController(NotificationPreferenceService preferenceService) { this.preferenceService = preferenceService; }
     public record UpdatePreferenceRequest(Boolean marketVolatilityPush, Boolean marketVolatilityInApp,
             BigDecimal marketVolatilityThresholdPct, Boolean securityLoginPush, Boolean securityLoginEmail, Boolean tradingFillPush,
             Boolean tradingFillInApp, Boolean liquidationRiskPush, Boolean liquidationRiskInApp, Boolean assetTransferPush,
             Boolean assetTransferInApp, Boolean c2cOrderPush, Boolean c2cOrderInApp
     ) {}
     @GetMapping
-    public NotificationPreference getMyPreferences(@CurrentUser long userId) {
-        return preferenceService.getPreference(userId);
-    }
+    public NotificationPreference getMyPreferences(@CurrentUser long userId) { return preferenceService.getPreference(userId); }
     @PutMapping
     public NotificationPreference updateMyPreferences(
             @CurrentUser long userId,

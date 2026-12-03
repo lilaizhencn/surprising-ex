@@ -21,8 +21,7 @@ public class InstrumentSnapshotSync {
         this.instrumentService = instrumentService;
         this.snapshotCache = snapshotCache;
     }
-    @PostConstruct
-    public void initialize() {
+    @PostConstruct public void initialize() {
         for (ProductLine productLine : ProductLine.values()) {
             var snapshot = instrumentService.snapshot(productLine);
             Guards.rejectStateIf(snapshot == null || snapshot.productLine() != productLine, "合约快照产品线不匹配: " + productLine);
@@ -31,8 +30,6 @@ public class InstrumentSnapshotSync {
     }
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {
-        if (event != null) {
-            InstrumentSnapshotSupport.apply(snapshotCache, InstrumentEventKeys.key(event), event, event.productLine(), "Gateway");
-        }
+        if (event != null) { InstrumentSnapshotSupport.apply(snapshotCache, InstrumentEventKeys.key(event), event, event.productLine(), "Gateway"); }
     }
 }

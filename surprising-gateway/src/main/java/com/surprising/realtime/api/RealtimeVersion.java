@@ -4,9 +4,7 @@ import com.surprising.trading.api.utils.Guards;
 /** Lexicographic order preserves all 64-bit log positions; Lua numbers cannot. */
 public final class RealtimeVersion {
     private RealtimeVersion() {}
-    public static String of(long sequence, int ordinal) {
-        return new String(bytes(sequence, ordinal), java.nio.charset.StandardCharsets.US_ASCII);
-    }
+    public static String of(long sequence, int ordinal) { return new String(bytes(sequence, ordinal), java.nio.charset.StandardCharsets.US_ASCII); }
 
     /** Redis compares fixed-width ASCII versions; encode directly without Formatter/boxing. */
     static byte[] bytes(long sequence, int ordinal) {

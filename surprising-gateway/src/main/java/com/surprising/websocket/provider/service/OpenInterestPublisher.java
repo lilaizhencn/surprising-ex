@@ -22,20 +22,14 @@ public class OpenInterestPublisher {
     }
     public void publish() {
         List<SubscriptionTopic> allTopics = registry.topics(WsChannel.OPEN_INTEREST);
-        if (allTopics.isEmpty()) {
-            lastPublished.clear();
-            return;
-        }
+        if (allTopics.isEmpty()) { lastPublished.clear(); return; }
         lastPublished.keySet().retainAll(allTopics);
         for (var product : products.enabled()) publish(product, allTopics);
     }
     private void publish(com.surprising.product.api.ProductLine product, List<SubscriptionTopic> allTopics) {
         List<SubscriptionTopic> topics = null;
         for (SubscriptionTopic topic : allTopics) {
-            if (topic.productLine() == product) {
-                if (topics == null) topics = new java.util.ArrayList<>(4);
-                topics.add(topic);
-            }
+            if (topic.productLine() == product) { if (topics == null) topics = new java.util.ArrayList<>(4); topics.add(topic); }
         }
         if (topics == null) return;
         try {
@@ -51,8 +45,7 @@ public class OpenInterestPublisher {
                 var current = new PublishedOpenInterest(snapshot.snapshotRevision(), openInterestSteps);
                 if (current.equals(lastPublished.get(topic))) { continue; }
                 lastPublished.put(topic, current);
-                registry.publish(topic, Map.of("instrumentId", topic.instrumentId(), "status", "READY",
-                        "openInterestSteps", Long.toString(openInterestSteps),
+                registry.publish(topic, Map.of("instrumentId", topic.instrumentId(), "status", "READY", "openInterestSteps", Long.toString(openInterestSteps),
                         "sequence", Long.toString(snapshot.snapshotRevision())), snapshot.snapshotAt());
             }
         } catch (RuntimeException failure) {

@@ -40,15 +40,11 @@ public class OpenApiController {
             RequestMethod.GET, RequestMethod.POST, RequestMethod.DELETE, RequestMethod.PUT})
     public ResponseEntity<byte[]> handle(HttpServletRequest request,
                                          @RequestBody(required = false) byte[] body) {
-        if (!properties.getBinanceApi().isEnabled()) {
-            return support.error(HttpStatus.NOT_FOUND, -1003, "Open API is disabled");
-        }
+        if (!properties.getBinanceApi().isEnabled()) { return support.error(HttpStatus.NOT_FOUND, -1003, "Open API is disabled"); }
         String path = request.getRequestURI();
         boolean supported = ACCOUNT_PATHS.contains(path);
         for (String prefix : COMPATIBLE_PREFIXES) {
-            if (path.startsWith(prefix + "/") && MARKET_PATHS.contains(path.substring(prefix.length()))) {
-                supported = true;
-            }
+            if (path.startsWith(prefix + "/") && MARKET_PATHS.contains(path.substring(prefix.length()))) { supported = true; }
         }
         if (!supported) { return support.error(HttpStatus.NOT_FOUND, -1003, "unsupported endpoint"); }
         String method = request.getMethod();
@@ -58,9 +54,7 @@ public class OpenApiController {
         if (orderEndpoint) methodAllowed = ORDER_METHODS.contains(method);
         else if (writeEndpoint) methodAllowed = "POST".equals(method);
         else methodAllowed = "GET".equals(method);
-        if (!methodAllowed) {
-            return support.error(HttpStatus.METHOD_NOT_ALLOWED, -1100, "HTTP method is not supported for this endpoint");
-        }
+        if (!methodAllowed) { return support.error(HttpStatus.METHOD_NOT_ALLOWED, -1100, "HTTP method is not supported for this endpoint"); }
         try {
             if (path.endsWith("/ping")) return marketApi.ping();
             if (path.endsWith("/time")) return marketApi.time();

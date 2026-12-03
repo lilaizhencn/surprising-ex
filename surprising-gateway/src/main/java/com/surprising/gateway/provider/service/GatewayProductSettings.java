@@ -19,10 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GatewayProductSettings {
     private final GatewayProductLineRepository products;
     private final AdminAuditRepository audit;
-    public GatewayProductSettings(GatewayProductLineRepository products, AdminAuditRepository audit) {
-        this.products = products;
-        this.audit = audit;
-    }
+    public GatewayProductSettings(GatewayProductLineRepository products, AdminAuditRepository audit) { this.products = products; this.audit = audit; }
     public List<GatewayProductSetting> list() {
         var settings = products.list();
         Guards.rejectStateIf(settings.size() != ProductLine.values().length, "产品线接入配置不完整，请检查数据库初始化");

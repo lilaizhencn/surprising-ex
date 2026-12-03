@@ -10,45 +10,31 @@ public final class OrderMarginMath {
     private static final long MAX_MARKET_SLIPPAGE_PPM = 999_999L;
     private OrderMarginMath() { }
     public static long lowerBoundPriceTicks(OrderType orderType, long priceTicks, Long markPriceTicks, long marketMaxSlippagePpm) {
-        if (orderType != OrderType.MARKET) {
-            requirePositive(priceTicks, "priceTicks");
-            return priceTicks;
-        }
+        if (orderType != OrderType.MARKET) { requirePositive(priceTicks, "priceTicks"); return priceTicks; }
         requireFreshMarkTicks(markPriceTicks);
         long slippagePpm = boundedSlippagePpm(marketMaxSlippagePpm);
         return Math.max(1L, divideFloor(big(markPriceTicks).multiply(big(1_000_000L - slippagePpm)), PPM));
     }
     public static long upperBoundPriceTicks(OrderType orderType, long priceTicks, Long markPriceTicks, long marketMaxSlippagePpm) {
-        if (orderType != OrderType.MARKET) {
-            requirePositive(priceTicks, "priceTicks");
-            return priceTicks;
-        }
+        if (orderType != OrderType.MARKET) { requirePositive(priceTicks, "priceTicks"); return priceTicks; }
         requireFreshMarkTicks(markPriceTicks);
         long slippagePpm = boundedSlippagePpm(marketMaxSlippagePpm);
         return divideCeilingToLong(big(markPriceTicks).multiply(big(1_000_000L + slippagePpm)), PPM);
     }
-    private static long divideCeilingToLong(BigInteger numerator, BigInteger denominator) {
-        return divideCeilingBig(numerator, denominator).longValueExact();
-    }
+    private static long divideCeilingToLong(BigInteger numerator, BigInteger denominator) { return divideCeilingBig(numerator, denominator).longValueExact(); }
     private static BigInteger divideCeilingBig(BigInteger numerator, BigInteger denominator) {
         Guards.rejectIf(denominator.signum() <= 0 || numerator.signum() < 0, "positive numerator and denominator are required");
         BigInteger[] quotientAndRemainder = numerator.divideAndRemainder(denominator);
-        return quotientAndRemainder[1].signum() == 0
-                ? quotientAndRemainder[0]
-                : quotientAndRemainder[0].add(BigInteger.ONE);
+        return quotientAndRemainder[1].signum() == 0 ? quotientAndRemainder[0] : quotientAndRemainder[0].add(BigInteger.ONE);
     }
     private static long divideFloor(BigInteger numerator, BigInteger denominator) {
         Guards.rejectIf(denominator.signum() <= 0 || numerator.signum() < 0, "positive numerator and denominator are required");
         return numerator.divide(denominator).longValueExact();
     }
     private static BigInteger big(long value) { return BigInteger.valueOf(value); }
-    private static long boundedSlippagePpm(long marketMaxSlippagePpm) {
-        return Math.max(0L, Math.min(MAX_MARKET_SLIPPAGE_PPM, marketMaxSlippagePpm));
-    }
+    private static long boundedSlippagePpm(long marketMaxSlippagePpm) { return Math.max(0L, Math.min(MAX_MARKET_SLIPPAGE_PPM, marketMaxSlippagePpm)); }
     private static void requireFreshMarkTicks(Long markPriceTicks) {
         Guards.rejectIf(markPriceTicks == null || markPriceTicks <= 0, "fresh mark price ticks are required");
     }
-    private static void requirePositive(long value, String name) {
-        Guards.rejectIf(value <= 0, name + " must be positive");
-    }
+    private static void requirePositive(long value, String name) { Guards.rejectIf(value <= 0, name + " must be positive"); }
 }

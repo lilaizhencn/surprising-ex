@@ -35,14 +35,11 @@ public class FundCheckService {
         this.alertNotifier = alertNotifier;
         if (meterRegistry != null) {
             Gauge.builder("exchange.financial.reconciliation.healthy", fundCheckHealthyGauge, AtomicInteger::get)
-                    .description("Fund check health status (1=OK, 0=MISMATCH/STOPPED)")
-                    .register(meterRegistry);
+                    .description("Fund check health status (1=OK, 0=MISMATCH/STOPPED)").register(meterRegistry);
             Gauge.builder("exchange.financial.reconciliation.negative_accounts", negativeAccountsGauge, AtomicInteger::get)
-                    .description("Number of accounts with negative balances")
-                    .register(meterRegistry);
+                    .description("Number of accounts with negative balances").register(meterRegistry);
             Gauge.builder("exchange.financial.reconciliation.discrepancy.usdt", discrepancyGauge, ref -> ref.get().doubleValue())
-                    .description("Absolute financial discrepancy in USDT")
-                    .register(meterRegistry);
+                    .description("Absolute financial discrepancy in USDT").register(meterRegistry);
         }
     }
 
@@ -59,12 +56,9 @@ public class FundCheckService {
         BigDecimal discrepancyUsdt = BigDecimal.ZERO;
         try {
             // 1. 检查是否存在负余额账户（严重违规/穿仓）
-            String negativeCheckSql = "SELECT user_id, asset, balance_after_units, entry_id " +
-                    "FROM ( " +
+            String negativeCheckSql = "SELECT user_id, asset, balance_after_units, entry_id " + "FROM ( " +
                     "    SELECT user_id, asset, balance_after_units, entry_id, " +
-                    "           ROW_NUMBER() OVER(PARTITION BY user_id, asset ORDER BY entry_id DESC) as rn " +
-                    "    FROM account_ledger_entries " +
-                    ") t " +
+                    "           ROW_NUMBER() OVER(PARTITION BY user_id, asset ORDER BY entry_id DESC) as rn " + "    FROM account_ledger_entries " + ") t " +
                     "WHERE rn = 1 AND balance_after_units < 0";
             try {
                 var negativeRows = jdbc.query(negativeCheckSql, (rs, rowNum) ->
@@ -91,8 +85,7 @@ public class FundCheckService {
             }
             // 3. 统计在途提现记录数
             try {
-                String pendingWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " +
-                        "WHERE status IN ('PENDING_APPROVAL', 'SUBMITTED', 'PROCESSING')";
+                String pendingWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " + "WHERE status IN ('PENDING_APPROVAL', 'SUBMITTED', 'PROCESSING')";
                 Long pCount = jdbc.queryForObject(pendingWithdrawalSql, Long.class);
                 pendingWithdrawals = (pCount != null) ? pCount : 0;
             } catch (Exception ex) {
@@ -104,9 +97,7 @@ public class FundCheckService {
                 String orphanWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " +
                         "WHERE status = 'COMPLETED' AND (wallet_withdrawal_id IS NULL OR wallet_withdrawal_id = '')";
                 Long orphanCount = jdbc.queryForObject(orphanWithdrawalSql, Long.class);
-                if (orphanCount != null && orphanCount > 0) {
-                    discrepancies.add("存在 " + orphanCount + " 笔已标记完成但无托管提现单号的幽灵提现记录！");
-                }
+                if (orphanCount != null && orphanCount > 0) { discrepancies.add("存在 " + orphanCount + " 笔已标记完成但无托管提现单号的幽灵提现记录！"); }
             } catch (Exception ex) {
                 log.error("[FUND-CHECK] 核对幽灵提现记录失败: {}", ex.getMessage(), ex);
                 discrepancies.add("核对幽灵提现异常: " + ex.getMessage());
@@ -125,8 +116,7 @@ public class FundCheckService {
             discrepancyGauge.set(BigDecimal.ZERO);
             log.info("[FUND-CHECK] ✅ 资金总账核对平账无误！检查账户: {} 在途提现: {} 耗时: {}ms", accountsChecked, pendingWithdrawals, durationMs);
         } else {
-            result = FundCheckResult.anomaly(accountsChecked, negativeCount, pendingWithdrawals,
-                    discrepancyUsdt, discrepancies, durationMs);
+            result = FundCheckResult.anomaly(accountsChecked, negativeCount, pendingWithdrawals, discrepancyUsdt, discrepancies, durationMs);
             fundCheckHealthyGauge.set(0);
             negativeAccountsGauge.set((int) negativeCount);
             discrepancyGauge.set(discrepancyUsdt);

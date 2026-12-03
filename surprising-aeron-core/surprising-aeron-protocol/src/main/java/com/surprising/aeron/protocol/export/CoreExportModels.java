@@ -4,22 +4,17 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.math.BigInteger;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 public final class CoreExportModels {
     private CoreExportModels() {}
 
     /** 本次已提交尝试的现金净差额及原始事后总额，使用十进制整数字符串。 */
     public record CommittedBalanceFlow(ProductLine product, long userId, UUID commandId, String asset,
-                                       String amountUnits, String balanceAfterUnits, long clusterPosition, long occurredAt,
-                                       TransferFundsCommand transfer) {}
+                                       String amountUnits, String balanceAfterUnits, long clusterPosition, long occurredAt, TransferFundsCommand transfer) {}
 
     /** 一次已提交命令尝试的最终导出收据，含可空下单身份及有界批撤逐项结果。 */
-    public record CommittedCommandResult(ProductLine product, long userId, UUID commandId,
-                                         CoreMessageType commandType, String clientOrderId, String instrumentId,
+    public record CommittedCommandResult(ProductLine product, long userId, UUID commandId, CoreMessageType commandType, String clientOrderId, String instrumentId,
                                          ResponseStatus status, CoreResultCode code, long appliedCommandCount,
                                          long clusterPosition, long occurredAt, List<CancelBatchItem> cancelResults) {
         public CommittedCommandResult {
@@ -27,11 +22,9 @@ public final class CoreExportModels {
             CoreGuards.rejectIf(cancelResults.size() > 50 || (!cancelResults.isEmpty() && commandType != CoreMessageType.CANCEL_ORDER_BATCH), "invalid committed cancellation items");
             for (int i = 0; i < cancelResults.size(); i++)
                 CoreGuards.rejectIf(cancelResults.get(i).index() != i, "noncontiguous cancellation items");
-            if (product == null || userId <= 0 || commandId == null || commandType == null
-                    || commandType.kind() != WireMessageKind.COMMAND
+            if (product == null || userId <= 0 || commandId == null || commandType == null || commandType.kind() != WireMessageKind.COMMAND
                     || (status != ResponseStatus.APPLIED && status != ResponseStatus.REJECTED) || code == null
-                    || code == CoreResultCode.MATCHING_PENDING || appliedCommandCount < 0
-                    || clusterPosition <= 0 || occurredAt <= 0)
+                    || code == CoreResultCode.MATCHING_PENDING || appliedCommandCount < 0 || clusterPosition <= 0 || occurredAt <= 0)
                 throw new IllegalArgumentException("invalid committed command result");
         }
         /** 单个批撤请求的确定性结果，只有请求下标、订单身份、成功标记与结果码，不复制完整订单。 */
@@ -43,8 +36,7 @@ public final class CoreExportModels {
     }
 
     /** 当前有界交割页观察到的现金变化，列表复制后对外提供。 */
-    public record CommittedDeliveryPage(ProductLine product, long occurredAt,
-                                        SettleInstrumentCommand command, List<DeliveryCashFlow> cashFlows) {
+    public record CommittedDeliveryPage(ProductLine product, long occurredAt, SettleInstrumentCommand command, List<DeliveryCashFlow> cashFlows) {
         public CommittedDeliveryPage {
             cashFlows = cashFlows == null ? List.of() : List.copyOf(cashFlows);
             CoreGuards.rejectIf(product == null || !product.isDeliveryProduct() || occurredAt <= 0 || command == null || cashFlows.isEmpty() || cashFlows.size() > command.maxUsers(), "invalid committed delivery cash page");
@@ -61,13 +53,11 @@ public final class CoreExportModels {
     }
 
     /** 当前已提交资金费命令对应的进度和支付事实，列表属于本页结果。 */
-    public record CommittedFundingPage(ProductLine product, long clusterPosition, long occurredAt,
-                                       ApplyFundingCommand command, CoreFundingProgressView progress,
+    public record CommittedFundingPage(ProductLine product, long clusterPosition, long occurredAt, ApplyFundingCommand command, CoreFundingProgressView progress,
                                        String resultCode, List<CoreFundingPaymentView> payments) {
         public CommittedFundingPage {
             if (product == null || !product.isFundingProduct() || clusterPosition <= 0 || occurredAt <= 0
-                    || command == null || progress == null || progress.settlementId() != command.settlementId()
-                    || resultCode == null || payments == null)
+                    || command == null || progress == null || progress.settlementId() != command.settlementId() || resultCode == null || payments == null)
                 throw new IllegalArgumentException("invalid committed funding page");
             payments = List.copyOf(payments);
             for (var payment : payments) {
@@ -77,8 +67,7 @@ public final class CoreExportModels {
     }
 
     /** 权益物化结果；本类只校验时间参数，不能自行证明前缀完整。 */
-    public record CommittedPortfolioSnapshot(ProductLine productLine, long asOfEpochMillis,
-                                             long sourceTimestamp, Map<Long, UserEquity> users) {
+    public record CommittedPortfolioSnapshot(ProductLine productLine, long asOfEpochMillis, long sourceTimestamp, Map<Long, UserEquity> users) {
         public CommittedPortfolioSnapshot {
             CoreGuards.rejectIf(productLine == null || asOfEpochMillis <= 0 || sourceTimestamp < 0 || sourceTimestamp > asOfEpochMillis, "invalid committed portfolio time");
             users = users == null ? Map.of() : Map.copyOf(users);
@@ -120,8 +109,7 @@ public final class CoreExportModels {
             portfolioCutoffs = portfolioCutoffs == null ? List.of() : List.copyOf(portfolioCutoffs);
         }
         public static String projectionTopic(ProductLine product) { return "surprising-core-projection-" + product.name(); }
-        public record PortfolioCutoffEvent(CommittedPortfolioSnapshot snapshot, long clusterPosition, long exportSequence, long coveredFrom,
-                boolean opening
+        public record PortfolioCutoffEvent(CommittedPortfolioSnapshot snapshot, long clusterPosition, long exportSequence, long coveredFrom, boolean opening
         ) {}
         public record StatisticsEvent(CommittedTradingActivity activity, long clusterPosition, long exportSequence, long occurredAt
         ) {}
@@ -136,14 +124,10 @@ public final class CoreExportModels {
                                    long triggerPriceSequence, long signedQuantitySteps, long closeQuantitySteps,
                                    long executionPriceTicks, long liquidationFeeRatePpm, long liquidationFeeUnits, String status) {
         public LiquidationOrder {
-            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId)
-                    || CoreGuards.isBlank(contractTypeCode)
-                    || CoreGuards.isBlank(settleAsset)
+            if (liquidationId <= 0 || userId <= 0 || CoreGuards.isBlank(instrumentId) || CoreGuards.isBlank(contractTypeCode) || CoreGuards.isBlank(settleAsset)
                     || marginMode == null || positionSide == null || triggerPriceSequence <= 0 || signedQuantitySteps == 0
-                    || closeQuantitySteps <= 0 || closeQuantitySteps > Math.absExact(signedQuantitySteps)
-                    || executionPriceTicks < 0 || liquidationFeeRatePpm < 0
-                    || liquidationFeeRatePpm > 1_000_000 || liquidationFeeUnits < 0
-                    || CoreGuards.isBlank(status)) {
+                    || closeQuantitySteps <= 0 || closeQuantitySteps > Math.absExact(signedQuantitySteps) || executionPriceTicks < 0 || liquidationFeeRatePpm < 0
+                    || liquidationFeeRatePpm > 1_000_000 || liquidationFeeUnits < 0 || CoreGuards.isBlank(status)) {
                 throw new IllegalArgumentException("invalid liquidation projection");
             }
         }

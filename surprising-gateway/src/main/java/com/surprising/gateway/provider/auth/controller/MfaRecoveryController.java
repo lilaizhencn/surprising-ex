@@ -17,10 +17,7 @@ import org.springframework.web.bind.annotation.*;
 public class MfaRecoveryController {
     private final AuthService auth;
     private final MfaRecoveryService recovery;
-    public MfaRecoveryController(AuthService auth, MfaRecoveryService recovery) {
-        this.auth = auth;
-        this.recovery = recovery;
-    }
+    public MfaRecoveryController(AuthService auth, MfaRecoveryService recovery) { this.auth = auth; this.recovery = recovery; }
     @PostMapping("/api/v1/security/mfa/recovery/challenge")
     public MfaRecoveryService.RecoveryChallenge issue(@CurrentUser long userId,
                                                       @Valid @RequestBody RecoveryChallengeRequest req, HttpServletRequest httpReq) {
@@ -29,8 +26,7 @@ public class MfaRecoveryController {
     }
     @PostMapping("/api/v1/security/mfa/recovery")
     public MfaRecoveryRepository.RecoveryRequest submit(@CurrentUser long userId, @Valid @RequestBody RecoverySubmitRequest req) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.PRECONDITION_REQUIRED,
-                () -> recovery.submit(userId, new MfaRecoveryService.RecoverySubmission(
+        return run(HttpStatus.BAD_REQUEST, HttpStatus.PRECONDITION_REQUIRED, () -> recovery.submit(userId, new MfaRecoveryService.RecoverySubmission(
                         req.challengeId(), req.currentPassword(), req.code(), req.reason()), Instant.now()));
     }
     @GetMapping("/api/v1/security/mfa/recovery")
@@ -46,8 +42,7 @@ public class MfaRecoveryController {
                                                         HttpServletRequest httpReq) {
         return run(HttpStatus.BAD_REQUEST, HttpStatus.FORBIDDEN, () -> {
             JwtPrincipal admin = auth.requireAdminPermission(bearer, "admin.compliance.write");
-            return recovery.decide(requestId, admin, req.approved(), req.reason(),
-                    httpReq.getHeader("User-Agent"), httpReq.getRemoteAddr(), Instant.now());
+            return recovery.decide(requestId, admin, req.approved(), req.reason(), httpReq.getHeader("User-Agent"), httpReq.getRemoteAddr(), Instant.now());
         });
     }
     public record RecoveryChallengeRequest(@NotBlank @Size(max = 128) String currentPassword) {}

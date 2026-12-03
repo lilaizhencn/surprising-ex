@@ -7,9 +7,7 @@ import com.surprising.aeron.service.result.CommandResultLog;
 import com.surprising.aeron.service.snapshot.state.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.zip.CRC32C;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -47,8 +45,7 @@ public final class SectionedCoreSnapshotWriter {
                 - SectionedCoreSnapshotCodec.FOOTER_LENGTH;
         for (byte[] payload : payloads) remainingMatcherBudget -= payload.length;
         CoreGuards.rejectIf(remainingMatcherBudget <= Long.BYTES, "core snapshot exceeds maximum size before matcher encoding");
-        payloads.add(OrderBookSnapshotCodec.encode(matcherSnapshot, (int) Math.min(remainingMatcherBudget,
-                SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES)));
+        payloads.add(OrderBookSnapshotCodec.encode(matcherSnapshot, (int) Math.min(remainingMatcherBudget, SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES)));
         payloads.add(TradingStateSnapshotCodec.encode(snapshotState));
         payloads.add(CoreFeePolicySnapshotCodec.encode(image.feePolicies()));
         payloads.add(CoreTransferSnapshotCodec.encode(image.pendingTransfers()));
@@ -56,20 +53,12 @@ public final class SectionedCoreSnapshotWriter {
         for (AccountLaneSnapshot lane : image.accountLanes()) payloads.add(accountLane(lane));
         int sectionCount = Math.addExact(payloads.size(), 1);
         CoreGuards.rejectStateIf(sectionCount != SectionedCoreSnapshotCodec.sectionCount(matcherSnapshot.topology().accountLaneCount()), "account lane snapshot section count mismatch");
-        long totalLength = SectionedCoreSnapshotCodec.ENVELOPE_LENGTH
-                + (long) sectionCount * SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
+        long totalLength = SectionedCoreSnapshotCodec.ENVELOPE_LENGTH + (long) sectionCount * SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH
                 + SectionedCoreSnapshotCodec.FOOTER_LENGTH;
-        for (byte[] payload : payloads) {
-            requireSectionLength(payload.length);
-            totalLength = Math.addExact(totalLength, payload.length);
-        }
+        for (byte[] payload : payloads) { requireSectionLength(payload.length); totalLength = Math.addExact(totalLength, payload.length); }
         CoreGuards.rejectIf(totalLength > maximumSnapshotBytes, "core snapshot exceeds maximum size");
-        byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(SectionedCoreSnapshotCodec.MAGIC)
-                .putShort((short) SectionedCoreSnapshotCodec.VERSION)
-                .putShort((short) 0)
-                .putInt(sectionCount)
-                .array();
+        byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH).order(ByteOrder.LITTLE_ENDIAN).putInt(SectionedCoreSnapshotCodec.MAGIC)
+                .putShort((short) SectionedCoreSnapshotCodec.VERSION).putShort((short) 0).putInt(sectionCount).array();
         CRC32C checksum = new CRC32C();
         checksum.update(envelope, 0, envelope.length);
         ArrayList<byte[]> chunks = new ArrayList<>(1 + sectionCount * 2);
@@ -82,32 +71,23 @@ public final class SectionedCoreSnapshotWriter {
             checksum.update(sectionHeader, 0, sectionHeader.length);
             checksum.update(payload, 0, payload.length);
         }
-        byte[] footer = ByteBuffer.allocate(SectionedCoreSnapshotCodec.FOOTER_LENGTH)
-                .order(ByteOrder.LITTLE_ENDIAN).putLong(checksum.getValue()).array();
+        byte[] footer = ByteBuffer.allocate(SectionedCoreSnapshotCodec.FOOTER_LENGTH).order(ByteOrder.LITTLE_ENDIAN).putLong(checksum.getValue()).array();
         chunks.add(sectionHeader(sectionCount, footer.length));
         chunks.add(footer);
         return new SectionedCoreSnapshotCodec.SectionedSnapshot(chunks, Math.toIntExact(totalLength));
     }
     private static byte[] header(CoreSnapshotImage image) {
         ByteBuffer buffer = ByteBuffer.allocate(SectionedCoreSnapshotCodec.HEADER_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
-                .put((byte) ProductLineWireCode.encode(image.productLine()))
-                .putLong(image.appliedCommandCount())
-                .putLong(image.snapshotId())
-                .putLong(image.projectionSequence())
-                .putLong(~image.projectionSequence())
-                .putLong(SectionedCoreSnapshotValidation.accountLaneDigest(image.accountLanes()))
-                .putLong(image.clusterTimestamp())
-                .putLong(image.clusterPosition())
-                .putLong(image.businessStateHash())
-                .putLong(image.fundsStateHash())
-                .putLong(image.sourceSequenceDigest());
+                .put((byte) ProductLineWireCode.encode(image.productLine())).putLong(image.appliedCommandCount()).putLong(image.snapshotId())
+                .putLong(image.projectionSequence()).putLong(~image.projectionSequence())
+                .putLong(SectionedCoreSnapshotValidation.accountLaneDigest(image.accountLanes())).putLong(image.clusterTimestamp()).putLong(image.clusterPosition())
+                .putLong(image.businessStateHash()).putLong(image.fundsStateHash()).putLong(image.sourceSequenceDigest());
         return buffer.array();
     }
     private static byte[] accountLane(AccountLaneSnapshot lane) {
         int length = Math.addExact(Integer.BYTES * 2 + Long.BYTES * 5, Math.multiplyExact(lane.userIds().size(), Long.BYTES));
         ByteBuffer buffer = ByteBuffer.allocate(length).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(lane.laneId()).putLong(lane.revision()).putLong(lane.appliedSequence())
-                .putLong(lane.committedSequence()).putLong(lane.localStateHash())
+                .putInt(lane.laneId()).putLong(lane.revision()).putLong(lane.appliedSequence()).putLong(lane.committedSequence()).putLong(lane.localStateHash())
                 .putLong(lane.localFundsHash()).putInt(lane.userIds().size());
         lane.userIds().forEach(buffer::putLong);
         return buffer.array();
@@ -125,12 +105,9 @@ public final class SectionedCoreSnapshotWriter {
     }
     private static byte[] results(Map<UUID, CommandResultLog.StoredResult> commandResults) {
         long length = Integer.BYTES;
-        for (CommandResultLog.StoredResult result : commandResults.values()) {
-            length = Math.addExact(length, Math.addExact(Integer.BYTES, resultEntryLength(result)));
-        }
+        for (CommandResultLog.StoredResult result : commandResults.values()) length = Math.addExact(length, Math.addExact(Integer.BYTES, resultEntryLength(result)));
         requireSectionLength(Math.toIntExact(length));
-        ByteBuffer buffer = ByteBuffer.allocate(Math.toIntExact(length)).order(ByteOrder.LITTLE_ENDIAN)
-                .putInt(commandResults.size());
+        ByteBuffer buffer = ByteBuffer.allocate(Math.toIntExact(length)).order(ByteOrder.LITTLE_ENDIAN).putInt(commandResults.size());
         commandResults.forEach((commandId, result) -> putResult(buffer, commandId, result));
         return buffer.array();
     }
@@ -150,8 +127,7 @@ public final class SectionedCoreSnapshotWriter {
         return Math.addExact(SectionedCoreSnapshotCodec.RESULT_FIXED_LENGTH, result.responseDataLength());
     }
     private static byte[] sectionHeader(int id, int payloadLength) {
-        return ByteBuffer.allocate(SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH)
-                .order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(payloadLength).array();
+        return ByteBuffer.allocate(SectionedCoreSnapshotCodec.SECTION_HEADER_LENGTH).order(ByteOrder.LITTLE_ENDIAN).putInt(id).putInt(payloadLength).array();
     }
     private static void requireSectionLength(int length) {
         CoreGuards.rejectIf(length <= 0 || length > SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES, "invalid snapshot section length");

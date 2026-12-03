@@ -32,8 +32,7 @@ public class AuthClientMetadataBinding {
     }
     public JwtPrincipal cachedBearer(String authorization) {
         HttpServletRequest req = currentRequest();
-        return req != null && req.getAttribute(BEARER) instanceof VerifiedBearer c && c.authorization().equals(authorization)
-                ? c.principal() : null;
+        return req != null && req.getAttribute(BEARER) instanceof VerifiedBearer c && c.authorization().equals(authorization) ? c.principal() : null;
     }
     public void cacheBearer(String authorization, JwtPrincipal principal) {
         HttpServletRequest req = currentRequest();
@@ -41,8 +40,7 @@ public class AuthClientMetadataBinding {
     }
     public AuthClientMetadata bind(HttpServletRequest request) {
         return new AuthClientMetadata(request == null ? null : truncate(request.getHeader("User-Agent"), 300),
-                truncate(clientIpResolver.resolve(request), 80), deviceId(request),
-                LegalAcceptanceHeader.parse(request.getHeader(LegalAcceptanceHeader.NAME)),
+                truncate(clientIpResolver.resolve(request), 80), deviceId(request), LegalAcceptanceHeader.parse(request.getHeader(LegalAcceptanceHeader.NAME)),
                 "admin".equals(request.getHeader("X-Auth-Client")));
     }
     public AuthClientMetadata current() {
@@ -53,10 +51,7 @@ public class AuthClientMetadataBinding {
         HttpServletRequest req = currentRequest();
         if (req == null || req.getAttribute(GatewayLimitRequestBinding.ACTIVE) == null) return;
         Object charged = req.getAttribute(CHARGED);
-        if (charged != null) {
-            Guards.rejectStateIf(!charged.equals(userId), "request authentication identity changed");
-            return;
-        }
+        if (charged != null) { Guards.rejectStateIf(!charged.equals(userId), "request authentication identity changed"); return; }
         var policy = limitRequests.bind(req);
         limits.checkUser(userId, apiKey, policy.group(), policy.product(), policy.cost());
         req.setAttribute(CHARGED, userId);
@@ -75,7 +70,5 @@ public class AuthClientMetadataBinding {
             return canonical;
         } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid device ID", ex); }
     }
-    private static String truncate(String value, int max) {
-        return value == null || value.length() <= max ? value : value.substring(0, max);
-    }
+    private static String truncate(String value, int max) { return value == null || value.length() <= max ? value : value.substring(0, max); }
 }

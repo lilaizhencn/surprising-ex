@@ -19,8 +19,7 @@ public final class CoreFeePolicySnapshotCodec {
     public static byte[] encode(Map<Long, CoreFeePolicyState> policies) {
         byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(policies).values(), policy ->
                 new SnapshotFields.Writer().number(1, policy.policyId()).number(2, policy.policyRevision())
-                        .number(3, policy.userId()).text(4, policy.instrumentId())
-                        .number(5, policy.makerFeeRatePpm()).number(6, policy.takerFeeRatePpm())
+                        .number(3, policy.userId()).text(4, policy.instrumentId()).number(5, policy.makerFeeRatePpm()).number(6, policy.takerFeeRatePpm())
                         .number(7, policy.sourcePriority()).bool(8, policy.active())
                         .number(9, policy.effectiveFromEpochMillis()).number(10, policy.expireAtEpochMillis()).encode()).encode();
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(2).put(fields).array();
@@ -39,9 +38,7 @@ public final class CoreFeePolicySnapshotCodec {
         } catch (IllegalArgumentException invalid) { throw new ProtocolException("invalid fee policy snapshot", invalid); }
     }
     public static Map<Long, CoreFeePolicyState> decode(byte[] payload) {
-        if (payload == null || payload.length < Integer.BYTES * 2) {
-            throw new ProtocolException("truncated fee policy snapshot");
-        }
+        if (payload == null || payload.length < Integer.BYTES * 2) { throw new ProtocolException("truncated fee policy snapshot"); }
         ByteBuffer buffer = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN);
         int version = buffer.getInt();
         if (version == 2) return decodeFields(payload);
@@ -55,15 +52,12 @@ public final class CoreFeePolicySnapshotCodec {
             long revision = buffer.getLong();
             long userId = buffer.getLong();
             int symbolLength = Short.toUnsignedInt(buffer.getShort());
-            if (symbolLength > 64 || buffer.remaining() < symbolLength + TAIL_LENGTH) {
-                throw new ProtocolException("invalid fee policy snapshot instrumentId");
-            }
+            if (symbolLength > 64 || buffer.remaining() < symbolLength + TAIL_LENGTH) { throw new ProtocolException("invalid fee policy snapshot instrumentId"); }
             byte[] instrumentId = new byte[symbolLength];
             buffer.get(instrumentId);
             CoreFeePolicyState policy;
             try {
-                policy = new CoreFeePolicyState(policyId, revision, userId,
-                        new String(instrumentId, StandardCharsets.UTF_8), buffer.getLong(), buffer.getLong(),
+                policy = new CoreFeePolicyState(policyId, revision, userId, new String(instrumentId, StandardCharsets.UTF_8), buffer.getLong(), buffer.getLong(),
                         buffer.getInt(), readBoolean(buffer), buffer.getLong(), buffer.getLong());
             } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
             if (policies.put(policyId, policy) != null) throw new ProtocolException("duplicate fee policy snapshot id");

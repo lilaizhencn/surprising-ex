@@ -37,13 +37,11 @@ public class OpenMarketApiService {
     }
     public ResponseEntity<byte[]> bookTicker(HttpServletRequest request) {
         String symbol = support.requiredParameter(request, "symbol");
-        var snapshot = marketDataService.orderBookSnapshot(
-                properties.getBinanceApi().backendInstrumentId(symbol, support.productLine(request)), 5);
+        var snapshot = marketDataService.orderBookSnapshot(properties.getBinanceApi().backendInstrumentId(symbol, support.productLine(request)), 5);
         var scale = properties.getBinanceApi().scale(symbol);
         OrderBookLevel bid = snapshot.bids().isEmpty() ? null : snapshot.bids().getFirst();
         OrderBookLevel ask = snapshot.asks().isEmpty() ? null : snapshot.asks().getFirst();
-        return support.json(HttpStatus.OK, Map.of("symbol", symbol,
-                "bidPrice", support.decimalString(bid != null ? bid.priceTicks() : 0L, scale.getPriceScale()),
+        return support.json(HttpStatus.OK, Map.of("symbol", symbol, "bidPrice", support.decimalString(bid != null ? bid.priceTicks() : 0L, scale.getPriceScale()),
                 "bidQty", support.decimalString(bid != null ? bid.quantitySteps() : 0L, scale.getQuantityScale()),
                 "askPrice", support.decimalString(ask != null ? ask.priceTicks() : 0L, scale.getPriceScale()),
                 "askQty", support.decimalString(ask != null ? ask.quantitySteps() : 0L, scale.getQuantityScale())));

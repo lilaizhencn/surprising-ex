@@ -18,10 +18,8 @@ import org.eclipse.collections.impl.map.mutable.primitive.*;
 /** 下单步骤 4.4 的现货结算。构造约定：只提供静态现货结算入口，不允许单独创建工具实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SpotTradeSettlementService {
-    static void applyLane(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId,
-                          AccountBook accountBook, CoreInstrument instrument,
-                          int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
-                          long commitTimestamp, long commitPosition) {
+    static void applyLane(long takerOrderId, TradeSettlementPlan plan, AccountPartition lane, int laneId, AccountBook accountBook, CoreInstrument instrument,
+                          int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange, long commitTimestamp, long commitPosition) {
         CoreGuards.rejectIf(plan == null || systemFundsChange == null || laneId < 0 || laneId >= accountBook.topology().accountLaneCount(), "invalid spot matcher settlement plan");
         Order localTaker = lane.order(takerOrderId);
         SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
@@ -30,15 +28,10 @@ public final class SpotTradeSettlementService {
             for (int index = plan.firstMatcherEvent(laneId); index >= 0;
                     index = plan.nextMatcherEvent(index, laneId)) {
                 MatcherEvent match = plan.matcherEvent(index);
-                if (match.eventType() != MatcherEventType.TRADE
-                        || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
-                if (localTaker != null) {
-                    accumulator.apply(takerOrderId, true, match.price(), match.size(), systemFundsChange);
-                }
+                if (match.eventType() != MatcherEventType.TRADE || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
+                if (localTaker != null) { accumulator.apply(takerOrderId, true, match.price(), match.size(), systemFundsChange); }
                 Order maker = lane.order(match.matchedOrderId());
-                if (maker != null) {
-                    accumulator.apply(maker.orderId(), false, match.price(), match.size(), systemFundsChange);
-                }
+                if (maker != null) { accumulator.apply(maker.orderId(), false, match.price(), match.size(), systemFundsChange); }
             }
             accumulator.publish();
         } finally {
@@ -49,8 +42,7 @@ public final class SpotTradeSettlementService {
         }
     }
     static Order applyFill(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument, Order order,
-                           long fillPriceTicks, long fillQuantitySteps, boolean taker,
-                           int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
+                           long fillPriceTicks, long fillQuantitySteps, boolean taker, int baseAssetId, int quoteAssetId, SystemFundsChange systemFundsChange,
                            long commitTimestamp, long commitPosition) {
         SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
         accumulator.reset(accountBook, lane, instrument, baseAssetId, quoteAssetId, commitTimestamp, commitPosition);
@@ -68,8 +60,7 @@ public final class SpotTradeSettlementService {
         private final LongObjectHashMap<SpotFillCursor> cursors = new LongObjectHashMap<>();
         private final LongObjectHashMap<IntObjectHashMap<SpotBalanceState>> balances = new LongObjectHashMap<>();
         private final java.util.ArrayDeque<SpotFillCursor> free = new java.util.ArrayDeque<>();
-        private final java.util.ArrayDeque<IntObjectHashMap<SpotBalanceState>> freeBalanceMaps =
-                new java.util.ArrayDeque<>();
+        private final java.util.ArrayDeque<IntObjectHashMap<SpotBalanceState>> freeBalanceMaps = new java.util.ArrayDeque<>();
         private final java.util.ArrayDeque<SpotBalanceState> freeBalanceStates = new java.util.ArrayDeque<>();
         private AccountBook accountBook;
         private AccountPartition lane;
@@ -102,8 +93,7 @@ public final class SpotTradeSettlementService {
             cursor.apply(price, quantity, taker, systemFunds);
         }
         void publish() {
-            balances.forEachKeyValue((userId, userBalances) ->
-                    userBalances.forEachKeyValue((assetId, balance) -> balance.publish(accountBook, lane)));
+            balances.forEachKeyValue((userId, userBalances) -> userBalances.forEachKeyValue((assetId, balance) -> balance.publish(accountBook, lane)));
             // 预留仍待结算时，更新预留会捕获余额后值， 因此必须先发布本轮余额，再发布订单及预留最终值。
             cursors.forEachKeyValue((orderId, cursor) -> cursor.publish(accountBook));
         }
@@ -196,8 +186,7 @@ public final class SpotTradeSettlementService {
                     reservationDebit = Math.addExact(quoteUnits, Math.max(0, Math.negateExact(feeDelta)));
                     quote.locked = Math.subtractExact(quote.locked, quoteUnits);
                     if (feeDelta < 0) quote.locked = Math.subtractExact(quote.locked, Math.negateExact(feeDelta));
-                    else if (feeDelta > 0) quote.available = creditAvailable(
-                            quote.available, quote.locked, feeDelta, quoteAssetId, systemFunds);
+                    else if (feeDelta > 0) quote.available = creditAvailable(quote.available, quote.locked, feeDelta, quoteAssetId, systemFunds);
                     base.available = creditAvailable(base.available, base.locked, baseUnits, baseAssetId, systemFunds);
                 } else {
                     reservationDebit = baseUnits;
@@ -222,8 +211,7 @@ public final class SpotTradeSettlementService {
                 long feeDelta = Math.subtractExact(cumulativeFee, originalOrder.cumulativeFeeUnits());
                 state.updateReservationInLane(lane, originalOrder.orderId(), consumed, originalReservation.releasedUnits(), remaining != 0);
                 Order nextOrder = state.updateOrderInLane(lane, originalOrder.orderId(), executed, remaining,
-                        feeDelta, executedValueHigh, executedValueLow, status, Math.addExact(originalOrder.revision(), fills),
-                        commitTimestamp, commitPosition);
+                        feeDelta, executedValueHigh, executedValueLow, status, Math.addExact(originalOrder.revision(), fills), commitTimestamp, commitPosition);
                 state.advanceUserRevision(lane, originalOrder.userId(), fills);
                 if (nextOrder.canceled()) {
                     long releaseUnits = state.releaseTerminalReservationInLane(lane, nextOrder, originalReservation);
@@ -239,15 +227,13 @@ public final class SpotTradeSettlementService {
             }
         }
     }
-    private static long applyQuoteProceeds(long available, long locked, long quoteUnits, long feeDelta,
-                                           int quoteAssetId, SystemFundsChange systemFundsChange) {
+    private static long applyQuoteProceeds(long available, long locked, long quoteUnits, long feeDelta, int quoteAssetId, SystemFundsChange systemFundsChange) {
         if (feeDelta >= 0) {
             long credited = creditAvailable(available, locked, quoteUnits, quoteAssetId, systemFundsChange);
             return creditAvailable(credited, locked, feeDelta, quoteAssetId, systemFundsChange);
         }
         long netQuoteDelta = quoteUnits + feeDelta;
-        return netQuoteDelta >= 0 ? creditAvailable(available, locked, netQuoteDelta, quoteAssetId, systemFundsChange)
-                : Math.addExact(available, netQuoteDelta);
+        return netQuoteDelta >= 0 ? creditAvailable(available, locked, netQuoteDelta, quoteAssetId, systemFundsChange) : Math.addExact(available, netQuoteDelta);
     }
     static long creditAvailable(long available, long locked, long creditUnits, int assetId, SystemFundsChange systemFundsChange) {
         CoreGuards.rejectIf(creditUnits < 0, "spot credit units must be non-negative");

@@ -27,8 +27,7 @@ public final class C2cMoney {
     public static BigDecimal fiatAmount(long quantityUnits, BigDecimal price, long assetScale, int fiatDecimals) {
         requirePrice(price, assetScale, fiatDecimals);
         Guards.rejectIf(quantityUnits <= 0, "资产数量必须大于零");
-        return BigDecimal.valueOf(quantityUnits).multiply(price)
-                .divide(BigDecimal.valueOf(assetScale), fiatDecimals, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(quantityUnits).multiply(price).divide(BigDecimal.valueOf(assetScale), fiatDecimals, RoundingMode.HALF_UP);
     }
     public static long buyerFee(long quantityUnits, int feePpm) {
         Guards.rejectIf(quantityUnits <= 0 || feePpm < 0 || feePpm >= 1_000_000, "手续费配置或数量无效");
@@ -41,7 +40,5 @@ public final class C2cMoney {
         requireScale(scale);
         Guards.rejectIf(price == null || price.signum() <= 0 || price.precision() > 38 || price.scale() > 18 || fiatDecimals < 0 || fiatDecimals > 8, "报价或法币精度无效");
     }
-    private static void requireScale(long scale) {
-        Guards.rejectIf(scale <= 0 || !Long.toString(scale).matches("10*"), "资产精度未就绪");
-    }
+    private static void requireScale(long scale) { Guards.rejectIf(scale <= 0 || !Long.toString(scale).matches("10*"), "资产精度未就绪"); }
 }

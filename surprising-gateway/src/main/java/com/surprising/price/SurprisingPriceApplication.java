@@ -14,18 +14,15 @@ public class SurprisingPriceApplication {
     private final IndexPriceProperties indexProperties;
     private final MarkPriceProperties markProperties;
     private final MarkPriceConsumerProperties consumerProperties;
-    public SurprisingPriceApplication(IndexPriceProperties indexProperties, MarkPriceProperties markProperties,
-                                       MarkPriceConsumerProperties consumerProperties) {
+    public SurprisingPriceApplication(IndexPriceProperties indexProperties, MarkPriceProperties markProperties, MarkPriceConsumerProperties consumerProperties) {
         this.indexProperties = indexProperties;
         this.markProperties = markProperties;
         this.consumerProperties = consumerProperties;
     }
-    @PostConstruct
-    void validateProductLineAlignment() {
+    @PostConstruct void validateProductLineAlignment() {
         Guards.rejectStateIf(indexProperties.getProductLine() != markProperties.getProductLine() || consumerProperties.getProductLine() != markProperties.getProductLine(), "index and mark price product-line configuration must match");
         log.info("Effective price matrix configuration markPublishIntervalMs={} indexPollDelayMs={} "
-                        + "indexMinValidSources={} indexMaxSourceAge={} indexWebSocketEnabled={} "
-                        + "indexRestFallbackEnabled={} indexWebSocketIdleTimeout={} "
+                        + "indexMinValidSources={} indexMaxSourceAge={} indexWebSocketEnabled={} " + "indexRestFallbackEnabled={} indexWebSocketIdleTimeout={} "
                         + "indexWebSocketReconnectInitialDelay={} indexWebSocketReconnectMaxDelay={} "
                         + "indexWebSocketHealthCheckInterval={}", markProperties.getCalculation().getPublishIntervalMs(),
                 indexProperties.getCalculation().getPollDelayMs(), indexProperties.getCalculation().getMinValidSources(),

@@ -41,8 +41,7 @@ public class FundingService {
                           FundingRateRepository rateRepository, FundingSettlementRateRepository settlementRepository,
                           FundingPaymentRepository paymentRepository, LatestFundingRateCache latestFundingRateCache,
                           @Qualifier("fundingKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
-                          FundingAeronGateway aeron, FundingSettlementProjectionRepository settlementProjection,
-                          LatestMarkPriceCache markPriceCache) {
+                          FundingAeronGateway aeron, FundingSettlementProjectionRepository settlementProjection, LatestMarkPriceCache markPriceCache) {
         this.settlementProjection = settlementProjection;
         this.markPriceCache = markPriceCache;
         this.properties = properties;
@@ -89,8 +88,7 @@ public class FundingService {
         int settledRates = 0;
         int pages = 0;
         int failedRates = 0;
-        for (FundingRateResponse prediction : latestFundingRateCache.duePredictions(now).stream()
-                .limit(properties.getSettlement().getBatchSize()).toList()) {
+        for (FundingRateResponse prediction : latestFundingRateCache.duePredictions(now).stream().limit(properties.getSettlement().getBatchSize()).toList()) {
             FundingRateResponse rate = prediction;
             dueRates++;
             if (!ownsSymbol(rate.instrumentId())) continue;
@@ -114,25 +112,19 @@ public class FundingService {
                 }
                 CoreFundingSettlement settlement = reserveCore(rate);
                 rate = settlement.rate();
-                String commandPrefix = properties.getProductLine() + ":funding:"
-                        + rate.instrumentId() + ':' + settlement.settlementId();
+                String commandPrefix = properties.getProductLine() + ":funding:" + rate.instrumentId() + ':' + settlement.settlementId();
                 long cursor = 0;
                 if (persisted != null && !persisted.complete()) { cursor = persisted.nextCursorUserId(); }
                 boolean complete = false;
                 for (int page = 0; page < properties.getSettlement().getMaxPagesPerRun(); page++) {
-                    UUID commandId = UUID.nameUUIDFromBytes((commandPrefix + ':' + cursor)
-                            .getBytes(StandardCharsets.UTF_8));
+                    UUID commandId = UUID.nameUUIDFromBytes((commandPrefix + ':' + cursor).getBytes(StandardCharsets.UTF_8));
                     CoreResponse response = aeron.commandWithResponse(CoreMessageType.APPLY_FUNDING, commandId,
-                            TradingCommandCodec.encodeApplyFunding(new ApplyFundingCommand(
-                                    settlement.settlementId(), rate.instrumentId(), rate.fundingRatePpm(),
+                            TradingCommandCodec.encodeApplyFunding(new ApplyFundingCommand(settlement.settlementId(), rate.instrumentId(), rate.fundingRatePpm(),
                                     cursor, ApplyFundingCommand.DEFAULT_MAX_USERS)));
                     pages++;
                     CoreFundingProgressView progress = decodeProgressOrQuery(rate.instrumentId(), settlement, response);
                     Guards.rejectStateIf(progress == null, "Aeron funding progress is required");
-                    if (progress.complete()) {
-                        complete = true;
-                        break;
-                    }
+                    if (progress.complete()) { complete = true; break; }
                     Guards.rejectStateIf(progress.nextCursorUserId() <= cursor, "Aeron funding cursor did not advance");
                     cursor = progress.nextCursorUserId();
                 }
@@ -167,8 +159,7 @@ public class FundingService {
             }
         }
         if (effective == null || (effective.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK
-                && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED)
-                || effective.data().length == 0) {
+                && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED) || effective.data().length == 0) {
             throw new IllegalStateException("Aeron funding progress unavailable");
         }
         CoreFundingProgressView progress = CoreFundingProgressCodec.decode(effective.data());
@@ -181,13 +172,10 @@ public class FundingService {
         }
         return progress;
     }
-    public FundingRateResponse latestRate(String instrumentId) {
-        return latestFundingRateCache.requireFresh(normalizeSymbol(instrumentId));
-    }
+    public FundingRateResponse latestRate(String instrumentId) { return latestFundingRateCache.requireFresh(normalizeSymbol(instrumentId)); }
     public FundingRateQueryResponse rateHistory(String instrumentId, FundingPageQuery query) {
         var page = rateRepository.historyPage(instrumentId, query);
-        return new FundingRateQueryResponse(page.items().size(), page.items(),
-                page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new FundingRateQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public FundingSettlementResponse latestSettlement(String instrumentId) {
         return settlementProjection.latestCore(normalizeSymbol(instrumentId))
@@ -195,16 +183,13 @@ public class FundingService {
     }
     public FundingPaymentQueryResponse payments(long userId, String instrumentId, FundingPageQuery query) {
         var page = paymentRepository.corePage(userId, instrumentId, query);
-        return new FundingPaymentQueryResponse(page.items().size(), page.items(),
-                page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new FundingPaymentQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     private boolean ownsSymbol(String instrumentId) {
-        return !properties.getCoordination().isEnabled()
-                || leaseRepository.acquire(instrumentId, nodeId, properties.getCoordination().getLeaseDuration());
+        return !properties.getCoordination().isEnabled() || leaseRepository.acquire(instrumentId, nodeId, properties.getCoordination().getLeaseDuration());
     }
     private PerpFundingRateEvent fundingRateEvent(FundingRateResponse rate) {
-        return new PerpFundingRateEvent(rate.instrumentId(),
-                new BigDecimal(FundingTime.rateDecimalString(rate.fundingRatePpm())), rate.fundingTime(),
+        return new PerpFundingRateEvent(rate.instrumentId(), new BigDecimal(FundingTime.rateDecimalString(rate.fundingRatePpm())), rate.fundingTime(),
                 rate.fundingIntervalHours(), rate.sequence(), rate.eventTime());
     }
     private String normalizeSymbol(String instrumentId) {
@@ -216,7 +201,5 @@ public class FundingService {
     public record SettlementCycle(boolean enabled, int dueRates, int settledRates, int pages, int failedRates) {
         static SettlementCycle disabled() { return new SettlementCycle(false, 0, 0, 0, 0); }
     }
-    private String resolveNodeId(String configured) {
-        return Guards.isBlank(configured) ? "funding-" + UUID.randomUUID() : configured.trim();
-    }
+    private String resolveNodeId(String configured) { return Guards.isBlank(configured) ? "funding-" + UUID.randomUUID() : configured.trim(); }
 }

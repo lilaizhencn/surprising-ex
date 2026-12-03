@@ -10,8 +10,7 @@ import lombok.Setter;
 
 public final class GatewayOpenApiProperties {
     private GatewayOpenApiProperties() {}
-    @Getter
-    public static class BinanceApi {
+    @Getter public static class BinanceApi {
         @Setter private boolean enabled = true;
         private Map<String, String> symbolAliases = Map.of();
         private Map<String, GatewayProperties.SymbolScale> symbolScales = Map.of();
@@ -25,16 +24,13 @@ public final class GatewayOpenApiProperties {
         }
         public String externalSymbol(String instrumentId, ProductLine line) {
             String prefix = line.name() + ":";
-            return symbolAliases.entrySet().stream()
-                    .filter(e -> e.getKey().startsWith(prefix) && e.getValue().equals(instrumentId))
+            return symbolAliases.entrySet().stream().filter(e -> e.getKey().startsWith(prefix) && e.getValue().equals(instrumentId))
                     .map(e -> e.getKey().substring(prefix.length()))
                     .findFirst().orElseThrow(() -> new IllegalArgumentException("external symbol alias is not configured"));
         }
         public GatewayProperties.SymbolScale scale(String symbol) {
             String normalized = symbol == null ? "" : symbol.trim().toUpperCase(Locale.ROOT);
-            return symbolScales.entrySet().stream()
-                    .filter(e -> e.getKey().equalsIgnoreCase(normalized))
-                    .map(Map.Entry::getValue).findFirst()
+            return symbolScales.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(normalized)).map(Map.Entry::getValue).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("symbol scale is not configured: " + symbol));
         }
     }

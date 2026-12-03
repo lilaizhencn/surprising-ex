@@ -42,6 +42,5 @@ public class GatewayUserMfaRepository {
                 "UPDATE gateway_user_mfa SET last_login_step = ? WHERE user_id = ? AND enabled = true AND verified_at IS NOT NULL AND last_login_step < ?",
                 step, userId, step) == 1;
     }
-    public record MfaCredential(long userId, String totpSecretCiphertext, boolean enabled,
-                                Instant verifiedAt, Instant createdAt, Instant updatedAt) {}
+    public record MfaCredential(long userId, String totpSecretCiphertext, boolean enabled, Instant verifiedAt, Instant createdAt, Instant updatedAt) {}
 }

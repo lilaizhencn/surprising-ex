@@ -124,9 +124,7 @@ public class C2cAdminMarketService {
         }
         return new C2cReconciliation(all?C2cReconciliation.Status.MATCHED:C2cReconciliation.Status.MISMATCH,0,0,null,rows);
     }
-    private static C2cReconciliation unavailable(String reason) {
-        return new C2cReconciliation(C2cReconciliation.Status.UNAVAILABLE,0,0,reason,List.of());
-    }
+    private static C2cReconciliation unavailable(String reason) { return new C2cReconciliation(C2cReconciliation.Status.UNAVAILABLE,0,0,reason,List.of()); }
     private static Map<String,BalanceResponse> balances(List<BalanceResponse> balances) {
         var result=new HashMap<String,BalanceResponse>();
         for(var balance:balances) Guards.rejectStateIf(result.putIfAbsent(balance.asset(),balance)!=null, "资金查询返回重复资产");return result;

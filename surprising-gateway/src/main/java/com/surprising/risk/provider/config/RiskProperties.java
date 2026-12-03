@@ -12,19 +12,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class RiskProperties {
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     private Aeron aeron = new Aeron();
-    public void setProductLine(ProductLine value) {
-        productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value;
-    }
+    public void setProductLine(ProductLine value) { productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value; }
     public void setAeron(Aeron value) { aeron = value == null ? new Aeron() : value; }
-    @Getter
-    public static class Aeron {
+    @Getter public static class Aeron {
         private List<String> hostnames = List.of("localhost", "localhost", "localhost");
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 2;
         public void setHostnames(List<String> value) {
-            if (value == null || (value.size() != 1 && value.size() != 3)
-                    || value.stream().anyMatch(host -> Guards.isBlank(host))) {
+            if (value == null || (value.size() != 1 && value.size() != 3) || value.stream().anyMatch(host -> Guards.isBlank(host))) {
                 throw new IllegalArgumentException("aeron.hostnames must contain one or three nonblank hosts");
             }
             hostnames = List.copyOf(value);

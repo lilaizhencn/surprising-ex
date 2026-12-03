@@ -58,13 +58,9 @@ public class TelegramLoginService {
     public Callback callback(String state, String code, String error) {
         requireToken(state);
         String key = hash(state);
-        var flow = flows.claimCallback(key, Instant.now())
-                .orElseThrow(() -> new IllegalArgumentException("Telegram login expired or already used"));
+        var flow = flows.claimCallback(key, Instant.now()).orElseThrow(() -> new IllegalArgumentException("Telegram login expired or already used"));
         String returnUrl = flow.returnToApp() ? "surprising://auth/telegram?flowId=" + state : null;
-        if (error != null || Guards.isBlank(code) || code.length() > 4096) {
-            flows.failed(key);
-            return new Callback(false, returnUrl);
-        }
+        if (error != null || Guards.isBlank(code) || code.length() > 4096) { flows.failed(key); return new Callback(false, returnUrl); }
         try {
             var profile = oidc.exchange(code, flow.codeVerifier(), flow.nonce());
             flows.authorized(key, profile.subject(), profile.displayName());
@@ -98,16 +94,12 @@ public class TelegramLoginService {
         AuthCodeFormats.SECURE_RANDOM.nextBytes(value);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
     }
-    public static String hash(String value) {
-        return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value);
-    }
+    public static String hash(String value) { return com.surprising.gateway.provider.support.Sha256Digests.base64Url(value); }
     private static void requireToken(String value) {
         if (value == null || !value.matches("[A-Za-z0-9_-]{43}"))
             throw new IllegalArgumentException("invalid Telegram login request");
     }
-    private static void requireDevice(String deviceId) {
-        Guards.rejectIf(Guards.isBlank(deviceId) || deviceId.length() > 128, "device identifier is required");
-    }
+    private static void requireDevice(String deviceId) { Guards.rejectIf(Guards.isBlank(deviceId) || deviceId.length() > 128, "device identifier is required"); }
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public LoginResult loginWebApp(String initData, AuthClientMetadata request) {
         Guards.rejectStateIf(webAppVerifier == null || botProperties == null || !botProperties.isConfigured(), "Telegram bot token is not configured");

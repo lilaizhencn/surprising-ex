@@ -11,10 +11,7 @@ import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.service.risk.*;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.*;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.TreeMap;
+import java.util.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -33,8 +30,7 @@ public final class SnapshotWriter {
             reservationsByUser.computeIfAbsent(reservation.userId(), ignored -> new HashMap<>())
                     .put(orderId, new OrderFundsReservation.Snapshot(orderId, identities.instrumentId(reservation.symbolId()),
                             reservation.kind(), identities.asset(reservation.assetId()),
-                            reservation.totalReservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(),
-                            reservation.orderQuantitySteps()));
+                            reservation.totalReservedUnits(), reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps()));
         });
         Map<Long, Map<String, CorePositionState>> positionsByUser = new HashMap<>();
         accountBook.positionsForSnapshot().forEachKeyValue((positionKey, position) -> {
@@ -83,23 +79,19 @@ public final class SnapshotWriter {
         accountBook.markPricesForSnapshot().forEachKeyValue((symbolId, mark) -> {
             String instrumentId = identities.instrumentId(symbolId);
             marks.put(instrumentId, new CoreMarkPriceState(instrumentId, mark.markPriceTicks(),
-                    mark.indexPriceTicks(), mark.forwardPriceTicks(), mark.priceSequence(),
-                    mark.generatedAtEpochMillis(), mark.lastPriceTicks()));
+                    mark.indexPriceTicks(), mark.forwardPriceTicks(), mark.priceSequence(), mark.generatedAtEpochMillis(), mark.lastPriceTicks()));
         });
         Map<String, CoreRiskSnapshot> riskSnapshots = new TreeMap<>();
         accountBook.riskSnapshotsForSnapshot().forEachKeyValue((positionKey, risk) -> {
             CoreRiskSnapshot snapshot = new CoreRiskSnapshot(risk.userId(), identities.instrumentId(risk.symbolId()),
-                    risk.positionSide(), risk.priceSequence(), risk.equityUnits(), risk.unrealizedPnlUnits(),
-                    risk.maintenanceMarginUnits(), risk.marginRatioPpm());
+                    risk.positionSide(), risk.priceSequence(), risk.equityUnits(), risk.unrealizedPnlUnits(), risk.maintenanceMarginUnits(), risk.marginRatioPpm());
             riskSnapshots.put(snapshot.key(), snapshot);
         });
         Map<Long, CoreLiquidationState> liquidations = new TreeMap<>();
         accountBook.liquidationsForSnapshot().forEachKeyValue((id, value) -> liquidations.put(id,
                 new CoreLiquidationState(id, value.userId(), identities.instrumentId(value.symbolId()), value.marginMode(),
-                        value.positionSide(), value.triggerPriceSequence(),
-                        value.signedQuantitySteps(), value.closeQuantitySteps(), value.deficitUnits(),
-                        value.executionPriceTicks(), value.liquidationFeeRatePpm(), value.liquidationFeeUnits(),
-                        value.status(), value.nextCancelOrderId())));
+                        value.positionSide(), value.triggerPriceSequence(), value.signedQuantitySteps(), value.closeQuantitySteps(), value.deficitUnits(),
+                        value.executionPriceTicks(), value.liquidationFeeRatePpm(), value.liquidationFeeUnits(), value.status(), value.nextCancelOrderId())));
         Map<String, CoreRiskState.RiskScan> scans = new TreeMap<>();
         accountBook.riskScansForSnapshot().forEachKeyValue((symbolId, scan) -> {
             String instrumentId = identities.instrumentId(symbolId);
@@ -113,8 +105,7 @@ public final class SnapshotWriter {
                 accountBook.nextLiquidationId(), accountBook.riskScanControl(), accountBook.marketRevision());
         CoreTreasuryState systemFunds = accountBook.systemFundsForQuery(identities);
         Map<TradingCoreState.ClientOrderKey, Long> clientIndex = new TreeMap<>();
-        accountBook.clientOrderIndexForSnapshot().forEachKeyValue((userId, entries) ->
-                entries.forEachKeyValue((clientKey, orderId) -> {
+        accountBook.clientOrderIndexForSnapshot().forEachKeyValue((userId, entries) -> entries.forEachKeyValue((clientKey, orderId) -> {
                     if (!accountBook.pendingReservations().pendingReservation(orderId, userId)) {
                         clientIndex.put(new TradingCoreState.ClientOrderKey(userId, identities.clientOrderId(userId, clientKey)), orderId);
                     }
@@ -123,8 +114,7 @@ public final class SnapshotWriter {
                 Math.subtractExact(accountBook.revision(), accountBook.pendingReservations().pendingReservationCount()), users, orders,
                 accountBook.instrumentsForRuntime(), risk, systemFunds,
                 new TreeMap<>(accountBook.leveragesForRuntime()), new TreeMap<>(accountBook.algoOrdersForRuntime()),
-                new TreeMap<>(accountBook.cancelAllAfterTimersForRuntime()), clientIndex,
-                new TreeMap<>(accountBook.triggerOrdersForRuntime()));
+                new TreeMap<>(accountBook.cancelAllAfterTimersForRuntime()), clientIndex, new TreeMap<>(accountBook.triggerOrdersForRuntime()));
     }
     public static CoreTreasuryState writeSystemFunds(SystemFunds ledger, IdIndex identities) {
         Map<String, Long> fees = new TreeMap<>();
@@ -134,15 +124,12 @@ public final class SnapshotWriter {
         Map<String, Long> deficits = new TreeMap<>();
         ledger.insuranceDeficits().forEachKeyValue((id, units) -> deficits.put(identities.asset(id), units));
         Map<String, Long> liquidationFees = new TreeMap<>();
-        ledger.liquidationFeeBalances().forEachKeyValue((id, units) ->
-                liquidationFees.put(identities.asset(id), units));
+        ledger.liquidationFeeBalances().forEachKeyValue((id, units) -> liquidationFees.put(identities.asset(id), units));
         Map<String, Long> fundingResiduals = new TreeMap<>();
-        ledger.fundingResidualBalances().forEachKeyValue((id, units) ->
-                fundingResiduals.put(identities.asset(id), units));
+        ledger.fundingResidualBalances().forEachKeyValue((id, units) -> fundingResiduals.put(identities.asset(id), units));
         Map<String, Long> roundingResiduals = new TreeMap<>();
         // 舍入剩余条目的内部资产编号。
-        ledger.roundingResidualBalances().forEachKeyValue((id, units) ->
-                roundingResiduals.put(identities.asset(id), units));
+        ledger.roundingResidualBalances().forEachKeyValue((id, units) -> roundingResiduals.put(identities.asset(id), units));
         Map<String, Long> clearingPnl = new TreeMap<>();
         ledger.clearingPnlBalances().forEachKeyValue((id, units) -> clearingPnl.put(identities.asset(id), units));
         Map<String, Long> funding = new TreeMap<>();
@@ -156,8 +143,7 @@ public final class SnapshotWriter {
         Map<String, CoreTreasuryState.LifecycleProgress> lifecycleProgress = new TreeMap<>();
         ledger.lifecycleProgresses().forEachKeyValue((id, value) -> lifecycleProgress.put(
                 identities.instrumentId(id), new CoreTreasuryState.LifecycleProgress(value.settlementId(),
-                        value.settlementPriceTicks(), value.ordersComplete(), value.nextCursorOrderId(),
-                        value.nextCursorUserId(), value.requiredInsuranceUnits())));
+                        value.settlementPriceTicks(), value.ordersComplete(), value.nextCursorOrderId(), value.nextCursorUserId(), value.requiredInsuranceUnits())));
         return new CoreTreasuryState(fees, insurance, deficits, liquidationFees,
                 fundingResiduals, roundingResiduals, clearingPnl, funding, lifecycle, fundingProgress, lifecycleProgress);
     }

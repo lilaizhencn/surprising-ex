@@ -56,9 +56,7 @@ public class TelegramOrderHandler {
                         .append(" | 单号: <code>").append(o.orderId()).append("</code>\n")
                         .append("  • 委托价: <code>$").append(price.stripTrailingZeros().toPlainString()).append("</code>\n")
                         .append("  • 数量: <code>").append(qty.stripTrailingZeros().toPlainString()).append("</code>");
-                if (executed.compareTo(BigDecimal.ZERO) > 0) {
-                    sb.append(" (已成交: <code>").append(executed.stripTrailingZeros().toPlainString()).append("</code>)");
-                }
+                if (executed.compareTo(BigDecimal.ZERO) > 0) { sb.append(" (已成交: <code>").append(executed.stripTrailingZeros().toPlainString()).append("</code>)"); }
                 sb.append("\n\n");
                 markup.addRow(cb("❌ 撤单 #" + o.orderId(), "orders:cancel:" + o.orderId() + ":" + o.instrumentId()));
             }

@@ -18,10 +18,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 public class DeviceLoginAlertService {
     private static final Logger log = LoggerFactory.getLogger(DeviceLoginAlertService.class);
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-            .withZone(ZoneId.systemDefault());
-    private static final DateTimeFormatter DAY_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd")
-            .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DAY_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd").withZone(ZoneId.systemDefault());
     private final GatewayLoginLogRepository loginLogRepository;
     private final PushDispatcher pushDispatcher;
     private final ObjectMapper objectMapper;
@@ -48,8 +46,7 @@ public class DeviceLoginAlertService {
                 String timeStr = TIME_FMT.format(Instant.now());
                 String deviceHint = simplifyUserAgent(userAgent);
                 String title = "安全提醒：检测到新设备/异地登录";
-                String body = String.format("您的账号于 %s 从新网络环境 (%s - %s) 登录。如非本人操作，请立即前往安全中心检查活跃会话并修改密码。",
-                        timeStr, ipAddress.trim(), deviceHint);
+                String body = String.format("您的账号于 %s 从新网络环境 (%s - %s) 登录。如非本人操作，请立即前往安全中心检查活跃会话并修改密码。", timeStr, ipAddress.trim(), deviceHint);
                 String route = "/security";
                 String routeParams = objectMapper.writeValueAsString(Map.of("section", "devices", "ip", ipAddress.trim()));
                 // 幂等防重：同一天同一 IP 只发一次

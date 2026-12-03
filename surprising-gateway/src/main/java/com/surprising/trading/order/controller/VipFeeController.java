@@ -15,9 +15,7 @@ public class VipFeeController {
     @GetMapping("/levels")
     public List<VipTierDefinition> levels() { return vipTierService.getVipTiers(); }
     @GetMapping("/my-status")
-    public UserVipStatusResponse myStatus(@OperatingUser long userId) {
-        return vipTierService.getUserVipStatus(userId);
-    }
+    public UserVipStatusResponse myStatus(@OperatingUser long userId) { return vipTierService.getUserVipStatus(userId); }
     @PostMapping("/evaluate")
     public UserVipStatusResponse evaluate(@OperatingUser long userId,
                                           @RequestParam(required = false) ProductLine productLine) {

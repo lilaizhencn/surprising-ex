@@ -8,10 +8,7 @@ import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload;
 import com.surprising.gateway.provider.storage.KycDocumentStorageService;
 import com.surprising.trading.api.utils.Guards;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.*;
@@ -71,9 +68,7 @@ public class KycDocumentService {
     }
     public byte[] read(KycDocument document) {
         byte[] content = storage.read(repository.objectKey(document.userId(), document.documentId()));
-        if (!sha256(content).equals(document.sha256())) {
-            throw new KycDocumentStorageException("KYC document integrity check failed");
-        }
+        if (!sha256(content).equals(document.sha256())) { throw new KycDocumentStorageException("KYC document integrity check failed"); }
         return content;
     }
     public List<KycDocument> requireSubmissionDocuments(long userId, List<Long> documentIds, String documentType) {
@@ -103,8 +98,7 @@ public class KycDocumentService {
         requireProfileDocuments(documents, applicantType, kycLevel, faceVerificationStatus);
         return documents;
     }
-    private void requireProfileDocuments(List<KycDocument> documents, String applicantType, String kycLevel,
-                                         String faceVerificationStatus) {
+    private void requireProfileDocuments(List<KycDocument> documents, String applicantType, String kycLevel, String faceVerificationStatus) {
         if (applicantType == null && kycLevel == null && faceVerificationStatus == null) { return; }
         String normalizedApplicantType = normalizeProfileValue(applicantType, "applicantType");
         Guards.rejectIf(!Set.of("INDIVIDUAL", "BUSINESS").contains(normalizedApplicantType), "applicantType must be INDIVIDUAL or BUSINESS");
@@ -118,8 +112,7 @@ public class KycDocumentService {
         boolean identity = documents.stream().anyMatch(document ->
                 Set.of("ID_CARD_FRONT", "PASSPORT", "DRIVING_LICENSE_FRONT", "RESIDENCE_PERMIT_FRONT").contains(document.documentType()));
         Guards.rejectIf(!identity, "an identity document is required for KYC");
-        if ("BUSINESS".equals(normalizedApplicantType)
-                && documents.stream().noneMatch(document -> "BUSINESS_LICENSE".equals(document.documentType()))) {
+        if ("BUSINESS".equals(normalizedApplicantType) && documents.stream().noneMatch(document -> "BUSINESS_LICENSE".equals(document.documentType()))) {
             throw new IllegalArgumentException("a business license is required for business KYC");
         }
         if (Set.of("STANDARD", "ENHANCED").contains(normalizedKycLevel)
@@ -144,8 +137,7 @@ public class KycDocumentService {
                 Guards.rejectIf(!value.startsWith("document:"), "manual approval evidence reference is invalid");
                 ids.add(Long.parseLong(value.substring("document:".length())));
             }
-            requireSubmissionDocuments(profile.userId(), ids, documentType, profile.applicantType(), level,
-                    "ENHANCED".equals(level) ? "PENDING" : "NOT_REQUIRED");
+            requireSubmissionDocuments(profile.userId(), ids, documentType, profile.applicantType(), level, "ENHANCED".equals(level) ? "PENDING" : "NOT_REQUIRED");
         } catch (tools.jackson.core.JacksonException | NumberFormatException ex) {
             throw new IllegalArgumentException("manual approval evidence is invalid", ex);
         }
@@ -158,8 +150,7 @@ public class KycDocumentService {
     public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate issuedOn) {
         return references(documents, expiresOn, issuedOn, null);
     }
-    public String references(List<KycDocument> documents, java.time.LocalDate expiresOn,
-                             java.time.LocalDate addressIssuedOn, java.time.LocalDate documentIssuedOn) {
+    public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate addressIssuedOn, java.time.LocalDate documentIssuedOn) {
         try {
             return validateReferences(objectMapper.writeValueAsString(documents.stream()
                     .map(document -> Map.of("type", document.documentType(), "reference", "document:" + document.documentId(),

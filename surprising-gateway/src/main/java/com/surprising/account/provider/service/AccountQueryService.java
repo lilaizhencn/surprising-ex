@@ -33,30 +33,23 @@ public class AccountQueryService {
     }
     public AccountLedgerQueryResponse accountLedger(Long userId, String asset, String referenceType, AccountHistoryPageQuery pageQuery) {
         var page = accountLedgerRepository.page(userId, asset, referenceType, pageQuery);
-        return new AccountLedgerQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(),
-                page.sort(), page.limit());
+        return new AccountLedgerQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    public ProductLedgerQueryResponse productLedger(Long userId, AccountType accountType, String asset, String referenceType,
-                                                    AccountHistoryPageQuery pageQuery) {
+    public ProductLedgerQueryResponse productLedger(Long userId, AccountType accountType, String asset, String referenceType, AccountHistoryPageQuery pageQuery) {
         requireProductAccount(accountType);
         var page = productLedgerRepository.page(userId, accountType, asset, referenceType, pageQuery);
-        return new ProductLedgerQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(),
-                page.sort(), page.limit());
+        return new ProductLedgerQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
-    public ProductTransferRecordQueryResponse productTransfers(Long userId, AccountType accountType, String asset,
-                                                               AccountHistoryPageQuery pageQuery) {
+    public ProductTransferRecordQueryResponse productTransfers(Long userId, AccountType accountType, String asset, AccountHistoryPageQuery pageQuery) {
         var page = productTransferRepository.page(userId, accountType, asset, pageQuery);
-        return new ProductTransferRecordQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        return new ProductTransferRecordQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     public AdminBalanceAdjustmentQueryResponse adminBalanceAdjustments(Long adminUserId, Long userId, String adjustmentKind,
                                                                        AccountType accountType, String asset, String referenceId,
                                                                        AccountHistoryPageQuery pageQuery) {
         if (accountType != null) { requireProductAccount(accountType); }
-        var page = adminBalanceAdjustmentRepository.page(currentProductLine(), adminUserId, userId, adjustmentKind, accountType, asset,
-                referenceId, pageQuery);
-        return new AdminBalanceAdjustmentQueryResponse(page.items().size(), page.items(), page.nextCursor(),
-                page.hasMore(), page.sort(), page.limit());
+        var page = adminBalanceAdjustmentRepository.page(currentProductLine(), adminUserId, userId, adjustmentKind, accountType, asset, referenceId, pageQuery);
+        return new AdminBalanceAdjustmentQueryResponse(page.items().size(), page.items(), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
     private ProductLine currentProductLine() {
         AccountProperties.Kafka kafka = properties == null ? null : properties.getKafka();

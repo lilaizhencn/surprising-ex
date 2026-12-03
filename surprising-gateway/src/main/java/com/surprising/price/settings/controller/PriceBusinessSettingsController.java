@@ -3,11 +3,7 @@ package com.surprising.price.settings.controller;
 import com.surprising.price.settings.model.*;
 import com.surprising.price.settings.service.PriceBusinessSettingsService;
 import com.surprising.trading.api.utils.Guards;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -67,14 +63,11 @@ public class PriceBusinessSettingsController {
         add(specs, initial, "stableFallbackRate", "decimal", 0, 1000000, "稳定币备用汇率", "0 表示禁用备用；大于 0 时仅在无任何缓存且请求失败时使用");
         fields = Collections.unmodifiableMap(specs);
     }
-    private void add(Map<String, Field> specs, JsonNode initial, String key, String kind,
-                     double minimum, double maximum, String label, String help) {
+    private void add(Map<String, Field> specs, JsonNode initial, String key, String kind, double minimum, double maximum, String label, String help) {
         specs.put(key, new Field(kind, minimum, maximum, label, help, initial.get(key)));
     }
     @GetMapping
-    public Map<String, Object> current(@RequestHeader("X-Admin-User-Id") String admin) {
-        return Map.of("config", settings.current(), "fields", fields);
-    }
+    public Map<String, Object> current(@RequestHeader("X-Admin-User-Id") String admin) { return Map.of("config", settings.current(), "fields", fields); }
     @PostMapping
     public PriceSettingsSnapshot update(@RequestHeader("X-Admin-User-Id") String admin, @RequestBody String raw) {
         try {

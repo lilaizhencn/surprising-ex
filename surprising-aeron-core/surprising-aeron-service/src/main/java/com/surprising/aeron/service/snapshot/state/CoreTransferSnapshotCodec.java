@@ -15,12 +15,9 @@ public final class CoreTransferSnapshotCodec {
     private static final int VERSION = 3;
     public static byte[] encode(Map<Long, TransferFundsCommand> transfers) {
         byte[] fields = new SnapshotFields.Writer().list(1, new TreeMap<>(transfers).values(), command -> {
-            return new SnapshotFields.Writer().number(2, command.transferId())
-                    .number(3, SnapshotEnumCodes.encode(command.sourceProductLine()))
-                    .number(4, SnapshotEnumCodes.encode(command.targetProductLine()))
-                    .text(5, command.sourceAccountType()).text(6, command.targetAccountType())
-                    .text(7, command.asset()).number(8, command.amountUnits())
-                    .text(9, command.referenceId()).text(10, command.reason())
+            return new SnapshotFields.Writer().number(2, command.transferId()).number(3, SnapshotEnumCodes.encode(command.sourceProductLine()))
+                    .number(4, SnapshotEnumCodes.encode(command.targetProductLine())).text(5, command.sourceAccountType()).text(6, command.targetAccountType())
+                    .text(7, command.asset()).number(8, command.amountUnits()).text(9, command.referenceId()).text(10, command.reason())
                     .number(11, command.sourceUserId()).number(12, command.targetUserId()).encode();
         }).encode();
         return ByteBuffer.allocate(4 + fields.length).order(ByteOrder.LITTLE_ENDIAN).putInt(VERSION).put(fields).array();
@@ -41,12 +38,8 @@ public final class CoreTransferSnapshotCodec {
         } catch (IllegalArgumentException invalid) { throw new ProtocolException("invalid transfer snapshot", invalid); }
     }
     public static Map<Long, TransferFundsCommand> decode(byte[] payload) {
-        if (payload == null || payload.length < Integer.BYTES * 2) {
-            throw new ProtocolException("truncated transfer snapshot");
-        }
-        if (ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN).getInt() != VERSION) {
-            throw new ProtocolException("unsupported transfer snapshot version");
-        }
+        if (payload == null || payload.length < Integer.BYTES * 2) { throw new ProtocolException("truncated transfer snapshot"); }
+        if (ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN).getInt() != VERSION) { throw new ProtocolException("unsupported transfer snapshot version"); }
         return decodeFields(payload);
     }
 }

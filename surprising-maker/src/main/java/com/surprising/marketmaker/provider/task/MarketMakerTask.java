@@ -28,10 +28,7 @@ public class MarketMakerTask {
         this.wakeups = wakeups;
     }
     @EventListener(ApplicationReadyEvent.class)
-    public void start() {
-        if (!running.compareAndSet(false, true)) return;
-        refreshStrategies();
-    }
+    public void start() { if (!running.compareAndSet(false, true)) return; refreshStrategies(); }
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1000)
     public void refreshStrategies() {
         if (!running.get()) return;
@@ -59,8 +56,7 @@ public class MarketMakerTask {
                 try {
                     if (!taking) wakeups.await(strategy, properties.getEngine().getQuoteWatchdogInterval());
                     if (!running.get()) break;
-                    completed = taking
-                            ? service.runScheduledTrades(strategy.getStrategyId(), strategy.getProductLine())
+                    completed = taking ? service.runScheduledTrades(strategy.getStrategyId(), strategy.getProductLine())
                             : service.runScheduledStrategy(strategy.getStrategyId(), strategy.getProductLine());
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
@@ -69,11 +65,8 @@ public class MarketMakerTask {
                     log.warn("Market-maker worker failed strategyId={} taking={}", strategy.getStrategyId(), taking, ex);
                 }
                 // Quotes follow events; minQuoteInterval coalesces bursty WS updates, and watchdog recovers missed notifications.
-                long delayMillis = taking
-                        ? (properties.getTrade().isEnabled()
-                                ? properties.getEngine().getTradeInterval().toMillis()
-                                : Math.max(500L, properties.getEngine().getTradeInterval().toMillis()))
-                        : properties.getEngine().getMinQuoteInterval().toMillis();
+                long delayMillis = taking ? (properties.getTrade().isEnabled() ? properties.getEngine().getTradeInterval().toMillis()
+                                : Math.max(500L, properties.getEngine().getTradeInterval().toMillis())) : properties.getEngine().getMinQuoteInterval().toMillis();
                 if (!completed) delayMillis = Math.max(100, delayMillis);
                 if (delayMillis > 0) {
                     try { Thread.sleep(delayMillis); }
@@ -82,8 +75,7 @@ public class MarketMakerTask {
             }
         });
     }
-    @PreDestroy
-    public void stop() {
+    @PreDestroy public void stop() {
         running.set(false);
         startedStrategies.clear();
         workers.shutdownNow();

@@ -19,7 +19,5 @@ public record AeronClientCapacity(int commandSessions, int reservedControlSessio
         return new AeronClientCapacity(sessions, reservedControlSessions, commandMailboxCapacity,
                 queryMailboxCapacity, maxCommandInFlightPerSession, maxReservedInFlight, egressFragmentLimit);
     }
-    private static void requirePositive(int value, String name) {
-        CoreGuards.rejectIf(value <= 0, name + " must be positive");
-    }
+    private static void requirePositive(int value, String name) { CoreGuards.rejectIf(value <= 0, name + " must be positive"); }
 }

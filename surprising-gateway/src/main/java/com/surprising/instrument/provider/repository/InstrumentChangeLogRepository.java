@@ -15,8 +15,7 @@ public class InstrumentChangeLogRepository {
     private final JpaSqlOperations jdbc;
     public InstrumentChangeLogRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public long nextId() { return jdbc.queryForObject("SELECT nextval('instrument_change_log_sequence')", Long.class); }
-    public void append(ProductLine line, int instrumentId, String symbol, long id, String operator, String reason,
-                       Instant now, String before, String after) {
+    public void append(ProductLine line, int instrumentId, String symbol, long id, String operator, String reason, Instant now, String before, String after) {
         Guards.rejectIf(Guards.isBlank(operator) || Guards.isBlank(reason), "instrument change operator and reason are required");
         jdbc.update("""
                 INSERT INTO instrument_change_log(product_line,instrument_id,symbol,change_id,operator_id,reason,changed_at,before_values,after_values)

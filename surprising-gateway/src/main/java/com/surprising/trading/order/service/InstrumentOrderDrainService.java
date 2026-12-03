@@ -21,8 +21,7 @@ public class InstrumentOrderDrainService {
     private final ApplicationEventPublisher eventPublisher;
     @Autowired
     public InstrumentOrderDrainService(TradingOrderProperties properties, OrderAdminService orderAdminService,
-                                       AlgoOrderService algoOrderService, TriggerOrderService triggerOrderService,
-                                       ApplicationEventPublisher eventPublisher) {
+                                       AlgoOrderService algoOrderService, TriggerOrderService triggerOrderService, ApplicationEventPublisher eventPublisher) {
         this.properties = properties;
         this.orderAdminService = orderAdminService;
         this.algoOrderService = algoOrderService;
@@ -34,8 +33,7 @@ public class InstrumentOrderDrainService {
         if (event != null) { drain(event); }
     }
     public void drain(InstrumentEvent event) {
-        if (event.status() != InstrumentStatus.SETTLING
-                || event.productLine() != properties.getProductLine()) {
+        if (event.status() != InstrumentStatus.SETTLING || event.productLine() != properties.getProductLine()) {
             return;
         }
         String instrumentId = Integer.toString(event.instrumentId());

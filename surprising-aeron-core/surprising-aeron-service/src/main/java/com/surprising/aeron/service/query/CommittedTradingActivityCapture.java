@@ -5,10 +5,7 @@ import com.surprising.aeron.protocol.export.CoreExportModels.CommittedTradingAct
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import java.math.BigInteger;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
+import java.util.*;
 import org.agrona.collections.LongHashSet;
 
 /** Owner 线程采集当前交易活动汇总。 */
@@ -57,8 +54,7 @@ public final class CommittedTradingActivityCapture {
                 });
             }
             var instruments = new ArrayList<CommittedTradingActivity.Instrument>(values.size());
-            values.forEach((symbol, t) -> instruments.add(new CommittedTradingActivity.Instrument(
-                    identities.instrumentId(symbol), t.orders, t.openQuantity,
+            values.forEach((symbol, t) -> instruments.add(new CommittedTradingActivity.Instrument(identities.instrumentId(symbol), t.orders, t.openQuantity,
                     t.positions, t.users.size(), t.longs, t.shorts, t.longQuantity, t.shortQuantity)));
             instruments.sort(Comparator.comparing(CommittedTradingActivity.Instrument::instrumentId));
             return new CommittedTradingActivity(counts[0], users.size(), counts[1], counts[2], counts[3], List.copyOf(instruments));

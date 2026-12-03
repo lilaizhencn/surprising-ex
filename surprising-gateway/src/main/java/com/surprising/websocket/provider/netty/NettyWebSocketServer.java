@@ -46,38 +46,26 @@ public class NettyWebSocketServer implements SmartLifecycle {
         this.channelHandler = new NettyWebSocketChannelHandler(handler);
     }
     public int getPort() { return boundPort; }
-    @Override
-    public synchronized void start() {
+    @Override public synchronized void start() {
         if (running || !properties.getNetty().isEnabled()) { return; }
         var netty = properties.getNetty();
         int bossThreads = Math.max(1, netty.getBossThreads());
         int workerThreads = Math.max(0, netty.getWorkerThreads());
         bossGroup = new NioEventLoopGroup(bossThreads);
         workerGroup = new NioEventLoopGroup(workerThreads);
-        var waterMark = new WriteBufferWaterMark(Math.max(1024, netty.getWriteBufferLowWaterMark()),
-                Math.max(2048, netty.getWriteBufferHighWaterMark()));
+        var waterMark = new WriteBufferWaterMark(Math.max(1024, netty.getWriteBufferLowWaterMark()), Math.max(2048, netty.getWriteBufferHighWaterMark()));
         long idleSeconds = netty.getIdleTimeout() == null ? 0L : Math.max(0L, netty.getIdleTimeout().toSeconds());
         int maxFramePayload = Math.max(1024, netty.getMaxFramePayloadLength());
-        ServerBootstrap bootstrap = new ServerBootstrap()
-                .group(bossGroup, workerGroup)
-                .channel(NioServerSocketChannel.class)
-                .option(ChannelOption.SO_BACKLOG, 4096)
-                .option(ChannelOption.SO_REUSEADDR, true)
-                .childOption(ChannelOption.TCP_NODELAY, true)
-                .childOption(ChannelOption.SO_KEEPALIVE, true)
-                .childOption(ChannelOption.WRITE_BUFFER_WATER_MARK, waterMark)
-                .childHandler(new ChannelInitializer<SocketChannel>() {
-                    @Override
-                    protected void initChannel(SocketChannel ch) {
+        ServerBootstrap bootstrap = new ServerBootstrap().group(bossGroup, workerGroup).channel(NioServerSocketChannel.class).option(ChannelOption.SO_BACKLOG, 4096)
+                .option(ChannelOption.SO_REUSEADDR, true).childOption(ChannelOption.TCP_NODELAY, true).childOption(ChannelOption.SO_KEEPALIVE, true)
+                .childOption(ChannelOption.WRITE_BUFFER_WATER_MARK, waterMark).childHandler(new ChannelInitializer<SocketChannel>() {
+                    @Override protected void initChannel(SocketChannel ch) {
                         var pipeline = ch.pipeline();
                         pipeline.addLast(new HttpServerCodec());
                         pipeline.addLast(new HttpObjectAggregator(65536));
                         pipeline.addLast(new NettyWebSocketHandshakeHandler(properties, clientIpResolver));
-                        if (idleSeconds > 0L) {
-                            pipeline.addLast(new IdleStateHandler(idleSeconds, 0L, 0L, TimeUnit.SECONDS));
-                        }
-                        pipeline.addLast(new WebSocketServerProtocolHandler(
-                                WebSocketApiPaths.WS_V1, null, true, maxFramePayload, false, true));
+                        if (idleSeconds > 0L) { pipeline.addLast(new IdleStateHandler(idleSeconds, 0L, 0L, TimeUnit.SECONDS)); }
+                        pipeline.addLast(new WebSocketServerProtocolHandler(WebSocketApiPaths.WS_V1, null, true, maxFramePayload, false, true));
                         pipeline.addLast(channelHandler);
                     }
                 });
@@ -95,23 +83,12 @@ public class NettyWebSocketServer implements SmartLifecycle {
             throw ex;
         }
     }
-    @Override
-    public synchronized void stop() {
+    @Override public synchronized void stop() {
         running = false;
         boundPort = -1;
-        if (serverChannel != null) {
-            serverChannel.close().syncUninterruptibly();
-            serverChannel = null;
-        }
-        if (workerGroup != null) {
-            workerGroup.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
-            workerGroup = null;
-        }
-        if (bossGroup != null) {
-            bossGroup.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly();
-            bossGroup = null;
-        }
+        if (serverChannel != null) { serverChannel.close().syncUninterruptibly(); serverChannel = null; }
+        if (workerGroup != null) { workerGroup.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly(); workerGroup = null; }
+        if (bossGroup != null) { bossGroup.shutdownGracefully(0, 2, TimeUnit.SECONDS).syncUninterruptibly(); bossGroup = null; }
     }
-    @Override
-    public boolean isRunning() { return running; }
+    @Override public boolean isRunning() { return running; }
 }

@@ -25,9 +25,7 @@ public class C2cPaymentMethodRepository {
     public Optional<C2cPaymentMethod> available(String code, String fiat) {
         return jdbc.queryOptional("SELECT * FROM c2c_payment_methods WHERE code=? AND enabled AND ?=ANY(currencies)", this::read, code, fiat);
     }
-    public Optional<C2cPaymentMethod> find(String code) {
-        return jdbc.queryOptional("SELECT * FROM c2c_payment_methods WHERE code=?", this::read, code);
-    }
+    public Optional<C2cPaymentMethod> find(String code) { return jdbc.queryOptional("SELECT * FROM c2c_payment_methods WHERE code=?", this::read, code); }
     public void insert(C2cPaymentMethod method) {
         jdbc.update("INSERT INTO c2c_payment_methods(code, label, enabled, currencies, requires_bank_name, supports_qr) VALUES(?, ?, ?, ?::text[], ?, ?)",
                 method.code(), method.label(), method.enabled(), "{" + String.join(",", method.currencies()) + "}", method.requiresBankName(), method.supportsQr());

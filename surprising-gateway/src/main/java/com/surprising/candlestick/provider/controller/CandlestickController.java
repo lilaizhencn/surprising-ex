@@ -54,8 +54,7 @@ public class CandlestickController {
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/candles/latest")
     public CandleResponse latestCandle(@RequestParam("instrumentId") String instrumentId, @RequestParam("period") String period) {
         try {
-            return candleQueryService.latest(instrumentId, period)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "candle not found"));
+            return candleQueryService.latest(instrumentId, period).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "candle not found"));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }

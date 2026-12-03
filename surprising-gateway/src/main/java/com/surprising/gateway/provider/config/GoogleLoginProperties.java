@@ -19,7 +19,5 @@ public class GoogleLoginProperties {
     public boolean androidEnabled() {
         return enabled() && androidClientIds != null && !androidClientIds.isEmpty() && androidClientIds.stream().allMatch(GoogleLoginProperties::clientId);
     }
-    private static boolean clientId(String value) {
-        return value != null && value.matches("[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com");
-    }
+    private static boolean clientId(String value) { return value != null && value.matches("[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com"); }
 }

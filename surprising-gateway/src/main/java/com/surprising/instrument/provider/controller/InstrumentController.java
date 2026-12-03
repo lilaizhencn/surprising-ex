@@ -11,13 +11,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
+import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -192,8 +186,7 @@ public class InstrumentController {
         String operator = GatewayUserIdentity.requireAdminUserId(adminUserId);
         try {
             requireAudit(operator, reason);
-            return instrumentService.editStatus(instrumentId, requiredProductLine(queryProductLine, headerProductLine), status,
-                    operator, reason, expectedChangeId);
+            return instrumentService.editStatus(instrumentId, requiredProductLine(queryProductLine, headerProductLine), status, operator, reason, expectedChangeId);
         } catch (InstrumentOperationException conflict) {
             throw httpError(conflict);
         } catch (IllegalArgumentException error) {
@@ -250,10 +243,8 @@ public class InstrumentController {
         String normalized = value.trim();
         String enumName = normalized.toUpperCase(Locale.ROOT).replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {
-            if (productLine.name().equals(enumName)
-                    || productLine.topicSegment().equalsIgnoreCase(normalized)
-                    || productLine.accountTypeCode().equalsIgnoreCase(normalized)
-                    || productLine.contractTypeCode().equalsIgnoreCase(normalized)) {
+            if (productLine.name().equals(enumName) || productLine.topicSegment().equalsIgnoreCase(normalized)
+                    || productLine.accountTypeCode().equalsIgnoreCase(normalized) || productLine.contractTypeCode().equalsIgnoreCase(normalized)) {
                 return productLine;
             }
         }

@@ -33,11 +33,8 @@ public class CustodyWalletWebhookRepository {
                 now, now, eventId);
     }
     public void markFailed(String eventId, String errorMessage, Instant now) {
-        String msg = errorMessage == null ? "wallet webhook processing failed"
-                : errorMessage.substring(0, Math.min(errorMessage.length(), 500));
-        jdbcTemplate.update(
-                "UPDATE gateway_wallet_webhook_events SET status = 'FAILED', error_message = ?, updated_at = ? WHERE event_id = ?",
-                msg, now, eventId);
+        String msg = errorMessage == null ? "wallet webhook processing failed" : errorMessage.substring(0, Math.min(errorMessage.length(), 500));
+        jdbcTemplate.update("UPDATE gateway_wallet_webhook_events SET status = 'FAILED', error_message = ?, updated_at = ? WHERE event_id = ?", msg, now, eventId);
     }
     public enum ClaimResult { CLAIMED, PROCESSED, IN_PROGRESS }
     private record EventState(String eventType, String bodySha256, String status) {}

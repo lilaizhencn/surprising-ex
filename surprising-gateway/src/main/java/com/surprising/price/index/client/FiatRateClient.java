@@ -20,18 +20,11 @@ public class FiatRateClient {
     public FiatRateClient(IndexPriceProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(properties.getHttp().getConnectTimeout())
-                .proxy(properties.getHttp().proxySelector())
-                .build();
+        this.httpClient = HttpClient.newBuilder().connectTimeout(properties.getHttp().getConnectTimeout()).proxy(properties.getHttp().proxySelector()).build();
     }
     public FiatRateSnapshot fetch(String baseCurrency, IndexPriceProperties.Fiat fiat) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(fiat.getBaseUrl() + fiat.getPath()
-                    .replace("{base}", baseCurrency)))
-                .timeout(properties.getHttp().getRequestTimeout())
-                .header("User-Agent", properties.getHttp().getUserAgent())
-                .GET()
-                .build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create(fiat.getBaseUrl() + fiat.getPath().replace("{base}", baseCurrency)))
+                .timeout(properties.getHttp().getRequestTimeout()).header("User-Agent", properties.getHttp().getUserAgent()).GET().build();
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "fiat rate http status " + response.statusCode());
         JsonNode root = objectMapper.readTree(response.body());
@@ -42,7 +35,6 @@ public class FiatRateClient {
             if (!value.isNull() && !value.asString().isBlank()) rates.put(currency, value.asString());
         }
         return new FiatRateSnapshot(root.path("provider").asString(fiat.getProvider()), root.hasNonNull("time_last_update_unix")
-                        ? Instant.ofEpochSecond(root.path("time_last_update_unix").asLong()) : Instant.now(),
-                java.util.Collections.unmodifiableMap(rates));
+                        ? Instant.ofEpochSecond(root.path("time_last_update_unix").asLong()) : Instant.now(), java.util.Collections.unmodifiableMap(rates));
     }
 }

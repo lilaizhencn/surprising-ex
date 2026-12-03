@@ -4,9 +4,7 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -17,17 +15,13 @@ public class AeronCancelAllAfterStore {
         command(userId, CoreCancelAllAfterCommand.set(symbolScope, countdownMillis, now.toEpochMilli()));
         return exact(userId, symbolScope).orElseThrow(() -> new IllegalStateException("Aeron timer write not visible"));
     }
-    public List<CoreCancelAllAfterView> due(Instant now, int limit) {
-        return aeron.cancelAllAfterTimers(0, "", now.toEpochMilli(), limit);
-    }
+    public List<CoreCancelAllAfterView> due(Instant now, int limit) { return aeron.cancelAllAfterTimers(0, "", now.toEpochMilli(), limit); }
     public Optional<CoreCancelAllAfterView> claim(CoreCancelAllAfterView timer, Instant now) {
         boolean applied = aeron.tryCommand(CoreMessageType.UPDATE_CANCEL_ALL_AFTER, UUID.randomUUID(), timer.userId(),
-                CoreCancelAllAfterCodec.encodeCommand(CoreCancelAllAfterCommand.claim(timer.symbolScope(),
-                        timer.revision(), now.toEpochMilli())));
+                CoreCancelAllAfterCodec.encodeCommand(CoreCancelAllAfterCommand.claim(timer.symbolScope(), timer.revision(), now.toEpochMilli())));
         if (!applied) return Optional.empty();
         long claimedRevision = Math.incrementExact(timer.revision());
-        return exact(timer.userId(), timer.symbolScope())
-                .filter(value -> value.revision() == claimedRevision
+        return exact(timer.userId(), timer.symbolScope()).filter(value -> value.revision() == claimedRevision
                         && value.status() == CoreCancelAllAfterStatus.TRIGGERING);
     }
     public void complete(CoreCancelAllAfterView timer, Instant now) {
@@ -40,8 +34,7 @@ public class AeronCancelAllAfterStore {
         return aeron.cancelAllAfterTimers(userId, symbolScope, 0, 1).stream().findFirst();
     }
     private void command(long userId, CoreCancelAllAfterCommand command) {
-        aeron.command(CoreMessageType.UPDATE_CANCEL_ALL_AFTER, commandId(userId, command), userId,
-                CoreCancelAllAfterCodec.encodeCommand(command));
+        aeron.command(CoreMessageType.UPDATE_CANCEL_ALL_AFTER, commandId(userId, command), userId, CoreCancelAllAfterCodec.encodeCommand(command));
     }
     private UUID commandId(long userId, CoreCancelAllAfterCommand command) {
         String key = "CANCEL_AFTER:" + command.action() + ':' + userId + ':' + command.symbolScope()

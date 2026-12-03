@@ -16,9 +16,7 @@ public class TelegramBotSecurityService {
         this.repository = repository;
         this.verificationService = verificationService;
     }
-    public TelegramSecuritySettings getSettings(long userId) {
-        return repository.findSettings(userId).orElseGet(() -> TelegramSecuritySettings.defaultFor(userId));
-    }
+    public TelegramSecuritySettings getSettings(long userId) { return repository.findSettings(userId).orElseGet(() -> TelegramSecuritySettings.defaultFor(userId)); }
     public void updateSecurityMode(long userId, TelegramSecurityMode mode) {
         Guards.rejectStateIf(mode == TelegramSecurityMode.TRADE_PASSWORD && !getSettings(userId).hasTradePin(), "请先设置 6 位交易密码，再启用交易密码验证模式");
         repository.upsertMode(userId, mode, Instant.now());
@@ -32,9 +30,7 @@ public class TelegramBotSecurityService {
     }
     public boolean verifyPin(long userId, String pin) {
         if (!isSixDigits(pin)) return false;
-        return repository.findTradePinHash(userId)
-                .map(expected -> Sha256Digests.constantTimeEquals(hashPin(userId, pin), expected))
-                .orElse(false);
+        return repository.findTradePinHash(userId).map(expected -> Sha256Digests.constantTimeEquals(hashPin(userId, pin), expected)).orElse(false);
     }
     public boolean verifyActionSecurity(long userId, String sceneCode, String credential) {
         return switch (getSettings(userId).securityMode()) {

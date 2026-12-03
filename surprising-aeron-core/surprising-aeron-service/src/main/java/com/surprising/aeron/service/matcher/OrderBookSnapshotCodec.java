@@ -15,12 +15,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.zip.CRC32C;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -78,38 +73,30 @@ public final class OrderBookSnapshotCodec {
             CoreGuards.rejectIf(bodyLength > maximumSnapshotBytes - Long.BYTES, "matcher snapshot exceeds maximum size");
             byte[] encoded = new byte[bodyLength + Long.BYTES];
             body.copyTo(encoded);
-            ByteBuffer.wrap(encoded, bodyLength, Long.BYTES)
-                    .putLong(Integer.toUnsignedLong(checksum(encoded, 0, bodyLength)));
+            ByteBuffer.wrap(encoded, bodyLength, Long.BYTES).putLong(Integer.toUnsignedLong(checksum(encoded, 0, bodyLength)));
             return encoded;
         } catch (IOException exception) {
             throw new IllegalStateException("unable to encode matcher snapshot", exception);
         }
     }
     public static OrderBookSnapshot decode(byte[] encoded, LaneTopology deploymentTopology) {
-        if (encoded != null && encoded.length > HARD_MAX_SNAPSHOT_BYTES) {
-            throw new ProtocolException("matcher snapshot exceeds maximum size");
-        }
+        if (encoded != null && encoded.length > HARD_MAX_SNAPSHOT_BYTES) { throw new ProtocolException("matcher snapshot exceeds maximum size"); }
         if (encoded == null || encoded.length < 64) throw new ProtocolException("matcher snapshot is truncated");
         long storedChecksum = ByteBuffer.wrap(encoded, encoded.length - Long.BYTES, Long.BYTES).getLong();
         int actualChecksum = checksum(encoded, 0, encoded.length - Long.BYTES);
-        if (storedChecksum != Integer.toUnsignedLong(actualChecksum)) {
-            throw new ProtocolException("matcher snapshot checksum mismatch");
-        }
+        if (storedChecksum != Integer.toUnsignedLong(actualChecksum)) { throw new ProtocolException("matcher snapshot checksum mismatch"); }
         try (DataInputStream input = new DataInputStream(new ByteArrayInputStream(encoded, 0, encoded.length - Long.BYTES))) {
             if (input.readInt() != MAGIC) throw new ProtocolException("invalid matcher snapshot magic");
             int version = input.readInt();
             if (version != VERSION) throw new ProtocolException("unsupported matcher snapshot version: " + version);
             ProductLine productLine = ProductLineWireCode.decode(input.readInt());
             LaneTopology topology = new LaneTopology(input.readInt(), input.readInt(), input.readLong(),
-                    deploymentTopology.matcherWindowSize(), deploymentTopology.matchingCompletionCapacity(),
-                    deploymentTopology.accountLaneQueueCapacity());
+                    deploymentTopology.matcherWindowSize(), deploymentTopology.matchingCompletionCapacity(), deploymentTopology.accountLaneQueueCapacity());
             long snapshotId = input.readLong();
             long coreSequence = input.readLong();
             long matcherSequence = input.readLong();
             int progressCount = readCount(input, "matcher shard progress");
-            if (progressCount != topology.matchingEngineCount() + 1) {
-                throw new ProtocolException("invalid matcher shard progress count");
-            }
+            if (progressCount != topology.matchingEngineCount() + 1) { throw new ProtocolException("invalid matcher shard progress count"); }
             List<ShardProgress> matcherShardProgress = new ArrayList<>(progressCount);
             for (int index = 0; index < progressCount; index++) {
                 matcherShardProgress.add(new ShardProgress(input.readInt(), input.readLong()));
@@ -133,29 +120,20 @@ public final class OrderBookSnapshotCodec {
                 if (userId <= 0 || !users.add(userId)) throw new ProtocolException("invalid matcher user registry");
             }
             int moduleCount = readCount(input, "module");
-            if (moduleCount != topology.matchingEngineCount()) {
-                throw new ProtocolException("invalid matcher module count");
-            }
+            if (moduleCount != topology.matchingEngineCount()) { throw new ProtocolException("invalid matcher module count"); }
             List<SerializedModule> modules = new ArrayList<>(moduleCount);
             for (int index = 0; index < moduleCount; index++) {
                 int typeOrdinal = input.readInt();
-                if (typeOrdinal < 0 || typeOrdinal >= SerializedModuleType.values().length) {
-                    throw new ProtocolException("invalid matcher module type");
-                }
+                if (typeOrdinal < 0 || typeOrdinal >= SerializedModuleType.values().length) { throw new ProtocolException("invalid matcher module type"); }
                 int instanceId = input.readInt();
                 long sequence = input.readLong();
                 long timestampNs = input.readLong();
                 int length = input.readInt();
                 long moduleChecksum = input.readLong();
-                if (length <= 0 || length > MAX_MODULE_BYTES || length > input.available()) {
-                    throw new ProtocolException("invalid matcher module length");
-                }
+                if (length <= 0 || length > MAX_MODULE_BYTES || length > input.available()) { throw new ProtocolException("invalid matcher module length"); }
                 byte[] data = input.readNBytes(length);
-                if (moduleChecksum != Integer.toUnsignedLong(checksum(data))) {
-                    throw new ProtocolException("matcher module checksum mismatch");
-                }
-                modules.add(new SerializedModule(snapshotId, sequence, timestampNs,
-                        SerializedModuleType.values()[typeOrdinal], instanceId, data));
+                if (moduleChecksum != Integer.toUnsignedLong(checksum(data))) { throw new ProtocolException("matcher module checksum mismatch"); }
+                modules.add(new SerializedModule(snapshotId, sequence, timestampNs, SerializedModuleType.values()[typeOrdinal], instanceId, data));
             }
             if (input.available() != 0) throw new ProtocolException("trailing matcher snapshot bytes");
             return new OrderBookSnapshot(productLine, topology, snapshotId, coreSequence,
@@ -180,9 +158,7 @@ public final class OrderBookSnapshotCodec {
     }
     private static String readText(DataInputStream input) throws IOException {
         int length = input.readInt();
-        if (length <= 0 || length > 256 || length > input.available()) {
-            throw new ProtocolException("invalid matcher text length");
-        }
+        if (length <= 0 || length > 256 || length > input.available()) { throw new ProtocolException("invalid matcher text length"); }
         return new String(input.readNBytes(length), StandardCharsets.UTF_8);
     }
     private static int checksum(byte[] data) { return checksum(data, 0, data.length); }
@@ -193,14 +169,9 @@ public final class OrderBookSnapshotCodec {
     }
     private static final class BoundedByteArrayOutputStream extends ByteArrayOutputStream {
         private final int maximumBytes;
-        private BoundedByteArrayOutputStream(int maximumBytes) {
-            super(Math.min(8 * 1024, maximumBytes));
-            this.maximumBytes = maximumBytes;
-        }
-        @Override
-        public synchronized void write(int value) { requireCapacity(1); super.write(value); }
-        @Override
-        public synchronized void write(byte[] data, int offset, int length) {
+        private BoundedByteArrayOutputStream(int maximumBytes) { super(Math.min(8 * 1024, maximumBytes)); this.maximumBytes = maximumBytes; }
+        @Override public synchronized void write(int value) { requireCapacity(1); super.write(value); }
+        @Override public synchronized void write(byte[] data, int offset, int length) {
             requireCapacity(length);
             super.write(data, offset, length);
         }
