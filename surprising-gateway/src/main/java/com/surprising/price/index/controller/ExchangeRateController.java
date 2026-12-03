@@ -1,12 +1,11 @@
 package com.surprising.price.index.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.PriceApiPaths;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.service.ExchangeRateService;
-import java.math.BigDecimal;
 import com.surprising.price.index.utils.CurrencyFormats;
+import com.surprising.trading.api.utils.Guards;
+import java.math.BigDecimal;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class ExchangeRateController {
-
     private final ExchangeRateService exchangeRateService;
 
     public ExchangeRateController(ExchangeRateService exchangeRateService) {

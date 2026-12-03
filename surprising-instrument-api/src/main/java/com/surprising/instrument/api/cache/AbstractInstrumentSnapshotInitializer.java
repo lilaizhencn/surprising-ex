@@ -1,8 +1,7 @@
 package com.surprising.instrument.api.cache;
 
-import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
-
 import com.surprising.instrument.api.client.InstrumentRpcApi;
+import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 import com.surprising.product.api.ProductLine;
 import jakarta.annotation.PostConstruct;
 import java.util.Set;
@@ -14,7 +13,6 @@ import java.util.Set;
  * 产品线集合仍由业务模块自己决定，因此不会改变四条产品线的进程隔离。</p>
  */
 public abstract class AbstractInstrumentSnapshotInitializer {
-
     private final InstrumentRpcApi instrumentRpcApi;
     protected final InstrumentSnapshotCache snapshotCache;
 

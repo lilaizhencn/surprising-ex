@@ -1,8 +1,7 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.*;
-
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.ArrayList;

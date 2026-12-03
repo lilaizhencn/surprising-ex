@@ -4,8 +4,7 @@ import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.AdjustInsuranceFundCommand;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.treasury.SystemLedgerCommand;
-import com.surprising.aeron.service.treasury.SystemFunds;
+import com.surprising.aeron.service.treasury.*;
 
 /** 保险基金调整的财库控制任务，持有金额输入、回滚范围及完成状态。请求解码与提交发布由 Owner 派发入口负责。 */
 public final class InsuranceFundCommands {
@@ -24,7 +23,6 @@ public final class InsuranceFundCommands {
         private int assetId;
         private long deltaUnits, nextRevision;
         private boolean done;
-
         void init(AccountBook accountBook, int assetId, long deltaUnits, long nextRevision) {
             initializeLedgerCommand(accountBook);
             this.assetId = assetId;
@@ -32,14 +30,12 @@ public final class InsuranceFundCommands {
             this.nextRevision = nextRevision;
             this.done = false;
         }
-
         @Override protected void applyLedger(SystemFunds ledger) {
             long current = ledger.insurance(assetId);
             if (deltaUnits < 0 && Math.negateExact(deltaUnits) > current)
                 throw new CoreStateRejectedException("INSUFFICIENT_AVAILABLE_BALANCE", "insurance fund balance is insufficient");
             ledger.adjustInsurance(assetId, deltaUnits);
         }
-
         @Override public boolean getAsBoolean() {
             if (!done) {
                 accountBook.dispatchLedgerCommand(this);

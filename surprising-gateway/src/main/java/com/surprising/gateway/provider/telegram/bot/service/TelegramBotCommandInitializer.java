@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramBotCommandInitializer implements ApplicationRunner {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramBotCommandInitializer.class);
     private static final List<String> CMDS = List.of("start", "assets", "market", "positions", "orders", "trade", "deposit", "withdraw", "transfer", "settings");
     private static final List<String> EN = List.of("Open trading terminal & dashboard", "View multi-account balances & equity",

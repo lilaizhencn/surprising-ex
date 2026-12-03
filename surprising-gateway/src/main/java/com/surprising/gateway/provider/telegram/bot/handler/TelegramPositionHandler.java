@@ -1,10 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.account.api.model.AccountApiModels.*;
-
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
@@ -12,7 +9,7 @@ import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -25,7 +22,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramPositionHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramPositionHandler.class);
 
     private final GatewayProductServices products;
@@ -42,10 +38,8 @@ public class TelegramPositionHandler {
         long userId = authHandler.resolveUserId(tgUser);
         List<PositionResponse> active = new ArrayList<>();
         for (ProductLine line : enabledLines(products, PERP_LINES)) active.addAll(loadActivePositions(userId, line));
-
         StringBuilder sb = new StringBuilder("📈 <b>合约持仓与盈亏看板</b>\n" + DIV_LONG + "\n");
         var markup = TelegramInlineKeyboardMarkup.builder();
-
         if (active.isEmpty()) {
             sb.append("<i>您当前暂无未平仓合约持仓。</i>\n\n💡 您可以随时进行快捷开仓，或在 Mini App 中体验全功能交易！\n");
             markup.addRow(cb("⚡ 快捷开多 BTC", "trade:fast:BTC-USDT:BUY"), cb("🔴 快捷做空 BTC", "trade:fast:BTC-USDT:SELL"))
@@ -97,7 +91,6 @@ public class TelegramPositionHandler {
         long userId = authHandler.resolveUserId(tgUser);
         String clientOrderId = "tg_close_" + UUID.randomUUID().toString().substring(0, 12);
         var req = new ClosePositionRequest(userId, clientOrderId, instrumentId, MarginMode.valueOf(marginModeStr), PositionSide.NET);
-
         boolean closed = false;
         String errorMsg = null;
         for (ProductLine line : enabledLines(products, PERP_LINES)) {

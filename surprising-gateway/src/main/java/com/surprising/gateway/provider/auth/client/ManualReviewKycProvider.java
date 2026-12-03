@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import org.springframework.stereotype.Component;
 

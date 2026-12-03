@@ -1,21 +1,19 @@
 package com.surprising.gateway.provider.service;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

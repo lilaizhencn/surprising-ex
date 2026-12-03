@@ -1,18 +1,15 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade;
 import com.surprising.marketmaker.provider.model.StrategyRuntimeState;
+import com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade;
 import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -47,13 +44,9 @@ final class MarketMakerSimulatedTrades {
                        long cycleSequence, String instrumentId, InstrumentResponse instrument,
                        MarkPriceResponse markPrice, Instant now) {
         MarketMakerProperties.Trade trade = properties.getTrade();
-        if (!trade.isEnabled()) {
-            return false;
-        }
+        if (!trade.isEnabled()) { return false; }
         long accountId = activeTradeAccount(strategy, cycleSequence);
-        if (accountId <= 0) {
-            return false;
-        }
+        if (accountId <= 0) { return false; }
         List<ExternalTrade> prints = referenceMarketProvider.drainTrades(instrumentId, strategy.getProductLine(),
                 trade.getOrdersPerBatch() * 2);
         if (prints.isEmpty()) return false;
@@ -142,9 +135,7 @@ final class MarketMakerSimulatedTrades {
         List<Long> accountIds = properties.getTrade().getAccountIds().isEmpty()
                 ? strategy.getAccountIds()
                 : properties.getTrade().getAccountIds();
-        if (Guards.isEmpty(accountIds)) {
-            return 0L;
-        }
+        if (Guards.isEmpty(accountIds)) { return 0L; }
         return accountIds.get((int) Math.floorMod(cycleSequence, accountIds.size()));
     }
 
@@ -152,12 +143,8 @@ final class MarketMakerSimulatedTrades {
                            InstrumentResponse instrument, OrderBookSnapshotResponse orderBook,
                            MarkPriceResponse markPrice) {
         long anchor = MakerSimulatedTradeSupport.markPriceTicks(instrument, markPrice);
-        if (anchor <= 0) {
-            anchor = MakerSimulatedTradeSupport.midPriceTicks(orderBook);
-        }
-        if (anchor <= 0) {
-            return currentVolatility(strategy, instrumentId);
-        }
+        if (anchor <= 0) { anchor = MakerSimulatedTradeSupport.midPriceTicks(orderBook); }
+        if (anchor <= 0) { return currentVolatility(strategy, instrumentId); }
         return priceStates.computeIfAbsent(
                 MarketMakerParameterSupport.strategyKey(strategy) + ":" + instrumentId,
                 ignored -> new PriceState()).observe(anchor);
@@ -172,7 +159,6 @@ final class MarketMakerSimulatedTrades {
         private final ReentrantLock lock = new ReentrantLock();
         private long lastPriceTicks;
         private volatile long volatilityTicks;
-
         private long observe(long priceTicks) {
             lock.lock();
             try {
@@ -187,9 +173,6 @@ final class MarketMakerSimulatedTrades {
                 lock.unlock();
             }
         }
-
-        private long volatilityTicks() {
-            return volatilityTicks;
-        }
+        private long volatilityTicks() { return volatilityTicks; }
     }
 }

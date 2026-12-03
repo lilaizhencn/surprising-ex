@@ -1,8 +1,8 @@
 package com.surprising.price.index.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.FiatRateSnapshot;
+import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

@@ -1,19 +1,13 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.position.Position;
-
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.matcher.OrderCancelResult;
-import com.surprising.aeron.service.matcher.OrderMatchingResult;
-import com.surprising.aeron.service.result.OrderSource;
-import com.surprising.aeron.service.result.ResponseSlotPool;
+import com.surprising.aeron.service.matcher.*;
+import com.surprising.aeron.service.position.Position;
+import com.surprising.aeron.service.result.*;
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
 import exchange.core2.core.common.MatcherEventType;
@@ -61,9 +55,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         // 各项由所属账户提供结果，未变化或拒绝项也如此，避免 Owner 再查发布表。
         return true;
     }
-    @Override public boolean resultPrepared(int index) {
-        return items.get(index).laneResultPrepared;
-    }
+    @Override public boolean resultPrepared(int index) { return items.get(index).laneResultPrepared; }
     @Override public void matcherResult(int index, boolean accepted) {
         int itemIndex = kind == OrderBatchKind.CANCEL ? cancellationChunkStart + index : index;
         OrderBatchItem item = items.get(itemIndex);
@@ -287,7 +279,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         decodedCommand = null;
         changedUserIds.clear();
         runtimeChangedOrderIds.clear();
-
         nextIndex = 0;
         tradeCount = 0;
         responseOrder.clear();
@@ -381,7 +372,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         private List<Long> closeCapacityCancellations = List.of();
         private volatile boolean completed = true;
         private boolean accountDispatched;
-
         public void prepare(com.surprising.aeron.service.core.AccountBook accountBook,
                 com.surprising.aeron.service.core.identity.IdIndex identities,
                 long sequence, long userId, UUID commandId, com.surprising.aeron.protocol.PlaceOrderCommand command,
@@ -408,9 +398,7 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             accountDispatched = false;
             completed = false;
         }
-
         @Override public boolean getAsBoolean() { return pollOrderCheck(); }
-
         public boolean pollOrderCheck() {
             accountBook.assertOwner();
             if (!accountDispatched) {
@@ -419,7 +407,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
             }
             return accountBook.pollControlLanes();
         }
-
         @Override public Object apply(int laneId) {
             com.surprising.aeron.service.account.AccountPartition lane = accountBook.currentLaneCommandScope();
             CoreGuards.rejectStateIf(lane == null || lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId), "batch place reservation requires its Account Lane");
@@ -454,12 +441,10 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
                 completed = true;
             }
         }
-
         public Order admittedOrder() {
             CoreGuards.rejectStateIf(admittedOrder == null, "batch reservation has not completed");
             return admittedOrder;
         }
-
         public void clear() {
             if (!completed) return;
             clearResolvedOrder();

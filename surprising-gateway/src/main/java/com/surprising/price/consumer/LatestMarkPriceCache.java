@@ -1,10 +1,8 @@
 package com.surprising.price.consumer;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
-
 import com.surprising.price.api.model.PriceApiModels.*;
-
+import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,15 +17,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class LatestMarkPriceCache {
-
     private final MarkPriceConsumerProperties properties;
     private final Clock clock;
     private final ConcurrentMap<String, MarkPriceEvent> latestBySymbol = new ConcurrentHashMap<>();
 
     @Autowired
-    public LatestMarkPriceCache(MarkPriceConsumerProperties properties) {
-        this(properties, Clock.systemUTC());
-    }
+    public LatestMarkPriceCache(MarkPriceConsumerProperties properties) { this(properties, Clock.systemUTC()); }
 
     LatestMarkPriceCache(MarkPriceConsumerProperties properties, Clock clock) {
         this.properties = properties;
@@ -46,9 +41,7 @@ public class LatestMarkPriceCache {
         return Optional.ofNullable(latestBySymbol.get(normalizeSymbol(instrumentId)));
     }
 
-    public Optional<MarkPriceEvent> fresh(String instrumentId) {
-        return latest(instrumentId).filter(this::isFresh);
-    }
+    public Optional<MarkPriceEvent> fresh(String instrumentId) { return latest(instrumentId).filter(this::isFresh); }
 
     public Optional<MarkPriceEvent> fresh(String instrumentId, Duration maxAge) {
         Guards.rejectIf(maxAge == null || maxAge.isZero() || maxAge.isNegative(), "maxAge must be positive");
@@ -65,9 +58,7 @@ public class LatestMarkPriceCache {
         return event;
     }
 
-    public boolean isFresh(MarkPriceEvent event) {
-        return isFresh(event, properties.getMaxAge());
-    }
+    public boolean isFresh(MarkPriceEvent event) { return isFresh(event, properties.getMaxAge()); }
 
     private boolean isFresh(MarkPriceEvent event, Duration maxAge) {
         Instant now = clock.instant();
@@ -75,9 +66,7 @@ public class LatestMarkPriceCache {
                 && !event.eventTime().isBefore(now.minus(maxAge));
     }
 
-    public List<MarkPriceEvent> freshSnapshots() {
-        return freshSnapshots(properties.getMaxAge());
-    }
+    public List<MarkPriceEvent> freshSnapshots() { return freshSnapshots(properties.getMaxAge()); }
 
     public List<MarkPriceEvent> freshSnapshots(Duration maxAge) {
         Guards.rejectIf(maxAge == null || maxAge.isZero() || maxAge.isNegative(), "maxAge must be positive");
@@ -87,9 +76,7 @@ public class LatestMarkPriceCache {
                 .toList();
     }
 
-    public Duration maxAge() {
-        return properties.getMaxAge();
-    }
+    public Duration maxAge() { return properties.getMaxAge(); }
 
     private void validate(MarkPriceEvent event, Instant now) {
         Guards.rejectIf(event == null || event.productLine() == null || event.productLine() != properties.getProductLine(), "mark price product line does not match consumer");

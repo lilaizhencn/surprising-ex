@@ -32,7 +32,6 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 public class NettyWebSocketServer implements SmartLifecycle {
-
     private final WebSocketProperties properties;
     private final ClientIpResolver clientIpResolver;
     private final NettyWebSocketChannelHandler channelHandler;
@@ -51,15 +50,11 @@ public class NettyWebSocketServer implements SmartLifecycle {
         this.channelHandler = new NettyWebSocketChannelHandler(handler);
     }
 
-    public int getPort() {
-        return boundPort;
-    }
+    public int getPort() { return boundPort; }
 
     @Override
     public synchronized void start() {
-        if (running || !properties.getNetty().isEnabled()) {
-            return;
-        }
+        if (running || !properties.getNetty().isEnabled()) { return; }
         var netty = properties.getNetty();
         int bossThreads = Math.max(1, netty.getBossThreads());
         int workerThreads = Math.max(0, netty.getWorkerThreads());
@@ -70,7 +65,6 @@ public class NettyWebSocketServer implements SmartLifecycle {
                 Math.max(2048, netty.getWriteBufferHighWaterMark()));
         long idleSeconds = netty.getIdleTimeout() == null ? 0L : Math.max(0L, netty.getIdleTimeout().toSeconds());
         int maxFramePayload = Math.max(1024, netty.getMaxFramePayloadLength());
-
         ServerBootstrap bootstrap = new ServerBootstrap()
                 .group(bossGroup, workerGroup)
                 .channel(NioServerSocketChannel.class)
@@ -94,12 +88,9 @@ public class NettyWebSocketServer implements SmartLifecycle {
                         pipeline.addLast(channelHandler);
                     }
                 });
-
         try {
             serverChannel = bootstrap.bind(netty.getPort()).sync().channel();
-            if (serverChannel.localAddress() instanceof InetSocketAddress inet) {
-                boundPort = inet.getPort();
-            }
+            if (serverChannel.localAddress() instanceof InetSocketAddress inet) { boundPort = inet.getPort(); }
             running = true;
             log.info("Netty WebSocket server started on port {} path={}", boundPort, WebSocketApiPaths.WS_V1);
         } catch (InterruptedException ex) {
@@ -131,7 +122,5 @@ public class NettyWebSocketServer implements SmartLifecycle {
     }
 
     @Override
-    public boolean isRunning() {
-        return running;
-    }
+    public boolean isRunning() { return running; }
 }

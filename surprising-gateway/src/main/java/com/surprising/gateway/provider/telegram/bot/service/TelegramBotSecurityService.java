@@ -1,17 +1,15 @@
 package com.surprising.gateway.provider.telegram.bot.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.support.Sha256Digests;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecuritySettings;
+import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.repository.TelegramBotSecurityRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
 
 @Service
 public class TelegramBotSecurityService {
-
     private final TelegramBotSecurityRepository repository;
     private final SensitiveActionVerificationService verificationService;
 

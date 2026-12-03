@@ -1,13 +1,12 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.service.CustodyWithdrawalPayloadSupport.json;
 import static com.surprising.gateway.provider.service.CustodyWithdrawalPayloadSupport.stringValue;
-
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels.WithdrawalRecord;
 import com.surprising.gateway.provider.repository.CustodyWithdrawalRepository;
 import com.surprising.gateway.provider.support.JsonMappers;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.stereotype.Service;

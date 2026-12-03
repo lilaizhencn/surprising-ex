@@ -1,17 +1,15 @@
 package com.surprising.realtime.api;
 
-import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.RealtimeFrameCodec;
-import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.product.api.ProductLine;
+import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.realtime.api.exception.ReadViewUnavailableException;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 
 /** Router owns one expiring full book per product/instrument; readers never query trading Core. */
 public final class ValkeyMarketData {
@@ -48,19 +46,15 @@ public final class ValkeyMarketData {
             String value = results.get(0);
             String epoch = results.get(1);
             if (value == null || epoch == null) throw unavailable();
-
             int firstNewline = value.indexOf('\n');
             if (firstNewline <= 0) throw unavailable();
             int secondNewline = value.indexOf('\n', firstNewline + 1);
             if (secondNewline <= firstNewline + 1) throw unavailable();
-
             String storedEpoch = value.substring(0, firstNewline);
             if (!storedEpoch.equals(epoch)) throw unavailable();
-
             long receivedAt = Long.parseLong(value.substring(firstNewline + 1, secondNewline));
             long readAt = System.currentTimeMillis();
             if (receivedAt > readAt || readAt - receivedAt >= MAX_AGE_MILLIS) throw unavailable();
-
             String payloadBase64 = value.substring(secondNewline + 1);
             var frame = RealtimeFrameCodec.decode(Base64.getDecoder().decode(payloadBase64));
             if (frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.BOOK

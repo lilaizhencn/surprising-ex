@@ -1,21 +1,19 @@
 package com.surprising.price.index.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.realtime.api.RealtimeJsonPublisher;
-import lombok.extern.slf4j.Slf4j;
 import com.surprising.price.api.model.PriceApiModels.*;
-
+import com.surprising.price.common.*;
 import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
-import com.surprising.price.common.PriceLeaseRepository;
-import com.surprising.price.common.PriceSequenceRepository;
 import com.surprising.price.mark.service.MarkPriceService;
+import com.surprising.realtime.api.RealtimeJsonPublisher;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -78,10 +76,7 @@ public class IndexPriceService {
 
     private void publishSymbol(IndexPriceProperties.SymbolConfig symbolConfig) {
         String instrumentId = normalizeSymbol(symbolConfig.getInstrumentId());
-        if (!ownsSymbol(instrumentId)) {
-            return;
-        }
-
+        if (!ownsSymbol(instrumentId)) { return; }
         Instant now = Instant.now();
         List<CompletableFuture<SourceQuote>> futures = symbolConfig.getSources().stream()
                 .map(source -> websocketQuoteOrRest(instrumentId, source, now))
@@ -89,11 +84,9 @@ public class IndexPriceService {
         List<SourceQuote> quotes = futures.stream()
                 .map(CompletableFuture::join)
                 .toList();
-
         long sequence = sequenceRepository.next(SEQUENCE_MODULE, instrumentId);
         IndexPriceEvent event = indexPriceCalculator.calculate(instrumentId, sequence, symbolConfig.getMinValidSources(),
                 quotes, Instant.now());
-
         latestIndexPriceCache.update(event);
         markPriceService.acceptIndexPrice(event);
         kafkaTemplate.send(properties.getKafka().getPriceEventsTopic(), instrumentId, PricePublishedEvent.index(event));
@@ -101,13 +94,10 @@ public class IndexPriceService {
             realtime.publish(properties.getProductLine(),
                     com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.INDEX,instrumentId,instrumentId,event.sequence(),event.eventTime(),event);
         }
-
     }
 
     private boolean ownsSymbol(String instrumentId) {
-        if (!properties.getCoordination().isEnabled()) {
-            return true;
-        }
+        if (!properties.getCoordination().isEnabled()) { return true; }
         return leaseRepository.acquire(SEQUENCE_MODULE, instrumentId, nodeId,
                 properties.getCoordination().getLeaseDuration());
     }
@@ -126,9 +116,7 @@ public class IndexPriceService {
     }
 
     private boolean freshEnough(SourceQuote quote, Instant now) {
-        if (!quote.healthy() || quote.receivedAt() == null) {
-            return false;
-        }
+        if (!quote.healthy() || quote.receivedAt() == null) { return false; }
         Duration age = Duration.between(quote.receivedAt(), now);
         return !age.isNegative() && age.compareTo(properties.getCalculation().getMaxSourceAge()) <= 0;
     }
@@ -140,9 +128,7 @@ public class IndexPriceService {
     }
 
     private String resolveNodeId(String configured) {
-        if (Guards.hasText(configured)) {
-            return configured.trim();
-        }
+        if (Guards.hasText(configured)) { return configured.trim(); }
         return "index-" + UUID.randomUUID();
     }
 

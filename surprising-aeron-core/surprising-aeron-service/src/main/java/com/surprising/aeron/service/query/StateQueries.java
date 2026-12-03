@@ -1,20 +1,12 @@
 package com.surprising.aeron.service.query;
 
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreOrderStateView;
-
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.UserAccount;
-import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.snapshot.state.CoreStateHash;
 import java.util.ArrayList;
@@ -33,7 +25,6 @@ public final class StateQueries {
             long userId, boolean hashOnly) {
         UserAccount user = accountBook.user(lane, userId);
         if (user == null) return UserQueryResult.notFound();
-
         var balancesByAsset = accountBook.balancesForUser(lane, userId);
         int balanceCount = balancesByAsset == null ? 0 : balancesByAsset.size();
         int reservationCount = accountBook.reservationCountForUser(lane, userId);
@@ -44,14 +35,12 @@ public final class StateQueries {
         if (entityCount > MAX_USER_QUERY_ENTITIES) return UserQueryResult.oversized();
         long[] reservationIds = accountBook.reservationIdsForUser(lane, userId);
         long[] positionKeys = accountBook.positionKeysForUser(lane, userId);
-
         ArrayList<CoreBalanceView> balances = new ArrayList<>(balanceCount);
         if (balancesByAsset != null) {
             balancesByAsset.forEachValue(balance -> balances.add(new CoreBalanceView(
                     identities.asset(balance.assetId()), balance.availableUnits(), balance.lockedUnits())));
             balances.sort(Comparator.comparing(CoreBalanceView::asset));
         }
-
         Arrays.sort(reservationIds);
         ArrayList<CoreReservationView> reservations = new ArrayList<>(reservationIds.length);
         for (long orderId : reservationIds) {
@@ -62,7 +51,6 @@ public final class StateQueries {
                     identities.asset(reservation.assetId()), reservation.totalReservedUnits(),
                     reservation.releasedUnits(), reservation.consumedUnits(), reservation.orderQuantitySteps()));
         }
-
         ArrayList<PositionEntry> positionEntries = new ArrayList<>(positionKeys.length);
         for (long positionKey : positionKeys) {
             Position position = accountBook.position(lane, positionKey);
@@ -78,7 +66,6 @@ public final class StateQueries {
         }
         positionEntries.sort(Comparator.comparing(PositionEntry::key));
         List<CorePositionView> positions = positionEntries.stream().map(PositionEntry::view).toList();
-
         ArrayList<CoreLeverageView> leverages = new ArrayList<>(leverageKeys.size());
         for (CoreLeverageKey key : leverageKeys) {
             leverages.add(new CoreLeverageView(key.instrumentId(), key.marginMode(), accountBook.leverage(lane, key)));

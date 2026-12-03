@@ -1,9 +1,7 @@
 package com.surprising.trading.order.controller;
 
 import com.surprising.gateway.provider.auth.model.OperatingUser;
-import com.surprising.trading.order.model.GridStrategyModels.CreateGridStrategyRequest;
-import com.surprising.trading.order.model.GridStrategyModels.GridStrategyDetailResponse;
-import com.surprising.trading.order.model.GridStrategyModels.GridStrategyRecord;
+import com.surprising.trading.order.model.GridStrategyModels.*;
 import com.surprising.trading.order.service.GridStrategyService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -14,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/trading/grid")
 public class GridStrategyController {
-
     private final GridStrategyService gridStrategyService;
 
     public GridStrategyController(GridStrategyService gridStrategyService) {

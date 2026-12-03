@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ResendEmailMessageSender implements EmailMessageSender {
-
     private final GatewayProperties properties;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
     private final HttpClient httpClient;
@@ -47,9 +46,7 @@ public class ResendEmailMessageSender implements EmailMessageSender {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("resend email delivery interrupted", ex);
-        } catch (java.io.IOException ex) {
-            throw new IllegalStateException("resend email delivery failed", ex);
-        }
+        } catch (java.io.IOException ex) { throw new IllegalStateException("resend email delivery failed", ex); }
     }
 
     private String escape(String value) {

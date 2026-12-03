@@ -1,7 +1,6 @@
 package com.surprising.liquidation.api.model;
 
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import java.time.Instant;
 
 public record LiquidationOrderResponse(

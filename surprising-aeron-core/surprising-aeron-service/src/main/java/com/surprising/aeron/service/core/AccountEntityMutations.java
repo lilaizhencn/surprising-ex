@@ -1,19 +1,13 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.UserAccount;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
-import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.service.position.PositionIndexOps;
-import com.surprising.aeron.service.risk.RiskMarginCalculator;
-import com.surprising.aeron.service.risk.RiskScanner;
+import com.surprising.aeron.service.order.*;
+import com.surprising.aeron.service.position.*;
+import com.surprising.aeron.service.risk.*;
 import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 
@@ -21,9 +15,7 @@ import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 final class AccountEntityMutations {
     private final AccountBook book;
 
-    AccountEntityMutations(AccountBook book) {
-        this.book = book;
-    }
+    AccountEntityMutations(AccountBook book) { this.book = book; }
 
     void putUser(UserAccount user) {
         book.assertOwner();

@@ -1,7 +1,6 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.price.common.PriceLeaseRepository;
-import com.surprising.price.common.PriceSequenceRepository;
+import com.surprising.price.common.*;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import java.time.Duration;
 import org.springframework.stereotype.Service;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class MarkPriceCoordinationService {
-
     private final PriceLeaseRepository leaseRepository;
     private final PriceSequenceRepository sequenceRepository;
     private final MarkPriceEncodingService encodingService;

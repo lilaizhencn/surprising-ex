@@ -1,11 +1,10 @@
 package com.surprising.candlestick.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import com.surprising.candlestick.provider.model.CandleSnapshot;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.trading.api.utils.Guards;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class PostgresCandleSink {
-
     private static final String UPSERT_SQL = """
             INSERT INTO market_candles (
                 instrument_id, period, open_time, close_time, open_price, high_price, low_price, close_price,
@@ -36,9 +34,7 @@ public class PostgresCandleSink {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public PostgresCandleSink(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public PostgresCandleSink(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     /** 使用 JDBC batch 持久化完整分钟快照；旧版本和重复重试不覆盖较新成交。 */
     public void upsertBatch(List<CandleSnapshot> candles) {
@@ -71,11 +67,8 @@ public class PostgresCandleSink {
                 if (c.getSourcePartition() == null) ps.setNull(18, Types.INTEGER); else ps.setInt(18, c.getSourcePartition());
                 if (c.getSourceOffset() == null) ps.setNull(19, Types.BIGINT); else ps.setLong(19, c.getSourceOffset());
             }
-
             @Override
-            public int getBatchSize() {
-                return closed.size();
-            }
+            public int getBatchSize() { return closed.size(); }
         });
     }
 }

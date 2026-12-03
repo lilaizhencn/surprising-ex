@@ -1,20 +1,17 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 import static com.surprising.gateway.provider.utils.KycDocumentFormats.*;
-
 import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.CountryRepository;
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
 import com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload;
 import com.surprising.gateway.provider.service.KycDocumentService;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
@@ -27,7 +24,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/compliance")
 public class UserComplianceController {
-
     private final ComplianceService complianceService;
     private final AuthService authService;
     private final KycDocumentService documents;

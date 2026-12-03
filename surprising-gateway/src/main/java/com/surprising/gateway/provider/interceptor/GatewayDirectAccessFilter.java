@@ -1,14 +1,12 @@
 package com.surprising.gateway.provider.interceptor;
 
-import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.interceptor.GatewayAccessSupport.GatewayIdentity;
 import com.surprising.gateway.provider.product.GatewayProductSelection;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,7 +28,6 @@ import org.springframework.web.server.ResponseStatusException;
  * two-person approvals, and audit logging on direct in-process module controller routes.
  */
 public class GatewayDirectAccessFilter extends OncePerRequestFilter {
-
     private static final String MATCHED_ROUTE_ATTR = GatewayDirectAccessFilter.class.getName() + ".route";
 
     private record DirectRoute(String service, boolean privateRoute, boolean admin, boolean shared) {}
@@ -93,9 +90,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         DirectRoute route = matchRoute(request.getRequestURI());
-        if (route == null) {
-            return true;
-        }
+        if (route == null) { return true; }
         request.setAttribute(MATCHED_ROUTE_ATTR, route);
         return false;
     }
@@ -155,91 +150,47 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         if (uri.startsWith("/api/v1/price/index")) {
             return hasAdminSegment ? ROUTE_PRICE_INDEX_ADMIN : ROUTE_PRICE_INDEX_PUBLIC;
         }
-        if (uri.startsWith("/api/v1/price/fx")) {
-            return hasAdminSegment ? ROUTE_PRICE_FX_ADMIN : ROUTE_PRICE_FX_PUBLIC;
-        }
+        if (uri.startsWith("/api/v1/price/fx")) return hasAdminSegment ? ROUTE_PRICE_FX_ADMIN : ROUTE_PRICE_FX_PUBLIC;
         if (uri.startsWith("/api/v1/price/mark")) {
             return hasAdminSegment ? ROUTE_PRICE_MARK_ADMIN : ROUTE_PRICE_MARK_PUBLIC;
         }
         if (uri.startsWith("/api/v1/candlestick")) {
             return hasAdminSegment ? ROUTE_CANDLESTICK_ADMIN : ROUTE_CANDLESTICK_PUBLIC;
         }
-        if (uri.startsWith("/api/v1/funding")) {
-            return hasAdminSegment ? ROUTE_FUNDING_ADMIN : ROUTE_FUNDING_PUBLIC;
-        }
-        if (uri.startsWith("/api/v1/admin/risk")) {
-            return ROUTE_RISK_ADMIN;
-        }
-        if (uri.startsWith("/api/v1/risk")) {
-            return hasAdminSegment ? ROUTE_RISK_ADMIN : ROUTE_RISK_PRIVATE;
-        }
-        if (uri.startsWith("/api/v1/admin/liquidations")) {
-            return ROUTE_LIQUIDATION_ADMIN;
-        }
+        if (uri.startsWith("/api/v1/funding")) { return hasAdminSegment ? ROUTE_FUNDING_ADMIN : ROUTE_FUNDING_PUBLIC; }
+        if (uri.startsWith("/api/v1/admin/risk")) { return ROUTE_RISK_ADMIN; }
+        if (uri.startsWith("/api/v1/risk")) { return hasAdminSegment ? ROUTE_RISK_ADMIN : ROUTE_RISK_PRIVATE; }
+        if (uri.startsWith("/api/v1/admin/liquidations")) { return ROUTE_LIQUIDATION_ADMIN; }
         if (uri.startsWith("/api/v1/liquidations")) {
             return hasAdminSegment ? ROUTE_LIQUIDATION_ADMIN : ROUTE_LIQUIDATION_PRIVATE;
         }
         if (uri.startsWith("/api/v1/insurance")) {
             return hasAdminSegment ? ROUTE_INSURANCE_ADMIN : ROUTE_INSURANCE_PRIVATE;
         }
-        if (uri.startsWith("/api/v1/adl")) {
-            return hasAdminSegment ? ROUTE_ADL_ADMIN : ROUTE_ADL_PRIVATE;
-        }
-        if (uri.startsWith("/api/v1/admin/websocket")) {
-            return ROUTE_WEBSOCKET_ADMIN;
-        }
+        if (uri.startsWith("/api/v1/adl")) { return hasAdminSegment ? ROUTE_ADL_ADMIN : ROUTE_ADL_PRIVATE; }
+        if (uri.startsWith("/api/v1/admin/websocket")) { return ROUTE_WEBSOCKET_ADMIN; }
         if (uri.startsWith("/api/v1/accounts/admin/") || uri.startsWith("/api/v1/admin/accounts/")) {
             return ROUTE_ACCOUNT_ADMIN;
         }
-        if (uri.startsWith("/api/v1/accounts/")) {
-            return ROUTE_ACCOUNT_PRIVATE;
-        }
-        if (uri.startsWith("/api/v1/trading/market/")) {
-            return ROUTE_TRADING_MARKET;
-        }
-        if (uri.startsWith("/api/v1/admin/trading/trigger-orders")) {
-            return ROUTE_TRADING_TRIGGER_ADMIN;
-        }
-        if (uri.startsWith("/api/v1/admin/trading/fees")) {
-            return ROUTE_TRADING_FEES_ADMIN;
-        }
-        if (uri.startsWith("/api/v1/admin/trading/leverage")) {
-            return ROUTE_TRADING_LEVERAGE_ADMIN;
-        }
-        if (uri.startsWith("/api/v1/admin/trading/")) {
-            return ROUTE_TRADING_ADMIN;
-        }
-        if (uri.startsWith("/api/v1/trading/trigger-orders")) {
-            return ROUTE_TRADING_TRIGGER_PRIVATE;
-        }
-        if (uri.equals("/api/v1/trading/fees/vip/levels")) {
-            return ROUTE_TRADING_FEES_PUBLIC;
-        }
-        if (uri.startsWith("/api/v1/trading/fees")) {
-            return ROUTE_TRADING_FEES_PRIVATE;
-        }
-        if (uri.startsWith("/api/v1/trading/leverage")) {
-            return ROUTE_TRADING_LEVERAGE_PRIVATE;
-        }
-        if (uri.startsWith("/api/v1/trading/")) {
-            return ROUTE_TRADING_PRIVATE;
-        }
-        if (uri.equals("/api/v1/instruments/admin/order-settings")) {
-            return ROUTE_INSTRUMENT_ADMIN_PRODUCT;
-        }
-        if (uri.startsWith("/api/v1/instruments/admin/")) {
-            return ROUTE_INSTRUMENT_ADMIN_SHARED;
-        }
-        if (uri.startsWith("/api/v1/instruments/")) {
-            return ROUTE_INSTRUMENT_PUBLIC;
-        }
+        if (uri.startsWith("/api/v1/accounts/")) { return ROUTE_ACCOUNT_PRIVATE; }
+        if (uri.startsWith("/api/v1/trading/market/")) { return ROUTE_TRADING_MARKET; }
+        if (uri.startsWith("/api/v1/admin/trading/trigger-orders")) { return ROUTE_TRADING_TRIGGER_ADMIN; }
+        if (uri.startsWith("/api/v1/admin/trading/fees")) { return ROUTE_TRADING_FEES_ADMIN; }
+        if (uri.startsWith("/api/v1/admin/trading/leverage")) { return ROUTE_TRADING_LEVERAGE_ADMIN; }
+        if (uri.startsWith("/api/v1/admin/trading/")) { return ROUTE_TRADING_ADMIN; }
+        if (uri.startsWith("/api/v1/trading/trigger-orders")) { return ROUTE_TRADING_TRIGGER_PRIVATE; }
+        if (uri.equals("/api/v1/trading/fees/vip/levels")) { return ROUTE_TRADING_FEES_PUBLIC; }
+        if (uri.startsWith("/api/v1/trading/fees")) { return ROUTE_TRADING_FEES_PRIVATE; }
+        if (uri.startsWith("/api/v1/trading/leverage")) { return ROUTE_TRADING_LEVERAGE_PRIVATE; }
+        if (uri.startsWith("/api/v1/trading/")) { return ROUTE_TRADING_PRIVATE; }
+        if (uri.equals("/api/v1/instruments/admin/order-settings")) { return ROUTE_INSTRUMENT_ADMIN_PRODUCT; }
+        if (uri.startsWith("/api/v1/instruments/admin/")) { return ROUTE_INSTRUMENT_ADMIN_SHARED; }
+        if (uri.startsWith("/api/v1/instruments/")) { return ROUTE_INSTRUMENT_PUBLIC; }
         return null;
     }
 
     private GatewayIdentity enforceIdentity(DirectRoute route, HttpServletRequest request, byte[] body) {
-        if (!route.privateRoute() || !properties.getSecurity().isRequireIdentityForPrivateRoutes()) {
-            return null;
-        }
+        if (!route.privateRoute() || !properties.getSecurity().isRequireIdentityForPrivateRoutes()) { return null; }
         String internalToken = request.getHeader("X-Internal-Service-Token");
         String expectedSecret = properties.getSecurity().getInternalServiceToken();
         if (("trading".equals(route.service()) || "account".equals(route.service()))
@@ -276,9 +227,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
 
     private void enforceAdminApprovalIfRequired(String service, HttpServletRequest request,
                                                 String bodyHash, GatewayIdentity identity) {
-        if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) {
-            return;
-        }
+        if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return; }
         if (adminOperations == null) {
             throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "admin approval repository is not available");
         }
@@ -291,9 +240,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
 
     private static void enforceQueryUserIdOwnership(HttpServletRequest request, GatewayIdentity identity) {
         String query = request.getQueryString();
-        if (query == null || !query.contains("userId")) {
-            return;
-        }
+        if (query == null || !query.contains("userId")) { return; }
         String requestedUserId = request.getParameter("userId");
         if (Guards.hasText(requestedUserId) && !identity.userId().equals(requestedUserId.trim())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "userId does not match authenticated user");
@@ -346,14 +293,12 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
 
     private static final class InjectedHeadersRequestWrapper extends HttpServletRequestWrapper {
         private static final String UNMATCHED = "\u0000UNMATCHED";
-
         private final String userIdHeader;
         private final String userId;
         private final String adminUserId;
         private final String adminUsername;
         private final String adminRoles;
         private final String productLine;
-
         InjectedHeadersRequestWrapper(
                 HttpServletRequest request,
                 String userIdHeader,
@@ -370,38 +315,21 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             this.adminRoles = adminRoles;
             this.productLine = productLine;
         }
-
         private String resolveOverride(String name) {
-            if (name == null) {
-                return UNMATCHED;
-            }
-            if (name.equalsIgnoreCase(userIdHeader)) {
-                return userId;
-            }
-            if (name.equalsIgnoreCase("x-user-id")) {
-                return null;
-            }
-            if (name.equalsIgnoreCase("x-admin-user-id")) {
-                return adminUserId;
-            }
-            if (name.equalsIgnoreCase("x-admin-username")) {
-                return adminUsername;
-            }
-            if (name.equalsIgnoreCase("x-admin-roles")) {
-                return adminRoles;
-            }
-            if (productLine != null && name.equalsIgnoreCase("x-product-line")) {
-                return productLine;
-            }
+            if (name == null) { return UNMATCHED; }
+            if (name.equalsIgnoreCase(userIdHeader)) { return userId; }
+            if (name.equalsIgnoreCase("x-user-id")) { return null; }
+            if (name.equalsIgnoreCase("x-admin-user-id")) { return adminUserId; }
+            if (name.equalsIgnoreCase("x-admin-username")) { return adminUsername; }
+            if (name.equalsIgnoreCase("x-admin-roles")) { return adminRoles; }
+            if (productLine != null && name.equalsIgnoreCase("x-product-line")) { return productLine; }
             return UNMATCHED;
         }
-
         @Override
         public String getHeader(String name) {
             String resolved = resolveOverride(name);
             return resolved != UNMATCHED ? resolved : super.getHeader(name);
         }
-
         @Override
         public Enumeration<String> getHeaders(String name) {
             String resolved = resolveOverride(name);

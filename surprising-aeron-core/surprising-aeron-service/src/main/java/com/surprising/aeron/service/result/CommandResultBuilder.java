@@ -1,36 +1,20 @@
 package com.surprising.aeron.service.result;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
-import com.surprising.aeron.protocol.CoreCommandResultCodec;
-import com.surprising.aeron.protocol.CoreFundingProgressCodec;
+import static com.surprising.aeron.service.core.TradingCore.*;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreLiquidationBatchResultCodec;
-
-import com.surprising.aeron.protocol.CoreLiquidationProgressCodec;
-
-import com.surprising.aeron.protocol.CoreOrderStateSource;
-import com.surprising.aeron.protocol.CoreRiskScanControlCodec;
-
-import com.surprising.aeron.protocol.CoreSettlementProgressCodec;
-
 import com.surprising.aeron.service.core.TradingCore;
-import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
-import com.surprising.aeron.service.order.OrderCommand;
-import com.surprising.aeron.service.order.ReplaceOrderCheck;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
-import com.surprising.aeron.support.collection.PrimitiveLongView;
+import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
+import com.surprising.aeron.service.order.*;
+import com.surprising.aeron.support.collection.*;
 import java.util.AbstractList;
 import java.util.List;
+import java.util.Objects;
 import java.util.RandomAccess;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import static com.surprising.aeron.service.core.TradingCore.*;
 
 /** 交易步骤 5–6：Owner 串行复用的当前命令结果工作区，收集变更 ID、借用可编码订单源，并在提交边界选择响应内容。响应数组可能来自共享池，移交后不能由下一命令提前归还。 */
 @Accessors(fluent = true, chain = false)
@@ -286,9 +270,7 @@ public final class CommandResultBuilder {
                 return destination;
             }
             return setResponse(EMPTY_RESULT);
-        } catch (IllegalArgumentException exception) {
-            return setResponse(EMPTY_RESULT);
-        }
+        } catch (IllegalArgumentException exception) { return setResponse(EMPTY_RESULT); }
     }
 
     private byte[] setResponse(byte[] response) {
@@ -338,9 +320,7 @@ public final class CommandResultBuilder {
         private OrderSource[] values;
         @Getter(onMethod_ = {@Override})
         private int size;
-
         private OrderSourceList(int initialCapacity) { values = new OrderSource[initialCapacity]; }
-
         private void add(Order order, String instrumentId) {
             if (size == values.length) values = java.util.Arrays.copyOf(values, Math.multiplyExact(values.length, 2));
             OrderSource source = values[size];
@@ -348,12 +328,10 @@ public final class CommandResultBuilder {
             source.set(order, instrumentId);
             size++;
         }
-
         @Override public void clear() {
             for (int index = 0; index < size; index++) values[index].clear();
             size = 0;
         }
-
         @Override public CoreOrderStateSource get(int index) {
             if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
             return values[index];
@@ -363,9 +341,7 @@ public final class CommandResultBuilder {
     /** 直接绑定 primitive 变更集合的 List 只读门面，提交挂起后由原槽接手集合，恢复时重新绑定。不能跨命令把门面当作独立 ID 快照。 */
     private static final class MutableLongListView extends AbstractList<Long> implements RandomAccess, PrimitiveLongView {
         private PrimitiveLongChangeSet values;
-
         void bind(PrimitiveLongChangeSet values) { this.values = values; }
-
         @Override public Long get(int index) { return values.valueAt(index); }
         @Override public int size() { return values == null ? 0 : values.size(); }
         @Override public int primitiveSize() { return size(); }

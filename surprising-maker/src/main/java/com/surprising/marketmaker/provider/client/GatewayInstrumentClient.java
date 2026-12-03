@@ -1,11 +1,10 @@
 package com.surprising.marketmaker.provider.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
-import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -21,7 +20,6 @@ import tools.jackson.databind.ObjectMapper;
 /** Lightweight JDK HttpClient implementation of {@link InstrumentRpcApi} without OpenFeign/HC5/Resilience4j. */
 @Component
 public class GatewayInstrumentClient implements InstrumentRpcApi {
-
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
 
     private final String baseUrl;
@@ -73,9 +71,7 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .timeout(REQUEST_TIMEOUT)
                 .GET();
-        if (Guards.hasText(internalToken)) {
-            request.header("X-Internal-Service-Token", internalToken);
-        }
+        if (Guards.hasText(internalToken)) { request.header("X-Internal-Service-Token", internalToken); }
         try {
             HttpResponse<byte[]> response = httpClient.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
             Guards.rejectStateIf(response.statusCode() < 200 || response.statusCode() >= 300, "Instrument RPC failed status=" + response.statusCode() + " path=" + path);
@@ -88,7 +84,5 @@ public class GatewayInstrumentClient implements InstrumentRpcApi {
         }
     }
 
-    private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
-    }
+    private static String encode(String value) { return URLEncoder.encode(value, StandardCharsets.UTF_8); }
 }

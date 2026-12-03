@@ -1,7 +1,6 @@
 package com.surprising.price.index.model;
 
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -26,7 +25,5 @@ public record SourceQuote(
                 sourceTime, receivedAt, latencyMillis, transport, null);
     }
 
-    public boolean healthy() {
-        return status == SourceStatus.HEALTHY && price != null && price.signum() > 0;
-    }
+    public boolean healthy() { return status == SourceStatus.HEALTHY && price != null && price.signum() > 0; }
 }

@@ -1,15 +1,13 @@
 package com.surprising.trading.order.config;
 
+import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
+import java.time.Duration;
 import lombok.Getter;
 import lombok.Setter;
 
-import com.surprising.product.api.ProductLine;
-import java.time.Duration;
-
 @Getter
 public class TradingOrderProperties {
-
     @Setter
     private ProductLine productLine;
 
@@ -39,7 +37,6 @@ public class TradingOrderProperties {
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 4;
         private int nodeId;
-
         public void setHostnames(java.util.List<String> hostnames) {
             if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != 3)
                     || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
@@ -72,7 +69,6 @@ public class TradingOrderProperties {
         /** 必须由部署配置显式指定，禁止缺省落到永续产品线。 */
         @Setter
         private ProductLine productLine;
-
         public void setClientId(String clientId) {
             Guards.requireNonBlank(clientId, "订单节点 clientId 不能为空");
             this.clientId = clientId.trim();
@@ -83,7 +79,6 @@ public class TradingOrderProperties {
     @Getter
     public static class EventPublish {
         private Duration sendTimeout = Duration.ofSeconds(3);
-
         public void setSendTimeout(Duration sendTimeout) {
             Guards.rejectIf(sendTimeout == null || sendTimeout.isZero() || sendTimeout.isNegative(), "事件通知 sendTimeout 必须为正数");
             this.sendTimeout = sendTimeout;
@@ -103,7 +98,6 @@ public class TradingOrderProperties {
             return new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(marketMaxSlippagePpm, marketMaxMarkAgeMs,
                     limitPriceProtectionEnabled, limitPriceBandPpm, limitPriceMaxMarkAgeMs);
         }
-
     }
 
     @Getter
@@ -123,7 +117,6 @@ public class TradingOrderProperties {
         @Setter
         private long maxDurationSeconds = 86_400L;
         private Duration claimLease = Duration.ofSeconds(30);
-
         public void setClaimLease(Duration claimLease) {
             Guards.rejectIf(claimLease == null || claimLease.isZero() || claimLease.isNegative(), "algo claim lease must be positive");
             this.claimLease = claimLease;

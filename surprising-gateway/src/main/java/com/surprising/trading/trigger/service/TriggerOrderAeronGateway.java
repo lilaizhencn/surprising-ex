@@ -1,19 +1,11 @@
 package com.surprising.trading.trigger.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTriggerOrderCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.TriggerOrderResponse;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -132,7 +124,6 @@ public final class TriggerOrderAeronGateway {
     private static UUID stable(String value) { return UUID.nameUUIDFromBytes(value.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
     public static TriggerOrderResponse response(CoreTriggerOrderStateView value) {
         if (value == null) return null;
-
         return new TriggerOrderResponse(value.triggerOrderId(), value.userId(), empty(value.clientTriggerOrderId()), empty(value.ocoGroupId()),
                 value.instrumentId(), OrderSide.valueOf(value.side().name()), TriggerOrderType.valueOf(value.triggerType().name()),
                 TriggerCondition.valueOf(value.triggerCondition().name()), value.triggerPriceTicks(),

@@ -13,7 +13,6 @@ public record SessionState(long sessionId, long userId, String deviceId,
                            long authenticatedAtMillis, long ttlSeconds, long renewedAtMillis,
                            String userAgent, String ipAddress, long createdAtMillis,
                            long operatingUserId) {
-
     public SessionState(long sessionId, long userId, String deviceId, long authenticatedAtMillis, long ttlSeconds, long renewedAtMillis) {
         this(sessionId, userId, deviceId, authenticatedAtMillis, ttlSeconds, renewedAtMillis, null, null, renewedAtMillis, userId);
     }
@@ -24,9 +23,7 @@ public record SessionState(long sessionId, long userId, String deviceId,
         this(sessionId, userId, deviceId, authenticatedAtMillis, ttlSeconds, renewedAtMillis, userAgent, ipAddress, createdAtMillis, userId);
     }
 
-    public long effectiveOperatingUserId() {
-        return operatingUserId > 0 ? operatingUserId : userId;
-    }
+    public long effectiveOperatingUserId() { return operatingUserId > 0 ? operatingUserId : userId; }
 
     Map<String, String> toFields() {
         var fields = new HashMap<String, String>();

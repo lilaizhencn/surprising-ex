@@ -1,14 +1,10 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
-import com.surprising.aeron.protocol.AmendOrderCommand;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
@@ -116,9 +112,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         orderCheck = null;
     }
 
-    private void requireComplete() {
-        CoreGuards.rejectStateIf(!completed, "replacement admission is incomplete");
-    }
+    private void requireComplete() { CoreGuards.rejectStateIf(!completed, "replacement admission is incomplete"); }
     private static CoreStateRejectedException rejected(String code, String message) {
         return new CoreStateRejectedException(code, message);
     }

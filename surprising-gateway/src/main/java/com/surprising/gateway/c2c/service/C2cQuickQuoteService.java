@@ -1,9 +1,7 @@
 package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
-
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import org.springframework.stereotype.Service;
 

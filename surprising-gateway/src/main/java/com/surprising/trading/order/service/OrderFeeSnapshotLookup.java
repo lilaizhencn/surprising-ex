@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class OrderFeeSnapshotLookup {
-
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache instrumentSnapshotCache;
     private final FeeScheduleSnapshotCache feeScheduleSnapshotCache;
@@ -33,9 +32,7 @@ public class OrderFeeSnapshotLookup {
         ProductLine productLine = requestedProductLine == null
                 ? properties.getProductLine() : requestedProductLine;
         var instrument = instrumentSnapshotCache.current(productLine, com.surprising.product.api.utils.InstrumentIds.parse(instrumentId), instrumentChangeId);
-        if (instrument.isEmpty()) {
-            return Optional.empty();
-        }
+        if (instrument.isEmpty()) { return Optional.empty(); }
         var value = instrument.get();
         Optional<FeeScheduleResponse> schedule = feeScheduleSnapshotCache.effective(
                 productLine, userId, instrumentId, now);

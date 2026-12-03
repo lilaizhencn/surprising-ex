@@ -1,12 +1,8 @@
 package com.surprising.marketmaker.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.Getter;
-import lombok.Setter;
-
 import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.ProductLineConfiguration;
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -17,12 +13,13 @@ import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.validation.annotation.Validated;
 
 @Getter
 @Validated
 public class MarketMakerProperties {
-
     private volatile MarketMakerBusinessSettings businessSettings;
 
     public Engine getEngine() { return businessSettings == null ? engine : businessSettings.engine(); }
@@ -97,7 +94,6 @@ public class MarketMakerProperties {
         private Duration minQuoteInterval = Duration.ofMillis(250);
         @com.fasterxml.jackson.annotation.JsonFormat(shape = com.fasterxml.jackson.annotation.JsonFormat.Shape.STRING)
         private Duration tradeInterval = Duration.ZERO;
-
     }
 
     @Getter
@@ -146,7 +142,6 @@ public class MarketMakerProperties {
         private long linearLiquidityTargetNotionalUnits;
         @Min(1) @Max(100_000)
         private long liquiditySlippagePpm = 100;
-
         @Min(2)
         @Max(1000)
         private int maxOpenOrdersPerAccountSymbol = 30;
@@ -166,7 +161,6 @@ public class MarketMakerProperties {
         private int maxQuoteUpdatesPerCycle = 0;
         /** Amend drifted same-level quotes atomically in place instead of cancel + re-place. */
         private boolean preferInPlaceAmend = false;
-
     }
 
     @Getter
@@ -177,7 +171,6 @@ public class MarketMakerProperties {
         @Min(0)
         @Max(1_000_000)
         private long maxInventorySkewPpm = 800_000L;
-
     }
 
     @Getter
@@ -199,7 +192,6 @@ public class MarketMakerProperties {
         private int maxSweepLevels = 1;
         @PositiveOrZero
         private long inventoryThresholdSteps = 5_000L;
-
         public void setAccountIds(List<Long> accountIds) {
             this.accountIds = accountIds == null ? new ArrayList<>() : new ArrayList<>(accountIds);
         }
@@ -240,11 +232,9 @@ public class MarketMakerProperties {
         @Size(max = 1000)
         @Valid
         private List<Source> sources = new ArrayList<>();
-
         public void setSources(List<Source> sources) {
             this.sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources);
         }
-
         @Getter
         public static class Source {
             @Setter
@@ -284,11 +274,9 @@ public class MarketMakerProperties {
             @Setter
             @Size(max = 64)
             private String webSocketParser;
-
             public void setProductLine(ProductLine productLine) {
                 this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
             }
-
         }
     }
 
@@ -322,17 +310,10 @@ public class MarketMakerProperties {
         private Long maxInventorySkewPpm;
         @Min(0) @Max(50)
         private Integer orderLevels;
-
         public void setProductLine(ProductLine productLine) {
             this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
         }
-
-        public MarginMode getMarginMode() {
-            return MarginMode.defaultIfNull(marginMode);
-        }
-
-        public void setMarginMode(MarginMode marginMode) {
-            this.marginMode = MarginMode.defaultIfNull(marginMode);
-        }
+        public MarginMode getMarginMode() { return MarginMode.defaultIfNull(marginMode); }
+        public void setMarginMode(MarginMode marginMode) { this.marginMode = MarginMode.defaultIfNull(marginMode); }
     }
 }

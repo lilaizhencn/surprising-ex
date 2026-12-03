@@ -1,16 +1,15 @@
 package com.surprising.trading.order.repository;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.gateway.provider.support.JsonMappers;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -23,7 +22,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Repository
 public class AeronOrderProjectionRepository {
-
     public static final int DEFAULT_MAX_ENCODED_RESPONSE_BYTES = 1_048_576;
     public static final int MAX_ENCODED_RESPONSE_BYTES = 4 * 1_048_576;
     private static final String CURSOR_PREFIX = "order:v1:";
@@ -234,9 +232,7 @@ public class AeronOrderProjectionRepository {
             String[] parts = decoded.substring(CURSOR_PREFIX.length()).split(":", -1);
             Guards.rejectIf(parts.length != 2, "invalid order cursor");
             return new Cursor(Long.parseLong(parts[0]), Long.parseLong(parts[1]));
-        } catch (RuntimeException ex) {
-            throw new IllegalArgumentException("invalid order cursor", ex);
-        }
+        } catch (RuntimeException ex) { throw new IllegalArgumentException("invalid order cursor", ex); }
     }
 
     private static OrderResponse map(byte[] raw) {
@@ -267,14 +263,12 @@ public class AeronOrderProjectionRepository {
     private record Query(String sql, List<Object> arguments, int limit) {
         private static Query byOrder(Long userId, long orderId) { return new Query(base(userId) + " AND order_id = ? LIMIT 1", args(userId, orderId), 1); }
         private static Query byClient(Long userId, String clientOrderId) { return new Query(base(userId) + " AND client_order_id = ? LIMIT 1", args(userId, clientOrderId), 1); }
-
         private static Query open(Long userId, String instrumentId, Cursor cursor, int limit) {
             var sql = new StringBuilder(base(userId)).append(" AND status = 'OPEN'");
             var arguments = args(userId);
             appendSymbol(sql, arguments, instrumentId);
             return finish(sql, arguments, cursor, false, limit);
         }
-
         private static Query history(Long userId, String instrumentId, Long minimumOrderId, Long startTimeMillis,
                                      Long endTimeMillis, Cursor cursor, int limit, OrderStatus status) {
             var sql = new StringBuilder(base(userId)).append(" AND status <> 'OPEN'");
@@ -286,7 +280,6 @@ public class AeronOrderProjectionRepository {
             append(sql, arguments, " AND created_at_epoch_ms <= ?", endTimeMillis);
             return finish(sql, arguments, cursor, false, limit);
         }
-
         private static Query search(Long userId, String instrumentId, OrderStatus status, Long orderId, Cursor cursor, boolean ascending, int limit) {
             var sql = new StringBuilder(base(userId));
             var arguments = args(userId);
@@ -295,7 +288,6 @@ public class AeronOrderProjectionRepository {
             append(sql, arguments, " AND order_id = ?", orderId);
             return finish(sql, arguments, cursor, ascending, limit);
         }
-
         private static Query finish(StringBuilder sql, List<Object> arguments, Cursor cursor, boolean ascending, int limit) {
             if (cursor != null) {
                 String op = ascending ? ">" : "<";
@@ -307,12 +299,10 @@ public class AeronOrderProjectionRepository {
             arguments.add(limit + 1);
             return new Query(sql.toString(), arguments, limit);
         }
-
         private static String base(Long userId) {
             String base = "SELECT order_id, updated_at_epoch_ms, raw_order_state FROM trading_orders WHERE product_line = ?";
             return userId == null ? base : base + " AND user_id = ?";
         }
-
         private static List<Object> args(Long userId, Object... values) {
             var arguments = new ArrayList<Object>();
             arguments.add(null);
@@ -320,11 +310,9 @@ public class AeronOrderProjectionRepository {
             arguments.addAll(List.of(values));
             return arguments;
         }
-
         private static void appendSymbol(StringBuilder sql, List<Object> arguments, String instrumentId) {
             append(sql, arguments, " AND instrument_id = ?", Guards.isBlank(instrumentId) ? null : instrumentId);
         }
-
         private static void append(StringBuilder sql, List<Object> arguments, String clause, Object value) {
             if (value != null) { sql.append(clause); arguments.add(value); }
         }

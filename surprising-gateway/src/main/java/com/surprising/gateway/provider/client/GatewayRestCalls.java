@@ -9,7 +9,6 @@ import org.springframework.web.client.RestClient;
 
 /** Shared request shape for gateway clients that previously called {@code RestTemplate.exchange}. */
 final class GatewayRestCalls {
-
     private GatewayRestCalls() {}
 
     static <T> ResponseEntity<T> exchange(RestClient client, URI uri, HttpMethod method,
@@ -25,13 +24,9 @@ final class GatewayRestCalls {
     private static RestClient.RequestBodySpec spec(RestClient client, URI uri, HttpMethod method,
                                                    HttpHeaders headers, Object body) {
         RestClient.RequestBodySpec spec = client.method(method).uri(uri).headers(target -> {
-            if (headers != null) {
-                target.addAll(headers);
-            }
+            if (headers != null) { target.addAll(headers); }
         });
-        if (body != null) {
-            spec = spec.body(body);
-        }
+        if (body != null) { spec = spec.body(body); }
         return spec;
     }
 }

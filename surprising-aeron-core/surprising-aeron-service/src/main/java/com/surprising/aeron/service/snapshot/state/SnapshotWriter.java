@@ -1,24 +1,19 @@
 package com.surprising.aeron.service.snapshot.state;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
+import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.*;
-import com.surprising.aeron.model.CoreLiquidationState;
-
-import com.surprising.aeron.model.CoreOrderState;
-
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.service.risk.*;
-import com.surprising.aeron.service.treasury.CoreTreasuryState;
-import com.surprising.aeron.service.treasury.SystemFunds;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.aeron.service.treasury.*;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
@@ -31,9 +26,7 @@ public final class SnapshotWriter {
         accountBook.assertOwner();
         var runtimeUsers = accountBook.usersForSnapshot();
         var runtimeBalances = accountBook.balancesForSnapshot();
-
         Map<Long, Map<Long, OrderFundsReservation.Snapshot>> reservationsByUser = new HashMap<>();
-
         accountBook.reservationsForSnapshot().forEachKeyValue((orderId, reservation) -> {
             if (accountBook.pendingReservations().pendingReservation(orderId, reservation.userId())) return;
             CoreGuards.rejectStateIf(!runtimeUsers.containsKey(reservation.userId()), "reservation owner is not registered: " + reservation.userId());
@@ -44,7 +37,6 @@ public final class SnapshotWriter {
                             reservation.orderQuantitySteps()));
         });
         Map<Long, Map<String, CorePositionState>> positionsByUser = new HashMap<>();
-
         accountBook.positionsForSnapshot().forEachKeyValue((positionKey, position) -> {
             CoreGuards.rejectStateIf(!runtimeUsers.containsKey(position.userId()), "position owner is not registered: " + position.userId());
             String key = identities.positionKey(position.userId(), positionKey);
@@ -54,7 +46,6 @@ public final class SnapshotWriter {
                             position.signedQuantitySteps(), position.entryPriceTicks(),
                             position.entryValueTicks(), position.realizedPnlUnits(), position.positionMarginUnits()));
         });
-
         Map<Long, UserAccountSnapshot> users = new TreeMap<>();
         runtimeUsers.forEachKeyValue((userId, user) -> {
             var userBalances = runtimeBalances.get(userId);
@@ -78,7 +69,6 @@ public final class SnapshotWriter {
                     Math.subtractExact(user.revision(), accountBook.pendingReservations().pendingReservationCount(userId)), balances,
                     reservations, positions, user.positionMode()));
         });
-
         Map<Long, CoreOrderState> orders = new TreeMap<>();
         accountBook.ordersForSnapshot().forEachKeyValue((orderId, order) -> {
             if (accountBook.pendingReservations().pendingReservation(orderId, order.userId())) return;
@@ -93,7 +83,6 @@ public final class SnapshotWriter {
                         order.updatedAtEpochMillis(),
                         order.clusterPosition(), order.status(), order.revision()));
         });
-
         Map<String, CoreMarkPriceState> marks = new TreeMap<>();
         accountBook.markPricesForSnapshot().forEachKeyValue((symbolId, mark) -> {
             String instrumentId = identities.instrumentId(symbolId);
@@ -126,9 +115,7 @@ public final class SnapshotWriter {
         });
         CoreRiskState risk = new CoreRiskState(marks, riskSnapshots, liquidations, scans,
                 accountBook.nextLiquidationId(), accountBook.riskScanControl(), accountBook.marketRevision());
-
         CoreTreasuryState systemFunds = accountBook.systemFundsForQuery(identities);
-
         Map<TradingCoreState.ClientOrderKey, Long> clientIndex = new TreeMap<>();
         accountBook.clientOrderIndexForSnapshot().forEachKeyValue((userId, entries) ->
                 entries.forEachKeyValue((clientKey, orderId) -> {

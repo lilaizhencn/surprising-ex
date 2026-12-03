@@ -2,7 +2,6 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cAdminRows.PaymentAccount;
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
 import java.util.Optional;

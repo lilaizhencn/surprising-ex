@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -286,9 +285,7 @@ public final class TradingOrderBatchCodec {
         requireConsumed(buffer, "order batch result");
         try {
             return new CoreOrderBatchResult(items);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 
     /** Checks every item status and frame boundary without materializing order/fill views.
@@ -430,9 +427,7 @@ public final class TradingOrderBatchCodec {
     private static final class LittleEndianWriter {
         private final byte[] bytes;
         private int position;
-
         private LittleEndianWriter(byte[] bytes) { this.bytes = bytes; }
-
         private LittleEndianWriter putInt(int value) {
             bytes[position++] = (byte) value;
             bytes[position++] = (byte) (value >>> 8);
@@ -440,7 +435,6 @@ public final class TradingOrderBatchCodec {
             bytes[position++] = (byte) (value >>> 24);
             return this;
         }
-
         private LittleEndianWriter putLong(long value) {
             putInt((int) value);
             putInt((int) (value >>> 32));
@@ -483,9 +477,7 @@ public final class TradingOrderBatchCodec {
         try {
             return new CoreOrderBatchResult.Item(index, orderId, originalOrderId, replacementOrderId,
                     status, resultCode, order, executions);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 
     private static ByteBuffer readable(byte[] encoded, int offset, int length) {

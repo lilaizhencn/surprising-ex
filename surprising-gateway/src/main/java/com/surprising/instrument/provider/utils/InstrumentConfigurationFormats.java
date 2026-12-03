@@ -1,8 +1,8 @@
 package com.surprising.instrument.provider.utils;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;

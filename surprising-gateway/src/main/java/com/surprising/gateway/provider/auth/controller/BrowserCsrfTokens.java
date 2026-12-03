@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.auth.controller;
 
-
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;

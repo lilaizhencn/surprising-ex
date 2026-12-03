@@ -1,7 +1,6 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.util.LinkedHashMap;
@@ -13,12 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedLiquidationRepository {
-
     private final JpaSqlOperations jdbc;
 
-    public CommittedLiquidationRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public CommittedLiquidationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void persist(ProductLine product, List<LiquidationChange> changes) {
         if (changes.isEmpty()) return;

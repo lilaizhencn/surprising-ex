@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
-import com.surprising.gateway.provider.auth.service.AuthService;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

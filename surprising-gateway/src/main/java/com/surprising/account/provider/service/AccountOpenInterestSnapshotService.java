@@ -1,17 +1,14 @@
 package com.surprising.account.provider.service;
 
 import com.surprising.account.api.model.GatewayAccountModels.*;
-
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.ProductLineConfiguration;
+import com.surprising.product.api.*;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
 
 /** 提供未平仓量完整快照，其他模块只在启动或恢复时调用此入口。 */
 @Service
 public class AccountOpenInterestSnapshotService {
-
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
 

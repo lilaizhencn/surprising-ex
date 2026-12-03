@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.auth.service.AdminAuthService;
-
 import com.surprising.gateway.provider.auth.model.AuthModels.AdminMfaStatusResponse;
+import com.surprising.gateway.provider.auth.service.AdminAuthService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -13,12 +12,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/security")
 public class AdminSecurityController {
-
     private final AdminAuthService adminAuthService;
 
-    public AdminSecurityController(AdminAuthService adminAuthService) {
-        this.adminAuthService = adminAuthService;
-    }
+    public AdminSecurityController(AdminAuthService adminAuthService) { this.adminAuthService = adminAuthService; }
 
     @GetMapping("/mfa")
     public AdminMfaStatusResponse mfaStatus(@RequestHeader("Authorization") String authorization) {
@@ -30,5 +26,4 @@ public class AdminSecurityController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         }
     }
-
 }

@@ -26,9 +26,7 @@ public final class RichArticle {
     private RichArticle() { }
     public record Article(String html, String text, List<UUID> mediaIds) { }
 
-    public static Article clean(String value) {
-        return clean(value,12_000);
-    }
+    public static Article clean(String value) { return clean(value,12_000); }
 
     public static Article cleanLegal(String value) { return clean(value,60_000); }
 

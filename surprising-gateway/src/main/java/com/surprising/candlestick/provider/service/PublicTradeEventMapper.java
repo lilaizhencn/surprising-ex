@@ -1,13 +1,12 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import com.surprising.candlestick.provider.aggregation.CandleKey;
+import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.gateway.provider.support.PublicTradeDecimals;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Map;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Service;
  */
 @Service("candlestickPublicTradeEventMapper")
 public class PublicTradeEventMapper {
-
     private final InstrumentSnapshotCache snapshotCache;
     private final com.surprising.product.api.ProductLine productLine;
     private final Map<String, InstrumentScale> scales = new ConcurrentHashMap<>();
@@ -47,7 +45,6 @@ public class PublicTradeEventMapper {
     public TradeEvent toTradeEvent(PublicTradeEvent publicTrade) {
         PublicTradeDecimals.validate(publicTrade);
         String instrumentId = CandleKey.normalizeSymbol(publicTrade.instrumentId());
-
         InstrumentScale scale = scales.computeIfAbsent(instrumentId, this::loadScale);
         BigDecimal price = PublicTradeDecimals.toDecimal(publicTrade.priceTicks(), scale.priceTickUnits(), scale.quoteScaleUnits());
         BigDecimal quantity;
@@ -94,14 +91,10 @@ public class PublicTradeEventMapper {
     }
 
     private TradeSide side(String takerSide) {
-        if (Guards.isBlank(takerSide)) {
-            return TradeSide.UNKNOWN;
-        }
+        if (Guards.isBlank(takerSide)) { return TradeSide.UNKNOWN; }
         try {
             return TradeSide.valueOf(takerSide.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            return TradeSide.UNKNOWN;
-        }
+        } catch (IllegalArgumentException ex) { return TradeSide.UNKNOWN; }
     }
 
     private record InstrumentScale(long priceTickUnits,

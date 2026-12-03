@@ -15,12 +15,9 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class ProductLedgerRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public ProductLedgerRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public ProductLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public AdminCursorPage.CursorPage<ProductLedgerEntryResponse> page(Long userId, AccountType accountType, String asset,
                                                                        String referenceType, AccountHistoryPageQuery pageQuery) {

@@ -1,12 +1,11 @@
 package com.surprising.gateway.provider.auth.support;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.GatewayRequestLimits;
 import com.surprising.gateway.provider.support.GatewayLimitRequestBinding;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.UUID;
@@ -85,9 +84,7 @@ public class AuthClientMetadataBinding {
             String canonical = UUID.fromString(value).toString();
             Guards.rejectIf(!canonical.equalsIgnoreCase(value), "invalid device ID");
             return canonical;
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("invalid device ID", ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid device ID", ex); }
     }
 
     private static String truncate(String value, int max) {

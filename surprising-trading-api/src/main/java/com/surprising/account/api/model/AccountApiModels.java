@@ -2,7 +2,6 @@ package com.surprising.account.api.model;
 
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-import com.surprising.trading.api.model.TradingApiModels.PositionMode;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -23,16 +22,9 @@ public final class AccountApiModels {
         USDT_DELIVERY(ProductLine.LINEAR_DELIVERY),
         COIN_DELIVERY(ProductLine.INVERSE_DELIVERY),
         OPTION(ProductLine.OPTION);
-
         private final ProductLine productLine;
-
-        AccountType(ProductLine productLine) {
-            this.productLine = productLine;
-        }
-
-        public Optional<ProductLine> productLine() {
-            return Optional.ofNullable(productLine);
-        }
+        AccountType(ProductLine productLine) { this.productLine = productLine; }
+        public Optional<ProductLine> productLine() { return Optional.ofNullable(productLine); }
     }
 
     public record BalanceQueryResponse(
@@ -57,12 +49,10 @@ public final class AccountApiModels {
             long amountUnits,
             @NotBlank @Size(max = 128) String referenceId,
             @Size(max = 128) String reason) {
-
         public PositionMarginAdjustmentRequest {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-
         public PositionMarginAdjustmentRequest(long userId,
                                                String instrumentId,
                                                MarginMode marginMode,
@@ -86,12 +76,10 @@ public final class AccountApiModels {
             long equityUnits,
             String referenceId,
             Instant updatedAt) {
-
         public PositionMarginAdjustmentResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-
         public PositionMarginAdjustmentResponse(long userId,
                                                 String instrumentId,
                                                 String asset,
@@ -116,12 +104,10 @@ public final class AccountApiModels {
             PositionSide positionSide,
             long marginUnits,
             Instant updatedAt) {
-
         public PositionMarginResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-
         public PositionMarginResponse(long userId,
                                       String instrumentId,
                                       String asset,
@@ -137,7 +123,6 @@ public final class AccountApiModels {
             long userId,
             PositionMode positionMode,
             Instant updatedAt) {
-
         public PositionModeResponse {
             productLine = Objects.requireNonNull(productLine, "productLine");
             positionMode = PositionMode.defaultIfNull(positionMode);
@@ -149,7 +134,6 @@ public final class AccountApiModels {
             ProductLine productLine,
             @NotNull PositionMode positionMode,
             @NotBlank @Size(max = 128) String referenceId) {
-
         public PositionModeUpdateRequest {
             positionMode = PositionMode.defaultIfNull(positionMode);
         }
@@ -169,12 +153,10 @@ public final class AccountApiModels {
             long entryPriceTicks,
             long realizedPnlUnits,
             Instant updatedAt) {
-
         public PositionResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
         }
-
         public PositionResponse(long userId,
                                 String instrumentId,
                                 MarginMode marginMode,
@@ -185,7 +167,6 @@ public final class AccountApiModels {
             this(userId, instrumentId, marginMode, PositionSide.NET, signedQuantitySteps, entryPriceTicks,
                     realizedPnlUnits, updatedAt);
         }
-
         public PositionResponse(long userId,
                                 String instrumentId,
                                 long signedQuantitySteps,

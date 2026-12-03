@@ -1,20 +1,7 @@
 package com.surprising.aeron.service.order;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.exception.FatalMatchingDivergenceException;
-import com.surprising.aeron.protocol.AmendOrderBatchCommand;
-import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CancelOrderBatchCommand;
-import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
+import com.surprising.aeron.exception.*;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
@@ -25,6 +12,7 @@ import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import lombok.RequiredArgsConstructor;
@@ -667,7 +655,6 @@ public final class OrderBatchProcessor {
         CoreGuards.rejectStateIf(item.admittedOrder == null && batch.kind == OrderBatchKind.PLACE, "batch place admission receipt is missing");
         if (item.realtimeTakerOrder == null && owner.realtimeCapture() != null
                 && owner.realtimeCapture().active()) item.realtimeTakerOrder = item.admittedOrder;
-
         if (batch.kind != OrderBatchKind.CANCEL) {
             int trades = item.captureExecutions(matchingResult.matcherEvents());
             item.executionTakerUserId = pending.command().header().userId();
@@ -682,7 +669,6 @@ public final class OrderBatchProcessor {
                 return;
             }
             case CANCEL -> { return; }
-
             case AMEND -> {
                 CoreGuards.rejectStateIf(batch.itemSettlementEvent != matchingResult || !batch.itemSettlementEvent.direct(), "batch amendment requires a direct Lane event");
                 return;
@@ -1005,7 +991,6 @@ public final class OrderBatchProcessor {
         private PendingOrderBatch batch;
         private long userId;
         private int shard;
-
         void prepare(OrderBatchProcessor executor, OrderCommand pending, PendingOrderBatch batch, long userId, int shard) {
             this.executor = executor;
             this.pending = pending;
@@ -1013,7 +998,6 @@ public final class OrderBatchProcessor {
             this.userId = userId;
             this.shard = shard;
         }
-
         void clear() {
             executor = null;
             pending = null;
@@ -1021,7 +1005,6 @@ public final class OrderBatchProcessor {
             userId = 0;
             shard = 0;
         }
-
         @Override
         public Object get() {
             executor.owner.matchingAdapter().prepareOrderRoutes(userId, batch.preparedSymbols);
@@ -1038,7 +1021,6 @@ public final class OrderBatchProcessor {
         private int start;
         private int chunkEnd;
         private com.surprising.aeron.service.settlement.TradeSettlement direct;
-
         void prepare(OrderBatchProcessor executor, OrderCommand pending, PendingOrderBatch batch, int shard,
                      int start, int chunkEnd, com.surprising.aeron.service.settlement.TradeSettlement direct) {
             this.executor = executor;
@@ -1049,7 +1031,6 @@ public final class OrderBatchProcessor {
             this.chunkEnd = chunkEnd;
             this.direct = direct;
         }
-
         void clear() {
             executor = null;
             pending = null;
@@ -1059,7 +1040,6 @@ public final class OrderBatchProcessor {
             chunkEnd = 0;
             direct = null;
         }
-
         @Override
         public Object get() {
             exchange.core2.core.common.MatcherResult firstNative = null;

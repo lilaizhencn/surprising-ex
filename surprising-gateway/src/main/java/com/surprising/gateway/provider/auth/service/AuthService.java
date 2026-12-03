@@ -1,20 +1,13 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.model.LoginResult;
-import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
-
-import com.surprising.gateway.provider.auth.repository.GatewayUserAccessBlockRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.provider.auth.repository.*;
+import com.surprising.gateway.provider.auth.state.*;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
-
-import com.surprising.gateway.provider.auth.state.AuthState;
-import com.surprising.gateway.provider.auth.state.AuthStateSync;
-import com.surprising.gateway.provider.auth.state.SessionState;
-import com.surprising.gateway.provider.auth.state.UserState;
-import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -23,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
-
     private final com.surprising.affiliate.service.AffiliateService affiliates;
     private final GatewayProperties properties;
     private final AuthPersistenceService repository;
@@ -190,7 +182,6 @@ public class AuthService {
     public void logout(JwtPrincipal principal) {
         if (principal == null || principal.sessionId() <= 0) return;
         repository.revokeSession(principal.sessionId(), Instant.now());
-
     }
 
     @Transactional
@@ -271,14 +262,10 @@ public class AuthService {
 
     public void requireAdminPermission(long userId, List<String> roles, String permissionCode) {
         String normalizedPermission = AuthCodeFormats.permission(permissionCode);
-        if (roles != null && roles.contains("SUPER_ADMIN")) {
-            return;
-        }
+        if (roles != null && roles.contains("SUPER_ADMIN")) { return; }
         UserState user = authState.user(userId);
         List<String> permissions = user == null ? List.of() : user.permissions();
-        if (matchesPermission(permissions, normalizedPermission)) {
-            return;
-        }
+        if (matchesPermission(permissions, normalizedPermission)) { return; }
         throw new IllegalStateException("admin permission required: " + normalizedPermission);
     }
 
@@ -291,13 +278,9 @@ public class AuthService {
         return new AdminSessionRevokeResponse(revoked, now);
     }
 
-    public GatewayProperties properties() {
-        return properties;
-    }
+    public GatewayProperties properties() { return properties; }
 
-    public AuthPersistenceService persistence() {
-        return repository;
-    }
+    public AuthPersistenceService persistence() { return repository; }
 
     @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
     public AuthResponse verifyLogin(LoginVerificationModels.VerifyRequest request, AuthClientMetadata httpRequest) {
@@ -390,12 +373,8 @@ public class AuthService {
     }
 
     private java.util.Optional<GatewayUserRepository.UserCredential> credential(String identifier) {
-        if (identifier.contains("@")) {
-            return repository.credentialByEmail(identifier);
-        }
-        if (identifier.startsWith("+")) {
-            return repository.credentialByPhone(identifier);
-        }
+        if (identifier.contains("@")) { return repository.credentialByEmail(identifier); }
+        if (identifier.startsWith("+")) { return repository.credentialByPhone(identifier); }
         return repository.credentialByUsername(identifier);
     }
 
@@ -404,17 +383,11 @@ public class AuthService {
         return authorizationHeader.substring(7).trim();
     }
 
-    private String userAgent(AuthClientMetadata metadata) {
-        return metadata == null ? null : metadata.userAgent();
-    }
+    private String userAgent(AuthClientMetadata metadata) { return metadata == null ? null : metadata.userAgent(); }
 
-    private String ipAddress(AuthClientMetadata metadata) {
-        return metadata == null ? null : metadata.ipAddress();
-    }
+    private String ipAddress(AuthClientMetadata metadata) { return metadata == null ? null : metadata.ipAddress(); }
 
-    private String deviceId(AuthClientMetadata metadata) {
-        return metadata == null ? null : metadata.deviceId();
-    }
+    private String deviceId(AuthClientMetadata metadata) { return metadata == null ? null : metadata.deviceId(); }
 
     private void requireAccessAllowed(long userId, String deviceId, String ipAddress) {
         Guards.rejectStateIf(accessBlocks.blocked(userId, "DEVICE", deviceId) || accessBlocks.blocked(userId, "IP", ipAddress), "device or IP is blocked for this account");
@@ -456,9 +429,7 @@ public class AuthService {
         if (user.subAccountReadOnly()) throw new IllegalStateException("sub-account is read-only");
     }
 
-    public void recordSecurityChange(long userId, Instant now) {
-        repository.recordSecurityChange(userId, now);
-    }
+    public void recordSecurityChange(long userId, Instant now) { repository.recordSecurityChange(userId, now); }
 
     public java.time.Instant withdrawalRestrictedUntil(long userId) {
         return repository.withdrawalRestrictedUntil(userId).orElse(null);
@@ -471,5 +442,4 @@ public class AuthService {
         if ("WITHDRAW_DISABLED".equals(normalized) && withdrawalWrite)
             throw new IllegalStateException("user withdrawal is disabled");
     }
-
 }

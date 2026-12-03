@@ -1,17 +1,12 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -107,9 +102,7 @@ final class MarketMakerQuoteReconciler {
         rejectionReason = refill.rejectionReason();
         if (cancelRequests.isEmpty()) return new ReconcileResult(submitted, canceled, rejected, rejectionReason);
         var keptById = new HashMap<Long, OrderResponse>(kept.size() * 2);
-        for (OrderResponse order : kept) {
-            keptById.put(order.orderId(), order);
-        }
+        for (OrderResponse order : kept) { keptById.put(order.orderId(), order); }
         for (int start = 0; start < Math.max(1, cancelRequests.size()); start += replacementBatchSize) {
             List<CancelOrderRequest> batch = cancelRequests.subList(start,
                     Math.min(start + replacementBatchSize, cancelRequests.size()));
@@ -124,9 +117,7 @@ final class MarketMakerQuoteReconciler {
             CancelResult result = cancelOrders(strategy.getProductLine(), accountId, instrumentId, cancellations);
             canceled += result.completed();
             for (CancelOrderRequest request : cancellations) {
-                if (!result.failed().contains(request)) {
-                    kept.removeIf(order -> order.orderId() == request.orderId());
-                }
+                if (!result.failed().contains(request)) kept.removeIf(order -> order.orderId() == request.orderId());
             }
             if (!amendments.isEmpty() && !result.failed().isEmpty()) {
                 rejected += result.failed().size();
@@ -235,12 +226,8 @@ final class MarketMakerQuoteReconciler {
         long bidCapacity = Math.subtractExact(plannedBids, restingBids);
         long askCapacity = Math.subtractExact(plannedAsks, restingAsks);
         for (DesiredQuote quote : plan.quotes()) {
-            if (kept.size() >= maxOpenOrders) {
-                break;
-            }
-            if (MakerQuoteMatchingSupport.occupiedOrCrossingQuote(kept, quote, accountPrefix)) {
-                continue;
-            }
+            if (kept.size() >= maxOpenOrders) { break; }
+            if (MakerQuoteMatchingSupport.occupiedOrCrossingQuote(kept, quote, accountPrefix)) { continue; }
             if (quote.side() == OrderSide.BUY && quote.quantitySteps() > bidCapacity
                     || quote.side() == OrderSide.SELL && quote.quantitySteps() > askCapacity) {
                 continue;
@@ -319,9 +306,7 @@ final class MarketMakerQuoteReconciler {
 
     CancelResult cancelOrders(ProductLine productLine, long accountId, String instrumentId,
                               List<CancelOrderRequest> requests) {
-        if (requests.isEmpty()) {
-            return new CancelResult(0L, List.of());
-        }
+        if (requests.isEmpty()) { return new CancelResult(0L, List.of()); }
         long canceled = 0L;
         List<CancelOrderRequest> failed = new ArrayList<>();
         for (int start = 0; start < requests.size(); start += MAX_BATCH_CANCEL_ORDERS) {

@@ -1,18 +1,13 @@
 package com.surprising.aeron.service.replay;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
-
 import com.surprising.aeron.client.RealtimeOutbox;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult.CancelBatchItem;
-
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedDeliveryPage.DeliveryCashFlow;
-
 import com.surprising.aeron.service.core.TradingCore;
+import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -262,9 +257,7 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 }
                 default -> null;
             };
-        } catch (IllegalArgumentException malformed) {
-            return null;
-        }
+        } catch (IllegalArgumentException malformed) { return null; }
     }
 
     private java.math.BigInteger balanceUnits(long user, String asset) {

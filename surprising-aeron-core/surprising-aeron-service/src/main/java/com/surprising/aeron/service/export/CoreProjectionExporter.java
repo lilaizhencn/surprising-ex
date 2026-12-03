@@ -1,9 +1,7 @@
 package com.surprising.aeron.service.export;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import java.nio.ByteBuffer;
@@ -185,7 +183,6 @@ public final class CoreProjectionExporter implements AutoCloseable {
         long maxExportSeq = 0;
         long maxClusterPos = 0;
         long maxOccurredAt = 0;
-
         for (var item : items) {
             maxExportSeq = Math.max(maxExportSeq, item.exportSequence());
             maxClusterPos = Math.max(maxClusterPos, item.clusterPosition());
@@ -207,10 +204,8 @@ public final class CoreProjectionExporter implements AutoCloseable {
             if (item.deliveryPage() != null) deliveryPages.add(item.deliveryPage());
             if (item.activity() != null) latestActivity = item.activity();
         }
-
         CoreProjectionBatchEvent.StatisticsEvent statsEvent = latestActivity == null ? null
                 : new CoreProjectionBatchEvent.StatisticsEvent(latestActivity, maxClusterPos, maxExportSeq, maxOccurredAt);
-
         if (!orderChanges.isEmpty() || !commandResults.isEmpty() || !algoChanges.isEmpty()
                 || !balanceFlows.isEmpty() || !liquidationChanges.isEmpty() || !feeObservations.isEmpty()
                 || !fundingPages.isEmpty() || !deliveryPages.isEmpty() || statsEvent != null) {
@@ -259,9 +254,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private static void sleepQuietly(long millis) {
         try {
             Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
     @Override
@@ -271,9 +264,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
             worker.interrupt();
             try {
                 worker.join(Duration.ofSeconds(5).toMillis());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             worker = null;
         }
     }

@@ -1,14 +1,12 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.KycProviderRegistry;
 import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
-import com.surprising.gateway.provider.service.KycDocumentService;
-import com.surprising.gateway.provider.service.SecurityNotificationService;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.gateway.provider.service.*;
+import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -20,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** 在服务层聚合合规用户投影以及 KYC、风险标签、AML case 单表仓储。 */
 @Service
 public class ComplianceService {
-
     private static final Set<String> DOC_TYPES = Set.of("ID_CARD", "PASSPORT", "DRIVING_LICENSE", "RESIDENCE_PERMIT");
     private static final Set<String> PROVIDER_STATUSES = Set.of("PENDING", "VERIFIED", "REJECTED", "EXPIRED");
     private static final Set<String> OPEN_AML_STATUSES = Set.of("OPEN", "REVIEWING", "ESCALATED", "RESTRICTED");
@@ -168,7 +165,6 @@ public class ComplianceService {
         } else if ("SELF".equals(kycProviders.selectedProvider())) {
             throw new IllegalArgumentException("upload all required KYC documents");
         }
-
         List<KycDocument> docs = hasDocs ? kycDocumentService.requireSubmissionDocuments(
                 userId, req.documentIds(), req.documentType(), req.applicantType(), req.kycLevel(), req.faceVerificationStatus()) : List.of();
         KycProviderSession session = kycProviders.start(userId, req, docs);
@@ -197,7 +193,6 @@ public class ComplianceService {
         catch (RuntimeException ex) { throw new IllegalArgumentException("KYC callback user reference is invalid", ex); }
         Guards.requireNonBlank(result.eventKey(), "provider event key is required");
         if (!providerEvents.record(provider, result.eventKey(), Instant.now())) return kycRepository.find(userId);
-
         KycProfile previous = kycRepository.findForUpdate(userId);
         if (previous == null || !provider.equalsIgnoreCase(previous.provider())
                 || result.providerReference() == null || !result.providerReference().equals(previous.providerReference()))
@@ -208,7 +203,6 @@ public class ComplianceService {
         if ((previous.reviewedByUserId() != null && !"REJECTED".equals(result.status()) && !"EXPIRED".equals(result.status()))
                 || (!"PENDING".equals(previous.status()) && "PENDING".equals(result.status()))
                 || !kycRepository.acceptProviderEvent(userId, result.occurredAt())) return previous;
-
         if (result.evidenceExpiresAt() != null && (previous.expiresAt() == null || result.evidenceExpiresAt().isBefore(previous.expiresAt()))) {
             kycRepository.updateExpiry(userId, result.evidenceExpiresAt());
             previous = kycRepository.findForUpdate(userId);

@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 public final class CoreResponse {
     private ResponseStatus status;

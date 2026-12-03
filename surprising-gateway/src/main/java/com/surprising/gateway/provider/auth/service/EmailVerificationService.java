@@ -1,13 +1,11 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthChallenge;
-import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
-import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -15,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class EmailVerificationService {
-
     private static final String PURPOSE = "EMAIL_VERIFY";
     private final GatewayProperties properties;
     private final GatewayAuthChallengeRepository repository;
@@ -59,9 +56,7 @@ public class EmailVerificationService {
             repository.incrementAttempts(challenge.challengeId(), userId, now);
             return false;
         }
-        if (!repository.consume(challenge.challengeId(), userId, now)) {
-            return false;
-        }
+        if (!repository.consume(challenge.challengeId(), userId, now)) { return false; }
         users.markEmailVerified(userId, now);
         return true;
     }

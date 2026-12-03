@@ -1,12 +1,12 @@
 package com.surprising.gateway.provider.legal.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
 import com.surprising.gateway.provider.legal.model.LegalDocumentType;
 import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import com.surprising.gateway.provider.legal.repository.*;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;

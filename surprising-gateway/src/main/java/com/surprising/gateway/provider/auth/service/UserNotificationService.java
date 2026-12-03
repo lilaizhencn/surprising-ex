@@ -13,9 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserNotificationService {
     private final UserNotificationRepository repository;
 
-    public UserNotificationService(UserNotificationRepository repository) {
-        this.repository = repository;
-    }
+    public UserNotificationService(UserNotificationRepository repository) { this.repository = repository; }
 
     @Transactional(readOnly = true)
     public List<NotificationView> list(long userId, boolean unreadOnly, String category, int limit) {
@@ -28,9 +26,7 @@ public class UserNotificationService {
     }
 
     @Transactional(readOnly = true)
-    public long countUnread(long userId) {
-        return repository.countUnread(userId);
-    }
+    public long countUnread(long userId) { return repository.countUnread(userId); }
 
     @Transactional
     public NotificationView markRead(long userId, long notificationId) {
@@ -39,7 +35,5 @@ public class UserNotificationService {
     }
 
     @Transactional
-    public int markAllRead(long userId) {
-        return repository.markAllRead(userId, Instant.now());
-    }
+    public int markAllRead(long userId) { return repository.markAllRead(userId, Instant.now()); }
 }

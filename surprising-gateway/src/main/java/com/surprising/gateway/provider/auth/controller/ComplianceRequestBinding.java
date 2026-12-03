@@ -5,7 +5,6 @@ import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
 import java.util.function.Supplier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;

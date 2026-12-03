@@ -1,10 +1,9 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.order.model.OrderDomainModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
-
+import com.surprising.trading.order.model.OrderDomainModels.*;
 import com.surprising.trading.order.repository.OrderBusinessSettingsRepository;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
@@ -61,9 +60,7 @@ public class OrderBusinessSettingsService {
     private OrderSettingsSnapshot installIfNewer(OrderSettingsSnapshot snapshot) {
         while (true) {
             var previous = current.get();
-            if (previous != null && previous.configurationVersion() >= snapshot.configurationVersion()) {
-                return previous;
-            }
+            if (previous != null && previous.configurationVersion() >= snapshot.configurationVersion()) return previous;
             if (current.compareAndSet(previous, snapshot)) {
                 applyToProperties(snapshot);
                 return snapshot;
@@ -79,7 +76,6 @@ public class OrderBusinessSettingsService {
         risk.setLimitPriceProtectionEnabled(priceProtection.limitPriceProtectionEnabled());
         risk.setLimitPriceBandPpm(priceProtection.limitPriceBandPpm());
         risk.setLimitPriceMaxMarkAgeMs(priceProtection.limitPriceMaxMarkAgeMs());
-
         var algorithmLimits = snapshot.settings().algo();
         var algo = new TradingOrderProperties.Algo();
         algo.setEnabled(algorithmLimits.enabled());
@@ -90,7 +86,6 @@ public class OrderBusinessSettingsService {
         algo.setMinDurationSeconds(algorithmLimits.minDurationSeconds());
         algo.setMaxDurationSeconds(algorithmLimits.maxDurationSeconds());
         algo.setClaimLease(Duration.ofMillis(algorithmLimits.claimLeaseMs()));
-
         properties.setRisk(risk);
         properties.setAlgo(algo);
     }

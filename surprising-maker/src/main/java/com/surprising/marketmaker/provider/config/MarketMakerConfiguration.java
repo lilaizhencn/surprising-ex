@@ -25,9 +25,7 @@ public class MarketMakerConfiguration {
     MediaDriver makerMediaDriver(Environment env) {
         boolean aeronEnabled = env.getProperty("surprising.market-maker.aeron.enabled", Boolean.class, true);
         boolean realtimeEnabled = env.getProperty("surprising.realtime.enabled", Boolean.class, true);
-        if (!aeronEnabled && !realtimeEnabled) {
-            return null;
-        }
+        if (!aeronEnabled && !realtimeEnabled) { return null; }
         String directory = env.getProperty("AERON_DIR",
                 env.getProperty("surprising.realtime.directory", CommonContext.getAeronDirectoryName()));
         try {

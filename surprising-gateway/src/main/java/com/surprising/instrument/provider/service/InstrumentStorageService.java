@@ -1,12 +1,12 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.asset.repository.AssetRepository;
 import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
 import com.surprising.instrument.provider.repository.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -187,14 +187,10 @@ public class InstrumentStorageService {
                 enrich(page.instruments()), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
     }
 
-    private InstrumentResponse enrich(InstrumentResponse instrument) {
-        return enrich(List.of(instrument)).getFirst();
-    }
+    private InstrumentResponse enrich(InstrumentResponse instrument) { return enrich(List.of(instrument)).getFirst(); }
 
     private List<InstrumentResponse> enrich(List<InstrumentResponse> instruments) {
-        if (instruments.isEmpty()) {
-            return List.of();
-        }
+        if (instruments.isEmpty()) { return List.of(); }
         List<InstrumentKey> keys = instruments.stream()
                 .map(instrument -> new InstrumentKey(instrument.contractType().productLine(), instrument.instrumentId()))
                 .toList();

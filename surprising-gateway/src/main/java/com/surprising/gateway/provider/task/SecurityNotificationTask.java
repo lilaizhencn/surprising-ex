@@ -8,12 +8,8 @@ import org.springframework.stereotype.Component;
 public class SecurityNotificationTask {
     private final SecurityNotificationService notifications;
 
-    public SecurityNotificationTask(SecurityNotificationService notifications) {
-        this.notifications = notifications;
-    }
+    public SecurityNotificationTask(SecurityNotificationService notifications) { this.notifications = notifications; }
 
     @Scheduled(fixedDelayString = "${surprising.gateway.security-notification-delay-ms:5000}")
-    public void deliver() {
-        notifications.deliverDue();
-    }
+    public void deliver() { notifications.deliverDue(); }
 }

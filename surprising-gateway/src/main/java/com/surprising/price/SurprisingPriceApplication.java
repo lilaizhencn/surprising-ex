@@ -1,18 +1,15 @@
 package com.surprising.price;
 
-import lombok.extern.slf4j.Slf4j;
-
+import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
-import org.springframework.context.annotation.Configuration;
 import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.annotation.Configuration;
 
 @Configuration("priceProviderConfiguration")
 @Slf4j
 public class SurprisingPriceApplication {
-
-
     private final IndexPriceProperties indexProperties;
     private final MarkPriceProperties markProperties;
     private final MarkPriceConsumerProperties consumerProperties;

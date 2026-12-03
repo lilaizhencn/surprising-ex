@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.storage;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
+import com.surprising.trading.api.utils.Guards;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,7 +22,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class KycDocumentStorageService {
-
     private static final java.util.regex.Pattern S3_BUCKET_NAME = java.util.regex.Pattern.compile("[A-Za-z0-9.-]{3,63}");
     private static final java.util.regex.Pattern S3_OBJECT_KEY = java.util.regex.Pattern.compile("[A-Za-z0-9._/-]{1,240}");
 
@@ -72,9 +70,7 @@ public class KycDocumentStorageService {
         if ("filesystem".equals(config.getType())) {
             try {
                 return Files.readAllBytes(filesystemPath(config, objectKey));
-            } catch (IOException ex) {
-                throw new KycDocumentStorageException("KYC document read failed", ex);
-            }
+            } catch (IOException ex) { throw new KycDocumentStorageException("KYC document read failed", ex); }
         }
         if (!"s3".equals(config.getType())) {
             throw new KycDocumentStorageUnavailableException("unsupported KYC document storage type");
@@ -83,16 +79,12 @@ public class KycDocumentStorageService {
     }
 
     public void delete(String objectKey) {
-        if (!properties.getKycDocuments().isEnabled()) {
-            return;
-        }
+        if (!properties.getKycDocuments().isEnabled()) { return; }
         GatewayProperties.KycDocuments config = properties.getKycDocuments();
         if ("filesystem".equals(config.getType())) {
             try {
                 Files.deleteIfExists(filesystemPath(config, objectKey));
-            } catch (IOException ex) {
-                throw new KycDocumentStorageException("KYC document cleanup failed", ex);
-            }
+            } catch (IOException ex) { throw new KycDocumentStorageException("KYC document cleanup failed", ex); }
             return;
         }
         if ("s3".equals(config.getType())) {
@@ -114,9 +106,7 @@ public class KycDocumentStorageService {
             } finally {
                 Files.deleteIfExists(temporary);
             }
-        } catch (IOException ex) {
-            throw new KycDocumentStorageException("KYC document write failed", ex);
-        }
+        } catch (IOException ex) { throw new KycDocumentStorageException("KYC document write failed", ex); }
     }
 
     private Path filesystemPath(GatewayProperties.KycDocuments config, String objectKey) {
@@ -155,9 +145,7 @@ public class KycDocumentStorageService {
                 .header("x-amz-date", timestamp)
                 .header("Authorization", "AWS4-HMAC-SHA256 Credential=" + credential
                         + ", SignedHeaders=" + signedHeaders + ", Signature=" + signature);
-        if (Guards.hasText(contentType)) {
-            builder.header("Content-Type", contentType);
-        }
+        if (Guards.hasText(contentType)) { builder.header("Content-Type", contentType); }
         try {
             HttpResponse<byte[]> response = httpClient.send(
                     builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body)).build(),
@@ -206,22 +194,16 @@ public class KycDocumentStorageService {
         return hmac(serviceKey, "aws4_request");
     }
 
-    private byte[] hmac(String key, String value) {
-        return hmac(key.getBytes(StandardCharsets.UTF_8), value);
-    }
+    private byte[] hmac(String key, String value) { return hmac(key.getBytes(StandardCharsets.UTF_8), value); }
 
     private byte[] hmac(byte[] key, String value) {
         return com.surprising.gateway.provider.support.Sha256Digests.hmacSha256(
                 key, value.getBytes(StandardCharsets.UTF_8));
     }
 
-    private String hmacHex(byte[] key, String value) {
-        return HexFormat.of().formatHex(hmac(key, value));
-    }
+    private String hmacHex(byte[] key, String value) { return HexFormat.of().formatHex(hmac(key, value)); }
 
-    private String sha256(byte[] value) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hex(value);
-    }
+    private String sha256(byte[] value) { return com.surprising.gateway.provider.support.Sha256Digests.hex(value); }
 
     public static String objectKey(String prefix, long userId, String extension) {
         String normalizedPrefix = Guards.isBlank(prefix) ? "kyc" : prefix;

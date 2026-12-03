@@ -1,7 +1,6 @@
 package com.surprising.price.probe.service;
 
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.client.ExternalSpotWebSocketManager;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.service.LatestIndexPriceCache;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MarketProbeService {
-
     private static final int CADENCE_WINDOW_CAPACITY = 64;
     private final LatestIndexPriceCache indexPriceCache;
     private final MarkPriceQueryService markPriceQueryService;
@@ -91,9 +89,7 @@ public class MarketProbeService {
                 .toList();
     }
 
-    private String transportName(QuoteTransport transport) {
-        return transport == null ? "MISSING" : transport.name();
-    }
+    private String transportName(QuoteTransport transport) { return transport == null ? "MISSING" : transport.name(); }
 
     public record MarketProbeSnapshot(Instant observedAt, IndexPriceResponse index, MarkPriceResponse mark,
                                       SourceMode sourceMode, int freshSourceCount, int requiredSourceQuorum,
@@ -118,7 +114,6 @@ public class MarketProbeService {
                 return component.transport() == QuoteTransport.PUBLIC_WEBSOCKET;
             }
         };
-
         abstract boolean matches(IndexComponentSnapshot component);
     }
 
@@ -132,51 +127,35 @@ public class MarketProbeService {
     private static class CadenceWindows {
         private final CadenceWindow index = new CadenceWindow();
         private final CadenceWindow mark = new CadenceWindow();
-
-        private CadenceWindow index() {
-            return index;
-        }
-
-        private CadenceWindow mark() {
-            return mark;
-        }
+        private CadenceWindow index() { return index; }
+        private CadenceWindow mark() { return mark; }
     }
 
     private static class CadenceWindow {
         private final ArrayDeque<Long> intervals = new ArrayDeque<>();
         private Instant lastEventTime;
-
         private synchronized CadenceSummary observe(Instant eventTime, Instant observedAt, Duration maxAge) {
             boolean stale = eventTime == null || eventTime.isBefore(observedAt.minus(maxAge))
                     || eventTime.isAfter(observedAt.plusSeconds(1));
             boolean regressed = lastEventTime != null && eventTime != null && eventTime.isBefore(lastEventTime);
             if (eventTime != null && (lastEventTime == null || eventTime.isAfter(lastEventTime))) {
-                if (lastEventTime != null) {
-                    addInterval(Duration.between(lastEventTime, eventTime).toMillis());
-                }
+                if (lastEventTime != null) { addInterval(Duration.between(lastEventTime, eventTime).toMillis()); }
                 lastEventTime = eventTime;
             }
             return summary(stale, regressed);
         }
-
         private void addInterval(long intervalMillis) {
-            if (intervals.size() == CADENCE_WINDOW_CAPACITY) {
-                intervals.removeFirst();
-            }
+            if (intervals.size() == CADENCE_WINDOW_CAPACITY) { intervals.removeFirst(); }
             intervals.addLast(Math.max(0L, intervalMillis));
         }
-
         private CadenceSummary summary(boolean stale, boolean regressed) {
-            if (intervals.isEmpty()) {
-                return new CadenceSummary(0, null, null, null, stale, regressed);
-            }
+            if (intervals.isEmpty()) { return new CadenceSummary(0, null, null, null, stale, regressed); }
             List<Long> sorted = new ArrayList<>(intervals);
             sorted.sort(Comparator.naturalOrder());
             long p50 = percentile(sorted, 0.50d);
             long p99 = percentile(sorted, 0.99d);
             return new CadenceSummary(sorted.size(), p50, p99, p99 - p50, stale, regressed);
         }
-
         private long percentile(List<Long> sorted, double percentile) {
             int index = Math.max(0, (int) Math.ceil(percentile * sorted.size()) - 1);
             return sorted.get(index);

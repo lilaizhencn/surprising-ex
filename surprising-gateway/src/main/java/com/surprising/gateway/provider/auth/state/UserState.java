@@ -1,6 +1,5 @@
 package com.surprising.gateway.provider.auth.state;
 
-import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Arrays;
@@ -8,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -19,7 +19,6 @@ public record UserState(long userId, String username, String email, String displ
                         String status, List<String> roles, List<String> permissions,
                         Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey, boolean telegramBound,
                         String subAccountStatus, String subAccountPermissions, Long subAccountParentUserId) {
-
     public UserState(long userId, String username, String email, String displayName, Instant createdAt,
                      String status, List<String> roles, List<String> permissions,
                      Set<String> blockedIps, Set<String> blockedDevices, boolean hasApiKey) {
@@ -32,13 +31,9 @@ public record UserState(long userId, String username, String email, String displ
         this(userId, username, email, displayName, createdAt, status, roles, permissions, blockedIps, blockedDevices, hasApiKey, telegramBound, null, null, null);
     }
 
-    public boolean subAccountFrozen() {
-        return "FROZEN".equalsIgnoreCase(subAccountStatus);
-    }
+    public boolean subAccountFrozen() { return "FROZEN".equalsIgnoreCase(subAccountStatus); }
 
-    public boolean subAccountReadOnly() {
-        return "READONLY".equalsIgnoreCase(subAccountPermissions);
-    }
+    public boolean subAccountReadOnly() { return "READONLY".equalsIgnoreCase(subAccountPermissions); }
 
     Map<String, String> toFields() {
         var fields = new HashMap<String, String>();
@@ -81,9 +76,7 @@ public record UserState(long userId, String username, String email, String displ
         return parent > 0 ? parent : null;
     }
 
-    private static String emptyToNull(String value) {
-        return Guards.isBlank(value) ? null : value;
-    }
+    private static String emptyToNull(String value) { return Guards.isBlank(value) ? null : value; }
 
     private static List<String> split(String value) {
         if (Guards.isEmpty(value)) return List.of();

@@ -1,14 +1,13 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.c2c.service.C2cServices.*;
 import static com.surprising.gateway.c2c.utils.C2cViews.*;
-
 import com.surprising.gateway.c2c.model.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.utils.C2cViews;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;

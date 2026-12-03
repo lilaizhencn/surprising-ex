@@ -74,13 +74,9 @@ public class CoreConfiguration {
         this.productLine = productLine == null ? null : productLine.trim();
     }
 
-    public void setHostnames(String hostnames) {
-        if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim();
-    }
+    public void setHostnames(String hostnames) { if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim(); }
 
-    public void setDataDir(Path dataDir) {
-        if (dataDir != null) this.dataDir = dataDir;
-    }
+    public void setDataDir(Path dataDir) { if (dataDir != null) this.dataDir = dataDir; }
 
     @Bean
     public ClusterTopology clusterTopology() {

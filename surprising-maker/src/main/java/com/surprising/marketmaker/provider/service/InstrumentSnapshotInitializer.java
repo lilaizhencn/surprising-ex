@@ -1,11 +1,9 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.instrument.api.cache.AbstractInstrumentSnapshotInitializer;
-import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
+import com.surprising.instrument.api.cache.*;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
 import com.surprising.product.api.ProductLine;
@@ -26,7 +24,6 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotInitializer {
-
     private final MarketMakerProperties properties;
     private final InstrumentRpcApi instrumentRpcApi;
     private final MakerQuoteWakeups wakeups;
@@ -47,26 +44,18 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
     @Override
     protected Set<ProductLine> productLines() {
         var lines = new java.util.LinkedHashSet<ProductLine>();
-        if (properties.getProductLine() != null) {
-            lines.add(properties.getProductLine());
-        }
+        if (properties.getProductLine() != null) { lines.add(properties.getProductLine()); }
         for (var strategy : properties.getStrategies()) {
-            if (strategy.getProductLine() != null) {
-                lines.add(strategy.getProductLine());
-            }
+            if (strategy.getProductLine() != null) { lines.add(strategy.getProductLine()); }
         }
         for (var source : properties.getReferenceMarket().getSources()) {
-            if (source.isEnabled() && source.getProductLine() != null) {
-                lines.add(source.getProductLine());
-            }
+            if (source.isEnabled() && source.getProductLine() != null) { lines.add(source.getProductLine()); }
         }
         return java.util.Collections.unmodifiableSet(lines);
     }
 
     @Override
-    protected String serviceName() {
-        return "做市服务";
-    }
+    protected String serviceName() { return "做市服务"; }
 
     /**
      * 定时通过 RPC 拉取合约最新快照，检测状态或规格变更并实时调整做市状态。
@@ -85,9 +74,7 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
     private void refreshProductLine(ProductLine productLine) {
         InstrumentSnapshotResponse snapshot = instrumentRpcApi.snapshot(productLine);
         if (snapshot == null || snapshot.instruments() == null) return;
-
         MarketMakerService service = marketMakerServiceProvider.getIfAvailable();
-
         for (InstrumentResponse latest : snapshot.instruments()) {
             if (latest == null || latest.contractType() == null || latest.contractType().productLine() != productLine) {
                 continue;
@@ -95,7 +82,6 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
             int instrumentId = latest.instrumentId();
             String idStr = String.valueOf(instrumentId);
             var currentOpt = snapshotCache.current(productLine, instrumentId);
-
             boolean isChanged = false;
             if (currentOpt.isEmpty()) {
                 isChanged = true;
@@ -111,18 +97,14 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
                             productLine, instrumentId, existing.status(), latest.status(), latest.changeId());
                 }
             }
-
             if (isChanged) {
                 // 如果合约变为非交易状态（例如停牌、维护、交割），立即排空盘口残留挂单
                 boolean isTradable = latest.status() == InstrumentStatus.TRADING;
-                if (!isTradable && service != null) {
-                    service.onInstrumentStatusChanged(productLine, idStr, false);
-                }
+                if (!isTradable && service != null) { service.onInstrumentStatusChanged(productLine, idStr, false); }
                 // 唤醒做市策略感知最新合约规格与状态
                 wakeups.changed(productLine, idStr);
             }
         }
-
         // 原子替换本地快照缓存
         snapshotCache.replace(productLine, snapshot.instruments(), snapshot.assetScales());
     }

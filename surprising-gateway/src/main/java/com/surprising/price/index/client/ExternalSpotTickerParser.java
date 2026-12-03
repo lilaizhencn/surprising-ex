@@ -1,7 +1,7 @@
 package com.surprising.price.index.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.index.config.IndexPriceProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
@@ -10,7 +10,6 @@ import tools.jackson.databind.JsonNode;
 
 /** 外部现货/指数行情多交易所 JSON 报文解析与合约名匹配器（无状态）。 */
 final class ExternalSpotTickerParser {
-
     private ExternalSpotTickerParser() {
     }
 
@@ -91,9 +90,7 @@ final class ExternalSpotTickerParser {
 
     private static ParsedTicker parseBybitTicker(JsonNode root, int scale) {
         JsonNode ticker = root.path("data");
-        if (ticker.isArray()) {
-            ticker = ticker.path(0);
-        }
+        if (ticker.isArray()) { ticker = ticker.path(0); }
         if (ticker.isMissingNode() || ticker.isNull() || ticker.isEmpty()) {
             ticker = root.path("result").path("list").path(0);
         }
@@ -124,7 +121,6 @@ final class ExternalSpotTickerParser {
             return new ParsedTicker(midOrLast(bid, ask, last, scale), bid, ask,
                     Instant.parse(ticker.path("timestamp").asString()), firstText(ticker, "symbol"));
         }
-
         JsonNode result = root.path("result");
         Guards.rejectIf(result.propertyNames().isEmpty(), "Kraken response has no ticker result");
         String instrument = result.propertyNames().iterator().next();
@@ -139,58 +135,40 @@ final class ExternalSpotTickerParser {
         if (positive(bid) && positive(ask)) {
             return bid.add(ask).divide(BigDecimal.valueOf(2), scale, RoundingMode.HALF_UP);
         }
-        if (positive(last)) {
-            return last;
-        }
+        if (positive(last)) { return last; }
         throw new IllegalArgumentException("ticker has no valid bid/ask/last price");
     }
 
-    private static boolean positive(BigDecimal value) {
-        return value != null && value.signum() > 0;
-    }
+    private static boolean positive(BigDecimal value) { return value != null && value.signum() > 0; }
 
     private static BigDecimal firstDecimal(JsonNode node, String... fields) {
         for (String field : fields) {
             BigDecimal value = decimal(node, field);
-            if (value != null) {
-                return value;
-            }
+            if (value != null) { return value; }
         }
         return null;
     }
 
-    private static BigDecimal decimal(JsonNode node, String field) {
-        return decimalValue(node.path(field));
-    }
+    private static BigDecimal decimal(JsonNode node, String field) { return decimalValue(node.path(field)); }
 
-    private static BigDecimal decimal(JsonNode node, int index) {
-        return decimalValue(node.path(index));
-    }
+    private static BigDecimal decimal(JsonNode node, int index) { return decimalValue(node.path(index)); }
 
     private static BigDecimal decimalValue(JsonNode value) {
-        if (value.isArray()) {
-            value = value.path(0);
-        }
-        if (value.isMissingNode() || value.isNull() || value.asString().isBlank()) {
-            return null;
-        }
+        if (value.isArray()) { value = value.path(0); }
+        if (value.isMissingNode() || value.isNull() || value.asString().isBlank()) { return null; }
         return new BigDecimal(value.asString());
     }
 
     private static String firstText(JsonNode node, String... fields) {
         for (String field : fields) {
             JsonNode value = node.path(field);
-            if (!value.isMissingNode() && !value.isNull() && !value.asString().isBlank()) {
-                return value.asString();
-            }
+            if (!value.isMissingNode() && !value.isNull() && !value.asString().isBlank()) { return value.asString(); }
         }
         return null;
     }
 
     private static Instant epochMillis(String value) {
-        if (Guards.isBlank(value)) {
-            return Instant.now();
-        }
+        if (Guards.isBlank(value)) { return Instant.now(); }
         return Instant.ofEpochMilli(Long.parseLong(value));
     }
 
@@ -220,9 +198,7 @@ final class ExternalSpotTickerParser {
     }
 
     private static String normalizeInstrument(String instrument) {
-        if (instrument == null) {
-            return "";
-        }
+        if (instrument == null) { return ""; }
         String upper = instrument.toUpperCase(Locale.ROOT);
         StringBuilder filtered = null;
         for (int i = 0; i < upper.length(); i++) {
@@ -235,9 +211,7 @@ final class ExternalSpotTickerParser {
             }
         }
         String normalized = filtered == null ? upper : filtered.toString();
-        if (normalized.startsWith("XBT")) {
-            return "BTC" + normalized.substring(3);
-        }
+        if (normalized.startsWith("XBT")) { return "BTC" + normalized.substring(3); }
         return normalized;
     }
 }

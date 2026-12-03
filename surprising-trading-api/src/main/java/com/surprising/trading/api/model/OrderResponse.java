@@ -1,6 +1,5 @@
 package com.surprising.trading.api.model;
 
-
 import com.surprising.trading.api.model.TradingApiModels.*;
 import java.time.Instant;
 
@@ -29,7 +28,6 @@ public record OrderResponse(
         long cumulativeFeeUnits,
         String executedValueTicks,
         String averagePriceTicks) implements OrderCommandResult {
-
     public OrderResponse(
         long orderId,
         long userId,

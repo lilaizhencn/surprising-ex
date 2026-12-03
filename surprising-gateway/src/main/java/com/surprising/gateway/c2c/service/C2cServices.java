@@ -1,12 +1,12 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.KycProfile;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
@@ -14,17 +14,11 @@ import java.util.function.Function;
 final class C2cServices {
     private C2cServices() {}
 
-    static void require(boolean condition, String message) {
-        Guards.rejectIf(!condition, message);
-    }
+    static void require(boolean condition, String message) { Guards.rejectIf(!condition, message); }
 
-    static void conflictIf(boolean condition, String message) {
-        if (condition) throw C2cProblem.conflict(message);
-    }
+    static void conflictIf(boolean condition, String message) { if (condition) throw C2cProblem.conflict(message); }
 
-    static void forbidIf(boolean condition, String message) {
-        if (condition) throw C2cProblem.forbidden(message);
-    }
+    static void forbidIf(boolean condition, String message) { if (condition) throw C2cProblem.forbidden(message); }
 
     static void lockUser(GatewayUserRepository users, long userId, RuntimeException failure) {
         if (!users.lockForNoKeyUpdate(userId)) throw failure;

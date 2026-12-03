@@ -1,11 +1,9 @@
 package com.surprising.insurance.provider.service;
 
 import static com.surprising.derivatives.lifecycle.support.AeronGatewaySupport.*;
-
 import com.surprising.aeron.client.AeronClientPool;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationWorkView;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
@@ -13,7 +11,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class InsuranceAeronGateway {
-
     private final AeronClientPool clients;
     private final ProductLine productLine;
 

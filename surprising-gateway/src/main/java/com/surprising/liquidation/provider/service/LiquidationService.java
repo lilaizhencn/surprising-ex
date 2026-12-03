@@ -1,23 +1,19 @@
 package com.surprising.liquidation.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView;
 import com.surprising.aeron.client.AeronLifecycleRetry;
-import com.surprising.liquidation.api.model.LiquidationOrderQueryResponse;
-import com.surprising.liquidation.api.model.LiquidationOrderResponse;
-import com.surprising.liquidation.api.model.LiquidationOrderStatus;
+import com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView;
+import com.surprising.liquidation.api.model.*;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.liquidation.provider.model.CoreLiquidationProjection;
 import com.surprising.liquidation.provider.repository.CoreLiquidationProjectionRepository;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.springframework.stereotype.Service;
 
 @Service
 public class LiquidationService {
-
     private final LiquidationProperties properties;
     private final LiquidationAeronGateway aeron;
     private final CoreLiquidationProjectionRepository projections;
@@ -83,9 +79,7 @@ public class LiquidationService {
         long delayNanos = TimeUnit.MILLISECONDS.toNanos(delayMs);
         try {
             return Math.addExact(nowNanos, delayNanos);
-        } catch (ArithmeticException ignored) {
-            return Long.MAX_VALUE;
-        }
+        } catch (ArithmeticException ignored) { return Long.MAX_VALUE; }
     }
 
     private void validateWork(com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationWorkView work, long requestedCursor) {
@@ -101,9 +95,7 @@ public class LiquidationService {
         }
     }
 
-    public LiquidationOrderQueryResponse orders(Long userId, int limit) {
-        return orders(userId, limit, null, null);
-    }
+    public LiquidationOrderQueryResponse orders(Long userId, int limit) { return orders(userId, limit, null, null); }
 
     public LiquidationOrderQueryResponse orders(Long userId, int limit, String cursor, String sort) {
         int normalizedLimit = normalizeLimit(limit);

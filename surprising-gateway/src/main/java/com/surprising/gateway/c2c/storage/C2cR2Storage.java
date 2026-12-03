@@ -1,14 +1,11 @@
 package com.surprising.gateway.c2c.storage;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.c2c.exception.C2cProblem;
-
 import com.surprising.gateway.c2c.config.C2cR2Properties;
-
+import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.storage.KycDocumentStorageService;
-
+import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
 import java.time.*;
 import java.util.*;

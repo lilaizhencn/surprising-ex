@@ -1,9 +1,7 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.WireCodec.Reader;
-import com.surprising.aeron.protocol.WireCodec.Writer;
+import com.surprising.aeron.protocol.WireCodec.*;
 
 public final class CoreRiskScanControlCodec {
     private static final int VERSION = 1;

@@ -1,7 +1,6 @@
 package com.surprising.trading.order.service;
 
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Service;
 /** 合约进入 SETTLING 时清理订单并通过进程内 Spring 事件通知 InstrumentLifecycleReadinessService。 */
 @Service
 public class InstrumentOrderDrainService {
-
     private static final int BATCH_SIZE = 1000;
 
     private final TradingOrderProperties properties;
@@ -37,9 +35,7 @@ public class InstrumentOrderDrainService {
 
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {
-        if (event != null) {
-            drain(event);
-        }
+        if (event != null) { drain(event); }
     }
 
     public void drain(InstrumentEvent event) {

@@ -10,7 +10,6 @@ import org.springframework.stereotype.Component;
 
 @Component("markPriceReadiness")
 public class MarkPriceReadinessHealthIndicator implements HealthIndicator {
-
     private final LatestMarkPriceCache cache;
     private final MarkPriceConsumerProperties properties;
 

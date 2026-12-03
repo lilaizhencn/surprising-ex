@@ -1,11 +1,9 @@
 package com.surprising.aeron.model;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import java.util.List;
+import java.util.Objects;
 
 /** 算法母单的不可变状态，保存总目标、切片计划、子单关系和已经退役子单的成交进度。 */
 public record CoreAlgoOrderState(

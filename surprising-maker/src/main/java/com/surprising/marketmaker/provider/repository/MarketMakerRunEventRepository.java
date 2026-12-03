@@ -1,15 +1,14 @@
 package com.surprising.marketmaker.provider.repository;
 
+import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
-import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
 import java.util.List;
 
 /**
  * 当前进程的有界运行诊断记录，不持久化。
  */
 public interface MarketMakerRunEventRepository {
-
     void record(MarketMakerRunEventWrite event);
 
     CursorPage<MarketMakerRunEventRecord> findPage(ProductLine productLine,

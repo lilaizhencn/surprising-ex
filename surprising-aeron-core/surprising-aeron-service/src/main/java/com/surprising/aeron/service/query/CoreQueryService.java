@@ -1,21 +1,11 @@
 package com.surprising.aeron.service.query;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.matcher.OrderBookDepthSnapshot;
+import com.surprising.aeron.service.order.*;
+import com.surprising.aeron.service.result.CommandResultLog;
 import com.surprising.aeron.service.treasury.SystemFunds;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,7 +17,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
-import com.surprising.aeron.service.result.CommandResultLog;
 
 /** 核心内部查询的异步编排入口。Owner 解析条件并登记编号，账户 Lane、Matcher 或系统账本在各自所有权内读取。结果回到这里供 Owner 消费，不能为查询复制一份在线权威账户。参数 owner：所属交易运行时，提供查询投递、路由、身份和提交水位入口。 */
 @RequiredArgsConstructor
@@ -124,9 +113,7 @@ public final class CoreQueryService {
             return owner.rejected(CoreResultCode.ARITHMETIC_OVERFLOW);
         } catch (QueryTooLargeException exception) {
             return owner.rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
-        } catch (IllegalArgumentException exception) {
-            return owner.rejected(CoreResultCode.INVALID_COMMAND);
-        }
+        } catch (IllegalArgumentException exception) { return owner.rejected(CoreResultCode.INVALID_COMMAND); }
     }
 
     public CoreResponse beginPendingTransferQuery(CoreMessage message, int limit) {
@@ -378,9 +365,7 @@ public final class CoreQueryService {
                         if (failure != null) result.completeExceptionally(failure);
                         else result.complete(QueryResult.single(levels));
                     });
-        } catch (RuntimeException failure) {
-            result.completeExceptionally(failure);
-        }
+        } catch (RuntimeException failure) { result.completeExceptionally(failure); }
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING,
                 owner.appliedCommandCount());
     }
@@ -408,9 +393,7 @@ public final class CoreQueryService {
                 if (failure != null) result.completeExceptionally(failure);
                 else result.complete(QueryResult.bootstrap(snapshotId, query, value));
             });
-        } catch (RuntimeException failure) {
-            result.completeExceptionally(failure);
-        }
+        } catch (RuntimeException failure) { result.completeExceptionally(failure); }
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING,
                 owner.appliedCommandCount());
     }
@@ -498,13 +481,10 @@ public final class CoreQueryService {
                            CoreOrderBookBootstrapQuery bootstrapQuery, OrderBookDepthSnapshot bootstrapSnapshot) {
             this(levels, snapshotId, bootstrapQuery, bootstrapSnapshot, null);
         }
-
         static QueryResult encoded(CoreResponse response) { return new QueryResult(List.of(), "", null, null, response); }
-
         static QueryResult single(List<com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView> levels) {
             return new QueryResult(List.copyOf(levels), "", null, null);
         }
-
         static QueryResult bootstrap(String snapshotId, CoreOrderBookBootstrapQuery query,
                 OrderBookDepthSnapshot snapshot) {
             return new QueryResult(List.of(), snapshotId, query, snapshot);

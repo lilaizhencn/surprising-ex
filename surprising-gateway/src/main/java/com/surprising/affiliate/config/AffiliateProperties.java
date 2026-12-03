@@ -14,7 +14,6 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "surprising.affiliate")
 public class AffiliateProperties {
-
   @Min(2) @Max(16384)
   private int maxPathNodes = 4096;
 
@@ -58,12 +57,8 @@ public class AffiliateProperties {
   private int deferredRetrySeconds = 60;
 
   @AssertTrue(message = "allocation row budget must cover one complete path")
-  public boolean isCompletePathBudget() {
-    return maxAllocationRows >= maxPathNodes;
-  }
+  public boolean isCompletePathBudget() { return maxAllocationRows >= maxPathNodes; }
 
   @AssertTrue(message = "transaction timeout must cover one query")
-  public boolean isValidQueryDeadline() {
-    return transactionTimeoutSeconds >= queryTimeoutSeconds;
-  }
+  public boolean isValidQueryDeadline() { return transactionTimeoutSeconds >= queryTimeoutSeconds; }
 }

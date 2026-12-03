@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -23,7 +22,6 @@ public final class TradingCommandCodec {
     private static final class CachedSymbol {
         final byte[] bytes;
         final String value;
-
         CachedSymbol(byte[] bytes, String value) {
             this.bytes = bytes;
             this.value = value;
@@ -394,9 +392,7 @@ public final class TradingCommandCodec {
             return new UpsertFeePolicyCommand(policyId, policyRevision, userId, instrumentId,
                     makerFeeRatePpm, takerFeeRatePpm, sourcePriority, activeCode == 1,
                     effectiveFromEpochMillis, expireAtEpochMillis);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 
     public static byte[] encodeCancelOrder(CancelOrderCommand command) {
@@ -736,9 +732,7 @@ public final class TradingCommandCodec {
         try {
             command = new SettleInstrumentCommand(buffer.getLong(), instrumentId, buffer.getLong(), buffer.getLong(),
                     buffer.getInt(), buffer.getLong(), buffer.getInt());
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
         requireConsumed(buffer);
         return command;
     }
@@ -757,9 +751,7 @@ public final class TradingCommandCodec {
         try {
             command = new ExecuteLiquidationCommand(buffer.getLong(), buffer.getLong(),
                     buffer.getLong(), buffer.getLong(), buffer.getLong(), buffer.getInt());
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
         requireConsumed(buffer);
         return command;
     }
@@ -835,9 +827,7 @@ public final class TradingCommandCodec {
             requireConsumed(buffer);
             return new ExecuteLiquidationBatchCommand(actions, maxCancelOrders,
                     liquidationFeeRatePpm, continuation, maxRiskScanUsers);
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 
     public static byte[] encodeExecuteAdl(ExecuteAdlCommand command) {

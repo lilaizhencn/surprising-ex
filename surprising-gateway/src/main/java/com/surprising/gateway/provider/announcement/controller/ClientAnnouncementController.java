@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.announcement.controller;
 
+import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import com.surprising.gateway.provider.announcement.service.AnnouncementService;
-
-import com.surprising.gateway.provider.announcement.model.AnnouncementModels.Announcement;
-import com.surprising.gateway.provider.announcement.model.AnnouncementModels.ClientPage;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,12 +14,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/announcements")
 public class ClientAnnouncementController {
-
     private final AnnouncementService service;
 
-    public ClientAnnouncementController(AnnouncementService service) {
-        this.service = service;
-    }
+    public ClientAnnouncementController(AnnouncementService service) { this.service = service; }
 
     @GetMapping
     public ClientPage list(@RequestHeader(value = "Authorization", required = false) String authorization,

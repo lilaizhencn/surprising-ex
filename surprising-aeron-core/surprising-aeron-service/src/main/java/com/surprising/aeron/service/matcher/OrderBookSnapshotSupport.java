@@ -1,11 +1,10 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.model.CoreOrderState;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import exchange.core2.core.SynchronousMatchingEngine;
 import exchange.core2.core.common.L2MarketData;
@@ -25,9 +24,7 @@ import java.util.Set;
 final class OrderBookSnapshotSupport {
     private final OrderBookEngine engine;
 
-    OrderBookSnapshotSupport(OrderBookEngine engine) {
-        this.engine = engine;
-    }
+    OrderBookSnapshotSupport(OrderBookEngine engine) { this.engine = engine; }
 
     OrderBookEngine.MatcherShardSnapshot captureShardSnapshot(
             int shardId, long snapshotId, long coreSequence, Iterable<CoreOrderState> activeOrders) {

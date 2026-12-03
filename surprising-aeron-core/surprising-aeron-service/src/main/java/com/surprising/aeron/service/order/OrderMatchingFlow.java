@@ -1,22 +1,15 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.liquidation.LiquidationService;
-import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
-
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
-import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
+import com.surprising.aeron.service.liquidation.LiquidationService;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
-import com.surprising.aeron.service.settlement.TradeSettlement;
+import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
+import com.surprising.aeron.service.settlement.*;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import java.util.ArrayList;
 import java.util.List;
@@ -615,9 +608,7 @@ final class ControlMatchCallback implements Supplier<Object> {
     private TradingCore owner;
     private List<CancellationOrder> orders;
 
-    ControlMatchCallback(OrderCommand slot) {
-        this.slot = Objects.requireNonNull(slot);
-    }
+    ControlMatchCallback(OrderCommand slot) { this.slot = Objects.requireNonNull(slot); }
 
     void prepare(TradingCore owner, List<CancellationOrder> orders) {
         this.owner = Objects.requireNonNull(owner);
@@ -642,9 +633,7 @@ final class AfterCheckMatchCallback implements Supplier<Object> {
     private TradeSettlement settlement;
     private Supplier<?> original;
 
-    AfterCheckMatchCallback(OrderCommand slot) {
-        this.slot = Objects.requireNonNull(slot);
-    }
+    AfterCheckMatchCallback(OrderCommand slot) { this.slot = Objects.requireNonNull(slot); }
 
     void prepare(TradingCore owner, PlaceOrderCheckEvent orderCheck, int matcherShard,
                  TradeSettlement settlement, Supplier<?> original) {
@@ -711,9 +700,7 @@ final class OrderMatchCallback implements Supplier<Object> {
     private Order admittedOrder;
     private TradeSettlement direct;
 
-    OrderMatchCallback(OrderCommand slot) {
-        this.slot = Objects.requireNonNull(slot);
-    }
+    OrderMatchCallback(OrderCommand slot) { this.slot = Objects.requireNonNull(slot); }
 
     void preparePlace(TradingCore owner, int matcherShard, long userId,
                  ResolvedPlaceOrder resolvedOrder, Order admittedOrder, TradeSettlement direct) {

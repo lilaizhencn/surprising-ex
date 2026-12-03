@@ -9,12 +9,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class PushOutboxRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public PushOutboxRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public PushOutboxRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public boolean enqueue(UUID pushId, long userId, String deviceToken, String platform, String category,
                            String title, String body, String route, String routeParams, String idempotencyKey, Instant now) {

@@ -1,15 +1,14 @@
 package com.surprising.trading.maintenance.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.maintenance.model.*;
-import com.surprising.trading.maintenance.repository.MaintenanceRepository;
-import com.surprising.trading.maintenance.repository.MaintenanceActionRepository;
 import com.surprising.trading.api.model.*;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.maintenance.model.*;
+import com.surprising.trading.maintenance.repository.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import java.nio.charset.StandardCharsets;
@@ -121,7 +120,6 @@ public class MaintenanceService {
             }
         });
     }
-
 
     private void step(MaintenanceTask task) {
         var pending = actionRepository.pendingAction(task);

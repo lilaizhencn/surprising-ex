@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.config;
 
-import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 final class ConfigValues {

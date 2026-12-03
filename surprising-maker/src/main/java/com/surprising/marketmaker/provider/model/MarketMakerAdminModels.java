@@ -1,14 +1,12 @@
 package com.surprising.marketmaker.provider.model;
 
-
+import com.surprising.marketmaker.api.model.MakerApiModels.MarketMakerStrategyStatus;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-import java.time.Instant;
-import java.util.List;
+import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventRecord;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
-import com.surprising.marketmaker.api.model.MakerApiModels.MarketMakerStrategyStatus;
-import com.surprising.marketmaker.provider.model.MakerModels.StrategyConfigOverride;
-import com.surprising.marketmaker.provider.repository.MarketMakerRunEventRepository.MarketMakerRunEventRecord;
+import java.time.Instant;
+import java.util.List;
 
 /** 管理指标、运行日志及策略配置的共享数据契约；不拥有做市运行状态。 */
 public final class MarketMakerAdminModels {
@@ -32,14 +30,10 @@ public final class MarketMakerAdminModels {
                                                  boolean hasMore,
                                                  String sort,
                                                  int limit) {
-
         public MarketMakerRunLogQueryResponse(Instant generatedAt, List<MarketMakerRunEventRecord> events) {
             this(generatedAt, events, null, false, null, events == null ? 0 : events.size());
         }
-
-        public int count() {
-            return events == null ? 0 : events.size();
-        }
+        public int count() { return events == null ? 0 : events.size(); }
     }
 
     public record MarketMakerStrategyConfigResponse(MarketMakerStrategyConfig configured,
@@ -146,5 +140,4 @@ public final class MarketMakerAdminModels {
                                            long accountId,
                                            String message) {
     }
-
 }

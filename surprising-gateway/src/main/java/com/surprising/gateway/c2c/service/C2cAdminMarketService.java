@@ -1,24 +1,16 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.c2c.model.C2cModels.C2cAdminRequest;
-
-import com.surprising.gateway.c2c.exception.C2cProblem;
-
-import com.surprising.gateway.c2c.repository.C2cAdsRepository;
-import com.surprising.gateway.c2c.repository.C2cFundsRepository;
-import com.surprising.gateway.c2c.utils.C2cViews;
-
-import com.surprising.gateway.c2c.utils.C2cMoney;
-
+import com.surprising.account.api.model.AccountApiModels.BalanceResponse;
+import com.surprising.account.provider.service.AccountService;
 import com.surprising.asset.repository.AssetRepository;
+import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.repository.*;
-import com.surprising.account.api.model.AccountApiModels.BalanceResponse;
-import com.surprising.account.provider.service.AccountService;
+import com.surprising.gateway.c2c.utils.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -144,6 +136,4 @@ public class C2cAdminMarketService {
         var result=new HashMap<String,BalanceResponse>();
         for(var balance:balances) Guards.rejectStateIf(result.putIfAbsent(balance.asset(),balance)!=null, "资金查询返回重复资产");return result;
     }
-
-
 }

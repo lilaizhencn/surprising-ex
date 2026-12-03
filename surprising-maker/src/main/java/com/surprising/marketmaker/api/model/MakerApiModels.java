@@ -12,10 +12,7 @@ public final class MakerApiModels {
             @Size(max = 64) String strategyId,
             @Size(max = 64) String instrumentId,
             ProductLine productLine) {
-
-        public MarketMakerRunRequest(String strategyId, String instrumentId) {
-            this(strategyId, instrumentId, null);
-        }
+        public MarketMakerRunRequest(String strategyId, String instrumentId) { this(strategyId, instrumentId, null); }
     }
 
     public record MarketMakerStrategyQueryResponse(
@@ -38,7 +35,6 @@ public final class MakerApiModels {
             long skippedCycles,
             String lastError,
             Instant lastCycleTime) {
-
         public MarketMakerStrategyResponse(String strategyId,
                                            List<String> instrumentIds,
                                            List<Long> accountIds,

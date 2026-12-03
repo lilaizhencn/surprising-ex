@@ -1,12 +1,11 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.query.QueryTooLargeException;
-
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
+import com.surprising.aeron.service.query.QueryTooLargeException;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;

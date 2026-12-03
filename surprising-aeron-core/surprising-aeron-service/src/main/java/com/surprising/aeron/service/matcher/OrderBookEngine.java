@@ -1,20 +1,13 @@
 package com.surprising.aeron.service.matcher;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
-import com.surprising.product.api.ProductLine;
-
-import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.config.CoreRuntimeConfiguration;
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.exception.FatalMatchingDivergenceException;
 import com.surprising.aeron.model.CoreOrderState;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
+import com.surprising.aeron.service.order.*;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.product.api.ProductLine;
 import exchange.core2.core.SynchronousMatchingEngine;
 import exchange.core2.core.common.CoreSymbolSpecification;
 import exchange.core2.core.common.CoreWaitStrategy;
@@ -32,6 +25,7 @@ import exchange.core2.core.processors.journaling.InMemorySerializationProcessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -580,9 +574,7 @@ public final class OrderBookEngine implements AutoCloseable {
                 OrderMatchingResult.Control.appendEvents(events, result.events());
                 if (accepted) successfulPrefix++;
                 else failureCode = result.resultCode().name();
-            } catch (RuntimeException failure) {
-                throw poison(failure);
-            }
+            } catch (RuntimeException failure) { throw poison(failure); }
         }
         return new OrderMatchingResult.Control(failureCode == null, Objects.requireNonNullElse(failureCode, "SUCCESS"),
                 cancellations, failureCode != null && successfulPrefix != 0,

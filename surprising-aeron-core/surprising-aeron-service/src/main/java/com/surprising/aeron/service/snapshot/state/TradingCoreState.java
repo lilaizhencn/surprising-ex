@@ -1,14 +1,14 @@
 package com.surprising.aeron.service.snapshot.state;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.OrderFundsReservation.Snapshot;
 import com.surprising.aeron.service.snapshot.state.CoreStateHash;
-import com.surprising.aeron.support.collection.StateMapSupport;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
+import com.surprising.aeron.support.collection.StateMapSupport;
 import com.surprising.product.api.ProductLine;
 import java.util.Map;
 import java.util.TreeMap;
@@ -253,7 +253,6 @@ public record TradingCoreState(ProductLine productLine, long revision, Map<Long,
         public ClientOrderKey {
             CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(clientOrderId), "invalid client order key");
         }
-
         @Override
         public int compareTo(ClientOrderKey other) {
             int userComparison = Long.compare(userId, other.userId);

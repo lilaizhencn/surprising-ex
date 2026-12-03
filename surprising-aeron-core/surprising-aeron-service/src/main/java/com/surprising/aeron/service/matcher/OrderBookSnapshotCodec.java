@@ -1,9 +1,7 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.protocol.ProductLineWireCode;
-import com.surprising.aeron.protocol.ProtocolException;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.product.api.ProductLine;
@@ -204,23 +202,18 @@ public final class OrderBookSnapshotCodec {
 
     private static final class BoundedByteArrayOutputStream extends ByteArrayOutputStream {
         private final int maximumBytes;
-
         private BoundedByteArrayOutputStream(int maximumBytes) {
             super(Math.min(8 * 1024, maximumBytes));
             this.maximumBytes = maximumBytes;
         }
-
         @Override
         public synchronized void write(int value) { requireCapacity(1); super.write(value); }
-
         @Override
         public synchronized void write(byte[] data, int offset, int length) {
             requireCapacity(length);
             super.write(data, offset, length);
         }
-
         public synchronized void copyTo(byte[] destination) { System.arraycopy(buf, 0, destination, 0, count); }
-
         private void requireCapacity(int additionalBytes) {
             CoreGuards.rejectIf(additionalBytes < 0 || count > maximumBytes - additionalBytes, "matcher snapshot exceeds maximum size");
         }

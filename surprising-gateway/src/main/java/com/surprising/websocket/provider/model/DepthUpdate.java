@@ -1,7 +1,6 @@
 package com.surprising.websocket.provider.model;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -25,7 +24,6 @@ public record DepthUpdate(String updateType, String sequence, String previousSeq
         List<CoreBookLevelView> prevAsks = topLevels(previous, CoreOrderSide.SELL, limit);
         List<CoreBookLevelView> currBids = topLevels(current, CoreOrderSide.BUY, limit);
         List<CoreBookLevelView> currAsks = topLevels(current, CoreOrderSide.SELL, limit);
-
         List<Level> bids = diffSide(prevBids, currBids, true);
         List<Level> asks = diffSide(prevAsks, currAsks, false);
         return new DepthUpdate(previous == null ? "SNAPSHOT" : "DELTA",
@@ -35,18 +33,12 @@ public record DepthUpdate(String updateType, String sequence, String previousSeq
     }
 
     private static List<CoreBookLevelView> topLevels(CoreOrderBookView view, CoreOrderSide side, int limit) {
-        if (view == null || view.levels().isEmpty()) {
-            return List.of();
-        }
+        if (view == null || view.levels().isEmpty()) { return List.of(); }
         List<CoreBookLevelView> sideLevels = new ArrayList<>();
         for (CoreBookLevelView level : view.levels()) {
-            if (level.side() == side) {
-                sideLevels.add(level);
-            }
+            if (level.side() == side) { sideLevels.add(level); }
         }
-        if (sideLevels.isEmpty()) {
-            return List.of();
-        }
+        if (sideLevels.isEmpty()) { return List.of(); }
         sideLevels.sort(side == CoreOrderSide.BUY
                 ? Comparator.comparingLong(CoreBookLevelView::priceTicks).reversed()
                 : Comparator.comparingLong(CoreBookLevelView::priceTicks));
@@ -63,9 +55,7 @@ public record DepthUpdate(String updateType, String sequence, String previousSeq
             return added;
         }
         Map<Long, CoreBookLevelView> remaining = new HashMap<>(previous.size() * 2);
-        for (CoreBookLevelView level : previous) {
-            remaining.put(level.priceTicks(), level);
-        }
+        for (CoreBookLevelView level : previous) { remaining.put(level.priceTicks(), level); }
         List<Level> changes = new ArrayList<>();
         for (CoreBookLevelView level : current) {
             CoreBookLevelView old = remaining.remove(level.priceTicks());
@@ -73,9 +63,7 @@ public record DepthUpdate(String updateType, String sequence, String previousSeq
                 changes.add(new Level(level.priceTicks(), level.quantitySteps(), level.orderCount()));
             }
         }
-        for (CoreBookLevelView removed : remaining.values()) {
-            changes.add(new Level(removed.priceTicks(), 0, 0));
-        }
+        for (CoreBookLevelView removed : remaining.values()) { changes.add(new Level(removed.priceTicks(), 0, 0)); }
         if (changes.size() > 1) {
             changes.sort(descending
                     ? Comparator.comparingLong(Level::priceTicks).reversed()

@@ -1,10 +1,8 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.gateway.provider.auth.repository.*;
+import com.surprising.gateway.provider.auth.state.*;
 import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-import com.surprising.gateway.provider.auth.repository.TelegramIdentityRepository;
-import com.surprising.gateway.provider.auth.state.AuthState;
-import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +16,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 /** 只在 subject 尚未绑定时进入。查找不加锁；并发注册靠主键冲突后回读已有记录。 */
 @Service
 public class TelegramIdentityBinder {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramIdentityBinder.class);
 
     private final TelegramIdentityRepository identities;
@@ -91,9 +88,7 @@ public class TelegramIdentityBinder {
         var user = users.createUser(null, null, null, now);
         users.ensureDefaultRole(user.userId(), now);
         identities.bind(subject, user.userId(), now);
-        if (Guards.hasText(nicknameIfNew)) {
-            userRows.updateNickname(user.userId(), nicknameIfNew, now);
-        }
+        if (Guards.hasText(nicknameIfNew)) { userRows.updateNickname(user.userId(), nicknameIfNew, now); }
         return user.userId();
     }
 

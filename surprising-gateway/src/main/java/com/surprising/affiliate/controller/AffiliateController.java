@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/affiliate")
 public class AffiliateController {
-
   private final AffiliateService service;
   private final com.surprising.affiliate.service.AffiliateQueryService queries;
 
@@ -23,9 +22,7 @@ public class AffiliateController {
   }
 
   @GetMapping("/preview")
-  public Invitation preview(@RequestParam String code) {
-    return service.preview(code);
-  }
+  public Invitation preview(@RequestParam String code) { return service.preview(code); }
 
   @GetMapping("/me")
   public Map<String, Object> me(
@@ -109,7 +106,5 @@ public class AffiliateController {
   }
 
   @GetMapping("/payouts")
-  public Map<String, Object> payouts(@CurrentUser long user) {
-    return queries.payouts(user);
-  }
+  public Map<String, Object> payouts(@CurrentUser long user) { return queries.payouts(user); }
 }

@@ -1,10 +1,9 @@
 package com.surprising.realtime.api;
 
 import com.surprising.trading.api.utils.Guards;
-import org.springframework.data.redis.core.StringRedisTemplate;
-
 import java.time.Duration;
 import java.util.*;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 /** Nodes use a fresh boot UUID. Membership is a lease, never a list of user sessions. */
 public final class ValkeyRouteDirectory {
@@ -24,9 +23,7 @@ public final class ValkeyRouteDirectory {
                             """,
                             Long.class);
 
-    public ValkeyRouteDirectory(StringRedisTemplate redis) {
-        this.redis = redis;
-    }
+    public ValkeyRouteDirectory(StringRedisTemplate redis) { this.redis = redis; }
 
     public void heartbeat(String node, String endpoint, Duration lease) {
         requireNode(node);
@@ -38,9 +35,7 @@ public final class ValkeyRouteDirectory {
         membership(route, node, expiresAt, version.incrementAndGet());
     }
 
-    public void unregister(RealtimeRoute route, String node) {
-        membership(route, node, 0, version.incrementAndGet());
-    }
+    public void unregister(RealtimeRoute route, String node) { membership(route, node, 0, version.incrementAndGet()); }
 
     void membership(RealtimeRoute route, String node, long expiresAt, long updateVersion) {
         requireNode(node);
@@ -104,15 +99,9 @@ public final class ValkeyRouteDirectory {
         return result;
     }
 
-    private static byte[] bytes(String value) {
-        return value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    }
+    private static byte[] bytes(String value) { return value.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
 
-    public void removeNode(String node) {
-        redis.delete("rt:node:" + node);
-    }
+    public void removeNode(String node) { redis.delete("rt:node:" + node); }
 
-    private static void requireNode(String node) {
-        java.util.UUID.fromString(node);
-    }
+    private static void requireNode(String node) { java.util.UUID.fromString(node); }
 }

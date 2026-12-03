@@ -1,22 +1,15 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecuritySettings;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
+import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramSettingsHandler {
-
     private final TelegramAuthHandler authHandler;
     private final TelegramBotSecurityService securityService;
     private final TelegramSessionService sessionService;
@@ -36,7 +29,6 @@ public class TelegramSettingsHandler {
         long userId = authHandler.resolveUserId(tgUser);
         TelegramSecuritySettings settings = securityService.getSettings(userId);
         Locale loc = i18n.resolveLocale(tgUser);
-
         String modeKey = "settings.mode." + settings.securityMode().name().toLowerCase(Locale.ROOT);
         String pinDesc = i18n.t(settings.hasTradePin() ? "settings.pin_set" : "settings.pin_unset", loc);
         String text = i18n.t("settings.title", loc) + "\n" + DIV + "\n"
@@ -45,7 +37,6 @@ public class TelegramSettingsHandler {
                 + i18n.t("settings.pin_status", loc) + " " + pinDesc + "\n"
                 + "🌐 <b>" + i18n.t("settings.lang.current", loc, TelegramI18nService.getLanguageDisplayName(loc)) + "</b>\n\n"
                 + i18n.t("settings.intro_hint", loc);
-
         render(botClient, chatId, messageId, text, kb(
                 row(cb(i18n.t("settings.btn.set_confirm_only", loc), "settings:mode:CONFIRM_ONLY"),
                         cb(i18n.t("settings.btn.set_trade_password", loc), "settings:mode:TRADE_PASSWORD")),

@@ -1,12 +1,13 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.settlement.TradeSettlementPlan;
-import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+import static com.surprising.aeron.service.core.AccountBook.*;
 import com.surprising.aeron.model.InstrumentId;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
+import com.surprising.aeron.service.settlement.TradeSettlementPlan;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
@@ -14,7 +15,6 @@ import org.agrona.collections.Long2LongHashMap;
 import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap;
 import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
-import static com.surprising.aeron.service.core.AccountBook.*;
 
 @Accessors(fluent = true, chain = false)
 public final class OrderFundsReservation {
@@ -516,22 +516,17 @@ public static final class PendingTracker {
     /** 命令序号到预留订单编号的 primitive 索引。 */
     static final class PendingReservationSequenceIndex {
         static final long[] EMPTY_ORDER_IDS = new long[0];
-
         final Long2LongHashMap firstOrderBySequence;
         final LongObjectHashMap<LongHashSet> additionalOrdersBySequence;
-
         PendingReservationSequenceIndex(int initialCapacity) {
             firstOrderBySequence = new Long2LongHashMap(initialCapacity, 0.65f, 0);
             additionalOrdersBySequence = new LongObjectHashMap<>();
         }
-
         long firstOrderId(long coreSequence) { return firstOrderBySequence.get(coreSequence); }
-
         boolean hasAdditional(long coreSequence) {
             LongHashSet additional = additionalOrdersBySequence.get(coreSequence);
             return additional != null && !additional.isEmpty();
         }
-
         void add(long coreSequence, long orderId) {
             long firstOrderId = firstOrderBySequence.get(coreSequence);
             if (firstOrderId == 0) {
@@ -546,16 +541,13 @@ public static final class PendingTracker {
             }
             CoreGuards.rejectStateIf(!additionalOrderIds.add(orderId), "reservation is already indexed for sequence");
         }
-
         boolean containsKey(long coreSequence) { return firstOrderBySequence.containsKey(coreSequence); }
-
         boolean contains(long coreSequence, long orderId) {
             long firstOrderId = firstOrderBySequence.get(coreSequence);
             if (firstOrderId == orderId) return orderId != 0;
             LongHashSet additionalOrderIds = additionalOrdersBySequence.get(coreSequence);
             return additionalOrderIds != null && additionalOrderIds.contains(orderId);
         }
-
         long[] orderIds(long coreSequence) {
             long firstOrderId = firstOrderBySequence.get(coreSequence);
             if (firstOrderId == 0) return EMPTY_ORDER_IDS;
@@ -569,7 +561,6 @@ public static final class PendingTracker {
             System.arraycopy(additional, 0, orderIds, 1, additional.length);
             return orderIds;
         }
-
         void remove(long coreSequence, long orderId) {
             long firstOrderId = firstOrderBySequence.get(coreSequence);
             CoreGuards.rejectStateIf(firstOrderId == 0, "pending reservation sequence is missing");
@@ -588,9 +579,7 @@ public static final class PendingTracker {
             firstOrderBySequence.put(coreSequence, promotedOrderId);
             if (additionalOrderIds.isEmpty()) additionalOrdersBySequence.removeKey(coreSequence);
         }
-
         boolean isEmpty() { return firstOrderBySequence.isEmpty(); }
-
         void clear() { firstOrderBySequence.clear(); additionalOrdersBySequence.clear(); }
     }
 

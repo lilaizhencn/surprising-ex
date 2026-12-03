@@ -155,7 +155,6 @@ public final class ClientOrderIdRegistry {
     public static final class OrderKeyIndex {
         private final Long2LongHashMap single = new Long2LongHashMap(-1);
         private final Long2ObjectHashMap<LongHashSet> multiple = new Long2ObjectHashMap<>();
-
         public void add(long orderId, long key) {
             LongHashSet keys = multiple.get(orderId);
             if (keys != null) {
@@ -173,7 +172,6 @@ public final class ClientOrderIdRegistry {
                 multiple.put(orderId, keys);
             }
         }
-
         public void remove(long orderId, long key) {
             LongHashSet keys = multiple.get(orderId);
             if (keys == null) {
@@ -183,7 +181,6 @@ public final class ClientOrderIdRegistry {
                 multiple.remove(orderId);
             }
         }
-
         public void forEach(long orderId, LongProcedure consumer) {
             LongHashSet keys = multiple.get(orderId);
             if (keys != null) keys.forEach(consumer);
@@ -192,7 +189,6 @@ public final class ClientOrderIdRegistry {
                 if (key != -1) consumer.value(key);
             }
         }
-
         public void remove(long orderId) { single.remove(orderId); multiple.remove(orderId); }
     }
 }

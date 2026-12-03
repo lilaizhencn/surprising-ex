@@ -17,7 +17,6 @@ public record AdlQueuePositionResponse(
         long profitRatePpm,
         long effectiveLeveragePpm,
         long priorityScorePpm) {
-
     public AdlQueuePositionResponse {
         positionSide = PositionSide.defaultIfNull(positionSide);
     }

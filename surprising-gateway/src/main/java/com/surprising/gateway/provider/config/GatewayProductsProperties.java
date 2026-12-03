@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.EnumMap;
 import java.util.List;
@@ -41,11 +41,9 @@ public class GatewayProductsProperties {
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 4;
-
         public void setHostnames(List<String> hostnames) {
             this.hostnames = hostnames == null ? List.of() : List.copyOf(hostnames);
         }
-
         void validate() {
             if ((hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(String::isBlank)
                     || Guards.isBlank(egressHostname) || responseTimeout == null

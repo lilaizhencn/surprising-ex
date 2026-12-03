@@ -1,10 +1,7 @@
 package com.surprising.gateway.provider.controller;
 
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.gateway.provider.service.OpenApiSupport;
-import com.surprising.gateway.provider.service.OpenCapitalApiService;
-import com.surprising.gateway.provider.service.OpenMarketApiService;
-import com.surprising.gateway.provider.service.OpenTradingApiService;
+import com.surprising.gateway.provider.service.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Set;
@@ -22,7 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 public class OpenApiController {
-
     private static final Set<String> MARKET_PATHS = Set.of("/ping", "/time", "/exchangeInfo", "/depth",
             "/account", "/account/status", "/openOrders", "/allOrders", "/order", "/ticker/bookTicker");
     private static final Set<String> ACCOUNT_PATHS = Set.of("/sapi/v1/account/status", "/sapi/v1/asset/transfer",
@@ -64,9 +60,7 @@ public class OpenApiController {
                 supported = true;
             }
         }
-        if (!supported) {
-            return support.error(HttpStatus.NOT_FOUND, -1003, "unsupported endpoint");
-        }
+        if (!supported) { return support.error(HttpStatus.NOT_FOUND, -1003, "unsupported endpoint"); }
         String method = request.getMethod();
         boolean orderEndpoint = path.endsWith("/order");
         boolean writeEndpoint = path.endsWith("/asset/transfer") || path.endsWith("/capital/withdraw/apply");
@@ -100,8 +94,6 @@ public class OpenApiController {
             return support.error(HttpStatus.BAD_REQUEST, -1102, ex.getMessage());
         } catch (ResponseStatusException ex) {
             return support.error(HttpStatus.valueOf(ex.getStatusCode().value()), -1000, ex.getReason());
-        } catch (Exception ex) {
-            return support.error(HttpStatus.SERVICE_UNAVAILABLE, -1001, ex.getMessage());
-        }
+        } catch (Exception ex) { return support.error(HttpStatus.SERVICE_UNAVAILABLE, -1001, ex.getMessage()); }
     }
 }

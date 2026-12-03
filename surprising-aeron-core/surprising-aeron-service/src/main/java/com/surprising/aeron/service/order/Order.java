@@ -1,9 +1,8 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.product.api.ProductLine;

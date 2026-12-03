@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.utils;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.function.Function;
 
 public final class ClientIpResolver {
-
     private static final List<String> CLIENT_IP_HEADERS = List.of(
             "CF-Connecting-IP", "True-Client-IP", "Fastly-Client-IP", "X-Azure-ClientIP", "CloudFront-Viewer-Address");
     private static final List<String> FALLBACK_CLIENT_IP_HEADERS = List.of("X-Real-IP", "X-Client-IP");
@@ -68,9 +67,7 @@ public final class ClientIpResolver {
         InetAddress client = parseLiteral(clientIp);
         if (client == null) return false;
         byte[] clientBytes = client.getAddress();
-        for (String rule : allowlist) {
-            if (matchesRule(clientBytes, parseRule(rule))) return true;
-        }
+        for (String rule : allowlist) { if (matchesRule(clientBytes, parseRule(rule))) return true; }
         return false;
     }
 
@@ -93,9 +90,7 @@ public final class ClientIpResolver {
         try {
             int prefix = Integer.parseInt(trimmed.substring(slash + 1));
             return prefix >= 0 && prefix <= bytes.length * 8 ? new Cidr(bytes, prefix) : null;
-        } catch (NumberFormatException ex) {
-            return null;
-        }
+        } catch (NumberFormatException ex) { return null; }
     }
 
     private boolean matchesRule(byte[] clientBytes, Cidr cidr) {
@@ -126,9 +121,7 @@ public final class ClientIpResolver {
             }
             byte[] ipv4 = parseIpv4Bytes(c);
             return ipv4 == null ? null : InetAddress.getByAddress(ipv4);
-        } catch (UnknownHostException ex) {
-            return null;
-        }
+        } catch (UnknownHostException ex) { return null; }
     }
 
     private static byte[] parseIpv4Bytes(String s) {

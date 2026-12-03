@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class AdminTradingSyncController {
-
     private final InstrumentCoreSyncService instrumentCoreSyncService;
 
     public AdminTradingSyncController(InstrumentCoreSyncService instrumentCoreSyncService) {

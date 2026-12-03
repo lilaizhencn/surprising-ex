@@ -1,13 +1,10 @@
 package com.surprising.adl.provider.service;
 
 import static com.surprising.derivatives.lifecycle.support.AeronGatewaySupport.*;
-
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.aeron.client.AeronClientPool;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreAdlQueryCodec;
-
-import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AdlAeronGateway {
-
     private final AeronClientPool clients;
     private final ProductLine productLine;
 

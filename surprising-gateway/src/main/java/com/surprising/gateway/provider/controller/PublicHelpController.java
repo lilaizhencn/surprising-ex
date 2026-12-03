@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/help")
 public class PublicHelpController {
-
     private static final Instant CONTENT_UPDATED_AT = Instant.parse("2026-08-01T00:00:00Z");
     private static final List<HelpArticle> ARTICLES = List.of(
             new HelpArticle("account-security", "Account security basics", "SECURITY",
@@ -48,9 +47,7 @@ public class PublicHelpController {
                 .toList();
     }
 
-    private String normalize(String value) {
-        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
-    }
+    private String normalize(String value) { return value == null ? "" : value.trim().toLowerCase(Locale.ROOT); }
 
     public record HelpArticle(String articleId,
                                String title,

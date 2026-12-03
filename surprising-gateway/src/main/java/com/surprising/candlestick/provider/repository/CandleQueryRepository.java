@@ -1,7 +1,6 @@
 package com.surprising.candlestick.provider.repository;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code market_candles} 表的只读查询。 */
 @Repository
 public class CandleQueryRepository {
-
     private static final String SELECT_COLUMNS = """
             instrument_id, period, open_time, close_time, open_price, high_price, low_price, close_price,
             base_volume, quote_volume, trade_count, first_trade_id, last_trade_id, first_sequence, last_sequence,
@@ -21,9 +19,7 @@ public class CandleQueryRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public CandleQueryRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public CandleQueryRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public List<CandleResponse> findRange(String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);

@@ -1,16 +1,15 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;

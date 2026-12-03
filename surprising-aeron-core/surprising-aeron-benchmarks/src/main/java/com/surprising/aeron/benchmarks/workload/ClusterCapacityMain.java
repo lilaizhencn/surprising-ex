@@ -1,28 +1,9 @@
 package com.surprising.aeron.benchmarks.workload;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.client.AeronClientPool;
-
-import com.surprising.aeron.protocol.CancelOrderCommand;
-
-import com.surprising.aeron.protocol.CoreLaneMetricsCodec;
-import com.surprising.aeron.protocol.CoreLaneMetricsView;
-import com.surprising.aeron.protocol.CoreMessageType;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-import com.surprising.aeron.service.core.CoreAcceptFreezeBenchmark;
-import com.surprising.aeron.service.core.CoreInMemoryBenchmark;
-import com.surprising.aeron.service.core.CorePerpetualEndToEndBenchmark;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.core.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.nio.charset.StandardCharsets;
@@ -769,7 +750,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
 
     static final class CapacityMetrics {
         private static final long HIGHEST_TRACKABLE_NANOS = TimeUnit.MINUTES.toNanos(1);
-
         private final long expectedIntervalNanos;
         private final Histogram finalizationLatency = new Histogram(HIGHEST_TRACKABLE_NANOS, 3);
         private final Histogram steadyFinalizationLatency = new Histogram(HIGHEST_TRACKABLE_NANOS, 3);
@@ -779,26 +759,20 @@ public final class ClusterCapacityMain implements AutoCloseable {
         private long offered;
         private long accepted;
         private long finalized;
-
         CapacityMetrics(long expectedIntervalNanos) {
             CoreGuards.rejectIf(expectedIntervalNanos < 0, "expected interval must be non-negative");
             this.expectedIntervalNanos = expectedIntervalNanos;
         }
-
         synchronized void recordOffered() { offered++; }
-
         synchronized void recordAccepted() { accepted++; }
-
         synchronized void measureBetween(long startNanos, long endNanos) {
             CoreGuards.rejectIf(endNanos <= startNanos, "measurement window must be positive");
             measurementStart = startNanos;
             measurementEnd = endNanos;
         }
-
         void recordFinalized(long acceptanceToFinalizationNanos) {
             recordFinalizedAt(acceptanceToFinalizationNanos, System.nanoTime());
         }
-
         synchronized void recordFinalizedAt(long acceptanceToFinalizationNanos, long terminalNanos) {
             CoreGuards.rejectIf(acceptanceToFinalizationNanos <= 0, "acceptance-to-finalization latency must be positive");
             finalizationLatency.recordValueWithExpectedInterval(
@@ -810,7 +784,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 steadyFinalized++;
             }
         }
-
         synchronized SteadyMetricsSnapshot steadySnapshot(long elapsedNanos) {
             CoreGuards.rejectIf(elapsedNanos <= 0, "elapsed time must be positive");
             return new SteadyMetricsSnapshot(steadyFinalized, steadyFinalized * 1_000_000_000.0 / elapsedNanos,
@@ -822,14 +795,12 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getValueAtPercentile(95)),
                     TimeUnit.NANOSECONDS.toMicros(steadyFinalizationLatency.getMaxValue()));
         }
-
         synchronized MetricsSnapshot snapshot(long elapsedNanos) {
             CoreGuards.rejectIf(elapsedNanos <= 0, "elapsed time must be positive");
             return new MetricsSnapshot(offered, accepted, finalized, finalized * 1_000_000_000.0 / elapsedNanos,
                     micros(50), micros(99), micros(99.9), finalizationLatency.getTotalCount(),
                     micros(90), micros(95), TimeUnit.NANOSECONDS.toMicros(finalizationLatency.getMaxValue()));
         }
-
         synchronized void printHistogram() {
             log.info("{}", "requestToTerminalHistogramMicros highestTrackableNanos=" + HIGHEST_TRACKABLE_NANOS + " significantDigits=3");
             var output = new java.io.ByteArrayOutputStream();
@@ -838,7 +809,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
             }
             log.info("{}", output.toString(java.nio.charset.StandardCharsets.UTF_8).stripTrailing());
         }
-
         synchronized void reset() {
             offered = 0;
             accepted = 0;
@@ -849,7 +819,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
             finalizationLatency.reset();
             steadyFinalizationLatency.reset();
         }
-
         private long micros(double percentile) {
             return TimeUnit.NANOSECONDS.toMicros(finalizationLatency.getValueAtPercentile(percentile));
         }
@@ -907,7 +876,6 @@ public final class ClusterCapacityMain implements AutoCloseable {
         PLACE_ONLY,
         CANCEL,
         MARK_PRICE;
-
         boolean stream() { return this == MATCH_STREAM || this == MATCH_BATCH_STREAM; }
         boolean asynchronous() { return this == MATCH_ASYNC || stream(); }
     }

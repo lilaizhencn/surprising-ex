@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -16,7 +16,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class JwtTokenService {
-
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
     private static final String JWT_HEADER_B64 = URL_ENCODER.encodeToString(
@@ -96,9 +95,7 @@ public class JwtTokenService {
     private SecretKeySpec secretKeySpec() {
         String secret = properties.getSecurity().getJwtSecret();
         SecretKeySpec spec = cachedSecretKey;
-        if (spec != null && secret.equals(cachedSecret)) {
-            return spec;
-        }
+        if (spec != null && secret.equals(cachedSecret)) { return spec; }
         SecretKeySpec created = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         cachedSecret = secret;
         cachedSecretKey = created;
@@ -111,13 +108,9 @@ public class JwtTokenService {
     }
 
     private static long asLong(Object value) {
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
+        if (value instanceof Number number) { return number.longValue(); }
         return Long.parseLong(asString(value));
     }
 
-    private static long optionalLong(Object value) {
-        return value == null ? 0L : asLong(value);
-    }
+    private static long optionalLong(Object value) { return value == null ? 0L : asLong(value); }
 }

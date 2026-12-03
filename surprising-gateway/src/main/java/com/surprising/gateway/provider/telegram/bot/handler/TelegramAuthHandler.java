@@ -1,23 +1,18 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.gateway.provider.auth.service.TelegramIdentityService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardButton;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramReplyKeyboardMarkup;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.*;
+import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramAuthHandler {
-
     private final TelegramIdentityService identities;
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;

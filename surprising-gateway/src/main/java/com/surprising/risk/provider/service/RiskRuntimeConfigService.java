@@ -1,8 +1,7 @@
 package com.surprising.risk.provider.service;
 
+import com.surprising.risk.provider.model.RiskRuleModels.*;
 import java.util.LinkedHashMap;
-import com.surprising.risk.provider.model.RiskRuleModels.RiskRuleUpdateCommand;
-import com.surprising.risk.provider.model.RiskRuleModels.RiskRuleResponse;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -11,16 +10,11 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class RiskRuntimeConfigService {
-
     private final RiskService riskService;
 
-    public RiskRuntimeConfigService(RiskService riskService) {
-        this.riskService = riskService;
-    }
+    public RiskRuntimeConfigService(RiskService riskService) { this.riskService = riskService; }
 
-    public Map<String, Object> current() {
-        return response(scanControl());
-    }
+    public Map<String, Object> current() { return response(scanControl()); }
 
     public Map<String, Object> update(String adminUserId, RiskRuleUpdateCommand command) {
         return response(riskService.updateRiskRule("RISK_SCAN_CONTROL", adminUserId, command));
@@ -41,7 +35,6 @@ public class RiskRuntimeConfigService {
         calculation.put("updatedBy", control.adminUserId());
         calculation.put("reason", control.reason());
         calculation.put("updatedAt", control.updatedAt());
-
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("scope", "AERON_CORE");
         response.put("marginPolicySource", "AERON_CORE_INSTRUMENT");

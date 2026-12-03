@@ -1,8 +1,8 @@
 package com.surprising.instrument.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentOutboxRecord;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -10,12 +10,9 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code instrument_outbox_events} 表。 */
 @Repository
 public class InstrumentOutboxRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public InstrumentOutboxRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public InstrumentOutboxRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public long enqueue(String aggregateType, long aggregateId, String topic, String eventKey,
                         String eventType, String payload, Instant now) {

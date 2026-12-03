@@ -1,6 +1,5 @@
 package com.surprising.instrument.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
@@ -8,6 +7,7 @@ import com.surprising.instrument.provider.model.InstrumentProviderModels.Instrum
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,7 +19,6 @@ import org.springframework.stereotype.Repository;
 /** 写入和锁仅访问instruments表；current/list/page以同SQL的assets标量子查询补充资产名称。 */
 @Repository
 public class InstrumentRepository {
-
     private static final String SELECT_INSTRUMENT_SQL =
             "SELECT i.*, (SELECT a.asset FROM assets a WHERE a.asset_id=i.base_asset_id) AS base_asset,"
             + " (SELECT a.asset FROM assets a WHERE a.asset_id=i.quote_asset_id) AS quote_asset,"

@@ -1,21 +1,16 @@
 package com.surprising.trading.order.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.GatewayTradingModels.*;
-
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.TriggerOrderResponse;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.*;
 import com.surprising.trading.order.model.GridStrategyModels.GridStrategyRecord;
-import com.surprising.trading.order.service.GridStrategyService;
-import com.surprising.trading.order.service.OrderAdminService;
-import com.surprising.trading.order.service.OrderQueryService;
+import com.surprising.trading.order.service.*;
 import com.surprising.trading.order.utils.TradeReadCursors;
-import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import jakarta.validation.Valid;
 import java.util.LinkedHashMap;
@@ -236,9 +231,7 @@ public class AdminTradingController {
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "userId", required = false) Long userId) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        if (gridStrategyService == null) {
-            return List.of();
-        }
+        if (gridStrategyService == null) { return List.of(); }
         return gridStrategyService.listAllStrategies(symbol, status, userId).stream()
                 .map(AdminTradingController::mapGridStrategy)
                 .toList();

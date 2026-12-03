@@ -1,18 +1,13 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
-import com.surprising.instrument.api.model.InstrumentResponse;
-
-import com.surprising.instrument.api.model.InstrumentUpsertRequest;
-
-import com.surprising.instrument.provider.config.InstrumentProperties;
-import com.surprising.product.api.ProductLine;
-import com.surprising.instrument.provider.model.InstrumentProviderModels.*;
-
-import com.surprising.instrument.provider.exception.InstrumentOperationException;
 import static com.surprising.instrument.provider.exception.InstrumentOperationException.Reason.*;
+import com.surprising.instrument.api.model.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+import com.surprising.instrument.provider.config.InstrumentProperties;
+import com.surprising.instrument.provider.exception.InstrumentOperationException;
+import com.surprising.instrument.provider.model.InstrumentProviderModels.*;
+import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Comparator;
@@ -26,7 +21,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Service
 public class InstrumentService {
-
     private final InstrumentStorageService storageService;
     private final InstrumentValidator instrumentValidator;
     private final InstrumentProperties properties;
@@ -281,9 +275,7 @@ public class InstrumentService {
             if (TransactionSynchronizationManager.isSynchronizationActive()) {
                 TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                     @Override
-                    public void afterCommit() {
-                        eventPublisher.publishEvent(event);
-                    }
+                    public void afterCommit() { eventPublisher.publishEvent(event); }
                 });
             } else {
                 eventPublisher.publishEvent(event);
@@ -361,9 +353,7 @@ public class InstrumentService {
         storageService.lockForUpdate(current.instrumentId(), current.contractType().productLine());
         current = latest(instrumentId, productLine);
         // 已关闭合约的重复请求必须幂等返回，不能再次创建版本或重复发布资金事件。
-        if (current.status() == InstrumentStatus.CLOSED) {
-            return current;
-        }
+        if (current.status() == InstrumentStatus.CLOSED) { return current; }
         if (current.status() != InstrumentStatus.SETTLING) {
             throw new InstrumentOperationException(CONFLICT, "合约必须先进入 SETTLING 才能确认结算: " + current.symbol());
         }
@@ -402,7 +392,5 @@ public class InstrumentService {
                 .longValueExact();
     }
 
-    private String normalizeSymbol(String symbol) {
-        return symbol.trim().toUpperCase(java.util.Locale.ROOT);
-    }
+    private String normalizeSymbol(String symbol) { return symbol.trim().toUpperCase(java.util.Locale.ROOT); }
 }

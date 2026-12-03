@@ -1,18 +1,13 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.instrument.api.model.InstrumentResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.marketmaker.api.model.MakerApiModels.*;
-
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAnomaly;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerLiquidityMetric;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerMetricsTotals;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerStrategyMetric;
+import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigInteger;
 import java.time.Instant;
 import java.util.Comparator;
@@ -20,7 +15,6 @@ import java.util.List;
 
 /** Pure market-maker admin metric, liquidity band, and anomaly calculations. */
 final class MakerMetricsSupport {
-
     private MakerMetricsSupport() {
     }
 

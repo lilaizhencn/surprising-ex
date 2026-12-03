@@ -1,11 +1,9 @@
 package com.surprising.gateway.provider.auth.controller;
 
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.*;
-
 import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AdminAuthService;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -16,7 +14,6 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/v1/admin")
 public class AdminAuthController {
-
     private final AdminAuthService adminAuthService;
     private final AdminApprovalService adminApprovalService;
     private final ObjectMapper objectMapper;

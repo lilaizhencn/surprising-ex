@@ -1,14 +1,12 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MakerModels.ExternalTrade;
 import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.PlaceOrderRequest;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -18,7 +16,6 @@ import java.util.random.RandomGenerator;
  * Pure order-building and book-sweep helpers for maker simulated/external-print trades.
  */
 final class MakerSimulatedTradeSupport {
-
     private MakerSimulatedTradeSupport() {}
 
     static List<PlaceOrderRequest> externalPrintOrders(MarketMakerProperties.Trade trade,
@@ -33,14 +30,9 @@ final class MakerSimulatedTradeSupport {
         if (!instrument.marketOrderEnabled() || Guards.isEmpty(prints)) return List.of();
         RandomGenerator fullSweep = new RandomGenerator() {
             @Override
-            public long nextLong() {
-                return Long.MAX_VALUE;
-            }
-
+            public long nextLong() { return Long.MAX_VALUE; }
             @Override
-            public int nextInt(int bound) {
-                return Math.max(0, bound - 1);
-            }
+            public int nextInt(int bound) { return Math.max(0, bound - 1); }
         };
         TradeTarget buyTarget = tradeTarget(OrderSide.BUY, book, trade.getSlippageTicks(),
                 trade.getMaxSweepLevels(), fullSweep);
@@ -164,9 +156,7 @@ final class MakerSimulatedTradeSupport {
     private static long firstValidPrice(List<OrderBookLevel> levels) {
         if (levels == null) return 0L;
         for (OrderBookLevel level : levels) {
-            if (level != null && level.priceTicks() > 0 && level.quantitySteps() > 0) {
-                return level.priceTicks();
-            }
+            if (level != null && level.priceTicks() > 0 && level.quantitySteps() > 0) { return level.priceTicks(); }
         }
         return 0L;
     }
@@ -179,9 +169,7 @@ final class MakerSimulatedTradeSupport {
         List<OrderBookLevel> levels = side == OrderSide.BUY
                 ? orderBook == null ? List.of() : orderBook.asks()
                 : orderBook == null ? List.of() : orderBook.bids();
-        if (Guards.isEmpty(levels)) {
-            return new TradeTarget(0L, 0L);
-        }
+        if (Guards.isEmpty(levels)) { return new TradeTarget(0L, 0L); }
         int targetDistinctLevels = random.nextInt(Math.max(1, maxSweepLevels)) + 1;
         long cumulativeQuantity = 0L;
         long targetPriceTicks = 0L;
@@ -197,9 +185,7 @@ final class MakerSimulatedTradeSupport {
             cumulativeQuantity = Math.addExact(cumulativeQuantity, level.quantitySteps());
             targetPriceTicks = level.priceTicks();
         }
-        if (targetPriceTicks <= 0 || cumulativeQuantity <= 0) {
-            return new TradeTarget(0L, 0L);
-        }
+        if (targetPriceTicks <= 0 || cumulativeQuantity <= 0) { return new TradeTarget(0L, 0L); }
         long slippage = Math.max(0L, slippageTicks);
         return side == OrderSide.BUY
                 ? new TradeTarget(Math.addExact(targetPriceTicks, slippage), cumulativeQuantity)

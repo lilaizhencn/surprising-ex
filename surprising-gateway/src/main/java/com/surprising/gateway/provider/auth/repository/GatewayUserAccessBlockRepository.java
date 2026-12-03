@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;

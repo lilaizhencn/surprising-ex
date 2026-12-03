@@ -1,21 +1,13 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
+import com.surprising.gateway.provider.auth.client.*;
 import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
-
-import com.surprising.gateway.provider.auth.client.EmailMessageSender;
-import com.surprising.gateway.provider.auth.client.SmsMessageSender;
-import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
-import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
-import com.surprising.gateway.provider.auth.repository.MfaRecoveryRepository;
-
-import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
-import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.gateway.provider.service.KycDocumentService;
-import com.surprising.gateway.provider.service.SecurityNotificationService;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.gateway.provider.service.*;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -127,9 +119,7 @@ public class MfaRecoveryService {
         return recovery.create(userId, reason, now);
     }
 
-    public MfaRecoveryRepository.RecoveryRequest status(long userId) {
-        return recovery.latestForUser(userId);
-    }
+    public MfaRecoveryRepository.RecoveryRequest status(long userId) { return recovery.latestForUser(userId); }
 
     public List<MfaRecoveryRepository.RecoveryRequest> pending() { return recovery.pending(); }
 

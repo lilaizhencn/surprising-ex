@@ -282,15 +282,9 @@ public final class AuthModels {
                 this.field = field;
                 this.descending = descending;
             }
-            public String field() {
-                return field;
-            }
-            public boolean descending() {
-                return descending;
-            }
-            public String token() {
-                return field + (descending ? ".desc" : ".asc");
-            }
+            public String field() { return field; }
+            public boolean descending() { return descending; }
+            public String token() { return field + (descending ? ".desc" : ".asc"); }
         }
     }
 
@@ -321,7 +315,6 @@ public final class AuthModels {
                                  List<String> roles, Instant createdAt) {
             this(userId, username, email, status, roles, createdAt, null, null, null);
         }
-
         public AuthenticatedUser(long userId, String username, String email, String status,
                                  List<String> roles, Instant createdAt, String displayName) {
             this(userId, username, email, status, roles, createdAt, displayName, null, null);

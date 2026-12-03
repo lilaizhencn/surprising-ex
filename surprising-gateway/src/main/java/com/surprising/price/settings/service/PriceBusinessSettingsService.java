@@ -1,13 +1,12 @@
 package com.surprising.price.settings.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.common.PriceCoordinationProperties;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
-import com.surprising.price.settings.model.PriceBusinessSettings;
-import com.surprising.price.settings.model.PriceSettingsSnapshot;
+import com.surprising.price.settings.model.*;
 import com.surprising.price.settings.repository.PriceBusinessSettingsRepository;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import org.springframework.context.ApplicationEventPublisher;
@@ -62,9 +61,7 @@ public class PriceBusinessSettingsService {
     private PriceSettingsSnapshot installIfNewer(PriceSettingsSnapshot snapshot) {
         while (true) {
             var previous = current.get();
-            if (previous != null && previous.version() >= snapshot.version()) {
-                return previous;
-            }
+            if (previous != null && previous.version() >= snapshot.version()) { return previous; }
             if (current.compareAndSet(previous, snapshot)) {
                 applyToProperties(snapshot);
                 events.publishEvent(snapshot);

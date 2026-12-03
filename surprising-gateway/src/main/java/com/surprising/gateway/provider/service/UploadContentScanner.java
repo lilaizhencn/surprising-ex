@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.UploadSecurityProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;

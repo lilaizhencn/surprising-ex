@@ -1,8 +1,7 @@
 package com.surprising.price.index.service;
 
 import com.surprising.price.api.model.PriceApiModels.IndexPriceResponse;
-import com.surprising.price.index.repository.IndexPriceComponentRepository;
-import com.surprising.price.index.repository.IndexPriceTickRepository;
+import com.surprising.price.index.repository.*;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Service;
 /** 聚合指数价格主记录与成分明细。 */
 @Service
 public class IndexPriceQueryService {
-
     private final IndexPriceTickRepository tickRepository;
     private final IndexPriceComponentRepository componentRepository;
 

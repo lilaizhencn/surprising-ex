@@ -1,10 +1,8 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.auth.service.SupportTicketService;
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Supplier;
@@ -25,7 +23,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/support")
 public class AdminSupportController {
-
     private static final int DEFAULT_LIMIT = 25;
 
     private final SupportTicketService supportTicketService;
@@ -152,7 +149,6 @@ public class AdminSupportController {
                                              boolean hasMore,
                                              String sort,
                                              int limit) {
-
         public SupportTicketQueryResponse(int ticketCount, List<SupportTicket> tickets) {
             this(ticketCount, tickets, null, false, null, ticketCount);
         }
@@ -169,7 +165,6 @@ public class AdminSupportController {
                                              boolean hasMore,
                                              String sort,
                                              int limit) {
-
         public SupportTicketNotesResponse(int noteCount, List<SupportTicketNote> notes) {
             this(noteCount, notes, null, false, "createdAt.asc", noteCount);
         }

@@ -1,8 +1,6 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
-
 import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.*;
@@ -11,11 +9,10 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.SecurityVerificationRequiredException;
 import com.surprising.gateway.provider.interceptor.GatewayAccessSupport;
 import com.surprising.gateway.provider.model.GatewayModels.*;
-
 import com.surprising.gateway.provider.service.UserAccessService;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecuritySettings;
+import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -34,7 +31,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/security")
 public class UserSecurityController {
-
     private final AuthService authService;
     private final UserSecurityService securityService;
     private final LoginVerificationService loginVerification;

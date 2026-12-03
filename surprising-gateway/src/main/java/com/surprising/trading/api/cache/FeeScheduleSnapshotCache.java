@@ -1,9 +1,8 @@
 package com.surprising.trading.api.cache;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -21,7 +20,6 @@ import java.util.concurrent.atomic.AtomicReference;
  * replace/apply 入口更新，避免不同节点出现不同的优先级解析逻辑。</p>
  */
 public final class FeeScheduleSnapshotCache {
-
     private static final Comparator<FeeScheduleResponse> EFFECTIVE_ORDER =
             Comparator.comparingInt((FeeScheduleResponse value) -> sourcePriority(value.sourceType()))
                     .thenComparingInt(value -> value.instrumentId() == null ? 1 : 0)
@@ -37,18 +35,14 @@ public final class FeeScheduleSnapshotCache {
         requireProductLine(productLine);
         Map<ScheduleKey, FeeScheduleResponse> next = new HashMap<>();
         for (FeeScheduleResponse schedule : schedules == null ? List.<FeeScheduleResponse>of() : schedules) {
-            if (schedule == null || schedule.productLine() != productLine) {
-                continue;
-            }
+            if (schedule == null || schedule.productLine() != productLine) { continue; }
             next.put(new ScheduleKey(productLine, schedule.feeScheduleId()), immutable(schedule));
         }
         state.updateAndGet(previous -> {
             Map<ScheduleKey, FeeScheduleResponse> merged = new HashMap<>(previous.schedules());
             next.forEach((key, incoming) -> {
                 FeeScheduleResponse existing = merged.get(key);
-                if (existing == null || compareRevision(incoming, existing) >= 0) {
-                    merged.put(key, incoming);
-                }
+                if (existing == null || compareRevision(incoming, existing) >= 0) { merged.put(key, incoming); }
             });
             Set<ProductLine> initialized = new java.util.HashSet<>(previous.initializedProductLines());
             initialized.add(productLine);
@@ -92,9 +86,7 @@ public final class FeeScheduleSnapshotCache {
     }
 
     public List<FeeScheduleResponse> schedules(ProductLine productLine) {
-        if (productLine == null) {
-            return List.of();
-        }
+        if (productLine == null) { return List.of(); }
         return state.get().schedules().entrySet().stream()
                 .filter(entry -> entry.getKey().productLine() == productLine)
                 .map(Map.Entry::getValue)
@@ -104,9 +96,7 @@ public final class FeeScheduleSnapshotCache {
 
     /** 读取单条本地费率事实；管理写入和禁用都必须基于该快照，不得回查数据库。 */
     public Optional<FeeScheduleResponse> find(ProductLine productLine, long feeScheduleId) {
-        if (productLine == null || feeScheduleId <= 0L) {
-            return Optional.empty();
-        }
+        if (productLine == null || feeScheduleId <= 0L) { return Optional.empty(); }
         return Optional.ofNullable(state.get().schedules().get(new ScheduleKey(productLine, feeScheduleId)));
     }
 
@@ -115,9 +105,7 @@ public final class FeeScheduleSnapshotCache {
                                                    long userId,
                                                    String instrumentId,
                                                    Instant now) {
-        if (!initialized(productLine) || userId <= 0 || Guards.isBlank(instrumentId)) {
-            return Optional.empty();
-        }
+        if (!initialized(productLine) || userId <= 0 || Guards.isBlank(instrumentId)) { return Optional.empty(); }
         String normalizedSymbol = normalize(instrumentId);
         Instant effectiveAt = now == null ? Instant.now() : now;
         return state.get().schedules().values().stream()
@@ -141,16 +129,12 @@ public final class FeeScheduleSnapshotCache {
         Instant leftTime = left.updatedAt();
         Instant rightTime = right.updatedAt();
         int time = Comparator.nullsFirst(Comparator.<Instant>naturalOrder()).compare(leftTime, rightTime);
-        if (time != 0) {
-            return time;
-        }
+        if (time != 0) { return time; }
         return Long.compare(left.feeScheduleId(), right.feeScheduleId());
     }
 
     private static int sourcePriority(FeeScheduleSourceType sourceType) {
-        if (sourceType == null) {
-            return 5;
-        }
+        if (sourceType == null) { return 5; }
         return switch (sourceType) {
             case RISK_OVERRIDE -> 0;
             case USER_OVERRIDE -> 1;
@@ -160,9 +144,7 @@ public final class FeeScheduleSnapshotCache {
         };
     }
 
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-    }
+    private static String normalize(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
 
     private static void requireProductLine(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");

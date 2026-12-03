@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -14,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AdminAuthService {
-
     private final GatewayProperties properties;
     private final AuthPersistenceService repository;
     private final AuthService authService;
@@ -82,9 +80,7 @@ public class AdminAuthService {
         Guards.rejectIf(frozenUntil != null && !frozenUntil.isAfter(now), "frozenUntil must be in the future");
         AuthenticatedUser updated = repository.updateStatus(userId, status, trimmedReason, frozenUntil, now)
                 .orElseThrow(() -> new IllegalArgumentException("user not found"));
-        if ("FROZEN".equals(updated.status())) {
-            repository.revokeUserSessions(userId, now);
-        }
+        if ("FROZEN".equals(updated.status())) { repository.revokeUserSessions(userId, now); }
         return updated;
     }
 

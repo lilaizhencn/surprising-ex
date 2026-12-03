@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth.repository;
 
-import com.surprising.gateway.provider.auth.model.TelegramLoginRows.Flow;
-import com.surprising.gateway.provider.auth.model.TelegramLoginRows.Result;
+import com.surprising.gateway.provider.auth.model.TelegramLoginRows.*;
 import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.Optional;

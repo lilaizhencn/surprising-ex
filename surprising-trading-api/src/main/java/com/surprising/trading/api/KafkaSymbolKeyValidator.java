@@ -1,7 +1,6 @@
 package com.surprising.trading.api;
 
 public final class KafkaSymbolKeyValidator {
-
     private KafkaSymbolKeyValidator() {
     }
 
@@ -16,9 +15,6 @@ public final class KafkaSymbolKeyValidator {
     }
 
     public static final class SymbolKeyMismatchException extends IllegalArgumentException {
-
-        public SymbolKeyMismatchException(String message) {
-            super(message);
-        }
+        public SymbolKeyMismatchException(String message) { super(message); }
     }
 }

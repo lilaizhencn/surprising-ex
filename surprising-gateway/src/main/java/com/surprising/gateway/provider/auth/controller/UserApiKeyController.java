@@ -2,7 +2,6 @@ package com.surprising.gateway.provider.auth.controller;
 
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.runVoid;
-
 import com.surprising.gateway.provider.auth.model.ApiKeyModels.*;
 import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
 import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
@@ -16,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/security/api-keys")
 public class UserApiKeyController {
-
     private final GatewayApiKeyService service;
     private final ApiKeyRequestBinding binding;
 

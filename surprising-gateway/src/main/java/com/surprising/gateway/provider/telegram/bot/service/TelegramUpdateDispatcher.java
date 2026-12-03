@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TelegramUpdateDispatcher {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramUpdateDispatcher.class);
     private static final Set<String> QUICK_SYMBOLS = Set.of("btc", "eth", "sol", "doge", "xrp");
 
@@ -60,7 +59,6 @@ public class TelegramUpdateDispatcher {
         this.affiliateHandler = affiliateHandler;
         this.marketHandler = marketHandler;
         this.chats = chats;
-
         this.exactCallbacks = Map.ofEntries(
                 Map.entry("menu:main", authHandler::renderMainMenu),
                 Map.entry("menu:assets", assetHandler::renderAssets),
@@ -82,7 +80,6 @@ public class TelegramUpdateDispatcher {
                 Map.entry("withdraw:confirm_execute", (c, m, u) -> sessionService.getState(u.id()).ifPresent(s -> withdrawHandler.executeWithdrawal(c, m, u, s))),
                 Map.entry("settings:begin_pin", settingsHandler::startPinSetupStep),
                 Map.entry("settings:lang:menu", settingsHandler::renderLanguageSettings));
-
         this.prefixCallbacks = List.of(
                 new PrefixRoute("kol:do_create_code:", (c, m, u, d, p) -> affiliateHandler.executeCreateCustomInvitation(c, m, u, Integer.parseInt(p[2]))),
                 new PrefixRoute("kol:member:", (c, m, u, d, p) -> affiliateHandler.renderMemberDetail(c, m, u, Long.parseLong(p[2]))),
@@ -100,7 +97,6 @@ public class TelegramUpdateDispatcher {
                 new PrefixRoute("transfer:dir:", (c, m, u, d, p) -> transferHandler.startTransferAmountStep(c, m, u, p[2], p[3], p[4])),
                 new PrefixRoute("settings:mode:", (c, m, u, d, p) -> settingsHandler.handleModeChange(c, m, u, d.substring(14))),
                 new PrefixRoute("settings:lang:set:", (c, m, u, d, p) -> settingsHandler.handleLanguageChange(c, m, u, d.substring(18))));
-
         this.textRoutes = List.of(
                 new TextRoute(List.of("/start aff_"), Set.of(), (c, u, t) -> affiliateHandler.handleDeepLinkInvitation(c, u, t.substring(11).trim())),
                 new TextRoute(List.of("/start", "/menu"), Set.of("主菜单", "Menu", "Main Menu", "Главное меню"), (c, u, t) -> authHandler.sendWelcomeAndMainMenu(c, u)),
@@ -137,7 +133,6 @@ public class TelegramUpdateDispatcher {
         TelegramUser tgUser = cq.from();
         authHandler.resolveUserId(tgUser);
         rememberChat(tgUser, chatId);
-
         log.info("Telegram callback data: {} from userId={}", data, tgUser.id());
         CbAction exact = exactCallbacks.get(data);
         if (exact != null) { exact.run(chatId, msgId, tgUser); return; }
@@ -153,11 +148,9 @@ public class TelegramUpdateDispatcher {
         text = text.trim();
         long chatId = msg.chat().id();
         TelegramUser tgUser = msg.from();
-
         if (text.startsWith("/start")) authHandler.registerUser(tgUser);
         else authHandler.resolveUserId(tgUser);
         rememberChat(tgUser, chatId);
-
         if (handleSessionInput(chatId, tgUser, text)) return;
         if (QUICK_SYMBOLS.contains(text.toLowerCase())) {
             marketHandler.renderMarketOverview(chatId, null, text.toUpperCase() + "-USDT");

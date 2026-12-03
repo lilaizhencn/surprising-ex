@@ -1,9 +1,9 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.TriggerWrite;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Collection;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
@@ -12,7 +12,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedTriggerRepository {
-
     private final JpaSqlOperations jdbc;
 
     public CommittedTriggerRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

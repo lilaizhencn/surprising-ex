@@ -8,7 +8,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class InstrumentOutboxService {
-
     private final ObjectMapper objectMapper;
     private final InstrumentOutboxRepository outboxRepository;
 
@@ -28,8 +27,6 @@ public class InstrumentOutboxService {
         try {
             return outboxRepository.enqueue(aggregateType, aggregateId, topic, eventKey,
                     eventType, objectMapper.writeValueAsString(payload), now);
-        } catch (JacksonException ex) {
-            throw new IllegalStateException("instrument 事件序列化失败: " + eventType, ex);
-        }
+        } catch (JacksonException ex) { throw new IllegalStateException("instrument 事件序列化失败: " + eventType, ex); }
     }
 }

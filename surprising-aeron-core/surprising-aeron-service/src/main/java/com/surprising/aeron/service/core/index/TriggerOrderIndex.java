@@ -1,10 +1,9 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import com.surprising.product.api.utils.InstrumentIds;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -192,12 +191,10 @@ public final class TriggerOrderIndex {
                     : ids instanceof ImmutableLongArrayList ? ids : List.copyOf(ids);
             CoreGuards.rejectIf(nextPhase < PHASE_GREATER_OR_EQUAL || nextPhase > PHASE_COMPLETE, "invalid trigger candidate cursor");
         }
-
         public long idAt(int index) {
             if (ids instanceof ImmutableLongArrayList primitive) return primitive.valueAt(index);
             return ids.get(index);
         }
-
         public static TriggerCandidatePage emptyPage() {
             return new TriggerCandidatePage(List.of(), PHASE_COMPLETE, 0, 0, true);
         }
@@ -295,7 +292,6 @@ public final class TriggerOrderIndex {
             ids.remove(id);
             if (ids.isEmpty()) idsBySymbol.remove(instrumentId);
         }
-
         Map<CoreTriggerOrderStatus, LongSortedSet> byStatus = idsBySymbolStatus.get(instrumentId);
         if (byStatus != null) {
             LongSortedSet statusIds = byStatus.get(order.status());
@@ -310,7 +306,6 @@ public final class TriggerOrderIndex {
             statusIds.remove(id);
             if (statusIds.isEmpty()) idsByStatus.remove(order.status());
         }
-
         TriggerPositionKey positionKey = new TriggerPositionKey(userId,
                 instrumentId, order.marginMode(), order.positionSide());
         LongSortedSet positionIds = idsByPosition.get(positionKey);

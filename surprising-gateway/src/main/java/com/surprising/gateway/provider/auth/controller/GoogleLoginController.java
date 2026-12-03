@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.auth.service.GoogleLoginService;
+import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.config.GoogleLoginProperties;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;

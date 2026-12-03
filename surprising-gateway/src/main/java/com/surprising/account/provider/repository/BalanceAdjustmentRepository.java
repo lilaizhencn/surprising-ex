@@ -1,6 +1,5 @@
 package com.surprising.account.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.AdminBalanceAdjustmentRecord;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
@@ -8,7 +7,7 @@ import com.surprising.account.provider.model.AccountHistoryPageQuery;
 import com.surprising.aeron.protocol.CoreResultCode;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.api.utils.*;
 import java.util.*;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** 只访问 account_balance_adjustments；请求先持久化，原始事后余额和时间由已提交回放补齐。 */
 @Repository
 public class BalanceAdjustmentRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
     public BalanceAdjustmentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }

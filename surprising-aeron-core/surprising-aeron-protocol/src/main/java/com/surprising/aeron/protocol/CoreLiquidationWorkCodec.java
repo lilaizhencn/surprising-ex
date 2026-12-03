@@ -1,9 +1,7 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.WireCodec.Reader;
-import com.surprising.aeron.protocol.WireCodec.Writer;
+import com.surprising.aeron.protocol.WireCodec.*;
 import com.surprising.product.api.ProductLine;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,9 +36,7 @@ public final class CoreLiquidationWorkCodec {
         reader.requireConsumed();
         try {
             return new CoreLiquidationWorkView.Query(productLine, PURPOSES[purposeCode], cursor, maxItems, maxBytes);
-        } catch (IllegalArgumentException e) {
-            throw new ProtocolException(e.getMessage());
-        }
+        } catch (IllegalArgumentException e) { throw new ProtocolException(e.getMessage()); }
     }
 
     public static byte[] encodeWork(CoreLiquidationWorkView work) {
@@ -107,9 +103,7 @@ public final class CoreLiquidationWorkCodec {
             try {
                 continuation = new CoreRiskScanContinuation(reader.text(),
                         reader.nonNegativeLong("priceSequence"), reader.nonNegativeLong("lastUserId"));
-            } catch (IllegalArgumentException e) {
-                throw new ProtocolException(e.getMessage());
-            }
+            } catch (IllegalArgumentException e) { throw new ProtocolException(e.getMessage()); }
         }
         int count = reader.count("liquidation action", MAX_ACTIONS);
         List<CoreLiquidationActionView> actions = new ArrayList<>(count);
@@ -140,8 +134,6 @@ public final class CoreLiquidationWorkCodec {
         reader.requireConsumed();
         try {
             return new CoreLiquidationWorkView(productLine, nextCursor, complete, continuation, actions, resolutions);
-        } catch (IllegalArgumentException e) {
-            throw new ProtocolException(e.getMessage());
-        }
+        } catch (IllegalArgumentException e) { throw new ProtocolException(e.getMessage()); }
     }
 }

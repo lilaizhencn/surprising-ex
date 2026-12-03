@@ -1,13 +1,7 @@
 package com.surprising.aeron.tools.reconciliation;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreRiskQueryCodec;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
 import com.surprising.product.api.ProductLine;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -52,7 +46,6 @@ final class FundsReconciliation {
         CoreGuards.rejectIf(config == null || gateway == null, "config and gateway are required");
         Progress progress = Progress.load(config);
         if (progress.phase == Phase.DONE) progress = new Progress();
-
         processAccounts(config, gateway, progress, Role.USER, config.users);
         processAccounts(config, gateway, progress, Role.MAKER, config.makers);
         if (progress.phase == Phase.TREASURY) processSystemFunds(config, gateway, progress);
@@ -66,7 +59,6 @@ final class FundsReconciliation {
         if (progress.phase == Phase.ADL) {
             processLiquidation(config, gateway, progress, CoreLiquidationWorkView.Purpose.ADL);
         }
-
         validateFinal(config, progress);
         progress.phase = Phase.DONE;
         progress.save(config);
@@ -339,7 +331,6 @@ final class FundsReconciliation {
             ledger.requireCoverage(Role.USER, users);
             ledger.requireCoverage(Role.MAKER, makers);
         }
-
         String fingerprint() {
             MessageDigest digest = sha256();
             digest.update(productLine.name().getBytes(StandardCharsets.UTF_8));
@@ -399,7 +390,6 @@ final class FundsReconciliation {
         static StateKey systemFunds(String asset, Metric metric) {
             return new StateKey(Role.TREASURY, 0, asset, "-", metric);
         }
-
         @Override
         public int compareTo(StateKey other) {
             int value = role.compareTo(other.role);
@@ -409,9 +399,7 @@ final class FundsReconciliation {
             if (value == 0) value = metric.compareTo(other.metric);
             return value;
         }
-
         String encoded() { return role + "|" + userId + "|" + asset + "|" + instrumentId + "|" + metric; }
-
         static StateKey decode(String value) {
             String[] fields = value.split("\\|", -1);
             CoreGuards.rejectIf(fields.length != 5, "invalid checkpoint state key");
@@ -428,7 +416,6 @@ final class FundsReconciliation {
         private final Set<AccountKey> coveredAccounts;
         private final Set<String> assets;
         private final String fingerprint;
-
         private Ledger(Map<StateKey, Long> values) {
             this.values = Map.copyOf(values);
             Map<AccountKey, Map<StateKey, Long>> accountIndex = new HashMap<>();
@@ -457,7 +444,6 @@ final class FundsReconciliation {
             });
             this.fingerprint = hex(digest.digest());
         }
-
         static Ledger read(Path path) {
             CoreGuards.rejectIf(path == null, "ledger path is required");
             Map<StateKey, Long> values = new HashMap<>();
@@ -473,19 +459,16 @@ final class FundsReconciliation {
             }
             return completed(values);
         }
-
         static Ledger parse(List<String> lines) {
             CoreGuards.rejectIf(lines == null, "ledger lines are required");
             Map<StateKey, Long> values = new HashMap<>();
             for (int index = 0; index < lines.size(); index++) parseLine(values, lines.get(index), index + 1);
             return completed(values);
         }
-
         private static Ledger completed(Map<StateKey, Long> values) {
             CoreGuards.rejectIf(values.isEmpty(), "ledger is empty");
             return new Ledger(values);
         }
-
         private static void parseLine(Map<StateKey, Long> values, String line, int lineNumber) {
             if (CoreGuards.isBlank(line)) throw malformed(lineNumber, "blank row");
             String[] fields = line.split("\\t", -1);
@@ -513,7 +496,6 @@ final class FundsReconciliation {
                 throw malformed(lineNumber, exception.getMessage());
             }
         }
-
         private static void validateMetric(Role role, String instrumentId, Metric metric, int lineNumber) {
             if (ACCOUNT_METRICS.contains(metric) && role == Role.TREASURY) {
                 throw malformed(lineNumber, "account metric requires USER or MAKER");
@@ -527,15 +509,12 @@ final class FundsReconciliation {
                 throw malformed(lineNumber, "Treasury metric requires TREASURY role");
             }
         }
-
         private static IllegalArgumentException malformed(int lineNumber, String reason) {
             return new IllegalArgumentException("invalid ledger line " + lineNumber + ": " + reason);
         }
-
         Map<StateKey, Long> accountState(Role role, long userId) {
             return accounts.getOrDefault(new AccountKey(role, userId), Map.of());
         }
-
         Map<StateKey, Long> treasuryState() {
             Map<StateKey, Long> result = new HashMap<>();
             values.forEach((key, amount) -> {
@@ -543,7 +522,6 @@ final class FundsReconciliation {
             });
             return result;
         }
-
         Map<StateKey, Long> liquidationState() {
             Map<StateKey, Long> result = new HashMap<>();
             values.forEach((key, amount) -> {
@@ -553,7 +531,6 @@ final class FundsReconciliation {
             });
             return result;
         }
-
         long expectedFunds(String asset) {
             long total = 0;
             for (var entry : values.entrySet()) {
@@ -574,7 +551,6 @@ final class FundsReconciliation {
             }
             return total;
         }
-
         void requireCoverage(Role role, UserRanges ranges) {
             long covered = 0;
             for (AccountKey account : coveredAccounts) {
@@ -587,7 +563,6 @@ final class FundsReconciliation {
                         + ranges.size + " actual=" + covered);
             }
         }
-
         void requireFlowConservation() {
             Map<String, Long> flows = new HashMap<>();
             values.forEach((key, amount) -> {
@@ -603,14 +578,12 @@ final class FundsReconciliation {
     static final class UserRanges implements Iterable<Long> {
         private final List<Range> ranges;
         private final long size;
-
         private UserRanges(List<Range> ranges) {
             this.ranges = List.copyOf(ranges);
             long count = 0;
             for (Range range : ranges) count = Math.addExact(count, Math.subtractExact(range.endExclusive, range.start));
             this.size = count;
         }
-
         static UserRanges parse(String configured) {
             if (CoreGuards.isBlank(configured)) return new UserRanges(List.of());
             List<Range> ranges = new ArrayList<>();
@@ -634,11 +607,8 @@ final class FundsReconciliation {
             }
             return new UserRanges(ranges);
         }
-
         long size() { return size; }
-
         Stream<Long> stream() { return StreamSupport.stream(spliterator(), false); }
-
         boolean overlaps(UserRanges other) {
             int left = 0;
             int right = 0;
@@ -650,7 +620,6 @@ final class FundsReconciliation {
             }
             return false;
         }
-
         boolean contains(long userId) {
             int low = 0;
             int high = ranges.size() - 1;
@@ -665,22 +634,18 @@ final class FundsReconciliation {
             }
             return false;
         }
-
         String canonical() {
             return ranges.stream().map(range -> range.start + ":" + range.endExclusive)
                     .reduce((left, right) -> left + ',' + right).orElse("");
         }
-
         @Override
         public Iterator<Long> iterator() { return iterator(0); }
-
         Iterator<Long> iterator(long skip) {
             CoreGuards.rejectIf(skip < 0 || skip > size, "invalid range offset " + skip);
             return new Iterator<>() {
                 private int rangeIndex;
                 private long current = ranges.isEmpty() ? 0 : ranges.getFirst().start;
                 private long remainingSkip = skip;
-
                 {
                     while (rangeIndex < ranges.size() && remainingSkip > 0) {
                         Range range = ranges.get(rangeIndex);
@@ -695,10 +660,8 @@ final class FundsReconciliation {
                         }
                     }
                 }
-
                 @Override
                 public boolean hasNext() { return rangeIndex < ranges.size(); }
-
                 @Override
                 public Long next() {
                     if (!hasNext()) throw new NoSuchElementException();
@@ -713,13 +676,11 @@ final class FundsReconciliation {
                 }
             };
         }
-
         @Override
         public Spliterator<Long> spliterator() {
             return Spliterators.spliterator(iterator(), size,
                     Spliterator.ORDERED | Spliterator.DISTINCT | Spliterator.IMMUTABLE | Spliterator.NONNULL);
         }
-
         private record Range(long start, long endExclusive) {}
     }
 
@@ -735,7 +696,6 @@ final class FundsReconciliation {
         private byte[] stateHash = EMPTY_HASH.clone();
         private final Map<String, Long> funds = new HashMap<>();
         private final Map<StateKey, Long> liquidation = new HashMap<>();
-
         static Progress load(Config config) {
             if (config.checkpoint == null || !Files.exists(config.checkpoint)) return new Progress();
             Properties values = new Properties();
@@ -765,7 +725,6 @@ final class FundsReconciliation {
             });
             return progress;
         }
-
         void save(Config config) {
             if (config.checkpoint == null) return;
             Properties values = new Properties();
@@ -796,18 +755,15 @@ final class FundsReconciliation {
                 throw new IllegalStateException("failed to persist reconciliation checkpoint", exception);
             }
         }
-
         Result result(Config config) {
             return new Result(config.users.size(), config.makers.size(), liquidationPages, coreStateHash,
                     hex(stateHash), hashFunds(funds), 0, config.ledger.assets);
         }
-
         private static String required(Properties values, String name) {
             String value = values.getProperty(name);
             CoreGuards.rejectIf(CoreGuards.isBlank(value), "checkpoint missing " + name);
             return value;
         }
-
         private static long positiveOrZero(Properties values, String name) {
             long value = Long.parseLong(required(values, name));
             CoreGuards.rejectIf(value < 0, "checkpoint " + name + " is negative");

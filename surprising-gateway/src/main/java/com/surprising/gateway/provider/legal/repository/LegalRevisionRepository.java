@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.legal.repository;
 
 import com.surprising.gateway.provider.legal.model.LegalDocumentType;
-import com.surprising.gateway.provider.legal.model.LegalModels.Content;
-import com.surprising.gateway.provider.legal.model.LegalModels.RevisionRow;
+import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -11,7 +10,6 @@ import org.springframework.stereotype.Repository;
 /** Only writes gateway_legal_revisions. Publication is serialized per document type. */
 @Repository
 public class LegalRevisionRepository {
-
     private final LegalRevisionJpaRepository jpa;
 
     public LegalRevisionRepository(LegalRevisionJpaRepository jpa) { this.jpa = jpa; }

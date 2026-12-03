@@ -5,7 +5,6 @@ import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.model.FundingPageQuery;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,7 +13,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class FundingPaymentRepository {
-
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 

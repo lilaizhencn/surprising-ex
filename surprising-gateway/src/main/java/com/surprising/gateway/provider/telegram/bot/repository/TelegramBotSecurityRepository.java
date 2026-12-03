@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.telegram.bot.repository;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecuritySettings;
+import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class TelegramBotSecurityRepository {
-
     private final JpaSqlOperations jdbc;
 
     public TelegramBotSecurityRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

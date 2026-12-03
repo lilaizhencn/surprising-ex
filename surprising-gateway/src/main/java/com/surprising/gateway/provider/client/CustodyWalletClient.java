@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.client;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.config.GatewayProperties;
-import java.nio.charset.StandardCharsets;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -23,7 +23,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class CustodyWalletClient {
-
     private static final String API_PREFIX = "/custody/api/v1";
     private final GatewayProperties properties;
     private final RestClient restClient;
@@ -145,9 +144,7 @@ public class CustodyWalletClient {
         long timestamp = Instant.now().getEpochSecond();
         String nonce = nonce();
         HttpHeaders headers = signedHeaders(wallet, timestamp, nonce, method, path, body);
-        if (idempotencyKey != null) {
-            headers.set("Idempotency-Key", idempotencyKey);
-        }
+        if (idempotencyKey != null) { headers.set("Idempotency-Key", idempotencyKey); }
         try {
             ResponseEntity<T> response = GatewayRestCalls.exchange(restClient,
                     java.net.URI.create(trimTrailingSlash(wallet.getBaseUrl()) + path),
@@ -165,9 +162,7 @@ public class CustodyWalletClient {
                 return responseType.cast(resolveSubmission(payload, idempotencyKey));
             }
             throw new IllegalStateException("custody wallet request status is unknown", ex);
-        } catch (RestClientException ex) {
-            throw new IllegalStateException("custody wallet request failed", ex);
-        }
+        } catch (RestClientException ex) { throw new IllegalStateException("custody wallet request failed", ex); }
     }
 
     private <T> T exchange(HttpMethod method, String path, Object payload,
@@ -178,9 +173,7 @@ public class CustodyWalletClient {
         long timestamp = Instant.now().getEpochSecond();
         String nonce = nonce();
         HttpHeaders headers = signedHeaders(wallet, timestamp, nonce, method, path, body);
-        if (idempotencyKey != null) {
-            headers.set("Idempotency-Key", idempotencyKey);
-        }
+        if (idempotencyKey != null) { headers.set("Idempotency-Key", idempotencyKey); }
         try {
             ResponseEntity<T> response = GatewayRestCalls.exchange(restClient,
                     java.net.URI.create(trimTrailingSlash(wallet.getBaseUrl()) + path),
@@ -190,11 +183,8 @@ public class CustodyWalletClient {
         } catch (RestClientResponseException ex) {
             int status = ex.getStatusCode().value();
             String responseBody = ex.getResponseBodyAsString();
-
             throw new IllegalStateException("custody wallet request status is unknown", ex);
-        } catch (RestClientException ex) {
-            throw new IllegalStateException("custody wallet request failed", ex);
-        }
+        } catch (RestClientException ex) { throw new IllegalStateException("custody wallet request failed", ex); }
     }
 
     private HttpHeaders signedHeaders(GatewayProperties.CustodyWallet wallet,
@@ -214,14 +204,10 @@ public class CustodyWalletClient {
     }
 
     private byte[] serialize(Object payload) {
-        if (payload == null) {
-            return new byte[0];
-        }
+        if (payload == null) { return new byte[0]; }
         try {
             return objectMapper.writeValueAsBytes(payload);
-        } catch (JacksonException ex) {
-            throw new IllegalArgumentException("wallet request cannot be serialized", ex);
-        }
+        } catch (JacksonException ex) { throw new IllegalArgumentException("wallet request cannot be serialized", ex); }
     }
 
     private void ensureConfigured(GatewayProperties.CustodyWallet wallet) {
@@ -260,9 +246,7 @@ public class CustodyWalletClient {
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
-    private String optional(String value) {
-        return value == null ? "" : value.trim();
-    }
+    private String optional(String value) { return value == null ? "" : value.trim(); }
 
     private String trimTrailingSlash(String value) {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
@@ -277,14 +261,10 @@ public class CustodyWalletClient {
     }
 
     private String responseBody(Object body) {
-        if (body == null) {
-            return null;
-        }
+        if (body == null) { return null; }
         try {
             return objectMapper.writeValueAsString(body);
-        } catch (JacksonException ex) {
-            return String.valueOf(body);
-        }
+        } catch (JacksonException ex) { return String.valueOf(body); }
     }
 
     private boolean resolvableSubmission(String path, String key, int status) {
@@ -327,15 +307,12 @@ public class CustodyWalletClient {
         private final String responseBody;
         private final String idempotencyKey;
         private final String requestHash;
-
         public CustodyWalletRejectedException(String message, int status, Throwable cause) {
             this(message, status, null, cause);
         }
-
         public CustodyWalletRejectedException(String message, int status, String responseBody, Throwable cause) {
             this(message,status,responseBody,cause,null,null);
         }
-
         private CustodyWalletRejectedException(String message, int status, String responseBody, Throwable cause,
                                               String idempotencyKey, String requestHash) {
             super(message, cause);
@@ -344,17 +321,10 @@ public class CustodyWalletClient {
             this.idempotencyKey = idempotencyKey;
             this.requestHash = requestHash;
         }
-
         public boolean matches(String key, Map<String, Object> request) {
             return key.equals(idempotencyKey) && withdrawalRequestHash(request).equals(requestHash);
         }
-
-        public int status() {
-            return status;
-        }
-
-        public String responseBody() {
-            return responseBody;
-        }
+        public int status() { return status; }
+        public String responseBody() { return responseBody; }
     }
 }

@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -32,8 +31,6 @@ public final class CoreLiquidationBatchResultCodec {
         try {
             return new CoreLiquidationBatchResultView(buffer.getInt(), buffer.getInt(), buffer.getInt(),
                     buffer.getInt(), buffer.getInt(), buffer.getInt());
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 }

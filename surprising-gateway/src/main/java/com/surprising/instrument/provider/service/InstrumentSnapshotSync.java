@@ -1,11 +1,11 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.InstrumentEventKeys;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class InstrumentSnapshotSync {
-
     private final InstrumentService instrumentService;
     private final InstrumentSnapshotCache snapshotCache;
 

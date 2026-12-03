@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.model.GatewayModels.SecurityEmailDelivery;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -12,9 +12,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class SecurityEmailNotificationRepository {
     private final JpaSqlOperations jdbc;
-    public SecurityEmailNotificationRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public SecurityEmailNotificationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     public void enqueue(String eventKey, String recipient, String subject, String body, Instant now) {
         var ids = jdbc.query("""
                 INSERT INTO gateway_security_email_notifications (notification_id, event_key, recipient, subject, body, next_attempt_at, created_at)

@@ -1,9 +1,8 @@
 package com.surprising.aeron.service.result;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
+import static com.surprising.aeron.service.core.TradingCore.*;
+import static com.surprising.aeron.service.core.TradingCore.Limits.*;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
@@ -15,8 +14,6 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.experimental.Accessors;
-import static com.surprising.aeron.service.core.TradingCore.*;
-import static com.surprising.aeron.service.core.TradingCore.Limits.*;
 
 /** 交易步骤 5–6：Owner 独占的近期命令结果账本，按 UUID 保存指纹、原终态和响应字节，用于重复命令及结果查询。条数和协议字节都有上限，替换保留原顺序。 */
 @Accessors(fluent = true, chain = false)
@@ -305,13 +302,11 @@ public final class CommandResultLog {
             resultCode = null;
             responseData = TradingCore.EMPTY_RESPONSE_DATA;
         }
-
         public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
                      long appliedCommandCount,
                      byte[] responseData, long retentionSequence) {
             this(fingerprint, status, resultCode, appliedCommandCount, responseData, retentionSequence, false);
         }
-
         public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
                      long appliedCommandCount,
                      byte[] responseData, long retentionSequence, boolean ownedResponseData) {
@@ -319,7 +314,6 @@ public final class CommandResultLog {
                     responseData, 0, responseData == null ? 0 : responseData.length, retentionSequence,
                     ownedResponseData);
         }
-
         public StoredResult(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
                      long appliedCommandCount,
                      byte[] responseData, int responseOffset, int responseLength,
@@ -335,7 +329,6 @@ public final class CommandResultLog {
             set(fingerprint, status, resultCode, appliedCommandCount,
                     responseData, responseOffset, responseLength, retentionSequence, ownedResponseData);
         }
-
         private void set(CommandFingerprint fingerprint, ResponseStatus status, CoreResultCode resultCode,
                           long appliedCommandCount,
                           byte[] responseData, int responseOffset, int responseLength,
@@ -369,25 +362,19 @@ public final class CommandResultLog {
             }
             this.retentionSequence = retentionSequence;
         }
-
         private void copyFrom(StoredResult other) {
             set(other.fingerprint, other.status, other.resultCode, other.appliedCommandCount,
                     other.responseData, other.responseOffset,
                     other.responseLength, other.retentionSequence, true);
         }
-
         public CommandFingerprint fingerprint() { return fingerprint.immutableValue(); }
-
         public byte[] responseDataUnsafe() { return responseData; }
-
         public int responseDataOffsetUnsafe() { return responseOffset; }
         public int responseDataLength() { return responseLength; }
-
         public byte[] responseData() {
             return responseLength == 0 ? TradingCore.EMPTY_RESPONSE_DATA
                     : java.util.Arrays.copyOfRange(responseData, responseOffset, responseOffset + responseLength);
         }
-
         @Override
         public boolean equals(Object other) {
             if (this == other) return true;
@@ -398,7 +385,6 @@ public final class CommandResultLog {
                     && resultCode == result.resultCode
                     && responseBytesEqual(result);
         }
-
         @Override
         public int hashCode() {
             int hash = java.util.Objects.hash(fingerprint, status, resultCode, appliedCommandCount, retentionSequence);
@@ -407,7 +393,6 @@ public final class CommandResultLog {
                 responseHash = 31 * responseHash + responseData[index];
             return 31 * hash + responseHash;
         }
-
         private boolean responseBytesEqual(StoredResult other) {
             if (responseLength != other.responseLength) return false;
             for (int index = 0; index < responseLength; index++) {

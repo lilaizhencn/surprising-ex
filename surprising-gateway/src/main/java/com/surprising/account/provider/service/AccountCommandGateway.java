@@ -1,23 +1,15 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.account.provider.exception.AccountStateUnavailableException;
 import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.account.api.model.GatewayAccountModels.*;
-
 import com.surprising.account.provider.config.AccountProperties;
+import com.surprising.account.provider.exception.AccountStateUnavailableException;
 import com.surprising.account.provider.repository.BalanceAdjustmentRepository;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreMessageType;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.TradingCommandCodec;
-
-import com.surprising.aeron.protocol.CorePendingTransferCodec;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
@@ -25,7 +17,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AccountCommandGateway {
-
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
     private final BalanceAdjustmentRepository adjustments;

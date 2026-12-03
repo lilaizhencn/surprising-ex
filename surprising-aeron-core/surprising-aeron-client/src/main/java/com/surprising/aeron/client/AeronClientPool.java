@@ -1,9 +1,6 @@
 package com.surprising.aeron.client;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
@@ -217,9 +214,7 @@ public final class AeronClientPool implements AutoCloseable {
             Thread.currentThread().interrupt();
             if (cancelled) return TryCommandResult.BUSY;
             offerResult = orderCheckFuture.join();
-        } catch (ExecutionException e) {
-            return TryCommandResult.UNAVAILABLE;
-        }
+        } catch (ExecutionException e) { return TryCommandResult.UNAVAILABLE; }
         return mapTryCommandResult(offerResult);
     }
 
@@ -441,7 +436,6 @@ public final class AeronClientPool implements AutoCloseable {
         private static final jdk.jfr.EventType TYPE = jdk.jfr.EventType.getEventType(ClientTransportBoundary.class);
         public String stage;
         public long commandIdHigh, commandIdLow, observedNanos;
-
         static void record(String stage, UUID id) {
             if ((id.hashCode() & 63) != 0 || !TYPE.isEnabled()) return;
             long observed = System.nanoTime();

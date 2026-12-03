@@ -1,7 +1,6 @@
 package com.surprising.marketmaker.provider.client;
 
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -17,7 +16,6 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 /** 外部参考市场实时订单簿状态与成交记录带。 */
 final class ReferenceLiveBook {
-
     private static final int MAX_QUEUED_PRINTS = 64;
     private static final int MAX_SEEN_TRADE_IDS = 4096;
 
@@ -66,9 +64,7 @@ final class ReferenceLiveBook {
         try {
             List<ReferenceOrderBookLevel> bidLevels = topLevels(bids, depthLevels);
             List<ReferenceOrderBookLevel> askLevels = topLevels(asks, depthLevels);
-            if (bidLevels.isEmpty() || askLevels.isEmpty()) {
-                return null;
-            }
+            if (bidLevels.isEmpty() || askLevels.isEmpty()) { return null; }
             return new ReferenceOrderBookSnapshot(source, "WEBSOCKET", instrumentId, bidLevels, askLevels, receivedAt);
         } finally {
             rwLock.readLock().unlock();
@@ -85,9 +81,7 @@ final class ReferenceLiveBook {
 
     private void applyDelta(NavigableMap<Long, Long> side, List<ReferenceOrderBookLevel> levels) {
         for (ReferenceOrderBookLevel level : levels) {
-            if (level.priceTicks() <= 0) {
-                continue;
-            }
+            if (level.priceTicks() <= 0) { continue; }
             if (level.quantitySteps() <= 0) {
                 side.remove(level.priceTicks());
             } else {
@@ -99,9 +93,7 @@ final class ReferenceLiveBook {
     private List<ReferenceOrderBookLevel> topLevels(NavigableMap<Long, Long> side, int depthLevels) {
         List<ReferenceOrderBookLevel> levels = new ArrayList<>();
         for (Map.Entry<Long, Long> entry : side.entrySet()) {
-            if (levels.size() >= depthLevels) {
-                break;
-            }
+            if (levels.size() >= depthLevels) { break; }
             levels.add(new ReferenceOrderBookLevel(entry.getKey(), entry.getValue()));
         }
         return levels;
@@ -111,9 +103,7 @@ final class ReferenceLiveBook {
     }
 
     record ParsedBookUpdate(List<ParsedLevel> bids, List<ParsedLevel> asks, boolean delta) {
-        boolean empty() {
-            return bids.isEmpty() && asks.isEmpty();
-        }
+        boolean empty() { return bids.isEmpty() && asks.isEmpty(); }
     }
 
     record ParsedLevel(BigDecimal price, BigDecimal quantity) {
@@ -123,7 +113,6 @@ final class ReferenceLiveBook {
         private final ArrayDeque<ExternalTrade> trades = new ArrayDeque<>();
         private final ArrayDeque<String> seenOrder = new ArrayDeque<>();
         private final Set<String> seen = new HashSet<>();
-
         void add(ExternalTrade trade) {
             synchronized (this) {
                 if (!seen.add(trade.tradeId())) return;
@@ -133,7 +122,6 @@ final class ReferenceLiveBook {
                 trades.addLast(trade);
             }
         }
-
         List<ExternalTrade> drain(int limit) {
             synchronized (this) {
                 List<ExternalTrade> drained = new ArrayList<>();

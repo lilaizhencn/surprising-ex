@@ -1,10 +1,9 @@
 package com.surprising.account.api.model;
 
-
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.account.api.model.AccountApiModels.*;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -85,7 +84,6 @@ public final class GatewayAccountModels {
             long shortQuantitySteps,
             long revision,
             Instant updatedAt) {
-
         public OpenInterestShardSnapshot {
             Guards.requireNonNull(productLine, "productLine is required");
             Guards.requireNonBlank(instrumentId, "instrumentId is required");
@@ -102,7 +100,6 @@ public final class GatewayAccountModels {
             long snapshotRevision,
             Instant snapshotAt,
             List<OpenInterestShardSnapshot> shards) {
-
         public OpenInterestSnapshotResponse {
             Guards.requireNonNull(productLine, "productLine is required");
             Guards.rejectIf(snapshotRevision < 0L || snapshotAt == null, "snapshot revision and time are required");

@@ -1,8 +1,8 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedBalanceFlow;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -14,7 +14,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedBalanceAdjustmentRepository {
-
     private final JpaSqlOperations jdbc;
 
     public CommittedBalanceAdjustmentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

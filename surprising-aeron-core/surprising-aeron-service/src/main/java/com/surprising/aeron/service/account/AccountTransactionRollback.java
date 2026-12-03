@@ -1,16 +1,13 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.settlement.TradeSettlementChanges;
-import com.surprising.aeron.service.order.*;
-
 import com.surprising.aeron.model.CoreTriggerOrderState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.RiskMarginCalculator;
+import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -407,7 +404,6 @@ public final class AccountTransactionRollback {
                 pendingBefore[target] = source.pendingBefore[index];
             }
         }
-
         public void mergeSequential(BalancePatches source) {
             for (int sourceIndex = 0; sourceIndex < source.size; sourceIndex++) {
                 long userId = source.userIds[sourceIndex];
@@ -428,7 +424,6 @@ public final class AccountTransactionRollback {
                 pendingAfter[target] = source.pendingAfter[sourceIndex];
             }
         }
-
         long[] userIds = new long[8];
         int[] assetIds = new int[8];
         long[] availableBefore = new long[8];
@@ -447,11 +442,9 @@ public final class AccountTransactionRollback {
         int indexGeneration = 1;
         @Getter
         int size;
-
         public long userId(int index) { return userIds[index]; }
         public int assetId(int index) { return assetIds[index]; }
         boolean contains(long userId, int assetId) { return indexOf(userId, assetId) >= 0; }
-
         public void add(long userId, int assetId, AccountBalance value, long pendingReservedUnits) {
             CoreGuards.rejectStateIf(indexOf(userId, assetId) >= 0, "balance capture key already exists");
             CoreGuards.rejectIf(value != null && (pendingReservedUnits < 0 || pendingReservedUnits > value.lockedUnits()), "invalid runtime balance state");
@@ -487,7 +480,6 @@ public final class AccountTransactionRollback {
             indexGenerations[indexPosition] = indexGeneration;
             size++;
         }
-
         public void after(long userId, int assetId, AccountBalance value, long pendingReservedUnits) {
             int index = indexOf(userId, assetId);
             CoreGuards.rejectStateIf(index < 0, "balance after-state is missing its before-state");
@@ -499,7 +491,6 @@ public final class AccountTransactionRollback {
                 pendingAfter[index] = pendingReservedUnits;
             }
         }
-
         public void clear() {
             if (size == 0) return;
             size = 0;
@@ -508,7 +499,6 @@ public final class AccountTransactionRollback {
                 indexGeneration = 1;
             }
         }
-
         public void publishAvailableAt(AccountBook state, int index) {
             CoreGuards.rejectStateIf(index < 0 || index >= size || !capturedAfter[index], "balance mutation did not publish its lane after-state");
             long userId = userIds[index];
@@ -517,7 +507,6 @@ public final class AccountTransactionRollback {
                     presentAfter[index] ? availableAfter[index] : 0,
                     presentAfter[index] ? lockedAfter[index] : 0);
         }
-
         int indexOf(long userId, int assetId) {
             int mask = indexSlots.length - 1;
             int position = pairHash(userId, assetId) & mask;
@@ -527,14 +516,12 @@ public final class AccountTransactionRollback {
             }
             return -1;
         }
-
         int emptyIndexPosition(long userId, int assetId) {
             int mask = indexSlots.length - 1;
             int position = pairHash(userId, assetId) & mask;
             while (indexGenerations[position] == indexGeneration) position = (position + 1) & mask;
             return position;
         }
-
         void ensureIndexCapacity(int requiredSize) {
             if (requiredSize <= indexSlots.length / 2) return;
             int capacity = Math.multiplyExact(indexSlots.length, 2);
@@ -551,7 +538,6 @@ public final class AccountTransactionRollback {
                 indexGenerations[position] = indexGeneration;
             }
         }
-
         static int pairHash(long userId, int assetId) {
             long value = userId ^ Integer.toUnsignedLong(assetId) * 0x9e3779b97f4a7c15L;
             value ^= value >>> 33;
@@ -559,7 +545,6 @@ public final class AccountTransactionRollback {
             value ^= value >>> 33;
             return (int) value;
         }
-
         public long availableAfter(int index) { return availableAfter[index]; }
         public long availableBefore(int index) { return availableBefore[index]; }
         public boolean capturedAfter(int index) { return capturedAfter[index]; }
@@ -577,18 +562,15 @@ public final class AccountTransactionRollback {
         boolean[] presentBefore = new boolean[4];
         @Getter(value = AccessLevel.PACKAGE)
         int size;
-
         long userId(int index) { return userIds[index]; }
         long clientKey(int index) { return clientKeys[index]; }
         Long beforeOrderId(int index) { return presentBefore[index] ? beforeOrderIds[index] : null; }
-
         boolean contains(long userId, long clientKey) {
             for (int index = 0; index < size; index++) {
                 if (userIds[index] == userId && clientKeys[index] == clientKey) return true;
             }
             return false;
         }
-
         void add(long userId, long clientKey, Long beforeOrderId) {
             CoreGuards.rejectIf(userId <= 0 || clientKey <= 0, "invalid client-order capture");
             if (size == userIds.length) {
@@ -604,7 +586,6 @@ public final class AccountTransactionRollback {
             beforeOrderIds[size] = beforeOrderId == null ? 0 : beforeOrderId;
             size++;
         }
-
         void clear() { size = 0; }
     }
 
@@ -618,12 +599,9 @@ public final class AccountTransactionRollback {
         private int indexGeneration = 1;
         @Getter(value = AccessLevel.PACKAGE)
         int size;
-
         boolean isEmpty() { return size == 0; }
         boolean containsKey(long key) { return indexOf(key) >= 0; }
-
         V get(long key) { int index = indexOf(key); return index < 0 ? null : value(index); }
-
         void put(long key, V value) {
             CoreGuards.rejectStateIf(indexOf(key) >= 0, "capture key already exists");
             ensureIndexCapacity(size + 1);
@@ -640,24 +618,20 @@ public final class AccountTransactionRollback {
             indexGenerations[indexPosition] = indexGeneration;
             size++;
         }
-
         void replaceReference(long key, V expected, V frozen) {
             int slot = indexOf(key);
             CoreGuards.rejectStateIf(slot < 0 || values[slot] != expected, "captured reference changed before freezing");
             values[slot] = frozen;
         }
-
         long key(int index) {
             if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
             return keys[index];
         }
-
         @SuppressWarnings("unchecked")
         V value(int index) {
             if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
             return (V) values[index];
         }
-
         int indexOf(long key) {
             if (size == 0) return -1;
             int mask = indexSlots.length - 1;
@@ -668,16 +642,12 @@ public final class AccountTransactionRollback {
             }
             return -1;
         }
-
         private int emptyIndexPosition(long key) {
             int mask = indexSlots.length - 1;
             int position = longHash(key) & mask;
-            while (indexGenerations[position] == indexGeneration) {
-                position = (position + 1) & mask;
-            }
+            while (indexGenerations[position] == indexGeneration) { position = (position + 1) & mask; }
             return position;
         }
-
         private void ensureIndexCapacity(int requiredSize) {
             if (requiredSize <= indexSlots.length / 2) return;
             int capacity = Math.multiplyExact(indexSlots.length, 2);
@@ -692,14 +662,12 @@ public final class AccountTransactionRollback {
                 indexGenerations[position] = indexGeneration;
             }
         }
-
         static int longHash(long key) {
             key ^= key >>> 33;
             key *= 0xff51afd7ed558ccdL;
             key ^= key >>> 33;
             return (int) key;
         }
-
         void clear() {
             if (size == 0) return;
             for (int index = 0; index < size; index++) values[index] = null;

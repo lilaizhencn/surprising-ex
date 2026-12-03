@@ -1,9 +1,7 @@
 package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
 import com.surprising.gateway.c2c.model.C2cProfileRows.OrderStats;
-
 import com.surprising.jpa.JpaSqlOperations;
 import java.sql.ResultSet;
 import java.sql.SQLException;

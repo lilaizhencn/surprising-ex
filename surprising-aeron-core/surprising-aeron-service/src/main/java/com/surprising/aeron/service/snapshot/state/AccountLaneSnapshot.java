@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import java.util.List;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
+import java.util.List;
 
 /** 一个账户 Lane 的恢复元数据和用户成员列表，保存修订号、应用/提交序号及两种本地哈希。它不包含用户余额、订单或持仓明细，账户实体仍由交易状态快照恢复。 */
 public record AccountLaneSnapshot(int laneId, long revision, long appliedSequence, long committedSequence,

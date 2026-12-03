@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface NotificationPreferenceJpaRepository extends JpaRepository<NotificationPreferenceEntity, Long> {
-
     @Modifying @Transactional
     @Query(value = """
             INSERT INTO gateway_user_notification_preferences (

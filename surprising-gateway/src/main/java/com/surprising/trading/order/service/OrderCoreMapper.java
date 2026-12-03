@@ -1,23 +1,12 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.protocol.CoreCommandResultCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreOrderStateView;
-
-import com.surprising.aeron.protocol.CoreResponse;
-
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderCommandResult;
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import java.time.Instant;
 import java.util.List;
@@ -26,7 +15,6 @@ import java.util.List;
  * Pure protocol/view mapping and batch request validation helpers shared across order services.
  */
 final class OrderCoreMapper {
-
     private OrderCoreMapper() {
     }
 
@@ -68,9 +56,7 @@ final class OrderCoreMapper {
     }
 
     static CoreResponse terminalResponse(OrderService.CommandExecution execution) {
-        if (execution.outcome() instanceof CoreCommandOutcome.Terminal terminal) {
-            return terminal.response();
-        }
+        if (execution.outcome() instanceof CoreCommandOutcome.Terminal terminal) { return terminal.response(); }
         if (execution.outcome() instanceof CoreCommandOutcome.ResultUnknown unknown) {
             throw new com.surprising.aeron.client.ResultUnknownException(unknown.originalCommandId(),
                     "Aeron command result is unknown");
@@ -80,9 +66,7 @@ final class OrderCoreMapper {
     }
 
     static OrderCommandResult decodeResult(OrderService.CommandKind kind, List<Long> prospectiveIds, byte[] data) {
-        if (data == null || data.length == 0) {
-            return null;
-        }
+        if (data == null || data.length == 0) { return null; }
         return switch (kind) {
             case PLACE, CANCEL -> {
                 CoreCommandResultView result = CoreCommandResultCodec.decode(data);
@@ -128,9 +112,7 @@ final class OrderCoreMapper {
         return view == null ? null : requireOrder(view, "order result is missing");
     }
 
-    static void requireBatchKey(String batchKey) {
-        requireClientKey(batchKey, "batchKey");
-    }
+    static void requireBatchKey(String batchKey) { requireClientKey(batchKey, "batchKey"); }
 
     static void requireBatchListSize(List<?> requests, int maximum, String field) {
         Guards.rejectIf(Guards.isEmpty(requests) || requests.size() > maximum, field + " size must be in [1, " + maximum + "]");

@@ -1,12 +1,10 @@
 package com.surprising.marketmaker.provider.store;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
-
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
+import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,9 +30,7 @@ public class InMemoryMarketMakerStrategyOverrideStore implements MarketMakerStra
         }
     }
 
-    @Override public List<MarketMakerStrategyDefinition> definitions() {
-        return List.copyOf(definitions.values());
-    }
+    @Override public List<MarketMakerStrategyDefinition> definitions() { return List.copyOf(definitions.values()); }
     @Override public MarketMakerStrategyDefinition saveDefinition(
             MarketMakerStrategyDefinition d) {
         String key = key(d.productLine(), d.strategyId());

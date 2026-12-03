@@ -4,8 +4,5 @@ package com.surprising.affiliate.model;
 public final class AffiliateRelationshipException
   extends IllegalStateException
 {
-
-  public AffiliateRelationshipException(String message) {
-    super(message);
-  }
+  public AffiliateRelationshipException(String message) { super(message); }
 }

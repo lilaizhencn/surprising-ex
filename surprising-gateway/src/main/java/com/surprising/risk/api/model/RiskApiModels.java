@@ -1,8 +1,7 @@
 package com.surprising.risk.api.model;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 
@@ -55,7 +54,6 @@ public final class RiskApiModels {
             long marginRatioPpm,
             RiskStatus status,
             Instant eventTime) {
-
         public RiskAccountSnapshotResponse {
             Guards.requireNonBlank(accountType, "accountType is required");
             accountType = accountType.trim().toUpperCase();
@@ -85,7 +83,6 @@ public final class RiskApiModels {
             RiskStatus status,
             Instant eventTime,
             Long liquidationPriceTicks) {
-
         public RiskPositionSnapshotResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);

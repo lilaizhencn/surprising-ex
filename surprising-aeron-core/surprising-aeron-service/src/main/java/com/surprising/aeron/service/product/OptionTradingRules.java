@@ -2,14 +2,11 @@ package com.surprising.aeron.service.product;
 
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.aeron.support.math.OptionContractMath;
+import com.surprising.aeron.support.math.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 
@@ -38,7 +35,6 @@ public final class OptionTradingRules implements ProductTradingRules {
         long current = position == null ? 0 : position.signedQuantitySteps();
         long signedOrder = order.side() == CoreOrderSide.BUY
                 ? order.quantitySteps() : Math.negateExact(order.quantitySteps());
-
         long currentAbs = Math.absExact(current);
         boolean opposite = current != 0 && Long.signum(current) != Long.signum(signedOrder);
         long closeSteps = opposite ? Math.min(currentAbs, order.quantitySteps()) : 0;

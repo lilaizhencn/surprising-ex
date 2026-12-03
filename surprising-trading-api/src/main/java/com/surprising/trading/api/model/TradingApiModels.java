@@ -83,7 +83,6 @@ public final class TradingApiModels {
             Instant nextSliceAt,
             Instant createdAt,
             Instant updatedAt) {
-
         public AlgoOrderResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
@@ -121,7 +120,6 @@ public final class TradingApiModels {
             int completed,
             int failed,
             List<AmendOrderBatchItemResponse> results) implements OrderCommandResult {
-
         public AmendOrderBatchResponse {
             results = results == null ? List.of() : List.copyOf(results);
         }
@@ -136,7 +134,6 @@ public final class TradingApiModels {
             TimeInForce timeInForce,
             Boolean postOnly,
             @NotBlank @Size(max = 64) String clientRequestId) {
-
         public AmendOrderRequest(long userId, long orderId, String newClientOrderId,
                                  Long priceTicks, Long quantitySteps, TimeInForce timeInForce, Boolean postOnly) {
             this(userId, orderId, newClientOrderId, priceTicks, quantitySteps, timeInForce, postOnly,
@@ -154,18 +151,11 @@ public final class TradingApiModels {
     public record BatchAmendOrdersRequest(
             @NotBlank @Size(max = 64) String batchKey,
             @NotEmpty @Size(max = 20) List<@Valid AmendOrderRequest> orders) {
-
-        public BatchAmendOrdersRequest(List<AmendOrderRequest> orders) {
-            this(legacyBatchKey(orders), orders);
-        }
-
+        public BatchAmendOrdersRequest(List<AmendOrderRequest> orders) { this(legacyBatchKey(orders), orders); }
         public BatchAmendOrdersRequest {
-            if (batchKey == null || batchKey.isBlank()) {
-                throw new IllegalArgumentException("batchKey is required");
-            }
+            if (batchKey == null || batchKey.isBlank()) { throw new IllegalArgumentException("batchKey is required"); }
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
-
         private static String legacyBatchKey(List<?> orders) {
             return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
@@ -174,18 +164,11 @@ public final class TradingApiModels {
     public record BatchCancelOrdersRequest(
             @NotBlank @Size(max = 64) String batchKey,
             @NotEmpty @Size(max = 50) List<@Valid CancelOrderRequest> orders) {
-
-        public BatchCancelOrdersRequest(List<CancelOrderRequest> orders) {
-            this(legacyBatchKey(orders), orders);
-        }
-
+        public BatchCancelOrdersRequest(List<CancelOrderRequest> orders) { this(legacyBatchKey(orders), orders); }
         public BatchCancelOrdersRequest {
-            if (batchKey == null || batchKey.isBlank()) {
-                throw new IllegalArgumentException("batchKey is required");
-            }
+            if (batchKey == null || batchKey.isBlank()) { throw new IllegalArgumentException("batchKey is required"); }
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
-
         private static String legacyBatchKey(List<?> orders) {
             return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
@@ -194,18 +177,11 @@ public final class TradingApiModels {
     public record BatchPlaceOrderRequest(
             @NotBlank @Size(max = 64) String batchKey,
             @NotEmpty @Size(max = 20) List<@Valid PlaceOrderRequest> orders) {
-
-        public BatchPlaceOrderRequest(List<PlaceOrderRequest> orders) {
-            this(legacyBatchKey(orders), orders);
-        }
-
+        public BatchPlaceOrderRequest(List<PlaceOrderRequest> orders) { this(legacyBatchKey(orders), orders); }
         public BatchPlaceOrderRequest {
-            if (batchKey == null || batchKey.isBlank()) {
-                throw new IllegalArgumentException("batchKey is required");
-            }
+            if (batchKey == null || batchKey.isBlank()) { throw new IllegalArgumentException("batchKey is required"); }
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
-
         private static String legacyBatchKey(List<?> orders) {
             return "legacy-" + UUID.nameUUIDFromBytes(String.valueOf(orders).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
@@ -214,15 +190,12 @@ public final class TradingApiModels {
     /** One-time server-side limit price selection; never a continuously pegged order. */
     public enum BboPriceMode {
         OPPONENT_1(false, 1), OPPONENT_5(false, 5), SAME_SIDE_1(true, 1), SAME_SIDE_5(true, 5);
-
         private final boolean sameSide;
         private final int depth;
-
         BboPriceMode(boolean sameSide, int depth) {
             this.sameSide = sameSide;
             this.depth = depth;
         }
-
         public boolean sameSide() { return sameSide; }
         public int depth() { return depth; }
     }
@@ -275,7 +248,6 @@ public final class TradingApiModels {
             @Size(max = 64) String instrumentId,
             MarginMode marginMode,
             PositionSide positionSide) {
-
         public ClosePositionRequest {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
@@ -294,22 +266,12 @@ public final class TradingApiModels {
             FeeScheduleEventType eventType,
             FeeScheduleResponse schedule,
             Instant eventTime) {
-
         public static final int CURRENT_SCHEMA_VERSION = 1;
-
         public FeeScheduleEvent {
-            if (schemaVersion <= 0) {
-                throw new IllegalArgumentException("schemaVersion must be positive");
-            }
-            if (productLine == null) {
-                throw new IllegalArgumentException("productLine is required");
-            }
-            if (feeScheduleId <= 0) {
-                throw new IllegalArgumentException("feeScheduleId must be positive");
-            }
-            if (eventType == null) {
-                throw new IllegalArgumentException("eventType is required");
-            }
+            if (schemaVersion <= 0) { throw new IllegalArgumentException("schemaVersion must be positive"); }
+            if (productLine == null) { throw new IllegalArgumentException("productLine is required"); }
+            if (feeScheduleId <= 0) { throw new IllegalArgumentException("feeScheduleId must be positive"); }
+            if (eventType == null) { throw new IllegalArgumentException("eventType is required"); }
             if (schedule == null || schedule.feeScheduleId() != feeScheduleId
                     || schedule.productLine() != productLine) {
                 throw new IllegalArgumentException("fee schedule event identity does not match payload");
@@ -345,7 +307,6 @@ public final class TradingApiModels {
             Instant expireTime,
             Instant createdAt,
             Instant updatedAt) {
-
     }
 
     public enum FeeScheduleSourceType {
@@ -364,15 +325,11 @@ public final class TradingApiModels {
     public enum MarginMode {
         CROSS,
         ISOLATED;
-
         public static MarginMode defaultIfNull(MarginMode marginMode) {
             return Objects.requireNonNullElse(marginMode, CROSS);
         }
-
         public static MarginMode fromNullableDbValue(String value) {
-            if (value == null || value.isBlank()) {
-                return CROSS;
-            }
+            if (value == null || value.isBlank()) { return CROSS; }
             return MarginMode.valueOf(value.trim().toUpperCase());
         }
     }
@@ -389,7 +346,6 @@ public final class TradingApiModels {
             int completed,
             int failed,
             List<OrderBatchItemResponse> results) implements OrderCommandResult {
-
         public OrderBatchResponse {
             results = results == null ? List.of() : List.copyOf(results);
         }
@@ -419,7 +375,6 @@ public final class TradingApiModels {
             List<Long> prospectiveOrderIds,
             OrderCommandResult result,
             Long rawOfferResult) {
-
         public OrderCommandReceipt {
             Objects.requireNonNull(commandId, "commandId");
             outcome = requireText(outcome, "outcome");
@@ -429,15 +384,11 @@ public final class TradingApiModels {
                 throw new IllegalArgumentException("prospective order ids must be positive");
             }
         }
-
         public static String commandResultUrl(UUID commandId) {
             return "/api/v1/trading/orders/commands/" + Objects.requireNonNull(commandId, "commandId");
         }
-
         private static String requireText(String value, String field) {
-            if (value == null || value.isBlank()) {
-                throw new IllegalArgumentException(field + " is required");
-            }
+            if (value == null || value.isBlank()) { throw new IllegalArgumentException(field + " is required"); }
             return value.trim();
         }
     }
@@ -498,7 +449,6 @@ public final class TradingApiModels {
             boolean postOnly,
             TimeInForce timeInForce,
             Instant startAt) {
-
         public PlaceAlgoOrderRequest {
             if (algoType == AlgoOrderType.ICEBERG) intervalSeconds = 0;
             else if (algoType == AlgoOrderType.TWAP) {
@@ -515,11 +465,9 @@ public final class TradingApiModels {
     public enum PositionMode {
         ONE_WAY,
         HEDGE;
-
         public static PositionMode defaultIfNull(PositionMode positionMode) {
             return Objects.requireNonNullElse(positionMode, ONE_WAY);
         }
-
         public static PositionMode fromNullableDbValue(String value) {
             return value == null || value.isBlank() ? ONE_WAY : PositionMode.valueOf(value);
         }
@@ -529,25 +477,18 @@ public final class TradingApiModels {
         NET,
         LONG,
         SHORT;
-
         public static PositionSide defaultIfNull(PositionSide positionSide) {
             return Objects.requireNonNullElse(positionSide, NET);
         }
-
-        public boolean isHedgeSide() {
-            return this == LONG || this == SHORT;
-        }
-
+        public boolean isHedgeSide() { return this == LONG || this == SHORT; }
         public static PositionSide fromNullableDbValue(String value) {
             return value == null || value.isBlank() ? NET : PositionSide.valueOf(value);
         }
-
         public boolean isOpeningSide(OrderSide orderSide) {
             return (this == NET)
                     || (this == LONG && orderSide == OrderSide.BUY)
                     || (this == SHORT && orderSide == OrderSide.SELL);
         }
-
         public boolean isClosingSide(OrderSide orderSide) {
             return (this == LONG && orderSide == OrderSide.SELL)
                     || (this == SHORT && orderSide == OrderSide.BUY);
@@ -573,7 +514,6 @@ public final class TradingApiModels {
         EXPIRE_MAKER,
         EXPIRE_TAKER,
         EXPIRE_BOTH;
-
         public static SelfTradePreventionMode defaultIfNull(SelfTradePreventionMode mode) {
             return Objects.requireNonNullElse(mode, NONE);
         }

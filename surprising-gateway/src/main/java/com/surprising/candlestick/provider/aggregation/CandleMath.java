@@ -1,7 +1,7 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.TradeEvent;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -12,7 +12,6 @@ import java.time.Instant;
  * easy to test out-of-order trades, open/close selection, high/low, volume, and quote volume.</p>
  */
 public final class CandleMath {
-
     private CandleMath() {
     }
 
@@ -28,10 +27,8 @@ public final class CandleMath {
         Guards.rejectIf(trade.quantity() == null || trade.quantity().signum() <= 0, "trade quantity must be positive");
         Instant tradeTime = trade.tradeTime();
         Guards.requireNonNull(tradeTime, "tradeTime is required");
-
         BigDecimal price = trade.price();
         BigDecimal quantity = trade.quantity();
-
         if (candle.getTradeCount() == 0) {
             candle.setOpenPrice(price);
             candle.setHighPrice(price);
@@ -44,12 +41,8 @@ public final class CandleMath {
             candle.setFirstTradeTime(tradeTime);
             candle.setLastTradeTime(tradeTime);
         } else {
-            if (price.compareTo(candle.getHighPrice()) > 0) {
-                candle.setHighPrice(price);
-            }
-            if (price.compareTo(candle.getLowPrice()) < 0) {
-                candle.setLowPrice(price);
-            }
+            if (price.compareTo(candle.getHighPrice()) > 0) { candle.setHighPrice(price); }
+            if (price.compareTo(candle.getLowPrice()) < 0) { candle.setLowPrice(price); }
             if (isBeforeFirstTrade(trade, candle)) {
                 candle.setOpenPrice(price);
                 candle.setFirstTradeId(trade.tradeId());
@@ -63,7 +56,6 @@ public final class CandleMath {
                 candle.setLastTradeTime(tradeTime);
             }
         }
-
         candle.setBaseVolume(candle.getBaseVolume().add(quantity));
         candle.setQuoteVolume(candle.getQuoteVolume().add(price.multiply(quantity)));
         candle.setTradeCount(candle.getTradeCount() + 1);
@@ -72,21 +64,15 @@ public final class CandleMath {
 
     private static boolean isBeforeFirstTrade(TradeEvent trade, CandleAccumulator candle) {
         int timeCompare = trade.tradeTime().compareTo(candle.getFirstTradeTime());
-        if (timeCompare < 0) {
-            return true;
-        }
+        if (timeCompare < 0) { return true; }
         return timeCompare == 0 && trade.sequence() < safeSequence(candle.getFirstSequence());
     }
 
     private static boolean isAfterLastTrade(TradeEvent trade, CandleAccumulator candle) {
         int timeCompare = trade.tradeTime().compareTo(candle.getLastTradeTime());
-        if (timeCompare > 0) {
-            return true;
-        }
+        if (timeCompare > 0) { return true; }
         return timeCompare == 0 && trade.sequence() >= safeSequence(candle.getLastSequence());
     }
 
-    private static long safeSequence(Long sequence) {
-        return sequence == null ? Long.MIN_VALUE : sequence;
-    }
+    private static long safeSequence(Long sequence) { return sequence == null ? Long.MIN_VALUE : sequence; }
 }

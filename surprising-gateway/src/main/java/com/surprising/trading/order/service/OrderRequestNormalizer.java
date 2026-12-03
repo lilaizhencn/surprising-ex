@@ -1,14 +1,12 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.PlaceOrderRequest;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import java.util.Comparator;
 
@@ -16,7 +14,6 @@ import java.util.Comparator;
  * 订单下单、改单与撤单请求的纯参数校验及标准化。
  */
 final class OrderRequestNormalizer {
-
     private OrderRequestNormalizer() {
     }
 
@@ -25,9 +22,7 @@ final class OrderRequestNormalizer {
     }
 
     static <T> T terminalBatchResult(OrderCommandReceipt receipt, Class<T> type) {
-        if (type.isInstance(receipt.result())) {
-            return type.cast(receipt.result());
-        }
+        if (type.isInstance(receipt.result())) { return type.cast(receipt.result()); }
         if ("RESULT_UNKNOWN".equals(receipt.code())) {
             throw new com.surprising.aeron.client.ResultUnknownException(receipt.commandId(), receipt.message());
         }
@@ -91,9 +86,7 @@ final class OrderRequestNormalizer {
                                         String instrumentId,
                                         MatchingMarketDataService bboOrderBook) {
         var mode = request.bboPriceMode();
-        if (mode == null) {
-            return request.priceTicks();
-        }
+        if (mode == null) { return request.priceTicks(); }
         Guards.rejectIf(request.orderType() != OrderType.LIMIT || request.priceTicks() != 0, "BBO requires a LIMIT order with priceTicks=0");
         Guards.rejectStateIf(bboOrderBook == null, "BBO order book is unavailable");
         boolean buyBook = (request.side() == OrderSide.BUY) == mode.sameSide();
@@ -140,11 +133,7 @@ final class OrderRequestNormalizer {
         return normalized;
     }
 
-    static void requireOrderId(long orderId) {
-        Guards.rejectIf(orderId <= 0, "orderId must be positive");
-    }
+    static void requireOrderId(long orderId) { Guards.rejectIf(orderId <= 0, "orderId must be positive"); }
 
-    private static String emptyToNull(String value) {
-        return Guards.isBlank(value) ? null : value.trim();
-    }
+    private static String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
 }

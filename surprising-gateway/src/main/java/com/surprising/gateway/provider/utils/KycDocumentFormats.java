@@ -20,9 +20,7 @@ public final class KycDocumentFormats {
     }
 
     public static String normalizeContentType(String value) {
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim().toLowerCase(Locale.ROOT);
         return "image/jpg".equals(normalized) ? "image/jpeg" : normalized;
     }
@@ -74,10 +72,7 @@ public final class KycDocumentFormats {
         int slash = value.lastIndexOf('/');
         value = slash >= 0 ? value.substring(slash + 1) : value;
         value = UNSAFE_FILENAME_CHARS.matcher(value).replaceAll("_");
-        if (value.isBlank() || value.equals(".") || value.equals("..")) {
-            value = "document" + extension;
-        }
+        if (value.isBlank() || value.equals(".") || value.equals("..")) { value = "document" + extension; }
         return value.length() > 160 ? value.substring(0, 160) : value;
     }
-
 }

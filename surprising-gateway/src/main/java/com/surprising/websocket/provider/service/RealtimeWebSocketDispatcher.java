@@ -1,23 +1,23 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.*;
 import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import jakarta.annotation.PreDestroy;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
-import java.time.*;
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 @org.springframework.context.annotation.DependsOn("appMediaDriver")
@@ -167,14 +167,10 @@ public final class RealtimeWebSocketDispatcher
     }
 
     private void seedPinnedRoutes() {
-        for (ProductLine product : ProductLine.values()) {
-            memberships.put(new RealtimeRoute(product, 0, "MARK", "*"), 1);
-        }
+        for (ProductLine product : ProductLine.values()) memberships.put(new RealtimeRoute(product, 0, "MARK", "*"), 1);
     }
 
-    void simulateContinuityLossForTest() {
-        continuityLost.set(true);
-    }
+    void simulateContinuityLossForTest() { continuityLost.set(true); }
 
     boolean hasPinnedMarkRouteForTest(ProductLine product) {
         return memberships.containsKey(new RealtimeRoute(product, 0, "MARK", "*"));
@@ -340,12 +336,8 @@ public final class RealtimeWebSocketDispatcher
         String version = RealtimeVersion.of(f.sequence(), f.ordinal());
         Instant eventTime = Instant.ofEpochMilli(f.timestamp());
         BookKey key = new BookKey(f.productLine(), instrumentId);
-        if (hasDepth) {
-            publishOrCoalesceDepth(key, topic, book, version, f.entityId(), eventTime);
-        }
-        if (hasTicker) {
-            publishTickerIfChanged(key, tickerTopic, book, version, f.entityId(), eventTime);
-        }
+        if (hasDepth) { publishOrCoalesceDepth(key, topic, book, version, f.entityId(), eventTime); }
+        if (hasTicker) { publishTickerIfChanged(key, tickerTopic, book, version, f.entityId(), eventTime); }
     }
 
     private void handleRiskFrame(RealtimeFrame f, SubscriptionTopic topic) {
@@ -423,9 +415,7 @@ public final class RealtimeWebSocketDispatcher
 
     private void flushPendingDepths() {
         depthFlushScheduled.set(false);
-        if (closed || continuityLost.get() || pendingDepths.isEmpty()) {
-            return;
-        }
+        if (closed || continuityLost.get() || pendingDepths.isEmpty()) { return; }
         long nowNanos = System.nanoTime();
         for (var entry : pendingDepths.entrySet()) {
             BookKey key = entry.getKey();
@@ -457,9 +447,7 @@ public final class RealtimeWebSocketDispatcher
                 bid == null ? 0L : bid.quantitySteps(),
                 ask == null ? 0L : ask.priceTicks(),
                 ask == null ? 0L : ask.quantitySteps());
-        if (current.equals(lastTickers.put(key, current))) {
-            return;
-        }
+        if (current.equals(lastTickers.put(key, current))) { return; }
         registry.publish(tickerTopic, new VersionedEvent(version, entityId, new BookTicker(bid, ask)), eventTime);
     }
 
@@ -524,9 +512,7 @@ public final class RealtimeWebSocketDispatcher
         try { receiver.close(); }
         finally {
             try { directory.removeNode(node); }
-            catch (RuntimeException failure) {
-                logCleanupFailure("node", failure);
-            }
+            catch (RuntimeException failure) { logCleanupFailure("node", failure); }
         }
     }
 }

@@ -1,23 +1,21 @@
 package com.surprising.gateway.provider.service;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.client.SystemHealthClient;
 import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.gateway.provider.client.SystemHealthClient;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.config.GatewayProperties.BackendRoute;
-import com.surprising.gateway.provider.model.GatewayModels.*;
-
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
+import com.surprising.gateway.provider.model.GatewayModels.*;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Autowired;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Service;
 
 /**
@@ -25,7 +23,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class AdminSystemService {
-
     private final AuthService authService;
     private final GatewayProperties properties;
     private final SystemHealthClient healthClient;
@@ -40,9 +37,7 @@ public class AdminSystemService {
     }
 
     @Autowired(required = false)
-    public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public SystemRoutesResponse routes(String authorization) {
         authenticateAdmin(authorization);
@@ -73,9 +68,7 @@ public class AdminSystemService {
             authService.authenticateAdminBearer(authorization);
         } catch (IllegalArgumentException ex) {
             throw new AdminSystemUnauthorizedException(ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new AdminSystemForbiddenException(ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new AdminSystemForbiddenException(ex.getMessage(), ex); }
     }
 
     private static final java.util.Set<String> LOCAL_SERVICES = java.util.Set.of(
@@ -124,7 +117,6 @@ public class AdminSystemService {
                 "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE status NOT IN ('REJECTED', 'REFUNDED') AND created_at >= date_trunc('day', now())");
         BigDecimal totalWithdrawalsUsdt = queryDecimal(
                 "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE status NOT IN ('REJECTED', 'REFUNDED')");
-
         Map<String, long[]> countsByLine = new LinkedHashMap<>();
         if (jdbcTemplate != null) {
             jdbcTemplate.query(
@@ -152,7 +144,6 @@ public class AdminSystemService {
             item.put("tradingInstruments", cnt[1]);
             productLines.add(item);
         }
-
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("generatedAt", Instant.now());
         result.put("totalUsers", totalUsers);
@@ -165,17 +156,13 @@ public class AdminSystemService {
     }
 
     private long queryLong(String sql) {
-        if (jdbcTemplate == null) {
-            return 0L;
-        }
+        if (jdbcTemplate == null) { return 0L; }
         Long value = jdbcTemplate.queryForObject(sql, Long.class);
         return value != null ? value : 0L;
     }
 
     private BigDecimal queryDecimal(String sql) {
-        if (jdbcTemplate == null) {
-            return BigDecimal.ZERO;
-        }
+        if (jdbcTemplate == null) { return BigDecimal.ZERO; }
         BigDecimal value = jdbcTemplate.queryForObject(sql, BigDecimal.class);
         return Objects.requireNonNullElse(value, BigDecimal.ZERO);
     }
@@ -186,5 +173,4 @@ public class AdminSystemService {
             BackendRoute route,
             String baseUrl) {
     }
-
 }

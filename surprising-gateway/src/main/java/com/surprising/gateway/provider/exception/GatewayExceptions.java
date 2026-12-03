@@ -6,48 +6,29 @@ public final class GatewayExceptions {
     private GatewayExceptions() {}
 
     public static class AdminApprovalRequiredException extends RuntimeException {
-
-        public AdminApprovalRequiredException(String message) {
-            super(message);
-        }
-
-        public AdminApprovalRequiredException(String message, Throwable cause) {
-            super(message, cause);
-        }
+        public AdminApprovalRequiredException(String message) { super(message); }
+        public AdminApprovalRequiredException(String message, Throwable cause) { super(message, cause); }
     }
 
     public static class AdminSystemForbiddenException extends RuntimeException {
-            public AdminSystemForbiddenException(String message, Throwable cause) {
-                super(message, cause);
-            }
+            public AdminSystemForbiddenException(String message, Throwable cause) { super(message, cause); }
     }
 
     public static class AdminSystemUnauthorizedException extends RuntimeException {
-            public AdminSystemUnauthorizedException(String message, Throwable cause) {
-                super(message, cause);
-            }
+            public AdminSystemUnauthorizedException(String message, Throwable cause) { super(message, cause); }
     }
 
     public static class KycDocumentNotFoundException extends RuntimeException {
-        public KycDocumentNotFoundException(String message) {
-            super(message);
-        }
+        public KycDocumentNotFoundException(String message) { super(message); }
     }
 
     public static class KycDocumentStorageException extends RuntimeException {
-        public KycDocumentStorageException(String message) {
-            super(message);
-        }
-
-        public KycDocumentStorageException(String message, Throwable cause) {
-            super(message, cause);
-        }
+        public KycDocumentStorageException(String message) { super(message); }
+        public KycDocumentStorageException(String message, Throwable cause) { super(message, cause); }
     }
 
     public static class KycDocumentStorageUnavailableException extends KycDocumentStorageException {
-        public KycDocumentStorageUnavailableException(String message) {
-            super(message);
-        }
+        public KycDocumentStorageUnavailableException(String message) { super(message); }
     }
 
     /** 划转估值/安全验证的原生失败；HTTP状态由网关协议入口映射。 */
@@ -71,26 +52,18 @@ public final class GatewayExceptions {
 
     /** 安全操作尚未通过所需验证；入口将其映射为验证前置条件不足。 */
     public static class SecurityVerificationRequiredException extends RuntimeException {
-        public SecurityVerificationRequiredException() {
-            super("security verification is required or invalid");
-        }
+        public SecurityVerificationRequiredException() { super("security verification is required or invalid"); }
     }
 
     public static class SupportForbiddenException extends RuntimeException {
-        public SupportForbiddenException(String message, Throwable cause) {
-            super(message, cause);
-        }
+        public SupportForbiddenException(String message, Throwable cause) { super(message, cause); }
     }
 
     public static class SupportTicketNotFoundException extends RuntimeException {
-        public SupportTicketNotFoundException(String message, Throwable cause) {
-            super(message, cause);
-        }
+        public SupportTicketNotFoundException(String message, Throwable cause) { super(message, cause); }
     }
 
     public static class SupportUnauthorizedException extends RuntimeException {
-        public SupportUnauthorizedException(String message, Throwable cause) {
-            super(message, cause);
-        }
+        public SupportUnauthorizedException(String message, Throwable cause) { super(message, cause); }
     }
 }

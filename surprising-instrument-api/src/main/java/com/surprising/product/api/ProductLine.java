@@ -32,13 +32,9 @@ public enum ProductLine {
         this.optionProduct = optionProduct;
     }
 
-    public String topicSegment() {
-        return topicSegment;
-    }
+    public String topicSegment() { return topicSegment; }
 
-    public String accountTypeCode() {
-        return accountTypeCode;
-    }
+    public String accountTypeCode() { return accountTypeCode; }
 
     public String contractTypeCode() {
         return switch (this) {
@@ -51,40 +47,26 @@ public enum ProductLine {
         };
     }
 
-    public boolean isDerivative() {
-        return this != SPOT;
-    }
+    public boolean isDerivative() { return this != SPOT; }
 
-    public boolean isMarginProduct() {
-        return marginProduct;
-    }
+    public boolean isMarginProduct() { return marginProduct; }
 
-    public boolean isFundingProduct() {
-        return fundingProduct;
-    }
+    public boolean isFundingProduct() { return fundingProduct; }
 
-    public boolean isDeliveryProduct() {
-        return deliveryProduct;
-    }
+    public boolean isDeliveryProduct() { return deliveryProduct; }
 
-    public boolean isOptionProduct() {
-        return optionProduct;
-    }
+    public boolean isOptionProduct() { return optionProduct; }
 
     /**
      * 是否已经接入统一订单保证金与用户持仓事实流。
      * 期权的权利金、行权和到期结算由 reducer 的期权分支处理，仍然复用同一条事实流。
      */
-    public boolean supportsUserPositionMarginFlow() {
-        return isMarginProduct();
-    }
+    public boolean supportsUserPositionMarginFlow() { return isMarginProduct(); }
 
     public static Optional<ProductLine> fromAccountTypeCode(String accountTypeCode) {
         String normalized = normalize(accountTypeCode);
         for (ProductLine productLine : values()) {
-            if (productLine.accountTypeCode.equals(normalized)) {
-                return Optional.of(productLine);
-            }
+            if (productLine.accountTypeCode.equals(normalized)) { return Optional.of(productLine); }
         }
         return Optional.empty();
     }
@@ -92,9 +74,7 @@ public enum ProductLine {
     public static Optional<ProductLine> fromContractTypeCode(String contractTypeCode) {
         String normalized = normalize(contractTypeCode);
         for (ProductLine productLine : values()) {
-            if (productLine.contractTypeCode().equals(normalized)) {
-                return Optional.of(productLine);
-            }
+            if (productLine.contractTypeCode().equals(normalized)) { return Optional.of(productLine); }
         }
         return Optional.empty();
     }
@@ -127,7 +107,5 @@ public enum ProductLine {
                 .orElseThrow(() -> new IllegalArgumentException("unsupported product filter: " + value));
     }
 
-    private static String normalize(String value) {
-        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-    }
+    private static String normalize(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
 }

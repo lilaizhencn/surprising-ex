@@ -1,16 +1,14 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.List;

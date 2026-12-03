@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 /** Owns lifecycle deadlines; funding keeps its separate scheduler and perpetual-only activation. */
 @Component
 public final class LifecycleMaintenanceScheduling extends DynamicIntervalScheduling {
-
     public LifecycleMaintenanceScheduling(@Qualifier("taskScheduler") TaskScheduler scheduler,
             DerivativesLifecycleMaintenanceTask tasks, LifecycleBusinessSettingsService settings,
             ObjectProvider<FundingMaintenanceTask> fundingTasks, ObjectProvider<FundingProperties> fundingProperties,
@@ -32,7 +31,5 @@ public final class LifecycleMaintenanceScheduling extends DynamicIntervalSchedul
     }
 
     @EventListener
-    public void settingsInstalled(LifecycleSettingsSnapshot settings) {
-        refreshJobs();
-    }
+    public void settingsInstalled(LifecycleSettingsSnapshot settings) { refreshJobs(); }
 }

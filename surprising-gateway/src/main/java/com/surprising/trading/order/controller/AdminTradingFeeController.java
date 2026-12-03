@@ -1,22 +1,19 @@
 package com.surprising.trading.order.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
-
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.trading.order.model.OrderDomainModels.FeeSchedulePageQuery;
+import com.surprising.trading.api.utils.*;
 import com.surprising.trading.order.model.VipTierModels;
-import com.surprising.trading.order.service.TradingFeeService;
-import com.surprising.trading.order.service.VipTierService;
+import com.surprising.trading.order.model.OrderDomainModels.FeeSchedulePageQuery;
+import com.surprising.trading.order.service.*;
 import java.time.DateTimeException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,22 +25,17 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.regex.Pattern;
-
 /**
  * Administrative trading fee query and fee-schedule management endpoints.
  */
 @RestController
 public class AdminTradingFeeController {
-
     private static final Pattern TIER_CODE_PATTERN = Pattern.compile("[A-Z0-9][A-Z0-9_-]{0,31}");
 
     private final TradingFeeService tradingFeeService;
     private final VipTierService vipTierService;
 
-    public AdminTradingFeeController(TradingFeeService tradingFeeService) {
-        this(tradingFeeService, null);
-    }
+    public AdminTradingFeeController(TradingFeeService tradingFeeService) { this(tradingFeeService, null); }
 
     @Autowired
     public AdminTradingFeeController(TradingFeeService tradingFeeService,
@@ -102,9 +94,7 @@ public class AdminTradingFeeController {
         if (vipTierService == null) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "VIP tier service unavailable");
         }
-        if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "request is required");
-        }
+        if (request == null) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "request is required"); }
         try {
             Integer level = request.vipLevel() != null ? request.vipLevel() : request.manualLevel();
             Guards.requireNonNull(level, "vipLevel is required");
@@ -238,9 +228,7 @@ public class AdminTradingFeeController {
         try {
             return new FeeSchedulePageQuery(AdminCursorPage.limit(limit <= 0 ? 100 : limit, 500),
                     AdminCursorPage.decodeCursor(cursor), order);
-        } catch (DateTimeException invalid) {
-            throw new IllegalArgumentException("invalid cursor", invalid);
-        }
+        } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
 
     private static void validateFeeRate(long feeRatePpm, String field) {

@@ -1,7 +1,6 @@
 package com.surprising.candlestick.provider.aggregation;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import com.surprising.candlestick.provider.model.CandleSnapshot;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -18,7 +17,6 @@ import lombok.Setter;
 @Getter
 @Setter
 public class CandleAccumulator {
-
     private String instrumentId;
     private String period;
     private Instant openTime;

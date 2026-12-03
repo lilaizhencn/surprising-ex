@@ -14,7 +14,6 @@ import javax.imageio.ImageIO;
 
 /** 与 Web 端 {@code posterGenerator.ts} 保持 1:1 视觉与数据结构一致的 900x1360 专属邀请函海报渲染器。 */
 final class TelegramAffiliatePosterRenderer {
-
     static final int WIDTH = 900, HEIGHT = 1360, QR_SIZE = 248;
 
     private static final Color GOLD = new Color(0xf5, 0xc4, 0x51);
@@ -57,12 +56,10 @@ final class TelegramAffiliatePosterRenderer {
         g.fillRect(0, 0, WIDTH, HEIGHT);
         fillGlow(g, WIDTH * 0.8f, 180f, 440f, new Color(245, 196, 81, 56), new Color(245, 196, 81, 0));
         fillGlow(g, 140f, HEIGHT * 0.65f, 420f, new Color(45, 212, 191, 36), new Color(45, 212, 191, 0));
-
         g.setColor(new Color(255, 255, 255, 9));
         g.setStroke(new BasicStroke(1f));
         for (int x = 60; x < WIDTH; x += 60) g.drawLine(x, 0, x, HEIGHT);
         for (int y = 60; y < HEIGHT; y += 60) g.drawLine(0, y, WIDTH, y);
-
         g.setColor(new Color(245, 196, 81, 89));
         g.setStroke(new BasicStroke(1.5f));
         g.draw(new RoundRectangle2D.Double(32, 32, WIDTH - 64, HEIGHT - 64, 56, 56));
@@ -72,7 +69,6 @@ final class TelegramAffiliatePosterRenderer {
         text(g, "AETERN", 76, 108, SANS, Font.BOLD, 28, GOLD);
         box(g, WIDTH - 296, 76, 220, 42, 42, new Color(245, 196, 81, 36), new Color(245, 196, 81, 115), 1.5f);
         centered(g, "EXCLUSIVE INVITATION", WIDTH - 186, 102, SANS, Font.BOLD, 15, GOLD_LIGHT);
-
         text(g, "受邀开启机构级", 76, 220, SANS, Font.BOLD, 54, SLATE_50);
         text(g, "数字资产交易体验", 76, 290, SANS, Font.BOLD, 54, GOLD);
         text(g, "低延迟撮合 · 全产品线覆盖 · 透明资产托管", 76, 344, SANS, Font.PLAIN, 22, SLATE_400);
@@ -102,12 +98,10 @@ final class TelegramAffiliatePosterRenderer {
         g.setColor(Color.WHITE);
         g.fill(new RoundRectangle2D.Double(qrX - 14, qrY - 14, QR_SIZE + 28, QR_SIZE + 28, 36, 36));
         g.drawImage(qrImage, qrX, qrY, QR_SIZE, QR_SIZE, null);
-
         int tx = qrX + QR_SIZE + 48;
         text(g, "扫码加入 AETERN", tx, 1008, SANS, Font.BOLD, 30, SLATE_50);
         text(g, "使用手机相机或浏览器扫码", tx, 1054, SANS, Font.PLAIN, 20, SLATE_400);
         text(g, "直达专属邀请注册页面", tx, 1088, SANS, Font.PLAIN, 20, SLATE_400);
-
         g.setColor(new Color(45, 212, 191, 36));
         g.fill(new RoundRectangle2D.Double(tx, 1126, 360, 56, 24, 24));
         String clipped = inviteLink.length() > 36 ? inviteLink.substring(0, 33) + "..." : inviteLink;

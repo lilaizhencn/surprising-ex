@@ -9,34 +9,25 @@ import java.util.List;
  * and lightweight test doubles in unit tests.
  */
 public interface WsTransportSession {
-
     String id();
 
     String clientIp();
 
-    default String browserSessionToken() {
-        return null;
-    }
+    default String browserSessionToken() { return null; }
 
     boolean isOpen();
 
     boolean sendText(String payload);
 
     default boolean sendBatch(List<String> payloads) {
-        if (Guards.isEmpty(payloads)) {
-            return true;
-        }
+        if (Guards.isEmpty(payloads)) { return true; }
         for (String payload : payloads) {
-            if (!sendText(payload)) {
-                return false;
-            }
+            if (!sendText(payload)) { return false; }
         }
         return true;
     }
 
-    default boolean supportsZeroCopyFrames() {
-        return false;
-    }
+    default boolean supportsZeroCopyFrames() { return false; }
 
     /**
      * Zero-copy broadcast hook for Netty channels: sends retained duplicates of pre-encoded UTF-8 frames
@@ -46,17 +37,11 @@ public interface WsTransportSession {
         return sendBatch(fallbackPayloads);
     }
 
-    default int queuedMessages() {
-        return 0;
-    }
+    default int queuedMessages() { return 0; }
 
-    default int queueCapacity() {
-        return 0;
-    }
+    default int queueCapacity() { return 0; }
 
     void close(WsCloseStatus status);
 
-    default void close() {
-        close(WsCloseStatus.NORMAL);
-    }
+    default void close() { close(WsCloseStatus.NORMAL); }
 }

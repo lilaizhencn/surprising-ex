@@ -1,15 +1,12 @@
 package com.surprising.account.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.account.api.model.AccountApiModels.*;
-
+import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.account.provider.exception.AccountCommandTimeoutException;
-import com.surprising.account.provider.service.AccountCommandGateway;
-import com.surprising.account.provider.service.AccountQueryService;
-import com.surprising.account.provider.service.AccountService;
+import com.surprising.account.provider.service.*;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
@@ -364,17 +361,13 @@ public class AccountController {
     }
 
     private static PositionModeUpdateRequest withProductLine(PositionModeUpdateRequest request, ProductLine productLine) {
-        if (request == null || request.productLine() != null || productLine == null) {
-            return request;
-        }
+        if (request == null || request.productLine() != null || productLine == null) { return request; }
         return new PositionModeUpdateRequest(request.userId(), productLine, request.positionMode(), request.referenceId());
     }
 
     private static ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         return ProductLine.requireExternalCode(value);
     }
 }

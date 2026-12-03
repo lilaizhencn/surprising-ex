@@ -8,18 +8,10 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class FundingMaintenanceTask {
-
     private final FundingService fundingService;
-    public FundingMaintenanceTask(FundingService fundingService) {
-        this.fundingService = fundingService;
-    }
+    public FundingMaintenanceTask(FundingService fundingService) { this.fundingService = fundingService; }
 
-    public void publishRates() {
-        fundingService.publishRates();
-    }
+    public void publishRates() { fundingService.publishRates(); }
 
-    public void settleDueRates() {
-        fundingService.settleDueRates();
-    }
-
+    public void settleDueRates() { fundingService.settleDueRates(); }
 }

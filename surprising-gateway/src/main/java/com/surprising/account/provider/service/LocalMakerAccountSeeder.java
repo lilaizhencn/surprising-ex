@@ -3,7 +3,6 @@ package com.surprising.account.provider.service;
 import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRequest;
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import org.slf4j.Logger;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("local")
 public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
-
     private static final Logger log = LoggerFactory.getLogger(LocalMakerAccountSeeder.class);
 
     private static final long USDT_TARGET_UNITS = 1_000_000_000_000_000L; // 10,000,000 USDT (1e8)
@@ -71,9 +69,7 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
             case SPOT -> SPOT_TARGETS;
             default -> List.of();
         };
-        if (targets.isEmpty()) {
-            return;
-        }
+        if (targets.isEmpty()) { return; }
         Thread.ofVirtual().name("local-maker-seeder-" + product.name().toLowerCase()).start(() -> seedWithRetry(product, targets));
     }
 
@@ -110,13 +106,9 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
 
     private long availableUnits(long userId, String asset) {
         CoreUserStateView state = aeron.userState(userId);
-        if (state == null || state.balances() == null) {
-            return 0L;
-        }
+        if (state == null || state.balances() == null) { return 0L; }
         for (CoreBalanceView balance : state.balances()) {
-            if (asset.equalsIgnoreCase(balance.asset())) {
-                return balance.availableUnits();
-            }
+            if (asset.equalsIgnoreCase(balance.asset())) { return balance.availableUnits(); }
         }
         return 0L;
     }

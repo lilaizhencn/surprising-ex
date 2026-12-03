@@ -1,24 +1,19 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.extern.slf4j.Slf4j;
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.GatewayTradingModels.*;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
 import java.util.Locale;
-import org.springframework.stereotype.Service;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
 public class CancelAllAfterService {
-
     private static final int CANCEL_LIMIT = 1000;
     private static final int CLAIM_LIMIT = 100;
     private static final long MAX_COUNTDOWN_MS = 120_000L;
@@ -41,7 +36,6 @@ public class CancelAllAfterService {
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         Guards.requireNonNull(request.countdownMs(), "countdownMs is required");
         Guards.rejectIf(request.countdownMs() < 0 || request.countdownMs() > MAX_COUNTDOWN_MS, "countdownMs must be in [0, 120000]");
-
         String symbolScope = normalizeSymbolScope(request.instrumentId());
         Instant now = Instant.now();
         CoreCancelAllAfterView timer = timerStore.set(request.userId(), symbolScope, request.countdownMs(), now);
@@ -93,16 +87,11 @@ public class CancelAllAfterService {
     }
 
     private static String normalizeSymbolScope(String instrumentId) {
-        if (Guards.isBlank(instrumentId)) {
-            return "*";
-        }
+        if (Guards.isBlank(instrumentId)) { return "*"; }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "instrumentId format is invalid");
         return normalized;
     }
 
-    private static String publicSymbol(String symbolScope) {
-        return "*".equals(symbolScope) ? null : symbolScope;
-    }
-
+    private static String publicSymbol(String symbolScope) { return "*".equals(symbolScope) ? null : symbolScope; }
 }

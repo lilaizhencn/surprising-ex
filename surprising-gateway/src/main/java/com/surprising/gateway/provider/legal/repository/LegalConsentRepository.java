@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 /** Only reads/writes gateway_legal_consents. Repeat confirmation preserves the original timestamp. */
 @Repository
 public class LegalConsentRepository {
-
     private final JpaSqlOperations jpa;
 
     public LegalConsentRepository(JpaSqlOperations jpa) { this.jpa = jpa; }

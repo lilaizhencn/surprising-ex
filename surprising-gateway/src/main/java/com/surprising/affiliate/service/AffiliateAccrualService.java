@@ -1,8 +1,8 @@
 package com.surprising.affiliate.service;
 
 import com.surprising.affiliate.config.AffiliateProperties;
-import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.model.AffiliateRelationshipException;
+import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.repository.*;
 import java.math.BigInteger;
 import java.util.List;
@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AffiliateAccrualService {
-
   private final AffiliateRepository repository;
   private final AffiliateLedgerRepository ledger;
   private final AffiliateService affiliates;

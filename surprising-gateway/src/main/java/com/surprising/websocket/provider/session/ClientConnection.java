@@ -16,7 +16,6 @@ import java.util.concurrent.atomic.AtomicReference;
  * hold memory or block realtime fanout for other sessions on the same node.</p>
  */
 public class ClientConnection implements AutoCloseable {
-
     private final WsTransportSession session;
     public static final String CLIENT_IP = ClientConnection.class.getName() + ".clientIp";
     /** 握手时浏览器带来的登录 Cookie 令牌；网页端 JavaScript 读不到它，认证时由服务端代为使用。 */
@@ -49,13 +48,9 @@ public class ClientConnection implements AutoCloseable {
         this(session, authenticatedUserId);
     }
 
-    public String id() {
-        return session.id();
-    }
+    public String id() { return session.id(); }
 
-    public Long authenticatedUserId() {
-        return authenticatedUserId.get();
-    }
+    public Long authenticatedUserId() { return authenticatedUserId.get(); }
 
     public String accessToken() { var current = authorization.get(); return current == null ? null : current.token(); }
     public String apiKey() { var current = authorization.get(); return current == null ? null : current.apiKey(); }
@@ -164,9 +159,7 @@ public class ClientConnection implements AutoCloseable {
         }
     }
 
-    public boolean send(String payload) {
-        return sendBatch(List.of(payload));
-    }
+    public boolean send(String payload) { return sendBatch(List.of(payload)); }
 
     /** 批量投递消息到非阻塞传输层，背压超限时主动断开慢连接。 */
     public boolean sendBatch(List<String> payloads) {
@@ -180,9 +173,7 @@ public class ClientConnection implements AutoCloseable {
         return true;
     }
 
-    public boolean supportsZeroCopyFrames() {
-        return session.supportsZeroCopyFrames();
-    }
+    public boolean supportsZeroCopyFrames() { return session.supportsZeroCopyFrames(); }
 
     /** 零拷贝广播预编码 UTF-8 ByteBuf 帧（Netty 通道复用同一份 ByteBuf）。 */
     public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
@@ -208,28 +199,18 @@ public class ClientConnection implements AutoCloseable {
         return true;
     }
 
-    public int queuedMessages() {
-        return session.queuedMessages();
-    }
+    public int queuedMessages() { return session.queuedMessages(); }
 
-    public int queueCapacity() {
-        return session.queueCapacity();
-    }
+    public int queueCapacity() { return session.queueCapacity(); }
 
     @Override
-    public void close() {
-        close(WsCloseStatus.NORMAL);
-    }
+    public void close() { close(WsCloseStatus.NORMAL); }
 
     public void close(WsCloseStatus status) {
-        if (!open.compareAndSet(true, false)) {
-            return;
-        }
+        if (!open.compareAndSet(true, false)) { return; }
         authorization.set(null);
         try {
-            if (session.isOpen()) {
-                session.close(status == null ? WsCloseStatus.NORMAL : status);
-            }
+            if (session.isOpen()) { session.close(status == null ? WsCloseStatus.NORMAL : status); }
         } finally {
             closedCallback.run();
         }

@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.notification.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.notification.model.NotificationModels.UserDeviceToken;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -9,7 +9,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class UserDeviceTokenRepository {
-
     private final UserDeviceTokenJpaRepository jpa;
 
     public UserDeviceTokenRepository(UserDeviceTokenJpaRepository jpa) { this.jpa = jpa; }

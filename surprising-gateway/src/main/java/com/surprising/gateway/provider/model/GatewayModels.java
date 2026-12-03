@@ -55,7 +55,6 @@ public final class GatewayModels {
             String errorMessage,
             Instant createdAt,
             Instant updatedAt) {
-
         public static ProductTransferResult from(long transferId, ProductTransferCommand command,
                                           ProductTransferStatus status, String errorCode, String errorMessage,
                                           Instant startedAt) {
@@ -70,10 +69,7 @@ public final class GatewayModels {
         SOURCE_DEBITED,
         COMPLETED,
         FAILED;
-
-        public boolean terminal() {
-            return this == COMPLETED || this == FAILED;
-        }
+        public boolean terminal() { return this == COMPLETED || this == FAILED; }
     }
 
     public record ProductTransferWireRequest(

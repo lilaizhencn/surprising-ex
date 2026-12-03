@@ -1,19 +1,7 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.AmendOrderBatchCommand;
-import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CancelOrderBatchCommand;
-import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CoreMessage;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ReplaceOrderCommand;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 
 public final class DecodedOrderCommand {
     private Object value;

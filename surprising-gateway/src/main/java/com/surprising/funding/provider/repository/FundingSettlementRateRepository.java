@@ -9,7 +9,6 @@ import org.springframework.stereotype.Repository;
 /** 仅访问funding_settlement_rates，冻结首次选中的结算费率，后续预测不得替换。 */
 @Repository
 public class FundingSettlementRateRepository {
-
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 

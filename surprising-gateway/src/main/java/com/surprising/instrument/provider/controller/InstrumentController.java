@@ -1,18 +1,14 @@
 package com.surprising.instrument.provider.controller;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
+import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-import com.surprising.instrument.api.model.InstrumentResponse;
-
-import com.surprising.instrument.api.model.InstrumentUpsertRequest;
 import com.surprising.instrument.provider.exception.InstrumentOperationException;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
-
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.instrument.provider.utils.InstrumentConfigurationFormats;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Arrays;
@@ -21,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -58,9 +55,7 @@ public class InstrumentController {
             return instrumentService.defaultInstrument(line);
         } catch (IllegalArgumentException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
-        } catch (InstrumentOperationException error) {
-            throw httpError(error);
-        }
+        } catch (InstrumentOperationException error) { throw httpError(error); }
     }
 
     @GetMapping("/asset-scales")
@@ -78,9 +73,7 @@ public class InstrumentController {
             return instrumentService.publicLatest(instrumentId, requiredProductLine(queryProductLine, headerProductLine));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (InstrumentOperationException ex) {
-            throw httpError(ex);
-        }
+        } catch (InstrumentOperationException ex) { throw httpError(ex); }
     }
 
     @GetMapping("/list")
@@ -192,9 +185,7 @@ public class InstrumentController {
             return instrumentService.closeForSettlement(instrumentId, productLine, settlementPriceTicks, underlyingSettlementPriceUnits, operator, reason);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (InstrumentOperationException ex) {
-            throw httpError(ex);
-        }
+        } catch (InstrumentOperationException ex) { throw httpError(ex); }
     }
 
     @GetMapping("/admin/{instrumentId}/changes")
@@ -240,9 +231,7 @@ public class InstrumentController {
             return instrumentService.latest(instrumentId, requiredProductLine(queryProductLine, headerProductLine));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (InstrumentOperationException ex) {
-            throw httpError(ex);
-        }
+        } catch (InstrumentOperationException ex) { throw httpError(ex); }
     }
 
     private void requireAudit(String operator, String reason) {
@@ -268,9 +257,7 @@ public class InstrumentController {
                 Guards.rejectIf(split <= 0 || split == raw.length() - 1, "invalid cursor");
                 var timestamp = order.symbolSort() ? null : Instant.parse(raw.substring(0, split));
                 decoded = new InstrumentPageQuery.Cursor(raw.substring(split + 1), timestamp);
-            } catch (RuntimeException invalid) {
-                throw new IllegalArgumentException("invalid cursor", invalid);
-            }
+            } catch (RuntimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
         }
         return new InstrumentPageQuery(Math.max(1, Math.min(limit, 1000)), order, decoded);
     }
@@ -287,9 +274,7 @@ public class InstrumentController {
             throw new IllegalArgumentException("productLine query and header disagree");
         }
         String value = Guards.hasText(queryValue) ? queryValue : headerValue;
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim();
         String enumName = normalized.toUpperCase(Locale.ROOT).replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {

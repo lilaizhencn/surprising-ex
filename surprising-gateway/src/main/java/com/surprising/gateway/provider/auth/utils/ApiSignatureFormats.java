@@ -1,11 +1,11 @@
 package com.surprising.gateway.provider.auth.utils;
 
-import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /** API签名原文字节编码，不读取请求或验证业务权限。 */
 public final class ApiSignatureFormats {
@@ -15,9 +15,7 @@ public final class ApiSignatureFormats {
         return "WS\n/ws/v1\n" + challenge + "\n" + apiKey + "\n" + timestamp;
     }
     public static String canonicalQuery(String queryString) {
-        if (Guards.isBlank(queryString)) {
-            return "";
-        }
+        if (Guards.isBlank(queryString)) { return ""; }
         StringBuilder sb = new StringBuilder(queryString.length());
         int start = 0;
         int len = queryString.length();
@@ -63,5 +61,4 @@ public final class ApiSignatureFormats {
         return java.net.URLEncoder.encode(key, StandardCharsets.UTF_8)
                 + "=" + java.net.URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
-
 }

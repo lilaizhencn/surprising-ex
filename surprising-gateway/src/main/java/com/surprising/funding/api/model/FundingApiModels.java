@@ -1,7 +1,6 @@
 package com.surprising.funding.api.model;
 
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import java.time.Instant;
 import java.util.List;
 
@@ -30,7 +29,6 @@ public final class FundingApiModels {
             long fundingRatePpm,
             long amountUnits,
             Instant createdAt) {
-
         public FundingPaymentResponse {
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);

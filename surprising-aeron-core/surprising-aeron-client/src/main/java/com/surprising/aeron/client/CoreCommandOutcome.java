@@ -36,13 +36,11 @@ public sealed interface CoreCommandOutcome
 
     final class NotAcceptedException extends RuntimeException {
         private final NotAccepted rejection;
-
         public NotAcceptedException(NotAccepted rejection) {
             super("Aeron request was not accepted: " + Objects.requireNonNull(rejection, "rejection").reason()
                     + " (offer=" + rejection.rawOfferResult() + ')');
             this.rejection = rejection;
         }
-
         public NotAccepted rejection() { return rejection; }
     }
 

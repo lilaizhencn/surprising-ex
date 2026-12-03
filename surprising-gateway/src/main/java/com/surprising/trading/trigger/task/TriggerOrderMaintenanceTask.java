@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TriggerOrderMaintenanceTask {
-
     private final TriggerOrderService triggerOrderService;
 
     public TriggerOrderMaintenanceTask(TriggerOrderService triggerOrderService) {
@@ -14,7 +13,5 @@ public class TriggerOrderMaintenanceTask {
     }
 
     @Scheduled(fixedDelayString = "${surprising.trading.trigger.execution.maintenance-delay-ms:1000}")
-    public void maintainTriggerOrders() {
-        triggerOrderService.maintenance();
-    }
+    public void maintainTriggerOrders() { triggerOrderService.maintenance(); }
 }

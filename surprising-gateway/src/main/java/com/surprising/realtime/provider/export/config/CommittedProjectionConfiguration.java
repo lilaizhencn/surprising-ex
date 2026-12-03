@@ -1,15 +1,15 @@
 package com.surprising.realtime.provider.export.config;
 
 import com.surprising.jpa.JpaSqlOperations;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
 import com.surprising.realtime.provider.export.repository.CommittedOrderRepository;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import javax.sql.DataSource;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.annotation.PersistenceExceptionTranslationPostProcessor;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 

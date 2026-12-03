@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.config.ConfigValues.*;
-
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -43,7 +42,6 @@ public class GatewayProperties implements EnvironmentAware {
         if (!springProd && !configProd) return;
         List<String> f = new ArrayList<>();
         check(f, !springProd || configProd, "deployment-profile must remain production when the production Spring profile is active");
-
         Security sec = orNew(security, Security::new);
         check(f, sec.isRequireIdentityForPrivateRoutes(), "security.require-identity-for-private-routes must be true");
         List<String> origins = sec.getAdminBrowserAllowedOrigins();
@@ -67,7 +65,6 @@ public class GatewayProperties implements EnvironmentAware {
             requireNonBlank(f, "security.resend-from", sec.getResendFrom());
             requireHttpsUrl(f, "security.resend-base-url", sec.getResendBaseUrl());
         }
-
         CustodyWallet wallet = orNew(custodyWallet, CustodyWallet::new);
         check(f, wallet.isEnabled(), "custody-wallet.enabled must be true");
         requireHttpsUrl(f, "custody-wallet.base-url", wallet.getBaseUrl());
@@ -76,12 +73,10 @@ public class GatewayProperties implements EnvironmentAware {
         requireNonBlank(f, "custody-wallet.webhook-secret", wallet.getWebhookSecret());
         BackendRoute walletAdmin = adminRoutes == null ? null : adminRoutes.get("wallet-admin");
         check(f, walletAdmin == null || walletAdmin.hasBasicAuth(), "admin-routes.wallet-admin.basic-auth must be configured");
-
         Withdrawal w = orNew(withdrawal, Withdrawal::new);
         check(f, isPositive(w.getSingleApprovalThresholdUsdt()), "withdrawal.single-approval-threshold-usdt must be positive");
         check(f, isPositive(w.getDailyLimitUsdt()), "withdrawal.daily-limit-usdt must be positive");
         check(f, isPositive(w.getFailureReconciliationDelay()), "withdrawal.failure-reconciliation-delay must be positive");
-
         KycDocuments docs = orNew(kycDocuments, KycDocuments::new);
         check(f, docs.isEnabled(), "kyc-documents.enabled must be true");
         check(f, "s3".equalsIgnoreCase(docs.getType()), "kyc-documents.type must be s3");
@@ -90,7 +85,6 @@ public class GatewayProperties implements EnvironmentAware {
         requireNonBlank(f, "kyc-documents.region", docs.getRegion());
         requireNonBlank(f, "kyc-documents.access-key", docs.getAccessKey());
         requireNonBlank(f, "kyc-documents.secret-key", docs.getSecretKey());
-
         Kyc k = orNew(kyc, Kyc::new);
         check(f, !k.isSimulationEnabled(), "kyc.simulation-enabled must be false in production");
         switch (k.getProvider()) {
@@ -209,7 +203,6 @@ public class GatewayProperties implements EnvironmentAware {
         @Setter private String basicAuthUsername;
         @Setter private String basicAuthPassword;
         private Map<ProductLine, ProductRoute> productRoutes = new LinkedHashMap<>();
-
         public BackendRoute() {}
         public BackendRoute(String baseUrl, String targetPrefix, boolean privateRoute) {
             this.baseUrl = baseUrl; this.targetPrefix = targetPrefix; this.privateRoute = privateRoute;
@@ -222,7 +215,6 @@ public class GatewayProperties implements EnvironmentAware {
             this.productRoutes = routes == null ? Map.of() : Map.copyOf(routes);
         }
         public boolean hasProductRoutes() { return productRoutes != null && !productRoutes.isEmpty(); }
-
         public BackendRoute resolve(ProductLine productLine) {
             if (productLine == null || !hasProductRoutes()) return this;
             ProductRoute pr = productRoutes.get(productLine);

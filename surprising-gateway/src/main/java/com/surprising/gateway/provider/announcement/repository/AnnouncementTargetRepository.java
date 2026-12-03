@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 /** 只访问gateway_announcement_targets。 */
 @Repository
 public class AnnouncementTargetRepository {
-
     private final JpaSqlOperations jpa;
 
     public AnnouncementTargetRepository(JpaSqlOperations jpa) { this.jpa = jpa; }

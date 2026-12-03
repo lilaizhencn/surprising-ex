@@ -1,7 +1,7 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.CandlePeriod;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Locale;
 
@@ -13,7 +13,6 @@ import java.util.Locale;
  * names.</p>
  */
 public record CandleKey(String instrumentId, CandlePeriod period, Instant openTime) {
-
     /**
      * Compact string key for Kafka Streams key-value state stores.
      */

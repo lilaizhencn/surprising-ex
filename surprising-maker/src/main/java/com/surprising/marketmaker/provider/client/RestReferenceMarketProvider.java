@@ -1,18 +1,14 @@
 package com.surprising.marketmaker.provider.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentResponse;
-import com.surprising.marketmaker.provider.client.ReferenceLiveBook.ParsedBook;
-import com.surprising.marketmaker.provider.client.ReferenceLiveBook.ParsedBookUpdate;
-import com.surprising.marketmaker.provider.client.ReferenceLiveBook.ParsedLevel;
-import com.surprising.marketmaker.provider.client.ReferenceLiveBook.TradeTape;
+import com.surprising.marketmaker.provider.client.ReferenceLiveBook.*;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import com.surprising.marketmaker.provider.service.ReferenceMarketProvider;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.OrderSide;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
@@ -36,7 +32,6 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @Slf4j
 public class RestReferenceMarketProvider implements ReferenceMarketProvider {
-
     private static final BigDecimal ONE_PPM = BigDecimal.valueOf(1_000_000L);
     private static final Duration BOOK_HOLD = Duration.ofSeconds(30);
 
@@ -92,9 +87,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         } else {
             generation = configurationGeneration;
         }
-        if (!referenceMarket.isEnabled() || instrument == null) {
-            return null;
-        }
+        if (!referenceMarket.isEnabled() || instrument == null) { return null; }
         ProductLine effectiveProductLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
         String normalizedSymbol = normalizeSymbol(instrumentId);
         String cacheKey = cacheKey(effectiveProductLine, normalizedSymbol);
@@ -107,11 +100,8 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                 && fresh(cached.snapshot(), now)) {
             return cached.snapshot();
         }
-
         for (MarketMakerProperties.ReferenceMarket.Source source : referenceMarket.getSources()) {
-            if (!matches(source, effectiveProductLine, normalizedSymbol)) {
-                continue;
-            }
+            if (!matches(source, effectiveProductLine, normalizedSymbol)) { continue; }
             try {
                 ReferenceOrderBookSnapshot snapshot = fetch(source, normalizedSymbol, instrument);
                 if (snapshot != null && snapshot.hasTwoSidedDepth()) {
@@ -124,7 +114,6 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                         source.getName(), normalizedSymbol, ex.getMessage());
             }
         }
-
         if (generation != configurationGeneration || cached == null) return null;
         // A brief gap keeps the last two-sided book. Quoting holds it instead of pulling the ladder.
         return fresh(cached.snapshot(), now) || held(cached.snapshot(), now) ? cached.snapshot() : null;
@@ -148,9 +137,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             ParsedBook book = parseBook(source.getParser(), root);
             List<ReferenceOrderBookLevel> bids = convert(book.bids(), instrument, source);
             List<ReferenceOrderBookLevel> asks = convert(book.asks(), instrument, source);
-            if (bids.isEmpty() || asks.isEmpty()) {
-                return null;
-            }
+            if (bids.isEmpty() || asks.isEmpty()) { return null; }
             return new ReferenceOrderBookSnapshot(source.getName(), "REST", instrumentId, bids, asks, receivedAt);
         } catch (Exception ex) {
             throw new IllegalArgumentException("invalid reference order book payload: " + ex.getMessage(), ex);
@@ -178,20 +165,14 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                                                              Instant receivedAt) {
         try {
             JsonNode payload = root != null && root.has("stream") && root.has("data") ? root.path("data") : root;
-            if (recordTrades(source, instrumentId, instrument, payload, receivedAt)) {
-                return null;
-            }
+            if (recordTrades(source, instrumentId, instrument, payload, receivedAt)) { return null; }
             ParsedBookUpdate update = parseLiveBookUpdate(liveParser(source), payload);
-            if (update == null || update.empty()) {
-                return null;
-            }
+            if (update == null || update.empty()) { return null; }
             String normalizedSymbol = normalizeSymbol(instrumentId);
             ReferenceLiveBook liveBook = liveBooks.computeIfAbsent(liveKey(source, normalizedSymbol),
                     ignored -> new ReferenceLiveBook());
             if (update.delta()) {
-                if (liveBook.isEmpty()) {
-                    return null;
-                }
+                if (liveBook.isEmpty()) { return null; }
                 liveBook.applyDeltas(convertDelta(update.bids(), instrument, source), convertDelta(update.asks(), instrument, source));
             } else {
                 liveBook.replace(convert(update.bids(), instrument, source), convert(update.asks(), instrument, source));
@@ -228,9 +209,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("reference market request interrupted", ex);
-        } catch (Exception ex) {
-            throw new IllegalStateException(ex.getMessage(), ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException(ex.getMessage(), ex); }
     }
 
     private ParsedBook parseBook(String parser, JsonNode root) {
@@ -277,14 +256,10 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
 
     private List<ParsedLevel> parseLevels(JsonNode levels, boolean includeZeroQuantity) {
         List<ParsedLevel> result = new ArrayList<>();
-        if (levels == null || !levels.isArray()) {
-            return result;
-        }
+        if (levels == null || !levels.isArray()) { return result; }
         int maxDepth = Math.max(1, properties.getReferenceMarket().getDepthLevels());
         for (JsonNode level : levels) {
-            if (result.size() >= maxDepth) {
-                break;
-            }
+            if (result.size() >= maxDepth) { break; }
             BigDecimal price = decimal(level, 0);
             BigDecimal quantity = decimal(level, 1);
             if (price.signum() > 0 && (includeZeroQuantity ? quantity.signum() >= 0 : quantity.signum() > 0)) {
@@ -301,9 +276,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         for (ParsedLevel level : levels) {
             long priceTicks = toTicks(level.price(), instrument.pricePrecision());
             long quantitySteps = toSteps(level.quantity(), instrument, source, referenceMarket);
-            if (priceTicks > 0) {
-                result.add(new ReferenceOrderBookLevel(priceTicks, quantitySteps));
-            }
+            if (priceTicks > 0) { result.add(new ReferenceOrderBookLevel(priceTicks, quantitySteps)); }
         }
         return result;
     }
@@ -315,9 +288,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         for (ParsedLevel level : levels) {
             long priceTicks = toTicks(level.price(), instrument.pricePrecision());
             long quantitySteps = toSteps(level.quantity(), instrument, source, referenceMarket);
-            if (priceTicks > 0 && quantitySteps > 0) {
-                result.add(new ReferenceOrderBookLevel(priceTicks, quantitySteps));
-            }
+            if (priceTicks > 0 && quantitySteps > 0) result.add(new ReferenceOrderBookLevel(priceTicks, quantitySteps));
         }
         return result;
     }
@@ -346,20 +317,14 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
                 .longValueExact();
         long minQuantity = Math.max(1L, referenceMarket.getMinQuantitySteps());
         long maxQuantity = Math.max(minQuantity, referenceMarket.getMaxQuantitySteps());
-        if (rawSteps <= 0) {
-            return 0L;
-        }
+        if (rawSteps <= 0) { return 0L; }
         return Math.max(minQuantity, Math.min(maxQuantity, rawSteps));
     }
 
     private BigDecimal decimal(JsonNode node, int index) {
-        if (node == null || !node.isArray() || node.size() <= index) {
-            return BigDecimal.ZERO;
-        }
+        if (node == null || !node.isArray() || node.size() <= index) { return BigDecimal.ZERO; }
         String value = node.path(index).asString(null);
-        if (Guards.isBlank(value)) {
-            return BigDecimal.ZERO;
-        }
+        if (Guards.isBlank(value)) { return BigDecimal.ZERO; }
         return new BigDecimal(value);
     }
 
@@ -386,9 +351,7 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
             }
             return true;
         }
-        if (!"trades".equalsIgnoreCase(root.path("arg").path("channel").asString(""))) {
-            return false;
-        }
+        if (!"trades".equalsIgnoreCase(root.path("arg").path("channel").asString(""))) { return false; }
         JsonNode data = root.path("data");
         if (!data.isArray() || data.isEmpty()) return true;
         String key = cacheKey(source.getProductLine(), normalizeSymbol(instrumentId));
@@ -471,13 +434,9 @@ public class RestReferenceMarketProvider implements ReferenceMarketProvider {
         return (productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine).name() + ":" + normalizeSymbol(instrumentId);
     }
 
-    static boolean hasText(String value) {
-        return Guards.hasText(value);
-    }
+    static boolean hasText(String value) { return Guards.hasText(value); }
 
-    static String normalizeSymbol(String value) {
-        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-    }
+    static String normalizeSymbol(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
 
     private record CachedSnapshot(ReferenceOrderBookSnapshot snapshot, Instant fetchedAt, boolean streaming) {
     }

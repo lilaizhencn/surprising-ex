@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 
 /** 创建审批的格式校验与规范化，状态、身份和有效期由 Service 裁决。 */
@@ -30,9 +29,7 @@ public final class AdminApprovalRequestBinding {
         if (Guards.isBlank(value)) return new AdminApprovalReference(null, false, false);
         try {
             return new AdminApprovalReference(Long.parseLong(value.trim()), true, value.matches("[1-9][0-9]{0,18}"));
-        } catch (NumberFormatException invalid) {
-            return new AdminApprovalReference(null, true, false);
-        }
+        } catch (NumberFormatException invalid) { return new AdminApprovalReference(null, true, false); }
     }
 
     private static String requirePattern(String raw, boolean lower, String regex, String error) {

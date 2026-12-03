@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.state;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,7 +25,6 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 public class AuthStateSync {
-
     private static final Logger log = LoggerFactory.getLogger(AuthStateSync.class);
 
     private final JpaSqlOperations jdbc;
@@ -96,9 +95,7 @@ public class AuthStateSync {
         return write.execute(status -> Optional.ofNullable(reloadUsersLocked(List.of(userId)).get(userId)));
     }
 
-    public void reloadCommittedUser(long userId) {
-        synchronize("user:" + userId, () -> loadUser(userId));
-    }
+    public void reloadCommittedUser(long userId) { synchronize("user:" + userId, () -> loadUser(userId)); }
 
     public void roleChanged(long roleId) {
         List<Long> userIds = jdbc.queryForList("SELECT user_id FROM gateway_user_roles WHERE role_id = ?", Long.class, roleId);
@@ -115,19 +112,15 @@ public class AuthStateSync {
         String in = String.join(",", Collections.nCopies(userIds.size(), "?"));
         Object[] args = userIds.toArray();
         jdbc.query("SELECT user_id FROM gateway_users WHERE user_id IN (%s) ORDER BY user_id FOR UPDATE".formatted(in), rs -> {}, args);
-
         var users = new LinkedHashMap<Long, Object[]>();
         jdbc.query("SELECT user_id, username, email, display_name, created_at, status FROM gateway_users WHERE user_id IN (%s)".formatted(in),
                 rs -> users.put(rs.getLong(1), new Object[]{rs.getString(2), rs.getString(3), rs.getString(4), rs.getTimestamp(5).toInstant(), rs.getString(6)}), args);
-
         var rolesByUser = new HashMap<Long, List<String>>();
         jdbc.query("SELECT ur.user_id, r.role_code FROM gateway_user_roles ur JOIN gateway_roles r ON r.role_id = ur.role_id WHERE ur.user_id IN (%s) ORDER BY ur.user_id, r.role_code".formatted(in),
                 rs -> rolesByUser.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getString(2)), args);
-
         var permsByUser = new HashMap<Long, List<String>>();
         jdbc.query("SELECT DISTINCT ur.user_id, p.permission_code FROM gateway_user_roles ur JOIN gateway_role_permissions rp ON rp.role_id = ur.role_id JOIN gateway_permissions p ON p.permission_id = rp.permission_id WHERE ur.user_id IN (%s) ORDER BY ur.user_id, p.permission_code".formatted(in),
                 rs -> permsByUser.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(rs.getString(2)), args);
-
         var blockedIps = new HashMap<Long, Set<String>>();
         var blockedDevices = new HashMap<Long, Set<String>>();
         jdbc.query("SELECT user_id, block_type, block_value FROM gateway_user_access_blocks WHERE user_id IN (%s) AND revoked_at IS NULL".formatted(in), rs -> {
@@ -135,21 +128,17 @@ public class AuthStateSync {
             var target = "IP".equals(type) ? blockedIps : ("DEVICE".equals(type) ? blockedDevices : null);
             if (target != null) target.computeIfAbsent(rs.getLong(1), k -> new LinkedHashSet<>()).add(rs.getString(3));
         }, args);
-
         var activeApiKeyUsers = new HashSet<Long>();
         jdbc.query("SELECT DISTINCT user_id FROM gateway_api_keys WHERE user_id IN (%s) AND status = 'ACTIVE'".formatted(in),
                 rs -> activeApiKeyUsers.add(rs.getLong(1)), args);
-
         var telegramUsers = new HashSet<Long>();
         jdbc.query("SELECT DISTINCT user_id FROM gateway_telegram_identities WHERE user_id IN (%s) AND revoked_at IS NULL".formatted(in),
                 rs -> telegramUsers.add(rs.getLong(1)), args);
-
         var subRel = new HashMap<Long, Object[]>();
         jdbc.query("SELECT sub_user_id, status, permissions, parent_user_id FROM gateway_sub_account_relations WHERE sub_user_id IN (%s)".formatted(in), rs -> {
             long parent = rs.getLong(4);
             subRel.put(rs.getLong(1), new Object[]{rs.getString(2), rs.getString(3), rs.wasNull() || parent <= 0 ? null : parent});
         }, args);
-
         var loaded = new LinkedHashMap<Long, UserState>();
         for (Long userId : userIds) {
             Object[] u = users.get(userId);

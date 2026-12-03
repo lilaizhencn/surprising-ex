@@ -1,18 +1,14 @@
 package com.surprising.trading.order.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
-
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.*;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.repository.ProjectionReadResult;
-import com.surprising.trading.order.service.LeverageService;
-import com.surprising.trading.order.service.TradingFeeService;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.order.service.*;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -28,7 +24,6 @@ import org.springframework.web.server.ResponseStatusException;
  * Shared parameter binding, validation, and error-mapping helpers for trading controllers.
  */
 public final class TradingControllerSupport {
-
     private TradingControllerSupport() {
     }
 
@@ -81,16 +76,12 @@ public final class TradingControllerSupport {
 
     public static ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         return ProductLine.requireExternalCode(value);
     }
 
     public static String normalizeOptionalSymbol(String instrumentId) {
-        if (Guards.isBlank(instrumentId)) {
-            return null;
-        }
+        if (Guards.isBlank(instrumentId)) { return null; }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
@@ -101,13 +92,9 @@ public final class TradingControllerSupport {
         return new ActiveOrderPageQuery(limit, AdminCursorPage.decodeIdCursor("core-open:v1:", cursor));
     }
 
-    public static String activeInstrument(String instrumentId) {
-        return normalizeOptionalSymbol(instrumentId);
-    }
+    public static String activeInstrument(String instrumentId) { return normalizeOptionalSymbol(instrumentId); }
 
-    public static <T> T call(Supplier<T> action) {
-        return callWithState(action, HttpStatus.NOT_FOUND);
-    }
+    public static <T> T call(Supplier<T> action) { return callWithState(action, HttpStatus.NOT_FOUND); }
 
     public static <T> T callWithState(Supplier<T> action, HttpStatus illegalStateStatus) {
         try {
@@ -151,9 +138,7 @@ public final class TradingControllerSupport {
                 return;
             }
             Throwable cause = failure;
-            while (cause instanceof CompletionException && cause.getCause() != null) {
-                cause = cause.getCause();
-            }
+            while (cause instanceof CompletionException && cause.getCause() != null) { cause = cause.getCause(); }
             if (cause instanceof IllegalArgumentException) {
                 mapped.completeExceptionally(
                         new ResponseStatusException(HttpStatus.BAD_REQUEST, cause.getMessage(), cause));

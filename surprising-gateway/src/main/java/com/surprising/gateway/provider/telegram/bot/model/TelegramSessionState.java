@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class TelegramSessionState {
-
     public enum Step {
         IDLE, WITHDRAW_AWAITING_ADDRESS, WITHDRAW_AWAITING_AMOUNT, WITHDRAW_AWAITING_CREDENTIAL,
         TRADE_AWAITING_QUANTITY, TRADE_AWAITING_PRICE, TRADE_AWAITING_CREDENTIAL,

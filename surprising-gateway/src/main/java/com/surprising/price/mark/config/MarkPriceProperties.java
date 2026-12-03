@@ -1,24 +1,21 @@
 package com.surprising.price.mark.config;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.Getter;
-import lombok.Setter;
-
-import com.surprising.price.common.PriceAuditProperties;
-import com.surprising.price.common.PriceCoordinationProperties;
+import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.validation.annotation.Validated;
 
 @Getter
 @Validated
 public class MarkPriceProperties {
-
     @Setter
     private Kafka kafka = new Kafka();
     @Setter
@@ -29,17 +26,11 @@ public class MarkPriceProperties {
     private PriceAuditProperties audit = new PriceAuditProperties();
     private Aeron aeron = new Aeron();
 
-    public void setAeron(Aeron aeron) {
-        this.aeron = aeron == null ? new Aeron() : aeron;
-    }
+    public void setAeron(Aeron aeron) { this.aeron = aeron == null ? new Aeron() : aeron; }
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
+    public ProductLine getProductLine() { return kafka.getProductLine(); }
 
-    public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
-    }
+    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
 
     @Getter
     public static class Aeron {
@@ -47,7 +38,6 @@ public class MarkPriceProperties {
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 1;
-
         public void setHostnames(List<String> hostnames) {
             if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != 3)
                     || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
@@ -69,29 +59,17 @@ public class MarkPriceProperties {
         }
     }
 
-    public String bookTickerTopic() {
-        return productTopics().bookTickerTopic();
-    }
+    public String bookTickerTopic() { return productTopics().bookTickerTopic(); }
 
-    public String matchTradesTopic() {
-        return productTopics().matchTradesTopic();
-    }
+    public String matchTradesTopic() { return productTopics().matchTradesTopic(); }
 
-    public String fundingRateTopic() {
-        return productTopics().fundingRateTopic();
-    }
+    public String fundingRateTopic() { return productTopics().fundingRateTopic(); }
 
-    public boolean isFundingRateExpected() {
-        return kafka.productLine.isFundingProduct();
-    }
+    public boolean isFundingRateExpected() { return kafka.productLine.isFundingProduct(); }
 
-    public String priceEventsTopic() {
-        return productTopics().priceEventsTopic();
-    }
+    public String priceEventsTopic() { return productTopics().priceEventsTopic(); }
 
-    private ProductTopicNames productTopics() {
-        return ProductTopicNames.of(kafka.productLine);
-    }
+    private ProductTopicNames productTopics() { return ProductTopicNames.of(kafka.productLine); }
 
     @Getter
     public static class Kafka {
@@ -102,15 +80,10 @@ public class MarkPriceProperties {
         private int concurrency = 2;
         @Setter
         private int maxPollRecords = 500;
-
         public void setProductLine(ProductLine productLine) {
             this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
         }
-
-        public String getGroupId() {
-            return ProductTopicNames.of(productLine).consumerGroup("mark-price");
-        }
-
+        public String getGroupId() { return ProductTopicNames.of(productLine).consumerGroup("mark-price"); }
     }
 
     @Getter
@@ -124,6 +97,5 @@ public class MarkPriceProperties {
         private BigDecimal clampRatio = new BigDecimal("0.03");
         private int defaultFundingIntervalHours = 8;
         private int scale = 18;
-
     }
 }

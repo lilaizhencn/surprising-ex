@@ -1,19 +1,17 @@
 package com.surprising.gateway.provider.subaccount.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.*;
-
-import com.surprising.account.provider.service.AccountService;
 import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
-import com.surprising.account.provider.service.AccountCommandGateway;
+import com.surprising.account.provider.service.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
+import com.surprising.gateway.provider.auth.state.AuthStateSync;
+import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.subaccount.model.*;
 import com.surprising.gateway.provider.subaccount.model.SubAccountModels.*;
 import com.surprising.gateway.provider.subaccount.repository.SubAccountRepository;
-import com.surprising.gateway.provider.auth.state.AuthStateSync;
-import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -74,13 +72,9 @@ public class SubAccountService {
         this.accountService = accountService;
     }
 
-    public void setAuthStateSync(AuthStateSync authStateSync) {
-        this.authStateSync = authStateSync;
-    }
+    public void setAuthStateSync(AuthStateSync authStateSync) { this.authStateSync = authStateSync; }
 
-    private void publishUser(long userId) {
-        if (authStateSync != null) authStateSync.reloadUser(userId);
-    }
+    private void publishUser(long userId) { if (authStateSync != null) authStateSync.reloadUser(userId); }
 
     /**
      * 主账户创建子账户。
@@ -89,26 +83,19 @@ public class SubAccountService {
     public SubAccountRecord createSubAccount(long parentUserId, CreateSubAccountRequest request) {
         Guards.rejectIf(parentUserId <= 0, "parentUserId must be positive");
         Guards.rejectIf(request == null || Guards.isBlank(request.subAccountName()), "subAccountName is required");
-
         // 格式化子账号用户名：sub_<parent>_<name>
         String subUsername = "sub_" + parentUserId + "_" + request.subAccountName().trim().toLowerCase();
         // 截取保证符合长度规则
-        if (subUsername.length() > 32) {
-            subUsername = subUsername.substring(0, 32);
-        }
-
+        if (subUsername.length() > 32) { subUsername = subUsername.substring(0, 32); }
         Instant now = Instant.now();
         // 自动创建子账号用户，初始随机哈希
         String dummyHash = "$2a$10$" + UUID.randomUUID().toString().replace("-", "").substring(0, 22) + "SubAccountP@ss";
         AuthenticatedUser subUser = authPersistenceService.createUser(subUsername, null, dummyHash, now);
-
         String perms = Guards.hasText(request.permissions())
                 ? request.permissions()
                 : "TRADE_SPOT,TRADE_CONTRACT";
-
         SubAccountRecord record = subAccountRepository.createRelation(
                 parentUserId, subUser.userId(), request.subAccountName().trim(), perms);
-
         publishUser(subUser.userId());
         log.info("SubAccount created: parentUserId={}, subUserId={}, name={}",
                 parentUserId, subUser.userId(), request.subAccountName());
@@ -152,22 +139,17 @@ public class SubAccountService {
                 || Guards.isBlank(request.asset())) {
             throw new IllegalArgumentException("valid subUserId, asset, and amountUnits are required");
         }
-
         // 校验父子关系
         SubAccountRecord relation = subAccountRepository.findRelation(parentUserId, request.subUserId())
                 .orElseThrow(() -> new IllegalArgumentException("SubAccount not found for this parent user"));
-
         Guards.rejectStateIf(!"ACTIVE".equalsIgnoreCase(relation.status()), "SubAccount is not active");
-
         long fromUserId = request.fromParentToSub() ? parentUserId : request.subUserId();
         long toUserId = request.fromParentToSub() ? request.subUserId() : parentUserId;
-
         ProductLine productLine = request.productLine() != null ? request.productLine() : ProductLine.SPOT;
         AccountType accountType = accountTypeFor(productLine);
         String asset = request.asset().trim().toUpperCase(Locale.ROOT);
         long transferId = nextTransferId();
         String refId = "sub-xfer-" + UUID.randomUUID().toString().substring(0, 8);
-
         ProductTransferOperationRequest opRequest = new ProductTransferOperationRequest(
                 transferId,
                 fromUserId,
@@ -181,11 +163,9 @@ public class SubAccountService {
                 "SUB_ACCOUNT_INTERNAL_TRANSFER",
                 toUserId
         );
-
         AccountCommandGateway gateway = this.accountCommandGateway != null
                 ? this.accountCommandGateway
                 : products.service(productLine, AccountCommandGateway.class);
-
         // 1. 出账方扣除
         gateway.transferOut(opRequest);
         try {
@@ -198,10 +178,8 @@ public class SubAccountService {
                     transferId, refId, productLine, fromUserId, toUserId, asset, request.amountUnits(), ex.getMessage(), ex);
             throw ex;
         }
-
         log.info("SubAccount transfer success: transferId={}, refId={}, productLine={}, from={}, to={}, asset={}, amount={}",
                 transferId, refId, productLine, fromUserId, toUserId, asset, request.amountUnits());
-
         return new SubAccountTransferResponse(
                 refId, fromUserId, toUserId, asset, request.amountUnits(), "SUCCESS", Instant.now()
         );
@@ -244,14 +222,10 @@ public class SubAccountService {
     public ProductBalanceQueryResponse assets(long parentUserId, long subUserId, AccountType accountType) {
         requireOwnedRelation(parentUserId, subUserId);
         AccountType type = accountType == null ? AccountType.SPOT : accountType;
-        if (accountService != null) {
-            return accountService.productBalances(subUserId, type);
-        }
+        if (accountService != null) { return accountService.productBalances(subUserId, type); }
         if (products != null) {
             ProductLine product = type.productLine().orElse(ProductLine.SPOT);
-            if (products.disabled().contains(product)) {
-                return new ProductBalanceQueryResponse(0, List.of());
-            }
+            if (products.disabled().contains(product)) { return new ProductBalanceQueryResponse(0, List.of()); }
             return products.service(product, AccountService.class).productBalances(subUserId, type);
         }
         throw new IllegalStateException("account service is not available");

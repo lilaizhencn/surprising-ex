@@ -1,12 +1,11 @@
 package com.surprising.instrument.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.InstrumentApiPaths;
-import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +19,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(InstrumentApiPaths.INTERNAL_BASE_PATH)
 public class InstrumentInternalController {
-
     private final InstrumentService instrumentService;
 
     public InstrumentInternalController(InstrumentService instrumentService) {
@@ -78,9 +76,7 @@ public class InstrumentInternalController {
 
     private ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.hasText(queryValue) ? queryValue : headerValue;
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim();
         String enumName = normalized.toUpperCase(Locale.ROOT).replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {

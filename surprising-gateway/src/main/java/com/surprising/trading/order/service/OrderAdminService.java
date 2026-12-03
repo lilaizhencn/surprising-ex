@@ -1,13 +1,10 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.GatewayTradingModels.*;
-
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.OrderResponse;
-
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -17,7 +14,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class OrderAdminService {
-
     private final OrderService orderService;
     private final OrderQueryService orderQueryService;
 
@@ -127,13 +123,9 @@ public class OrderAdminService {
     }
 
     private static String adminCancelReason(String reason) {
-        if (Guards.isBlank(reason)) {
-            return "admin cancel";
-        }
+        if (Guards.isBlank(reason)) { return "admin cancel"; }
         String normalized = reason.trim();
-        if (normalized.length() > 500) {
-            normalized = normalized.substring(0, 500);
-        }
+        if (normalized.length() > 500) { normalized = normalized.substring(0, 500); }
         return "admin cancel: " + normalized;
     }
 

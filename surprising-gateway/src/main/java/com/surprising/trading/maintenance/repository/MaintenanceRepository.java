@@ -1,13 +1,12 @@
 package com.surprising.trading.maintenance.repository;
 
+import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.maintenance.model.MaintenanceCommand;
-import com.surprising.trading.maintenance.model.MaintenanceTask;
+import com.surprising.trading.maintenance.model.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问trading_maintenance_task；动作持久化与任务推进由Service聚合。 */

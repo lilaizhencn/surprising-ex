@@ -1,21 +1,14 @@
 package com.surprising.trading.order.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.trading.order.controller.TradingControllerSupport.activeInstrument;
 import static com.surprising.trading.order.controller.TradingControllerSupport.activePage;
 import static com.surprising.trading.order.controller.TradingControllerSupport.commandResponse;
-
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
-import com.surprising.trading.order.service.CancelAllAfterService;
-import com.surprising.trading.order.service.OrderQueryService;
-import com.surprising.trading.order.service.OrderService;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.service.*;
 import com.surprising.trading.order.utils.TradeReadCursors;
 import jakarta.validation.Valid;
 import java.util.Locale;
@@ -139,9 +132,7 @@ public class TradingController {
     }
 
     @GetMapping("/api/v1/trading/orders/price-protection")
-    public OrderPriceProtectionResponse priceProtection() {
-        return orderQueryService.priceProtection();
-    }
+    public OrderPriceProtectionResponse priceProtection() { return orderQueryService.priceProtection(); }
 
     @GetMapping("/api/v1/trading/orders/by-client-order-id")
     public OrderResponse getByClientOrderId(

@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface LegalRevisionJpaRepository extends JpaRepository<LegalRevisionEntity, Long> {
-
     @Query(value = "SELECT pg_advisory_xact_lock(hashtextextended(:lockKey, 0))", nativeQuery = true)
     void lockAdvisory(@Param("lockKey") String lockKey);
 

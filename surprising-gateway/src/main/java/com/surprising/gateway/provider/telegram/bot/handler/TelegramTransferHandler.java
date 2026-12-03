@@ -1,15 +1,13 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.gateway.provider.model.GatewayModels.ProductTransferCommand;
 import com.surprising.gateway.provider.service.ProductTransferService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Map;
@@ -20,7 +18,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramTransferHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramTransferHandler.class);
     private static final Map<String, String> ACCOUNT_NAMES = Map.of(
             "SPOT", "现货账户",
@@ -82,14 +79,12 @@ public class TelegramTransferHandler {
         BigDecimal amount = parsePositive(botClient, chatId, amountText,
                 "❌ 划转金额必须大于 0，请重新输入：", "❌ 金额格式无效，请输入有效数字（例如: 100）：");
         if (amount == null) return;
-
         long userId = authHandler.resolveUserId(tgUser);
         String from = (String) state.getData().get("from"), to = (String) state.getData().get("to"),
                 asset = (String) state.getData().get("asset");
         var cmd = new ProductTransferCommand(userId, "tg_tf_" + UUID.randomUUID().toString().substring(0, 16),
                 parseAccountType(from), parseAccountType(to), asset, amount.movePointRight(8).longValue(),
                 "TG_TRANSFER", "Telegram Bot user quick transfer");
-
         boolean success = false;
         String errorMsg = null;
         try {
@@ -99,7 +94,6 @@ public class TelegramTransferHandler {
             errorMsg = ex.getMessage();
         }
         sessionService.clearState(tgUser.id());
-
         if (success) {
             String text = """
                     🎉 <b>资金划转成功！</b>

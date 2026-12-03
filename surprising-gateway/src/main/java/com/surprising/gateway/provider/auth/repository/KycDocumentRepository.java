@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.KycDocument;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -30,9 +30,7 @@ public class KycDocumentRepository {
                 "SELECT " + COLS + " FROM gateway_user_kyc_documents WHERE user_id = ? AND document_id = ? AND status <> 'DELETED'",
                 KycDocument.class, userId, documentId).orElse(null);
     }
-    public KycDocument findForAdmin(long userId, long documentId) {
-        return findForUser(userId, documentId);
-    }
+    public KycDocument findForAdmin(long userId, long documentId) { return findForUser(userId, documentId); }
     public String objectKey(long userId, long documentId) {
         return jdbcTemplate.queryOptional(
                 "SELECT object_key FROM gateway_user_kyc_documents WHERE user_id = ? AND document_id = ? AND status <> 'DELETED'",

@@ -1,7 +1,6 @@
 package com.surprising.aeron.service.snapshot.state;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.ProtocolException;
+import com.surprising.aeron.protocol.*;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

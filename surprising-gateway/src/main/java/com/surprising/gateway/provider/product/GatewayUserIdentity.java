@@ -9,9 +9,7 @@ public final class GatewayUserIdentity {
 
     public static long requireUserId(Long queryUserId, String headerUserId, String adminUserId) {
         Long resolved = resolveUserId(queryUserId, headerUserId, adminUserId);
-        if (resolved == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId is required");
-        }
+        if (resolved == null) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId is required"); }
         return resolved;
     }
 

@@ -1,9 +1,9 @@
 package com.surprising.affiliate.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.affiliate.config.AffiliateDatabase;
 import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -12,7 +12,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class AffiliateLedgerRepository {
-
   private static final JpaSqlOperations.RowMapper<SourceCursor> CURSOR_MAPPER =
       (r, n) -> new SourceCursor(r.getLong(1), r.getLong(2));
 

@@ -1,18 +1,9 @@
 package com.surprising.risk.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.client.ResultUnknownException;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreRiskQueryCodec;
-import com.surprising.aeron.protocol.CoreRiskScanControlCodec;
+import com.surprising.aeron.client.*;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -22,13 +13,10 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class RiskAeronGateway {
-
     private final AeronClientPool clients;
 
     @Autowired
-    public RiskAeronGateway(AeronClientPool clients) {
-        this.clients = clients;
-    }
+    public RiskAeronGateway(AeronClientPool clients) { this.clients = clients; }
 
     public List<CoreRiskSnapshotView> riskState(long userId) {
         var response = query(CoreMessageType.RISK_STATE_QUERY, userId);
@@ -72,9 +60,7 @@ public class RiskAeronGateway {
             try {
                 return clients.query(type, UUID.randomUUID(), userId, new byte[0]);
             } catch (CompletionException exception) {
-                if (!retryable(exception) || attempt == 3) {
-                    throw exception;
-                }
+                if (!retryable(exception) || attempt == 3) { throw exception; }
                 LockSupport.parkNanos(25_000_000L);
             }
         }
@@ -83,9 +69,7 @@ public class RiskAeronGateway {
     private static boolean retryable(Throwable failure) {
         Throwable current = failure;
         while (current != null) {
-            if (current instanceof ResultUnknownException) {
-                return true;
-            }
+            if (current instanceof ResultUnknownException) { return true; }
             if (current instanceof CoreCommandOutcome.NotAcceptedException rejected) {
                 return rejected.rejection().reason() == CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED;
             }
@@ -95,8 +79,6 @@ public class RiskAeronGateway {
     }
 
     public static final class RiskScanControlConflictException extends RuntimeException {
-        public RiskScanControlConflictException(String message) {
-            super(message);
-        }
+        public RiskScanControlConflictException(String message) { super(message); }
     }
 }

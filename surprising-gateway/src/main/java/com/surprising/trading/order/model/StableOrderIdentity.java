@@ -1,9 +1,9 @@
 package com.surprising.trading.order.model;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.ProductLineWireCode;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
@@ -13,7 +13,6 @@ import java.security.MessageDigest;
 import java.util.UUID;
 
 public final class StableOrderIdentity {
-
     public static final int IDENTITY_VERSION = 1;
     private static final byte[] PLACE_ORDER_NAMESPACE = "place-order\u0000".getBytes(StandardCharsets.UTF_8);
     private static final byte[] REPLACEMENT_ORDER_NAMESPACE = "replacement-order\u0000".getBytes(StandardCharsets.UTF_8);

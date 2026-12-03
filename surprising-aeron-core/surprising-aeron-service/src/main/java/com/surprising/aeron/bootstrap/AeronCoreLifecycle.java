@@ -1,7 +1,6 @@
 package com.surprising.aeron.bootstrap;
 
-import com.surprising.aeron.config.ClusterTopology;
-import com.surprising.aeron.config.CoreTransportConfiguration;
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.config.CoreTransportConfiguration.ServiceIdleStrategy;
 import com.surprising.aeron.controller.AeronTradingClusterService;
 import io.aeron.archive.Archive;
@@ -43,14 +42,12 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
         Supplier<IdleStrategy> serviceIdleStrategy = serviceIdleStrategySupplier(transport.service().idleStrategy());
         File nodeDirectory = topology.nodeDirectory().toFile();
         String aeronDirectoryName = topology.aeronDirectoryName();
-
         MediaDriver.Context mediaDriverContext = new MediaDriver.Context().aeronDirectoryName(aeronDirectoryName)
                 .threadingMode(transport.core().threadingMode())
                 .clientLivenessTimeoutNs(coreClientLivenessTimeoutNs())
                 .publicationUnblockTimeoutNs(corePublicationUnblockTimeoutNs())
                 .termBufferSparseFile(false)
                 .errorHandler(errorHandler("media-driver"));
-
         AeronArchive.Context replicationArchiveContext = new AeronArchive.Context()
                 .controlResponseChannel("aeron:udp?endpoint=" + topology.hostname() + ":0");
         Archive.Context archiveContext = new Archive.Context().aeronDirectoryName(aeronDirectoryName)
@@ -63,12 +60,10 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
                 .replayChecksum(io.aeron.archive.checksum.Checksums.crc32c())
                 .threadingMode(ArchiveThreadingMode.SHARED)
                 .replicationChannel(topology.replicationChannel());
-
         AeronArchive.Context localArchiveClient = new AeronArchive.Context().lock(NoOpLock.INSTANCE)
                 .controlRequestChannel(archiveContext.localControlChannel())
                 .controlResponseChannel(archiveContext.localControlChannel())
                 .aeronDirectoryName(aeronDirectoryName);
-
         File clusterDirectory = new File(nodeDirectory, "cluster");
         ConsensusModule.Context consensusContext = new ConsensusModule.Context().clusterId(topology.clusterId())
                 .clusterMemberId(topology.nodeId())
@@ -79,7 +74,6 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
                 .maxConcurrentSessions(transport.maxConcurrentSessions())
                 .archiveContext(localArchiveClient.clone())
                 .errorHandler(errorHandler("consensus-module"));
-
         try (ClusteredMediaDriver ignored = ClusteredMediaDriver.launch(
                     mediaDriverContext.terminationHook(barrier::signalAll),
                     archiveContext,

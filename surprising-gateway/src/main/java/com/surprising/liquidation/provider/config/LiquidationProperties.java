@@ -1,13 +1,11 @@
 package com.surprising.liquidation.provider.config;
 
+import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import lombok.Getter;
 
-import com.surprising.product.api.ProductLine;
-
 @Getter
 public class LiquidationProperties {
-
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     private volatile Coordinator coordinator = new Coordinator();
     private volatile Execution execution = new Execution();
@@ -15,9 +13,7 @@ public class LiquidationProperties {
     public void setProductLine(ProductLine value) {
         productLine = value == null ? ProductLine.LINEAR_PERPETUAL : value;
     }
-    public void setCoordinator(Coordinator value) {
-        coordinator = value == null ? new Coordinator() : value;
-    }
+    public void setCoordinator(Coordinator value) { coordinator = value == null ? new Coordinator() : value; }
     public void setExecution(Execution value) { execution = value == null ? new Execution() : value; }
 
     @Getter
@@ -26,7 +22,6 @@ public class LiquidationProperties {
         private int workBatchSize = 256;
         private int maxPagesPerRun = 8;
         private int maxWorkBytes = 1_048_576;
-
         public void setDelayMs(long value) {
             Guards.rejectIf(value < 1, "coordinator.delay-ms must be positive");
             delayMs = value;
@@ -49,7 +44,6 @@ public class LiquidationProperties {
     public static class Execution {
         private boolean enabled = true;
         private long liquidationFeeRatePpm = 3_000;
-
         public void setEnabled(boolean value) { enabled = value; }
         public void setLiquidationFeeRatePpm(long value) {
             Guards.rejectIf(value < 0 || value > 1_000_000, "liquidation-fee-rate-ppm must be in [0,1000000]");

@@ -1,20 +1,20 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.config.GatewayProperties;
-import java.net.URLEncoder;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
-import java.time.Instant;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.Locale;
-import java.io.ByteArrayOutputStream;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
+import java.io.ByteArrayOutputStream;
+import java.net.URLEncoder;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Base64;
+import java.util.Locale;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -22,7 +22,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TotpService {
-
     private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     private static final int SECRET_BYTES = 20;
     private static final int PERIOD_SECONDS = 30;
@@ -33,9 +32,7 @@ public class TotpService {
 
     private final GatewayProperties properties;
 
-    public TotpService(GatewayProperties properties) {
-        this.properties = properties;
-    }
+    public TotpService(GatewayProperties properties) { this.properties = properties; }
 
     public String newSecret() {
         byte[] bytes = new byte[SECRET_BYTES];
@@ -62,14 +59,10 @@ public class TotpService {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             MatrixToImageWriter.writeToStream(matrix, "PNG", output);
             return "data:image/png;base64," + Base64.getEncoder().encodeToString(output.toByteArray());
-        } catch (Exception ex) {
-            throw new IllegalStateException("failed to render authenticator QR code", ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException("failed to render authenticator QR code", ex); }
     }
 
-    public boolean verify(String secret, String code, Instant now) {
-        return matchingStep(secret, code, now) >= 0;
-    }
+    public boolean verify(String secret, String code, Instant now) { return matchingStep(secret, code, now) >= 0; }
 
     public long matchingStep(String secret, String code, Instant now) {
         String normalized = normalizeCode(code);
@@ -94,9 +87,7 @@ public class TotpService {
             buffer.put(nonce);
             buffer.put(encrypted);
             return Base64.getEncoder().encodeToString(buffer.array());
-        } catch (Exception ex) {
-            throw new IllegalStateException("failed to encrypt mfa secret", ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException("failed to encrypt mfa secret", ex); }
     }
 
     public String decryptSecret(String ciphertext) {
@@ -110,14 +101,10 @@ public class TotpService {
             return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
             throw ex;
-        } catch (Exception ex) {
-            throw new IllegalStateException("failed to decrypt mfa secret", ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException("failed to decrypt mfa secret", ex); }
     }
 
-    public String code(String secret, Instant now) {
-        return code(secret, now.getEpochSecond() / PERIOD_SECONDS);
-    }
+    public String code(String secret, Instant now) { return code(secret, now.getEpochSecond() / PERIOD_SECONDS); }
 
     private String code(String secret, long counter) {
         try {
@@ -129,9 +116,7 @@ public class TotpService {
                     | ((hash[offset + 2] & 0xff) << 8)
                     | (hash[offset + 3] & 0xff);
             return String.format(Locale.ROOT, "%06d", binary % CODE_MODULUS);
-        } catch (Exception ex) {
-            throw new IllegalArgumentException("invalid mfa secret", ex);
-        }
+        } catch (Exception ex) { throw new IllegalArgumentException("invalid mfa secret", ex); }
     }
 
     private SecretKeySpec encryptionKey() {
@@ -142,15 +127,11 @@ public class TotpService {
                     : configured;
             byte[] digest = com.surprising.gateway.provider.support.Sha256Digests.bytes(material);
             return new SecretKeySpec(digest, "AES");
-        } catch (Exception ex) {
-            throw new IllegalStateException("failed to derive mfa encryption key", ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException("failed to derive mfa encryption key", ex); }
     }
 
     private String normalizeCode(String code) {
-        if (code == null) {
-            return null;
-        }
+        if (code == null) { return null; }
         String normalized = code.trim().replace(" ", "");
         return normalized.matches("\\d{6}") ? normalized : null;
     }
@@ -167,9 +148,7 @@ public class TotpService {
                 bitsLeft -= 5;
             }
         }
-        if (bitsLeft > 0) {
-            output.append(BASE32_ALPHABET.charAt((buffer << (5 - bitsLeft)) & 0x1f));
-        }
+        if (bitsLeft > 0) { output.append(BASE32_ALPHABET.charAt((buffer << (5 - bitsLeft)) & 0x1f)); }
         return output.toString();
     }
 

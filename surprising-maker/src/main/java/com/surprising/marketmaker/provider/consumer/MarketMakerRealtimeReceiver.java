@@ -5,7 +5,6 @@ import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.service.MarketMakerMarkPriceCache;
 import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
-import com.surprising.product.api.ProductLine;
 import io.aeron.driver.MediaDriver;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +27,6 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnProperty(name = "surprising.realtime.enabled", havingValue = "true", matchIfMissing = true)
 @Slf4j
 public class MarketMakerRealtimeReceiver implements AutoCloseable {
-
     private final MarketMakerProperties properties;
     private final MarketMakerMarkPriceCache markPriceCache;
     private final MakerQuoteWakeups wakeups;
@@ -56,14 +54,12 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
         this.markPriceCache = markPriceCache;
         this.wakeups = wakeups;
         this.mapper = mapper;
-
         this.channel = env.getProperty("surprising.realtime.channel", "aeron:udp?endpoint=127.0.0.1:40130");
         String directoryPath = mediaDriver != null
                 ? mediaDriver.aeronDirectoryName()
                 : env.getProperty("AERON_DIR", env.getProperty("surprising.realtime.directory",
                         io.aeron.CommonContext.getAeronDirectoryName()));
         int streamId = env.getProperty("surprising.realtime.stream", Integer.class, 2103);
-
         AeronRealtimeReceiver activeReceiver = null;
         try {
             activeReceiver = new AeronRealtimeReceiver(directoryPath, channel, streamId, this::receive);
@@ -78,7 +74,6 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
 
     void receive(RealtimeFrame frame) {
         if (frame.productLine() == null) return;
-
         switch (frame.kind()) {
             case MARK -> handleMarkPrice(frame);
             case BOOK -> wakeups.changed(frame.productLine(), frame.instrumentId());
@@ -99,20 +94,14 @@ public class MarketMakerRealtimeReceiver implements AutoCloseable {
         }
     }
 
-    public boolean isReady() {
-        return ready;
-    }
+    public boolean isReady() { return ready; }
 
-    public String getChannel() {
-        return channel;
-    }
+    public String getChannel() { return channel; }
 
     @Override
     @PreDestroy
     public void close() {
         ready = false;
-        if (receiver != null) {
-            receiver.close();
-        }
+        if (receiver != null) { receiver.close(); }
     }
 }

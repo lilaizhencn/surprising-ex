@@ -1,12 +1,10 @@
 package com.surprising.aeron.support.ingress;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreMessage;
+import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
+import com.surprising.aeron.protocol.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
 
 /** 交易输入环：单生产者（Cluster 回调线程）到单消费者（Owner）的原位待办命令环。移除槽本身不等于归还命令的解码租约。 */
 @Accessors(fluent = true, chain = false)
@@ -62,18 +60,13 @@ public final class OwnerIngressRing {
     public static final class Entry {
         @Getter
         CoreMessage command;
-
         @Getter
         long sessionId = NO_SESSION_ID;
-
         long timestamp, position;
-
         @Getter @Setter
         boolean ownerObserved;
-
         @Getter
         CommandFingerprint fingerprint;
-
         private void clear() {
             command = null;
             fingerprint = null;
@@ -81,7 +74,6 @@ public final class OwnerIngressRing {
             sessionId = NO_SESSION_ID;
             timestamp = position = 0;
         }
-
         public long timestamp() { return timestamp; }
         public long position() { return position; }
     }

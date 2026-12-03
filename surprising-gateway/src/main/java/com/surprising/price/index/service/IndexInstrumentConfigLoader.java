@@ -1,10 +1,10 @@
 package com.surprising.price.index.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.instrument.api.model.InstrumentApiModels.IndexSourceConfig;
 import com.surprising.instrument.api.model.InstrumentResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.IndexSourceConfig;
+import com.surprising.price.index.config.IndexPriceProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -14,7 +14,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class IndexInstrumentConfigLoader {
-
     private final IndexPriceProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
 

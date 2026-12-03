@@ -1,21 +1,19 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.realtime.api.RealtimeJsonPublisher;
-import lombok.extern.slf4j.Slf4j;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.mark.model.BasisWindow;
 import com.surprising.price.mark.model.MarkPriceModels.*;
-
+import com.surprising.realtime.api.RealtimeJsonPublisher;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -82,9 +80,7 @@ public class MarkPriceService {
                 (ignored, current) -> current == null || newer(event, current) ? event : current);
     }
 
-    Set<String> indexSymbols() {
-        return Set.copyOf(indexPrices.keySet());
-    }
+    Set<String> indexSymbols() { return Set.copyOf(indexPrices.keySet()); }
 
     public void acceptBookTicker(PerpBookTickerEvent event) {
         bookTickers.compute(event.instrumentId(), (instrumentId, current) -> current == null
@@ -132,9 +128,7 @@ public class MarkPriceService {
 
     private boolean publishSymbol(String instrumentId, Instant now) {
         IndexPriceEvent index = indexPrices.get(instrumentId);
-        if (!fresh(index, now)) {
-            return false;
-        }
+        if (!fresh(index, now)) { return false; }
         MarkPriceEncoding encoding;
         try {
             encoding = coordinationService.currentEncoding(instrumentId);
@@ -153,10 +147,7 @@ public class MarkPriceService {
         }
         PerpTradeEvent trade = marketAvailable ? trades.get(instrumentId) : null;
         if (!usableLastTrade(trade, now)) trade = null;
-        if (!ownsSymbol(instrumentId)) {
-            return false;
-        }
-
+        if (!ownsSymbol(instrumentId)) { return false; }
         BigDecimal basisAverage = null;
         if (book != null) {
             BasisWindow window = basisWindows.computeIfAbsent(instrumentId, ignored -> new BasisWindow());
@@ -164,32 +155,25 @@ public class MarkPriceService {
             basisAverage = window.average(now, properties.getCalculation().getBasisWindow(),
                     properties.getCalculation().getScale());
         }
-
         long sequence = coordinationService.nextSequence(SEQUENCE_MODULE, instrumentId);
         MarkPriceEvent event = markPriceCalculator.calculate(instrumentId, sequence, index, book, trade,
                 fundingRates.get(instrumentId), basisAverage, encoding, now);
-
         if (generation != marketGeneration.get()) return false;
         latestMarkPriceCache.update(event);
         if (log.isDebugEnabled()) log.debug("mark.calculated instrumentId={} indexSequence={} tradeSequence={}", instrumentId,
                 index.sequence(), trade == null ? null : trade.sequence());
-        if (corePublisher != null) {
-            corePublisher.publish(event);
-        }
+        if (corePublisher != null) { corePublisher.publish(event); }
         MarkPricePublishedEvent publication = new MarkPricePublishedEvent(event, index, book, trade,
                 fundingRates.get(instrumentId), basisAverage,
                 properties.getCalculation().getBasisWindow().toSeconds(), now);
         PricePublishedEvent publishedEvent = PricePublishedEvent.mark(publication);
         kafkaTemplate.send(properties.priceEventsTopic(), instrumentId, publishedEvent);
-        if (eventPublisher != null) {
-            eventPublisher.publishEvent(publishedEvent);
-        }
+        if (eventPublisher != null) { eventPublisher.publishEvent(publishedEvent); }
         if (realtime != null) {
             realtime.publish(properties.getProductLine(),
                     com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.MARK, instrumentId, instrumentId,
                     event.sequence(), event.eventTime(), event);
         }
-
         return true;
     }
 
@@ -212,9 +196,7 @@ public class MarkPriceService {
     }
 
     private boolean ownsSymbol(String instrumentId) {
-        if (!properties.getCoordination().isEnabled()) {
-            return true;
-        }
+        if (!properties.getCoordination().isEnabled()) { return true; }
         return coordinationService.acquireLease(SEQUENCE_MODULE, instrumentId, nodeId,
                 properties.getCoordination().getLeaseDuration());
     }
@@ -254,10 +236,7 @@ public class MarkPriceService {
     }
 
     private String resolveNodeId(String configured) {
-        if (Guards.hasText(configured)) {
-            return configured.trim();
-        }
+        if (Guards.hasText(configured)) { return configured.trim(); }
         return "mark-" + UUID.randomUUID();
     }
-
 }

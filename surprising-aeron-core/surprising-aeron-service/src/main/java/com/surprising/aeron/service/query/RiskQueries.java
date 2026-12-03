@@ -1,23 +1,16 @@
 package com.surprising.aeron.service.query;
 
-import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.model.CoreStateModels.CoreRiskStatus;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.model.CoreStateModels.CoreRiskStatus;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.core.AccountBook;
+import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.aeron.support.math.OptionContractMath;
+import com.surprising.aeron.support.math.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -189,9 +182,7 @@ public final class RiskQueries {
     private static long multiplyDivideCapped(long left, long right, long divisor) {
         try {
             return Math.multiplyExact(left, right) / divisor;
-        } catch (ArithmeticException exception) {
-            return Long.MAX_VALUE;
-        }
+        } catch (ArithmeticException exception) { return Long.MAX_VALUE; }
     }
 
     /** 单个持仓在本次查询中的临时估值，先算并保留本仓盈亏、维持保证金和市值变化，再在用户内按结算资产合并全仓风险。 */

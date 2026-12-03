@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import exchange.core2.core.common.MatcherResult;
@@ -52,9 +52,7 @@ final class MatcherEvidenceLedger {
             shardSequences[offset] = shard.matcherSequence();
             issuedSequences[offset] = Math.max(sequenceFloor, shard.matcherSequence());
         }
-        for (boolean present : restored) {
-            CoreGuards.rejectIf(!present, "incomplete matcher shard progress");
-        }
+        for (boolean present : restored) { CoreGuards.rejectIf(!present, "incomplete matcher shard progress"); }
     }
 
     long nextSequence(int matcherShardId) {

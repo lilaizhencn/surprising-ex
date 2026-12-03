@@ -1,9 +1,6 @@
 package com.surprising.aeron.client;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
+import com.surprising.aeron.protocol.*;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.Objects;
@@ -18,12 +15,8 @@ final class AeronPoolRequest {
         QUERY(false),
         ONE_WAY_FUTURE(true),
         ONE_WAY_CALLBACK(true);
-
         final boolean oneWay;
-
-        Mode(boolean oneWay) {
-            this.oneWay = oneWay;
-        }
+        Mode(boolean oneWay) { this.oneWay = oneWay; }
     }
 
     private static final long PHASE_MASK = 3, QUEUED = 0, OFFERING = 1, CANCELLED = 2, COMPLETED = 3;
@@ -32,9 +25,7 @@ final class AeronPoolRequest {
     static {
         try {
             LIFECYCLE = MethodHandles.lookup().findVarHandle(AeronPoolRequest.class, "lifecycle", long.class);
-        } catch (ReflectiveOperationException failure) {
-            throw new ExceptionInInitializerError(failure);
-        }
+        } catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
     }
 
     final AeronAgentLane owner;
@@ -56,9 +47,7 @@ final class AeronPoolRequest {
     long queueDeadlineNanos;
     long deadlineNanos;
 
-    AeronPoolRequest(AeronAgentLane owner) {
-        this.owner = owner;
-    }
+    AeronPoolRequest(AeronAgentLane owner) { this.owner = owner; }
 
     void reset(CoreMessage message, UUID operationId, Mode mode,
                AeronClientPool.CommandOrderCheckCallback orderCheckCallback, boolean preparedCorrelation) {

@@ -1,19 +1,13 @@
 package com.surprising.insurance.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.insurance.api.InsuranceApiPaths;
-import com.surprising.insurance.api.model.InsuranceCoverageQueryResponse;
-import com.surprising.insurance.api.model.InsuranceFundAdjustmentRequest;
-import com.surprising.insurance.api.model.InsuranceFundBalanceQueryResponse;
-import com.surprising.insurance.api.model.InsuranceFundBalanceResponse;
-import com.surprising.insurance.api.model.InsuranceLedgerQueryResponse;
-import com.surprising.insurance.provider.service.InsuranceService;
-import com.surprising.insurance.provider.service.InsuranceRuntimeConfigService;
-import jakarta.validation.Valid;
-import java.util.Map;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.insurance.api.model.*;
 import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
+import com.surprising.insurance.provider.service.*;
+import com.surprising.trading.api.utils.*;
+import jakarta.validation.Valid;
 import java.time.DateTimeException;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,7 +21,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(InsuranceApiPaths.API_V1)
 public class InsuranceController {
-
     private final InsuranceService insuranceService;
     private final InsuranceRuntimeConfigService runtimeConfigService;
 
@@ -144,14 +137,10 @@ public class InsuranceController {
             var after = AdminCursorPage.decodeCursor(cursor);
             return new InsuranceHistoryPageQuery(limit, after == null ? null : after.timestamp(),
                     after == null ? 0L : after.id(), order.equals("createdAt.desc"));
-        } catch (DateTimeException invalid) {
-            throw new IllegalArgumentException("invalid cursor", invalid);
-        }
+        } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
 
-    private String optionalAsset(String asset) {
-        return Guards.isBlank(asset) ? null : normalizeAsset(asset);
-    }
+    private String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
 
     private String normalizeAsset(String asset) {
         Guards.requireNonBlank(asset, "asset is required");
@@ -166,5 +155,4 @@ public class InsuranceController {
         Guards.rejectIf(value != null && value <= 0, "userId must be positive");
         return value;
     }
-
 }

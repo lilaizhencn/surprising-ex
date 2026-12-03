@@ -9,17 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 /** 用户通知偏好设置业务服务 */
 @Service
 public class NotificationPreferenceService {
-
     private final NotificationPreferenceRepository repository;
 
-    public NotificationPreferenceService(NotificationPreferenceRepository repository) {
-        this.repository = repository;
-    }
+    public NotificationPreferenceService(NotificationPreferenceRepository repository) { this.repository = repository; }
 
     @Transactional(readOnly = true)
-    public NotificationPreference getPreference(long userId) {
-        return repository.findByUserId(userId);
-    }
+    public NotificationPreference getPreference(long userId) { return repository.findByUserId(userId); }
 
     @Transactional
     public NotificationPreference updatePreference(NotificationPreference preference) {
@@ -40,7 +35,6 @@ public class NotificationPreferenceService {
         boolean isPush = "PUSH".equalsIgnoreCase(channel);
         boolean isInApp = "IN_APP".equalsIgnoreCase(channel);
         boolean isEmail = "EMAIL".equalsIgnoreCase(channel);
-
         return switch (category.toUpperCase()) {
             case "MARKET" -> isPush ? pref.marketVolatilityPush() : (isInApp && pref.marketVolatilityInApp());
             case "SECURITY" -> isPush ? pref.securityLoginPush() : (isEmail ? pref.securityLoginEmail() : true);

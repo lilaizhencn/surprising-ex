@@ -1,10 +1,8 @@
 package com.surprising.gateway.provider.subaccount.controller;
 
 import com.surprising.account.api.model.AccountApiModels.*;
-
-import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.auth.model.CurrentUser;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.subaccount.model.*;
 import com.surprising.gateway.provider.subaccount.model.SubAccountModels.*;
@@ -18,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/sub-account")
 public class SubAccountController {
-
     private final SubAccountService subAccountService;
     private final AuthService authService;
 
@@ -40,9 +37,7 @@ public class SubAccountController {
     }
 
     @GetMapping("/list")
-    public List<SubAccountRecord> list(@CurrentUser long userId) {
-        return subAccountService.listSubAccounts(userId);
-    }
+    public List<SubAccountRecord> list(@CurrentUser long userId) { return subAccountService.listSubAccounts(userId); }
 
     @PostMapping("/transfer")
     public SubAccountTransferResponse transfer(@CurrentUser long userId,

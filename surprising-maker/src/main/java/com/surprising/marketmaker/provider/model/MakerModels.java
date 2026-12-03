@@ -1,10 +1,9 @@
 package com.surprising.marketmaker.provider.model;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.TradingApiModels.MarginMode;
-import com.surprising.trading.api.model.TradingApiModels.OrderSide;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 
@@ -56,7 +55,6 @@ public final class MakerModels {
                     || orderLevels > 50 || initialAnchorPriceTicks < 0 || version < 0)
                 throw new IllegalArgumentException("invalid maker quantity, spread, inventory, levels or version");
         }
-
         public MarketMakerProperties.Strategy strategy() {
             var value = new MarketMakerProperties.Strategy();
             value.setStrategyId(strategyId); value.setProductLine(productLine); value.setEnabled(enabled);
@@ -88,7 +86,6 @@ public final class MakerModels {
             List<ReferenceOrderBookLevel> bids,
             List<ReferenceOrderBookLevel> asks,
             Instant receivedAt) {
-
         public ReferenceOrderBookSnapshot(String source,
                                           String instrumentId,
                                           List<ReferenceOrderBookLevel> bids,
@@ -96,34 +93,20 @@ public final class MakerModels {
                                           Instant receivedAt) {
             this(source, "REST", instrumentId, bids, asks, receivedAt);
         }
-
         public ReferenceOrderBookSnapshot {
             transport = Guards.isBlank(transport) ? "UNKNOWN" : transport.trim().toUpperCase();
             bids = bids == null ? List.of() : List.copyOf(bids);
             asks = asks == null ? List.of() : List.copyOf(asks);
         }
-
-        public boolean hasTwoSidedDepth() {
-            return bestBidTicks() > 0 && bestAskTicks() > bestBidTicks();
-        }
-
-        public long bestBidTicks() {
-            return bids.isEmpty() ? 0L : bids.get(0).priceTicks();
-        }
-
-        public long bestAskTicks() {
-            return asks.isEmpty() ? 0L : asks.get(0).priceTicks();
-        }
-
+        public boolean hasTwoSidedDepth() { return bestBidTicks() > 0 && bestAskTicks() > bestBidTicks(); }
+        public long bestBidTicks() { return bids.isEmpty() ? 0L : bids.get(0).priceTicks(); }
+        public long bestAskTicks() { return asks.isEmpty() ? 0L : asks.get(0).priceTicks(); }
         public long midPriceTicks() {
             long bestBid = bestBidTicks();
             long bestAsk = bestAskTicks();
-            if (bestBid > 0 && bestAsk > bestBid) {
-                return (bestBid + bestAsk) / 2L;
-            }
+            if (bestBid > 0 && bestAsk > bestBid) { return (bestBid + bestAsk) / 2L; }
             return 0L;
         }
-
         public long spreadTicks() {
             long bestBid = bestBidTicks();
             long bestAsk = bestAskTicks();
@@ -145,7 +128,6 @@ public final class MakerModels {
                                          String reason,
                                          Instant updatedAt,
                                          long version) {
-
         public boolean hasParameterOverride() {
             return enabled != null
                     || baseQuantitySteps != null

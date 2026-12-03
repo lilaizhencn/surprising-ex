@@ -1,15 +1,8 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-
 import com.surprising.aeron.service.account.AccountCommandService;
 import com.surprising.aeron.service.adl.AdlService;
 import com.surprising.aeron.service.core.TradingCore;
@@ -299,7 +292,6 @@ public final class DirectOrderCommand {
         private long startedAt;
         private long beforeRevision;
         private BooleanSupplier triggers;
-
         void prepare(RiskScanner risk, int symbolId, String instrumentId,
                 int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
             this.risk = risk;
@@ -315,7 +307,6 @@ public final class DirectOrderCommand {
             risk = null; instrumentId = null; triggers = null;
             symbolId = maxUsers = pendingBefore = 0; startedAt = beforeRevision = 0;
         }
-
         @Override public boolean getAsBoolean() {
             if (triggers == null) {
                 if (risk != null && !risk.poll()) return false;
@@ -366,7 +357,6 @@ public final class DirectOrderCommand {
         private int symbolId;
         private long positionKey;
         private boolean instrumentSettled;
-
         void prepareMutation(long userId,
                 TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2,
                 long arg3, boolean flag, String text) {
@@ -389,7 +379,6 @@ public final class DirectOrderCommand {
             userId = triggerOrderId = arg1 = arg2 = arg3 = positionKey = 0;
             flag = instrumentSettled = false; symbolId = 0;
         }
-
         @Override public Object apply(int ignoredLaneId) {
             var accountBook = owner.accountBook();
             return switch (kind) {
@@ -419,7 +408,6 @@ public final class DirectOrderCommand {
                 default -> throw new IllegalStateException("unknown trigger continuation");
             };
         }
-
         @Override public boolean getAsBoolean() {
             if (!owner.accountBook().pollControlLanes()) return false;
             Object result = owner.accountBook().controlLaneResult(owner.accountBook().topology().accountLaneId(userId));

@@ -1,9 +1,8 @@
 package com.surprising.marketmaker.provider.repository;
 
-import com.surprising.trading.api.utils.AdminCursorPage;
-
-import com.surprising.product.api.ProductLine;
 import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
+import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -23,9 +22,7 @@ public class InMemoryMarketMakerRunEventRepository implements MarketMakerRunEven
         events.addLast(new MarketMakerRunEventRecord(sequence.incrementAndGet(), v.strategyId(), v.productLine(), v.instrumentId(),
                 v.accountId(), v.nodeId(), v.cycleSequence(), v.eventType(), v.submittedOrders(), v.canceledOrders(),
                 v.rejectedOrders(), v.skippedReason(), truncate(v.errorMessage(), 1000), v.createdAt() == null ? Instant.now() : v.createdAt()));
-        if (size.incrementAndGet() > CAPACITY && events.pollFirst() != null) {
-            size.decrementAndGet();
-        }
+        if (size.incrementAndGet() > CAPACITY && events.pollFirst() != null) { size.decrementAndGet(); }
     }
     @Override public CursorPage<MarketMakerRunEventRecord> findPage(ProductLine line, String strategy,
             String instrument, Long account, String type, MarketMakerRunEventPageQuery query) {

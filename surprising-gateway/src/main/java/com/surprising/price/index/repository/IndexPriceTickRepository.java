@@ -1,10 +1,9 @@
 package com.surprising.price.index.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
@@ -17,7 +16,6 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code price_index_ticks} 表。 */
 @Repository
 public class IndexPriceTickRepository {
-
     private static final String INSERT_SQL = """
             INSERT INTO price_index_ticks (
                 instrument_id, sequence, index_price, status, component_count, valid_component_count,
@@ -27,9 +25,7 @@ public class IndexPriceTickRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public IndexPriceTickRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public IndexPriceTickRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) return;
@@ -46,11 +42,8 @@ public class IndexPriceTickRepository {
                 ps.setBigDecimal(7, e.totalConfiguredWeight());
                 ps.setTimestamp(8, Timestamp.from(e.eventTime()));
             }
-
             @Override
-            public int getBatchSize() {
-                return events.size();
-            }
+            public int getBatchSize() { return events.size(); }
         });
     }
 
@@ -80,11 +73,8 @@ public class IndexPriceTickRepository {
                 ps.setString(1, k.instrumentId());
                 ps.setLong(2, k.sequence());
             }
-
             @Override
-            public int getBatchSize() {
-                return keys.size();
-            }
+            public int getBatchSize() { return keys.size(); }
         });
         int affected = 0;
         for (int r : results) affected += r == Statement.SUCCESS_NO_INFO ? 1 : Math.max(0, r);

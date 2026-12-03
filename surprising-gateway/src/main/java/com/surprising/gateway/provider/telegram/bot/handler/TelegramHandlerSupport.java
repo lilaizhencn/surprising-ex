@@ -2,13 +2,9 @@ package com.surprising.gateway.provider.telegram.bot.handler;
 
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSecurityMode;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardButton;
-import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
+import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.model.keyboard.*;
+import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -20,7 +16,6 @@ import java.util.Map;
 
 /** Telegram Bot Handler 公共辅助：消息渲染、键盘构建、输入校验、会话步进与安全确认。 */
 final class TelegramHandlerSupport {
-
     static final String DIV = "━━━━━━━━━━━━━━━━━━━━";
     static final String DIV_LONG = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
     static final List<ProductLine> ALL_LINES = List.of(ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL, ProductLine.INVERSE_PERPETUAL);
@@ -69,9 +64,7 @@ final class TelegramHandlerSupport {
             BigDecimal val = new BigDecimal(raw.trim());
             if (val.compareTo(BigDecimal.ZERO) > 0) return val;
             bot.sendMessage(chatId, nonPositiveMsg, null);
-        } catch (Exception ex) {
-            bot.sendMessage(chatId, invalidMsg, null);
-        }
+        } catch (Exception ex) { bot.sendMessage(chatId, invalidMsg, null); }
         return null;
     }
 

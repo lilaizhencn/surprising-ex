@@ -5,7 +5,6 @@ import java.math.BigInteger;
 
 /** 不使用浮点运算转换杠杆 ppm 和保证金率 ppm。 */
 public final class OrderLeverageMath {
-
     private static final BigInteger PPM = BigInteger.valueOf(1_000_000L);
     private static final BigInteger PPM_SQUARED = PPM.multiply(PPM);
 

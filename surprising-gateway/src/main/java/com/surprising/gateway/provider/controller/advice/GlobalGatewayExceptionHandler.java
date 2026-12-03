@@ -6,7 +6,6 @@ import com.surprising.gateway.provider.announcement.exception.AnnouncementProble
 import com.surprising.gateway.provider.auth.client.GoogleIdentityClient;
 import com.surprising.gateway.provider.auth.service.LoginVerificationService;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.service.GatewayRequestLimits.Rejection;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
@@ -42,20 +41,15 @@ import org.springframework.web.server.ResponseStatusException;
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class GlobalGatewayExceptionHandler {
-
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalGatewayExceptionHandler.class);
 
     public static class StatusException extends RuntimeException {
         private final int status;
-
         public StatusException(int status, String message) {
             super(message);
             this.status = status;
         }
-
-        public int status() {
-            return status;
-        }
+        public int status() { return status; }
     }
 
     @ModelAttribute
@@ -68,9 +62,7 @@ public class GlobalGatewayExceptionHandler {
     }
 
     @ExceptionHandler(Rejection.class)
-    public ResponseEntity<Map<String, Object>> rateLimited(Rejection failure) {
-        return limitResponse(failure);
-    }
+    public ResponseEntity<Map<String, Object>> rateLimited(Rejection failure) { return limitResponse(failure); }
 
     @ExceptionHandler(tools.jackson.core.exc.StreamConstraintsException.class)
     public ResponseEntity<Map<String, Object>> oversizedJson() {
@@ -107,35 +99,27 @@ public class GlobalGatewayExceptionHandler {
 
     @ExceptionHandler(ProductUnavailableException.class)
     public Object productUnavailable(ProductUnavailableException failure, HandlerMethod handler) {
-        if (isC2c(handler)) {
-            return C2cHttpErrors.handle(failure);
-        }
+        if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, failure.getMessage());
     }
 
     @ExceptionHandler(ReadViewUnavailableException.class)
     public Object readViewUnavailable(ReadViewUnavailableException failure, HandlerMethod handler,
                                       HttpServletResponse response) throws IOException {
-        if (isC2c(handler)) {
-            return C2cHttpErrors.handle(failure);
-        }
+        if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         log.warn("503 read-view unavailable: message={}", failure.getMessage());
         response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value(), failure.getMessage());
         return null;
     }
 
     @ExceptionHandler(C2cProblem.class)
-    public ResponseEntity<Map<String, String>> c2cProblem(C2cProblem problem) {
-        return C2cHttpErrors.handle(problem);
-    }
+    public ResponseEntity<Map<String, String>> c2cProblem(C2cProblem problem) { return C2cHttpErrors.handle(problem); }
 
     @ExceptionHandler({ArithmeticException.class, HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class, DataIntegrityViolationException.class,
             DataAccessException.class, KycDocumentStorageException.class, MaxUploadSizeExceededException.class})
     public ResponseEntity<?> dataOrUploadException(RuntimeException failure, HandlerMethod handler) throws Exception {
-        if (isC2c(handler)) {
-            return C2cHttpErrors.handle(failure);
-        }
+        if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         if (isAffiliate(handler) && (failure instanceof QueryTimeoutException
                 || failure instanceof DataAccessResourceFailureException)) {
             return affiliateUnavailable();
@@ -188,9 +172,7 @@ public class GlobalGatewayExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> illegalArgument(IllegalArgumentException failure, HandlerMethod handler) {
-        if (isC2c(handler)) {
-            return C2cHttpErrors.handle(failure);
-        }
+        if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         if (isAffiliate(handler)) {
             return ResponseEntity.badRequest().body(Map.of("message",
                     failure.getMessage() == null ? "" : failure.getMessage()));
@@ -216,20 +198,14 @@ public class GlobalGatewayExceptionHandler {
             return ResponseEntity.status(failure.getStatusCode()).body(Map.of("message",
                     failure.getReason() == null ? "返佣请求暂不可用，请稍后重试" : failure.getReason()));
         }
-        if (isC2c(handler)) {
-            return C2cHttpErrors.handle(failure);
-        }
+        if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
         throw failure;
     }
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<?> fallbackRuntime(RuntimeException failure, HandlerMethod handler) {
-        if (isC2c(handler)) {
-            return C2cHttpErrors.handle(failure);
-        }
-        if (isAffiliate(handler) && failure instanceof IllegalStateException) {
-            return affiliateUnavailable();
-        }
+        if (isC2c(handler)) { return C2cHttpErrors.handle(failure); }
+        if (isAffiliate(handler) && failure instanceof IllegalStateException) { return affiliateUnavailable(); }
         throw failure;
     }
 

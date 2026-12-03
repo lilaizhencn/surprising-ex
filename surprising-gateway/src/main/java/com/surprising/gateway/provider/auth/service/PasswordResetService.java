@@ -1,13 +1,11 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthChallenge;
-import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
-import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
@@ -16,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PasswordResetService {
-
     private static final String PURPOSE = "PASSWORD_RESET";
     private final GatewayProperties properties;
     private final AuthPersistenceService persistence;
@@ -64,26 +61,20 @@ public class PasswordResetService {
         String email = credential.email().toLowerCase(Locale.ROOT);
         AuthChallenge challenge = challenges
                 .findActive(credential.userId(), PURPOSE, email, now).orElse(null);
-        if (challenge == null || challenge.attempts() >= 5) {
-            return new ResetResult(false);
-        }
+        if (challenge == null || challenge.attempts() >= 5) { return new ResetResult(false); }
         String expected = digest(code, PURPOSE, email);
         if (!com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(expected, challenge.codeHash())) {
             challenges.incrementAttempts(challenge.challengeId(), credential.userId(), now);
             return new ResetResult(false);
         }
-        if (!challenges.consume(challenge.challengeId(), credential.userId(), now)) {
-            return new ResetResult(false);
-        }
+        if (!challenges.consume(challenge.challengeId(), credential.userId(), now)) { return new ResetResult(false); }
         persistence.updatePasswordHash(credential.userId(), passwordHasher.hash(newPassword), now);
         persistence.revokeUserSessions(credential.userId(), now);
         return new ResetResult(true);
     }
 
     private Optional<GatewayUserRepository.UserCredential> credential(String identifier) {
-        if (identifier.contains("@")) {
-            return persistence.credentialByEmail(identifier);
-        }
+        if (identifier.contains("@")) { return persistence.credentialByEmail(identifier); }
         if (identifier.startsWith("+") && properties.getSecurity().isPhoneRegistrationEnabled()) {
             return persistence.credentialByPhone(identifier);
         }

@@ -54,9 +54,7 @@ public interface OrderMatchingResult {
         @Accessors(fluent = true, chain = false)
         @Getter
         private final List<MatcherResult.MatcherEvent> matcherEvents;
-
         public Control(boolean accepted, String resultCode) { this(accepted, resultCode, List.of(), false, List.of()); }
-
         public Control(boolean accepted, String resultCode, List<OrderCancelResult> cancellations,
                        boolean matcherStateChanged, List<MatcherResult.MatcherEvent> matcherEvents) {
             CoreGuards.rejectIf(CoreGuards.isBlank(resultCode) || cancellations == null || matcherEvents == null, "invalid matching result");
@@ -66,7 +64,6 @@ public interface OrderMatchingResult {
             this.outcome = classify(accepted, resultCode, matcherStateChanged);
             this.matcherEvents = matcherEvents;
         }
-
         public static Control fromNative(MatcherResult result) {
             Objects.requireNonNull(result, "matcher result");
             boolean accepted = result.resultCode() == CommandResultCode.SUCCESS
@@ -74,9 +71,7 @@ public interface OrderMatchingResult {
             return new Control(accepted, result.resultCode().name(), List.of(), false,
                     Objects.requireNonNull(result.events(), "matcher events"));
         }
-
         @Override public int nativeMatcherShardId() { return -1; }
-
         public Control bindEvidenceInPlace(
                 long coreSequence, long commandIdMostSignificantBits, long commandIdLeastSignificantBits,
                 long matcherSequence) {
@@ -86,7 +81,6 @@ public interface OrderMatchingResult {
             nativeMatcherSequence = matcherSequence;
             return this;
         }
-
         public Control withCoreSequenceInPlace(long coreSequence) {
             CoreGuards.rejectIf(coreSequence <= 0, "coreSequence must be positive");
             if (nativeCoreSequence == coreSequence) return this;
@@ -94,24 +88,19 @@ public interface OrderMatchingResult {
             nativeCoreSequence = coreSequence;
             return this;
         }
-
         public void clearCoreSequence() { nativeCoreSequence = 0; }
-
         public static List<MatcherResult.MatcherEvent> concatenateEvents(Iterable<Control> results) {
             ArrayList<MatcherResult.MatcherEvent> events = new ArrayList<>();
             for (Control result : results) appendEvents(events, result.matcherEvents());
             return java.util.Collections.unmodifiableList(events);
         }
-
         public static void appendEvents(List<MatcherResult.MatcherEvent> destination,
                                         List<MatcherResult.MatcherEvent> source) {
             for (int index = 0; index < source.size(); index++) destination.add(source.get(index));
         }
-
         @Override public boolean nativeMatches(long most, long least) {
             return nativeCommandIdMostSignificantBits == most && nativeCommandIdLeastSignificantBits == least;
         }
-
         private static Outcome classify(boolean accepted, String resultCode, boolean matcherStateChanged) {
             if ("EXCHANGE_CORE_FAILURE".equals(resultCode) || "MATCHING_TIMEOUT".equals(resultCode)) {
                 return Outcome.FATAL_DIVERGENCE;
@@ -119,7 +108,6 @@ public interface OrderMatchingResult {
             if (accepted) return Outcome.APPLIED;
             return matcherStateChanged ? Outcome.KNOWN_PREFIX_APPLIED : Outcome.REJECTED_UNCHANGED;
         }
-
         private static <T> List<T> immutable(List<T> values) {
             if (values.isEmpty() || values.getClass().getName().startsWith("java.util.ImmutableCollections$")) {
                 return values;

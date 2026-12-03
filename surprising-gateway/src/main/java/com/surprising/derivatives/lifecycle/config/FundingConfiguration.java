@@ -1,13 +1,13 @@
 package com.surprising.derivatives.lifecycle.config;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.risk.provider.config.RiskProperties;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.FullyQualifiedAnnotationBeanNameGenerator;
-import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /** Only perpetual products create funding endpoints, consumers and settlement tasks. */

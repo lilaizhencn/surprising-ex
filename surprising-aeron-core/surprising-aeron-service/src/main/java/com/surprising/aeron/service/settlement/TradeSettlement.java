@@ -1,23 +1,14 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.ReplaceOrderCheck;
-import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.UserAccount;
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
-import com.surprising.aeron.service.order.OrderResultTarget;
-import com.surprising.aeron.service.treasury.FundsTotal;
-import com.surprising.aeron.service.treasury.SystemFundsChange;
-import com.surprising.aeron.service.treasury.SystemFunds;
+import com.surprising.aeron.service.treasury.*;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -523,9 +514,7 @@ public final class TradeSettlement implements AccountLaneCommand,
     public boolean directResultAvailable() {
         return directPublished && state.directFailure == null && hasEventOwnedResult();
     }
-    @Override public boolean accepted() {
-        return state.directNativeAccepted;
-    }
+    @Override public boolean accepted() { return state.directNativeAccepted; }
     @Override public String resultCode() {
         if (state.directSyntheticResultCode != null) return state.directSyntheticResultCode;
         return state.directNativeResult.resultCode().name();
@@ -543,15 +532,9 @@ public final class TradeSettlement implements AccountLaneCommand,
         return state.directNativeAccepted ? com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.APPLIED
                 : com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome.REJECTED_UNCHANGED;
     }
-    @Override public long nativeCoreSequence() {
-        return state.directCoreSequence;
-    }
-    @Override public long nativeMatcherSequence() {
-        return state.directMatcherSequence;
-    }
-    @Override public int nativeMatcherShardId() {
-        return state.directShard;
-    }
+    @Override public long nativeCoreSequence() { return state.directCoreSequence; }
+    @Override public long nativeMatcherSequence() { return state.directMatcherSequence; }
+    @Override public int nativeMatcherShardId() { return state.directShard; }
     @Override public boolean nativeMatches(long most, long least) {
         return state.directCommandId == null ? most == 0 && least == 0
                 : state.directCommandId.getMostSignificantBits() == most
@@ -893,7 +876,6 @@ public final class TradeSettlement implements AccountLaneCommand,
         private final FundsTotal funds = new FundsTotal();
         private boolean queued;
         private boolean completed;
-
         public void apply(SystemFunds systemFunds) {
             CoreGuards.rejectStateIf(completed || (systemFundsTrades && systemFunds.hasChangedValues()), "invalid Ledger financial scope");
             if (systemFundsTrades) mergeSystemFundsChanges().apply(systemFunds);
@@ -907,7 +889,6 @@ public final class TradeSettlement implements AccountLaneCommand,
             }
             completed = true;
         }
-
         void clear() {
             CoreGuards.rejectStateIf(queued && !completed, "Ledger still owns this settlement");
             CoreGuards.rejectStateIf(!funds.isEmpty(), "Ledger funds scratch was not cleared");

@@ -1,17 +1,12 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.*;
-
-import com.surprising.account.provider.model.AccountHistoryPageQuery;
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.ProductLineConfiguration;
-import com.surprising.account.provider.repository.AccountLedgerRepository;
-import com.surprising.account.provider.repository.BalanceAdjustmentRepository;
-import com.surprising.account.provider.repository.ProductLedgerRepository;
-import com.surprising.account.provider.repository.ProductTransferRepository;
+import com.surprising.account.provider.model.AccountHistoryPageQuery;
+import com.surprising.account.provider.repository.*;
+import com.surprising.product.api.*;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.stereotype.Service;
 
 /**
@@ -79,9 +74,7 @@ public class AccountQueryService {
                                                                        String asset,
                                                                        String referenceId,
                                                                        AccountHistoryPageQuery pageQuery) {
-        if (accountType != null) {
-            requireProductAccount(accountType);
-        }
+        if (accountType != null) { requireProductAccount(accountType); }
         var page = adminBalanceAdjustmentRepository.page(currentProductLine(), adminUserId, userId,
                 adjustmentKind, accountType, asset,
                 referenceId, pageQuery);
@@ -107,5 +100,4 @@ public class AccountQueryService {
         }
         requireCurrentProduct(accountType.productLine().orElseThrow());
     }
-
 }

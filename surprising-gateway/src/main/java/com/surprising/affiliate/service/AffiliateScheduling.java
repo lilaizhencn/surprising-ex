@@ -2,13 +2,12 @@ package com.surprising.affiliate.service;
 
 import com.surprising.affiliate.repository.AffiliateLedgerRepository;
 import com.surprising.product.api.ProductLine;
-import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
 
 /** Two fixed tasks: bounded accounting and independent money I/O. No task per member or fee. */
 @Component
 public class AffiliateScheduling {
-
   private final AffiliateLedgerRepository ledger;
   private final AffiliateAccrualService accrual;
   private final AffiliateSettlementService settlement;
@@ -57,9 +56,7 @@ public class AffiliateScheduling {
             product.name(),
             "核算已暂停并保留游标：来源、历史关系、处理上限或数据库需要核对"
           );
-        } catch (RuntimeException unavailable) {
-          failure.addSuppressed(unavailable);
-        }
+        } catch (RuntimeException unavailable) { failure.addSuppressed(unavailable); }
         org.slf4j.LoggerFactory.getLogger(getClass()).warn(
           "Affiliate accrual deferred product={}",
           product,

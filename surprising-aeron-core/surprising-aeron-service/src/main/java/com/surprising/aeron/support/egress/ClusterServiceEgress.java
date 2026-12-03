@@ -1,8 +1,6 @@
 package com.surprising.aeron.support.egress;
 
-import com.surprising.aeron.protocol.CoreMessageCodec;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreResponse;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCoreOwner;
 import io.aeron.Publication;
 import io.aeron.cluster.client.AeronCluster;
@@ -133,22 +131,16 @@ public final class ClusterServiceEgress {
         private final long id;
         private boolean closeRequested;
         private SessionEgress egress;
-
         private TransportSession(ClientSession actual) { this.actual = actual; this.id = actual.id(); }
-
         private void connect() { if (egress == null) egress = egressFactory.open(cluster, actual); }
-
         private void disconnect() {
             if (egress != null) {
                 egress.close();
                 egress = null;
             }
         }
-
         boolean isClosing() { return closeRequested || actual.isClosing(); }
-
         void close() { closeRequested = true; closeRequests = true; }
-
         long offer(DirectBuffer buffer, int offset, int length) {
             return egress == null ? io.aeron.Publication.NOT_CONNECTED
                     : egress.offer(leadershipTermId, cluster.time(), buffer, offset, length);
@@ -160,18 +152,15 @@ public final class ClusterServiceEgress {
         private final Publication publication;
         private final UnsafeBuffer header = new UnsafeBuffer(new byte[AeronCluster.SESSION_HEADER_LENGTH]);
         private final SessionMessageHeaderEncoder encoder = new SessionMessageHeaderEncoder();
-
         SessionResponsePublication(Cluster cluster, ClientSession session) {
             publication = cluster.aeron().addPublication(session.responseChannel(), session.responseStreamId());
             encoder.wrapAndApplyHeader(header, 0, new MessageHeaderEncoder()).clusterSessionId(session.id());
         }
-
         @Override
         public long offer(long leadershipTermId, long timestamp, DirectBuffer source, int offset, int length) {
             encoder.leadershipTermId(leadershipTermId).timestamp(timestamp);
             return publication.offer(header, 0, header.capacity(), source, offset, length, null);
         }
-
         @Override
         public void close() { publication.close(); }
     }

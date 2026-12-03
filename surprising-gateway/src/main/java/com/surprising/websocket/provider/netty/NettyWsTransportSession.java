@@ -1,8 +1,7 @@
 package com.surprising.websocket.provider.netty;
 
 import com.surprising.trading.api.utils.Guards;
-import com.surprising.websocket.provider.session.WsCloseStatus;
-import com.surprising.websocket.provider.session.WsTransportSession;
+import com.surprising.websocket.provider.session.*;
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
@@ -20,7 +19,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * stall the Netty I/O EventLoop.
  */
 public final class NettyWsTransportSession implements WsTransportSession {
-
     private final Channel channel;
     private final String id;
     private final String clientIp;
@@ -37,66 +35,44 @@ public final class NettyWsTransportSession implements WsTransportSession {
     }
 
     @Override
-    public String id() {
-        return id;
-    }
+    public String id() { return id; }
 
     @Override
-    public String clientIp() {
-        return clientIp;
-    }
+    public String clientIp() { return clientIp; }
 
     @Override
-    public String browserSessionToken() {
-        return browserSessionToken;
-    }
+    public String browserSessionToken() { return browserSessionToken; }
 
     @Override
-    public boolean isOpen() {
-        return !closed.get() && channel.isActive();
-    }
+    public boolean isOpen() { return !closed.get() && channel.isActive(); }
 
     @Override
     public boolean sendText(String payload) {
-        if (!isOpen() || !channel.isWritable()) {
-            return false;
-        }
+        if (!isOpen() || !channel.isWritable()) { return false; }
         channel.writeAndFlush(new TextWebSocketFrame(payload), channel.voidPromise());
         return true;
     }
 
     @Override
     public boolean sendBatch(List<String> payloads) {
-        if (Guards.isEmpty(payloads)) {
-            return true;
-        }
-        if (!isOpen() || !channel.isWritable()) {
-            return false;
-        }
+        if (Guards.isEmpty(payloads)) { return true; }
+        if (!isOpen() || !channel.isWritable()) { return false; }
         if (payloads.size() == 1) {
             channel.writeAndFlush(new TextWebSocketFrame(payloads.getFirst()), channel.voidPromise());
             return true;
         }
-        for (String payload : payloads) {
-            channel.write(new TextWebSocketFrame(payload), channel.voidPromise());
-        }
+        for (String payload : payloads) { channel.write(new TextWebSocketFrame(payload), channel.voidPromise()); }
         channel.flush();
         return true;
     }
 
     @Override
-    public boolean supportsZeroCopyFrames() {
-        return true;
-    }
+    public boolean supportsZeroCopyFrames() { return true; }
 
     @Override
     public boolean sendFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
-        if (Guards.isEmpty(sharedFrames)) {
-            return true;
-        }
-        if (!isOpen() || !channel.isWritable()) {
-            return false;
-        }
+        if (Guards.isEmpty(sharedFrames)) { return true; }
+        if (!isOpen() || !channel.isWritable()) { return false; }
         if (sharedFrames.size() == 1) {
             channel.writeAndFlush(new TextWebSocketFrame(sharedFrames.getFirst().retainedDuplicate()), channel.voidPromise());
             return true;
@@ -109,20 +85,14 @@ public final class NettyWsTransportSession implements WsTransportSession {
     }
 
     @Override
-    public int queuedMessages() {
-        return channel.isActive() && !channel.isWritable() ? 1 : 0;
-    }
+    public int queuedMessages() { return channel.isActive() && !channel.isWritable() ? 1 : 0; }
 
     @Override
-    public int queueCapacity() {
-        return 1;
-    }
+    public int queueCapacity() { return 1; }
 
     @Override
     public void close(WsCloseStatus status) {
-        if (!closed.compareAndSet(false, true)) {
-            return;
-        }
+        if (!closed.compareAndSet(false, true)) { return; }
         WsCloseStatus effective = status == null ? WsCloseStatus.NORMAL : status;
         if (channel.isActive()) {
             String reason = effective.reason() == null ? "" : effective.reason();
@@ -133,16 +103,12 @@ public final class NettyWsTransportSession implements WsTransportSession {
         }
     }
 
-    void markClosed() {
-        closed.set(true);
-    }
+    void markClosed() { closed.set(true); }
 
     /** Executes inbound tasks sequentially on a virtual thread without holding any idle threads. */
     void executeInbound(Runnable task) {
         inboundQueue.add(task);
-        if (inboundDraining.compareAndSet(false, true)) {
-            Thread.startVirtualThread(this::drainInbound);
-        }
+        if (inboundDraining.compareAndSet(false, true)) { Thread.startVirtualThread(this::drainInbound); }
     }
 
     private void drainInbound() {
@@ -157,9 +123,7 @@ public final class NettyWsTransportSession implements WsTransportSession {
                     }
                 }
                 inboundDraining.set(false);
-                if (inboundQueue.isEmpty() || !inboundDraining.compareAndSet(false, true)) {
-                    return;
-                }
+                if (inboundQueue.isEmpty() || !inboundDraining.compareAndSet(false, true)) { return; }
             }
         } catch (Throwable failure) {
             inboundDraining.set(false);

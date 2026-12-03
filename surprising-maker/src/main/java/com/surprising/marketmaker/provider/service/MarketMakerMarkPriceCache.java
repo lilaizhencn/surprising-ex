@@ -1,7 +1,6 @@
 package com.surprising.marketmaker.provider.service;
 
 import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
-import com.surprising.product.api.ProductLine;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,15 +12,12 @@ import org.springframework.stereotype.Component;
 /** 做市商本地标记价格缓存；通过 UDP 实时接收最新帧，内存原子更新，零 Kafka 依赖。 */
 @Component
 public class MarketMakerMarkPriceCache {
-
     private final Clock clock;
     private final Duration maxAge;
     private final Duration allowedFutureSkew;
     private final ConcurrentMap<String, MarkPriceEvent> latestBySymbol = new ConcurrentHashMap<>();
 
-    public MarketMakerMarkPriceCache() {
-        this(Clock.systemUTC(), Duration.ofSeconds(3), Duration.ofSeconds(1));
-    }
+    public MarketMakerMarkPriceCache() { this(Clock.systemUTC(), Duration.ofSeconds(3), Duration.ofSeconds(1)); }
 
     public MarketMakerMarkPriceCache(Clock clock, Duration maxAge, Duration allowedFutureSkew) {
         this.clock = clock;
@@ -42,9 +38,7 @@ public class MarketMakerMarkPriceCache {
         return Optional.ofNullable(latestBySymbol.get(instrumentId.trim()));
     }
 
-    public Optional<MarkPriceEvent> fresh(String instrumentId) {
-        return latest(instrumentId).filter(this::isFresh);
-    }
+    public Optional<MarkPriceEvent> fresh(String instrumentId) { return latest(instrumentId).filter(this::isFresh); }
 
     public MarkPriceEvent requireFresh(String instrumentId) {
         MarkPriceEvent event = latest(instrumentId)

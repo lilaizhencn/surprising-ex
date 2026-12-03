@@ -10,7 +10,6 @@ import tools.jackson.databind.ObjectMapper;
 /** Only reads/writes gateway_legal_audit; mandatory audit failure rolls back the business transaction. */
 @Repository
 public class LegalAuditRepository {
-
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
 

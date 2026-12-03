@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 

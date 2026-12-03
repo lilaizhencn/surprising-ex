@@ -1,16 +1,15 @@
 package com.surprising.trading.order.controller;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.maintenance.controller.MaintenanceRequest;
-import com.surprising.trading.maintenance.model.MaintenanceAction;
-import com.surprising.trading.maintenance.model.MaintenanceCommand;
-import com.surprising.trading.maintenance.model.MaintenanceTask;
+import com.surprising.trading.maintenance.model.*;
 import com.surprising.trading.maintenance.service.MaintenanceService;
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,14 +20,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.regex.Pattern;
-
 /**
  * Administrative order-book maintenance task endpoints.
  */
 @RestController
 public class AdminTradingMaintenanceController {
-
     private static final Pattern ADMIN_PATTERN = Pattern.compile("[1-9][0-9]{0,18}");
     private static final Pattern DECIMAL_INT_PATTERN = Pattern.compile("0|[1-9][0-9]*");
 
@@ -47,9 +43,7 @@ public class AdminTradingMaintenanceController {
             @RequestParam(value = "userId", defaultValue = "0") long userId,
             @RequestParam(value = "afterUserId", defaultValue = "0") long afterUserId) {
         authorizeMaintenance(GatewayUserIdentity.requireAdminUserId(adminUserId), headerProductLine, productLine);
-        if (!InstrumentIds.valid(instrumentId)) {
-            badRequest("explicit instrument_id is required");
-        }
+        if (!InstrumentIds.valid(instrumentId)) { badRequest("explicit instrument_id is required"); }
         nonnegative(userId, "invalid user cursor");
         nonnegative(afterUserId, "invalid user cursor");
         return maintenanceService.preview(instrumentId, userId, afterUserId);
@@ -140,9 +134,7 @@ public class AdminTradingMaintenanceController {
     }
 
     private static long parseDecimalLong(String value) {
-        if (Guards.isBlank(value)) {
-            return 0;
-        }
+        if (Guards.isBlank(value)) { return 0; }
         if (!DECIMAL_INT_PATTERN.matcher(value).matches()) {
             badRequest("identifiers and prices must be decimal integer strings");
         }
@@ -154,15 +146,11 @@ public class AdminTradingMaintenanceController {
     }
 
     private static void positiveId(long id) {
-        if (id <= 0) {
-            badRequest("maintenance task id must be positive");
-        }
+        if (id <= 0) { badRequest("maintenance task id must be positive"); }
     }
 
     private static void nonnegative(long value, String message) {
-        if (value < 0) {
-            badRequest(message);
-        }
+        if (value < 0) { badRequest(message); }
     }
 
     private static void badRequest(String message) {

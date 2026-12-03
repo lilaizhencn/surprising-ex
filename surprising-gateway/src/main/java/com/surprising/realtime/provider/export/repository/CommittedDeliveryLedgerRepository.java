@@ -1,8 +1,8 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.DeliveryLedgerEntry;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedDeliveryLedgerRepository {
-
     private final JpaSqlOperations jdbc;
 
     public CommittedDeliveryLedgerRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

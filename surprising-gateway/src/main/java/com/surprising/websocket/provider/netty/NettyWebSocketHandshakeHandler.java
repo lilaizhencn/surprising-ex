@@ -1,8 +1,8 @@
 package com.surprising.websocket.provider.netty;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.WebSocketApiPaths;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import io.netty.buffer.Unpooled;
@@ -26,7 +26,6 @@ import org.springframework.util.PatternMatchUtils;
  * completes the RFC 6455 handshake.
  */
 final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter {
-
     static final AttributeKey<String> ATTR_CLIENT_IP = AttributeKey.valueOf("surprising.ws.clientIp");
     static final AttributeKey<String> ATTR_BROWSER_TOKEN = AttributeKey.valueOf("surprising.ws.browserToken");
 
@@ -61,28 +60,18 @@ final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter 
         }
         ctx.channel().attr(ATTR_CLIENT_IP).set(clientIp);
         String browserToken = BrowserSessionCookies.anySessionToken(request.headers().get(HttpHeaderNames.COOKIE));
-        if (browserToken != null) {
-            ctx.channel().attr(ATTR_BROWSER_TOKEN).set(browserToken);
-        }
+        if (browserToken != null) { ctx.channel().attr(ATTR_BROWSER_TOKEN).set(browserToken); }
         ctx.pipeline().remove(this);
         ctx.fireChannelRead(request);
     }
 
     private boolean isOriginAllowed(String origin) {
         List<String> allowed = properties.getSecurity().getAllowedOrigins();
-        if (Guards.isEmpty(allowed)) {
-            return false;
-        }
-        if (allowed.contains("*")) {
-            return true;
-        }
-        if (Guards.isBlank(origin)) {
-            return false;
-        }
+        if (Guards.isEmpty(allowed)) { return false; }
+        if (allowed.contains("*")) { return true; }
+        if (Guards.isBlank(origin)) { return false; }
         for (String pattern : allowed) {
-            if (pattern != null && PatternMatchUtils.simpleMatch(pattern, origin)) {
-                return true;
-            }
+            if (pattern != null && PatternMatchUtils.simpleMatch(pattern, origin)) { return true; }
         }
         return false;
     }
@@ -95,9 +84,7 @@ final class NettyWebSocketHandshakeHandler extends ChannelInboundHandlerAdapter 
     }
 
     private static String stripQuery(String uri) {
-        if (uri == null) {
-            return "";
-        }
+        if (uri == null) { return ""; }
         int query = uri.indexOf('?');
         return query >= 0 ? uri.substring(0, query) : uri;
     }

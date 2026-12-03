@@ -1,7 +1,6 @@
 package com.surprising.aeron.client;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreMessageType;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import java.util.Objects;
 

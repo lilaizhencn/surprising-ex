@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.broadcast;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,7 +14,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 @Repository
 public class TelegramBroadcastRepository {
-
     private static final String SELECT_BROADCAST = "SELECT broadcast_id, status, recipient_count, sent_count, failed_count, body_html, created_at, finished_at, error FROM gateway_telegram_broadcasts";
     private static final long CHAT_RECHECK_NANOS = TimeUnit.SECONDS.toNanos(30);
     private static final int MAX_REMEMBERED_CHATS = 4096;

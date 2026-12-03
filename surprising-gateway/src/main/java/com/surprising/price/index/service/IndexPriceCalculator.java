@@ -1,10 +1,9 @@
 package com.surprising.price.index.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -16,12 +15,9 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class IndexPriceCalculator {
-
     private final IndexPriceProperties properties;
 
-    public IndexPriceCalculator(IndexPriceProperties properties) {
-        this.properties = properties;
-    }
+    public IndexPriceCalculator(IndexPriceProperties properties) { this.properties = properties; }
 
     public IndexPriceEvent calculate(String instrumentId, long sequence, int symbolMinValidSources,
                                      List<SourceQuote> quotes, Instant now) {
@@ -33,7 +29,6 @@ public class IndexPriceCalculator {
                 .map(SourceQuote::price)
                 .sorted()
                 .toList());
-
         boolean option = properties.getProductLine() == com.surprising.product.api.ProductLine.OPTION;
         BigDecimal premiumMedian = option ? median(freshnessChecked.stream().filter(SourceQuote::healthy)
                 .filter(q -> q.optionReference() != null).map(q -> q.optionReference().premiumPrice()).toList()) : null;
@@ -44,12 +39,9 @@ public class IndexPriceCalculator {
         for (SourceQuote quote : freshnessChecked) {
             SourceQuote checked = outlierAware(quote, median);
             if (option) checked = optionOutlierAware(checked, premiumMedian, forwardMedian);
-            if (checked.healthy()) {
-                totalValidWeight = totalValidWeight.add(checked.configuredWeight());
-            }
+            if (checked.healthy()) { totalValidWeight = totalValidWeight.add(checked.configuredWeight()); }
             components.add(toComponent(checked, BigDecimal.ZERO));
         }
-
         int minValidSources = symbolMinValidSources > 0
                 ? symbolMinValidSources
                 : properties.getCalculation().getMinValidSources();
@@ -58,7 +50,6 @@ public class IndexPriceCalculator {
             return new IndexPriceEvent(instrumentId, null, sequence, PriceStatus.INSUFFICIENT_SOURCES, components.size(),
                     validCount, configuredWeightTotal(quotes), now, components);
         }
-
         BigDecimal indexPrice = BigDecimal.ZERO;
         List<IndexComponentSnapshot> weightedComponents = new ArrayList<>(components.size());
         for (IndexComponentSnapshot component : components) {
@@ -73,7 +64,6 @@ public class IndexPriceCalculator {
                     component.status(), component.reason(), component.sourceTime(), component.receivedAt(),
                     component.latencyMillis(), component.transport()));
         }
-
         PriceStatus status = validCount == components.size() ? PriceStatus.HEALTHY : PriceStatus.DEGRADED;
         return new IndexPriceEvent(instrumentId, indexPrice.setScale(properties.getCalculation().getScale(), RoundingMode.HALF_UP),
                 sequence, status, weightedComponents.size(), validCount, configuredWeightTotal(quotes), now, weightedComponents,
@@ -116,9 +106,7 @@ public class IndexPriceCalculator {
     }
 
     private SourceQuote staleAware(SourceQuote quote, Instant now) {
-        if (!quote.healthy() || quote.sourceTime() == null) {
-            return quote;
-        }
+        if (!quote.healthy() || quote.sourceTime() == null) { return quote; }
         if (Duration.between(quote.sourceTime(), now).compareTo(properties.getCalculation().getMaxSourceAge()) > 0) {
             return new SourceQuote(quote.source(), quote.sourceSymbol(), quote.price(), quote.bidPrice(), quote.askPrice(),
                     quote.configuredWeight(), SourceStatus.STALE, "source price is stale", quote.sourceTime(),
@@ -128,9 +116,7 @@ public class IndexPriceCalculator {
     }
 
     private SourceQuote outlierAware(SourceQuote quote, BigDecimal median) {
-        if (!quote.healthy() || median == null || median.signum() <= 0) {
-            return quote;
-        }
+        if (!quote.healthy() || median == null || median.signum() <= 0) { return quote; }
         BigDecimal deviation = quote.price().subtract(median).abs()
                 .divide(median, properties.getCalculation().getScale(), RoundingMode.HALF_UP);
         if (deviation.compareTo(properties.getCalculation().getOutlierThreshold()) > 0) {
@@ -149,14 +135,10 @@ public class IndexPriceCalculator {
     }
 
     private BigDecimal median(List<BigDecimal> values) {
-        if (values.isEmpty()) {
-            return null;
-        }
+        if (values.isEmpty()) { return null; }
         List<BigDecimal> sorted = values.stream().sorted(Comparator.naturalOrder()).toList();
         int middle = sorted.size() / 2;
-        if (sorted.size() % 2 == 1) {
-            return sorted.get(middle);
-        }
+        if (sorted.size() % 2 == 1) { return sorted.get(middle); }
         return sorted.get(middle - 1).add(sorted.get(middle))
                 .divide(BigDecimal.valueOf(2), properties.getCalculation().getScale(), RoundingMode.HALF_UP);
     }

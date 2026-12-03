@@ -1,8 +1,8 @@
 package com.surprising.affiliate.repository;
 
 import com.surprising.affiliate.config.AffiliateDatabase;
-import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.model.AffiliateRelationshipException;
+import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
@@ -12,7 +12,6 @@ import org.springframework.stereotype.Repository;
 /** Affiliate aggregate persistence; no trading balance writes or online Core reads. */
 @Repository
 public class AffiliateRepository {
-
   private static final String AVAILABLE_AT_EXPR =
       "GREATEST(CASE WHEN g.first_fee_at<=p.settlement_cutoff_at THEN '-infinity'::timestamptz ELSE p.next_settlement_at END,g.first_fee_at+(%s*interval '1 hour'))";
   private static final String LATEST_HOURS_JOIN =

@@ -1,10 +1,10 @@
 package com.surprising.gateway.provider.telegram.bot.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramUpdateDispatcher;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/telegram/bot")
 public class TelegramBotWebhookController {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramBotWebhookController.class);
     private final TelegramBotProperties properties;
     private final TelegramBotClient botClient;

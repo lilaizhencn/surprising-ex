@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth.controller;
 
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.*;
-
 import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.*;
@@ -20,7 +19,6 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/v1/admin/compliance")
 public class AdminComplianceController {
-
     private final ComplianceService complianceService;
     private final ObjectMapper objectMapper;
     private final ProofOfReservesService porService;

@@ -11,7 +11,6 @@ import org.springframework.stereotype.Repository;
 /** Final rate history is the product-isolated committed settlement projection. */
 @Repository
 public class FundingRateRepository {
-
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 

@@ -1,8 +1,8 @@
 package com.surprising.realtime.api;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 
 public record RealtimeRoute(ProductLine productLine, long userId, String channel, String instrumentId) {
     public RealtimeRoute {

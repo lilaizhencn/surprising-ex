@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.telegram.bot.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
+import com.surprising.trading.api.utils.Guards;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TelegramBotPollingService implements SmartLifecycle {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramBotPollingService.class);
 
     private final TelegramBotProperties properties;

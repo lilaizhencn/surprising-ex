@@ -1,15 +1,11 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.repository.PortfolioIncomeCutoffRepository;
-import com.surprising.gateway.provider.repository.PortfolioIncomeFlowRepository;
-import com.surprising.gateway.provider.repository.PortfolioIncomeSpotPriceRepository;
-import com.surprising.gateway.provider.model.PortfolioIncomeRows.Price;
-import com.surprising.gateway.provider.model.PortfolioIncomeRows.Cut;
-import com.surprising.gateway.provider.model.PortfolioIncomeRows.Flow;
 import com.surprising.asset.repository.AssetRepository;
+import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
+import com.surprising.gateway.provider.repository.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.PortfolioIncomePeriod;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Clock;

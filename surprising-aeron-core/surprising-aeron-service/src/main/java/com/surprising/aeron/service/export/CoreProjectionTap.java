@@ -1,19 +1,8 @@
 package com.surprising.aeron.service.export;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.funding.FundingSettlementService;
 import com.surprising.aeron.service.query.CommittedTradingActivityCapture;
@@ -22,6 +11,7 @@ import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import lombok.extern.slf4j.Slf4j;
 
@@ -90,7 +80,6 @@ public final class CoreProjectionTap {
         }
         try {
             if (command.header().kind() == WireMessageKind.QUERY) return;
-
             CommittedCommandResult commandResult = buildCommandResult(state, command, response, position, timestamp);
             CommittedBalanceFlow balanceFlow = buildBalanceFlow(state, command, response, commandResult, position, timestamp);
             CommittedFundingPage fundingPage = buildFundingPage(state, command, response, position, timestamp);
@@ -98,14 +87,12 @@ public final class CoreProjectionTap {
             List<CoreTradeFeeObservation> feeObservations = buildFeeObservations(state, orderChanges);
             List<LiquidationChange> liquidations = liquidationChanges.isEmpty()
                     ? List.of() : List.copyOf(liquidationChanges);
-
             CommittedTradingActivity activity = null;
             long nowNanos = System.nanoTime();
             if (nowNanos >= nextActivityNanos) {
                 nextActivityNanos = nowNanos + activityIntervalNanos;
                 activity = CommittedTradingActivityCapture.capture(state.accountBook(), state.identities(), timestamp);
             }
-
             if ((orderChanges != null && !orderChanges.isEmpty()) || commandResult != null || balanceFlow != null
                     || fundingPage != null
                     || deliveryPage != null
@@ -148,7 +135,6 @@ public final class CoreProjectionTap {
         long applied = retained == null ? response.appliedCommandCount() : retained.appliedCommandCount();
         if (code == CoreResultCode.MATCHING_PENDING) return null;
         if (status != ResponseStatus.APPLIED && status != ResponseStatus.REJECTED) return null;
-
         String clientOrderId = null;
         String instrumentId = null;
         if (command.header().messageType() == CoreMessageType.PLACE_ORDER && code != CoreResultCode.IDEMPOTENCY_CONFLICT) {
@@ -156,9 +142,7 @@ public final class CoreProjectionTap {
                 var order = TradingCommandCodec.decodePlaceOrder(command.payload());
                 clientOrderId = order.clientOrderId();
                 instrumentId = order.instrumentId();
-            } catch (IllegalArgumentException ignored) {
-                if (code != CoreResultCode.INVALID_COMMAND) throw ignored;
-            }
+            } catch (IllegalArgumentException ignored) { if (code != CoreResultCode.INVALID_COMMAND) throw ignored; }
         }
         List<CommittedCommandResult.CancelBatchItem> cancelResults = List.of();
         if (command.header().messageType() == CoreMessageType.CANCEL_ORDER_BATCH
@@ -166,9 +150,7 @@ public final class CoreProjectionTap {
             var requested = List.<com.surprising.aeron.protocol.CancelOrderCommand>of();
             try {
                 requested = TradingOrderBatchCodec.decodeCancelOrderBatch(command.payload()).orders();
-            } catch (IllegalArgumentException ignored) {
-                if (code != CoreResultCode.INVALID_COMMAND) throw ignored;
-            }
+            } catch (IllegalArgumentException ignored) { if (code != CoreResultCode.INVALID_COMMAND) throw ignored; }
             var items = new ArrayList<CommittedCommandResult.CancelBatchItem>(requested.size());
             if (status == ResponseStatus.APPLIED && !requested.isEmpty()) {
                 var result = TradingOrderBatchCodec.decodeResult(
@@ -279,9 +261,7 @@ public final class CoreProjectionTap {
                 }
                 default -> null;
             };
-        } catch (IllegalArgumentException invalid) {
-            return null;
-        }
+        } catch (IllegalArgumentException invalid) { return null; }
     }
 
     private static SettleInstrumentCommand deliveryCommand(TradingCore state, CoreMessage command) {
@@ -289,9 +269,7 @@ public final class CoreProjectionTap {
                 || command.header().messageType() != CoreMessageType.SETTLE_INSTRUMENT) return null;
         try {
             return TradingCommandCodec.decodeSettleInstrument(command.payload());
-        } catch (IllegalArgumentException invalid) {
-            return null;
-        }
+        } catch (IllegalArgumentException invalid) { return null; }
     }
 
     private static BigInteger balanceUnits(TradingCore state, long user, String asset) {

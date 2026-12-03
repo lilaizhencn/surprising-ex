@@ -1,11 +1,10 @@
 package com.surprising.price.index.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.client.ExternalSpotTickerParser.ParsedTicker;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,7 +28,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class ExternalSpotPriceClient {
-
     private final IndexPriceProperties properties;
     private final ObjectMapper objectMapper;
     private final ExecutorService executorService;
@@ -52,7 +50,6 @@ public class ExternalSpotPriceClient {
         if (!source.isEnabled()) {
             return CompletableFuture.completedFuture(error(source, SourceStatus.DISABLED, "source disabled", Instant.now(), null));
         }
-
         return CompletableFuture.supplyAsync(() -> fetchBlocking(source), executorService);
     }
 
@@ -60,32 +57,24 @@ public class ExternalSpotPriceClient {
                                     Instant receivedAt, Long latencyMillis) {
         try {
             return toSourceQuote(source, payload, receivedAt, latencyMillis, false);
-        } catch (Exception ex) {
-            return error(source, SourceStatus.ERROR, ex.getMessage(), receivedAt, latencyMillis);
-        }
+        } catch (Exception ex) { return error(source, SourceStatus.ERROR, ex.getMessage(), receivedAt, latencyMillis); }
     }
 
     public Optional<SourceQuote> parseWebSocketPayload(IndexPriceProperties.SourceConfig source, String payload,
                                                        Instant receivedAt) {
         try {
             return parseWebSocketPayload(source, parseWebSocketMessage(payload), receivedAt);
-        } catch (Exception ex) {
-            return Optional.empty();
-        }
+        } catch (Exception ex) { return Optional.empty(); }
     }
 
     /** One socket message is parsed once before matching its configured sources. */
-    JsonNode parseWebSocketMessage(String payload) {
-        return objectMapper.readTree(payload);
-    }
+    JsonNode parseWebSocketMessage(String payload) { return objectMapper.readTree(payload); }
 
     Optional<SourceQuote> parseWebSocketPayload(IndexPriceProperties.SourceConfig source, JsonNode root,
                                                 Instant receivedAt) {
         try {
             return Optional.ofNullable(toSourceQuote(source, root, receivedAt, null, true));
-        } catch (Exception ex) {
-            return Optional.empty();
-        }
+        } catch (Exception ex) { return Optional.empty(); }
     }
 
     public BigDecimal fetchTickerPrice(String baseUrl, String path, String parser) throws Exception {
@@ -97,9 +86,7 @@ public class ExternalSpotPriceClient {
     }
 
     @PreDestroy
-    public void close() {
-        executorService.shutdownNow();
-    }
+    public void close() { executorService.shutdownNow(); }
 
     private SourceQuote fetchBlocking(IndexPriceProperties.SourceConfig source) {
         Instant start = Instant.now();
@@ -128,9 +115,7 @@ public class ExternalSpotPriceClient {
                     .build();
             return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         } finally {
-            if (acquired) {
-                requestPermits.release();
-            }
+            if (acquired) { requestPermits.release(); }
         }
     }
 
@@ -182,9 +167,7 @@ public class ExternalSpotPriceClient {
     }
 
     private String parser(IndexPriceProperties.SourceConfig source, boolean websocket) {
-        if (websocket && Guards.hasText(source.getWebsocketParser())) {
-            return source.getWebsocketParser();
-        }
+        if (websocket && Guards.hasText(source.getWebsocketParser())) { return source.getWebsocketParser(); }
         return source.getParser();
     }
 
@@ -195,7 +178,6 @@ public class ExternalSpotPriceClient {
             return new ConvertedTicker(ticker.price(), ticker.bidPrice(), ticker.askPrice(), BigDecimal.ONE, null);
         }
         Guards.rejectIf(!"USD".equals(quote) || !"USDT".equals(targetQuote), "Unsupported quote conversion: " + quote + " -> " + targetQuote);
-
         try {
             BigDecimal rate = fetchConversionRate(source);
             return new ConvertedTicker(
@@ -220,24 +202,18 @@ public class ExternalSpotPriceClient {
 
     private BigDecimal fetchConversionRate(IndexPriceProperties.SourceConfig source) throws Exception {
         Guards.rejectIf(source.getConversionBaseUrl() == null || source.getConversionPath() == null || source.getConversionParser() == null, "conversion endpoint is not configured");
-
         String cacheKey = source.getConversionBaseUrl() + source.getConversionPath() + source.getConversionParser();
         CachedConversionRate cached = conversionRateCache.get(cacheKey);
         Instant now = Instant.now();
         if (cached != null && Duration.between(cached.updatedAt(), now)
-                .compareTo(properties.getCalculation().getConversionCacheTtl()) <= 0) {
-            return cached.rate();
-        }
-
+                .compareTo(properties.getCalculation().getConversionCacheTtl()) <= 0) { return cached.rate(); }
         BigDecimal rate = fetchTickerPrice(source.getConversionBaseUrl(), source.getConversionPath(), source.getConversionParser());
         conversionRateCache.put(cacheKey, new CachedConversionRate(rate, now));
         return rate;
     }
 
     private BigDecimal applyConversion(BigDecimal value, BigDecimal rate, IndexPriceProperties.SourceConfig source) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) { return null; }
         Guards.rejectIf(rate == null || rate.signum() <= 0, "conversion rate must be positive");
         String operation = conversionOperation(source);
         if ("DIVIDE".equals(operation)) {
@@ -265,9 +241,7 @@ public class ExternalSpotPriceClient {
         return Guards.isBlank(currency) ? "USDT" : currency.trim().toUpperCase(Locale.ROOT);
     }
 
-    private Long elapsedMillis(Instant start, Instant end) {
-        return Duration.between(start, end).toMillis();
-    }
+    private Long elapsedMillis(Instant start, Instant end) { return Duration.between(start, end).toMillis(); }
 
     private record ConvertedTicker(BigDecimal price, BigDecimal bidPrice, BigDecimal askPrice,
                                    BigDecimal weightMultiplier, String reason) {

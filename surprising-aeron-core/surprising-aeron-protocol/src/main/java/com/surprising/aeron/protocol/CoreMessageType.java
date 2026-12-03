@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 public enum CoreMessageType {
     ADJUST_BALANCE(10, WireMessageKind.COMMAND),

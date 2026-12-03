@@ -1,12 +1,12 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.asset.repository.AssetRepository;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.client.WithdrawalValuationClient;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.ProductTransferSecurityException;
 import com.surprising.gateway.provider.model.GatewayModels.ProductTransferAmount;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;

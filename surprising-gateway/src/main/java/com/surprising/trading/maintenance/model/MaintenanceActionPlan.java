@@ -7,7 +7,5 @@ public record MaintenanceActionPlan(String kind, long userId, long entityId, byt
     }
 
     @Override
-    public byte[] commandPayload() {
-        return commandPayload.clone();
-    }
+    public byte[] commandPayload() { return commandPayload.clone(); }
 }

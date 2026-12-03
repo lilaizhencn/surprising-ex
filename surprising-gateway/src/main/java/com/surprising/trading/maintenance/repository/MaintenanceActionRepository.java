@@ -1,9 +1,8 @@
 package com.surprising.trading.maintenance.repository;
 
-import com.surprising.trading.maintenance.model.MaintenanceAction;
-import com.surprising.trading.maintenance.model.MaintenanceTask;
-import java.util.List;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.maintenance.model.*;
+import java.util.List;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问trading_maintenance_action；不改变父任务的状态或调度顺序。 */
@@ -11,9 +10,7 @@ import org.springframework.stereotype.Repository;
 public class MaintenanceActionRepository {
     private final JpaSqlOperations jdbc;
 
-    public MaintenanceActionRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public MaintenanceActionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void addAction(MaintenanceTask t, String key, String request) {
         jdbc.update("INSERT INTO trading_maintenance_action(task_id,action_key,request_json) VALUES(?,?,?) ON CONFLICT DO NOTHING",t.taskId(),key,request);

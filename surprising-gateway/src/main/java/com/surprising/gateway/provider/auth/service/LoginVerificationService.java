@@ -1,15 +1,14 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.client.EmailMessageSender;
-import com.surprising.gateway.provider.auth.client.SmsMessageSender;
-import com.surprising.gateway.provider.auth.model.LoginVerificationModels.*;
+import com.surprising.gateway.provider.auth.client.*;
 import com.surprising.gateway.provider.auth.model.LoginVerificationRows;
+import com.surprising.gateway.provider.auth.model.LoginVerificationModels.*;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.GatewayRequestLimits;
 import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.regex.Pattern;
@@ -20,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** 密码验证后的短时挑战。此处不签发会话，所有要求的方式一起通过后才交回 AuthService。 */
 @Service
 public class LoginVerificationService {
-
     private static final Pattern SIX_DIGIT_PATTERN = Pattern.compile("[0-9]{6}");
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]{43}");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
@@ -160,12 +158,10 @@ public class LoginVerificationService {
         if ("TOTP".equals(method) && !req.enabled() && properties.getSecurity().isRequireAdminMfa()
                 && users.roles(userId).stream().anyMatch(properties.getSecurity().getAdminRoles()::contains))
             throw new VerificationFailure("LOGIN_MFA_ENROLLMENT_REQUIRED");
-
         String destination = null, enrollmentSecret = null;
         List<Setting> currentSettings = settings(userId);
         String enrollmentContact = "TOTP".equals(method) && req.enabled()
                 ? availableContactMethod(currentSettings, account.email(), account.phone()) : null;
-
         if ("TOTP".equals(method)) {
             var mfaCred = users.mfaCredential(userId).orElse(null);
             if (mfaCred == null || mfaCred.verifiedAt() == null) {
@@ -186,7 +182,6 @@ public class LoginVerificationService {
                 throw new VerificationFailure("LOGIN_CONTACT_INVALID");
             }
         }
-
         List<Method> required = new ArrayList<>();
         for (Setting s : currentSettings) {
             if (s.type().equals(method)) required.add(new Method(method, mask(destination)));

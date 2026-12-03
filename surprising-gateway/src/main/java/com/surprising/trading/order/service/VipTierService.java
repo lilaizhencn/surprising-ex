@@ -1,14 +1,12 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.order.model.OrderDomainModels.FeeSchedulePageQuery;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.VipTierModels;
-import com.surprising.trading.order.model.VipTierModels.UserVipStatusResponse;
-import com.surprising.trading.order.model.VipTierModels.VipTierDefinition;
+import com.surprising.trading.order.model.OrderDomainModels.FeeSchedulePageQuery;
+import com.surprising.trading.order.model.VipTierModels.*;
 import com.surprising.trading.order.repository.TradeProjectionRepository;
 import java.time.Instant;
 import java.util.List;
@@ -41,26 +39,20 @@ public class VipTierService {
         this.tradingFeeService = tradingFeeService;
     }
 
-    public List<VipTierDefinition> getVipTiers() {
-        return VipTierModels.VIP_TIERS;
-    }
+    public List<VipTierDefinition> getVipTiers() { return VipTierModels.VIP_TIERS; }
 
     /**
      * 计算并查询用户的 VIP 等级状态。
      */
     public UserVipStatusResponse getUserVipStatus(long userId) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
-
         long volume30d = query30DayVolumeUsd(userId);
         VipTierDefinition currentTier = resolveTier(volume30d);
-
         VipTierDefinition nextTier = currentTier.tierLevel() < VipTierModels.VIP_TIERS.size() - 1
                 ? VipTierModels.VIP_TIERS.get(currentTier.tierLevel() + 1)
                 : null;
-
         long nextTierVolume = nextTier != null ? nextTier.min30DayVolumeUsd() : currentTier.min30DayVolumeUsd();
         long needed = nextTier != null ? Math.max(0, nextTier.min30DayVolumeUsd() - volume30d) : 0L;
-
         return new UserVipStatusResponse(
                 userId,
                 currentTier.tierLevel(),
@@ -148,7 +140,6 @@ public class VipTierService {
                 : reason.trim();
         ProductLine targetProduct = productLine != null ? productLine : ProductLine.LINEAR_PERPETUAL;
         long scheduleId = userId * 1000L + 900L + vipLevel;
-
         // Disable prior active VIP overrides on this product line so only one VIP tier applies.
         try {
             FeeScheduleQueryResponse existing = tradingFeeService.querySchedules(
@@ -164,7 +155,6 @@ public class VipTierService {
         } catch (RuntimeException ex) {
             log.debug("Prior VIP schedule cleanup skipped for userId={}: {}", userId, ex.getMessage());
         }
-
         Instant now = Instant.now();
         FeeScheduleResponse saved = tradingFeeService.upsertSchedule(new FeeScheduleUpsertRequest(
                 scheduleId,
@@ -200,9 +190,7 @@ public class VipTierService {
             FeeScheduleQueryResponse query = tradingFeeService.querySchedules(
                     productLine, userId, null, FeeScheduleStatus.ACTIVE,
                     new FeeSchedulePageQuery(20, null, FeeSchedulePageQuery.Order.UPDATED_DESC));
-            if (query == null || query.schedules() == null) {
-                return null;
-            }
+            if (query == null || query.schedules() == null) { return null; }
             Instant now = Instant.now();
             return query.schedules().stream()
                     .filter(s -> s.sourceType() == FeeScheduleSourceType.VIP
@@ -221,7 +209,6 @@ public class VipTierService {
     public UserVipStatusResponse evaluateAndApplyUserVip(long userId, ProductLine productLine) {
         UserVipStatusResponse status = getUserVipStatus(userId);
         ProductLine targetProduct = productLine != null ? productLine : ProductLine.LINEAR_PERPETUAL;
-
         try {
             long scheduleId = userId * 1000 + status.currentTierLevel();
             FeeScheduleUpsertRequest request = new FeeScheduleUpsertRequest(
@@ -244,16 +231,13 @@ public class VipTierService {
         } catch (Exception ex) {
             log.warn("Failed to apply VIP fee schedule for userId {}: {}", userId, ex.getMessage());
         }
-
         return status;
     }
 
     VipTierDefinition resolveTier(long volumeUsd) {
         VipTierDefinition best = VipTierModels.VIP_TIERS.getFirst();
         for (VipTierDefinition tier : VipTierModels.VIP_TIERS) {
-            if (volumeUsd >= tier.min30DayVolumeUsd()) {
-                best = tier;
-            }
+            if (volumeUsd >= tier.min30DayVolumeUsd()) { best = tier; }
         }
         return best;
     }

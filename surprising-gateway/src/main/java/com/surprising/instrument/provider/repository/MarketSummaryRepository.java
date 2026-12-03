@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 /** 必要关联只读例外：market_candles提供已关闭1m样本；instruments仅认证instrumentId唯一产品归属。 */
 @Repository
 public class MarketSummaryRepository {
-
     private final JpaSqlOperations jpa;
 
     public MarketSummaryRepository(JpaSqlOperations jpa) { this.jpa = jpa; }

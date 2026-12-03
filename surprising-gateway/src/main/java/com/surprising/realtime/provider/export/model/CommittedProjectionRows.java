@@ -1,7 +1,6 @@
 package com.surprising.realtime.provider.export.model;
 
-import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
+import com.surprising.aeron.protocol.*;
 
 /** 本批提交事实的原生持久化行；不保存在线账户状态或平行历史缓存。 */
 public final class CommittedProjectionRows {
@@ -16,5 +15,4 @@ public final class CommittedProjectionRows {
             long balanceAfterUnits, String referenceType, String reference, String instrumentId,
             String reason, java.sql.Timestamp occurred) { }
     public record FundingTotals(java.math.BigDecimal longPayment, java.math.BigDecimal shortPayment, int positions) { }
-
 }

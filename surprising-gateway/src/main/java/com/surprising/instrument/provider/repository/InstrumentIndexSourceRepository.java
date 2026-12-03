@@ -1,16 +1,15 @@
 package com.surprising.instrument.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentApiModels.IndexSourceConfig;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.util.*;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code instrument_index_sources} 表。 */
 @Repository
 public class InstrumentIndexSourceRepository {
-
     private static final String INSERT_SQL = """
             INSERT INTO instrument_index_sources (
                 instrument_id, product_line, source, enabled, base_url, path, source_symbol, parser,
@@ -23,9 +22,7 @@ public class InstrumentIndexSourceRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public InstrumentIndexSourceRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public InstrumentIndexSourceRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void delete(ProductLine line, int instrumentId) {
         jdbcTemplate.update("DELETE FROM instrument_index_sources WHERE product_line=? AND instrument_id=?", line, instrumentId);

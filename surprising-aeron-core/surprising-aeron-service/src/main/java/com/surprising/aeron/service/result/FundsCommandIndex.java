@@ -1,7 +1,6 @@
 package com.surprising.aeron.service.result;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CommandFingerprint;
+import com.surprising.aeron.protocol.*;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.UUID;

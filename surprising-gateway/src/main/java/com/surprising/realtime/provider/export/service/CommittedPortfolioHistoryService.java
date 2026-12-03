@@ -1,10 +1,9 @@
 package com.surprising.realtime.provider.export.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.repository.*;
+import com.surprising.trading.api.utils.Guards;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;

@@ -1,8 +1,7 @@
 package com.surprising.account.api.client;
 
-import com.surprising.product.api.ProductLine;
 import com.surprising.account.api.model.AccountApiModels.*;
-
+import com.surprising.product.api.ProductLine;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
@@ -14,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient(name = "surprising-gateway", url = "${surprising.clients.account.base-url:${surprising.clients.gateway.url:http://127.0.0.1:9094}}", contextId = "accountRpcApi")
 public interface AccountRpcApi {
-
     @GetMapping("/api/v1/accounts/balance")
     BalanceResponse balance(@RequestParam("userId") @Positive long userId,
                             @RequestParam("asset") @NotBlank String asset);
@@ -40,9 +38,7 @@ public interface AccountRpcApi {
                                       @RequestParam(value = "productLine", required = false)
                                       ProductLine productLine);
 
-    default PositionModeResponse positionMode(long userId) {
-        return positionMode(userId, null);
-    }
+    default PositionModeResponse positionMode(long userId) { return positionMode(userId, null); }
 
     @PostMapping("/api/v1/accounts/position-mode")
     PositionModeResponse updatePositionMode(@Valid @RequestBody PositionModeUpdateRequest request);
@@ -70,7 +66,5 @@ public interface AccountRpcApi {
     PositionQueryResponse positions(@RequestParam("userId") @Positive long userId,
                                     @RequestParam(value = "positionSide", required = false) String positionSide);
 
-    default PositionQueryResponse positions(long userId) {
-        return positions(userId, null);
-    }
+    default PositionQueryResponse positions(long userId) { return positions(userId, null); }
 }

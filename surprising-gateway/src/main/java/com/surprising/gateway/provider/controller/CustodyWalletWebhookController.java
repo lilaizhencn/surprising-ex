@@ -11,12 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class CustodyWalletWebhookController {
-
     private final CustodyWalletWebhookService service;
 
-    public CustodyWalletWebhookController(CustodyWalletWebhookService service) {
-        this.service = service;
-    }
+    public CustodyWalletWebhookController(CustodyWalletWebhookService service) { this.service = service; }
 
     @PostMapping("/api/v1/internal/wallet/webhooks/custody")
     public ResponseEntity<?> receive(@RequestHeader("X-Custody-Event-Id") String eventId,

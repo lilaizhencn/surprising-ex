@@ -1,10 +1,9 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -15,12 +14,9 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MarkPriceCalculator {
-
     private final MarkPriceProperties properties;
 
-    public MarkPriceCalculator(MarkPriceProperties properties) {
-        this.properties = properties;
-    }
+    public MarkPriceCalculator(MarkPriceProperties properties) { this.properties = properties; }
 
     public MarkPriceEvent calculate(String instrumentId,
                                     long sequence,
@@ -43,7 +39,6 @@ public class MarkPriceCalculator {
         long timeUntilFundingSeconds = Math.max(0, Duration.between(now, nextFundingTime).toSeconds());
         BigDecimal fundingFraction = BigDecimal.valueOf(timeUntilFundingSeconds)
                 .divide(BigDecimal.valueOf(intervalHours * 3600L), scale, RoundingMode.HALF_UP);
-
         BigDecimal price1 = indexPrice.multiply(BigDecimal.ONE.add(fundingRate.multiply(fundingFraction)))
                 .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal price2 = book == null ? null : indexPrice.add(basisAverage).setScale(scale, RoundingMode.HALF_UP);
@@ -51,13 +46,11 @@ public class MarkPriceCalculator {
         // 启动/恢复规则：输入不足时直接使用资金费收敛价，不伪造盘口、基差或成交。
         boolean startingMarket = book == null || trade == null;
         BigDecimal rawMark = startingMarket ? price1 : median(List.of(price1, price2, lastTradePrice));
-
         BigDecimal clampLow = indexPrice.multiply(BigDecimal.ONE.subtract(properties.getCalculation().getClampRatio()))
                 .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal clampHigh = indexPrice.multiply(BigDecimal.ONE.add(properties.getCalculation().getClampRatio()))
                 .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal markPrice = rawMark.max(clampLow).min(clampHigh).setScale(scale, RoundingMode.HALF_UP);
-
         PriceStatus status = startingMarket ? PriceStatus.DEGRADED
                 : markPrice.compareTo(rawMark) == 0 ? PriceStatus.HEALTHY : PriceStatus.CLAMPED;
         if (status == PriceStatus.HEALTHY && (funding == null && properties.isFundingRateExpected()
@@ -65,7 +58,6 @@ public class MarkPriceCalculator {
                 || Duration.between(trade.tradeTime(), now).compareTo(properties.getCalculation().getMaxInputAge()) > 0)) {
             status = PriceStatus.DEGRADED;
         }
-
         long markPriceUnits = markPrice.multiply(BigDecimal.valueOf(encoding.quoteScaleUnits()))
                 .setScale(0, RoundingMode.HALF_UP)
                 .longValueExact();

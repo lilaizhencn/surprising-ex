@@ -12,7 +12,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommandStatisticsRepository {
-
     private final JpaSqlOperations jdbc;
 
     public CommandStatisticsRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

@@ -1,11 +1,9 @@
 package com.surprising.realtime.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("surprising.realtime.router")
 public record RealtimeRouterProperties(

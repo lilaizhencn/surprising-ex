@@ -14,13 +14,10 @@ import org.springframework.stereotype.Repository;
 /** User algo reads use only the latest state produced by realtime committed Archive replay. */
 @Repository
 public class AlgoOrderProjectionRepository {
-
     private static final String ORDER_BY = "created_at_epoch_ms DESC,algo_order_id DESC";
     private final JpaSqlOperations jdbc;
 
-    public AlgoOrderProjectionRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public AlgoOrderProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<CoreAlgoOrderView> openOrders(ProductLine product, long userId, String instrumentId, int limit) {
         var args = new ArrayList<Object>(List.of(product.name(), userId));

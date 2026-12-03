@@ -68,9 +68,7 @@ public final class CoreFeePolicySnapshotCodec {
                 policy = new CoreFeePolicyState(policyId, revision, userId,
                         new String(instrumentId, StandardCharsets.UTF_8), buffer.getLong(), buffer.getLong(),
                         buffer.getInt(), readBoolean(buffer), buffer.getLong(), buffer.getLong());
-            } catch (IllegalArgumentException exception) {
-                throw new ProtocolException(exception.getMessage());
-            }
+            } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
             if (policies.put(policyId, policy) != null) throw new ProtocolException("duplicate fee policy snapshot id");
         }
         if (buffer.hasRemaining()) throw new ProtocolException("fee policy snapshot has trailing bytes");

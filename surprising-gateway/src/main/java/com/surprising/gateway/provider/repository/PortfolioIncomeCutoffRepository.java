@@ -1,11 +1,11 @@
 package com.surprising.gateway.provider.repository;
 
-import com.surprising.product.api.ProductLine;
 import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.product.api.ProductLine;
 import java.math.BigInteger;
 import java.util.*;
 import java.util.regex.Pattern;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 /** 必要关联只读例外：core_portfolio_cutoff认证整个用户集的提交前缀，LEFT JOIN同产品/截止时刻的
@@ -14,9 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PortfolioIncomeCutoffRepository {
     private final JpaSqlOperations jdbc;
-    public PortfolioIncomeCutoffRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public PortfolioIncomeCutoffRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
     private static final Pattern ASSET_PATTERN = Pattern.compile("[A-Z0-9]{2,20}");
     private static final Pattern UNITS_PATTERN = Pattern.compile("-?[0-9]{1,40}");
     private final tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
@@ -47,8 +45,6 @@ public class PortfolioIncomeCutoffRepository {
                 units.put(asset, new BigInteger(value));
             }
             return Map.copyOf(units);
-        } catch (RuntimeException malformed) {
-            return null;
-        }
+        } catch (RuntimeException malformed) { return null; }
     }
 }

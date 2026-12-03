@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.trading.api.utils.Guards;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -18,7 +18,6 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class TelegramWebAppInitDataVerifier {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramWebAppInitDataVerifier.class);
     private static final Duration MAX_AUTH_AGE = Duration.ofHours(24);
     private final ObjectMapper objectMapper;
@@ -47,10 +46,7 @@ public class TelegramWebAppInitDataVerifier {
                 String v = URLDecoder.decode(pair.substring(eq + 1), StandardCharsets.UTF_8);
                 if ("hash".equals(k)) receivedHash = v; else params.put(k, v);
             }
-            if (Guards.isBlank(receivedHash) || !isFreshAuthDate(params.get("auth_date"))) {
-                return Optional.empty();
-            }
-
+            if (Guards.isBlank(receivedHash) || !isFreshAuthDate(params.get("auth_date"))) { return Optional.empty(); }
             String dataCheck = params.entrySet().stream()
                     .map(e -> e.getKey() + "=" + e.getValue()).collect(Collectors.joining("\n"));
             byte[] secretKey = Sha256Digests.hmacSha256(
@@ -60,7 +56,6 @@ public class TelegramWebAppInitDataVerifier {
                 log.warn("Telegram WebApp initData hash mismatch!");
                 return Optional.empty();
             }
-
             String userJson = params.get("user");
             if (Guards.isBlank(userJson)) return Optional.empty();
             Map<?, ?> u = objectMapper.readValue(userJson, Map.class);
@@ -77,8 +72,6 @@ public class TelegramWebAppInitDataVerifier {
         if (raw == null) return false;
         try {
             return !Instant.now().isAfter(Instant.ofEpochSecond(Long.parseLong(raw)).plus(MAX_AUTH_AGE));
-        } catch (NumberFormatException ex) {
-            return false;
-        }
+        } catch (NumberFormatException ex) { return false; }
     }
 }

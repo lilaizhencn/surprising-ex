@@ -20,7 +20,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/wallet/withdrawals")
 public class AdminCustodyWithdrawalController {
-
     private final AuthService authService;
     private final CustodyWithdrawalService withdrawalService;
 

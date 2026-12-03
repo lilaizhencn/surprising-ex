@@ -2,12 +2,10 @@ package com.surprising.marketmaker.provider.service;
 
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 
 public interface ReferenceMarketProvider {
-
     ReferenceOrderBookSnapshot snapshot(String instrumentId, ProductLine productLine, InstrumentResponse instrument);
 
     /** Newest third-party prints first. Providers without a trade feed return an empty list. */
@@ -15,7 +13,5 @@ public interface ReferenceMarketProvider {
         return List.of();
     }
 
-    static ReferenceMarketProvider disabled() {
-        return (instrumentId, productLine, instrument) -> null;
-    }
+    static ReferenceMarketProvider disabled() { return (instrumentId, productLine, instrument) -> null; }
 }

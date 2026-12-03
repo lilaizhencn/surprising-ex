@@ -1,21 +1,15 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.risk.RiskMarginCalculator;
-
-import com.surprising.aeron.service.order.*;
-
 import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.core.LeverageLookup;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderCheckService.OrderCheckSummary;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.settlement.DerivativeTradeSettlementService;
-import com.surprising.aeron.service.settlement.SpotTradeSettlementService;
+import com.surprising.aeron.service.risk.*;
+import com.surprising.aeron.service.settlement.*;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import java.util.NavigableSet;
 import org.agrona.collections.Int2ObjectHashMap;
@@ -193,11 +187,9 @@ public final class AccountExposureIndex {
         private int shortCross;
         private int shortIsolated;
         private int orders;
-
         void replaceQuantity(Order previous, Order replacement) {
             replaceQuantity(previous.remainingQuantitySteps(), replacement.remainingQuantitySteps(), previous);
         }
-
         private void replaceQuantity(long previousRemaining, long nextRemaining, Order grouping) {
             CoreOrderSide side = grouping == null ? null : grouping.side();
             CorePositionSide positionSide = grouping == null ? null : grouping.positionSide();
@@ -210,7 +202,6 @@ public final class AccountExposureIndex {
             if (reduce) assignReduceOnly(side, next);
             else assignPending(positionSide, side, next);
         }
-
         private void update(Order order, int direction, long remainingQuantity) {
             long quantityDelta = direction > 0 ? remainingQuantity : Math.negateExact(remainingQuantity);
             long currentQuantity = order.reduceOnly() ? reduceOnly(order.side())
@@ -224,7 +215,6 @@ public final class AccountExposureIndex {
             assignMarginMode(order.positionSide(), order.marginMode(), nextMargin);
             orders = nextOrders;
         }
-
         long pending(CorePositionSide positionSide, CoreOrderSide side) {
             return switch (positionSide) {
                 case NET -> side == CoreOrderSide.BUY ? netBuy : netSell;
@@ -232,9 +222,7 @@ public final class AccountExposureIndex {
                 case SHORT -> side == CoreOrderSide.BUY ? shortBuy : shortSell;
             };
         }
-
         long reduceOnly(CoreOrderSide side) { return side == CoreOrderSide.BUY ? reduceBuy : reduceSell; }
-
         int marginMode(CorePositionSide positionSide, CoreMarginMode marginMode) {
             return switch (positionSide) {
                 case NET -> marginMode == CoreMarginMode.CROSS ? netCross : netIsolated;
@@ -242,9 +230,7 @@ public final class AccountExposureIndex {
                 case SHORT -> marginMode == CoreMarginMode.CROSS ? shortCross : shortIsolated;
             };
         }
-
         boolean empty() { return orders == 0; }
-
         private void assignPending(CorePositionSide positionSide, CoreOrderSide side, long quantity) {
             switch (positionSide) {
                 case NET -> { if (side == CoreOrderSide.BUY) netBuy = quantity; else netSell = quantity; }
@@ -252,12 +238,10 @@ public final class AccountExposureIndex {
                 case SHORT -> { if (side == CoreOrderSide.BUY) shortBuy = quantity; else shortSell = quantity; }
             }
         }
-
         private void assignReduceOnly(CoreOrderSide side, long quantity) {
             if (side == CoreOrderSide.BUY) reduceBuy = quantity;
             else reduceSell = quantity;
         }
-
         private void assignMarginMode(CorePositionSide positionSide, CoreMarginMode marginMode, int count) {
             switch (positionSide) {
                 case NET -> { if (marginMode == CoreMarginMode.CROSS) netCross = count; else netIsolated = count; }
@@ -285,7 +269,6 @@ public final class AccountExposureIndex {
             }
             return new Page(selected.freeze(), 0, true);
         }
-
         private record ImmutableLongArrayArrayBuilder(int limit) {
             ImmutableLongArrayList.Builder builder() { return new ImmutableLongArrayList.Builder(Math.min(limit, 64)); }
         }

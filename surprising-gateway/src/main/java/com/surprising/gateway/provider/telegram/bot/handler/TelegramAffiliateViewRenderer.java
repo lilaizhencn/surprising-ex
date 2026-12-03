@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.affiliate.service.AffiliateService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
@@ -17,7 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 /** Telegram KOL 看板、层级树、团队成员列表、详情与海报的只读渲染器。 */
 @Slf4j
 final class TelegramAffiliateViewRenderer {
-
     private final AffiliateService affiliateService;
     private final TelegramAuthHandler authHandler;
     private final TelegramQrCodeService qrCodeService;
@@ -53,7 +51,6 @@ final class TelegramAffiliateViewRenderer {
                 💡 <i>提示: 您可在此管理团队层级、查看单个成员业绩，以及调整下级分成比例。</i>
                 """.formatted(DIV_LONG, userId, s.ratePpm() / 10000.0, inviteCode, tgDeepLink,
                 s.directCount(), s.teamCount(), s.totalCommission(), s.pendingCommission(), DIV_LONG);
-
         String shareUrl = shareUrl(tgDeepLink, "🚀 加入 Surprising 顶级交易平台！点击专属通道，享永久交易手续费优惠返现！");
         render(botClient, chatId, messageId, text, kb(
                 row(url("🚀 一键转发到 TG 群组 / 好友", shareUrl)),
@@ -92,7 +89,6 @@ final class TelegramAffiliateViewRenderer {
         StringBuilder sb = new StringBuilder("👥 <b>受邀团队成员管理与分成设置</b>\n" + DIV_LONG + "\n");
         List<Map<String, Object>> members = loadMembers(userId);
         TelegramInlineKeyboardMarkup.Builder markup = TelegramInlineKeyboardMarkup.builder();
-
         if (members.isEmpty()) {
             sb.append("<i>您当前暂无下级受邀成员。</i>\n\n💡 点击下方<b>【生成专属二维码海报】</b>发送到 Telegram 群，立即开启推广！\n");
             markup.addRow(cb("🖼 生成推广海报", "kol:poster"));
@@ -122,7 +118,6 @@ final class TelegramAffiliateViewRenderer {
         long userId = authHandler.resolveUserId(tgUser);
         int currentSharePpm = 100000;
         String joinDate = "近期", inviteCount = "0", contributionStr = "0.00 USDT";
-
         for (Map<String, Object> m : loadMembers(userId)) {
             if (memberUserId != Long.parseLong(m.get("userId").toString())) continue;
             if (m.get("sharePpm") instanceof Number n) currentSharePpm = n.intValue();
@@ -132,7 +127,6 @@ final class TelegramAffiliateViewRenderer {
             if (sumUnits > 0) contributionStr = String.format(Locale.ROOT, "%.2f USDT", sumUnits / 1000000.0);
             break;
         }
-
         String text = """
                 👤 <b>下级成员专属管理面板</b>
                 %s
@@ -145,7 +139,6 @@ final class TelegramAffiliateViewRenderer {
 
                 <i>您可以在下方一键调整分配给该成员的佣金比例（从您的佣金中直接切分给他作为扶持激励）：</i>""".formatted(
                 DIV_LONG, memberUserId, joinDate, inviteCount, contributionStr, currentSharePpm / 10000.0);
-
         String pfx = "kol:do_share:" + memberUserId + ":";
         render(botClient, chatId, messageId, text, kb(
                 row(cb("设为 5%", pfx + "50000"), cb("设为 10%", pfx + "100000"), cb("设为 20%", pfx + "200000")),
@@ -167,7 +160,6 @@ final class TelegramAffiliateViewRenderer {
 
                 💡 <i>保存海报并分享给好友，扫码即可直达专属邀请注册页并自动绑定您的短邀请码！</i>""".formatted(
                 DIV_LONG, inviteCode, rateLabel, registrationLink, deepLink);
-
         String shareText = "🚀 受邀开启 AETERN 机构级数字资产交易体验！点击专属通道，最高享 " + rateLabel + "% 手续费返佣！";
         TelegramInlineKeyboardMarkup markup = kb(
                 row(url("🚀 立即转发到 TG", shareUrl(deepLink, shareText))),
@@ -225,9 +217,7 @@ final class TelegramAffiliateViewRenderer {
     private long sumUnits(Object listObj, String field, long userId) {
         if (!(listObj instanceof List<?> list)) return 0L;
         long sum = 0L;
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> m) sum += parseUnits(m.get(field), field, userId);
-        }
+        for (Object item : list) { if (item instanceof Map<?, ?> m) sum += parseUnits(m.get(field), field, userId); }
         return sum;
     }
 

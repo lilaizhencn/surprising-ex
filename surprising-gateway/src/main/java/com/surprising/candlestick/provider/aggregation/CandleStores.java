@@ -1,7 +1,6 @@
 package com.surprising.candlestick.provider.aggregation;
 
 public final class CandleStores {
-
     public static final String CANDLE_STORE = "candlestick-candles";
     public static final String DIRTY_STORE = "candlestick-dirty-candles";
     public static final String CLOSED_M1_WATERMARK_STORE = "candlestick-closed-one-minute-watermarks";

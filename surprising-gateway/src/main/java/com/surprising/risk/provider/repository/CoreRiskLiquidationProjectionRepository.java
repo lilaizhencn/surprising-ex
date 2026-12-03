@@ -4,10 +4,8 @@ import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.risk.api.model.RiskApiModels.*;
-
 import com.surprising.risk.provider.config.RiskProperties;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import java.time.Instant;
 import java.util.List;
 import org.springframework.dao.DataAccessException;
@@ -15,7 +13,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class CoreRiskLiquidationProjectionRepository {
-
     private final JpaSqlOperations jdbcTemplate;
     private final ProductLine productLine;
 

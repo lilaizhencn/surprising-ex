@@ -1,17 +1,16 @@
 package com.surprising.derivatives.lifecycle.repository;
 
-import com.surprising.derivatives.lifecycle.model.LifecycleBusinessSettings;
-import com.surprising.derivatives.lifecycle.model.LifecycleSettingsSnapshot;
+import com.surprising.derivatives.lifecycle.model.*;
+import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.ObjectReader;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectReader;
 
 /** 只访问 lifecycle_business_settings，始终按产品线读取或比较版本更新。 */
 @Repository

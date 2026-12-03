@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface MarketMakerStrategyOverrideStore {
-
     List<com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition> definitions();
 
     com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition saveDefinition(

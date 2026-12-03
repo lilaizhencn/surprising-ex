@@ -1,13 +1,10 @@
 package com.surprising.aeron.model;
 
-import java.util.Objects;
-import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.product.api.ProductLine;
+import java.util.Objects;
 
 /** 条件单和追踪止损的不可变业务记录，保存触发条件、价格来源、追踪极值及触发后的普通订单结果。 */
 public record CoreTriggerOrderState(long triggerOrderId, long userId, String clientTriggerOrderId, String ocoGroupId,

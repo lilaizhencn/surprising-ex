@@ -1,12 +1,10 @@
 package com.surprising.aeron.protocol;
 
-
-import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.WireCodec.Reader;
-import com.surprising.aeron.protocol.WireCodec.Writer;
+import com.surprising.aeron.protocol.WireCodec.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 public final class CoreCancelAllAfterCodec {
     private static final int VERSION = 3;

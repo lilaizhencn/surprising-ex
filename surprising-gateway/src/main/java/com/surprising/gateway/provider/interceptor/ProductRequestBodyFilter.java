@@ -50,17 +50,12 @@ public final class ProductRequestBodyFilter extends OncePerRequestFilter {
 
     private static final class CachedBodyHttpServletRequest extends HttpServletRequestWrapper {
         private final byte[] body;
-
         private CachedBodyHttpServletRequest(HttpServletRequest request, byte[] body) {
             super(request);
             this.body = body;
         }
-
         @Override
-        public ServletInputStream getInputStream() {
-            return new ByteArrayServletInputStream(body);
-        }
-
+        public ServletInputStream getInputStream() { return new ByteArrayServletInputStream(body); }
         @Override
         public BufferedReader getReader() {
             Charset charset = getCharacterEncoding() == null
@@ -71,24 +66,17 @@ public final class ProductRequestBodyFilter extends OncePerRequestFilter {
 
     private static final class ByteArrayServletInputStream extends ServletInputStream {
         private final ByteArrayInputStream input;
-
-        private ByteArrayServletInputStream(byte[] body) {
-            this.input = new ByteArrayInputStream(body);
-        }
-
+        private ByteArrayServletInputStream(byte[] body) { this.input = new ByteArrayInputStream(body); }
         @Override public int read() { return input.read(); }
         @Override public int read(byte[] bytes, int off, int len) { return input.read(bytes, off, len); }
         @Override public boolean isFinished() { return input.available() == 0; }
         @Override public boolean isReady() { return true; }
-
         @Override
         public void setReadListener(ReadListener listener) {
             try {
                 if (!isFinished()) listener.onDataAvailable();
                 if (isFinished()) listener.onAllDataRead();
-            } catch (IOException ex) {
-                listener.onError(ex);
-            }
+            } catch (IOException ex) { listener.onError(ex); }
         }
     }
 }

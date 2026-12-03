@@ -9,7 +9,6 @@ import java.util.Map;
 
 /** Pure integer allocation. Path is root -> direct inviter; all rates are shares of parent quota. */
 public final class CommissionAllocation {
-
   private static final BigInteger SCALE = BigInteger.valueOf(1_000_000);
 
   private CommissionAllocation() {}

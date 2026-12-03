@@ -1,10 +1,8 @@
 package com.surprising.asset.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.asset.model.AssetConfiguration.*;
-import com.surprising.asset.repository.AssetConfigurationChangeRepository;
-import com.surprising.asset.repository.AssetNetworkRepository;
-import com.surprising.asset.repository.AssetRepository;
+import com.surprising.asset.repository.*;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
@@ -74,12 +72,8 @@ public class AssetConfigurationService {
                     .anyMatch(n -> n.depositEnabled() || n.withdrawalEnabled())) {
                 throw new IllegalStateException("disable deposit and withdrawal networks before unlisting the asset");
             }
-            if (!request.depositEnabled()) {
-                networks.disableDepositByAsset(before.assetId());
-            }
-            if (!request.withdrawalEnabled()) {
-                networks.disableWithdrawalByAsset(before.assetId());
-            }
+            if (!request.depositEnabled()) { networks.disableDepositByAsset(before.assetId()); }
+            if (!request.withdrawalEnabled()) { networks.disableWithdrawalByAsset(before.assetId()); }
         } else if (request.revision() != 0) {
             throw new IllegalArgumentException("new asset revision must be zero");
         }
@@ -223,8 +217,6 @@ public class AssetConfigurationService {
     private static void requireOperator(long operatorId) {
         Guards.rejectIf(operatorId <= 0, "authenticated administrator is required");
     }
-
-
 
     private static void requireRegex(String regex, String field) {
         if (Guards.isEmpty(regex)) return;

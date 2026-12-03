@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.AdminPermissionResponse;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;

@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class CustodyWithdrawalReconciliationTask {
-
     private final CustodyWithdrawalService withdrawalService;
 
     public CustodyWithdrawalReconciliationTask(CustodyWithdrawalService withdrawalService) {
@@ -14,7 +13,5 @@ public class CustodyWithdrawalReconciliationTask {
     }
 
     @Scheduled(fixedDelayString = "${surprising.gateway.withdrawal.failure-reconciliation-delay:30s}")
-    public void reconcileFailedWithdrawals() {
-        withdrawalService.reconcileFailedWithdrawals();
-    }
+    public void reconcileFailedWithdrawals() { withdrawalService.reconcileFailedWithdrawals(); }
 }

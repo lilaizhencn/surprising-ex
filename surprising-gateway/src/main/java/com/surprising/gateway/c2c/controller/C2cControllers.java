@@ -1,10 +1,10 @@
 package com.surprising.gateway.c2c.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.controller.advice.C2cHttpErrors;
 import com.surprising.gateway.c2c.model.C2cModels.C2cAdminRequest;
 import com.surprising.gateway.c2c.service.C2cAdminAccessService;
 import com.surprising.gateway.c2c.utils.C2cChatCursors;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import java.util.function.Function;
@@ -15,9 +15,7 @@ final class C2cControllers {
     record ChatCursor(long after, Long before, long afterEvent) {}
     private C2cControllers() {}
 
-    static void require(boolean condition, String message) {
-        Guards.rejectIf(!condition, message);
-    }
+    static void require(boolean condition, String message) { Guards.rejectIf(!condition, message); }
 
     static long version(String value, boolean allowZero, String formatMessage) {
         require(value != null && value.matches("0|[1-9][0-9]{0,18}"), formatMessage);

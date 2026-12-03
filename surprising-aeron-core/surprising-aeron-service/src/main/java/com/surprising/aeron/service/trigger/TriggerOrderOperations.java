@@ -1,12 +1,9 @@
 package com.surprising.aeron.service.trigger;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreTriggerOrderState;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;

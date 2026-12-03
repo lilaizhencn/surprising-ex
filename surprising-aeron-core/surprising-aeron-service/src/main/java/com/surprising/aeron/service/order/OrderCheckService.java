@@ -1,21 +1,11 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
-import com.surprising.aeron.protocol.CommandFingerprint;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.UserAccount;
-import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.TradingCore;
+import com.surprising.aeron.service.account.*;
+import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
 import com.surprising.aeron.service.fee.FeePolicyBook;
@@ -25,8 +15,6 @@ import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.product.ProductTradingRules;
 import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
 import com.surprising.aeron.support.math.*;
-import com.surprising.aeron.support.math.CoreArithmetic;
-import com.surprising.aeron.support.math.CoreContractMath;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
@@ -59,18 +47,15 @@ public final class OrderCheckService {
         private Order order;
         @Getter
         private com.surprising.aeron.model.CoreTriggerOrderState trigger;
-
         public QueuedTriggerMatching(CoreMessage command, Order order,
                 com.surprising.aeron.model.CoreTriggerOrderState trigger) {
             set(command, order, trigger);
         }
-
         public void set(CoreMessage command, Order order, com.surprising.aeron.model.CoreTriggerOrderState trigger) {
             this.command = command;
             this.order = order;
             this.trigger = trigger;
         }
-
         public void clear() {
             this.command = null;
             this.order = null;
@@ -388,7 +373,6 @@ public final class OrderCheckService {
         }
         if (progress != null && (progress.settlementId() != command.settlementId()
                 || progress.settlementPriceTicks() != command.settlementPriceTicks()
-
                 || progress.ordersComplete() != (command.cursorOrderId() == 0)
                 || progress.nextCursorOrderId() != command.cursorOrderId()
                 || progress.nextCursorUserId() != command.cursorUserId())) {
@@ -534,22 +518,18 @@ public final class OrderCheckService {
         private long[] users;
         private boolean[] settlements;
         private int count;
-
         PendingLifecycleRanges(int capacity) {
             symbols = new int[capacity];
             users = new long[capacity];
             settlements = new boolean[capacity];
         }
-
         void ensureCapacity(int capacity) {
             if (symbols.length >= capacity) return;
             symbols = java.util.Arrays.copyOf(symbols, capacity);
             users = java.util.Arrays.copyOf(users, capacity);
             settlements = java.util.Arrays.copyOf(settlements, capacity);
         }
-
         void clear() { count = 0; }
-
         void add(long userId, String instrumentId, boolean settlement) {
             if (instrumentId.isBlank()) return;
             int symbolId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
@@ -558,7 +538,6 @@ public final class OrderCheckService {
             users[index] = userId;
             settlements[index] = settlement;
         }
-
         boolean conflicts(int symbolId, long userId, boolean settlement) {
             for (int index = 0; index < count; index++) if (symbols[index] == symbolId
                         && (settlement || settlements[index] || users[index] == userId)) return true;
@@ -851,7 +830,6 @@ public final class OrderCheckService {
         @lombok.experimental.Accessors(fluent = true, chain = false)
         @lombok.Getter
         private int marginModeCount;
-
         public OrderCheckSummary set(long pendingQuantity, long reduceOnlyQuantity, int marginModeCount) {
             this.pendingQuantity = pendingQuantity;
             this.reduceOnlyQuantity = reduceOnlyQuantity;

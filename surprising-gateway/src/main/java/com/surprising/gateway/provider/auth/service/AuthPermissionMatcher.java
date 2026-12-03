@@ -7,28 +7,19 @@ import java.util.List;
  * 权限码通配符匹配辅助（支持 {@code *} 及前缀通配如 {@code admin.orders.*}）。
  */
 final class AuthPermissionMatcher {
-
     private AuthPermissionMatcher() {
     }
 
     static boolean matches(List<String> permissions, String required) {
-        if (Guards.isEmpty(permissions)) {
-            return false;
-        }
-        if (permissions.contains("*") || permissions.contains(required)) {
-            return true;
-        }
+        if (Guards.isEmpty(permissions)) { return false; }
+        if (permissions.contains("*") || permissions.contains(required)) { return true; }
         for (String permission : permissions) {
-            if (permission != null && permission.contains("*") && wildcardMatches(permission, required)) {
-                return true;
-            }
+            if (permission != null && permission.contains("*") && wildcardMatches(permission, required)) return true;
         }
         String current = required;
         while (current.contains(".")) {
             current = current.substring(0, current.lastIndexOf('.'));
-            if (permissions.contains(current + ".*")) {
-                return true;
-            }
+            if (permissions.contains(current + ".*")) { return true; }
         }
         return false;
     }
@@ -54,9 +45,7 @@ final class AuthPermissionMatcher {
                 return false;
             }
         }
-        while (pi < pLen && pattern.charAt(pi) == '*') {
-            pi++;
-        }
+        while (pi < pLen && pattern.charAt(pi) == '*') { pi++; }
         return pi == pLen;
     }
 

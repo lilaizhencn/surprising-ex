@@ -1,10 +1,10 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.SubscriptionTopic;
 import com.surprising.websocket.api.model.WsApiModels.WsChannel;
 import java.math.BigDecimal;
@@ -112,9 +112,7 @@ public final class MarketListAggregator {
                         new long[] {instrument.priceTickUnits(), scale});
             }
             return encoding;
-        } catch (RuntimeException unavailable) {
-            return Map.of();
-        }
+        } catch (RuntimeException unavailable) { return Map.of(); }
     }
 
     private List<Map<String, String>> quotes(ProductLine product) {
@@ -143,16 +141,10 @@ public final class MarketListAggregator {
         if (node == null || node.isNull() || node.isMissingNode()) return null;
         try {
             return node.isNumber() ? node.decimalValue() : new BigDecimal(node.asString());
-        } catch (NumberFormatException | ArithmeticException invalid) {
-            return null;
-        }
+        } catch (NumberFormatException | ArithmeticException invalid) { return null; }
     }
 
-    private static String plain(BigDecimal price) {
-        return price.stripTrailingZeros().toPlainString();
-    }
+    private static String plain(BigDecimal price) { return price.stripTrailingZeros().toPlainString(); }
 
-    private static String key(ProductLine product, String instrumentId) {
-        return product.name() + ":" + instrumentId;
-    }
+    private static String key(ProductLine product, String instrumentId) { return product.name() + ":" + instrumentId; }
 }

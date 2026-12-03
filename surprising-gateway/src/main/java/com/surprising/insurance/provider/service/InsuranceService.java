@@ -1,30 +1,21 @@
 package com.surprising.insurance.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronLifecycleRetry;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.insurance.api.model.InsuranceCoverageQueryResponse;
-import com.surprising.insurance.api.model.InsuranceFundAdjustmentRequest;
-import com.surprising.insurance.api.model.InsuranceFundBalanceQueryResponse;
-import com.surprising.insurance.api.model.InsuranceFundBalanceResponse;
-import com.surprising.insurance.api.model.InsuranceLedgerQueryResponse;
+import com.surprising.insurance.api.model.*;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
-import com.surprising.insurance.provider.repository.InsuranceCoverageRepository;
-import com.surprising.insurance.provider.repository.InsuranceFundLedgerRepository;
+import com.surprising.insurance.provider.repository.*;
+import com.surprising.trading.api.utils.Guards;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Objects;
-import org.springframework.stereotype.Service;
-import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import org.springframework.stereotype.Service;
 
 @Service
     public class InsuranceService {
-
     private static final String DEFAULT_ACCOUNT_TYPE = "USDT_PERPETUAL";
 
     private final InsuranceProperties properties;
@@ -54,9 +45,7 @@ import java.util.UUID;
     }
 
     private CoverageCycle coverDeficitsInternal() {
-        if (!properties.getCoverage().isEnabled()) {
-            return CoverageCycle.disabled();
-        }
+        if (!properties.getCoverage().isEnabled()) { return CoverageCycle.disabled(); }
         int batchSize = properties.getCoverage().getBatchSize();
         CoreLiquidationWorkView work = aeron.resolutionWork(CoreLiquidationWorkView.Purpose.INSURANCE,
                 0, batchSize, 1_048_576);
@@ -65,9 +54,7 @@ import java.util.UUID;
         for (CoreLiquidationWorkView.Resolution resolution : work.resolutions()) {
             if (coverDeficit(new com.surprising.insurance.provider.model.CoreLiquidationProjection(
                     resolution.liquidationId(), resolution.userId(), resolution.asset(),
-                    resolution.deficitUnits()))) {
-                covered++;
-            }
+                    resolution.deficitUnits()))) { covered++; }
         }
         return new CoverageCycle(true, work.resolutions().size(), covered,
                 work.resolutions().size() - covered);
@@ -121,9 +108,7 @@ import java.util.UUID;
     private boolean coverDeficit(com.surprising.insurance.provider.model.CoreLiquidationProjection deficit) {
         long availableFund = aeron.balance(deficit.asset());
         long coverUnits = InsuranceMath.coverAmount(deficit.deficitUnits(), availableFund);
-        if (coverUnits <= 0) {
-            return false;
-        }
+        if (coverUnits <= 0) { return false; }
         UUID commandId = stableId("INSURANCE_COVER:" + properties.getProductLine() + ':'
                 + deficit.liquidationId() + ':' + deficit.deficitUnits());
         aeron.command(CoreMessageType.RESOLVE_LIQUIDATION, commandId,
@@ -136,9 +121,7 @@ import java.util.UUID;
         return UUID.nameUUIDFromBytes(value.getBytes(StandardCharsets.UTF_8));
     }
 
-    private String accountType() {
-        return normalizeAccountType(properties.getAccountType());
-    }
+    private String accountType() { return normalizeAccountType(properties.getAccountType()); }
 
     private void requireProviderAccountType(String eventAccountType) {
         String providerAccountType = accountType();
@@ -171,8 +154,6 @@ import java.util.UUID;
     }
 
     public record CoverageCycle(boolean enabled, int resolutions, int covered, int unresolved) {
-        static CoverageCycle disabled() {
-            return new CoverageCycle(false, 0, 0, 0);
-        }
+        static CoverageCycle disabled() { return new CoverageCycle(false, 0, 0, 0); }
     }
 }

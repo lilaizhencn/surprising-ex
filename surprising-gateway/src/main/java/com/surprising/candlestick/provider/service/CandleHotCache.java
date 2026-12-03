@@ -1,8 +1,9 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -10,20 +11,17 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
-import io.micrometer.core.instrument.Gauge;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /** K 线热数据本地缓存；Kafka Streams 的 RocksDB 是恢复源，PostgreSQL 只保存关闭快照。 */
 @Component
 public class CandleHotCache {
-
     private static final int MAX_ENTRIES = 100_000;
     /** 按交易对和周期分桶，查询时只访问目标桶的时间范围。 */
     private final ConcurrentMap<BucketKey, NavigableMap<Instant, CandleResponse>> buckets =
@@ -34,9 +32,7 @@ public class CandleHotCache {
     private final LongAdder latestHits = new LongAdder();
     private final LongAdder latestMisses = new LongAdder();
 
-    public CandleHotCache() {
-        this(null, null);
-    }
+    public CandleHotCache() { this(null, null); }
 
     @Autowired
     public CandleHotCache(
@@ -68,9 +64,7 @@ public class CandleHotCache {
     }
 
     public void put(CandleUpdatedEvent event) {
-        if (event == null || event.instrumentId() == null || event.period() == null || event.openTime() == null) {
-            return;
-        }
+        if (event == null || event.instrumentId() == null || event.period() == null || event.openTime() == null) return;
         String instrumentId = event.instrumentId().trim().toUpperCase(Locale.ROOT);
         CandleResponse candle = new CandleResponse(
                 instrumentId, event.period(), event.openTime(), event.closeTime(), event.openPrice(),
@@ -117,9 +111,7 @@ public class CandleHotCache {
         return Optional.of(closeIfExpired(latest.getValue()));
     }
 
-    public int size() {
-        return entryCount.get();
-    }
+    public int size() { return entryCount.get(); }
 
     private void trimIfNeeded() {
         while (entryCount.get() > MAX_ENTRIES) {
@@ -131,13 +123,9 @@ public class CandleHotCache {
                     .filter(entry -> entry != null)
                     .min(Comparator.comparing(entry -> entry.entry().getKey()))
                     .orElse(null);
-            if (oldest == null || !oldest.bucket().remove(oldest.entry().getKey(), oldest.entry().getValue())) {
-                return;
-            }
+            if (oldest == null || !oldest.bucket().remove(oldest.entry().getKey(), oldest.entry().getValue())) return;
             entryCount.decrementAndGet();
-            if (oldest.bucket().isEmpty()) {
-                buckets.remove(oldest.key(), oldest.bucket());
-            }
+            if (oldest.bucket().isEmpty()) { buckets.remove(oldest.key(), oldest.bucket()); }
         }
     }
 

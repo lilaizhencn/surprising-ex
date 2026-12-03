@@ -1,7 +1,7 @@
 package com.surprising.gateway.c2c.utils;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.model.C2cModels.C2cPaymentAccountInput;
+import com.surprising.trading.api.utils.Guards;
 
 /** 无状态资料格式工具；Controller绑定输入，审核时也可重核解密后的存量事实。 */
 public final class C2cPaymentFormats {

@@ -14,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/telegram/broadcasts")
 public class AdminTelegramBroadcastController {
-
     private final AuthService auth;
     private final TelegramBroadcastService broadcasts;
 

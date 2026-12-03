@@ -1,10 +1,10 @@
 package com.surprising.derivatives.lifecycle.config;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.adl.provider.config.AdlProperties;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.risk.provider.config.RiskProperties;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;

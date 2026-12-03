@@ -1,35 +1,23 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.aeron.client.*;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
-
-import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class OrderAeronGateway {
-
     private final AeronClientPool clients;
 
     @Autowired
-    public OrderAeronGateway(AeronClientPool clients) {
-        this.clients = Objects.requireNonNull(clients, "clients");
-    }
+    public OrderAeronGateway(AeronClientPool clients) { this.clients = Objects.requireNonNull(clients, "clients"); }
 
     public CoreCommandOutcome commandOutcome(CoreMessageType type, UUID commandId, long userId, byte[] payload) {
         return clients.commandOutcome(type, commandId, userId, payload);
@@ -156,8 +144,6 @@ public class OrderAeronGateway {
 
     public record PreflightResult(CoreResultCode resultCode,
                                   com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderPreflightView view) {
-        public boolean accepted() {
-            return resultCode == CoreResultCode.NONE && view != null;
-        }
+        public boolean accepted() { return resultCode == CoreResultCode.NONE && view != null; }
     }
 }

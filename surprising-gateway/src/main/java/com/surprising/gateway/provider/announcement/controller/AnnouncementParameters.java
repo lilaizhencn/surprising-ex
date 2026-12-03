@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.announcement.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.content.support.RichArticle;
+import com.surprising.trading.api.utils.Guards;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -76,15 +76,12 @@ final class AnnouncementParameters {
         return List.copyOf(normalized);
     }
 
-    private static String token(String value) {
-        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
-    }
+    private static String token(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
 
     static String normalizeLocale(String value) {
         try { return ContentLocale.require(value).code(); }
         catch (IllegalArgumentException invalid) { throw badRequest(invalid.getMessage()); }
     }
-
 
     static void page(int offset,int limit) {
         if(offset<0 || offset>1000000 || limit<1 || limit>100)throw badRequest("invalid announcement page");

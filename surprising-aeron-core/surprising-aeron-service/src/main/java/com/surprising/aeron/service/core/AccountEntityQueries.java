@@ -1,16 +1,12 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.model.CoreLiquidationState;
-
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
-import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.UserAccount;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.RiskScanner;
 import java.util.Collections;
@@ -26,9 +22,7 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 final class AccountEntityQueries {
     private final AccountBook book;
 
-    AccountEntityQueries(AccountBook book) {
-        this.book = book;
-    }
+    AccountEntityQueries(AccountBook book) { this.book = book; }
 
     UserAccount user(long userId) {
         book.assertOwner();

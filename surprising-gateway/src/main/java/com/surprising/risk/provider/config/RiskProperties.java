@@ -1,17 +1,15 @@
 package com.surprising.risk.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.Getter;
-
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.List;
+import lombok.Getter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @Getter
 @ConfigurationProperties(prefix = "surprising.risk")
 public class RiskProperties {
-
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     private Aeron aeron = new Aeron();
 
@@ -26,7 +24,6 @@ public class RiskProperties {
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 2;
-
         public void setHostnames(List<String> value) {
             if (value == null || (value.size() != 1 && value.size() != 3)
                     || value.stream().anyMatch(host -> Guards.isBlank(host))) {
@@ -47,5 +44,4 @@ public class RiskProperties {
             clientConnections = value;
         }
     }
-
 }

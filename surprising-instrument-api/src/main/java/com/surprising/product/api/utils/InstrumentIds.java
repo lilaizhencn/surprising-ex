@@ -21,9 +21,7 @@ public final class InstrumentIds {
             }
             result = result * 10 + digit - '0';
         }
-        if (result > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("instrumentId exceeds supported range");
-        }
+        if (result > Integer.MAX_VALUE) { throw new IllegalArgumentException("instrumentId exceeds supported range"); }
         return (int) result;
     }
 
@@ -39,9 +37,7 @@ public final class InstrumentIds {
             }
             result = result * 10 + digit - '0';
         }
-        if (result > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("instrumentId exceeds supported range");
-        }
+        if (result > Integer.MAX_VALUE) { throw new IllegalArgumentException("instrumentId exceeds supported range"); }
         return (int) result;
     }
 }

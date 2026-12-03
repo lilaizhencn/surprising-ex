@@ -1,12 +1,11 @@
 package com.surprising.account.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.account.api.model.*;
-
 import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.account.api.model.GatewayAccountModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
+
 /** 实时账户HTTP/本地入口格式绑定；不读取账户或决定资金操作。 */
 public final class AccountInputBinding {
     private AccountInputBinding() { }
@@ -43,9 +42,7 @@ public final class AccountInputBinding {
         return value.trim();
     }
 
-    private static void request(Object request) {
-        Guards.requireNonNull(request, "request is required");
-    }
+    private static void request(Object request) { Guards.requireNonNull(request, "request is required"); }
 
     public static BalanceAdjustmentRequest adjustment(BalanceAdjustmentRequest value) {
         request(value);

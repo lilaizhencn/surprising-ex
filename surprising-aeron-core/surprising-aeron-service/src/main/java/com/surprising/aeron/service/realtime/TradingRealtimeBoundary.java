@@ -1,30 +1,20 @@
 package com.surprising.aeron.service.realtime;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.client.AeronRealtimeReceiver;
-import com.surprising.aeron.client.AeronRealtimeSender;
-import com.surprising.aeron.client.RealtimeOutbox;
+import com.surprising.aeron.client.*;
 import com.surprising.aeron.config.RealtimeConfiguration;
-import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.model.CoreTriggerOrderState;
+import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.UserAccount;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.*;
-import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.risk.RiskMarginCalculator;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.service.Cluster;
 import java.util.*;
-import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -108,9 +98,7 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
         if (capture == null || !leader) return;
         try {
             capture.begin(position, timestamp, 0, state.realtimeExportSequence());
-        } catch (RuntimeException failure) {
-            capture.failed();
-        }
+        } catch (RuntimeException failure) { capture.failed(); }
     }
 
     public void commit(TradingCore state, long position) {
@@ -148,7 +136,6 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
         if (state.realtimeSnapshotPending() || state.realtimeBookPending() || nowNanos < nextSnapshotNanos) return work;
         RealtimeFrame request = requests.poll();
         if (request == null) return work;
-
         nextSnapshotNanos = nowNanos + SNAPSHOT_INTERVAL_NANOS;
         if (request.kind() == RealtimeFrame.Kind.BOOK_REQUEST) {
             state.captureRealtimeBook(request.instrumentId(), committedPosition, clusterTime);
@@ -292,7 +279,6 @@ public static final class StateCapture {
             var v = rawBalances.get(i);
             balances.add(new CoreBalanceView(identities.asset(v.assetId()), v.available(), v.locked()));
         }
-
         var rawReservations = snapshot.reservations();
         var reservations = new java.util.ArrayList<CoreReservationView>(rawReservations.size());
         for (int i = 0; i < rawReservations.size(); i++) {
@@ -304,7 +290,6 @@ public static final class StateCapture {
                     v.consumedUnits(),
                     v.orderQuantitySteps()));
         }
-
         var rawPositions = snapshot.positions();
         var positions = new java.util.ArrayList<CorePositionView>(rawPositions.size());
         for (int i = 0; i < rawPositions.size(); i++) {
@@ -318,7 +303,6 @@ public static final class StateCapture {
                     v.realizedPnlUnits(),
                     v.positionMarginUnits()));
         }
-
         var rawLeverages = snapshot.leverages();
         var leverages = new java.util.ArrayList<CoreLeverageView>(rawLeverages.size());
         for (int i = 0; i < rawLeverages.size(); i++) {
@@ -352,9 +336,7 @@ public static final class StateCapture {
             String assetName = identities.asset(assetId);
             emit(RealtimeFrame.Kind.BALANCE, userId, "", assetName,
                     CoreStateQueryCodec.encodeSingleBalanceUserState(product, userId, assetName, available, locked));
-        } catch (RuntimeException failure) {
-            failed();
-        }
+        } catch (RuntimeException failure) { failed(); }
     }
 
     public void metadata(UserAccount u) {
@@ -383,9 +365,7 @@ public static final class StateCapture {
                     key.instrumentId() + ":" + key.marginMode(),
                     CoreStateQueryCodec.encodeSingleLeverageUserState(
                             product, key.userId(), key.instrumentId(), key.marginMode(), value));
-        } catch (RuntimeException failure) {
-            failed();
-        }
+        } catch (RuntimeException failure) { failed(); }
     }
 
     public void removedPosition(Position p) {
@@ -438,9 +418,7 @@ public static final class StateCapture {
                             o.status().name(),
                             o.revision());
             order(v);
-        } catch (RuntimeException failure) {
-            failed();
-        }
+        } catch (RuntimeException failure) { failed(); }
     }
 
     public void order(CoreOrderStateView o) {

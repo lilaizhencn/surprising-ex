@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -37,8 +36,6 @@ public final class CoreSettlementProgressCodec {
         try {
             return new CoreSettlementProgressView(settlementId, complete == 1, ordersComplete == 1,
                     buffer.getLong(), buffer.getLong(), buffer.getInt(), buffer.getInt(), buffer.getLong());
-        } catch (IllegalArgumentException exception) {
-            throw new ProtocolException(exception.getMessage());
-        }
+        } catch (IllegalArgumentException exception) { throw new ProtocolException(exception.getMessage()); }
     }
 }

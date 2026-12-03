@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.notification.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -18,7 +18,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class DeviceLoginAlertService {
-
     private static final Logger log = LoggerFactory.getLogger(DeviceLoginAlertService.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.systemDefault());
@@ -44,33 +43,24 @@ public class DeviceLoginAlertService {
      */
     @Async
     public void checkAndAlertNewDeviceLogin(long userId, String ipAddress, String userAgent) {
-        if (userId <= 0 || Guards.isBlank(ipAddress)) {
-            return;
-        }
-
+        if (userId <= 0 || Guards.isBlank(ipAddress)) { return; }
         try {
             Instant thirtyDaysAgo = Instant.now().minus(30, ChronoUnit.DAYS);
-
             // 查询过去30天内，排除当前这条登录，是否存在相同的 IP
             int knownIpCount = loginLogRepository.countSuccessfulLoginsFromIpSince(userId, ipAddress.trim(), thirtyDaysAgo);
-
             // 如果该 IP 在过去30天内使用次数为 1（说明本次就是首次）或者为 0，视为新设备/异地登录
             boolean isNewLocation = knownIpCount <= 1;
-
             if (isNewLocation) {
                 String timeStr = TIME_FMT.format(Instant.now());
                 String deviceHint = simplifyUserAgent(userAgent);
-
                 String title = "安全提醒：检测到新设备/异地登录";
                 String body = String.format("您的账号于 %s 从新网络环境 (%s - %s) 登录。如非本人操作，请立即前往安全中心检查活跃会话并修改密码。",
                         timeStr, ipAddress.trim(), deviceHint);
                 String route = "/security";
                 String routeParams = objectMapper.writeValueAsString(Map.of("section", "devices", "ip", ipAddress.trim()));
-
                 // 幂等防重：同一天同一 IP 只发一次
                 String dayKey = DAY_KEY_FMT.format(Instant.now());
                 String idempotencyKey = String.format("LOGIN_ALERT:%d:%s:%s", userId, ipAddress.trim(), dayKey);
-
                 log.info("Triggering new device login alert for userId={}, ip={}", userId, ipAddress);
                 pushDispatcher.publish(userId, "SECURITY", title, body, route, routeParams, idempotencyKey);
             }

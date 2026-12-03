@@ -17,9 +17,7 @@ final class CompletedOrderStore {
     private int[] buckets, next;
     private int[] clientBucketBySlot, clientPrevious;
 
-    CompletedOrderStore() {
-        this(DEFAULT_INITIAL_CAPACITY);
-    }
+    CompletedOrderStore() { this(DEFAULT_INITIAL_CAPACITY); }
 
     CompletedOrderStore(int initialCapacity) {
         int capacity = 128;
@@ -31,7 +29,6 @@ final class CompletedOrderStore {
         java.util.Arrays.fill(entityBucketBySlot, -1);
         ids = new long[capacity];
         users = new long[capacity];
-
         clients = new String[capacity];
         buckets = new int[capacity * 2];
         next = new int[capacity];
@@ -63,7 +60,6 @@ final class CompletedOrderStore {
             unlinkEntity(head);
             unlinkClientSlot(head);
             clients[head] = null;
-
             next[head] = 0;
             head = (head + 1) & (ids.length - 1);
             size--;
@@ -128,7 +124,6 @@ final class CompletedOrderStore {
         if (clients[slot].isEmpty()) {
             clientBucketBySlot[slot] = -1;
             clientPrevious[slot] = 0;
-
             return;
         }
         int bucket = bucket(users[slot], clients[slot]);

@@ -1,14 +1,11 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.service.CustodyWithdrawalPayloadSupport.*;
-
 import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRequest;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.asset.service.AssetConfigurationService;
-import com.surprising.gateway.provider.client.CustodyWalletClient;
-import com.surprising.gateway.provider.client.WithdrawalValuationClient;
+import com.surprising.gateway.provider.client.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels.WithdrawalRecord;
@@ -17,6 +14,7 @@ import com.surprising.gateway.provider.reconciliation.EmergencyWithdrawalCircuit
 import com.surprising.gateway.provider.repository.CustodyWithdrawalRepository;
 import com.surprising.gateway.provider.support.JsonMappers;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -99,7 +97,6 @@ public class CustodyWithdrawalService {
                 request.chain().trim().toUpperCase(Locale.ROOT), request.amount().trim());
         if (request.networkRevision() == null || request.networkRevision() != quote.networkRevision())
             throw new IllegalArgumentException("withdrawal fees or limits changed; request a new quote before confirming");
-
         var routeOpt = assets.findRoute(quote.asset(), quote.chain());
         BigDecimal amountDec = new BigDecimal(quote.amount());
         BigDecimal usdtValue = valuationClient.toUsdt(quote.asset(), amountDec);
@@ -250,7 +247,6 @@ public class CustodyWithdrawalService {
             record = states.markDebited(record.withdrawalId(), "custody wallet withdrawal");
         }
         if ("SUBMITTED".equals(record.status())) return response(record);
-
         UUID withdrawalId = record.withdrawalId();
         Map<String, Object> walletResponse;
         try {
@@ -269,7 +265,6 @@ public class CustodyWithdrawalService {
             if (advanced != null) return advanced;
             throw new WithdrawalUnknownException("custody wallet withdrawal status is unknown", ex);
         }
-
         String walletWithdrawalId = walletResponse == null ? null
                 : stringValue(walletResponse.get("withdrawalId"), stringValue(walletResponse.get("id"), null));
         String walletExtRef = walletResponse == null ? null

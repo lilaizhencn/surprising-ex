@@ -1,8 +1,7 @@
 package com.surprising.aeron.protocol;
 
-
-import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import java.util.Objects;
 /** Public values are immutable; decoder slots belong to one active command. */
 public final class AmendOrderCommand {
     private long originalOrderId;

@@ -1,6 +1,5 @@
 package com.surprising.aeron.protocol;
 
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 /** 注册或更新标的；现货不携带衍生品风险配置，具体产品归属来自命令头。 */
 public record RegisterInstrumentCommand(String instrumentId, String baseAsset, String quoteAsset, String settleAsset,

@@ -1,10 +1,8 @@
 package com.surprising.trading.api.model;
 
-
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 public final class MarketPriceProtection {
-
     public static final long PPM = 1_000_000L;
 
     private MarketPriceProtection() {

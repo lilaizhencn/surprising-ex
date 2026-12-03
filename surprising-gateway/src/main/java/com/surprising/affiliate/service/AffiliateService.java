@@ -1,10 +1,10 @@
 package com.surprising.affiliate.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.affiliate.config.AffiliateProperties;
-import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.model.AffiliateRelationshipException;
+import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.affiliate.repository.AffiliateRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Semaphore;
@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AffiliateService {
-
   private static final String CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   private static final java.security.SecureRandom CODE_RANDOM = new java.security.SecureRandom();
 
@@ -36,9 +35,7 @@ public class AffiliateService {
   /** Read-side fast path: avoids opening a write transaction when profile already exists with a short code. */
   public Profile ensureRegistered(long userId) {
     var existing = repository.findProfile(userId);
-    if (existing.isPresent() && existing.get().inviteCode().length() <= 12) {
-      return existing.get();
-    }
+    if (existing.isPresent() && existing.get().inviteCode().length() <= 12) { return existing.get(); }
     return register(userId, null);
   }
 
@@ -70,20 +67,14 @@ public class AffiliateService {
         sb.append(CODE_ALPHABET.charAt(CODE_RANDOM.nextInt(CODE_ALPHABET.length())));
       }
       String candidate = sb.toString();
-      if (repository.codeOwner(candidate).isEmpty()) {
-        return candidate;
-      }
+      if (repository.codeOwner(candidate).isEmpty()) { return candidate; }
     }
     throw new IllegalStateException("unable to allocate unique short invite code");
   }
 
-  public Settings settings() {
-    return repository.settings(Instant.now());
-  }
+  public Settings settings() { return repository.settings(Instant.now()); }
 
-  public Invitation preview(String raw) {
-    return read(() -> previewRead(raw));
-  }
+  public Invitation preview(String raw) { return read(() -> previewRead(raw)); }
 
   private Invitation previewRead(String raw) {
     String code = code(raw);
@@ -250,9 +241,7 @@ public class AffiliateService {
     });
   }
 
-  public Map<String, Object> overview(long user, String product) {
-    return read(() -> overviewRead(user, product));
-  }
+  public Map<String, Object> overview(long user, String product) { return read(() -> overviewRead(user, product)); }
 
   private <T> T read(Supplier<T> query) {
     if (!reads.tryAcquire()) throw new ResponseStatusException(
@@ -341,9 +330,7 @@ public class AffiliateService {
     );
   }
 
-  public List<TeamTerm> path(long user, Instant at) {
-    return team(user, at).terms();
-  }
+  public List<TeamTerm> path(long user, Instant at) { return team(user, at).terms(); }
 
   public TeamPath team(long user, Instant at) {
     var rows = repository.lineage(user, at, properties.getMaxPathNodes() + 1);

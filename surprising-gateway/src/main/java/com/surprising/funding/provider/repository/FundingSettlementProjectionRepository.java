@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 /** 只读core_funding_settlement_projection；仅确定性提交回放能发布结算完成历史。 */
 @Repository
 public class FundingSettlementProjectionRepository {
-
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
 

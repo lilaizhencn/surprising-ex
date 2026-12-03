@@ -1,17 +1,12 @@
 package com.surprising.aeron.service.trigger.command;
 
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
-import com.surprising.aeron.service.order.*;
-
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.InstrumentId;
-import com.surprising.aeron.protocol.CoreMessage;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-
-import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.index.TriggerOrderIndex;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
 import java.util.UUID;
@@ -88,7 +83,6 @@ public final class TriggerOrderCommands {
         private boolean ocoComplete, finished;
         private java.util.function.BooleanSupplier pending;
         private final ScanMutation reusableMutation = new ScanMutation();
-
         PendingTriggerScan prepare(String instrumentId, RiskScanner.State scan, int remaining) {
             this.instrumentId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
             this.scan = scan;
@@ -105,7 +99,6 @@ public final class TriggerOrderCommands {
             finished = false;
             return this;
         }
-
         @Override public boolean getAsBoolean() {
             for (;;) {
                 if (pending != null) {
@@ -203,7 +196,6 @@ public final class TriggerOrderCommands {
                 pending = beginTriggerExecution(id, scan.priceSequence(), price, at, commandId, false);
             }
         }
-
         private void cancelSiblings(TriggerOrderIndex.TriggerRoute trigger, long cursor, boolean resumed) {
             var siblings = owner.triggerOrderIndex().ocoSiblingsDescending(trigger);
             int count = 0;
@@ -226,24 +218,20 @@ public final class TriggerOrderCommands {
             reusableMutation.prepareSiblings(trigger, cursor, next, work, complete, resumed, siblings);
             submitMutation(trigger.userId());
         }
-
         private void mutateExpire(long userId, long triggerId, long at) {
             reusableMutation.prepareExpire(triggerId, at);
             submitMutation(userId);
         }
-
         private void mutateTrailing(long userId, long triggerId, long highest, long lowest, long activated) {
             reusableMutation.prepareTrailing(triggerId, highest, lowest, activated);
             submitMutation(userId);
         }
-
         private void submitMutation(long userId) {
             reusableMutation.userId = userId;
             pending = reusableMutation;
             owner.accountBook().dispatchControlLanes(
                     1L << owner.accountBook().topology().accountLaneId(userId), reusableMutation);
         }
-
         /** 扫描页复用的账户任务：同一对象分别承担 Lane 操作和 Owner 完成轮询，使用前明确准备一种任务。 */
         private final class ScanMutation implements java.util.function.BooleanSupplier,
                 java.util.function.IntFunction<Object> {
@@ -254,29 +242,24 @@ public final class TriggerOrderCommands {
             private boolean complete, resumed;
             private TriggerOrderIndex.TriggerRoute trigger;
             private it.unimi.dsi.fastutil.longs.LongSortedSet siblings;
-
             void prepareExpire(long triggerId, long at) {
                 clear(); kind = EXPIRE; this.triggerId = triggerId; arg1 = at;
             }
-
             void prepareTrailing(long triggerId, long highest, long lowest, long activated) {
                 clear(); kind = TRAILING; this.triggerId = triggerId;
                 arg1 = highest; arg2 = lowest; arg3 = activated;
             }
-
             void prepareSiblings(TriggerOrderIndex.TriggerRoute trigger,
                                  long cursor, long next, int work, boolean complete, boolean resumed,
                                  it.unimi.dsi.fastutil.longs.LongSortedSet siblings) {
                 clear(); kind = SIBLINGS; this.trigger = trigger; this.cursor = cursor; this.next = next;
                 this.work = work; this.complete = complete; this.resumed = resumed; this.siblings = siblings;
             }
-
             void completeSiblings(TriggerOrderIndex.TriggerRoute trigger,
                                   long next, int work, boolean complete, boolean resumed) {
                 this.trigger = trigger; this.next = next; this.work = work;
                 this.complete = complete; this.resumed = resumed; finishSiblings();
             }
-
             private Object applyMutation() {
                 return switch (kind) {
                     case EXPIRE -> owner.accountBook().triggerOrders().expireTriggerOrder(triggerId, arg1);
@@ -297,7 +280,6 @@ public final class TriggerOrderCommands {
                     default -> throw new IllegalStateException("unknown trigger scan mutation");
                 };
             }
-
             private void finishSiblings() {
                 remaining -= work;
                 if (!complete) {
@@ -309,14 +291,11 @@ public final class TriggerOrderCommands {
                     replaceRiskScan(scan);
                 } else ocoComplete = true;
             }
-
             void clear() {
                 kind = 0; userId = triggerId = arg1 = arg2 = arg3 = cursor = next = 0;
                 work = 0; complete = resumed = false; trigger = null; siblings = null;
             }
-
             @Override public Object apply(int ignoredLaneId) { return applyMutation(); }
-
             @Override public boolean getAsBoolean() {
                 if (!owner.accountBook().pollControlLanes()) return false;
                 Object result = owner.accountBook().controlLaneResult(
@@ -540,7 +519,6 @@ public final class TriggerOrderCommands {
         private long openInterest;
         private boolean accountDispatched;
         private it.unimi.dsi.fastutil.longs.LongSortedSet siblings;
-
         java.util.function.BooleanSupplier prepare(TriggerOrderIndex.TriggerRoute route,
                 long triggerId, long triggerSequence, long price, long triggeredAt, UUID commandId,
                 boolean cancelOco, long childOrderId) {
@@ -563,7 +541,6 @@ public final class TriggerOrderCommands {
             laneId = owner.accountBook().topology().accountLaneId(route.userId());
             return this;
         }
-
         @Override public Object apply(int ignoredLaneId) {
             trigger = executableTrigger(owner.accountBook().triggerOrder(triggerId), triggerSequence, price, decision.symbolId());
             if (trigger == null) return null;
@@ -608,7 +585,6 @@ public final class TriggerOrderCommands {
                 throw failure;
             }
         }
-
         @Override public boolean getAsBoolean() {
             if (!accountDispatched) {
                 owner.accountBook().dispatchControlLanes(1L << laneId, this);

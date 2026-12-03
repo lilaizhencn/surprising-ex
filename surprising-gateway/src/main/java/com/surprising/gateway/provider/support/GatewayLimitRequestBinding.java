@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.support;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayLimitProperties.Group;
 import com.surprising.gateway.provider.product.GatewayProductSelection;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
 import org.springframework.stereotype.Component;
@@ -21,9 +21,7 @@ public final class GatewayLimitRequestBinding {
     public record Request(Group group, ProductLine product, int cost) {}
 
     public Group group(HttpServletRequest request) {
-        if (request.getAttribute(CACHED_GROUP) instanceof Group cached) {
-            return cached;
-        }
+        if (request.getAttribute(CACHED_GROUP) instanceof Group cached) { return cached; }
         String path = request.getRequestURI().toLowerCase(Locale.ROOT);
         String method = request.getMethod();
         boolean read = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
@@ -47,9 +45,7 @@ public final class GatewayLimitRequestBinding {
 
     public boolean isLogin(HttpServletRequest request) {
         String path = request.getRequestURI();
-        if (path.startsWith("/api/v1/telegram/bot/")) {
-            return false;
-        }
+        if (path.startsWith("/api/v1/telegram/bot/")) { return false; }
         return !"GET".equals(request.getMethod()) && (path.startsWith("/api/v1/auth/") || path.startsWith("/api/v1/telegram/"));
     }
 

@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** 共享 {@code price_symbol_leases} 表租约仓储（基于 JPA EntityManager，指数价与标记价共用）。 */
 @Repository
 public class PriceLeaseRepository {
-
     private final ObjectProvider<EntityManager> entityManagerProvider;
 
     public PriceLeaseRepository(ObjectProvider<EntityManager> entityManagerProvider) {

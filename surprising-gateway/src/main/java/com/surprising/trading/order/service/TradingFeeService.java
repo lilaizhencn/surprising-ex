@@ -1,16 +1,12 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.api.model.GatewayTradingModels.*;
-
-import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.product.api.*;
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
-import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.ProductLineConfiguration;
+import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.OrderDomainModels.*;
-
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import java.time.Instant;
 import java.util.List;
@@ -18,7 +14,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TradingFeeService {
-
     private final OrderFeeRepository orderFeeRepository;
     private final InstrumentSnapshotRuleLookup instrumentRuleLookup;
     private final OrderFeeSnapshotLookup feeSnapshotLookup;
@@ -97,9 +92,7 @@ public class TradingFeeService {
         FeeScheduleResponse current = feeScheduleSnapshotCache == null ? null
                 : feeScheduleSnapshotCache.find(productLine, feeScheduleId).orElse(null);
         Guards.rejectStateIf(current == null, "fee schedule not found in JVM snapshot: " + feeScheduleId);
-        if (current.status() == FeeScheduleStatus.DISABLED) {
-            return current;
-        }
+        if (current.status() == FeeScheduleStatus.DISABLED) { return current; }
         FeeScheduleResponse response = new FeeScheduleResponse(current.feeScheduleId(), current.productLine(),
                 current.userId(), current.instrumentId(), current.makerFeeRatePpm(), current.takerFeeRatePpm(),
                 current.sourceType(), current.tierCode(), current.reason(), FeeScheduleStatus.DISABLED,
@@ -152,5 +145,4 @@ public class TradingFeeService {
         }
         return properties.getProductLine();
     }
-
 }

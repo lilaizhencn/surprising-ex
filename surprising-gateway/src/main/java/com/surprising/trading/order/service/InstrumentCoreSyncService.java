@@ -1,14 +1,13 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
-
+import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import java.util.Objects;
 import java.util.UUID;
@@ -138,9 +137,7 @@ public class InstrumentCoreSyncService {
         if (value.supportedTimeInForce()!=null) {
             for (String timeInForce : value.supportedTimeInForce()) {
                 for (CoreTimeInForce supported : CoreTimeInForce.values()) {
-                    if (supported.name().equals(timeInForce)) {
-                        supportedTimeInForce|=1 << (supported.wireCode()-1);
-                    }
+                    if (supported.name().equals(timeInForce)) { supportedTimeInForce|=1 << (supported.wireCode()-1); }
                 }
             }
         }

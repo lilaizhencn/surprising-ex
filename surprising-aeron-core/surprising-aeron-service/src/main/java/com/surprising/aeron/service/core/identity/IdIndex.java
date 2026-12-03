@@ -1,17 +1,13 @@
 package com.surprising.aeron.service.core.identity;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
-import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.ClientOrderIdRegistry;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.order.Order;
+import com.surprising.aeron.service.order.*;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -156,7 +152,6 @@ public final class IdIndex {
             this.allocationRecorded = recorded;
             this.identityRegistered = recorded;
         }
-
         PositionEntry(PositionIdentity identity, String instrumentId, CorePositionSide side, boolean recorded) {
             this.identity = identity;
             this.verifiedInstrumentId = instrumentId;
@@ -164,7 +159,6 @@ public final class IdIndex {
             this.allocationRecorded = recorded;
             this.identityRegistered = recorded;
         }
-
         boolean matches(long userId, String instrumentId, CorePositionSide side) {
             if (identity.userId() != userId) return false;
             if (verifiedSide == side && verifiedInstrumentId != null && verifiedInstrumentId.equals(instrumentId)) {

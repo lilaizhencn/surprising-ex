@@ -1,10 +1,9 @@
 package com.surprising.aeron.service.treasury;
 
+import com.surprising.aeron.model.InstrumentId;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
-
-import com.surprising.aeron.model.CoreStateModels.AssetBalance;
-import com.surprising.aeron.model.InstrumentId;
 import com.surprising.aeron.support.collection.StateMapSupport;
 import java.util.Map;
 import java.util.TreeMap;

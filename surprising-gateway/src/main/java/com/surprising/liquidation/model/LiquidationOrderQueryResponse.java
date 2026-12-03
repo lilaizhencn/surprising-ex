@@ -9,7 +9,6 @@ public record LiquidationOrderQueryResponse(
         boolean hasMore,
         String sort,
         int limit) {
-
     public LiquidationOrderQueryResponse(int count, List<LiquidationOrderResponse> orders) {
         this(count, orders, null, false, "createdAt.desc", count);
     }

@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ProductTransferReconciliationTask {
-
     private final ProductTransferService coordinator;
     private final GatewayProperties properties;
 

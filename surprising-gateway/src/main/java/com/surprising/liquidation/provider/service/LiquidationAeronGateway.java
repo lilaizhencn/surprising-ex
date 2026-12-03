@@ -1,7 +1,6 @@
 package com.surprising.liquidation.provider.service;
 
 import static com.surprising.derivatives.lifecycle.support.AeronGatewaySupport.*;
-
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class LiquidationAeronGateway {
-
     private final LiquidationProperties properties;
     private final AeronClientPool clients;
 

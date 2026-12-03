@@ -1,8 +1,7 @@
 package com.surprising.instrument.api.client;
 
-import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
-
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,7 +9,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient(name = "surprising-gateway", url = "${surprising.clients.instrument.base-url:${surprising.clients.gateway.url:http://127.0.0.1:9094}}", contextId = "instrumentRpcApi")
 public interface InstrumentRpcApi {
-
     @GetMapping("/internal/v1/instruments/latest")
     InstrumentResponse latest(@RequestParam("instrumentId") int instrumentId,
                               @RequestParam("productLine") ProductLine productLine);

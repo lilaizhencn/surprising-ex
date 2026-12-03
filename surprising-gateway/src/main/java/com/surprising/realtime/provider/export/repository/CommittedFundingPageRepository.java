@@ -1,9 +1,9 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedFundingPage;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.FundingCursor;
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
@@ -12,12 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPageRepository {
-
     private final JpaSqlOperations jdbc;
 
-    public CommittedFundingPageRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public CommittedFundingPageRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public boolean insertOrVerify(CommittedFundingPage page) {
         var c = page.command();

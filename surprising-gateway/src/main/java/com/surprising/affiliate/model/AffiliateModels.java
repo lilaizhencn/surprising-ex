@@ -6,15 +6,9 @@ import java.util.List;
 
 /** Amounts and identities are decimal strings on HTTP boundaries, preserving int64 precision. */
 public final class AffiliateModels {
-
   private AffiliateModels() {}
 
-  public record Settings(
-    long version,
-    int referralRatePpm,
-    int kolRatePpm,
-    int settlementHours
-  ) {}
+  public record Settings(long version, int referralRatePpm, int kolRatePpm, int settlementHours) {}
 
   public record SettingsInput(
     @Min(0) @Max(1000000) int referralRatePpm,
@@ -63,12 +57,7 @@ public final class AffiliateModels {
     String acceptedBy
   ) {}
 
-  public record TeamTerm(
-    long termId,
-    long parentId,
-    long childId,
-    int sharePpm
-  ) {}
+  public record TeamTerm(long termId, long parentId, long childId, int sharePpm) {}
 
   public record Node(long userId, boolean kolEnabled, Integer ratePpm) {}
 
@@ -78,14 +67,7 @@ public final class AffiliateModels {
 
   public record BatchResult(int processed, boolean more, boolean busy) {}
 
-  public record Allocation(
-    long userId,
-    long receivedUnits,
-    long delegatedUnits,
-    long retainedUnits,
-    Long termId,
-    int sharePpm
-  ) {}
+  public record Allocation(long userId, long receivedUnits, long delegatedUnits, long retainedUnits, Long termId, int sharePpm) {}
 
   public record Fee(
     long clusterPosition,

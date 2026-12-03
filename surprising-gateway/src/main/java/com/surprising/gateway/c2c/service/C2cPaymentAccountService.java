@@ -1,20 +1,13 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
+import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cModels.C2cPaymentAccountInput.Details;
+import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.utils.C2cPaymentFormats;
-
-import com.surprising.gateway.c2c.exception.C2cProblem;
-
-import com.surprising.gateway.c2c.repository.C2cAdsRepository;
-
-import com.surprising.gateway.c2c.repository.C2cAttachmentRepository;
-import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
-import com.surprising.gateway.c2c.repository.C2cPaymentMethodRepository;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
-import com.surprising.gateway.provider.auth.service.TotpService;
+import com.surprising.gateway.provider.auth.service.*;
+import com.surprising.trading.api.utils.Guards;
 import java.text.Normalizer;
 import java.time.Instant;
 import java.util.*;
@@ -41,9 +34,7 @@ public class C2cPaymentAccountService {
         this.secrets=secrets; this.json=json; this.compliance=compliance;
     }
 
-    public List<C2cPaymentAccount> list(long userId) {
-        return accounts.byUser(userId);
-    }
+    public List<C2cPaymentAccount> list(long userId) { return accounts.byUser(userId); }
 
     public C2cPaymentAccount get(long userId, UUID id, boolean requireApproved) {
         var account=accounts.find(userId,id).orElseThrow(()->new IllegalArgumentException("收款账号不存在"));
@@ -136,5 +127,4 @@ public class C2cPaymentAccountService {
         // 与下单相同：先锁广告，再变更收款账号，阻止旧报价使用新账号。
         ads.pauseUsingPaymentAccount(userId,accountId);
     }
-
 }

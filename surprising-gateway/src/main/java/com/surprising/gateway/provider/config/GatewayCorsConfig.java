@@ -27,5 +27,4 @@ public class GatewayCorsConfig {
         source.registerCorsConfiguration("/ws/v1", ws);
         return source;
     }
-
 }

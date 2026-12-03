@@ -1,15 +1,12 @@
 package com.surprising.adl.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.adl.api.AdlApiPaths;
-import com.surprising.adl.api.model.AdlEventQueryResponse;
-import com.surprising.adl.api.model.AdlQueueQueryResponse;
-import com.surprising.adl.provider.service.AdlRuntimeConfigService;
-import com.surprising.adl.provider.service.AdlService;
-import java.util.Map;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.adl.api.model.*;
 import com.surprising.adl.provider.model.AdlEventPageQuery;
+import com.surprising.adl.provider.service.*;
+import com.surprising.trading.api.utils.*;
 import java.time.DateTimeException;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +20,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(AdlApiPaths.API_V1)
 public class AdlController {
-
     private final AdlService adlService;
     private final AdlRuntimeConfigService runtimeConfigService;
 
@@ -143,14 +139,10 @@ public class AdlController {
             var after = AdminCursorPage.decodeCursor(cursor);
             return new AdlEventPageQuery(limit, after == null ? null : after.timestamp(),
                     after == null ? 0L : after.id(), order.equals("createdAt.desc"));
-        } catch (DateTimeException invalid) {
-            throw new IllegalArgumentException("invalid cursor", invalid);
-        }
+        } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
 
-    private String optionalAsset(String asset) {
-        return Guards.isBlank(asset) ? null : normalizeAsset(asset);
-    }
+    private String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
 
     private String normalizeAsset(String asset) {
         if (asset == null || !asset.trim().toUpperCase().matches("[A-Z0-9]{2,20}")) {
@@ -162,5 +154,4 @@ public class AdlController {
     private String optionalInstrument(String value) {
         return Guards.isBlank(value) ? null : value.trim().toUpperCase();
     }
-
 }

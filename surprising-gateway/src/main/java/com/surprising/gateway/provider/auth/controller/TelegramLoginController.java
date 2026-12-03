@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.auth.service.TelegramLoginService;
-
+import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
@@ -29,9 +28,7 @@ public class TelegramLoginController {
             @RequestBody(required = false) Start request) {
         try {
             return noStore().body(login.start(deviceId, request != null && Boolean.TRUE.equals(request.returnToApp())));
-        } catch (IllegalStateException failure) {
-            throw unavailable();
-        }
+        } catch (IllegalStateException failure) { throw unavailable(); }
     }
 
     @GetMapping(value = "/callback", produces = MediaType.TEXT_HTML_VALUE)
@@ -43,9 +40,7 @@ public class TelegramLoginController {
             result = login.callback(state, code, error);
         } catch (IllegalArgumentException invalid) {
             status = 400;
-        } catch (RuntimeException unavailable) {
-            status = 503;
-        }
+        } catch (RuntimeException unavailable) { status = 503; }
         boolean success = result != null && result.success();
         String title = success ? "授权完成" : "授权未完成";
         String message = success ? "请返回 Surprising 继续登录。" : "请返回 Surprising 重新发起登录。";
@@ -74,9 +69,7 @@ public class TelegramLoginController {
         try {
             var result = login.complete(request.flowId(), request.verifier(), deviceId, clients.bind(http));
             return result == null ? noStore().body(new Pending(true)) : noStore().body(result);
-        } catch (IllegalStateException failure) {
-            throw unavailable();
-        }
+        } catch (IllegalStateException failure) { throw unavailable(); }
     }
 
     private com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler.StatusException unavailable() {
@@ -98,9 +91,7 @@ public class TelegramLoginController {
         try {
             var result = login.loginWebApp(request.initData(), clients.bind(http));
             return noStore().body(result);
-        } catch (IllegalStateException failure) {
-            throw unavailable();
-        }
+        } catch (IllegalStateException failure) { throw unavailable(); }
     }
 
     public record Start(Boolean returnToApp) {}

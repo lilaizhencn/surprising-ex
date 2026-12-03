@@ -1,11 +1,9 @@
 package com.surprising.instrument.api.utils;
 
-import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-
 import com.surprising.instrument.api.InstrumentEventKeys;
+import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.product.api.ProductLine;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import tools.jackson.databind.ObjectMapper;
@@ -14,7 +12,6 @@ import tools.jackson.databind.ObjectMapper;
  * 统一处理各业务模块的合约快照初始化和增量事件校验。
  */
 public final class InstrumentSnapshotSupport {
-
     private InstrumentSnapshotSupport() {
     }
 
@@ -74,14 +71,10 @@ public final class InstrumentSnapshotSupport {
                                           String serviceName) {
         try {
             InstrumentEvent event = decode(objectMapper, record);
-            if (event.productLine() != productLine) {
-                return event;
-            }
+            if (event.productLine() != productLine) { return event; }
             apply(snapshotCache, record.key(), event, productLine, serviceName);
             return event;
-        } catch (Exception ex) {
-            throw new IllegalStateException(serviceName + "合约快照更新失败", ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException(serviceName + "合约快照更新失败", ex); }
     }
 
     /**
@@ -96,9 +89,7 @@ public final class InstrumentSnapshotSupport {
             InstrumentEvent event = decode(objectMapper, record);
             apply(snapshotCache, record.key(), event, event.productLine(), serviceName);
             return event;
-        } catch (Exception ex) {
-            throw new IllegalStateException(serviceName + "合约快照更新失败", ex);
-        }
+        } catch (Exception ex) { throw new IllegalStateException(serviceName + "合约快照更新失败", ex); }
     }
 
     private static InstrumentEvent decode(ObjectMapper objectMapper,

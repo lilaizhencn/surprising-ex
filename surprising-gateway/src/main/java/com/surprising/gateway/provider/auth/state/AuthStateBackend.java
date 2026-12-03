@@ -9,7 +9,6 @@ import java.util.function.Consumer;
  * ttl 为 null 表示永不过期。
  */
 public interface AuthStateBackend {
-
     /** 读取整个 hash；key 不存在返回空 map。 */
     Map<String, String> hashGet(String key);
 

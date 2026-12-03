@@ -1,17 +1,14 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.affiliate.model.AffiliateModels;
 import com.surprising.affiliate.repository.AffiliateRepository;
 import com.surprising.affiliate.service.AffiliateService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
+import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.service.*;
+import com.surprising.trading.api.utils.Guards;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -26,7 +23,6 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 public class TelegramAffiliateHandler {
-
     private final AffiliateService affiliateService;
     private final AffiliateRepository affiliateRepository;
     private final TelegramAuthHandler authHandler;

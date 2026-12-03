@@ -1,7 +1,6 @@
 package com.surprising.realtime.api;
 
 import com.surprising.aeron.protocol.*;
-
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.util.*;
 
@@ -25,7 +24,6 @@ public record UserReadView(
             long marginRatioPpm,
             String status) {
         private static final CorePositionSide[] POSITION_SIDES = CorePositionSide.values();
-
         public static PositionRisk decode(RealtimeFrame frame) {
             var b =
                     java.nio.ByteBuffer.wrap(frame.payload())

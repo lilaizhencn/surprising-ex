@@ -13,12 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class TradingFeeRateController {
-
     private final TradingFeeService tradingFeeService;
 
-    public TradingFeeRateController(TradingFeeService tradingFeeService) {
-        this.tradingFeeService = tradingFeeService;
-    }
+    public TradingFeeRateController(TradingFeeService tradingFeeService) { this.tradingFeeService = tradingFeeService; }
 
     @GetMapping("/api/v1/trading/fees/effective")
     public EffectiveTradingFeeResponse effectiveFee(

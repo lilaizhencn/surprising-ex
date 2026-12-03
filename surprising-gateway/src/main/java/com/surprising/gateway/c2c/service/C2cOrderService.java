@@ -1,8 +1,6 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.c2c.service.C2cServices.*;
-
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
@@ -11,6 +9,7 @@ import com.surprising.gateway.c2c.utils.C2cMoney;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;

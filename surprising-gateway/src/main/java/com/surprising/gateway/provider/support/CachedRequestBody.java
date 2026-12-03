@@ -6,7 +6,6 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Shared request attribute keys and lazy JSON tree cache populated by ProductRequestBodyFilter. */
 public final class CachedRequestBody {
-
     public static final String BODY = "com.surprising.gateway.provider.interceptor.ProductRequestBodyFilter.body";
     private static final String JSON_TREE = "com.surprising.gateway.provider.interceptor.ProductRequestBodyFilter.jsonTree";
 
@@ -20,9 +19,7 @@ public final class CachedRequestBody {
             return cached.tree();
         }
         JsonNode tree = mapper.readTree(body);
-        if (request != null) {
-            request.setAttribute(JSON_TREE, new CachedJsonTree(body, tree));
-        }
+        if (request != null) { request.setAttribute(JSON_TREE, new CachedJsonTree(body, tree)); }
         return tree;
     }
 }

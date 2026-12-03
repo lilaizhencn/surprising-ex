@@ -28,33 +28,20 @@ public final class CandlestickApiModels {
         H12("12h", Duration.ofHours(12)),
         D1("1d", Duration.ofDays(1)),
         W1("1w", Duration.ofDays(7));
-
         private final String code;
         private final Duration duration;
-
         CandlePeriod(String code, Duration duration) {
             this.code = code;
             this.duration = duration;
         }
-
-        public String code() {
-            return code;
-        }
-
-        public Duration duration() {
-            return duration;
-        }
-
+        public String code() { return code; }
+        public Duration duration() { return duration; }
         public Instant floor(Instant instant) {
             long bucketMillis = duration.toMillis();
             long epochMillis = instant.toEpochMilli();
             return Instant.ofEpochMilli(Math.floorDiv(epochMillis, bucketMillis) * bucketMillis);
         }
-
-        public Instant closeTime(Instant openTime) {
-            return openTime.plus(duration);
-        }
-
+        public Instant closeTime(Instant openTime) { return openTime.plus(duration); }
         public static CandlePeriod fromCode(String code) {
             String normalized = code == null ? "" : code.trim().toLowerCase(Locale.ROOT);
             return Arrays.stream(values())
@@ -144,14 +131,11 @@ public final class CandlestickApiModels {
             @NotNull TradeSide side,
             String makerOrderId,
             String takerOrderId) {
-
         /**
          * Stable idempotency key used by the RocksDB dedupe state store.
          */
         public String idempotencyKey() {
-            if (Guards.hasText(tradeId)) {
-                return "trade:" + tradeId.trim();
-            }
+            if (Guards.hasText(tradeId)) { return "trade:" + tradeId.trim(); }
             return "sequence:" + sequence;
         }
     }

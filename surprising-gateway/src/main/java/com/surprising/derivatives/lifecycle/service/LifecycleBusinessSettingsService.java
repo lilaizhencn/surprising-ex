@@ -1,15 +1,14 @@
 package com.surprising.derivatives.lifecycle.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.adl.provider.config.AdlProperties;
+import com.surprising.derivatives.lifecycle.model.*;
+import com.surprising.derivatives.lifecycle.repository.LifecycleBusinessSettingsRepository;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.insurance.provider.config.InsuranceProperties;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
-import com.surprising.risk.provider.config.RiskProperties;
-import com.surprising.derivatives.lifecycle.model.LifecycleBusinessSettings;
-import com.surprising.derivatives.lifecycle.model.LifecycleSettingsSnapshot;
-import com.surprising.derivatives.lifecycle.repository.LifecycleBusinessSettingsRepository;
 import com.surprising.product.api.ProductLine;
+import com.surprising.risk.provider.config.RiskProperties;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
 import java.time.Duration;
 import java.time.Instant;
@@ -64,9 +63,7 @@ public class LifecycleBusinessSettingsService {
         return installIfNewer(saved);
     }
     public void reload() {
-        if (!line.isDerivative()) {
-            return;
-        }
+        if (!line.isDerivative()) { return; }
         var value = settings.find(line);
         Guards.rejectStateIf(value == null, "lifecycle business settings are missing");
         installIfNewer(value);
@@ -75,9 +72,7 @@ public class LifecycleBusinessSettingsService {
     private LifecycleSettingsSnapshot installIfNewer(LifecycleSettingsSnapshot value) {
         while (true) {
             var previous = current.get();
-            if (previous != null && previous.version() >= value.version()) {
-                return previous;
-            }
+            if (previous != null && previous.version() >= value.version()) { return previous; }
             if (current.compareAndSet(previous, value)) {
                 applyToProperties(value);
                 events.publishEvent(value);

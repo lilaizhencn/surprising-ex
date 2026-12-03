@@ -11,12 +11,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/admin/websocket")
 public class WebSocketAdminController {
-
     private final SubscriptionRegistry registry;
 
-    public WebSocketAdminController(SubscriptionRegistry registry) {
-        this.registry = registry;
-    }
+    public WebSocketAdminController(SubscriptionRegistry registry) { this.registry = registry; }
 
     @GetMapping("/metrics")
     public WebSocketAdminMetrics metrics(

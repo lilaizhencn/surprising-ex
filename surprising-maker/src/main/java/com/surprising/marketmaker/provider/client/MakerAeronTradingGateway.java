@@ -1,37 +1,12 @@
 package com.surprising.marketmaker.provider.client;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.client.SurprisingAeronClient;
-import com.surprising.aeron.protocol.AmendOrderBatchCommand;
-import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CancelOrderBatchCommand;
-import com.surprising.aeron.protocol.CancelOrderCommand;
+import com.surprising.aeron.client.*;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreCommandResultCodec;
-
-import com.surprising.aeron.protocol.CoreMessageType;
-
-import com.surprising.aeron.protocol.CoreOrderStateView;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
-import io.aeron.CommonContext;
+import com.surprising.trading.api.utils.Guards;
 import io.aeron.driver.MediaDriver;
 import jakarta.annotation.PreDestroy;
 import java.nio.ByteBuffer;
@@ -44,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
@@ -59,7 +33,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class MakerAeronTradingGateway implements AutoCloseable {
-
     private final boolean enabled;
     private final List<String> hostnames;
     private final String egressHostname;
@@ -149,9 +122,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         byte[] payload = TradingCommandCodec.encodePlaceOrder(command);
         CoreCommandOutcome outcome = pool.commandOutcome(CoreMessageType.PLACE_ORDER, commandId, request.userId(), payload);
         CoreResponse response = terminalAppliedResponse(outcome);
-        if (response == null) {
-            return failedReceipt(commandId, List.of(orderId), outcome);
-        }
+        if (response == null) { return failedReceipt(commandId, List.of(orderId), outcome); }
         CoreCommandResultView decoded = CoreCommandResultCodec.decode(response.data());
         OrderResponse order = decoded.orders().stream()
                 .filter(item -> item.orderId() == orderId)
@@ -177,9 +148,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         byte[] payload = TradingOrderBatchCodec.encodePlaceOrderBatch(new PlaceOrderBatchCommand(commands));
         CoreCommandOutcome outcome = pool.commandOutcome(CoreMessageType.PLACE_ORDER_BATCH, commandId, userId, payload);
         CoreResponse response = terminalAppliedResponse(outcome);
-        if (response == null) {
-            return failedReceipt(commandId, prospectiveIds, outcome);
-        }
+        if (response == null) { return failedReceipt(commandId, prospectiveIds, outcome); }
         CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(response.data());
         List<OrderBatchItemResponse> items = batch.items().stream()
                 .map(item -> new OrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
@@ -212,9 +181,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         byte[] payload = TradingOrderBatchCodec.encodeAmendOrderBatch(new AmendOrderBatchCommand(commands));
         CoreCommandOutcome outcome = pool.commandOutcome(CoreMessageType.AMEND_ORDER_BATCH, commandId, userId, payload);
         CoreResponse response = terminalAppliedResponse(outcome);
-        if (response == null) {
-            return failedReceipt(commandId, prospectiveIds, outcome);
-        }
+        if (response == null) { return failedReceipt(commandId, prospectiveIds, outcome); }
         CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(response.data());
         List<AmendOrderBatchItemResponse> items = batch.items().stream()
                 .map(item -> new AmendOrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
@@ -237,9 +204,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         byte[] payload = TradingOrderBatchCodec.encodeCancelOrderBatch(new CancelOrderBatchCommand(commands));
         CoreCommandOutcome outcome = pool.commandOutcome(CoreMessageType.CANCEL_ORDER_BATCH, commandId, userId, payload);
         CoreResponse response = terminalAppliedResponse(outcome);
-        if (response == null) {
-            return failedReceipt(commandId, prospectiveIds, outcome);
-        }
+        if (response == null) { return failedReceipt(commandId, prospectiveIds, outcome); }
         CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(response.data());
         List<OrderBatchItemResponse> items = batch.items().stream()
                 .map(item -> new OrderBatchItemResponse(item.index(), item.status() == ResponseStatus.APPLIED,
@@ -385,9 +350,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     private static byte[] sha256(String input) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(input.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException(ex);
-        }
+        } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
     }
 
     private static List<String> parseHostnames(String raw) {

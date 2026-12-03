@@ -1,8 +1,8 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import java.util.Optional;
@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 /** 直接从本地合约 JVM 快照读取下单规则。 */
 @Service
 public class InstrumentSnapshotRuleLookup {
-
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
 
@@ -37,5 +36,4 @@ public class InstrumentSnapshotRuleLookup {
                 value.minNotionalUnits(), value.maxNotionalUnits(), value.notionalMultiplierUnits(),
                 value.maxLeveragePpm(), value.initialMarginRatePpm());
     }
-
 }

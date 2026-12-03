@@ -25,23 +25,14 @@ public final class WsApiModels {
         POSITIONS("positions", false),
         ACCOUNT_RISK("accountRisk", false),
         POSITION_RISK("positionRisk", false);
-
         private final String code;
         private final boolean publicChannel;
-
         WsChannel(String code, boolean publicChannel) {
             this.code = code;
             this.publicChannel = publicChannel;
         }
-
-        public String code() {
-            return code;
-        }
-
-        public boolean isPublicChannel() {
-            return publicChannel;
-        }
-
+        public String code() { return code; }
+        public boolean isPublicChannel() { return publicChannel; }
         public static WsChannel fromCode(String value) {
             String trimmed = value == null ? "" : value.trim();
             String normalized = trimmed.toLowerCase(Locale.ROOT);
@@ -67,7 +58,6 @@ public final class WsApiModels {
             @Size(max = 32) String productLine,
             @Size(max = 4096) String token,
             Integer depth) {
-
         public WsClientCommand(String op,
                                String id,
                                String channel,
@@ -76,7 +66,6 @@ public final class WsApiModels {
                                Long userId) {
             this(op, id, channel, instrumentId, period, userId, null, null, null);
         }
-
         public WsClientCommand(String op,
                                String id,
                                String channel,
@@ -99,30 +88,24 @@ public final class WsApiModels {
             Object data,
             String error,
             Instant eventTime) {
-
         public static WsServerMessage ack(String id, SubscriptionTopic topic) {
             return new WsServerMessage("subscribed", id, topic.channel().code(), topic.instrumentId(), topic.period(),
                     topic.userId(), topic.productLine(), null, null, Instant.now());
         }
-
         public static WsServerMessage unack(String id, SubscriptionTopic topic) {
             return new WsServerMessage("unsubscribed", id, topic.channel().code(), topic.instrumentId(), topic.period(),
                     topic.userId(), topic.productLine(), null, null, Instant.now());
         }
-
         public static WsServerMessage event(SubscriptionTopic topic, Object data, Instant eventTime) {
             return new WsServerMessage("event", null, topic.channel().code(), topic.instrumentId(), topic.period(),
                     topic.userId(), topic.productLine(), data, null, eventTime);
         }
-
         public static WsServerMessage pong(String id) {
             return new WsServerMessage("pong", id, null, null, null, null, null, null, null, Instant.now());
         }
-
         public static WsServerMessage authenticated(String id, long userId) {
             return new WsServerMessage("authenticated", id, null, null, null, userId, null, null, null, Instant.now());
         }
-
         public static WsServerMessage error(String id, String error) {
             return new WsServerMessage("error", id, null, null, null, null, null, null, error, Instant.now());
         }

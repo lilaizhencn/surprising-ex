@@ -37,17 +37,7 @@ public final class GridStrategyModels {
             Instant createdAt
     ) {}
 
-    public record GridLevel(
-            int levelIndex,
-            long priceTicks,
-            String side,
-            long quantitySteps,
-            long orderId,
-            String status
-    ) {}
+    public record GridLevel(int levelIndex, long priceTicks, String side, long quantitySteps, long orderId, String status) {}
 
-    public record GridStrategyDetailResponse(
-            GridStrategyRecord strategy,
-            List<GridLevel> levels
-    ) {}
+    public record GridStrategyDetailResponse(GridStrategyRecord strategy, List<GridLevel> levels) {}
 }

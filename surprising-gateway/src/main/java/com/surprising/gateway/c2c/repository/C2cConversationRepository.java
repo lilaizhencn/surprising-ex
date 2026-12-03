@@ -1,10 +1,7 @@
 package com.surprising.gateway.c2c.repository;
 
-import com.surprising.gateway.c2c.model.C2cChatRows.Inbox;
-import com.surprising.gateway.c2c.model.C2cChatRows.LastMessage;
-import com.surprising.gateway.c2c.model.C2cChatRows.OrderSummary;
+import com.surprising.gateway.c2c.model.C2cChatRows.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import java.sql.ResultSet;
 import java.sql.SQLException;

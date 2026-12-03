@@ -3,7 +3,6 @@ package com.surprising.trading.order.repository;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.order.model.OrderDomainModels.*;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -13,7 +12,6 @@ import tools.jackson.databind.ObjectMapper;
 /** 仅访问 order_business_settings；所有查询与 CAS 更新均限定产品线。 */
 @Repository
 public class OrderBusinessSettingsRepository {
-
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
 

@@ -1,22 +1,11 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayPermissionRepository;
-import com.surprising.gateway.provider.auth.repository.LoginSessionRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayRolePermissionRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayRoleRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRoleRepository;
-
-import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.repository.GatewayPermissionRepository.PermissionRecord;
 import com.surprising.gateway.provider.auth.repository.GatewayRoleRepository.RoleRecord;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository.UserCredential;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository.UserRecord;
+import com.surprising.gateway.provider.auth.repository.GatewayUserRepository.*;
+import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -32,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class AuthPersistenceService {
-
     private final GatewayUserRepository userRepository;
     private final GatewayRoleRepository roleRepository;
     private final GatewayPermissionRepository permissionRepository;
@@ -98,9 +86,7 @@ public class AuthPersistenceService {
         return userRepository.findCredentialByPhone(phone);
     }
 
-    public Optional<UserCredential> credential(long userId) {
-        return userRepository.findCredentialByUserId(userId);
-    }
+    public Optional<UserCredential> credential(long userId) { return userRepository.findCredentialByUserId(userId); }
 
     public Optional<AuthenticatedUser> user(long userId) {
         return userRepository.find(userId).map(user -> toAuthenticatedUser(user, roles(userId)));
@@ -175,9 +161,7 @@ public class AuthPersistenceService {
                 .toList();
     }
 
-    public List<AdminPermissionResponse> permissions() {
-        return permissionRepository.findAllResponses();
-    }
+    public List<AdminPermissionResponse> permissions() { return permissionRepository.findAllResponses(); }
 
     public List<String> rolePermissions(String roleCode) {
         RoleRecord role = roleRepository.requireByCode(roleCode);
@@ -231,9 +215,7 @@ public class AuthPersistenceService {
         return sessions.create(userId,ttl,userAgent,ipAddress,deviceId,now);
     }
 
-    public void revokeSession(long sessionId, Instant now) {
-        sessions.revoke(sessionId, now);
-    }
+    public void revokeSession(long sessionId, Instant now) { sessions.revoke(sessionId, now); }
 
     public AdminCursorPage.CursorPage<AdminSessionResponse> sessionsPage(Long userId,
                                                                                       Boolean active,
@@ -241,13 +223,9 @@ public class AuthPersistenceService {
         return sessions.findPage(userId, active, pageQuery);
     }
 
-    public int revokeSessionForAdmin(long sessionId, Instant now) {
-        return sessions.revokeActive(sessionId, now);
-    }
+    public int revokeSessionForAdmin(long sessionId, Instant now) { return sessions.revokeActive(sessionId, now); }
 
-    public int revokeUserSessions(long userId, Instant now) {
-        return sessions.revokeActiveForUser(userId, now);
-    }
+    public int revokeUserSessions(long userId, Instant now) { return sessions.revokeActiveForUser(userId, now); }
 
     public int revokeActiveForUserExcept(long userId, long excludedSessionId, Instant now) {
         return sessions.revokeActiveForUserExcept(userId, excludedSessionId, now);
@@ -273,9 +251,7 @@ public class AuthPersistenceService {
     }
 
     private List<AuthenticatedUser> attachRoles(List<UserRecord> users) {
-        if (users.isEmpty()) {
-            return List.of();
-        }
+        if (users.isEmpty()) { return List.of(); }
         List<Long> userIds = users.stream().map(UserRecord::userId).toList();
         Map<Long, List<Long>> roleIdsByUser = userRoleRepository.findRoleIdsByUserIds(userIds);
         LinkedHashSet<Long> allRoleIds = new LinkedHashSet<>();
@@ -326,7 +302,5 @@ public class AuthPersistenceService {
                 user.frozenUntil());
     }
 
-    private String roleName(String roleCode) {
-        return roleCode.replace('_', ' ');
-    }
+    private String roleName(String roleCode) { return roleCode.replace('_', ' '); }
 }

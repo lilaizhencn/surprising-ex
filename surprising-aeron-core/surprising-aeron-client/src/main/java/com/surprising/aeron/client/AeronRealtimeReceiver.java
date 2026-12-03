@@ -1,17 +1,16 @@
 package com.surprising.aeron.client;
 
-import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
-import com.surprising.aeron.protocol.RealtimeFrameCodec;
 import io.aeron.Aeron;
 import io.aeron.FragmentAssembler;
-import org.agrona.concurrent.BackoffIdleStrategy;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import org.agrona.concurrent.BackoffIdleStrategy;
 
 /** Owns its subscription and worker; continuity failures require the consumer's baseline recovery. */
 public final class AeronRealtimeReceiver implements AutoCloseable {
@@ -69,9 +68,7 @@ public final class AeronRealtimeReceiver implements AutoCloseable {
                         }
                         try {
                             handler.accept(frame);
-                        } catch (RuntimeException failure) {
-                            failed(FailureKind.HANDLER, frame, failure);
-                        }
+                        } catch (RuntimeException failure) { failed(FailureKind.HANDLER, frame, failure); }
                     });
                     try (var subscription = aeron.addSubscription(channel, streamId, null, unavailable -> {
                                 if (running) transportFailed(new IllegalStateException("realtime source image unavailable"));

@@ -1,7 +1,6 @@
 package com.surprising.asset.repository;
 
-import com.surprising.asset.model.AssetConfiguration.Asset;
-import com.surprising.asset.model.AssetConfiguration.AssetRequest;
+import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Repository;
 /** assets 是币种身份、账务精度和上线状态的唯一来源。 */
 @Repository
 public class AssetRepository {
-
     private final JpaSqlOperations jdbc;
 
     public AssetRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

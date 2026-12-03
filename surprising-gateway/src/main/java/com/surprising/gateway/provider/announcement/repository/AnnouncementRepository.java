@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.announcement.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -13,7 +13,6 @@ import org.springframework.stereotype.Repository;
 /** 仅写gateway_announcements；必要关联读取各方法说明分页与可见性用途。 */
 @Repository
 public class AnnouncementRepository {
-
     private static final String CLIENT_WHERE = """
             WHERE a.status = 'PUBLISHED' AND a.starts_at <= ? AND (a.expires_at IS NULL OR a.expires_at > ?)
               AND EXISTS (SELECT 1 FROM gateway_announcement_targets p WHERE p.announcement_id = a.announcement_id AND p.target_type = 'PRODUCT_LINE' AND (p.target_value = 'ALL' OR ? = 'ALL' OR p.target_value = ?))

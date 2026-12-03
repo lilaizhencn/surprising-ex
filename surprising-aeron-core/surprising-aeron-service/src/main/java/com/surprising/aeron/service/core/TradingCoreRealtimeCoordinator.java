@@ -1,12 +1,9 @@
 package com.surprising.aeron.service.core;
 
 import com.surprising.aeron.client.RealtimeOutbox;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderCommand;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
@@ -17,9 +14,7 @@ final class TradingCoreRealtimeCoordinator {
     private final TradingCore core;
     private CompletableFuture<TradingRealtimeBoundary.UserSnapshot> pendingRealtimeSnapshot;
 
-    TradingCoreRealtimeCoordinator(TradingCore core) {
-        this.core = core;
-    }
+    TradingCoreRealtimeCoordinator(TradingCore core) { this.core = core; }
 
     TradingRealtimeBoundary.StateCapture attachRealtime(RealtimeOutbox outbox) {
         core.state.realtimeCapture = new TradingRealtimeBoundary.StateCapture(
@@ -64,9 +59,7 @@ final class TradingCoreRealtimeCoordinator {
                     CoreStateQueryCodec.encodeOrderBookView(
                             new CoreOrderBookView(core.state.realtimeBookPosition, levels)));
             core.state.realtimeCapture.commit();
-        } catch (RuntimeException failure) {
-            core.state.realtimeCapture.failed();
-        }
+        } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }
         return 1;
     }
 
@@ -80,9 +73,7 @@ final class TradingCoreRealtimeCoordinator {
         core.state.realtimeSnapshotTimestamp = timestamp;
         try {
             pendingRealtimeSnapshot = core.accountBook.realtimeSnapshot(userId);
-        } catch (RuntimeException failure) {
-            core.state.realtimeCapture.failed();
-        }
+        } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }
     }
 
     void captureRealtimeBook(String instrumentId, long position, long timestamp) {
@@ -95,9 +86,7 @@ final class TradingCoreRealtimeCoordinator {
             core.state.realtimeBook = core.matcherPipeline().readAtSubmissionFence(
                     core.matchingAdapter.matcherShardId(instrumentId),
                     () -> core.matchingAdapter.orderBookLevels(instrumentId, 50));
-        } catch (RuntimeException failure) {
-            core.state.realtimeCapture.failed();
-        }
+        } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }
     }
 
     void captureRealtimeTrades(OrderCommand pending) {
@@ -120,8 +109,6 @@ final class TradingCoreRealtimeCoordinator {
                             match.matchedOrderId(), match.matchedOrderUid());
                 }
             }
-        } catch (RuntimeException failure) {
-            core.state.realtimeCapture.failed();
-        }
+        } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }
     }
 }

@@ -1,13 +1,12 @@
 package com.surprising.gateway.provider.reconciliation;
 
 import com.surprising.trading.api.utils.Guards;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-
-import java.time.Instant;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 紧急提现风控熔断器
@@ -15,7 +14,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @Component
 public class EmergencyWithdrawalCircuitBreaker {
-
     private static final Logger log = LoggerFactory.getLogger(EmergencyWithdrawalCircuitBreaker.class);
     private static final String REDIS_CIRCUIT_BREAKER_KEY = "system:withdraw:emergency_stopped";
     private static final String REDIS_STOP_REASON_KEY = "system:withdraw:stop_reason";
@@ -35,9 +33,7 @@ public class EmergencyWithdrawalCircuitBreaker {
      * 是否允许执行提现（只有未被熔断停机时才允许）
      */
     public boolean isWithdrawalAllowed() {
-        if (emergencyStopped.get()) {
-            return false;
-        }
+        if (emergencyStopped.get()) { return false; }
         // 双重校验 Redis 分布式开关
         try {
             if (redis != null) {
@@ -61,9 +57,7 @@ public class EmergencyWithdrawalCircuitBreaker {
         this.emergencyStopped.set(true);
         this.stopReason = (Guards.hasText(reason)) ? reason : "资金对账异常熔断";
         this.stoppedAt = Instant.now();
-
         log.error("🚨🚨🚨 [EMERGENCY STOP] 平台提现已被紧急熔断停机！原因: {} 触发时间: {}", this.stopReason, this.stoppedAt);
-
         // 同步至 Redis
         try {
             if (redis != null) {
@@ -82,9 +76,7 @@ public class EmergencyWithdrawalCircuitBreaker {
         this.emergencyStopped.set(false);
         this.stopReason = "";
         this.stoppedAt = null;
-
         log.info("✅ [EMERGENCY RESUME] 平台提现通道已由 [{}] 确认并恢复正常！", authorizedBy);
-
         try {
             if (redis != null) {
                 redis.opsForValue().set(REDIS_CIRCUIT_BREAKER_KEY, "false");
@@ -95,17 +87,11 @@ public class EmergencyWithdrawalCircuitBreaker {
         }
     }
 
-    public boolean isStopped() {
-        return !isWithdrawalAllowed();
-    }
+    public boolean isStopped() { return !isWithdrawalAllowed(); }
 
-    public String getStopReason() {
-        return stopReason;
-    }
+    public String getStopReason() { return stopReason; }
 
-    public Instant getStoppedAt() {
-        return stoppedAt;
-    }
+    public Instant getStoppedAt() { return stoppedAt; }
 
     private void syncFromRedisQuietly() {
         try {

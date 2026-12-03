@@ -102,10 +102,8 @@ public final class PrimitiveLongChangeSet extends AbstractCollection<Long> imple
         // 本次调用独占顺序下标的轻量迭代器，借用外部集合的当前数组与长度，不是快照。
         return new Iterator<>() {
             private int index;
-
             @Override
             public boolean hasNext() { return index < size; }
-
             @Override
             public Long next() {
                 if (index >= size) throw new NoSuchElementException();

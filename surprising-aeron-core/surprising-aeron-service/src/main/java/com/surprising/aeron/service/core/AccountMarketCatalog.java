@@ -1,10 +1,9 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.fee.FeePolicyBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -20,9 +19,7 @@ import java.util.TreeMap;
 final class AccountMarketCatalog {
     private final AccountBook book;
 
-    AccountMarketCatalog(AccountBook book) {
-        this.book = book;
-    }
+    AccountMarketCatalog(AccountBook book) { this.book = book; }
 
     void registerInstrument(CoreInstrument instrument) {
         book.assertOwner();
@@ -83,9 +80,7 @@ final class AccountMarketCatalog {
     int incompleteRiskScanCount() {
         book.assertOwner();
         int count = 0;
-        for (RiskScanner.State scan : book.riskScans.values()) {
-            if (!scan.complete()) count++;
-        }
+        for (RiskScanner.State scan : book.riskScans.values()) { if (!scan.complete()) count++; }
         return count;
     }
 

@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 
 public final class AnnouncementModels {
-
     private AnnouncementModels() {
     }
 
@@ -81,5 +80,4 @@ public final class AnnouncementModels {
     public record TranslationRow(long announcementId, Translation translation) { }
     public record TranslationSummaryRow(long announcementId,TranslationSummary translation) { }
     public record TargetRow(long announcementId, String type, String value) { }
-
 }

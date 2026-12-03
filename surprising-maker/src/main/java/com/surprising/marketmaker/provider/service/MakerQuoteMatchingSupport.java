@@ -1,13 +1,10 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MakerModels.DesiredQuote;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderCommandResult;
-import com.surprising.trading.api.model.OrderResponse;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -16,7 +13,6 @@ import java.util.Set;
 
 /** Pure order-book filtering, quote slot matching, and receipt helpers for MarketMakerService. */
 final class MakerQuoteMatchingSupport {
-
     static final Set<OrderStatus> LIVE_STATUSES = EnumSet.of(
             OrderStatus.ACCEPTED, OrderStatus.PARTIALLY_FILLED, OrderStatus.PENDING_RESERVE);
 
@@ -116,9 +112,7 @@ final class MakerQuoteMatchingSupport {
         return (value / 1_000_000L) * ppm + (value % 1_000_000L) * ppm / 1_000_000L;
     }
 
-    static boolean isLive(OrderResponse order) {
-        return order != null && LIVE_STATUSES.contains(order.status());
-    }
+    static boolean isLive(OrderResponse order) { return order != null && LIVE_STATUSES.contains(order.status()); }
 
     static <T> T receiptResult(OrderCommandReceipt receipt, Class<T> type) {
         OrderCommandResult result = receipt == null ? null : receipt.result();
@@ -126,16 +120,12 @@ final class MakerQuoteMatchingSupport {
     }
 
     static String receiptMessage(OrderCommandReceipt receipt) {
-        if (receipt == null) {
-            return "订单服务未返回命令回执";
-        }
+        if (receipt == null) { return "订单服务未返回命令回执"; }
         return receipt.code() + ": " + receipt.message();
     }
 
     static String firstReason(String current, String candidate) {
-        if (Guards.hasText(current)) {
-            return current;
-        }
+        if (Guards.hasText(current)) { return current; }
         return Guards.isBlank(candidate) ? "报价被拒绝" : candidate;
     }
 }

@@ -1,8 +1,6 @@
 package com.surprising.gateway.provider.config;
 
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.interceptor.*;
 import com.surprising.gateway.provider.product.GatewayProductSelection;
 import jakarta.servlet.DispatcherType;
@@ -19,8 +17,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
-import org.springframework.security.web.firewall.*;
 import org.springframework.security.web.csrf.*;
+import org.springframework.security.web.firewall.*;
 import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration(proxyBeanMethods = false)

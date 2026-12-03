@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.service;
 
 import com.surprising.gateway.provider.config.GatewayLimitProperties;
-import com.surprising.gateway.provider.config.GatewayLimitProperties.Group;
-import com.surprising.gateway.provider.config.GatewayLimitProperties.Rule;
+import com.surprising.gateway.provider.config.GatewayLimitProperties.*;
 import com.surprising.product.api.ProductLine;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.*;
@@ -180,9 +179,7 @@ public final class GatewayRequestLimits {
     private static final class SemaphorePermit extends AtomicBoolean implements AutoCloseable {
         private final Semaphore semaphore;
         SemaphorePermit(Semaphore semaphore) { this.semaphore = semaphore; }
-        @Override public void close() {
-            if (compareAndSet(false, true)) semaphore.release();
-        }
+        @Override public void close() { if (compareAndSet(false, true)) semaphore.release(); }
     }
 
     private void consume(List<Charge> charges, String group) {

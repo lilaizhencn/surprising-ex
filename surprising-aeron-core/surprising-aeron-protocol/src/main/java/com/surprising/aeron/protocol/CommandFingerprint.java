@@ -58,13 +58,11 @@ public final class CommandFingerprint {
     public static final class Calculator {
         private final MessageDigest digest = sha256();
         private final byte[] header = new byte[HEADER_LENGTH];
-
         public CommandFingerprint of(CoreMessage message) {
             byte[] value = new byte[LENGTH];
             computeDigest(message, value, 0);
             return new CommandFingerprint(value, true);
         }
-
         /**
          * Explicit input-lease API for the serial Aeron producer. The payload/header must remain
          * unchanged for the lease. Retainers copy into their own slot or request immutableValue().
@@ -78,13 +76,11 @@ public final class CommandFingerprint {
             target.initialized = true;
             return target;
         }
-
         private void computeDigest(CoreMessage message, byte[] target, int targetOffset) {
             Objects.requireNonNull(message, "message");
             CoreMessageHeader msgHeader = message.header();
             byte[] payload = message.payloadUnsafe();
             int payloadLength = message.payloadLength();
-
             int offset = 0;
             offset = putInt(this.header, offset, CANONICAL_VERSION);
             offset = putInt(this.header, offset, msgHeader.schemaVersion());
@@ -94,7 +90,6 @@ public final class CommandFingerprint {
             offset = putLong(this.header, offset, msgHeader.userId());
             offset = putInt(this.header, offset, payloadLength);
             CoreGuards.rejectStateIf(offset != HEADER_LENGTH, "invalid fingerprint header length");
-
             // Canonical-v2 is SHA-256 over these exact header and payload bytes. Snapshots and
             // committed receipts retain this identity; changing only the hash breaks retry safety.
             digest.reset();
@@ -139,9 +134,7 @@ public final class CommandFingerprint {
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new ExceptionInInitializerError(impossible);
-        }
+        } catch (NoSuchAlgorithmException impossible) { throw new ExceptionInInitializerError(impossible); }
     }
 
     private static int putInt(byte[] target, int offset, int value) {

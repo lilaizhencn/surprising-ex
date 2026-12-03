@@ -1,10 +1,10 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -12,7 +12,6 @@ import java.util.UUID;
  * 做市策略参数标准化、边界校验与键构造辅助。
  */
 final class MarketMakerParameterSupport {
-
     private MarketMakerParameterSupport() {
     }
 
@@ -23,9 +22,7 @@ final class MarketMakerParameterSupport {
     }
 
     static String normalizeOptional(String value) {
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
@@ -44,9 +41,7 @@ final class MarketMakerParameterSupport {
 
     static MarginMode parseMarginMode(String value) {
         String normalized = normalizeOptional(value);
-        if (normalized == null) {
-            return null;
-        }
+        if (normalized == null) { return null; }
         try {
             return MarginMode.valueOf(normalized);
         } catch (IllegalArgumentException ex) {
@@ -55,33 +50,25 @@ final class MarketMakerParameterSupport {
     }
 
     static Long positiveOrNull(Long value, String field) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) { return null; }
         Guards.rejectIf(value <= 0, field + " must be positive");
         return value;
     }
 
     static Long nonNegativeOrNull(Long value, String field) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) { return null; }
         Guards.rejectIf(value < 0, field + " must be non-negative");
         return value;
     }
 
     static Long boundedLongOrNull(Long value, long min, long max, String field) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) { return null; }
         Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;
     }
 
     static Integer boundedIntOrNull(Integer value, int min, int max, String field) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) { return null; }
         Guards.rejectIf(value < min || value > max, field + " must be between " + min + " and " + max);
         return value;
     }
@@ -97,9 +84,7 @@ final class MarketMakerParameterSupport {
     }
 
     static String resolveNodeId(String configuredNodeId) {
-        if (Guards.hasText(configuredNodeId)) {
-            return configuredNodeId.trim();
-        }
+        if (Guards.hasText(configuredNodeId)) { return configuredNodeId.trim(); }
         return "market-maker-" + UUID.randomUUID();
     }
 }

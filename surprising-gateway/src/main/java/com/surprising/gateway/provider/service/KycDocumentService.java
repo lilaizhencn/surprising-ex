@@ -1,28 +1,24 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import tools.jackson.databind.JsonNode;
-import java.util.Locale;
-import java.util.Set;
-import com.surprising.gateway.provider.storage.KycDocumentStorageService;
-import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
+import static com.surprising.gateway.provider.utils.KycDocumentFormats.normalizeDocumentType;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.auth.repository.KycDocumentRepository;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import static com.surprising.gateway.provider.utils.KycDocumentFormats.normalizeDocumentType;
-
+import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload;
+import com.surprising.gateway.provider.storage.KycDocumentStorageService;
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class KycDocumentService {
-
     private final KycDocumentRepository repository;
     private final KycDocumentStorageService storage;
     private final GatewayProperties properties;
@@ -60,9 +56,7 @@ public class KycDocumentService {
         } catch (RuntimeException ex) {
             try {
                 storage.delete(objectKey);
-            } catch (RuntimeException cleanupFailure) {
-                ex.addSuppressed(cleanupFailure);
-            }
+            } catch (RuntimeException cleanupFailure) { ex.addSuppressed(cleanupFailure); }
             throw ex;
         }
     }
@@ -72,23 +66,17 @@ public class KycDocumentService {
         Guards.rejectStateIf(repository.deleteDraft(userId, documentId) != 1, "only unsubmitted documents can be deleted");
     }
 
-    public List<KycDocument> findForUser(long userId) {
-        return repository.findForUser(userId);
-    }
+    public List<KycDocument> findForUser(long userId) { return repository.findForUser(userId); }
 
     public KycDocument requireForUser(long userId, long documentId) {
         KycDocument document = repository.findForUser(userId, documentId);
-        if (document == null) {
-            throw new KycDocumentNotFoundException("KYC document not found");
-        }
+        if (document == null) { throw new KycDocumentNotFoundException("KYC document not found"); }
         return document;
     }
 
     public KycDocument requireForAdmin(long userId, long documentId) {
         KycDocument document = repository.findForAdmin(userId, documentId);
-        if (document == null) {
-            throw new KycDocumentNotFoundException("KYC document not found");
-        }
+        if (document == null) { throw new KycDocumentNotFoundException("KYC document not found"); }
         return document;
     }
 
@@ -137,9 +125,7 @@ public class KycDocumentService {
                                          String applicantType,
                                          String kycLevel,
                                          String faceVerificationStatus) {
-        if (applicantType == null && kycLevel == null && faceVerificationStatus == null) {
-            return;
-        }
+        if (applicantType == null && kycLevel == null && faceVerificationStatus == null) { return; }
         String normalizedApplicantType = normalizeProfileValue(applicantType, "applicantType");
         Guards.rejectIf(!Set.of("INDIVIDUAL", "BUSINESS").contains(normalizedApplicantType), "applicantType must be INDIVIDUAL or BUSINESS");
         String normalizedKycLevel = normalizeProfileValue(kycLevel, "kycLevel");
@@ -149,7 +135,6 @@ public class KycDocumentService {
         String normalizedFaceStatus = Guards.isBlank(faceVerificationStatus)
                 ? "NOT_REQUIRED" : normalizeProfileValue(faceVerificationStatus, "faceVerificationStatus");
         Guards.rejectIf(!Set.of("NOT_REQUIRED", "PENDING").contains(normalizedFaceStatus), "faceVerificationStatus may only be NOT_REQUIRED or PENDING");
-
         boolean identity = documents.stream().anyMatch(document ->
                 Set.of("ID_CARD_FRONT", "PASSPORT", "DRIVING_LICENSE_FRONT", "RESIDENCE_PERMIT_FRONT").contains(document.documentType()));
         Guards.rejectIf(!identity, "an identity document is required for KYC");
@@ -191,9 +176,7 @@ public class KycDocumentService {
         return value.trim().toUpperCase(Locale.ROOT);
     }
 
-    public String references(List<KycDocument> documents) {
-        return references(documents, null, null);
-    }
+    public String references(List<KycDocument> documents) { return references(documents, null, null); }
 
     public String references(List<KycDocument> documents, java.time.LocalDate expiresOn, java.time.LocalDate issuedOn) {
         return references(documents, expiresOn, issuedOn, null);
@@ -221,9 +204,7 @@ public class KycDocumentService {
         Guards.rejectStateIf(updated != documentIds.size(), "KYC document submission state could not be updated");
     }
 
-    private String sha256(byte[] content) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hex(content);
-    }
+    private String sha256(byte[] content) { return com.surprising.gateway.provider.support.Sha256Digests.hex(content); }
     private String validateReferences(String value) {
         String normalized = Guards.isBlank(value) ? "[]" : value.trim();
         try {

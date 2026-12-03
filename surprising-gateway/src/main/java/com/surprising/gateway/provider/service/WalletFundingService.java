@@ -1,12 +1,11 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.surprising.asset.model.AssetConfiguration.*;
-import com.surprising.asset.repository.AssetNetworkRepository;
-import com.surprising.asset.repository.AssetRepository;
+import com.surprising.asset.repository.*;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.repository.UserDepositAddressRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;

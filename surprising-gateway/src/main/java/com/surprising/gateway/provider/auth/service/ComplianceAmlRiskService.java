@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.auth.service;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
-import com.surprising.gateway.provider.auth.repository.ComplianceAmlCaseRepository;
-import com.surprising.gateway.provider.auth.repository.ComplianceRiskTagRepository;
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.List;
@@ -16,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ComplianceAmlRiskService {
-
     private final ComplianceRiskTagRepository riskTagRepository;
     private final ComplianceAmlCaseRepository amlCaseRepository;
     private final AdminAuthService adminAuthService;

@@ -1,8 +1,7 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
 import io.aeron.Publication;
 import io.aeron.driver.MediaDriver;
 import java.util.Objects;
@@ -348,9 +347,7 @@ final class AeronEgressDispatcher implements Runnable {
 
     private void closeMediaDriver() {
         MediaDriver driver;
-        synchronized (pool.mediaDriver) {
-            driver = pool.mediaDriver.getAndSet(null);
-        }
+        synchronized (pool.mediaDriver) { driver = pool.mediaDriver.getAndSet(null); }
         if (driver == null || !pool.ownsMediaDriver) return;
         try {
             driver.close();

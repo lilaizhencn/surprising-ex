@@ -24,9 +24,7 @@ public final class CoreArithmetic {
     public static long scalePpmCeiling(long value, long ratePpm) {
         try {
             return divideCeiling(Math.multiplyExact(value, ratePpm), 1_000_000L);
-        } catch (ArithmeticException overflow) {
-            return divideCeiling(big(value).multiply(big(ratePpm)), PPM);
-        }
+        } catch (ArithmeticException overflow) { return divideCeiling(big(value).multiply(big(ratePpm)), PPM); }
     }
 
     public static long scalePpmFloor(long value, long divisorValue) {

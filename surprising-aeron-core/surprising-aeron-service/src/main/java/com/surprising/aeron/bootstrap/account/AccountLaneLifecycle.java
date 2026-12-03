@@ -1,8 +1,7 @@
 package com.surprising.aeron.bootstrap.account;
 
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.service.account.AccountPartition;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,9 +31,7 @@ public final class AccountLaneLifecycle implements AutoCloseable {
     public SettlementLaneWorker worker(int laneId) { return workers[laneId]; }
 
     public void setParkOnIdle(boolean parkOnIdle) {
-        for (SettlementLaneWorker worker : workers) {
-            if (worker != null) worker.setParkOnIdle(parkOnIdle);
-        }
+        for (SettlementLaneWorker worker : workers) { if (worker != null) worker.setParkOnIdle(parkOnIdle); }
     }
 
     public void start(TradingCpuAffinity affinity) {

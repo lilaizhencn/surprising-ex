@@ -9,12 +9,8 @@ import org.springframework.stereotype.Component;
 public final class InstrumentCoreSyncTask {
     private final InstrumentCoreSyncService service;
 
-    public InstrumentCoreSyncTask(InstrumentCoreSyncService service) {
-        this.service = service;
-    }
+    public InstrumentCoreSyncTask(InstrumentCoreSyncService service) { this.service = service; }
 
     @Scheduled(fixedDelayString="${surprising.trading.order.instrument-sync-delay-ms:5000}")
-    public void reconcile() {
-        service.reconcile();
-    }
+    public void reconcile() { service.reconcile(); }
 }

@@ -1,6 +1,5 @@
 package com.surprising.funding.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.model.FundingRateInput;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
@@ -9,6 +8,7 @@ import com.surprising.price.api.model.PriceApiModels.MarkPriceEvent;
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
@@ -20,7 +20,6 @@ import org.springframework.stereotype.Repository;
 /** 读取资金费率计算所需的当前合约参数（直接使用本地不可变合约快照与内存标记价）。 */
 @Repository
 public class FundingRateInputRepository {
-
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000L);
 
     private final FundingProperties properties;

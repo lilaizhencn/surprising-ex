@@ -1,11 +1,9 @@
 package com.surprising.insurance.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.insurance.api.model.InsuranceCoverageResponse;
-import com.surprising.insurance.provider.model.CoreLiquidationProjection;
-import com.surprising.insurance.provider.model.InsuranceHistoryPageQuery;
+import com.surprising.insurance.provider.model.*;
 import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,12 +12,9 @@ import org.springframework.stereotype.Repository;
 /** 仅负责 insurance_deficit_coverages 表。 */
 @Repository
 public class InsuranceCoverageRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public InsuranceCoverageRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public InsuranceCoverageRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void insertCompleted(long coverageId, String accountType, CoreLiquidationProjection deficit,
                                 long coveredUnits, long remainingDeficit, Instant now) {

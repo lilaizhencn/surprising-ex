@@ -1,19 +1,10 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.service.result.CommandResultLog;
-import com.surprising.aeron.service.result.FundsCommandIndex;
-import com.surprising.aeron.service.order.DecodedOrderCommand;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderCommand;
-import com.surprising.aeron.service.order.OrderCommandQueue;
+import com.surprising.aeron.service.order.*;
+import com.surprising.aeron.service.result.*;
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import java.nio.BufferUnderflowException;
 import java.util.List;
@@ -23,9 +14,7 @@ import java.util.Objects;
 final class TradingCoreIngressCoordinator {
     private final TradingCore core;
 
-    TradingCoreIngressCoordinator(TradingCore core) {
-        this.core = core;
-    }
+    TradingCoreIngressCoordinator(TradingCore core) { this.core = core; }
 
     boolean prepareClusterPipelineScope(CoreMessage message, OrderCommandQueue.IngressWindow window) {
         if (!core.activated()) core.activate();
@@ -99,7 +88,6 @@ final class TradingCoreIngressCoordinator {
                 ? core.state.preparedIngressFingerprint : core.fingerprints.of(message);
         CoreResponse replayResponse = checkCommandReplay(message, fingerprint);
         if (replayResponse != null) return replayResponse;
-
         long lastSourceSequence = core.sourceSequenceIndex.lookupOrDefault(
                 message.header().source(), message.header().sourceId(), -1);
         TradingCore.SourceKey sourceKey = core.sourceSequenceIndex.lastLookupKey();
@@ -113,11 +101,9 @@ final class TradingCoreIngressCoordinator {
         }
         CoreResponse sourceSequenceResponse = checkSourceSequence(message, lastSourceSequence);
         if (sourceSequenceResponse != null) return sourceSequenceResponse;
-
         if (TradingCore.isFundsIdempotencyCommand(message.header().messageType())) {
             core.completedOrderArchive.reserveFundsCommandIdentity();
         }
-
         if (TradingCore.isMatchingCommand(message.header().messageType())) {
             CoreGuards.rejectStateIf(core.pendingMatching.size() >= core.pendingMatching.capacity(), "matcher dispatch window is exhausted after Cluster Log append");
             if (TradingCore.isOrderBatchCommand(message.header().messageType())) {

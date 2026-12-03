@@ -1,17 +1,16 @@
 package com.surprising.gateway.provider.auth.utils;
 
-import java.util.Objects;
 import com.surprising.trading.api.utils.Guards;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 /** 合规写入的统一参数校验。 */
 public final class ComplianceValidation {
-
     private static final Set<String> KYC_LEVELS = Set.of("NONE", "BASIC", "STANDARD", "ENHANCED", "INSTITUTIONAL");
     private static final Set<String> KYC_STATUSES = Set.of("UNVERIFIED", "PENDING", "VERIFIED", "REJECTED", "EXPIRED");
     private static final Set<String> PROVIDERS = Set.of("SELF", "THIRD_PARTY", "SUMSUB", "VERIFF");

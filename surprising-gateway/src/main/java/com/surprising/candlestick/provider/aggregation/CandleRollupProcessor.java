@@ -1,11 +1,10 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import com.surprising.candlestick.provider.config.CandlestickProperties;
-import com.surprising.candlestick.provider.service.CandleHotCache;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
+import com.surprising.candlestick.provider.service.CandleHotCache;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -54,9 +53,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
     @Override
     public void process(Record<String, CandleUpdatedEvent> record) {
         CandleUpdatedEvent minute = record.value();
-        if (minute == null) {
-            return;
-        }
+        if (minute == null) { return; }
         String instrumentId = CandleKey.normalizeSymbol(minute.instrumentId());
         for (CandlePeriod period : periods) {
             Instant openTime = period.floor(minute.openTime());
@@ -107,9 +104,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
             }
             CandleRollupAccumulator accumulator = Optional.ofNullable(previous)
                     .orElseGet(() -> CandleRollupAccumulator.create(instrumentId, period, openTime));
-            if (accumulator.isComplete()) {
-                continue;
-            }
+            if (accumulator.isComplete()) { continue; }
             accumulator.add(minute);
             rollupStore.put(rollupKey, accumulator);
             seenStore.put(seenKey, ~minute.tradeCount());
@@ -184,15 +179,11 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
     }
 
     private void closeActiveRollup(String instrumentId, CandlePeriod period, Long activeOpenMillis, long timestamp) {
-        if (activeOpenMillis == null) {
-            return;
-        }
+        if (activeOpenMillis == null) { return; }
         Instant activeOpen = Instant.ofEpochMilli(activeOpenMillis);
         String activeKey = productKey + "|" + CandleKey.of(instrumentId, period, activeOpen).value();
         CandleRollupAccumulator active = rollupStore.get(activeKey);
-        if (active == null || active.isComplete()) {
-            return;
-        }
+        if (active == null || active.isComplete()) { return; }
         active.close();
         rollupStore.put(activeKey, active);
         forward(instrumentId, active, timestamp);
@@ -201,9 +192,7 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
     private void forward(String instrumentId, CandleRollupAccumulator accumulator, long timestamp) {
         Instant emittedAt = Instant.ofEpochMilli(context.currentSystemTimeMs());
         CandleUpdatedEvent event = accumulator.event(emittedAt);
-        if (hotCache != null) {
-            hotCache.put(event);
-        }
+        if (hotCache != null) { hotCache.put(event); }
         context.forward(new Record<>(instrumentId, event, timestamp));
     }
 
@@ -243,13 +232,10 @@ public class CandleRollupProcessor implements Processor<String, CandleUpdatedEve
                 // Long value now stores complemented count; old positive timestamp
                 // markers are converted by the first durable rebuild after upgrade.
                 long minuteTime = Long.parseLong(item.key.substring(item.key.lastIndexOf('|') + 1));
-                if (minuteTime < cutoff) {
-                    expiredSeen.add(item.key);
-                }
+                if (minuteTime < cutoff) { expiredSeen.add(item.key); }
             }
         }
         expiredSeen.forEach(seenStore::delete);
-
         List<String> expiredRollups = new ArrayList<>();
         try (KeyValueIterator<String, CandleRollupAccumulator> iterator = rollupStore.all()) {
             while (iterator.hasNext() && expiredRollups.size() < maxEntries) {

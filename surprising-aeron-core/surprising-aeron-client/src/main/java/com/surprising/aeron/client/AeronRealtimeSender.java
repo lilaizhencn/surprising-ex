@@ -2,9 +2,9 @@ package com.surprising.aeron.client;
 
 import io.aeron.Aeron;
 import io.aeron.ExclusivePublication;
-import org.agrona.concurrent.UnsafeBuffer;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.locks.LockSupport;
+import org.agrona.concurrent.UnsafeBuffer;
 
 /** Owns the publication on its worker. No transport calls run on the trading owner. */
 public final class AeronRealtimeSender implements AutoCloseable {

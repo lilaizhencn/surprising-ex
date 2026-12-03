@@ -1,19 +1,16 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.order.*;
-
 import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.model.CoreStateModels.*;
-
 import com.surprising.aeron.model.InstrumentId;
+import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
+import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.command.DirectCommandDispatcher;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.CoreContractMath;
 import java.lang.invoke.MethodHandles;
@@ -497,7 +494,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         @Getter
         private boolean pending;
         private DirectCommandDispatcher.OperationType operationType;
-
         private void initializeTasks() {
             if (tasks != null) return;
             int count = owner.topology().accountLaneCount();
@@ -505,24 +501,20 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             completedLanes = new long[count * CACHE_LINE_LONGS];
             for (int laneId = 0; laneId < count; laneId++) tasks[laneId] = new LaneControlTask(laneId);
         }
-
         public boolean active() {
             AccountPartition lane = owner.currentLaneCommandScope();
             return lane != null && tasks != null && tasks[lane.laneId()].executing;
         }
-
         public void recordRevisionDelta() {
             AccountPartition lane = owner.currentLaneCommandScope();
             CoreGuards.rejectStateIf(lane == null || !tasks[lane.laneId()].executing, "account revision must belong to its control Lane");
             LaneControlTask task = tasks[lane.laneId()];
             task.revisionDelta = Math.incrementExact(task.revisionDelta);
         }
-
         public String diagnostics() {
             return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask)
                     + ",completed=" + Long.toHexString(completedMask()) + ",operation=" + operationType;
         }
-
         public void dispatch(long laneMask, DirectCommandDispatcher.OperationType type, IntFunction<Object> operation) {
             owner.assertOwner();
             initializeTasks();
@@ -548,7 +540,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 } else owner.submitAccountCommand(laneId, tasks[laneId]);
             }
         }
-
         public boolean poll() {
             owner.assertOwner();
             owner.assertAccountLanesHealthy();
@@ -576,7 +567,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 owner.setMetadata(owner.productLine(), Math.addExact(owner.revision(), revisionDelta));
             return true;
         }
-
         public Object result(int laneId) {
             owner.assertOwner();
             if (tasks == null || laneId < 0 || laneId >= tasks.length || (requiredLaneMask & (1L << laneId)) == 0
@@ -584,7 +574,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 throw new IllegalStateException("Lane result is not ready");
             return tasks[laneId].result;
         }
-
         private long completedMask() {
             long lanes = requiredLaneMask & ~observedCompletedMask;
             while (lanes != 0) {
@@ -595,7 +584,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             }
             return observedCompletedMask;
         }
-
         @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
         private final class LaneControlTask implements AccountLaneCommand {
             private final int laneId;
@@ -604,14 +592,12 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             private RuntimeException rejection;
             private long revisionDelta;
             private boolean executing;
-
             void clear() {
                 operation = null;
                 result = null;
                 rejection = null;
                 revisionDelta = 0;
             }
-
             @Override public void execute(AccountPartition lane) {
                 executing = true;
                 try { result = owner.inLaneCommandScope(lane, ignored -> operation.apply(laneId)); }

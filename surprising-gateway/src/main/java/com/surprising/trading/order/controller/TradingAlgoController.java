@@ -1,10 +1,9 @@
 package com.surprising.trading.order.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.service.AlgoOrderService;
 import java.util.NoSuchElementException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,9 +28,7 @@ public class TradingAlgoController {
     private final AlgoOrderService algoOrderService;
 
     @Autowired
-    public TradingAlgoController(AlgoOrderService algoOrderService) {
-        this.algoOrderService = algoOrderService;
-    }
+    public TradingAlgoController(AlgoOrderService algoOrderService) { this.algoOrderService = algoOrderService; }
 
     @PostMapping("/api/v1/trading/orders/algo")
     public AlgoOrderResponse placeAlgo(@RequestBody PlaceAlgoOrderRequest request) {

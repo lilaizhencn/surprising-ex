@@ -1,32 +1,24 @@
 package com.surprising.account.provider.config;
 
+import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
+import java.time.Duration;
 import lombok.Getter;
 import lombok.Setter;
-
-import com.surprising.product.api.ProductLine;
-import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @Getter
 @ConfigurationProperties(prefix = "surprising.account")
 public class AccountProperties {
-
     @Setter
     private Kafka kafka = new Kafka();
     private Aeron aeron = new Aeron();
 
-    public void setAeron(Aeron aeron) {
-        this.aeron = aeron == null ? new Aeron() : aeron;
-    }
+    public void setAeron(Aeron aeron) { this.aeron = aeron == null ? new Aeron() : aeron; }
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
+    public ProductLine getProductLine() { return kafka.getProductLine(); }
 
-    public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
-    }
+    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
 
     @Getter
     public static class Kafka {
@@ -38,7 +30,6 @@ public class AccountProperties {
     @Getter
     public static class Aeron {
         private String sourceIdentity = "account-provider-node";
-
         public void setSourceIdentity(String sourceIdentity) {
             Guards.requireNonBlank(sourceIdentity, "账户 Aeron sourceIdentity 不能为空");
             this.sourceIdentity = sourceIdentity.trim();
@@ -47,7 +38,6 @@ public class AccountProperties {
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 4;
-
         public void setHostnames(java.util.List<String> hostnames) {
             if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != 3)
                     || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
@@ -68,5 +58,4 @@ public class AccountProperties {
             this.clientConnections = clientConnections;
         }
     }
-
 }

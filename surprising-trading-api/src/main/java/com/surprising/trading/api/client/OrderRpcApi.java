@@ -1,11 +1,7 @@
 package com.surprising.trading.api.client;
 
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -20,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @FeignClient(name = "surprising-gateway", url = "${surprising.clients.order.base-url:${surprising.clients.gateway.url:http://127.0.0.1:9094}}", contextId = "orderRpcApi")
 public interface OrderRpcApi {
-
     @PostMapping("/api/v1/trading/orders")
     OrderCommandReceipt place(@Valid @RequestBody PlaceOrderRequest request);
 

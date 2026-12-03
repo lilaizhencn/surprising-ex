@@ -1,12 +1,8 @@
 package com.surprising.gateway.provider.auth.service;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
-import com.surprising.gateway.provider.auth.repository.SupportTicketNoteRepository;
-import com.surprising.gateway.provider.auth.repository.SupportTicketRepository;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class SupportTicketService {
-
     private final SupportTicketRepository ticketRepository;
     private final SupportTicketNoteRepository noteRepository;
     private final AdminAuthService adminAuthService;
@@ -133,9 +128,7 @@ public class SupportTicketService {
             return adminAuthService.requireAdminPermission(authorization, permission);
         } catch (IllegalArgumentException ex) {
             throw new SupportUnauthorizedException(ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new SupportForbiddenException(ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new SupportForbiddenException(ex.getMessage(), ex); }
     }
 
     private AuthenticatedUser adminUser(String authorization, long userId) {
@@ -143,9 +136,7 @@ public class SupportTicketService {
             return adminAuthService.adminUser(authorization, userId);
         } catch (IllegalArgumentException ex) {
             throw new SupportTicketNotFoundException(ex.getMessage(), ex);
-        } catch (IllegalStateException ex) {
-            throw new SupportForbiddenException(ex.getMessage(), ex);
-        }
+        } catch (IllegalStateException ex) { throw new SupportForbiddenException(ex.getMessage(), ex); }
     }
 
     private SupportComplianceSummary compliance(long userId) {
@@ -204,5 +195,4 @@ public class SupportTicketService {
                 ticketId, adminUserId, "STATUS_CHANGE", "INTERNAL", reason, now);
         return new TicketMutation(ticket, List.of(note));
     }
-
 }

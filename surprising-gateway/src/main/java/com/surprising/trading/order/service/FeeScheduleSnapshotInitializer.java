@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 /** 订单模块启动时从费率事实表恢复本产品线的 JVM 快照。 */
 @Service
 public class FeeScheduleSnapshotInitializer {
-
     private final TradingOrderProperties properties;
     private final OrderFeeRepository repository;
     private final FeeScheduleSnapshotCache cache;

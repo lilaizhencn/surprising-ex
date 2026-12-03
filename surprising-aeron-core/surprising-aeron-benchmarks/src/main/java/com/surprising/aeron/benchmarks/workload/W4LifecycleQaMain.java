@@ -1,35 +1,12 @@
 package com.surprising.aeron.benchmarks.workload;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import lombok.extern.slf4j.Slf4j;
-
-import com.surprising.aeron.client.AeronLifecycleRetry;
-import com.surprising.aeron.client.ResultUnknownException;
-import com.surprising.aeron.client.SurprisingAeronClient;
-
-import com.surprising.aeron.protocol.CoreAdlQueryCodec;
-import com.surprising.aeron.protocol.CoreFundingProgressCodec;
-import com.surprising.aeron.protocol.CoreLiquidationWorkCodec;
-
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreMessageType;
-
-import com.surprising.aeron.protocol.CoreRiskQueryCodec;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.CoreSettlementProgressCodec;
-
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
-import com.surprising.aeron.protocol.RegisterInstrumentCommand;
-import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
-import com.surprising.product.api.ProductLine;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import com.surprising.aeron.client.*;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
+import com.surprising.product.api.ProductLine;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
@@ -55,6 +32,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongConsumer;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public final class W4LifecycleQaMain implements AutoCloseable {
@@ -195,7 +173,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         CoreGuards.rejectIf(base == null, "unknown provider service: " + service);
         HttpRequest.Builder builder = HttpRequest.newBuilder().uri(URI.create(base + path))
                 .timeout(Duration.ofSeconds(20));
-
         headers.forEach(builder::header);
         if (body == null) {
             builder.method(method, HttpRequest.BodyPublishers.noBody());
@@ -587,9 +564,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     rows.add(productLine + ":" + instrumentId + ":REAL_PRICE_PIPELINE_MARK=" + expectedMarkPriceTicks);
                     return;
                 }
-            } catch (IllegalStateException unavailable) {
-                observed = unavailable.getMessage();
-            }
+            } catch (IllegalStateException unavailable) { observed = unavailable.getMessage(); }
             try {
                 Thread.sleep(200L);
             } catch (InterruptedException interrupted) {
@@ -793,9 +768,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         try {
             client.submit(wrong);
             throw new IllegalStateException("cross-line command was accepted");
-        } catch (IllegalArgumentException expected) {
-            rows.add(productLine + ":CROSS_LINE_REJECTED");
-        }
+        } catch (IllegalArgumentException expected) { rows.add(productLine + ":CROSS_LINE_REJECTED"); }
     }
 
     private void requireBookEmpty(String instrumentId) {
@@ -866,9 +839,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
 
     private static List<Long> configuredMakerUserIds() {
         String configured = System.getProperty("surprising.aeron.w4-maker-user-ids");
-        if (CoreGuards.isBlank(configured)) {
-            return List.of(configuredPositiveLong("surprising.aeron.w4-maker-user-id"));
-        }
+        if (CoreGuards.isBlank(configured)) return List.of(configuredPositiveLong("surprising.aeron.w4-maker-user-id"));
         List<Long> values = Arrays.stream(configured.split(",")).map(String::trim)
                 .filter(value -> !value.isEmpty()).map(Long::parseLong).toList();
         if (values.isEmpty() || values.stream().anyMatch(value -> value <= 0)) {
@@ -892,12 +863,10 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         private final AtomicLong markPriceTicks = new AtomicLong(100L);
         private final HttpServer server;
         private final ExecutorService executor;
-
         private ControlledIndexFeed(HttpServer server, ExecutorService executor) {
             this.server = server;
             this.executor = executor;
         }
-
         static ControlledIndexFeed start() {
             try {
                 HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 16);
@@ -912,16 +881,13 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                 throw new IllegalStateException("failed to start controlled index-price feed", exception);
             }
         }
-
         String baseUrl() {
             return "http://127.0.0.1:" + server.getAddress().getPort();
         }
-
         void setMarkPriceTicks(long value) {
             CoreGuards.rejectIf(value <= 0, "mark price ticks must be positive");
             markPriceTicks.set(value);
         }
-
         private void respond(HttpExchange exchange) throws IOException {
             byte[] response;
             int status;
@@ -942,7 +908,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             exchange.getResponseBody().write(response);
             exchange.close();
         }
-
         @Override
         public void close() { server.stop(0); executor.shutdownNow(); }
     }
@@ -959,9 +924,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         CoreResponse response;
         try {
             response = client.submit(message);
-        } catch (ResultUnknownException exception) {
-            response = awaitCommandResult(commandId, userId, type);
-        }
+        } catch (ResultUnknownException exception) { response = awaitCommandResult(commandId, userId, type); }
         if (response.commandStatus() != ResponseStatus.APPLIED
                 && response.commandStatus() != ResponseStatus.DUPLICATE) {
             throw new IllegalStateException(type + " rejected result=" + response.resultCode());

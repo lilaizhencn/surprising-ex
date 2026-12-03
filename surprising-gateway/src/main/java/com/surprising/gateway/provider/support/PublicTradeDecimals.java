@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.support;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -9,7 +9,6 @@ import java.math.RoundingMode;
  * 公开成交事件通用校验与定点小数换算工具，供标记价和 K 线映射共享。
  */
 public final class PublicTradeDecimals {
-
     public static final int DISPLAY_SCALE = 18;
 
     private PublicTradeDecimals() {

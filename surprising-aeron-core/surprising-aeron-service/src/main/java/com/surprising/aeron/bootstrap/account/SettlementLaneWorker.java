@@ -1,12 +1,9 @@
 package com.surprising.aeron.bootstrap.account;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.ReplaceOrderCheckEvent;
-import com.surprising.aeron.service.order.*;
-
 import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.service.account.*;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -225,7 +222,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
                         continue;
                     }
                     CoreGuards.rejectStateIf(!running, "Lane stopped before its matcher payload arrived");
-
                     backoffPayloadWait(payloadWaitSpins++);
                     continue;
                 }
@@ -292,9 +288,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
     }
 
     private boolean hasMatcherSettlementWork() {
-        for (MatcherSettlementRing ring : matcherSettlementRings) {
-            if (ring.depth() != 0) return true;
-        }
+        for (MatcherSettlementRing ring : matcherSettlementRings) { if (ring.depth() != 0) return true; }
         return false;
     }
 
@@ -335,9 +329,7 @@ public final class SettlementLaneWorker implements AutoCloseable {
         while (thread.isAlive() && System.nanoTime() < deadline) {
             try {
                 thread.join(10);
-            } catch (InterruptedException exception) {
-                interrupted = true;
-            }
+            } catch (InterruptedException exception) { interrupted = true; }
         }
         if (interrupted) Thread.currentThread().interrupt();
         CoreGuards.rejectStateIf(thread.isAlive(), "settlement lane did not stop");
@@ -355,25 +347,19 @@ public final class SettlementLaneWorker implements AutoCloseable {
         protected long cachedConsumerPosition;
         protected volatile long consumerPosition;
         protected long cachedProducerPosition;
-
         private static final java.lang.invoke.VarHandle CONSUMER_POSITION_VH;
         static {
             try {
                 CONSUMER_POSITION_VH = java.lang.invoke.MethodHandles.lookup()
                         .findVarHandle(MatcherSettlementRing.class, "consumerPosition", long.class);
-            } catch (ReflectiveOperationException e) {
-                throw new ExceptionInInitializerError(e);
-            }
+            } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
         }
-
         private final TradeSettlement[] events;
         private final int mask;
-
         MatcherSettlementRing(int capacity) {
             events = new TradeSettlement[capacity];
             mask = capacity - 1;
         }
-
         boolean isFull() {
             long position = producerPosition;
             if (position - cachedConsumerPosition >= events.length) {
@@ -382,7 +368,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
             }
             return false;
         }
-
         long publish(TradeSettlement event) {
             long position = producerPosition;
             if (position - cachedConsumerPosition >= events.length) {
@@ -397,7 +382,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
             producerPosition = position + 1;
             return position;
         }
-
         TradeSettlement peek() {
             long position = consumerPosition;
             if (position >= cachedProducerPosition) {
@@ -406,7 +390,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
             }
             return events[(int) position & mask];
         }
-
         void poll() {
             long position = consumerPosition;
             int index = (int) position & mask;
@@ -418,7 +401,6 @@ public final class SettlementLaneWorker implements AutoCloseable {
             events[index] = null;
             CONSUMER_POSITION_VH.setRelease(this, position + 1);
         }
-
         long depth() { return Math.max(0L, producerPosition - consumerPosition); }
     }
 }

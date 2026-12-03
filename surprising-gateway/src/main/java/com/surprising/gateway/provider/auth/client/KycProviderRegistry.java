@@ -1,12 +1,11 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import com.surprising.gateway.provider.config.GatewayProperties;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;

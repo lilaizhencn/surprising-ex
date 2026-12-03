@@ -1,29 +1,23 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
-import com.surprising.gateway.provider.auth.repository.AdminApprovalRepository;
-import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
-
-import com.surprising.trading.api.utils.AdminCursorPage;
-
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import java.time.Instant;
+import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.trading.api.utils.*;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import org.springframework.transaction.annotation.Transactional;
-import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 聚合后台身份、审批和操作审计仓储，统一承载后台审批业务规则。
  */
 @Service
 public class AdminApprovalService {
-
     private final AuthService authService;
     private final AdminAuditRepository auditRepository;
     private final AdminApprovalRepository approvalRepository;
@@ -121,17 +115,11 @@ public class AdminApprovalService {
         Guards.rejectStateIf(current.expiresAt().isBefore(now), "approval has expired");
     }
 
-    private String blankToNull(String value) {
-        return Guards.isBlank(value) ? null : value.trim();
-    }
+    private String blankToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
 
     public boolean requiresGatewayApproval(String service, String method, String requestPath, boolean adminRequest) {
-        if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) {
-            return false;
-        }
-        if (!adminRequest || method == null || java.util.Set.of("GET","HEAD","OPTIONS").contains(method)) {
-            return false;
-        }
+        if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return false; }
+        if (!adminRequest || method == null || java.util.Set.of("GET","HEAD","OPTIONS").contains(method)) return false;
         String normalizedService = service == null ? "" : service.trim().toLowerCase(java.util.Locale.ROOT);
         String path = requestPath == null ? "" : requestPath.toLowerCase(java.util.Locale.ROOT);
         // Routine business configuration is versioned and audited by its owning service.
@@ -173,9 +161,7 @@ public class AdminApprovalService {
         if (auditRepository != null) auditRepository.record(record);
     }
 
-    public String approvalHeaderName() {
-        return properties.getSecurity().getAdminApprovalHeader();
-    }
+    public String approvalHeaderName() { return properties.getSecurity().getAdminApprovalHeader(); }
 
     @Transactional
     public JwtPrincipal requireWrite(String authorization,
@@ -201,16 +187,12 @@ public class AdminApprovalService {
                                       String approvalService,
                                       AdminRequestMetadata request,
                                       byte[] body) {
-        if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) {
-            return;
-        }
+        if (!properties.getSecurity().isRequireApprovalForHighRiskAdminWrites()) { return; }
         AdminApprovalReference approval = request == null ? null : request.approval();
         if (approval == null || !approval.supplied()) {
             throw new AdminApprovalRequiredException("admin approval required");
         }
-        if (approval.value() == null) {
-            throw new AdminApprovalRequiredException("invalid admin approval id");
-        }
+        if (approval.value() == null) { throw new AdminApprovalRequiredException("invalid admin approval id"); }
         long approvalId = approval.value();
         try {
             consumeApproved(
@@ -228,10 +210,7 @@ public class AdminApprovalService {
     }
 
     private String bodySha256(byte[] body) {
-        if (body == null || body.length == 0) {
-            return null;
-        }
+        if (body == null || body.length == 0) { return null; }
         return com.surprising.gateway.provider.support.Sha256Digests.hex(body);
     }
-
 }

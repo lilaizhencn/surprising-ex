@@ -1,11 +1,10 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.SubscriptionTopic;
 import com.surprising.websocket.api.model.WsApiModels.*;
-
 import com.surprising.websocket.provider.model.DepthUpdate;
 import com.surprising.websocket.provider.session.ClientConnection;
 import io.netty.buffer.ByteBuf;
@@ -24,14 +23,12 @@ import tools.jackson.databind.ObjectMapper;
 
 /** L2 深度订阅的基线追踪、增量编码与零拷贝扇出分发器。 */
 final class DepthSubscriptionFanout {
-
     private record DepthBookKey(ProductLine productLine, String instrumentId) {}
 
     private static final class EncodedDepth {
         static final EncodedDepth EMPTY = new EncodedDepth(null, null);
         final String message;
         final ByteBuf frame;
-
         EncodedDepth(String message, ByteBuf frame) {
             this.message = message;
             this.frame = frame;
@@ -84,9 +81,7 @@ final class DepthSubscriptionFanout {
             Set<SubscriptionTopic> activeDepthTopics = depthTopics.get(key);
             if (activeDepthTopics != null) {
                 activeDepthTopics.remove(topic);
-                if (activeDepthTopics.isEmpty()) {
-                    depthTopics.remove(key, activeDepthTopics);
-                }
+                if (activeDepthTopics.isEmpty()) { depthTopics.remove(key, activeDepthTopics); }
             }
         }
     }
@@ -166,9 +161,7 @@ final class DepthSubscriptionFanout {
             }
         } finally {
             for (EncodedDepth encoded : encodedByBaseline.values()) {
-                if (encoded.frame != null) {
-                    encoded.frame.release();
-                }
+                if (encoded.frame != null) { encoded.frame.release(); }
             }
         }
         // Disconnect and lease cleanup may perform external I/O; never under the topic baseline lock.

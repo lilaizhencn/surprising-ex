@@ -1,27 +1,16 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.order.model.StableOrderIdentity;
-
 import static com.surprising.trading.order.service.OrderCoreMapper.requireBatchKey;
 import static com.surprising.trading.order.service.OrderCoreMapper.requireBatchListSize;
 import static com.surprising.trading.order.service.OrderCoreMapper.requireClientKey;
 import static com.surprising.trading.order.service.OrderCoreMapper.requireSingleUser;
 import static com.surprising.trading.order.service.OrderCoreMapper.timeInForce;
-
-import com.surprising.aeron.protocol.AmendOrderBatchCommand;
-import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CancelOrderBatchCommand;
-import com.surprising.aeron.protocol.CancelOrderCommand;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.TradingOrderBatchCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-import com.surprising.trading.api.model.PlaceOrderRequest;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.model.StableOrderIdentity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -34,7 +23,6 @@ import java.util.concurrent.CompletionStage;
  * Batch order placement, amendment, and cancellation execution for {@link OrderService}.
  */
 final class OrderBatchService {
-
     private static final int MAX_CANCEL_BATCH_SIZE = 50;
 
     private final OrderService orders;
@@ -153,9 +141,7 @@ final class OrderBatchService {
     }
 
     List<OrderBatchItemResponse> cancelOrderChunks(List<CancelOrderRequest> requests) {
-        if (requests.isEmpty()) {
-            return List.of();
-        }
+        if (requests.isEmpty()) { return List.of(); }
         Map<Long, List<IndexedCancelRequest>> requestsByUser = new LinkedHashMap<>();
         for (int index = 0; index < requests.size(); index++) {
             CancelOrderRequest request = requests.get(index);
@@ -163,7 +149,6 @@ final class OrderBatchService {
             requestsByUser.computeIfAbsent(request.userId(), ignored -> new ArrayList<>())
                     .add(new IndexedCancelRequest(index, request));
         }
-
         List<OrderBatchItemResponse> results = new ArrayList<>(requests.size());
         for (List<IndexedCancelRequest> userRequests : requestsByUser.values()) {
             for (int start = 0; start < userRequests.size(); start += MAX_CANCEL_BATCH_SIZE) {
@@ -205,9 +190,7 @@ final class OrderBatchService {
         Guards.requireNonNull(request, "place batch request is required");
         OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
         List<PlaceOrderRequest> prepared = new ArrayList<>(request.orders().size());
-        for (PlaceOrderRequest order : request.orders()) {
-            prepared.add(orders.prepareOrder(order));
-        }
+        for (PlaceOrderRequest order : request.orders()) { prepared.add(orders.prepareOrder(order)); }
         return prepared;
     }
 

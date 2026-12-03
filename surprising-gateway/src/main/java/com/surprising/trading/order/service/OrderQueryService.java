@@ -1,26 +1,17 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.order.model.StableOrderIdentity;
-
 import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
+import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.ValkeyUserQueries;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.OrderResponse;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
+import com.surprising.trading.order.model.*;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
-import com.surprising.trading.order.model.TradeReadCursor;
-import com.surprising.trading.order.repository.AeronOrderProjectionRepository;
-import com.surprising.trading.order.repository.ProjectionReadResult;
-import com.surprising.trading.order.repository.TradeProjectionRepository;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.order.repository.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -37,7 +28,6 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @Service
 public class OrderQueryService {
-
     private final TradingOrderProperties properties;
     private final OrderAeronGateway aeron;
     private final AeronOrderProjectionRepository aeronOrderProjection;
@@ -179,9 +169,7 @@ public class OrderQueryService {
                 .toList();
     }
 
-    public OrderResponse get(long userId, long orderId) {
-        return get(userId, orderId, null);
-    }
+    public OrderResponse get(long userId, long orderId) { return get(userId, orderId, null); }
 
     public OrderResponse get(long userId, long orderId, Long minExportSequence) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
@@ -285,9 +273,7 @@ public class OrderQueryService {
     }
 
     private AeronOrderProjectionRepository requireProjection() {
-        if (aeronOrderProjection == null) {
-            throw new ReadViewUnavailableException("ORDER_READ_VIEW_UNAVAILABLE");
-        }
+        if (aeronOrderProjection == null) { throw new ReadViewUnavailableException("ORDER_READ_VIEW_UNAVAILABLE"); }
         return aeronOrderProjection;
     }
 
@@ -324,9 +310,7 @@ public class OrderQueryService {
         return aeron;
     }
 
-    public ProductLine currentProductLine() {
-        return properties.getProductLine();
-    }
+    public ProductLine currentProductLine() { return properties.getProductLine(); }
 
     private static String normalizeInstrumentId(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId must not be blank");
@@ -344,19 +328,13 @@ public class OrderQueryService {
         return trimmed;
     }
 
-    private static void requireOrderId(long orderId) {
-        Guards.rejectIf(orderId <= 0L, "orderId must be positive");
-    }
+    private static void requireOrderId(long orderId) { Guards.rejectIf(orderId <= 0L, "orderId must be positive"); }
 
     private static Instant epochMillis(Long value, String field) {
-        if (value == null) {
-            return null;
-        }
+        if (value == null) { return null; }
         Guards.rejectIf(value < 0L, field + " must be non-negative");
         try {
             return Instant.ofEpochMilli(value);
-        } catch (RuntimeException ex) {
-            throw new IllegalArgumentException(field + " is invalid", ex);
-        }
+        } catch (RuntimeException ex) { throw new IllegalArgumentException(field + " is invalid", ex); }
     }
 }

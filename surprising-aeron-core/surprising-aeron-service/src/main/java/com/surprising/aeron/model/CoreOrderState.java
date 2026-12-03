@@ -1,10 +1,8 @@
 package com.surprising.aeron.model;
 
-
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.*;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 

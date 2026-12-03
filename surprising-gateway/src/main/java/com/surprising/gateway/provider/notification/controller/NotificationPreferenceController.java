@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/user/notification-preferences")
 public class NotificationPreferenceController {
-
     private final NotificationPreferenceService preferenceService;
 
     public NotificationPreferenceController(NotificationPreferenceService preferenceService) {
@@ -46,7 +45,6 @@ public class NotificationPreferenceController {
             @CurrentUser long userId,
             @RequestBody UpdatePreferenceRequest req) {
         NotificationPreference current = preferenceService.getPreference(userId);
-
         NotificationPreference updated = new NotificationPreference(
                 userId,
                 req.marketVolatilityPush() != null ? req.marketVolatilityPush() : current.marketVolatilityPush(),
@@ -64,7 +62,6 @@ public class NotificationPreferenceController {
                 req.c2cOrderInApp() != null ? req.c2cOrderInApp() : current.c2cOrderInApp(),
                 java.time.Instant.now()
         );
-
         return preferenceService.updatePreference(updated);
     }
 }

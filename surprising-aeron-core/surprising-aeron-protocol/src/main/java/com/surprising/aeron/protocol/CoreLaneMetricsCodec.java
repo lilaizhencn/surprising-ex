@@ -52,7 +52,6 @@ public final class CoreLaneMetricsCodec {
         private final int lanes;
         private long stateWritten;
         private long operationsWritten;
-
         public Encoder(int matchingEngines, int lanes, int dispatchDepth, int dispatchCapacity, int dispatchHighWater,
                        int completionDepth, int completionCapacity, int completionHighWater,
                        int contextDepth, int contextCapacity, int contextHighWater, long committedSequence) {
@@ -70,7 +69,6 @@ public final class CoreLaneMetricsCodec {
                     .putInt(contextDepth).putInt(contextCapacity).putInt(contextHighWater)
                     .putLong(committedSequence);
         }
-
         public void writeLane(int lane, long revision, long applied, long committed,
                               int depth, int capacity, int highWater, long rejected, long oldestPending) {
             checkLane(lane);
@@ -89,7 +87,6 @@ public final class CoreLaneMetricsCodec {
             buffer.putLong(offset + (lanes + lane) * Long.BYTES, oldestPending);
             stateWritten |= 1L << lane;
         }
-
         public void writeOperations(int lane, long[] completed, long[] samples, long[] total, long[] max) {
             checkLane(lane);
             int count = CoreLaneMetricsView.OPERATION_TYPE_COUNT;
@@ -106,7 +103,6 @@ public final class CoreLaneMetricsCodec {
             }
             operationsWritten |= 1L << lane;
         }
-
         public void addOperation(int lane, int operation, long completed, long samples, long total, long max) {
             checkLane(lane);
             if (operation < 0 || operation >= CoreLaneMetricsView.OPERATION_TYPE_COUNT
@@ -124,7 +120,6 @@ public final class CoreLaneMetricsCodec {
             buffer.putLong(c, nextCompleted).putLong(s, nextSamples).putLong(t, nextTotal);
             buffer.putLong(m, Math.max(buffer.getLong(m), max));
         }
-
         public byte[] finish() {
             CoreGuards.rejectStateIf(buffer == null, "Lane metrics encoder is sealed");
             long expected = lanes == Long.SIZE ? -1L : (1L << lanes) - 1;
@@ -133,17 +128,14 @@ public final class CoreLaneMetricsCodec {
             buffer = null;
             return payload;
         }
-
         private int operationOffset(int lane, int operation, int field) {
             return FIXED_INT_COUNT * Integer.BYTES + Long.BYTES + lanes * (5 * Long.BYTES + 3 * Integer.BYTES)
                     + ((field * lanes + lane) * CoreLaneMetricsView.OPERATION_TYPE_COUNT + operation) * Long.BYTES;
         }
-
         private void checkLane(int lane) {
             CoreGuards.rejectStateIf(buffer == null, "Lane metrics encoder is sealed");
             CoreGuards.rejectIf(lane < 0 || lane >= lanes, "invalid laneId");
         }
-
         private static void checkQueue(int depth, int capacity, int highWater) {
             CoreGuards.rejectIf(depth < 0 || capacity <= 0 || depth > capacity || highWater < depth || highWater > capacity, "invalid Lane queue metrics");
         }

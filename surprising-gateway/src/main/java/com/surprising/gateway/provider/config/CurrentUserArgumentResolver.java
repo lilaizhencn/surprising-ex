@@ -23,9 +23,7 @@ public final class CurrentUserArgumentResolver implements HandlerMethodArgumentR
         this.authServiceSupplier = provider == null ? () -> null : provider::getIfAvailable;
     }
 
-    public CurrentUserArgumentResolver(AuthService authService) {
-        this.authServiceSupplier = () -> authService;
-    }
+    public CurrentUserArgumentResolver(AuthService authService) { this.authServiceSupplier = () -> authService; }
 
     @Override
     public boolean supportsParameter(MethodParameter p) {
@@ -52,8 +50,6 @@ public final class CurrentUserArgumentResolver implements HandlerMethodArgumentR
             return principal;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage());
-        } catch (IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
-        }
+        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage()); }
     }
 }

@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.content.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.config.ContentMediaProperties;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.nio.file.Path;

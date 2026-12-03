@@ -12,18 +12,13 @@ import java.util.function.ToLongFunction;
  * 统一管理端基于时间戳与主键 ID 的 Base64 URL 安全游标分页工具。
  */
 public final class AdminCursorPage {
-
     private AdminCursorPage() {
     }
 
-    public static int limit(int value, int maxLimit) {
-        return Math.max(1, Math.min(value, maxLimit));
-    }
+    public static int limit(int value, int maxLimit) { return Math.max(1, Math.min(value, maxLimit)); }
 
     public static SortSpec parseSort(String value, SortSpec defaultSort, List<SortSpec> allowed) {
-        if (value == null || value.isBlank()) {
-            return defaultSort;
-        }
+        if (value == null || value.isBlank()) { return defaultSort; }
         String normalized = value.trim();
         return allowed.stream()
                 .filter(spec -> spec.token().equals(normalized))
@@ -32,9 +27,7 @@ public final class AdminCursorPage {
     }
 
     public static Cursor decodeCursor(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
+        if (value == null || value.isBlank()) { return null; }
         try {
             String decoded = new String(Base64.getUrlDecoder().decode(value.trim()), StandardCharsets.UTF_8);
             int splitPipe = decoded.lastIndexOf('|');
@@ -50,9 +43,7 @@ public final class AdminCursorPage {
                 return new Cursor(Instant.ofEpochMilli(epochMillis), id);
             }
             throw new IllegalArgumentException("invalid cursor");
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException("invalid cursor", ex);
-        }
+        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid cursor", ex); }
     }
 
     public static String seekCondition(SortSpec sort) {
@@ -66,9 +57,7 @@ public final class AdminCursorPage {
     }
 
     public static void addCursorArgs(List<Object> args, Cursor cursor) {
-        if (cursor == null) {
-            return;
-        }
+        if (cursor == null) { return; }
         Timestamp time = Timestamp.from(cursor.timestamp());
         args.add(time);
         args.add(time);
@@ -91,59 +80,37 @@ public final class AdminCursorPage {
     }
 
     public static String encodeCursor(Instant timestamp, long id) {
-        if (timestamp == null) {
-            throw new IllegalArgumentException("cursor timestamp is required");
-        }
+        if (timestamp == null) { throw new IllegalArgumentException("cursor timestamp is required"); }
         String raw = timestamp + "|" + id;
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
     public static String encodeIdCursor(String prefix, long id) {
-        if (id <= 0) {
-            throw new IllegalArgumentException("cursor id must be positive");
-        }
+        if (id <= 0) { throw new IllegalArgumentException("cursor id must be positive"); }
         return Base64.getUrlEncoder().withoutPadding()
                 .encodeToString((prefix + id).getBytes(StandardCharsets.UTF_8));
     }
 
     public static long decodeIdCursor(String prefix, String cursor) {
-        if (cursor == null || cursor.isBlank()) {
-            return 0L;
-        }
+        if (cursor == null || cursor.isBlank()) { return 0L; }
         try {
             String decoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
-            if (!decoded.startsWith(prefix)) {
-                throw new IllegalArgumentException("invalid cursor");
-            }
+            if (!decoded.startsWith(prefix)) { throw new IllegalArgumentException("invalid cursor"); }
             long id = Long.parseLong(decoded.substring(prefix.length()));
-            if (id <= 0) {
-                throw new IllegalArgumentException("invalid cursor");
-            }
+            if (id <= 0) { throw new IllegalArgumentException("invalid cursor"); }
             return id;
-        } catch (RuntimeException ex) {
-            throw new IllegalArgumentException("invalid cursor", ex);
-        }
+        } catch (RuntimeException ex) { throw new IllegalArgumentException("invalid cursor", ex); }
     }
 
     public record SortSpec(String field, String column, String idColumn, boolean descending) {
-        public SortSpec(String field, boolean descending) {
-            this(field, field, "id", descending);
-        }
-
-        public String token() {
-            return field + "." + (descending ? "desc" : "asc");
-        }
-
-        public String directionSql() {
-            return descending ? "DESC" : "ASC";
-        }
+        public SortSpec(String field, boolean descending) { this(field, field, "id", descending); }
+        public String token() { return field + "." + (descending ? "desc" : "asc"); }
+        public String directionSql() { return descending ? "DESC" : "ASC"; }
     }
 
     public record Cursor(Instant timestamp, long id) {
         public Cursor {
-            if (timestamp == null) {
-                throw new IllegalArgumentException("cursor timestamp is required");
-            }
+            if (timestamp == null) { throw new IllegalArgumentException("cursor timestamp is required"); }
         }
     }
 

@@ -1,12 +1,10 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cModels.C2cAdminRequest;
-
-import com.surprising.gateway.c2c.exception.C2cProblem;
-
 import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRequest;
-import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
+import com.surprising.account.provider.service.AccountCommandGateway;
+import com.surprising.gateway.c2c.exception.C2cProblem;
+import com.surprising.gateway.c2c.model.C2cModels.C2cAdminRequest;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;

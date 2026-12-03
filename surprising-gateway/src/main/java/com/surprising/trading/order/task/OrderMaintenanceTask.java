@@ -1,7 +1,6 @@
 package com.surprising.trading.order.task;
 
-import com.surprising.trading.order.service.AlgoOrderService;
-import com.surprising.trading.order.service.CancelAllAfterService;
+import com.surprising.trading.order.service.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OrderMaintenanceTask {
-
     private final AlgoOrderService algoOrderService;
     private final CancelAllAfterService cancelAllAfterService;
 
@@ -21,13 +19,8 @@ public class OrderMaintenanceTask {
     }
 
     @Scheduled(fixedDelayString = "${surprising.trading.order.algo.scan-delay-ms:1000}")
-    public void scanAlgoOrders() {
-        algoOrderService.scanDueAlgoOrders();
-    }
+    public void scanAlgoOrders() { algoOrderService.scanDueAlgoOrders(); }
 
     @Scheduled(fixedDelayString = "${surprising.trading.order.cancel-all-after.scan-delay-ms:1000}")
-    public void scanCancelAllTimers() {
-        cancelAllAfterService.scanDueTimers();
-    }
-
+    public void scanCancelAllTimers() { cancelAllAfterService.scanDueTimers(); }
 }

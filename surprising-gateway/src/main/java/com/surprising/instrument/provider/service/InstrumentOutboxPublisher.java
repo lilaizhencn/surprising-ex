@@ -1,14 +1,13 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.provider.service.ExpiringContractSettlementFanoutService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.instrument.provider.config.InstrumentProperties;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentOutboxRecord;
 import com.surprising.instrument.provider.repository.InstrumentOutboxRepository;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -21,7 +20,6 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @Slf4j
 public class InstrumentOutboxPublisher {
-
     private static final Duration MINIMUM_LEASE = Duration.ofSeconds(30);
 
     @FunctionalInterface
@@ -65,21 +63,15 @@ public class InstrumentOutboxPublisher {
     }
 
     public void publishPending() {
-        if (!publishing.compareAndSet(false, true)) {
-            return;
-        }
+        if (!publishing.compareAndSet(false, true)) { return; }
         try {
             Instant now = Instant.now();
             Duration timeout = properties.getOutbox().getSendTimeout();
             Duration lease = timeout.plusSeconds(5);
-            if (lease.compareTo(MINIMUM_LEASE) < 0) {
-                lease = MINIMUM_LEASE;
-            }
+            if (lease.compareTo(MINIMUM_LEASE) < 0) { lease = MINIMUM_LEASE; }
             var rows = outboxRepository.claimPending(
                     Math.max(1, properties.getOutbox().getBatchSize()), now.plus(lease), now);
-            for (InstrumentOutboxRecord row : rows) {
-                publish(row);
-            }
+            for (InstrumentOutboxRecord row : rows) { publish(row); }
         } finally {
             publishing.set(false);
         }
@@ -92,9 +84,7 @@ public class InstrumentOutboxPublisher {
         for (int index = 0; index < Math.max(1, properties.getOutbox().getCleanupMaxBatches()); index++) {
             int deleted = outboxRepository.deletePublishedBefore(cutoff, batchSize);
             total += deleted;
-            if (deleted < batchSize) {
-                break;
-            }
+            if (deleted < batchSize) { break; }
         }
         if (total > 0) {
             log.info("已清理 {} 条 instrument outbox 历史事件", total);

@@ -2,7 +2,6 @@ package com.surprising.marketmaker.provider.controller;
 
 import com.surprising.marketmaker.api.MarketMakerApiPaths;
 import com.surprising.marketmaker.api.model.MakerApiModels.*;
-
 import com.surprising.marketmaker.provider.service.MarketMakerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class MarketMakerController {
-
     private final MarketMakerService marketMakerService;
 
     public MarketMakerController(MarketMakerService marketMakerService) {
@@ -22,9 +20,7 @@ public class MarketMakerController {
     }
 
     @GetMapping(MarketMakerApiPaths.BASE_PATH + "/strategies")
-    public MarketMakerStrategyQueryResponse strategies() {
-        return marketMakerService.strategies();
-    }
+    public MarketMakerStrategyQueryResponse strategies() { return marketMakerService.strategies(); }
 
     @GetMapping(MarketMakerApiPaths.BASE_PATH + "/strategies/{strategyId}")
     public MarketMakerStrategyResponse strategy(@PathVariable("strategyId") String strategyId) {

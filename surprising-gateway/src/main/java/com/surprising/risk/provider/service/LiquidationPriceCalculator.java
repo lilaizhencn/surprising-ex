@@ -1,7 +1,6 @@
 package com.surprising.risk.provider.service;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.math.PerpetualContractMath;
 import com.surprising.instrument.api.model.InstrumentResponse;

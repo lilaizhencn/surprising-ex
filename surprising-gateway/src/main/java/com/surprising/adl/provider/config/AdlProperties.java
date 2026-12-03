@@ -1,13 +1,11 @@
 package com.surprising.adl.provider.config;
 
+import com.surprising.product.api.ProductLine;
 import lombok.Getter;
 import lombok.Setter;
 
-import com.surprising.product.api.ProductLine;
-
 @Getter
 public class AdlProperties {
-
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Setter
     private volatile Scanner scanner = new Scanner();
@@ -16,9 +14,7 @@ public class AdlProperties {
         this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
     }
 
-    public String getAccountType() {
-        return productLine.accountTypeCode();
-    }
+    public String getAccountType() { return productLine.accountTypeCode(); }
 
     @Getter
     @Setter
@@ -28,6 +24,5 @@ public class AdlProperties {
         private int batchSize = 50;
         private int maxDeleveragesPerDeficit = 20;
         private int candidateMultiplier = 5;
-
     }
 }

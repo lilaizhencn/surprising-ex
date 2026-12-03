@@ -1,22 +1,19 @@
 package com.surprising.instrument.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentLifecycleDrainEvent;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code instrument_lifecycle_drain_acks} 表。 */
 @Repository
 public class InstrumentLifecycleDrainRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public InstrumentLifecycleDrainRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public InstrumentLifecycleDrainRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void acknowledge(InstrumentLifecycleDrainEvent event, Instant now) {
         int rows = jdbcTemplate.update("""

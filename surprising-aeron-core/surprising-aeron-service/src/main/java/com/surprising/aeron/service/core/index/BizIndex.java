@@ -1,10 +1,10 @@
 package com.surprising.aeron.service.core.index;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
+import com.surprising.aeron.service.settlement.TradeSettlementChanges;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -96,7 +96,6 @@ public final class BizIndex {
         private long[] keys = new long[8], users = new long[8], quantities = new long[8];
         private String[] symbols = new String[8], assets = new String[8];
         private com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide[] sides = new com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide[8];
-
         void capture(long key, AdlPositionIndex.IndexedPosition previous) {
             if (size == keys.length) {
                 int capacity = Math.multiplyExact(size, 2);
@@ -113,13 +112,11 @@ public final class BizIndex {
             sides[size] = previous == null ? null : previous.positionSide();
             size++;
         }
-
         public void rollback(BizIndex indexes) {
             for (int slot = size - 1; slot >= 0; slot--)
                 indexes.applyPosition(keys[slot], users[slot], symbols[slot], assets[slot], sides[slot], quantities[slot]);
             clear();
         }
-
         public void clear() {
             java.util.Arrays.fill(symbols, 0, size, null); java.util.Arrays.fill(assets, 0, size, null);
             java.util.Arrays.fill(sides, 0, size, null); size = 0;

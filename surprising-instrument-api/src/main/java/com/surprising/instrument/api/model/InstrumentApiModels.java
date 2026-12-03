@@ -20,27 +20,13 @@ public final class InstrumentApiModels {
         LINEAR_DELIVERY,
         INVERSE_DELIVERY,
         VANILLA_OPTION;
-
-        public boolean isPerpetual() {
-            return this == LINEAR_PERPETUAL || this == INVERSE_PERPETUAL;
-        }
-
-        public boolean isDelivery() {
-            return this == LINEAR_DELIVERY || this == INVERSE_DELIVERY;
-        }
-
-        public boolean isOption() {
-            return this == VANILLA_OPTION;
-        }
-
+        public boolean isPerpetual() { return this == LINEAR_PERPETUAL || this == INVERSE_PERPETUAL; }
+        public boolean isDelivery() { return this == LINEAR_DELIVERY || this == INVERSE_DELIVERY; }
+        public boolean isOption() { return this == VANILLA_OPTION; }
         public boolean isLinear() {
             return this == LINEAR_PERPETUAL || this == LINEAR_DELIVERY || this == VANILLA_OPTION;
         }
-
-        public boolean isInverse() {
-            return this == INVERSE_PERPETUAL || this == INVERSE_DELIVERY;
-        }
-
+        public boolean isInverse() { return this == INVERSE_PERPETUAL || this == INVERSE_DELIVERY; }
         public ProductLine productLine() {
             return switch (this) {
                 case SPOT -> ProductLine.SPOT;
@@ -51,7 +37,6 @@ public final class InstrumentApiModels {
                 case VANILLA_OPTION -> ProductLine.OPTION;
             };
         }
-
         public boolean usesPriceQuantityNotional() {
             return this == SPOT || this == LINEAR_PERPETUAL || this == LINEAR_DELIVERY || this == VANILLA_OPTION;
         }
@@ -68,7 +53,6 @@ public final class InstrumentApiModels {
             InstrumentStatus status,
             Instant eventTime,
             InstrumentResponse instrument) {
-
         public DeliverySettlementEvent {
             com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
             if (instrumentId == null || instrumentId.isBlank() || changeId <= 0L || settlementPriceTicks <= 0L
@@ -127,23 +111,17 @@ public final class InstrumentApiModels {
             ProductLine productLine,
             long sequence,
             java.util.Map<String, Long> assetScales) {
-
         public InstrumentEvent(int instrumentId, String symbol, long changeId, InstrumentStatus status,
                                InstrumentEventType eventType, Instant eventTime, InstrumentResponse snapshot,
                                ProductLine productLine, long sequence) {
             this(instrumentId, symbol, changeId, status, eventType, eventTime, snapshot, productLine, sequence,
                     java.util.Map.of());
         }
-
         public InstrumentEvent {
             assetScales = assetScales == null ? java.util.Map.of() : java.util.Map.copyOf(assetScales);
             if (instrumentId <= 0) throw new IllegalArgumentException("instrumentId must be positive");
-            if (productLine == null) {
-                throw new IllegalArgumentException("productLine is required");
-            }
-            if (sequence <= 0L) {
-                throw new IllegalArgumentException("sequence must be positive");
-            }
+            if (productLine == null) { throw new IllegalArgumentException("productLine is required"); }
+            if (sequence <= 0L) { throw new IllegalArgumentException("sequence must be positive"); }
         }
     }
 
@@ -164,9 +142,7 @@ public final class InstrumentApiModels {
             ProductLine productLine,
             InstrumentLifecycleDrainComponent component,
             Instant readyAt) {
-
         public static final int CURRENT_SCHEMA_VERSION = 1;
-
         public InstrumentLifecycleDrainEvent {
             com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
             if (schemaVersion != CURRENT_SCHEMA_VERSION) {
@@ -186,7 +162,6 @@ public final class InstrumentApiModels {
             boolean hasMore,
             String sort,
             int limit) {
-
         public InstrumentQueryResponse(int count, List<InstrumentResponse> instruments) {
             this(count, instruments, null, false, null, count);
         }
@@ -200,17 +175,13 @@ public final class InstrumentApiModels {
             long snapshotSequence,
             List<InstrumentResponse> instruments,
             Map<String, Long> assetScales) {
-
         public InstrumentSnapshotResponse {
-            if (productLine == null) {
-                throw new IllegalArgumentException("productLine is required");
-            }
+            if (productLine == null) { throw new IllegalArgumentException("productLine is required"); }
             instruments = instruments == null
                     ? List.of()
                     : instruments.stream().map(InstrumentResponse::immutableCopy).toList();
             assetScales = assetScales == null ? Map.of() : Map.copyOf(assetScales);
         }
-
         public InstrumentSnapshotResponse(ProductLine productLine,
                                           long snapshotSequence,
                                           List<InstrumentResponse> instruments) {
@@ -225,10 +196,7 @@ public final class InstrumentApiModels {
         SETTLING,
         CLOSED,
         DRAFT;
-
-        public boolean visible() {
-            return this == PRE_TRADING || this == TRADING || this == HALT;
-        }
+        public boolean visible() { return this == PRE_TRADING || this == TRADING || this == HALT; }
     }
 
     /** Read-only units for decoding a committed trade; never an executable instrument specification. */
@@ -244,10 +212,7 @@ public final class InstrumentApiModels {
         PERPETUAL,
         DELIVERY,
         OPTION;
-
-        public boolean isDerivative() {
-            return this != SPOT;
-        }
+        public boolean isDerivative() { return this != SPOT; }
     }
 
     public record OptionExerciseEvent(
@@ -266,7 +231,6 @@ public final class InstrumentApiModels {
             InstrumentStatus status,
             Instant eventTime,
             InstrumentResponse instrument) {
-
         public OptionExerciseEvent {
             com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
             com.surprising.product.api.utils.InstrumentIds.parse(underlyingInstrumentId);
@@ -308,7 +272,6 @@ public final class InstrumentApiModels {
             long initialMarginRatePpm,
             long maintenanceMarginRatePpm,
             long optionMarginFactorPpm) {
-
         public RiskLimitBracket(
                 int bracketNo,
                 long notionalFloorUnits,

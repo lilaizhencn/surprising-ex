@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 /** 仅写gateway_announcement_reads。 */
 @Repository
 public class AnnouncementReadRepository {
-
     private final JpaSqlOperations jdbc;
 
     public AnnouncementReadRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

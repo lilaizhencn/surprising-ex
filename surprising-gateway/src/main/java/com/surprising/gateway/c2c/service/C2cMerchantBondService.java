@@ -1,20 +1,10 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.model.C2cModels.*;
-import com.surprising.gateway.c2c.exception.C2cProblem;
-import com.surprising.gateway.c2c.repository.C2cAdsRepository;
-import com.surprising.gateway.c2c.repository.C2cFundsRepository;
-import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
-import com.surprising.gateway.c2c.utils.C2cViews;
-
-import com.surprising.gateway.c2c.utils.C2cMoney;
-
 import com.surprising.asset.repository.AssetRepository;
-
-import com.surprising.gateway.c2c.repository.C2cConfigurationRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantBondPolicyRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantBondRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
+import com.surprising.gateway.c2c.exception.C2cProblem;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+import com.surprising.gateway.c2c.repository.*;
+import com.surprising.gateway.c2c.utils.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.product.GatewayProductServices;
@@ -122,9 +112,7 @@ public class C2cMerchantBondService {
             bonds.updateStatus(bond.id(),next);
         }
     }
-    private void lockUser(long userId) {
-        if(!users.lockForNoKeyUpdate(userId)) throw C2cProblem.conflict("账户不存在");
-    }
+    private void lockUser(long userId) { if(!users.lockForNoKeyUpdate(userId)) throw C2cProblem.conflict("账户不存在"); }
     private Map<String,Object> view(C2cMerchantBond bond) {
         return Map.of("bondId",bond.id().toString(),"requestId",bond.requestId().toString(),"asset",bond.asset(),
                 "amountUnits",Long.toString(bond.amountUnits()),"amount",C2cViews.quantity(bond.amountUnits(),bond.assetScale()),"status",bond.status());

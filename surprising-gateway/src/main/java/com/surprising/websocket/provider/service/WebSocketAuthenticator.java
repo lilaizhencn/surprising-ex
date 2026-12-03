@@ -1,7 +1,7 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.trading.api.utils.Guards;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 

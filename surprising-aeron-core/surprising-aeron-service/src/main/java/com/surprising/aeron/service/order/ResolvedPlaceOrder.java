@@ -1,10 +1,8 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

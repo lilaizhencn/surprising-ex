@@ -1,10 +1,7 @@
 package com.surprising.aeron.client;
 
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
 import io.aeron.Publication;
 import java.time.Instant;
 import java.util.Arrays;

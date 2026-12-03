@@ -1,15 +1,13 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.OrderResponse;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
@@ -21,7 +19,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramOrderHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramOrderHandler.class);
 
     private final GatewayProductServices products;
@@ -45,7 +42,6 @@ public class TelegramOrderHandler {
                 log.debug("No open orders found for user {} on line {}: {}", userId, line, ex.getMessage());
             }
         }
-
         StringBuilder sb = new StringBuilder("📋 <b>当前活跃委托挂单列表</b>\n" + DIV + "\n");
         var markup = TelegramInlineKeyboardMarkup.builder();
         if (openOrders.isEmpty()) {

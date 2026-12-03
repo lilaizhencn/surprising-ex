@@ -23,7 +23,6 @@ import tools.jackson.databind.ObjectMapper;
 /** 外部参考市场 WebSocket 连接池、订阅管理与消息路由。 */
 @Slf4j
 final class ReferenceWebSocketFeed {
-
     @FunctionalInterface
     interface PayloadHandler {
         void onPayload(MarketMakerProperties.ReferenceMarket.Source source,
@@ -52,9 +51,7 @@ final class ReferenceWebSocketFeed {
     void reset() {
         for (WebSocketState state : webSockets.values()) {
             state.retired = true;
-            if (state.webSocket != null) {
-                state.webSocket.abort();
-            }
+            if (state.webSocket != null) { state.webSocket.abort(); }
         }
         webSockets.clear();
     }
@@ -64,9 +61,7 @@ final class ReferenceWebSocketFeed {
                            String instrumentId,
                            InstrumentResponse instrument,
                            Instant now) {
-        if (!referenceMarket.isWebSocketEnabled()) {
-            return;
-        }
+        if (!referenceMarket.isWebSocketEnabled()) { return; }
         for (MarketMakerProperties.ReferenceMarket.Source source : referenceMarket.getSources()) {
             if (!RestReferenceMarketProvider.matches(source, productLine, instrumentId)
                     || !RestReferenceMarketProvider.hasText(source.getWebSocketUrl())) {
@@ -86,13 +81,9 @@ final class ReferenceWebSocketFeed {
                     if (state.sentSubscriptions.add(message)) activeSocket.sendText(message, true);
                 }
             }
-            if (!shouldConnect(state, now)) {
-                continue;
-            }
+            if (!shouldConnect(state, now)) { continue; }
             synchronized (state) {
-                if (!shouldConnect(state, now)) {
-                    continue;
-                }
+                if (!shouldConnect(state, now)) { continue; }
                 state.connecting = true;
                 state.lastAttempt = now;
             }
@@ -158,22 +149,17 @@ final class ReferenceWebSocketFeed {
         private volatile Instant lastAttempt = Instant.EPOCH;
         private final Map<String, WebSocketBinding> bindings = new ConcurrentHashMap<>();
         private final Set<String> sentSubscriptions = ConcurrentHashMap.newKeySet();
-
-        void attach(WebSocketBinding binding) {
-            bindings.putIfAbsent(binding.key(), binding);
-        }
+        void attach(WebSocketBinding binding) { bindings.putIfAbsent(binding.key(), binding); }
     }
 
     private final class ReferenceMarketWebSocketListener implements WebSocket.Listener {
         private final String url;
         private final WebSocketState state;
         private final StringBuilder text = new StringBuilder();
-
         private ReferenceMarketWebSocketListener(String url, WebSocketState state) {
             this.url = url;
             this.state = state;
         }
-
         @Override
         public void onOpen(WebSocket webSocket) {
             if (state.retired) { webSocket.abort(); return; }
@@ -188,7 +174,6 @@ final class ReferenceWebSocketFeed {
             }
             webSocket.request(1);
         }
-
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             if (state.retired) { webSocket.abort(); return CompletableFuture.completedFuture(null); }
@@ -201,13 +186,10 @@ final class ReferenceWebSocketFeed {
             webSocket.request(1);
             return CompletableFuture.completedFuture(null);
         }
-
         private void dispatchPayload(String payload) {
             try {
                 JsonNode root = objectMapper.readTree(payload);
-                if (state.retired) {
-                    return;
-                }
+                if (state.retired) { return; }
                 String externalSymbol = extractExternalSymbol(root);
                 Instant now = Instant.now();
                 int totalBindings = state.bindings.size();
@@ -222,7 +204,6 @@ final class ReferenceWebSocketFeed {
                         url, ex.getMessage());
             }
         }
-
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             state.webSocket = null;
@@ -230,7 +211,6 @@ final class ReferenceWebSocketFeed {
             state.sentSubscriptions.clear();
             return CompletableFuture.completedFuture(null);
         }
-
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
             state.webSocket = null;

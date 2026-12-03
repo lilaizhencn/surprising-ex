@@ -1,15 +1,7 @@
 package com.surprising.aeron.support.ingress;
 
-import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageCodec;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreProtocol;
-import com.surprising.aeron.protocol.ProductLineWireCode;
-import com.surprising.aeron.protocol.ProtocolException;
-
 import java.nio.ByteOrder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -148,7 +140,6 @@ public final class CoreMessageFlyweightDecoder {
         private int payloadLength;
         @Getter
         private int payloadOffset;
-
         @Getter
         private int schemaVersion;
         @Getter
@@ -171,9 +162,7 @@ public final class CoreMessageFlyweightDecoder {
         private long submittedAtEpochMillis;
         @Getter
         private long correlationId;
-
         public WireMessageKind kind() { return messageType.kind(); }
-
         public DirectMessageReader wrap(DirectBuffer buffer, int offset, int length) {
             if (buffer == null || offset < 0 || length < CoreProtocol.HEADER_LENGTH
                     || offset > buffer.capacity() - length) {
@@ -198,11 +187,9 @@ public final class CoreMessageFlyweightDecoder {
             cursor += Byte.BYTES;
             this.headerLength = Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN));
             cursor += Short.BYTES;
-
             if (headerLength != CoreProtocol.HEADER_LENGTH) {
                 throw new ProtocolException("invalid header length: " + headerLength);
             }
-
             this.commandIdMsb = buffer.getLong(cursor, ByteOrder.LITTLE_ENDIAN);
             cursor += Long.BYTES;
             this.commandIdLsb = buffer.getLong(cursor, ByteOrder.LITTLE_ENDIAN);
@@ -218,12 +205,10 @@ public final class CoreMessageFlyweightDecoder {
             this.correlationId = buffer.getLong(cursor, ByteOrder.LITTLE_ENDIAN);
             cursor += Long.BYTES;
             this.payloadLength = buffer.getInt(cursor, ByteOrder.LITTLE_ENDIAN);
-
             if (payloadLength < 0 || payloadLength > CoreMessageCodec.MAX_PAYLOAD_LENGTH
                     || headerLength + payloadLength != length) {
                 throw new ProtocolException("invalid payload length: " + payloadLength);
             }
-
             this.payloadOffset = offset + headerLength;
             return this;
         }

@@ -1,23 +1,20 @@
 package com.surprising.trading.matching.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
+import com.surprising.product.api.ProductLine;
+import com.surprising.realtime.api.ValkeyMarketData;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.config.TradingOrderProperties;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import org.springframework.stereotype.Service;
-import com.surprising.realtime.api.ValkeyMarketData;
-import com.surprising.trading.order.config.TradingOrderProperties;
-import com.surprising.product.api.ProductLine;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
 
 @Service
 public class MatchingMarketDataService {
-
     private final ValkeyMarketData marketData;
     private final ProductLine product;
 

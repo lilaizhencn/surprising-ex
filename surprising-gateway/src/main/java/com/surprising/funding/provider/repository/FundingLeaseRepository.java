@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 /** 仅负责 price_symbol_leases 表。 */
 @Repository
 public class FundingLeaseRepository {
-
     private static final String RATE_MODULE = "funding-rate";
     private final JpaSqlOperations jdbcTemplate;
 

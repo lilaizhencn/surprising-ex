@@ -16,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AffiliateSettlementService {
-
   private final AffiliateRepository repository;
   private final AffiliateLedgerRepository ledger;
   private final ProductTransferService transfers;

@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.adl;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.ExecuteAdlCommand;
 import com.surprising.aeron.service.account.AccountBalance;
 import com.surprising.aeron.service.core.AccountBook;
@@ -11,10 +11,8 @@ import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.treasury.SystemLedgerCommand;
-import com.surprising.aeron.service.treasury.SystemFunds;
-import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.aeron.support.math.OptionContractMath;
+import com.surprising.aeron.service.treasury.*;
+import com.surprising.aeron.support.math.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -53,12 +51,10 @@ public final class AdlService {
         private enum Phase { CAPTURE, TARGET, SOURCE, ACCOUNTS, DONE }
         private Phase phase;
         private boolean fundingInProgress;
-
         private void prepare(ExecuteAdlCommand command, AccountBook accountBook,
                 CoreInstrument instrument, MarkPrice mark, long positionKey, int settleAssetId) {
             initializeLedgerCommand(accountBook);
             this.command = command;
-
             this.liquidation = null;
             this.instrument = instrument;
             this.mark = mark;
@@ -67,7 +63,6 @@ public final class AdlService {
             this.clearingUnits = 0;
             this.phase = Phase.CAPTURE;
         }
-
         @Override
         public Object apply(int ignored) {
             switch (phase) {
@@ -96,7 +91,6 @@ public final class AdlService {
             }
             return null;
         }
-
         @Override
         public boolean getAsBoolean() {
             if (phase == Phase.DONE) return true;
@@ -135,7 +129,6 @@ public final class AdlService {
             }
             return false;
         }
-
         @Override protected void applyLedger(SystemFunds ledger) {
             long nextDeficit = Math.subtractExact(ledger.insuranceDeficit(settleAssetId), command.coveredUnits());
             long nextClearing = Math.addExact(ledger.clearingPnl(settleAssetId), clearingUnits);
@@ -196,7 +189,6 @@ public final class AdlService {
         long nextDeficit = Math.subtractExact(current.deficitUnits(), command.coveredUnits());
         CoreLiquidationState.Status nextStatus = nextDeficit == 0
                 ? CoreLiquidationState.Status.COMPLETED : CoreLiquidationState.Status.ADL_REQUIRED;
-
         RiskScanner.LiquidationOrder nextLiquidation = new RiskScanner.LiquidationOrder(current.liquidationId(), current.userId(),
                 current.symbolId(), current.marginMode(), current.positionSide(), current.instrument(),
                 current.triggerPriceSequence(), current.signedQuantitySteps(), current.closeQuantitySteps(),

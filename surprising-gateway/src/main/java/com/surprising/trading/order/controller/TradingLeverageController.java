@@ -2,7 +2,6 @@ package com.surprising.trading.order.controller;
 
 import com.surprising.gateway.provider.product.GatewayUserIdentity;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
-
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import com.surprising.trading.order.service.LeverageService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,12 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class TradingLeverageController {
-
     private final LeverageService leverageService;
 
-    public TradingLeverageController(LeverageService leverageService) {
-        this.leverageService = leverageService;
-    }
+    public TradingLeverageController(LeverageService leverageService) { this.leverageService = leverageService; }
 
     @PostMapping("/api/v1/trading/leverage/settings")
     public LeverageSettingResponse setLeverage(

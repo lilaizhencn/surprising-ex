@@ -1,6 +1,5 @@
 package com.surprising.trading.api.model;
 
-
 import com.surprising.trading.api.model.TradingApiModels.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -26,7 +25,6 @@ public record PlaceOrderRequest(
         @Min(0) long stopLossPriceTicks,
         TriggerPriceSource tpSlPriceSource,
         SelfTradePreventionMode stpMode) {
-
     public PlaceOrderRequest {
         marginMode = MarginMode.defaultIfNull(marginMode);
         positionSide = PositionSide.defaultIfNull(positionSide);
@@ -79,7 +77,5 @@ public record PlaceOrderRequest(
                 MarginMode.CROSS, PositionSide.NET, reduceOnly, postOnly);
     }
 
-    public boolean hasBracketOrders() {
-        return takeProfitPriceTicks > 0 || stopLossPriceTicks > 0;
-    }
+    public boolean hasBracketOrders() { return takeProfitPriceTicks > 0 || stopLossPriceTicks > 0; }
 }

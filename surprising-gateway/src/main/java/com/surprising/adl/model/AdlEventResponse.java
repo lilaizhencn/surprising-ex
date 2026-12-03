@@ -21,7 +21,6 @@ public record AdlEventResponse(
         long priorityScorePpm,
         String reason,
         Instant createdAt) {
-
     public AdlEventResponse {
         targetPositionSide = PositionSide.defaultIfNull(targetPositionSide);
     }

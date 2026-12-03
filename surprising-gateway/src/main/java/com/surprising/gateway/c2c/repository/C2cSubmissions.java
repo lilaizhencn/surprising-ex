@@ -1,8 +1,8 @@
 package com.surprising.gateway.c2c.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;

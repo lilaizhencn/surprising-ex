@@ -1,6 +1,5 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentResponse;
@@ -8,13 +7,11 @@ import com.surprising.marketmaker.provider.client.MakerAeronTradingGateway;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MakerModels.ReferenceOrderBookSnapshot;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
-import com.surprising.trading.api.model.MakerQuoteInputs;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-import com.surprising.trading.api.model.OrderResponse;
-
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -75,9 +72,7 @@ final class MarketMakerMarketFeed {
             var replacedIds = new HashSet<>(removedIds);
             for (var order : replacements) replacedIds.add(order.orderId());
             List<OrderResponse> orders = new ArrayList<>(cached.orders().size() + replacements.size());
-            for (var order : cached.orders()) {
-                if (!replacedIds.contains(order.orderId())) orders.add(order);
-            }
+            for (var order : cached.orders()) { if (!replacedIds.contains(order.orderId())) orders.add(order); }
             orders.addAll(replacements);
             return new CachedOpenOrders(List.copyOf(orders), cached.refreshedAt());
         });
@@ -94,9 +89,7 @@ final class MarketMakerMarketFeed {
     MarkPriceResponse latestMarkPrice(ProductLine productLine, String instrumentId, InstrumentResponse instrument) {
         long instrumentChangeId = instrument.changeId();
         var cached = markPriceCache.fresh(instrumentId);
-        if (cached.isPresent()) {
-            return toMarkPriceResponse(cached.get(), instrumentId, instrumentChangeId);
-        }
+        if (cached.isPresent()) { return toMarkPriceResponse(cached.get(), instrumentId, instrumentChangeId); }
         if (properties.getReferenceMarket().isEnabled()) {
             ReferenceOrderBookSnapshot ref = referenceMarketProvider.snapshot(instrumentId, productLine, instrument);
             if (ref != null && ref.midPriceTicks() > 0 && instrument.priceTickUnits() > 0) {

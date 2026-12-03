@@ -1,10 +1,9 @@
 package com.surprising.price.index.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.price.index.exception.StaleIndexPriceException;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.config.IndexPriceProperties;
+import com.surprising.price.index.exception.StaleIndexPriceException;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,15 +16,12 @@ import org.springframework.stereotype.Component;
 /** 保存每个交易对最新的 Kafka 指数快照；审计表不作为实时输入。 */
 @Component
 public class LatestIndexPriceCache {
-
     private final IndexPriceProperties properties;
     private final Clock clock;
     private final ConcurrentMap<String, IndexPriceEvent> latestBySymbol = new ConcurrentHashMap<>();
 
     @Autowired
-    public LatestIndexPriceCache(IndexPriceProperties properties) {
-        this(properties, Clock.systemUTC());
-    }
+    public LatestIndexPriceCache(IndexPriceProperties properties) { this(properties, Clock.systemUTC()); }
 
     LatestIndexPriceCache(IndexPriceProperties properties, Clock clock) {
         this.properties = properties;
@@ -42,9 +38,7 @@ public class LatestIndexPriceCache {
 
     public IndexPriceResponse requireFresh(String instrumentId) {
         IndexPriceEvent event = latestBySymbol.get(normalizeSymbol(instrumentId));
-        if (event == null) {
-            throw new StaleIndexPriceException("index price unavailable: " + instrumentId);
-        }
+        if (event == null) { throw new StaleIndexPriceException("index price unavailable: " + instrumentId); }
         if (!isFresh(event)) {
             throw new StaleIndexPriceException("index price is stale: " + event.instrumentId()
                     + " eventTime=" + event.eventTime());

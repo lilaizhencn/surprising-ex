@@ -237,9 +237,7 @@ public final class PriceApiModels {
             Instant generatedAt,
             IndexPriceEvent indexPrice,
             MarkPricePublishedEvent markPrice) {
-
         public static final int CURRENT_SCHEMA_VERSION = 1;
-
         public PricePublishedEvent {
             if (schemaVersion != CURRENT_SCHEMA_VERSION) {
                 throw new IllegalArgumentException("unsupported price event schema version: " + schemaVersion);
@@ -249,9 +247,7 @@ public final class PriceApiModels {
             }
             boolean hasIndex = indexPrice != null;
             boolean hasMark = markPrice != null;
-            if (hasIndex == hasMark) {
-                throw new IllegalArgumentException("price event must contain exactly one payload");
-            }
+            if (hasIndex == hasMark) throw new IllegalArgumentException("price event must contain exactly one payload");
             if (eventType == PriceEventType.INDEX_PRICE && (!hasIndex || hasMark)) {
                 throw new IllegalArgumentException("index price event payload is required");
             }
@@ -272,15 +268,11 @@ public final class PriceApiModels {
                 throw new IllegalArgumentException("price event instrumentId must match payload instrumentId");
             }
         }
-
         public static PricePublishedEvent index(IndexPriceEvent event) {
-            if (event == null) {
-                throw new IllegalArgumentException("index price event is required");
-            }
+            if (event == null) { throw new IllegalArgumentException("index price event is required"); }
             return new PricePublishedEvent(CURRENT_SCHEMA_VERSION, PriceEventType.INDEX_PRICE,
                     event.instrumentId(), event.eventTime(), event, null);
         }
-
         public static PricePublishedEvent mark(MarkPricePublishedEvent event) {
             if (event == null || event.result() == null || event.indexInput() == null
                     || event.indexInput().components() == null || event.calculatedAt() == null) {

@@ -1,7 +1,7 @@
 package com.surprising.price.consumer.config;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 @Component("markPriceConsumerProperties")
 @ConfigurationProperties(prefix = "surprising.price.consumer")
 public class MarkPriceConsumerProperties {
-
     @Setter
     private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Setter

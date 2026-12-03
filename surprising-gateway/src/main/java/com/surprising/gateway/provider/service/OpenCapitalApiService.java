@@ -1,18 +1,14 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.*;
-
 import com.surprising.account.provider.service.AccountService;
-import com.surprising.asset.model.AssetConfiguration.Asset;
-import com.surprising.asset.model.AssetConfiguration.Network;
-import com.surprising.asset.repository.AssetNetworkRepository;
-import com.surprising.asset.repository.AssetRepository;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
-import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
+import com.surprising.asset.model.AssetConfiguration.*;
+import com.surprising.asset.repository.*;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.repository.UserDepositAddressRepository;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.Instant;

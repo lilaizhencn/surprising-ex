@@ -1,13 +1,11 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
-
-import com.surprising.aeron.support.concurrent.MatcherThread;
-import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.service.order.OrderCommand;
 import com.surprising.aeron.service.order.OrderCommandQueue.Pool;
 import com.surprising.aeron.service.settlement.TradeSettlement;
+import com.surprising.aeron.support.concurrent.MatcherThread;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.concurrent.RejectedExecutionException;
@@ -71,9 +69,7 @@ public final class OrderBookRouter implements AutoCloseable {
             if ((readyMask & (1L << shardId)) == 0) continue;
             ShardPipeline shard = shards[shardId];
             long sequence;
-            while ((sequence = shard.completedMatchingSequence()) != 0) {
-                if (shard.poll(sequence) == null) break;
-            }
+            while ((sequence = shard.completedMatchingSequence()) != 0) { if (shard.poll(sequence) == null) break; }
         }
     }
 
@@ -167,7 +163,6 @@ public final class OrderBookRouter implements AutoCloseable {
         private volatile Thread worker;
         private volatile boolean parked;
         private volatile boolean parkOnIdle;
-
         void setParkOnIdle(boolean parkOnIdle) { this.parkOnIdle = parkOnIdle; }
         private Runnable startupAction;
         private long cachedConsumedPosition;
@@ -186,7 +181,6 @@ public final class OrderBookRouter implements AutoCloseable {
         private final int workerId;
         private OneToOneConcurrentArrayQueue<BackgroundRead<?>> backgroundReads;
         private final Runnable completionPublished;
-
         public <T> java.util.concurrent.CompletableFuture<T> readAtSubmissionFence(Supplier<T> read) {
             if (!accepting) {
                 return java.util.concurrent.CompletableFuture.failedFuture(
@@ -198,7 +192,6 @@ public final class OrderBookRouter implements AutoCloseable {
             }
             return future;
         }
-
         private record BackgroundRead<T>(long fence, Supplier<T> read, java.util.concurrent.CompletableFuture<T> future) {
             void execute() {
                 try {
@@ -209,7 +202,6 @@ public final class OrderBookRouter implements AutoCloseable {
                 }
             }
         }
-
         public ShardPipeline(int workerId, int requestedCapacity, Runnable completionPublished) {
             this.completionPublished = completionPublished;
             CoreGuards.rejectIf(requestedCapacity <= 0 || (requestedCapacity & (requestedCapacity - 1)) != 0, "matcher pipeline capacity must be a power of two");
@@ -217,7 +209,6 @@ public final class OrderBookRouter implements AutoCloseable {
             this.requestedCapacity = requestedCapacity;
             mask = requestedCapacity - 1;
         }
-
         public synchronized void start(Runnable action, TradingCpuAffinity affinity) {
             if (worker != null) return;
             backgroundReads = new OneToOneConcurrentArrayQueue<>(requestedCapacity);
@@ -230,29 +221,24 @@ public final class OrderBookRouter implements AutoCloseable {
             matcherWorker.start();
             awaitStartup();
         }
-
         public void submit(long coreSequence, Supplier<?> command, TradeSettlement settlement) {
             CoreGuards.rejectIf(coreSequence <= 0 || command == null, "matcher pipeline command is invalid");
             submitInternal(coreSequence, command, settlement, null);
         }
-
         void submit(long coreSequence, Supplier<?> command, TradeSettlement settlement, OrderCommand resultTarget) {
             CoreGuards.rejectIf(coreSequence <= 0 || resultTarget == null || settlement != null && settlement.direct(), "invalid command result target");
             submitInternal(coreSequence, command, settlement, resultTarget);
         }
-
         public long submitControl(Supplier<?> command) {
             controlSequence = Math.incrementExact(controlSequence);
             long token = -controlSequence;
             submitInternal(token, command, null, null);
             return token;
         }
-
         public Object pollControl(long token) {
             CoreGuards.rejectIf(token >= 0, "matcher control token must be negative");
             return pollResult(token);
         }
-
         private void submitInternal(long token, Supplier<?> command, TradeSettlement settlement,
                                     OrderCommand resultTarget) {
             CoreGuards.rejectIf(token == 0 || command == null, "matcher command is invalid");
@@ -282,7 +268,6 @@ public final class OrderBookRouter implements AutoCloseable {
                 if (depth > submissionHighWaterMark) submissionHighWaterMark = depth;
             }
         }
-
         public OrderMatchingResult.Control poll(long expectedCoreSequence) {
             CoreGuards.rejectIf(expectedCoreSequence <= 0, "matcher sequence must be positive");
             Object result = pollResult(expectedCoreSequence);
@@ -291,7 +276,6 @@ public final class OrderBookRouter implements AutoCloseable {
             throw new IllegalStateException("matcher pipeline returned an invalid matching result: "
                     + result.getClass().getName());
         }
-
         public long completedMatchingSequence() {
             while (true) {
                 rethrowPublicationFailure();
@@ -306,7 +290,6 @@ public final class OrderBookRouter implements AutoCloseable {
                 return slot.token > 0 ? slot.token : 0;
             }
         }
-
         private Object pollResult(long expectedToken) {
             rethrowPublicationFailure();
             CoreGuards.rejectIf(expectedToken == 0, "matcher token must be non-zero");
@@ -331,7 +314,6 @@ public final class OrderBookRouter implements AutoCloseable {
             skipReadyDirectSlots();
             return result;
         }
-
         private void skipReadyDirectSlots() {
             while (true) {
                 long position = (long) CURSORS.getVolatile(cursors, CONSUMED);
@@ -349,17 +331,13 @@ public final class OrderBookRouter implements AutoCloseable {
                 CURSORS.setVolatile(cursors, CONSUMED, position + 1);
             }
         }
-
         public int submissionDepth() {
             return Math.toIntExact((long) CURSORS.getVolatile(cursors, SUBMITTED) - (long) CURSORS.getVolatile(cursors, COMPLETED));
         }
-
         public int completionDepth() {
             return Math.toIntExact((long) CURSORS.getVolatile(cursors, COMPLETED) - (long) CURSORS.getVolatile(cursors, CONSUMED));
         }
-
         public int capacity() { return requestedCapacity; }
-
         private void run(TradingCpuAffinity configuration) {
             try (var affinity = configuration.matcher(workerId)) {
                 this.parkOnIdle = this.parkOnIdle || configuration.parkOnIdle();
@@ -376,7 +354,6 @@ public final class OrderBookRouter implements AutoCloseable {
                 accepting = false;
             }
         }
-
         private void runMatching() {
             try {
                 if (startupAction != null) startupAction.run();
@@ -471,19 +448,15 @@ public final class OrderBookRouter implements AutoCloseable {
             if (shutdownAction != null) {
                 try {
                     shutdownAction.run();
-                } catch (Throwable failure) {
-                    shutdownFailure = failure;
-                }
+                } catch (Throwable failure) { shutdownFailure = failure; }
             }
         }
-
         private void rethrowPublicationFailure() {
             Throwable failure = publicationFailure;
             if (failure instanceof RuntimeException exception) throw exception;
             if (failure instanceof Error error) throw error;
             if (failure != null) throw new IllegalStateException("matcher result publication failed", failure);
         }
-
         private void awaitStartup() {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             int idle = 0;
@@ -501,12 +474,9 @@ public final class OrderBookRouter implements AutoCloseable {
                 throw new IllegalStateException("matcher pipeline startup failed", startupFailure);
             }
         }
-
         public boolean workerStopped() { return worker == null || !worker.isAlive(); }
-
         @Override
         public void close() { close(null); }
-
         public void close(Runnable action) {
             Thread activeWorker = worker;
             if (activeWorker == null) {
@@ -535,9 +505,7 @@ public final class OrderBookRouter implements AutoCloseable {
             while (activeWorker.isAlive() && System.nanoTime() < deadline) {
                 try {
                     activeWorker.join(10);
-                } catch (InterruptedException exception) {
-                    interrupted = true;
-                }
+                } catch (InterruptedException exception) { interrupted = true; }
             }
             if (interrupted) Thread.currentThread().interrupt();
             CoreGuards.rejectStateIf(activeWorker.isAlive(), "matcher pipeline did not stop");
@@ -547,7 +515,6 @@ public final class OrderBookRouter implements AutoCloseable {
                 throw new IllegalStateException("matcher pipeline shutdown failed", shutdownFailure);
             }
         }
-
         private static final class Slot {
             private long token;
             private Supplier<?> command;
@@ -556,7 +523,6 @@ public final class OrderBookRouter implements AutoCloseable {
             private Throwable failure;
             private TradeSettlement settlement;
             private boolean directSettlement;
-
             private void clear() {
                 token = 0;
                 command = null;

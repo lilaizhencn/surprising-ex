@@ -1,28 +1,25 @@
 package com.surprising.price.index.config;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.Getter;
-import lombok.Setter;
-
-import com.surprising.price.common.PriceAuditProperties;
-import com.surprising.price.common.PriceCoordinationProperties;
+import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
+import com.surprising.trading.api.utils.Guards;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.math.BigDecimal;
-import java.time.Duration;
-import java.net.ProxySelector;
 import java.net.InetSocketAddress;
+import java.net.ProxySelector;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.validation.annotation.Validated;
 
 @Getter
 @Validated
 public class IndexPriceProperties {
-
     @Setter
     private Kafka kafka = new Kafka();
     @Setter
@@ -39,13 +36,9 @@ public class IndexPriceProperties {
     private PriceAuditProperties audit = new PriceAuditProperties();
     private List<String> requiredInstrumentIds = List.of();
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
+    public ProductLine getProductLine() { return kafka.getProductLine(); }
 
-    public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
-    }
+    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
 
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
         this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream()
@@ -66,18 +59,11 @@ public class IndexPriceProperties {
         private int concurrency = 2;
         @Setter
         private int maxPollRecords = 500;
-
         public void setProductLine(ProductLine productLine) {
             this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
         }
-
-        public String getPriceEventsTopic() {
-            return productTopics().priceEventsTopic();
-        }
-
-        private ProductTopicNames productTopics() {
-            return ProductTopicNames.of(productLine);
-        }
+        public String getPriceEventsTopic() { return productTopics().priceEventsTopic(); }
+        private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
     }
 
     @Getter
@@ -94,7 +80,6 @@ public class IndexPriceProperties {
         private int minValidSources = 3;
         private int scale = 18;
         private Duration conversionCacheTtl = Duration.ofSeconds(30);
-
     }
 
     @Getter
@@ -107,11 +92,8 @@ public class IndexPriceProperties {
         private boolean proxyEnabled;
         private String proxyHost = "127.0.0.1";
         private int proxyPort = 7897;
-
         public ProxySelector proxySelector() {
-            if (!proxyEnabled) {
-                return ProxySelector.getDefault();
-            }
+            if (!proxyEnabled) { return ProxySelector.getDefault(); }
             Guards.rejectStateIf(Guards.isBlank(proxyHost) || proxyPort < 1 || proxyPort > 65535, "invalid external HTTP proxy configuration");
             return ProxySelector.of(new InetSocketAddress(proxyHost, proxyPort));
         }
@@ -127,7 +109,6 @@ public class IndexPriceProperties {
         private Duration reconnectInitialDelay = Duration.ofSeconds(1);
         private Duration reconnectMaxDelay = Duration.ofSeconds(30);
         private Duration healthCheckInterval = Duration.ofSeconds(5);
-
     }
 
     @Getter
@@ -144,7 +125,6 @@ public class IndexPriceProperties {
                 "CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD", "SGD",
                 "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
         private StableCoin stableCoin = new StableCoin();
-
     }
 
     @Getter
@@ -159,7 +139,6 @@ public class IndexPriceProperties {
         private String path = "/products/USDT-USD/ticker";
         private String parser = "COINBASE_TICKER";
         private BigDecimal fallbackRate = BigDecimal.ONE;
-
     }
 
     @Getter
@@ -168,7 +147,6 @@ public class IndexPriceProperties {
         private String instrumentId;
         private int minValidSources = 0;
         private List<SourceConfig> sources = new ArrayList<>();
-
     }
 
     @Getter
@@ -193,6 +171,5 @@ public class IndexPriceProperties {
         private String websocketSubscribeMessage;
         private String websocketParser;
         private BigDecimal weight = BigDecimal.ONE;
-
     }
 }

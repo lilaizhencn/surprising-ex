@@ -1,15 +1,13 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.account.api.model.AccountApiModels.*;
-
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
@@ -21,7 +19,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramAssetHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramAssetHandler.class);
 
     private final GatewayProductServices products;
@@ -38,14 +35,12 @@ public class TelegramAssetHandler {
         long userId = authHandler.resolveUserId(tgUser);
         Map<ProductLine, List<BalanceResponse>> productBalances = new LinkedHashMap<>();
         BigDecimal totalEstUsdt = BigDecimal.ZERO;
-
         for (ProductLine line : enabledLines(products, ALL_LINES)) {
             List<BalanceResponse> balances = loadLineBalances(userId, line);
             if (balances.isEmpty()) continue;
             productBalances.put(line, balances);
             totalEstUsdt = totalEstUsdt.add(estimateBalancesUsdt(balances));
         }
-
         StringBuilder sb = new StringBuilder("""
                 💰 <b>我的账户资产总览</b>
                 %s
@@ -57,7 +52,6 @@ public class TelegramAssetHandler {
         appendAccountBlock(sb, "📈 U本位永续 (USDT-M)", productBalances.get(ProductLine.LINEAR_PERPETUAL));
         appendAccountBlock(sb, "🪙 币本位永续 (Coin-M)", productBalances.get(ProductLine.INVERSE_PERPETUAL));
         sb.append("⏱ <i>更新时间: ").append(nowTime()).append("</i>");
-
         render(botClient, chatId, messageId, sb.toString(), kb(
                 row(cb("🔄 刷新资产", "menu:assets"), cb("🔄 资金划转", "menu:transfer")),
                 row(cb("💳 充值", "menu:deposit"), cb("💸 提币", "menu:withdraw")),

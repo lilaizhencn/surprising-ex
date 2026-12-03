@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.config.ConfigValues.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,7 +25,6 @@ public final class GatewayKycProperties {
         private String rootPath = "/tmp/surprising-kyc-documents";
         private String prefix = "kyc";
         private long maxFileSizeBytes = 15L * 1024L * 1024L;
-
         public void setType(String v) { type = nonBlankTrim(v, "s3").toLowerCase(Locale.ROOT); }
         public void setEndpoint(String v) { endpoint = stripTrailingSlashes(nonNull(v).trim()); }
         public void setBucket(String v) { bucket = nonNull(v).trim(); }
@@ -45,7 +43,6 @@ public final class GatewayKycProperties {
         @Setter private boolean simulationEnabled = true;
         private Sumsub sumsub = new Sumsub();
         private Veriff veriff = new Veriff();
-
         public void setValidity(Duration v) {
             Guards.rejectIf(v == null || v.isNegative() || v.isZero() || v.compareTo(Duration.ofDays(3650)) > 0, "KYC validity must be positive and at most ten years");
             validity = v;
@@ -62,7 +59,6 @@ public final class GatewayKycProperties {
         @Setter private String webhookSecret = "";
         private Map<String, String> levelNames = new LinkedHashMap<>(Map.of("INDIVIDUAL_BASIC", "basic-kyc-level"));
         private String baseUrl = "https://api.sumsub.com";
-
         public void setLevelNames(Map<String, String> values) {
             levelNames = new LinkedHashMap<>();
             if (values == null) return;
@@ -74,13 +70,11 @@ public final class GatewayKycProperties {
                 levelNames.put(name, flow);
             });
         }
-
         public String levelName(String applicantType, String kycLevel) {
             String value = levelNames.get(applicantType + "_" + kycLevel);
             Guards.requireNonBlank(value, "the requested KYC verification flow is not configured");
             return value;
         }
-
         public void setBaseUrl(String v) { baseUrl = stripTrailingSlashes(nonBlankTrim(v, "https://api.sumsub.com")); }
     }
 
@@ -91,7 +85,6 @@ public final class GatewayKycProperties {
         @Setter private String sharedSecret = "";
         private String baseUrl = "https://stationapi.veriff.com";
         @Setter private String callbackUrl = "";
-
         public void setKycLevel(String v) {
             String n = nonNull(v).trim().toUpperCase(Locale.ROOT);
             Guards.rejectIf(!List.of("BASIC", "STANDARD", "ENHANCED").contains(n), "unsupported Veriff verification level");

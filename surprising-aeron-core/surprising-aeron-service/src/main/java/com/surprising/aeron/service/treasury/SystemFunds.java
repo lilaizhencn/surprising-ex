@@ -1,9 +1,9 @@
 package com.surprising.aeron.service.treasury;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.settlement.TradeSettlementPosting;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import com.surprising.aeron.service.instrument.CoreInstrument;
+import com.surprising.aeron.service.settlement.TradeSettlementPosting;
 import java.util.Arrays;
 import org.eclipse.collections.impl.map.mutable.primitive.IntLongHashMap;
 import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;

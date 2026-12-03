@@ -11,7 +11,6 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class StatisticsSnapshotRepository {
-
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json = new ObjectMapper();
 

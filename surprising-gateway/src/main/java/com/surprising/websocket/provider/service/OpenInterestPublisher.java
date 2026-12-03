@@ -53,9 +53,7 @@ public class OpenInterestPublisher {
                 }
                 long openInterestSteps = Math.max(longSteps, shortSteps);
                 var current = new PublishedOpenInterest(snapshot.snapshotRevision(), openInterestSteps);
-                if (current.equals(lastPublished.get(topic))) {
-                    continue;
-                }
+                if (current.equals(lastPublished.get(topic))) { continue; }
                 lastPublished.put(topic, current);
                 registry.publish(topic, Map.of("instrumentId", topic.instrumentId(), "status", "READY",
                         "openInterestSteps", Long.toString(openInterestSteps),

@@ -1,14 +1,14 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.BalanceResponse;
 import com.surprising.account.provider.service.AccountService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
 import com.surprising.trading.order.service.OrderService;

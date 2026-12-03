@@ -1,66 +1,27 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.PlaceOrderCheckEvent;
-import com.surprising.aeron.service.settlement.TradeSettlement;
-import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
-
-import com.surprising.aeron.service.order.*;
-
-import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.config.CoreRuntimeConfiguration;
-import com.surprising.aeron.exception.CoreStateRejectedException;
-import com.surprising.aeron.exception.FatalMatchingDivergenceException;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CommandFingerprint;
+import com.surprising.aeron.config.*;
+import com.surprising.aeron.exception.*;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-
 import com.surprising.aeron.service.core.command.DirectCommandDispatcher;
 import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.core.index.ActiveOrderIndex;
-import com.surprising.aeron.service.core.index.AdlPositionIndex;
-import com.surprising.aeron.service.core.index.AlgoOrderIndex;
-import com.surprising.aeron.service.core.index.LiquidationIndex;
-import com.surprising.aeron.service.core.index.OpenInterestIndex;
-import com.surprising.aeron.service.core.index.PositionUserIndex;
-import com.surprising.aeron.service.core.index.TriggerOrderIndex;
+import com.surprising.aeron.service.core.index.*;
 import com.surprising.aeron.service.market.MarkPrice;
-import com.surprising.aeron.service.matcher.OrderBookEngine;
+import com.surprising.aeron.service.matcher.*;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
-import com.surprising.aeron.service.matcher.OrderBookSnapshot;
-import com.surprising.aeron.service.matcher.OrderBookRouter;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderCommandQueue.IngressWindow;
-import com.surprising.aeron.service.order.OrderCommand;
-import com.surprising.aeron.service.order.OrderMatchingFlow;
-import com.surprising.aeron.service.order.DirectOrderCommand;
-import com.surprising.aeron.service.order.OrderCheckService;
 import com.surprising.aeron.service.order.OrderMatchingFlow.Progress;
-import com.surprising.aeron.service.order.OrderBatchProcessor;
-import com.surprising.aeron.service.order.PendingOrderBatch;
-import com.surprising.aeron.service.order.OrderCommandQueue;
-import com.surprising.aeron.service.order.DecodedOrderCommand;
-import com.surprising.aeron.service.order.ReplaceOrderCheck;
-import com.surprising.aeron.service.order.OrderCommitService;
-import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.service.query.CoreQueryService;
-import com.surprising.aeron.service.result.CommandResultBuilder;
-import com.surprising.aeron.service.result.CommandResultLog;
+import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
+import com.surprising.aeron.service.result.*;
 import com.surprising.aeron.service.result.CommandResultLog.StoredResult;
-import com.surprising.aeron.service.result.ResponseSlotPool;
-import com.surprising.aeron.service.result.SourceSequenceIndex;
 import com.surprising.aeron.service.retention.CompletedOrderArchive;
 import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.snapshot.CoreSnapshotLifecycle;
-import com.surprising.aeron.service.snapshot.CoreSnapshotManifest;
-import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
+import com.surprising.aeron.service.settlement.TradeSettlement;
+import com.surprising.aeron.service.snapshot.*;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;
@@ -124,7 +85,6 @@ public final class TradingCore implements AutoCloseable {
         public static final int MAX_BOOK_RESPONSE_BYTES = 1024 * 1024;
         public static final long MATCHING_AWAIT_TIMEOUT_NANOS = java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
         public static final int MAX_BOOK_BOOTSTRAP_SNAPSHOTS = 4;
-
         private Limits() {}
     }
 
@@ -132,7 +92,6 @@ public final class TradingCore implements AutoCloseable {
         static final int DEFAULT_TRIGGER_SCAN_BATCH_SIZE = 2;
         static final long HASH_OFFSET_BASIS = 0xcbf29ce484222325L;
         static final long HASH_PRIME = 0x100000001b3L;
-
         java.util.function.Consumer<com.surprising.aeron.service.funding.FundingSettlementService.FundingResult> replayFundingObserver;
         boolean clusterPipelineOrderCheck;
         CoreMessage decodedIngressMessage;
@@ -540,7 +499,6 @@ public final class TradingCore implements AutoCloseable {
     boolean hasCompletedLaneCommit() {
         var directCommit = directCommand.commitEvent();
         if (directCommit != null && directCommit.complete()) return true;
-
         OrderCommand pending = pendingMatching.head();
         if (pending == null) return false;
         var settlement = pending.settlementEvent();
@@ -1030,14 +988,12 @@ public final class TradingCore implements AutoCloseable {
     public static final class CrossShardCancellationCoordinator {
         private final TradingCore owner;
         private final java.util.ArrayDeque<Progress> pending = new java.util.ArrayDeque<>();
-
         public void start(OrderCommand command, java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders) {
             if (command.crossShardCancellationStarted()) return;
             command.crossShardCancellationStarted(true);
             pending.addLast(new Progress(owner, command, orders));
             poll();
         }
-
         public void poll() {
             for (int work = 0; work < 64 && !pending.isEmpty(); work++) {
                 Progress progress = pending.peekFirst();
@@ -1072,11 +1028,8 @@ public final class TradingCore implements AutoCloseable {
                 owner.matchingProgress.submissionCompleted(command);
             }
         }
-
         void clear() { pending.clear(); }
-
         public boolean hasPending() { return !pending.isEmpty(); }
-
         /** 一条跨分片撤单的推进状态，保存稳定订单描述、对应结果及当前控制任务身份。只由 Owner 修改。 */
         private static final class Progress implements java.util.function.Supplier<com.surprising.aeron.service.matcher.OrderMatchingResult.Control> {
             final TradingCore owner;
@@ -1091,7 +1044,6 @@ public final class TradingCore implements AutoCloseable {
                 this.owner = owner; this.command = command; this.orders = orders;
                 results = new java.util.ArrayList<>(orders.size());
             }
-
             @Override
             public com.surprising.aeron.service.matcher.OrderMatchingResult.Control get() {
                 var order = currentOrder;

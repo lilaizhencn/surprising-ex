@@ -1,7 +1,6 @@
 package com.surprising.insurance.provider.service;
 
-import com.surprising.derivatives.lifecycle.model.LifecycleBusinessSettings;
-import com.surprising.derivatives.lifecycle.model.LifecycleSettingsSnapshot;
+import com.surprising.derivatives.lifecycle.model.*;
 import com.surprising.derivatives.lifecycle.service.LifecycleBusinessSettingsService;
 import java.util.Map;
 import org.springframework.stereotype.Service;

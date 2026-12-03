@@ -1,27 +1,22 @@
 package com.surprising.risk.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.risk.api.model.RiskApiModels.*;
-
 import com.surprising.risk.provider.config.RiskProperties;
+import com.surprising.risk.provider.model.LiquidationCandidatePageQuery;
+import com.surprising.risk.provider.model.RiskRuleModels.*;
 import com.surprising.risk.provider.repository.CoreRiskLiquidationProjectionRepository;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import com.surprising.risk.provider.model.RiskRuleModels.*;
-import com.surprising.risk.provider.model.LiquidationCandidatePageQuery;
 import org.springframework.stereotype.Service;
 
 @Service
 public class RiskService {
-
     private static final AdminCursorPage.SortSpec ASC =
             new AdminCursorPage.SortSpec("eventTime", "updated_at_epoch_ms", "liquidation_id", false);
     private static final AdminCursorPage.SortSpec DESC =
@@ -172,12 +167,8 @@ public class RiskService {
         return Math.multiplyExact(maintenance, 1_000_000L) / equity;
     }
     private static RiskStatus status(List<CoreRiskSnapshotView> snapshots) {
-        if (snapshots.stream().anyMatch(value -> "LIQUIDATION".equals(value.status()))) {
-            return RiskStatus.LIQUIDATION;
-        }
-        if (snapshots.stream().anyMatch(value -> "WARNING".equals(value.status()))) {
-            return RiskStatus.WARNING;
-        }
+        if (snapshots.stream().anyMatch(value -> "LIQUIDATION".equals(value.status()))) return RiskStatus.LIQUIDATION;
+        if (snapshots.stream().anyMatch(value -> "WARNING".equals(value.status()))) { return RiskStatus.WARNING; }
         return RiskStatus.NORMAL;
     }
 
@@ -195,5 +186,4 @@ public class RiskService {
                 value.updatedBy(), value.reason(),
                 value.updatedAtEpochMillis() == 0 ? null : Instant.ofEpochMilli(value.updatedAtEpochMillis()));
     }
-
 }

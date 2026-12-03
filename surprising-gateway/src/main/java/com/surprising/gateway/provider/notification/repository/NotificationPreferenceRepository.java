@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class NotificationPreferenceRepository {
-
     private static final BigDecimal DEFAULT_THRESHOLD = new BigDecimal("5.00");
     private final NotificationPreferenceJpaRepository jpa;
 

@@ -1,9 +1,7 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.aeron.protocol.CoreCancelAllAfterCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreMessageType;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -15,9 +13,7 @@ import org.springframework.stereotype.Service;
 public class AeronCancelAllAfterStore {
     private final OrderAeronGateway aeron;
 
-    public AeronCancelAllAfterStore(OrderAeronGateway aeron) {
-        this.aeron = aeron;
-    }
+    public AeronCancelAllAfterStore(OrderAeronGateway aeron) { this.aeron = aeron; }
 
     public CoreCancelAllAfterView set(long userId, String symbolScope, long countdownMillis,
                                    Instant now) {
@@ -64,5 +60,4 @@ public class AeronCancelAllAfterStore {
                 + ':' + command.countdownMillis() + ':' + command.expectedRevision() + ':' + command.updatedAtEpochMillis();
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
-
 }

@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.processors.journaling.ISerializationProcessor.SerializedModuleType;
 import exchange.core2.core.processors.journaling.InMemorySerializationProcessor.SerializedModule;
@@ -42,9 +42,7 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
         for (Integer symbolId : symbols.values()) {
             CoreGuards.rejectIf(symbolId == null || symbolId <= 0 || !uniqueSymbolIds.add(symbolId), "invalid matcher registries");
         }
-        for (Long userId : users) {
-            CoreGuards.rejectIf(userId == null || userId <= 0, "invalid matcher registries");
-        }
+        for (Long userId : users) { CoreGuards.rejectIf(userId == null || userId <= 0, "invalid matcher registries"); }
         CoreGuards.rejectIf(matcherShardProgress.size() != topology.matchingEngineCount() + 1, "incomplete matcher shard progress");
         for (int progressIndex = 0; progressIndex < matcherShardProgress.size(); progressIndex++) {
             CoreGuards.rejectIf(matcherShardProgress.get(progressIndex).matcherShardId() != progressIndex - 1, "invalid matcher shard progress");
@@ -60,7 +58,6 @@ public record OrderBookSnapshot(ProductLine productLine, LaneTopology topology, 
             if (module.type() == SerializedModuleType.MATCHING_ENGINE_ROUTER) {
                 CoreGuards.rejectIf(module.instanceId() >= matching.length || matching[module.instanceId()], "duplicate or out-of-range matching module");
                 matching[module.instanceId()] = true;
-
             } else throw new IllegalArgumentException("unsupported matcher module");
         }
         CoreGuards.rejectIf(modules.size() != topology.matchingEngineCount() || maximumModuleSequence != matcherSequence, "incomplete matcher snapshot modules");

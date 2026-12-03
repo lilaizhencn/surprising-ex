@@ -1,9 +1,9 @@
 package com.surprising.trading.maintenance.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.client.AeronClientPool;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.service.OrderAeronGateway;
 import java.util.List;
 import java.util.Objects;

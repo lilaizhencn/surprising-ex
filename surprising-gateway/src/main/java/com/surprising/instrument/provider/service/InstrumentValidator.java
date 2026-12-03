@@ -1,10 +1,8 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
-
+import com.surprising.instrument.api.model.InstrumentApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -13,7 +11,6 @@ import org.springframework.stereotype.Component;
 /** 校验产品、资金、风险档位和指数源间的业务不变量；原始格式由入口负责。 */
 @Component
 public class InstrumentValidator {
-
     public void validate(InstrumentUpsertRequest request) {
         Guards.rejectIf(request.baseAssetId() == request.quoteAssetId(), "base and quote assets must differ");
         if (request.marketOrderEnabled() != request.supportedOrderTypes().contains("MARKET"))
@@ -174,9 +171,7 @@ public class InstrumentValidator {
             if (option != "OPTION_RISK_TICKER".equals(source.parser()))
                 throw new IllegalArgumentException("OPTION_RISK_TICKER is required exclusively for option sources");
             Guards.rejectIf(!names.add(source.source().trim().toUpperCase(java.util.Locale.ROOT)), "duplicate index source: " + source.source());
-            if (source.enabled()) {
-                enabledCount++;
-            }
+            if (source.enabled()) { enabledCount++; }
             requirePositive("index source weightPpm", source.weightPpm());
             Guards.rejectIf(source.fallbackWeightMultiplierPpm() < 0 || source.fallbackWeightMultiplierPpm() > 1_000_000L, "index source fallbackWeightMultiplierPpm must be in [0,1000000]");
         }
@@ -193,9 +188,7 @@ public class InstrumentValidator {
         Guards.rejectIf(max < min, "max " + name + " must be greater than or equal to min " + name);
     }
 
-    private void requirePositive(String name, long value) {
-        Guards.rejectIf(value <= 0, name + " must be positive");
-    }
+    private void requirePositive(String name, long value) { Guards.rejectIf(value <= 0, name + " must be positive"); }
 
     private void requirePositive(String name, Long value) {
         Guards.rejectIf(value == null || value <= 0, name + " must be positive");

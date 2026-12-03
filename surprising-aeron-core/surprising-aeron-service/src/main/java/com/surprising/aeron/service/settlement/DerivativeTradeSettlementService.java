@@ -1,24 +1,19 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
-import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.service.product.ProductTradingRules;
-import com.surprising.aeron.service.product.OptionTradingRules;
+import com.surprising.aeron.service.product.*;
 import com.surprising.aeron.service.treasury.SystemFundsChange;
 import com.surprising.aeron.support.math.*;
-import com.surprising.aeron.support.math.CoreContractMath;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import lombok.AccessLevel;
@@ -120,7 +115,6 @@ public final class DerivativeTradeSettlementService {
         private int settleAssetId;
         private long commitTimestamp;
         private long commitPosition;
-
         void reset(AccountBook accountBook, AccountPartition lane, IdIndex identities,
                    CoreInstrument instrument, int settleAssetId,
                    long commitTimestamp, long commitPosition) {
@@ -132,7 +126,6 @@ public final class DerivativeTradeSettlementService {
             this.commitTimestamp = commitTimestamp;
             this.commitPosition = commitPosition;
         }
-
         void apply(long orderId, boolean taker, long price, long quantity, SystemFundsChange systemFunds) {
             FillCursor cursor = cursors.get(orderId);
             if (cursor == null) {
@@ -162,9 +155,7 @@ public final class DerivativeTradeSettlementService {
             }
             cursor.applyNext(price, quantity, taker, systemFunds);
         }
-
         void publish() { cursors.forEachKeyValue((orderId, cursor) -> publishCursor(cursor)); }
-
         void clear() {
             cursors.forEachKeyValue((orderId, cursor) -> {
                 cursor.clear();
@@ -179,7 +170,6 @@ public final class DerivativeTradeSettlementService {
             identities = null;
             instrument = null;
         }
-
         private void flush(long orderId) {
             FillCursor cursor = cursors.remove(orderId);
             CoreGuards.rejectStateIf(cursor == null, "active derivative cursor is missing");
@@ -187,7 +177,6 @@ public final class DerivativeTradeSettlementService {
             cursor.clear();
             free.addFirst(cursor);
         }
-
         private void publishCursor(FillCursor cursor) {
             TradeSettlement.releaseCanceledReservation(accountBook, lane, cursor.publish(accountBook, lane, cursor.positionKey(), null));
         }
@@ -232,7 +221,6 @@ public final class DerivativeTradeSettlementService {
         }
         Position current = lane.position(positionKey);
         CoreGuards.rejectStateIf(current != null && current.userId() != order.userId(), "runtime position owner mismatch: " + positionKey);
-
         MarkPrice riskMark = accountBook.markPrice(lane, order.symbolId());
         if (instrument.contractType().isOption()) OptionTradingRules.requireRiskMark(riskMark);
         accountBook.requireLaneAccess(lane, order.userId());
@@ -259,7 +247,6 @@ public final class DerivativeTradeSettlementService {
         private long timestamp, clusterPosition;
         private long feeSystemFundsUnits, clearingSystemFundsUnits;
         private long positionKey, leveragePpm;
-
         void reset(CoreInstrument instrument, Order order, OrderFundsReservation reservation,
                    Position current, long available, long locked, int assetId, MarkPrice mark) {
             if (instrument == null || order == null || reservation == null || available < 0 || locked < 0
@@ -365,7 +352,6 @@ public final class DerivativeTradeSettlementService {
             throw new CoreStateRejectedException("REDUCE_ONLY_CAPACITY_EXCEEDED",
                     "reduce-only fill would create reverse exposure");
         }
-
         long releasedMargin = !state.hasPosition || closeSteps == 0 ? 0
                 : com.surprising.instrument.api.math.PerpetualContractMath.proportionalUnits(state.margin, closeSteps, currentAbs);
         long nextQuantity = Math.addExact(currentQuantity, signedFill);
@@ -419,7 +405,6 @@ public final class DerivativeTradeSettlementService {
             nextAvailable = Math.addExact(nextAvailable, marginReleaseUnits);
             nextLocked = Math.subtractExact(nextLocked, marginReleaseUnits);
         }
-
         long realizedPnl = 0;
         if (closeSteps > 0) {
             long signedClose = currentQuantity > 0 ? closeSteps : Math.negateExact(closeSteps);

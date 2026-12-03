@@ -1,22 +1,13 @@
 package com.surprising.aeron.controller;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.config.ClusterTopology;
-import com.surprising.aeron.config.CoreRuntimeConfiguration;
-import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.config.RealtimeConfiguration;
-import com.surprising.aeron.config.TradingCpuAffinity;
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.model.OwnerLogContext;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreResponse;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
 import com.surprising.aeron.service.core.TradingCoreOwner;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
-import com.surprising.aeron.support.ingress.CoreMessageFlyweightDecoder;
-import com.surprising.aeron.support.ingress.OwnerIngressRing;
+import com.surprising.aeron.support.ingress.*;
 import com.surprising.product.api.ProductLine;
 import io.aeron.ExclusivePublication;
 import io.aeron.Image;
@@ -156,7 +147,6 @@ public final class AeronTradingClusterService implements ClusteredService {
             int offset, int length, Header header) {
         // TransportSession.close() 只记下请求， 这里在 Cluster 回调线程中真正关闭 Aeron ClientSession，再处理新消息。
         egress.flushSessionClosures();
-
         CoreMessage command;
         try {
             command = messageDecoder.decodeBorrowed(buffer, offset, length);
@@ -164,7 +154,6 @@ public final class AeronTradingClusterService implements ClusteredService {
             // 非法帧直接丢弃，不进入 Owner 命令队列。
             return;
         }
-
         // 只有业务命令才计算指纹，用于命令幂等/冲突识别。
         try {
             enqueue(command, session == null ? ClusterServiceEgress.NO_SESSION_ID : egress.transportSession(session).id(),
@@ -241,9 +230,7 @@ public final class AeronTradingClusterService implements ClusteredService {
         checkFailure();
         try {
             return drainResponses();
-        } catch (RuntimeException fatal) {
-            throw new AgentTerminationException(fatal);
-        }
+        } catch (RuntimeException fatal) { throw new AgentTerminationException(fatal); }
     }
 
     @Override
@@ -318,9 +305,7 @@ public final class AeronTradingClusterService implements ClusteredService {
             if (cpuAffinity != null) {
                 try {
                     cpuAffinity.close();
-                } catch (Throwable fatal) {
-                    if (failure == null) failure = fatal;
-                }
+                } catch (Throwable fatal) { if (failure == null) failure = fatal; }
                 cpuAffinity = null;
             }
             input.discard();

@@ -1,11 +1,10 @@
 package com.surprising.price.mark.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceAuditRecord;
+import com.surprising.trading.api.utils.Guards;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code price_mark_ticks} 表。 */
 @Repository
 public class MarkPriceTickRepository {
-
     private static final String INSERT_SQL = """
             INSERT INTO price_mark_ticks (
                 product_line, instrument_id, instrument_change_id, sequence, mark_price, mark_price_units,
@@ -29,9 +27,7 @@ public class MarkPriceTickRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public MarkPriceTickRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public MarkPriceTickRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void saveBatch(List<MarkPriceAuditRecord> records) {
         if (Guards.isEmpty(records)) return;
@@ -65,11 +61,8 @@ public class MarkPriceTickRepository {
                 ps.setTimestamp(23, Timestamp.from(e.publishedAt()));
                 ps.setString(24, r.payloadJson());
             }
-
             @Override
-            public int getBatchSize() {
-                return records.size();
-            }
+            public int getBatchSize() { return records.size(); }
         });
     }
 

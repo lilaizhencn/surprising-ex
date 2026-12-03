@@ -1,8 +1,8 @@
 package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import java.util.Map;
 import lombok.AccessLevel;
@@ -32,7 +32,6 @@ public final class FundsStateHash {
             long userHash = CoreStateHash.mix(CoreStateHash.start(), userId);
             users.add(entryHash(userId, mix(userHash, "balances", balances)));
         }
-
         CoreTreasuryState systemFunds = state.treasuryState();
         long hash = CoreStateHash.mix(CoreStateHash.start(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(state.productLine()));
         hash = mix(hash, "users", users);
@@ -77,13 +76,11 @@ public final class FundsStateHash {
         private long count;
         private long sum;
         private long xor;
-
         private void clear() {
             count = 0;
             sum = 0;
             xor = 0;
         }
-
         private void add(long value) {
             count++;
             sum += value;

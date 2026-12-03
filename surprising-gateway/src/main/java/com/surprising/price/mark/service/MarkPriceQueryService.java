@@ -1,10 +1,9 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.mark.repository.MarkPriceTickRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class MarkPriceQueryService {
-
     private final MarkPriceTickRepository tickRepository;
     private final LatestMarkPriceCache markPriceCache;
 

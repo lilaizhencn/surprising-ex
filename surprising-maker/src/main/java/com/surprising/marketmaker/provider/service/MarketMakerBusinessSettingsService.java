@@ -1,7 +1,6 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.marketmaker.provider.config.MarketMakerBusinessSettings;
-import com.surprising.marketmaker.provider.config.MarketMakerProperties;
+import com.surprising.marketmaker.provider.config.*;
 import com.surprising.marketmaker.provider.store.MarketMakerBusinessSettingsStore;
 import org.springframework.stereotype.Service;
 

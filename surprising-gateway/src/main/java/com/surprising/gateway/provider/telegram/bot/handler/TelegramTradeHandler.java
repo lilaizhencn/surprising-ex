@@ -1,19 +1,15 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
+import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,7 +22,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramTradeHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramTradeHandler.class);
     private static final List<ProductLine> TRADE_LINES = List.of(ProductLine.LINEAR_PERPETUAL, ProductLine.SPOT);
 
@@ -83,7 +78,6 @@ public class TelegramTradeHandler {
                 "❌ 下单数量必须大于 0，请重新输入：", "❌ 数量格式有误，请输入有效数字（例如 0.05）：");
         if (qty == null) return;
         state.putData("quantity", qty.toPlainString());
-
         long userId = authHandler.resolveUserId(tgUser);
         String symbol = (String) state.getData().get("symbol"), side = (String) state.getData().get("side");
         StringBuilder sb = new StringBuilder("""
@@ -117,7 +111,6 @@ public class TelegramTradeHandler {
         String clientOrderId = "tg_ord_" + UUID.randomUUID().toString().substring(0, 12);
         PlaceOrderRequest req = new PlaceOrderRequest(userId, clientOrderId, symbol, side, OrderType.MARKET,
                 TimeInForce.IOC, 0L, qty.movePointRight(4).longValue(), MarginMode.CROSS, PositionSide.NET, false, false);
-
         boolean placed = false;
         String errorMsg = null;
         for (ProductLine line : enabledLines(products, TRADE_LINES)) {
@@ -131,7 +124,6 @@ public class TelegramTradeHandler {
             }
         }
         sessionService.clearState(tgUser.id());
-
         if (placed) {
             String text = """
                     🎉 <b>市价下单成功已提交！</b>
@@ -151,7 +143,5 @@ public class TelegramTradeHandler {
         }
     }
 
-    private static String sideLabel(String side) {
-        return "BUY".equalsIgnoreCase(side) ? "🟢 买入 / 做多" : "🔴 卖出 / 做空";
-    }
+    private static String sideLabel(String side) { return "BUY".equalsIgnoreCase(side) ? "🟢 买入 / 做多" : "🔴 卖出 / 做空"; }
 }

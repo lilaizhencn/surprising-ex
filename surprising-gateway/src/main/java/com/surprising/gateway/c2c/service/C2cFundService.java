@@ -1,6 +1,5 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
@@ -8,6 +7,7 @@ import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 

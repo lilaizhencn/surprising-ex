@@ -1,9 +1,7 @@
 package com.surprising.marketmaker.provider.store;
 
+import com.surprising.marketmaker.provider.config.*;
 import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
-
-import com.surprising.marketmaker.provider.config.MarketMakerBusinessSettings;
-import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import org.springframework.stereotype.Component;
@@ -39,18 +37,14 @@ public class MarketMakerBusinessSettingsStore {
                 throw new MarketMakerSettingsConflictException("做市公共设置已更新，请重新加载");
             }
             Settings next = copy(new Settings(settings, Math.addExact(previous.version(), 1), admin, reason, Instant.now()));
-            if (current.compareAndSet(previous, next)) {
-                return copy(next);
-            }
+            if (current.compareAndSet(previous, next)) { return copy(next); }
         }
     }
 
     private void requireProduct(ProductLine line) {
         com.surprising.product.api.ProductLineConfiguration.requireSame(product, line, "maker settings");
     }
-    private Settings copy(Settings value) {
-        return json.readValue(json.writeValueAsBytes(value), Settings.class);
-    }
+    private Settings copy(Settings value) { return json.readValue(json.writeValueAsBytes(value), Settings.class); }
     public record Settings(MarketMakerBusinessSettings settings, long version, String updatedBy, String reason,
                            Instant updatedAt) {}
 }

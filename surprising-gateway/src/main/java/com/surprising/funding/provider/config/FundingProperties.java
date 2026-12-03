@@ -1,22 +1,20 @@
 package com.surprising.funding.provider.config;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.Getter;
-import lombok.Setter;
-
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.time.Duration;
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.validation.annotation.Validated;
 
 @Getter
 @Setter
 @Validated
 public class FundingProperties {
-
     @Valid
     private Kafka kafka = new Kafka();
     @Valid
@@ -26,33 +24,20 @@ public class FundingProperties {
     @Valid
     private volatile Coordination coordination = new Coordination();
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
+    public ProductLine getProductLine() { return kafka.getProductLine(); }
 
-    public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
-    }
+    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
 
     @Getter
     public static class Kafka {
         @Setter
         private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-
         public void setProductLine(ProductLine productLine) {
             this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
         }
-
-        public String getFundingRateTopic() {
-            return ProductTopicNames.of(productLine).fundingRateTopic();
-        }
-
-        public boolean isFundingProductLine() {
-            return productLine.isFundingProduct();
-        }
-
-
+        public String getFundingRateTopic() { return ProductTopicNames.of(productLine).fundingRateTopic(); }
+        public boolean isFundingProductLine() { return productLine.isFundingProduct(); }
     }
 
     @Getter
@@ -62,7 +47,6 @@ public class FundingProperties {
         private long publishDelayMs = 1000L;
         private Duration maxMarkAge = Duration.ofSeconds(10);
         private Duration maxRateAge = Duration.ofSeconds(5);
-
     }
 
     @Getter
@@ -79,12 +63,10 @@ public class FundingProperties {
         @Min(1)
         @Max(1_000)
         private int maxPagesPerRun = 8;
-
         public void setMaxPagesPerRun(int maxPagesPerRun) {
             Guards.rejectIf(maxPagesPerRun < 1 || maxPagesPerRun > 1_000, "maxPagesPerRun must be in [1,1000]");
             this.maxPagesPerRun = maxPagesPerRun;
         }
-
     }
 
     @Getter
@@ -93,6 +75,5 @@ public class FundingProperties {
         private boolean enabled = true;
         private String nodeId;
         private Duration leaseDuration = Duration.ofSeconds(15);
-
     }
 }

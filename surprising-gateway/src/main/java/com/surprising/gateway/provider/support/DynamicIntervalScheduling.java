@@ -11,7 +11,6 @@ import org.springframework.scheduling.TaskScheduler;
 
 /** Base SmartLifecycle scheduler where each registered job owns its dynamic deadline without overlapping runs. */
 public abstract class DynamicIntervalScheduling implements SmartLifecycle {
-
     private final List<Job> jobs = new ArrayList<>();
     private volatile boolean running;
 
@@ -19,9 +18,7 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
         jobs.add(new Job(scheduler, action, delayMillis));
     }
 
-    protected final void refreshJobs() {
-        jobs.forEach(Job::refresh);
-    }
+    protected final void refreshJobs() { jobs.forEach(Job::refresh); }
 
     @Override
     public synchronized void start() {
@@ -37,9 +34,7 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
     }
 
     @Override
-    public boolean isRunning() {
-        return running;
-    }
+    public boolean isRunning() { return running; }
 
     private static final class Job {
         private final TaskScheduler scheduler;
@@ -48,13 +43,11 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
         private ScheduledFuture<?> future;
         private long periodMillis, lastStartedNanos, lastCompletedNanos, generation;
         private boolean stopped = true, executing;
-
         Job(TaskScheduler scheduler, Runnable action, LongSupplier delayMillis) {
             this.scheduler = scheduler;
             this.action = action;
             this.delayMillis = delayMillis;
         }
-
         synchronized void start() {
             if (!stopped) return;
             periodMillis = positiveDelay();
@@ -62,7 +55,6 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
             lastStartedNanos = 0;
             if (!executing) schedule();
         }
-
         synchronized void refresh() {
             long period = positiveDelay();
             if (period == periodMillis) return;
@@ -72,19 +64,16 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
                 schedule();
             }
         }
-
         synchronized void stop() {
             stopped = true;
             generation++;
             if (future != null) future.cancel(false);
         }
-
         private long positiveDelay() {
             long value = delayMillis.getAsLong();
             Guards.rejectIf(value <= 0, "maintenance interval must be positive");
             return value;
         }
-
         private void schedule() {
             long token = ++generation;
             long now = System.nanoTime();
@@ -93,7 +82,6 @@ public abstract class DynamicIntervalScheduling implements SmartLifecycle {
                             TimeUnit.MILLISECONDS.toNanos(25) - (now - lastCompletedNanos));
             future = scheduler.schedule(() -> run(token), scheduler.getClock().instant().plusNanos(Math.max(0, remaining)));
         }
-
         private void run(long token) {
             synchronized (this) {
                 if (stopped || token != generation) return;

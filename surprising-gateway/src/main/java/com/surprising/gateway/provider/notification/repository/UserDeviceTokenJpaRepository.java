@@ -9,7 +9,6 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface UserDeviceTokenJpaRepository extends JpaRepository<UserDeviceTokenEntity, Long> {
-
     List<UserDeviceTokenEntity> findByUserIdAndEnabledTrueOrderByLastActiveAtDesc(long userId);
 
     List<UserDeviceTokenEntity> findTop20ByUserIdOrderByLastActiveAtDesc(long userId);

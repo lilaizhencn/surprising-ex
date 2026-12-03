@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Base64;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class PasswordHasher {
-
     private static final String ALGORITHM = "PBKDF2WithHmacSHA256";
     private static final String FORMAT = "pbkdf2_sha256";
     private static final int ITERATIONS = 600_000;
@@ -34,14 +33,10 @@ public class PasswordHasher {
     }
 
     public boolean matches(String password, String storedHash) {
-        if (password == null || password.length() > 128) {
-            return false;
-        }
+        if (password == null || password.length() > 128) { return false; }
         boolean missing = storedHash == null;
         String[] parts = (missing ? dummyHash : storedHash).split("\\$");
-        if (parts.length != 4 || !FORMAT.equals(parts[0])) {
-            return false;
-        }
+        if (parts.length != 4 || !FORMAT.equals(parts[0])) { return false; }
         try {
             if (!Integer.toString(ITERATIONS).equals(parts[1])) return false;
             byte[] salt = Base64.getDecoder().decode(parts[2]);
@@ -50,9 +45,7 @@ public class PasswordHasher {
             boolean matches = com.surprising.gateway.provider.support.Sha256Digests.constantTimeEquals(
                     expected, derive(password, salt, ITERATIONS));
             return !missing && matches;
-        } catch (IllegalArgumentException invalidHash) {
-            return false;
-        }
+        } catch (IllegalArgumentException invalidHash) { return false; }
     }
 
     private byte[] derive(String password, byte[] salt, int iterations) {

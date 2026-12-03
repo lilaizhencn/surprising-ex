@@ -2,11 +2,10 @@ package com.surprising.price.mark.controller;
 
 import com.surprising.price.api.PriceApiPaths;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.mark.service.MarkPriceQueryService;
 import java.time.Instant;
-import org.springframework.http.HttpStatus;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,7 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class MarkPriceController {
-
     private final MarkPriceQueryService queryService;
     private final com.surprising.price.mark.service.MarkPriceService prices;
 

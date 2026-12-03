@@ -1,16 +1,11 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.order.model.StableOrderIdentity;
-
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
+import com.surprising.trading.order.model.StableOrderIdentity;
 import com.surprising.trading.order.model.OrderDomainModels.AlgoOrderRecord;
 import java.time.Duration;
 import java.time.Instant;
@@ -98,9 +93,7 @@ public class AlgoOrderService {
         Guards.rejectIf(request == null || request.userId() <= 0 || request.algoOrderId() <= 0, "userId and algoOrderId must be positive");
         AlgoOrderRecord record = store.record(store.get(request.userId(), request.algoOrderId()));
         requireCurrentProductLine(record);
-        if (isTerminal(record.status())) {
-            return store.response(store.get(record.userId(), record.algoOrderId()));
-        }
+        if (isTerminal(record.status())) { return store.response(store.get(record.userId(), record.algoOrderId())); }
         return cancelRecord(record, null);
     }
 
@@ -166,9 +159,7 @@ public class AlgoOrderService {
         Guards.rejectIf(userId <= 0, "userId must be positive");
         Guards.rejectIf(limit < 1 || limit > MAX_OPEN_CANCEL_LIMIT, "limit must be in [1, 1000]");
         instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId;
-        if (instrumentId != null) {
-            com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
-        }
+        if (instrumentId != null) { com.surprising.product.api.utils.InstrumentIds.parse(instrumentId); }
         List<AlgoOrderResponse> orders = projection.openOrders(currentProductLine(), userId, instrumentId, limit).stream()
                 .map(store::response).toList();
         return new AlgoOrderQueryResponse(orders.size(), orders);
@@ -180,9 +171,7 @@ public class AlgoOrderService {
         long minDelayNanos = TimeUnit.MILLISECONDS.toNanos(properties.getAlgo().getScanDelayMs());
         if (previous != 0 && scanNow - previous < minDelayNanos) return;
         if (!lastScanNanos.compareAndSet(previous, scanNow)) return;
-        if (!properties.getAlgo().isEnabled()) {
-            return;
-        }
+        if (!properties.getAlgo().isEnabled()) { return; }
         Instant now = Instant.now();
         Duration lease = properties.getAlgo().getClaimLease();
         var due = store.query(0, "", now.toEpochMilli(),
@@ -198,9 +187,7 @@ public class AlgoOrderService {
                         ? AlgoOrderStatus.CANCEL_REQUESTED : AlgoOrderStatus.RUNNING, record.rejectReason(),
                         now.plus(lease), now, record.currentOrderId());
                 var claimedView = store.tryClaim(candidate, claimed);
-                if (claimedView == null) {
-                    continue;
-                }
+                if (claimedView == null) { continue; }
                 try {
                     executeDue(store.record(claimedView), now);
                 } catch (RuntimeException ex) {
@@ -237,7 +224,6 @@ public class AlgoOrderService {
                             current.revision(), 0);
             return;
         }
-
         long remainingTarget = Math.subtractExact(record.quantitySteps(), current.executedQuantitySteps());
         long childQuantity = Math.min(record.childQuantitySteps(), remainingTarget);
         PlaceOrderRequest childRequest = childRequest(record, current.childOrderIds().size(), childQuantity);
@@ -259,9 +245,7 @@ public class AlgoOrderService {
             var current = store.get(record.userId(), record.algoOrderId());
             record = store.record(current);
             requireCurrentProductLine(record);
-            if (isTerminal(record.status())) {
-                return store.response(current);
-            }
+            if (isTerminal(record.status())) { return store.response(current); }
             Instant now = Instant.now();
             String reason = requestedReason == null ? record.rejectReason() : requestedReason;
             AlgoOrderRecord requested = withStatus(record, AlgoOrderStatus.CANCEL_REQUESTED, reason,
@@ -272,9 +256,7 @@ public class AlgoOrderService {
             for (long childOrderId : current.childOrderIds()) {
                 try {
                     orderService.cancel(new CancelOrderRequest(record.userId(), childOrderId));
-                } catch (RuntimeException failure) {
-                    cancellationFailure = failure;
-                }
+                } catch (RuntimeException failure) { cancellationFailure = failure; }
             }
             current = store.get(record.userId(), record.algoOrderId());
             if (isTerminal(ALGO_ORDER_STATUSES[current.statusCode()])) return store.response(current);
@@ -347,9 +329,7 @@ public class AlgoOrderService {
     }
 
     private TimeInForce normalizeTimeInForce(PlaceAlgoOrderRequest request) {
-        if (request.algoType() == AlgoOrderType.TWAP) {
-            return TimeInForce.IOC;
-        }
+        if (request.algoType() == AlgoOrderType.TWAP) { return TimeInForce.IOC; }
         Guards.rejectIf(request.priceTicks() <= 0, "ICEBERG requires limit priceTicks");
         TimeInForce tif = request.timeInForce() == null ? TimeInForce.GTC : request.timeInForce();
         Guards.rejectIf(tif != TimeInForce.GTC && tif != TimeInForce.GTX, "ICEBERG timeInForce must be GTC or GTX");
@@ -381,13 +361,9 @@ public class AlgoOrderService {
         return normalized;
     }
 
-    private String emptyToNull(String value) {
-        return Guards.isBlank(value) ? null : value.trim();
-    }
+    private String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
 
-    private ProductLine currentProductLine() {
-        return properties.getProductLine();
-    }
+    private ProductLine currentProductLine() { return properties.getProductLine(); }
 
     private void requireLocalProductLine(ProductLine productLine) {
         Guards.rejectStateIf(productLine == null, "订单节点产品线未配置");

@@ -2,10 +2,6 @@ package com.surprising.aeron.model;
 
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode;
-import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
-import com.surprising.aeron.protocol.CoreProtocolModels.CoreRiskScanControlView;
-import com.surprising.aeron.protocol.CoreProtocolModels.UpsertFeePolicyCommand;
 import com.surprising.aeron.support.collection.StateMapSupport;
 import java.util.List;
 import java.util.Locale;
@@ -20,7 +16,6 @@ public final class CoreStateModels {
             asset = normalizeAsset(asset);
             CoreGuards.rejectIf(availableUnits < 0 || lockedUnits < 0, "balance units must not be negative");
         }
-
         public static String normalizeAsset(String value) {
             CoreGuards.rejectIf(CoreGuards.isBlank(value), "asset is required");
             String trimmed = value.trim();
@@ -29,7 +24,6 @@ public final class CoreStateModels {
             CoreGuards.rejectIf(!validAsset(normalized), "invalid asset: " + value);
             return normalized;
         }
-
         private static boolean validAsset(String value) {
             int length = value.length();
             if (length < 2 || length > 20) return false;
@@ -46,7 +40,6 @@ public final class CoreStateModels {
         public CoreCancelAllAfterKey {
             CoreGuards.rejectIf(userId <= 0 || CoreGuards.isBlank(symbolScope), "invalid cancel-all-after key");
         }
-
         @Override
         public int compareTo(CoreCancelAllAfterKey other) {
             int userOrder = Long.compare(userId, other.userId);
@@ -60,7 +53,6 @@ public final class CoreStateModels {
             long updatedAtEpochMillis,
             long revision) {
         private static final long CLAIM_LEASE_MILLIS = 30_000L;
-
         public CoreCancelAllAfterState {
             if (userId <= 0 || CoreGuards.isBlank(symbolScope) || status == null
                     || triggerAtEpochMillis < 0 || updatedAtEpochMillis <= 0 || revision <= 0) {
@@ -68,15 +60,12 @@ public final class CoreStateModels {
             }
             CoreGuards.rejectIf(status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis == 0, "active cancel-all-after timer requires trigger time");
         }
-
         public CoreCancelAllAfterKey key() { return new CoreCancelAllAfterKey(userId, symbolScope); }
-
         public boolean claimableAt(long nowEpochMillis) {
             return (status == CoreCancelAllAfterStatus.ACTIVE && triggerAtEpochMillis <= nowEpochMillis)
                     || (status == CoreCancelAllAfterStatus.TRIGGERING
                     && nowEpochMillis - updatedAtEpochMillis >= CLAIM_LEASE_MILLIS);
         }
-
         public CoreCancelAllAfterView view() {
             return new CoreCancelAllAfterView(userId, symbolScope, status, triggerAtEpochMillis,
                     updatedAtEpochMillis, revision);
@@ -102,19 +91,16 @@ public final class CoreStateModels {
                 throw new IllegalArgumentException("invalid core fee policy");
             }
         }
-
         public static CoreFeePolicyState from(UpsertFeePolicyCommand command) {
             return new CoreFeePolicyState(command.policyId(), command.policyRevision(), command.userId(), command.instrumentId(),
                     command.makerFeeRatePpm(), command.takerFeeRatePpm(), command.sourcePriority(), command.active(),
                     command.effectiveFromEpochMillis(), command.expireAtEpochMillis());
         }
-
         public boolean effective(long requestedUserId, String requestedSymbol, long clusterTimestamp) {
             return active && userId == requestedUserId && (instrumentId.isEmpty() || instrumentId.equals(requestedSymbol))
                     && effectiveFromEpochMillis <= clusterTimestamp
                     && (expireAtEpochMillis == 0 || expireAtEpochMillis > clusterTimestamp);
         }
-
         @Override
         public int compareTo(CoreFeePolicyState other) {
             int result = Integer.compare(sourcePriority, other.sourcePriority);
@@ -133,7 +119,6 @@ public final class CoreStateModels {
             instrumentId = InstrumentId.requireValid(instrumentId);
             CoreGuards.rejectIf(userId <= 0 || marginMode == null, "invalid leverage key");
         }
-
         @Override
         public int compareTo(CoreLeverageKey other) {
             int userComparison = Long.compare(userId, other.userId);
@@ -160,7 +145,6 @@ public final class CoreStateModels {
                 throw new IllegalArgumentException("invalid mark price state");
             }
         }
-
         public CoreMarkPriceState(String instrumentId, long markPriceTicks, long priceSequence,
                                   long generatedAtEpochMillis) {
             this(instrumentId, markPriceTicks, 0, 0, priceSequence, generatedAtEpochMillis);
@@ -173,7 +157,6 @@ public final class CoreStateModels {
         CANCELED,
         FILLED,
         REJECTED;
-
         public boolean terminal() { return this != OPEN; }
     }
 
@@ -195,7 +178,6 @@ public final class CoreStateModels {
                 throw new IllegalArgumentException("open position is incomplete");
             }
         }
-
         public String key() {
             return positionSide == CorePositionSide.NET ? instrumentId : instrumentId + ':' + positionSide.name();
         }
@@ -214,9 +196,7 @@ public final class CoreStateModels {
                 throw new IllegalArgumentException("invalid risk snapshot");
             }
         }
-
         public CoreRiskStatus status() { return CoreRiskStatus.of(marginRatioPpm); }
-
         public String key() {
             return positionSide == CorePositionSide.NET ? userId + ":" + instrumentId
                     : userId + ":" + instrumentId + ":" + positionSide.name();
@@ -240,15 +220,12 @@ public final class CoreStateModels {
             liquidations = StateMapSupport.freezeSorted(liquidations);
             scans = StateMapSupport.freezeSorted(scans);
         }
-
         public static CoreRiskState empty() {
             return new CoreRiskState(Map.of(), Map.of(), Map.of(), Map.of(), 1, defaultScanControl(), 0);
         }
-
         public static CoreRiskScanControlView defaultScanControl() {
             return new CoreRiskScanControlView(1, "Aeron risk scan control", true, 25L, 64, "system", "default", 0);
         }
-
         /** 币对扫描的可恢复元数据。 */
         public record RiskScan(String instrumentId, int accountLaneId, long priceSequence, long scanStartPriceSequence,
                 boolean riskComplete, boolean triggerComplete, int triggerPhase,
@@ -276,10 +253,8 @@ public final class CoreStateModels {
         NORMAL,
         WARNING,
         LIQUIDATION;
-
         static final long WARNING_MARGIN_RATIO_PPM = 800_000L;
         static final long LIQUIDATION_MARGIN_RATIO_PPM = 1_000_000L;
-
         public static CoreRiskStatus of(long ratioPpm) {
             return ratioPpm >= LIQUIDATION_MARGIN_RATIO_PPM ? LIQUIDATION
                     : ratioPpm >= WARNING_MARGIN_RATIO_PPM ? WARNING : NORMAL;
@@ -302,7 +277,6 @@ public final class CoreStateModels {
             this(lastUserId, complete, userId, phase, positionCursor, reservationCursor, unrealizedPnlUnits,
                     maintenanceMarginUnits, isolatedMarginUnits, isolatedReservationUnits, 0, 0);
         }
-
         public RiskLaneProgress {
             if (userRevision < 0 || marketRevision < 0 || lastUserId < 0 || userId < 0 || phase < 0 || phase > 2 || reservationCursor < 0
                     || maintenanceMarginUnits < 0 || isolatedMarginUnits < 0 || isolatedReservationUnits < 0

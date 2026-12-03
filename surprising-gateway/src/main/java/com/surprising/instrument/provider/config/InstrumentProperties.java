@@ -1,16 +1,14 @@
 package com.surprising.instrument.provider.config;
 
+import java.time.Duration;
 import lombok.Getter;
 import lombok.Setter;
-
-import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @Getter
 @Setter
 @ConfigurationProperties(prefix = "surprising.instrument")
 public class InstrumentProperties {
-
     private Lifecycle lifecycle = new Lifecycle();
     private Outbox outbox = new Outbox();
 
@@ -20,7 +18,6 @@ public class InstrumentProperties {
         private boolean enabled = true;
         private long pollDelayMs = 1000L;
         private int batchSize = 100;
-
     }
 
     @Getter
@@ -33,6 +30,5 @@ public class InstrumentProperties {
         private Duration retention = Duration.ofDays(7);
         private int cleanupBatchSize = 500;
         private int cleanupMaxBatches = 10;
-
     }
 }

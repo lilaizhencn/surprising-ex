@@ -18,15 +18,12 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @ChannelHandler.Sharable
 final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
-
     private static final AttributeKey<NettyWsTransportSession> ATTR_SESSION =
             AttributeKey.valueOf("surprising.ws.session");
 
     private final ClientWebSocketHandler delegate;
 
-    NettyWebSocketChannelHandler(ClientWebSocketHandler delegate) {
-        this.delegate = delegate;
-    }
+    NettyWebSocketChannelHandler(ClientWebSocketHandler delegate) { this.delegate = delegate; }
 
     @Override
     public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
@@ -60,9 +57,7 @@ final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<Tex
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame frame) {
         NettyWsTransportSession session = ctx.channel().attr(ATTR_SESSION).get();
-        if (session == null) {
-            return;
-        }
+        if (session == null) { return; }
         String payload = frame.text();
         session.executeInbound(() -> delegate.handleTextMessage(session, payload));
     }

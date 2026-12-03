@@ -1,9 +1,6 @@
 package com.surprising.instrument.provider.service;
 
-import java.util.Objects;
-import com.surprising.instrument.provider.model.MarketSummaryRows.DaySummary;
-import com.surprising.instrument.provider.model.MarketSummaryRows.Sample;
-import com.surprising.instrument.provider.model.MarketSummaryRows.Summary;
+import com.surprising.instrument.provider.model.MarketSummaryRows.*;
 import com.surprising.instrument.provider.repository.MarketSummaryRepository;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
@@ -14,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -37,7 +35,6 @@ public class MarketSummaryService {
         private final ReentrantLock lock = new ReentrantLock();
         private final NavigableMap<Long, MinuteSlot> slots = new TreeMap<>();
         private volatile boolean initialized;
-
         void seedIfEmpty(List<Sample> samples, long nowEpochMillis) {
             lock.lock();
             try {
@@ -55,7 +52,6 @@ public class MarketSummaryService {
                 lock.unlock();
             }
         }
-
         void upsert(long openTimeMillis, BigDecimal open, BigDecimal high, BigDecimal low,
                     BigDecimal close, BigDecimal volume, BigDecimal quoteVolume) {
             lock.lock();
@@ -67,7 +63,6 @@ public class MarketSummaryService {
                 lock.unlock();
             }
         }
-
         DaySummary summarize(long nowEpochMillis) {
             lock.lock();
             try {
@@ -96,17 +91,12 @@ public class MarketSummaryService {
                 lock.unlock();
             }
         }
-
         private void evictBefore(long minMinuteInclusive) {
-            while (!slots.isEmpty() && slots.firstKey() < minMinuteInclusive) {
-                slots.pollFirstEntry();
-            }
+            while (!slots.isEmpty() && slots.firstKey() < minMinuteInclusive) { slots.pollFirstEntry(); }
         }
     }
 
-    public MarketSummaryService(MarketSummaryRepository repository) {
-        this.repository = repository;
-    }
+    public MarketSummaryService(MarketSummaryRepository repository) { this.repository = repository; }
 
     public Map<Integer, Summary> summaries(com.surprising.product.api.ProductLine productLine,
                                            List<Integer> instrumentIds, Instant now) {
@@ -186,5 +176,4 @@ public class MarketSummaryService {
                 .divide(open, 6, RoundingMode.HALF_UP);
         return new Summary(close, change, high, low, volume, quoteVolume, List.copyOf(trend));
     }
-
 }

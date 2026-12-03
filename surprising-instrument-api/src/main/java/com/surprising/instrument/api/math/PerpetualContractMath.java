@@ -8,7 +8,6 @@ import java.math.BigInteger;
  * Public inputs and outputs stay in exchange-core compatible ticks, steps, ppm, and asset units.
  */
 public final class PerpetualContractMath {
-
     private static final BigInteger PPM = BigInteger.valueOf(1_000_000L);
 
     private PerpetualContractMath() {
@@ -180,9 +179,7 @@ public final class PerpetualContractMath {
                                                long notionalMultiplierUnits,
                                                long priceTickUnits,
                                                long settleScaleUnits) {
-        if (signedQuantitySteps == 0) {
-            throw new IllegalArgumentException("signedQuantitySteps must be non-zero");
-        }
+        if (signedQuantitySteps == 0) { throw new IllegalArgumentException("signedQuantitySteps must be non-zero"); }
         requirePositive(entryPriceTicks, "entryPriceTicks");
         requirePositive(markPriceTicks, "markPriceTicks");
         requirePositive(notionalMultiplierUnits, "notionalMultiplierUnits");
@@ -219,9 +216,7 @@ public final class PerpetualContractMath {
     }
 
     private static long toLongRounded(BigInteger numerator, BigInteger denominator) {
-        if (denominator.signum() <= 0) {
-            throw new IllegalArgumentException("denominator must be positive");
-        }
+        if (denominator.signum() <= 0) { throw new IllegalArgumentException("denominator must be positive"); }
         BigInteger sign = numerator.signum() < 0 ? BigInteger.valueOf(-1L) : BigInteger.ONE;
         BigInteger absolute = numerator.abs();
         BigInteger[] quotientAndRemainder = absolute.divideAndRemainder(denominator);
@@ -231,18 +226,13 @@ public final class PerpetualContractMath {
         return rounded.multiply(sign).longValueExact();
     }
 
-    private static BigInteger big(long value) {
-        return BigInteger.valueOf(value);
-    }
+    private static BigInteger big(long value) { return BigInteger.valueOf(value); }
 
     private static void requirePositive(long value, String name) {
-        if (value <= 0) {
-            throw new IllegalArgumentException(name + " must be positive");
-        }
+        if (value <= 0) { throw new IllegalArgumentException(name + " must be positive"); }
     }
     /** 按数量比例分摊整数金额，截断小数；全量直接返回，其他情况保留精确乘法的溢出拒绝。调用方保证数量和分母范围。 */
     public static long proportionalUnits(long units, long part, long total) {
         return part == total ? units : Math.multiplyExact(units, part) / total;
     }
-
 }

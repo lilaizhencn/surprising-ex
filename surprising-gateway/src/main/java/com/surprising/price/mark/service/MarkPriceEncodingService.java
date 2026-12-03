@@ -1,10 +1,10 @@
 package com.surprising.price.mark.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class MarkPriceEncodingService {
-
     private final MarkPriceProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
     private InstrumentService instrumentService;

@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.product;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.product.api.ProductLine;
 import com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException;
 import com.surprising.gateway.provider.support.CachedRequestBody;
+import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -56,9 +56,7 @@ public final class GatewayProductSelection {
             if (products.enabled().size() != 1) throw badRequest("productLine is required for a multi-product Gateway");
             product = products.enabled().getFirst();
         }
-        if (product != null && productRequired) {
-            requireEnabled(product);
-        }
+        if (product != null && productRequired) { requireEnabled(product); }
         if (product != null && request != null) {
             request.setAttribute(RESOLVED_PRODUCT, product);
             request.setAttribute(RESOLVED_BODY, body);

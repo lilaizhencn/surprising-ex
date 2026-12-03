@@ -1,7 +1,7 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.model.TradingApiModels.OrderType;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigInteger;
 
 /** 市价订单名义价值校验使用的价格上下界；保证金裁决由 Core 承担。 */
@@ -55,9 +55,7 @@ public final class OrderMarginMath {
         return numerator.divide(denominator).longValueExact();
     }
 
-    private static BigInteger big(long value) {
-        return BigInteger.valueOf(value);
-    }
+    private static BigInteger big(long value) { return BigInteger.valueOf(value); }
 
     private static long boundedSlippagePpm(long marketMaxSlippagePpm) {
         return Math.max(0L, Math.min(MAX_MARKET_SLIPPAGE_PPM, marketMaxSlippagePpm));

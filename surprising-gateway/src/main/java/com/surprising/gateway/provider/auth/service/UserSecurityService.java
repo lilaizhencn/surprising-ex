@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.auth.service;
 
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserSecuritySceneRepository;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -14,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserSecurityService {
-
     private static final List<Scene> DEFAULT_SCENES = List.of(
             new Scene("LOGIN", "登录", true),
             new Scene("CHANGE_PASSWORD", "修改密码", true),
@@ -91,9 +88,7 @@ public class UserSecurityService {
     public Scene updateScene(long userId, String sceneCode, boolean enabled, String currentTotpCode) {
         String normalized = normalizeScene(sceneCode);
         Guards.rejectIf(!enabled && MANDATORY_SCENES.contains(normalized), "withdrawal security scene cannot be disabled");
-        if (!enabled && status(userId).enabled()) {
-            verifyCurrentTotp(userId, currentTotpCode);
-        }
+        if (!enabled && status(userId).enabled()) { verifyCurrentTotp(userId, currentTotpCode); }
         GatewayUserSecuritySceneRepository.SceneRecord saved = sceneRepository.upsert(
                 userId, normalized, enabled, Instant.now());
         return new Scene(normalized, label(normalized), saved.enabled());

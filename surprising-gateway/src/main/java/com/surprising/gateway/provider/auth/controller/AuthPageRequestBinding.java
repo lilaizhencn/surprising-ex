@@ -1,10 +1,8 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery.Order;
-
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.api.utils.*;
 import java.time.DateTimeException;
 import java.util.List;
 import java.util.Locale;
@@ -43,9 +41,7 @@ public final class AuthPageRequestBinding {
                 .orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + sort));
         try {
             return new AuthPageQuery(AdminCursorPage.limit(limit, 500), AdminCursorPage.decodeCursor(cursor), order);
-        } catch (DateTimeException invalid) {
-            throw new IllegalArgumentException("invalid cursor", invalid);
-        }
+        } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
     }
 
     public static void sessionUser(Long userId) {

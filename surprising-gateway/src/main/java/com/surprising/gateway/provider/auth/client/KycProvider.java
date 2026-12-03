@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth.client;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

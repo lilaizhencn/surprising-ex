@@ -1,29 +1,27 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import com.surprising.candlestick.provider.aggregation.CandleKey;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
+import com.surprising.trading.api.utils.Guards;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import java.time.Instant;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.ArrayList;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.concurrent.atomic.LongAdder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CandleQueryService {
-
     private final CandleQueryRepository candleQueryRepository;
     private final CandlestickProperties properties;
     private final CandleHotCache hotCache;
@@ -121,9 +119,7 @@ public class CandleQueryService {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
         if (hotCache != null) {
             Optional<CandleResponse> latest = hotCache.latest(normalizedSymbol, candlePeriod.code());
-            if (latest.isPresent()) {
-                return latest;
-            }
+            if (latest.isPresent()) { return latest; }
         }
         databaseFallbacks.increment();
         return candleQueryRepository.findLatest(normalizedSymbol, candlePeriod.code());

@@ -1,17 +1,11 @@
 package com.surprising.websocket.provider.handler;
 
 import com.surprising.trading.api.utils.Guards;
-import com.surprising.websocket.provider.service.RealtimeWebSocketDispatcher;
-import com.surprising.websocket.provider.service.WebSocketAuthenticator;
-import com.surprising.websocket.provider.service.SubscriptionRegistry;
-import com.surprising.websocket.provider.session.ClientConnection;
-import com.surprising.websocket.provider.session.WsCloseStatus;
-import com.surprising.websocket.provider.session.WsTransportSession;
-
 import com.surprising.websocket.api.model.SubscriptionTopic;
 import com.surprising.websocket.api.model.WsApiModels.*;
-
 import com.surprising.websocket.provider.config.WebSocketProperties;
+import com.surprising.websocket.provider.service.*;
+import com.surprising.websocket.provider.session.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
@@ -78,9 +72,7 @@ public class ClientWebSocketHandler {
 
     public void handleTextMessage(WsTransportSession session, String payload) {
         ClientConnection connection = connection(session);
-        if (connection == null) {
-            return;
-        }
+        if (connection == null) { return; }
         String operation="";
         try {
             limits.checkSocketMessage(connection);
@@ -203,8 +195,5 @@ public class ClientWebSocketHandler {
             log.warn("{} session={} error={}", operation, sessionId, failure.getClass().getSimpleName());
     }
 
-    private ClientConnection connection(WsTransportSession session) {
-        return registry.connection(session.id());
-    }
-
+    private ClientConnection connection(WsTransportSession session) { return registry.connection(session.id()); }
 }

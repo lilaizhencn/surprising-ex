@@ -1,21 +1,17 @@
 package com.surprising.aeron.support.math;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
-import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
-
+import static com.surprising.aeron.support.math.CoreArithmetic.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
+import com.surprising.aeron.service.order.*;
 import com.surprising.instrument.api.math.PerpetualContractMath;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import java.math.BigInteger;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import static com.surprising.aeron.support.math.CoreArithmetic.*;
 
 /** 交易 Core 使用的合约金额换算入口，按现货、期货和期权选择各自的数学口径。所有金额都以整数最小单位传递，计算本身不修改余额、订单或持仓。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -123,9 +119,7 @@ public final class CoreContractMath {
         long absoluteRate = Math.absExact(feeRatePpm);
         try {
             fee = divideCeiling(Math.multiplyExact(notional, absoluteRate), 1_000_000L);
-        } catch (ArithmeticException overflow) {
-            fee = divideCeiling(big(notional).multiply(big(absoluteRate)), PPM);
-        }
+        } catch (ArithmeticException overflow) { fee = divideCeiling(big(notional).multiply(big(absoluteRate)), PPM); }
         return feeRatePpm > 0 ? Math.negateExact(fee) : fee;
     }
 

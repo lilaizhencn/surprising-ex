@@ -1,10 +1,10 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.GridStrategyModels.*;
 import java.time.Instant;
 import java.util.*;
@@ -32,9 +32,7 @@ public class GridStrategyService {
     private final Map<String, String> levelClientOrderIds = new ConcurrentHashMap<>();
     private final AtomicBoolean reconciling = new AtomicBoolean(false);
 
-    public GridStrategyService(OrderService orderService) {
-        this.orderService = orderService;
-    }
+    public GridStrategyService(OrderService orderService) { this.orderService = orderService; }
 
     /**
      * 创建并启动网格交易策略。
@@ -44,27 +42,20 @@ public class GridStrategyService {
         Guards.requireNonNull(request, "request is required");
         Guards.rejectIf(request.lowerPriceTicks() <= 0 || request.upperPriceTicks() <= request.lowerPriceTicks(), "upperPriceTicks must be greater than lowerPriceTicks");
         Guards.rejectIf(request.gridCount() < 2 || request.gridCount() > 150, "gridCount must be between 2 and 150");
-        if (currentPriceTicks <= 0) {
-            currentPriceTicks = (request.lowerPriceTicks() + request.upperPriceTicks()) / 2;
-        }
-
+        if (currentPriceTicks <= 0) { currentPriceTicks = (request.lowerPriceTicks() + request.upperPriceTicks()) / 2; }
         long strategyId = strategyIdGenerator.incrementAndGet();
         ProductLine productLine = request.productLine() != null ? request.productLine() : ProductLine.LINEAR_PERPETUAL;
-
         // 生成各档位价格
         List<Long> priceGrid = generatePriceGrid(request.lowerPriceTicks(), request.upperPriceTicks(),
                 request.gridCount(), request.isArithmetic());
-
         long perGridInvestment = Math.max(1L, request.totalInvestmentUnits() / request.gridCount());
         List<GridLevel> levels = new ArrayList<>();
-
         for (int i = 0; i < priceGrid.size(); i++) {
             long price = priceGrid.get(i);
             long qty = Math.max(1L, perGridInvestment / Math.max(1L, price));
             OrderSide side = price < currentPriceTicks ? OrderSide.BUY : OrderSide.SELL;
             String clientOrderId = "grid-" + strategyId + "-" + i + "-" + (System.currentTimeMillis() % 100000);
             levelClientOrderIds.put(levelKey(strategyId, i), clientOrderId);
-
             long orderId = 0L;
             String status = "PENDING";
             try {
@@ -82,20 +73,16 @@ public class GridStrategyService {
             } catch (Exception ex) {
                 log.warn("Failed to place initial grid level order at price {}: {}", price, ex.getMessage());
             }
-
             levels.add(new GridLevel(i, price, side.name(), qty, orderId, status));
         }
-
         GridStrategyRecord record = new GridStrategyRecord(
                 strategyId, userId, request.instrumentId(), productLine,
                 request.lowerPriceTicks(), request.upperPriceTicks(),
                 request.gridCount(), request.isArithmetic(), request.totalInvestmentUnits(),
                 "ACTIVE", 0L, 0, Instant.now()
         );
-
         strategies.put(strategyId, record);
         strategyLevels.put(strategyId, levels);
-
         log.info("Grid strategy started: strategyId={}, userId={}, instrumentId={}, grids={}",
                 strategyId, userId, request.instrumentId(), request.gridCount());
         return record;
@@ -146,7 +133,6 @@ public class GridStrategyService {
     public GridStrategyRecord stopGrid(long userId, long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
         Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
-
         List<GridLevel> levels = strategyLevels.get(strategyId);
         if (levels != null) {
             for (GridLevel level : levels) {
@@ -159,7 +145,6 @@ public class GridStrategyService {
                 }
             }
         }
-
         GridStrategyRecord stopped = new GridStrategyRecord(
                 record.strategyId(), record.userId(), record.instrumentId(), record.productLine(),
                 record.lowerPriceTicks(), record.upperPriceTicks(), record.gridCount(),
@@ -186,9 +171,7 @@ public class GridStrategyService {
      */
     @Scheduled(fixedDelay = 5000)
     public void reconcileActiveGrids() {
-        if (!reconciling.compareAndSet(false, true)) {
-            return;
-        }
+        if (!reconciling.compareAndSet(false, true)) { return; }
         try {
             for (GridStrategyRecord record : strategies.values()) {
                 if (!STATUS_ACTIVE.equalsIgnoreCase(record.status()) && !STATUS_RUNNING.equalsIgnoreCase(record.status())) {
@@ -209,22 +192,16 @@ public class GridStrategyService {
     void reconcileStrategy(long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
         List<GridLevel> levels = strategyLevels.get(strategyId);
-        if (record == null || Guards.isEmpty(levels)) {
-            return;
-        }
+        if (record == null || Guards.isEmpty(levels)) { return; }
         int matchedDelta = 0;
         long profitDelta = 0L;
         List<Integer> newlyFilled = new ArrayList<>();
         // Pass 1: 同步各档位挂单最新终态，避免相邻档位因遍历顺序错过补单时机
         for (int i = 0; i < levels.size(); i++) {
             GridLevel level = levels.get(i);
-            if (!STATUS_PLACED.equalsIgnoreCase(level.status())) {
-                continue;
-            }
+            if (!STATUS_PLACED.equalsIgnoreCase(level.status())) { continue; }
             OrderResponse order = queryLevelOrder(record.userId(), strategyId, i);
-            if (order == null) {
-                continue;
-            }
+            if (order == null) { continue; }
             if (order.status() == OrderStatus.FILLED) {
                 levels.set(i, new GridLevel(level.levelIndex(), level.priceTicks(), level.side(),
                         level.quantitySteps(), level.orderId(), STATUS_FILLED));
@@ -240,9 +217,7 @@ public class GridStrategyService {
             }
         }
         // Pass 2: 为本轮新成交的档位在相邻格补挂反向单
-        for (int i : newlyFilled) {
-            placeCounterGridOrder(record, levels, i);
-        }
+        for (int i : newlyFilled) { placeCounterGridOrder(record, levels, i); }
         if (matchedDelta > 0 || profitDelta > 0) {
             strategies.put(strategyId, new GridStrategyRecord(
                     record.strategyId(), record.userId(), record.instrumentId(), record.productLine(),
@@ -256,27 +231,19 @@ public class GridStrategyService {
 
     private OrderResponse queryLevelOrder(long userId, long strategyId, int levelIndex) {
         String clientOrderId = levelClientOrderIds.get(levelKey(strategyId, levelIndex));
-        if (clientOrderId == null) {
-            return null;
-        }
+        if (clientOrderId == null) { return null; }
         try {
             return orderService.getByClientOrderId(userId, clientOrderId, null);
-        } catch (Exception ex) {
-            return null;
-        }
+        } catch (Exception ex) { return null; }
     }
 
     private void placeCounterGridOrder(GridStrategyRecord record, List<GridLevel> levels, int filledIndex) {
         GridLevel level = levels.get(filledIndex);
         boolean filledBuy = OrderSide.BUY.name().equalsIgnoreCase(level.side());
         int counterIdx = filledBuy ? filledIndex + 1 : filledIndex - 1;
-        if (counterIdx < 0 || counterIdx >= levels.size()) {
-            return;
-        }
+        if (counterIdx < 0 || counterIdx >= levels.size()) { return; }
         GridLevel target = levels.get(counterIdx);
-        if (STATUS_PLACED.equalsIgnoreCase(target.status())) {
-            return;
-        }
+        if (STATUS_PLACED.equalsIgnoreCase(target.status())) { return; }
         OrderSide counterSide = filledBuy ? OrderSide.SELL : OrderSide.BUY;
         String nextClientId = "grid-" + record.strategyId() + "-" + counterIdx + "-" + orderSequence.incrementAndGet();
         levelClientOrderIds.put(levelKey(record.strategyId(), counterIdx), nextClientId);
@@ -299,9 +266,7 @@ public class GridStrategyService {
         }
     }
 
-    private static String levelKey(long strategyId, int levelIndex) {
-        return strategyId + ":" + levelIndex;
-    }
+    private static String levelKey(long strategyId, int levelIndex) { return strategyId + ":" + levelIndex; }
 
     public List<Long> generatePriceGrid(long lower, long upper, int count, boolean isArithmetic) {
         List<Long> grid = new ArrayList<>(count);

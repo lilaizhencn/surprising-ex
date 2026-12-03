@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.controller.AuthPageRequestBinding;
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery;
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery.Order;
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.Locale;
 

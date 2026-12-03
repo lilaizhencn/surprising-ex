@@ -1,7 +1,6 @@
 package com.surprising.gateway.c2c.controller;
 
 import static com.surprising.gateway.c2c.controller.C2cControllers.*;
-
 import com.surprising.gateway.c2c.model.C2cChatViews;
 import com.surprising.gateway.c2c.service.*;
 import jakarta.servlet.http.HttpServletRequest;

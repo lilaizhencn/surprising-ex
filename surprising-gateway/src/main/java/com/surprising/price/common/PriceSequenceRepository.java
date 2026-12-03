@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 /** 共享 {@code price_symbol_sequences} 表序列号仓储（基于 JPA EntityManager，指数价与标记价共用）。 */
 @Repository
 public class PriceSequenceRepository {
-
     private final ObjectProvider<EntityManager> entityManagerProvider;
 
     public PriceSequenceRepository(ObjectProvider<EntityManager> entityManagerProvider) {

@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.interceptor;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.config.GatewayProperties;
-
 import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,7 +14,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class AdminIpWhitelistFilter extends OncePerRequestFilter {
-
     private static final String ADMIN_PREFIX = "/api/v1/admin/";
 
     private final GatewayProperties properties;
@@ -55,5 +53,4 @@ public class AdminIpWhitelistFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         return uri != null && (uri.equals("/api/v1/admin") || uri.startsWith(ADMIN_PREFIX));
     }
-
 }

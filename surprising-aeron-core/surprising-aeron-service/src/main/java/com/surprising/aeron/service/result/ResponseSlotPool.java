@@ -39,13 +39,11 @@ public final class ResponseSlotPool {
         final boolean 槽池Backed;
         final int slotIndex;
         private java.nio.ByteBuffer writer;
-
         private Slot(byte[] storage, boolean 槽池Backed, int slotIndex) {
             this.storage = storage;
             this.槽池Backed = 槽池Backed;
             this.slotIndex = slotIndex;
         }
-
         public java.nio.ByteBuffer writer() {
             if (writer == null || writer.array() != storage) writer = java.nio.ByteBuffer.wrap(storage);
             return writer.clear();
@@ -74,24 +72,19 @@ public final class ResponseSlotPool {
         this.slots = new byte[slotCount][];
         this.slotStates = new AtomicLongArray(slotCount);
         this.slotDescriptors = new Slot[slotCount];
-
         int capacity = Integer.highestOneBit(slotCount) << 2;
         if (capacity < 16) capacity = 16;
         this.identityMask = capacity - 1;
         this.identityKeys = new byte[capacity][];
         this.identityTable = new int[capacity];
         java.util.Arrays.fill(this.identityTable, -1);
-
         for (int index = 0; index < slotCount; index++) {
             byte[] storage = new byte[slotBytes];
             this.slots[index] = storage;
             this.slotDescriptors[index] = new Slot(storage, true, index);
-
             int h = System.identityHashCode(storage);
             int probe = h & identityMask;
-            while (identityKeys[probe] != null) {
-                probe = (probe + 1) & identityMask;
-            }
+            while (identityKeys[probe] != null) { probe = (probe + 1) & identityMask; }
             identityKeys[probe] = storage;
             identityTable[probe] = index;
         }

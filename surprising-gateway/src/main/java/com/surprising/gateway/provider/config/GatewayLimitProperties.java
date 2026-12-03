@@ -2,12 +2,12 @@ package com.surprising.gateway.provider.config;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import java.util.*;
 import java.time.Duration;
-import org.springframework.boot.context.properties.bind.DefaultValue;
+import java.util.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 

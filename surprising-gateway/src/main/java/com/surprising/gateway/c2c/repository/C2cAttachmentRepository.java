@@ -1,7 +1,7 @@
 package com.surprising.gateway.c2c.repository;
 
-import com.surprising.gateway.c2c.model.C2cModels.C2cAttachment;
 import com.surprising.gateway.c2c.model.C2cChatRows.UploadUsage;
+import com.surprising.gateway.c2c.model.C2cModels.C2cAttachment;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.Collection;
 import java.util.List;

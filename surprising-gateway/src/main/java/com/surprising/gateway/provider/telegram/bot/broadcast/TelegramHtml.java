@@ -9,7 +9,6 @@ import java.util.Set;
 
 /** Converts editor HTML into the tag subset Telegram accepts in HTML parse mode. */
 public final class TelegramHtml {
-
     public static final int MAX_LENGTH = 4096;
     private static final Set<String> DROP_WITH_CONTENT = Set.of("script", "style", "iframe", "object", "embed", "noscript");
     private static final Set<String> BLOCK_TAGS = Set.of("p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article");
@@ -41,7 +40,6 @@ public final class TelegramHtml {
             String raw = html.substring(lt + 1, gt).trim();
             i = gt + 1;
             if (raw.isEmpty() || raw.startsWith("!") || raw.startsWith("?")) continue;
-
             boolean closing = raw.startsWith("/");
             String body = (closing ? raw.substring(1) : raw).trim();
             if (body.endsWith("/")) body = body.substring(0, body.length() - 1).trim();
@@ -49,11 +47,9 @@ public final class TelegramHtml {
             String name = (ws < 0 ? body : body.substring(0, ws)).toLowerCase(Locale.ROOT);
             String attrs = ws < 0 ? "" : body.substring(ws);
             if (name.isEmpty()) continue;
-
             if (DROP_WITH_CONTENT.contains(name)) { if (!closing) i = skipUntilClose(html, i, name); continue; }
             if ("br".equals(name) || "hr".equals(name)) { out.append('\n'); continue; }
             if ("li".equals(name) && !closing) { out.append("• "); continue; }
-
             String tg = TAG_MAP.get(name);
             if (tg == null) { if (closing && BLOCK_TAGS.contains(name)) out.append('\n'); continue; }
             if (closing) { closeThrough(out, open, tg); continue; }

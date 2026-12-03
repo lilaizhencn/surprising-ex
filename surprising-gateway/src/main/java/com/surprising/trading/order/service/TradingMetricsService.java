@@ -1,8 +1,8 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.repository.TradingMetricsRepository;
 import java.math.BigInteger;
 import java.time.Instant;

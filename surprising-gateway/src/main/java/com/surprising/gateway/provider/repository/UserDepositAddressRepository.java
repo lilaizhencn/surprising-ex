@@ -1,11 +1,11 @@
 package com.surprising.gateway.provider.repository;
 
-import java.util.Objects;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
@@ -18,9 +18,7 @@ public class UserDepositAddressRepository {
             rs.getString("address"), rs.getString("memo"), rs.getLong("address_version"),
             JpaSqlOperations.toInstant(rs, "created_at"), JpaSqlOperations.toInstant(rs, "updated_at"));
     private final JpaSqlOperations jdbcTemplate;
-    public UserDepositAddressRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public UserDepositAddressRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public Optional<UserDepositAddressRecord> find(long userId, String networkCode, long addressVersion) {
         return jdbcTemplate.query(
                 "SELECT " + COLS + " FROM gateway_user_deposit_addresses WHERE user_id = ? AND network_code = ? AND address_version = ?",

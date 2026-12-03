@@ -1,11 +1,8 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.model.C2cModels.C2cPriceAlertTrigger;
-import com.surprising.gateway.c2c.repository.C2cNotificationRepository;
-import com.surprising.gateway.c2c.repository.C2cPriceAlertRepository;
-import com.surprising.gateway.c2c.repository.C2cQuoteRepository;
-import com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository;
+import com.surprising.gateway.c2c.repository.*;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

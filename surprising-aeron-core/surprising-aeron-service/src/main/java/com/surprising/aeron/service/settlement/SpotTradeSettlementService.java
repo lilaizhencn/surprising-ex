@@ -1,19 +1,14 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.AccountBalance;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.treasury.SystemFundsChange;
 import com.surprising.aeron.support.math.*;
-import com.surprising.aeron.support.math.CoreContractMath;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import lombok.AccessLevel;
@@ -88,7 +83,6 @@ public final class SpotTradeSettlementService {
         private int quoteAssetId;
         private long commitTimestamp;
         private long commitPosition;
-
         void reset(AccountBook accountBook, AccountPartition lane, CoreInstrument instrument,
                    int baseAssetId, int quoteAssetId, long commitTimestamp, long commitPosition) {
             this.accountBook = accountBook;
@@ -99,7 +93,6 @@ public final class SpotTradeSettlementService {
             this.commitTimestamp = commitTimestamp;
             this.commitPosition = commitPosition;
         }
-
         void apply(long orderId, boolean taker, long price, long quantity, SystemFundsChange systemFunds) {
             SpotFillCursor cursor = cursors.get(orderId);
             if (cursor == null) {
@@ -114,14 +107,12 @@ public final class SpotTradeSettlementService {
             }
             cursor.apply(price, quantity, taker, systemFunds);
         }
-
         void publish() {
             balances.forEachKeyValue((userId, userBalances) ->
                     userBalances.forEachKeyValue((assetId, balance) -> balance.publish(accountBook, lane)));
             // 预留仍待结算时，更新预留会捕获余额后值， 因此必须先发布本轮余额，再发布订单及预留最终值。
             cursors.forEachKeyValue((orderId, cursor) -> cursor.publish(accountBook));
         }
-
         void clear() {
             cursors.forEachKeyValue((orderId, cursor) -> {
                 cursor.clear();
@@ -138,7 +129,6 @@ public final class SpotTradeSettlementService {
             lane = null;
             instrument = null;
         }
-
         private SpotBalanceState balanceState(long userId, int assetId) {
             IntObjectHashMap<SpotBalanceState> userBalances = balances.get(userId);
             if (userBalances == null) {
@@ -156,7 +146,6 @@ public final class SpotTradeSettlementService {
             }
             return state;
         }
-
         /** 仅存活于本轮结算的单用户单资产余额标量后值，由该用户各订单共用。 */
         private static final class SpotBalanceState {
             private long userId;
@@ -164,7 +153,6 @@ public final class SpotTradeSettlementService {
             private boolean exists;
             private long available;
             private long locked;
-
             void reset(long userId, int assetId, AccountBalance current) {
                 this.userId = userId;
                 this.assetId = assetId;
@@ -172,13 +160,11 @@ public final class SpotTradeSettlementService {
                 available = current == null ? 0 : current.availableUnits();
                 locked = current == null ? 0 : current.lockedUnits();
             }
-
             void publish(AccountBook accountBook, AccountPartition lane) {
                 if (exists) accountBook.replaceBalance(lane, userId, assetId, available, locked);
                 else accountBook.putBalance(lane, new AccountBalance(userId, assetId, available, locked));
             }
         }
-
         /** 本 Lane 一笔订单的连续成交游标，保存累计成交、费用及预留消耗，引用同用户共享余额后值。只在本轮租约内使用，清理后归还池。 */
         private final class SpotFillCursor {
             private Order originalOrder;
@@ -191,7 +177,6 @@ public final class SpotTradeSettlementService {
             private long executedValueHigh, executedValueLow;
             private long consumed;
             private long fills;
-
             void reset(Order order, OrderFundsReservation reservation, SpotBalanceState base, SpotBalanceState quote) {
                 originalOrder = order;
                 originalReservation = reservation;
@@ -204,7 +189,6 @@ public final class SpotTradeSettlementService {
                 consumed = reservation.consumedUnits();
                 fills = 0;
             }
-
             void apply(long price, long quantity, boolean taker, SystemFundsChange systemFunds) {
                 CoreGuards.rejectIf(price <= 0 || quantity <= 0 || quantity > remaining, "invalid runtime spot fill");
                 long quoteUnits = CoreContractMath.spotQuoteUnits(instrument, price, quantity);
@@ -240,7 +224,6 @@ public final class SpotTradeSettlementService {
                 fills = Math.incrementExact(fills);
                 systemFunds.addFee(quoteAssetId, Math.negateExact(feeDelta));
             }
-
             void publish(AccountBook state) {
                 if (fills == 0) return;
                 CoreOrderStatus status = remaining == 0 ? CoreOrderStatus.FILLED : CoreOrderStatus.OPEN;
@@ -255,7 +238,6 @@ public final class SpotTradeSettlementService {
                     if (releaseUnits > 0) state.advanceUserRevision(lane, nextOrder.userId());
                 }
             }
-
             void clear() {
                 originalOrder = null;
                 originalReservation = null;

@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class ExchangeRateRepository {
-
     private static final String SELECT_SQL =
             "SELECT base_currency, quote_currency, rate, provider, rate_time, updated_at FROM price_exchange_rates";
     private static final String UPSERT_SQL = """
@@ -21,9 +20,7 @@ public class ExchangeRateRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public ExchangeRateRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public ExchangeRateRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void upsert(String baseCurrency, String quoteCurrency, BigDecimal rate, String provider, Instant rateTime, Instant updatedAt) {
         jdbcTemplate.update(UPSERT_SQL, baseCurrency, quoteCurrency, rate, provider, rateTime, updatedAt);

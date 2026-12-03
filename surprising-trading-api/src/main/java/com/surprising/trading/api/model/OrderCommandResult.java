@@ -1,9 +1,8 @@
 package com.surprising.trading.api.model;
 
-
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.surprising.trading.api.model.TradingApiModels.*;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "resultType")
 @JsonSubTypes({

@@ -10,18 +10,13 @@ final class WireCodec {
     static final class Writer {
         private byte[] output;
         private int offset;
-
         Writer() { this(128); }
-
         Writer(int capacity) {
             CoreGuards.rejectIf(capacity < 0, "writer capacity must not be negative");
             this.output = new byte[capacity];
         }
-
         Writer byteValue(int value) { ensure(1); output[offset++] = (byte) value; return this; }
-
         Writer bool(boolean value) { return byteValue(value ? 1 : 0); }
-
         Writer intValue(int value) {
             ensure(Integer.BYTES);
             output[offset++] = (byte) value;
@@ -30,20 +25,17 @@ final class WireCodec {
             output[offset++] = (byte) (value >>> 24);
             return this;
         }
-
         Writer longValue(long value) {
             ensure(Long.BYTES);
             for (int shift = 0; shift < Long.SIZE; shift += Byte.SIZE) output[offset++] = (byte) (value >>> shift);
             return this;
         }
-
         Writer bytes(byte[] raw) {
             ensure(raw.length);
             System.arraycopy(raw, 0, output, offset, raw.length);
             offset += raw.length;
             return this;
         }
-
         Writer text(String value, int maxBytes, boolean allowEmpty) {
             if (value == null) {
                 CoreGuards.rejectIf(!allowEmpty, "text is required");
@@ -55,11 +47,8 @@ final class WireCodec {
             if (len > 0) writeUtf8(value, len);
             return this;
         }
-
         Writer text(String value) { return text(value, 64, false); }
-
         Writer optionalText(String value) { return text(value, 64, true); }
-
         Writer shortText(String value) {
             byte[] raw = value.getBytes(StandardCharsets.UTF_8);
             ensure(Short.BYTES + raw.length);
@@ -69,9 +58,7 @@ final class WireCodec {
             offset += raw.length;
             return this;
         }
-
         byte[] toByteArray() { return offset == output.length ? output : Arrays.copyOf(output, offset); }
-
         private void writeUtf8(String value, int byteLength) {
             ensure(byteLength);
             for (int i = 0; i < value.length(); i++) {
@@ -97,7 +84,6 @@ final class WireCodec {
                 }
             }
         }
-
         private void ensure(int additional) {
             int required = Math.addExact(offset, additional);
             if (required <= output.length) return;
@@ -110,9 +96,7 @@ final class WireCodec {
         private final byte[] input;
         private final int limit;
         private int offset;
-
         Reader(byte[] input) { this(input, 0, input == null ? 0 : input.length); }
-
         Reader(byte[] input, int offset, int length) {
             if (input == null) throw new ProtocolException("payload is required");
             if (offset < 0 || length < 0 || offset > input.length - length) {
@@ -122,14 +106,11 @@ final class WireCodec {
             this.offset = offset;
             this.limit = offset + length;
         }
-
         void version(int expected) {
             int version = intValue();
             if (version != expected) throw new ProtocolException("unsupported codec version: " + version);
         }
-
         int byteValue() { require(1); return Byte.toUnsignedInt(input[offset++]); }
-
         int intValue() {
             require(Integer.BYTES);
             int v = Byte.toUnsignedInt(input[offset++]) | (Byte.toUnsignedInt(input[offset++]) << 8)
@@ -137,7 +118,6 @@ final class WireCodec {
                     | (Byte.toUnsignedInt(input[offset++]) << 24);
             return v;
         }
-
         long longValue() {
             require(Long.BYTES);
             long v = 0;
@@ -146,43 +126,34 @@ final class WireCodec {
             }
             return v;
         }
-
         long positiveLong(String field) {
             long v = longValue();
             if (v <= 0) throw new ProtocolException(field + " must be positive");
             return v;
         }
-
         long nonNegativeLong(String field) {
             long v = longValue();
             if (v < 0) throw new ProtocolException(field + " must not be negative");
             return v;
         }
-
         long nonZeroLong(String field) {
             long v = longValue();
             if (v == 0) throw new ProtocolException(field + " must be non-zero");
             return v;
         }
-
         int count(String field) { return count(field, limit); }
-
         int count(String field, int max) {
             int v = intValue();
             if (v < 0 || v > max) throw new ProtocolException("invalid " + field + " count: " + v);
             return v;
         }
-
         int enumIndex(int max) {
             int v = intValue();
             if (v < 0 || v >= max) throw new ProtocolException("invalid enum code: " + v);
             return v;
         }
-
         String text() { return text(64, false); }
-
         String optionalText() { return text(64, true); }
-
         String shortText() {
             require(Short.BYTES);
             int len = Byte.toUnsignedInt(input[offset++]) | (Byte.toUnsignedInt(input[offset++]) << 8);
@@ -192,7 +163,6 @@ final class WireCodec {
             offset += len;
             return value;
         }
-
         String text(int maxBytes, boolean allowEmpty) {
             int len = intValue();
             if (len < 0 || (!allowEmpty && len == 0) || len > maxBytes) {
@@ -204,13 +174,11 @@ final class WireCodec {
             offset += len;
             return value;
         }
-
         boolean booleanValue() {
             int v = byteValue();
             if (v != 0 && v != 1) throw new ProtocolException("invalid boolean: " + v);
             return v == 1;
         }
-
         Reader slice(int maxSize) {
             int size = intValue();
             if (size < 0 || size > maxSize) throw new ProtocolException("invalid slice length: " + size);
@@ -219,12 +187,9 @@ final class WireCodec {
             offset += size;
             return child;
         }
-
         void requireConsumed() { if (offset != limit) throw new ProtocolException("trailing payload bytes"); }
-
         int position() { return offset; }
         void skip(int length) { offset += length; }
-
         void require(int length) {
             if (length < 0 || offset > limit - length) throw new ProtocolException("truncated payload");
         }

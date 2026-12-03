@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.state.AuthState;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.stereotype.Service;
 
 /** 永久 Telegram 身份和短期网页会话分开；普通身份校验绝不读取 Postgres。 */

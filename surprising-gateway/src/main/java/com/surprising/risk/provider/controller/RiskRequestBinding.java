@@ -1,10 +1,9 @@
 package com.surprising.risk.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.risk.api.model.RiskApiModels.LiquidationCandidateStatus;
-import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.risk.provider.model.LiquidationCandidatePageQuery;
 import com.surprising.risk.provider.model.RiskRuleModels.RiskRuleUpdateCommand;
+import com.surprising.trading.api.utils.*;
 import java.util.Locale;
 
 /** 风控两个HTTP入口共同的输入格式绑定；策略所有权、Core版本冲突和默认值归Service。 */
@@ -67,5 +66,4 @@ public final class RiskRequestBinding {
         Guards.requireNonBlank(value, field + " is required");
         return value.trim();
     }
-
 }

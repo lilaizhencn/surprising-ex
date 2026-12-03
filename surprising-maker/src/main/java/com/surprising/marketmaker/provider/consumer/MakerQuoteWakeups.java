@@ -22,9 +22,7 @@ public class MakerQuoteWakeups {
     private final Map<String, MarketMakerProperties.Strategy> registeredStrategies = new ConcurrentHashMap<>();
 
     @Autowired
-    public MakerQuoteWakeups(MarketMakerProperties properties) {
-        this.properties = properties;
-    }
+    public MakerQuoteWakeups(MarketMakerProperties properties) { this.properties = properties; }
 
     public void changed(ProductLine product, String instrumentId) {
         if (product == null || instrumentId == null) return;
@@ -59,26 +57,18 @@ public class MakerQuoteWakeups {
     }
 
     public void onMarkPriceUpdated(MarkPriceEvent event) {
-        if (event != null) {
-            changed(event.productLine(), event.instrumentId());
-        }
+        if (event != null) { changed(event.productLine(), event.instrumentId()); }
     }
 
-    public void onTrade(ProductLine product, String instrumentId) {
-        changed(product, instrumentId);
-    }
+    public void onTrade(ProductLine product, String instrumentId) { changed(product, instrumentId); }
 
-    private String key(MarketMakerProperties.Strategy s) {
-        return s.getProductLine() + ":" + s.getStrategyId();
-    }
+    private String key(MarketMakerProperties.Strategy s) { return s.getProductLine() + ":" + s.getStrategyId(); }
 
     private static final class Signal {
         final Semaphore ready = new Semaphore(0);
         final AtomicBoolean pending = new AtomicBoolean();
         void wake() {
-            if (pending.compareAndSet(false, true)) {
-                ready.release();
-            }
+            if (pending.compareAndSet(false, true)) { ready.release(); }
         }
     }
 }

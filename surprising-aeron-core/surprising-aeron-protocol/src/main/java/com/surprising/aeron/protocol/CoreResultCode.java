@@ -124,9 +124,7 @@ public enum CoreResultCode {
 
     private final int wireCode;
 
-    CoreResultCode(int wireCode) {
-        this.wireCode = wireCode;
-    }
+    CoreResultCode(int wireCode) { this.wireCode = wireCode; }
 
     public int wireCode() { return wireCode; }
 
@@ -139,8 +137,6 @@ public enum CoreResultCode {
     public static CoreResultCode fromRejectionCode(String code) {
         try {
             return valueOf(code);
-        } catch (IllegalArgumentException exception) {
-            return INVALID_COMMAND;
-        }
+        } catch (IllegalArgumentException exception) { return INVALID_COMMAND; }
     }
 }

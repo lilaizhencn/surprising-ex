@@ -1,8 +1,7 @@
 package com.surprising.affiliate.repository;
 
 import com.surprising.affiliate.config.AffiliateDatabase;
-import com.surprising.affiliate.model.AffiliateModels.Fee;
-import com.surprising.affiliate.model.AffiliateModels.SourceCursor;
+import com.surprising.affiliate.model.AffiliateModels.*;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -10,7 +9,6 @@ import org.springframework.stereotype.Repository;
 /** Reads only the generic, committed financial projection, using a bounded product cursor. */
 @Repository
 public class AffiliateFeeSourceRepository {
-
   private final JpaSqlOperations jdbc;
 
   public AffiliateFeeSourceRepository(AffiliateDatabase database) { this.jdbc = database.jdbc(); }

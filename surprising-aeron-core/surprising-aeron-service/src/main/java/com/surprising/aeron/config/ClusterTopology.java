@@ -1,7 +1,6 @@
 package com.surprising.aeron.config;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.ProductLineClusterLayout;
+import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
 import io.aeron.ChannelUriStringBuilder;
 import io.aeron.CommonContext;

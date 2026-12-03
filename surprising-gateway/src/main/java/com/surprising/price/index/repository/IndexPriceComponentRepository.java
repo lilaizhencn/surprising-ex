@@ -1,11 +1,10 @@
 package com.surprising.price.index.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
+import com.surprising.trading.api.utils.Guards;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Repository;
 /** 只负责 {@code price_index_components} 表。 */
 @Repository
 public class IndexPriceComponentRepository {
-
     private static final String INSERT_SQL = """
             INSERT INTO price_index_components (
                 instrument_id, sequence, source, source_symbol, price, bid_price, ask_price,
@@ -27,9 +25,7 @@ public class IndexPriceComponentRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public IndexPriceComponentRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public IndexPriceComponentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) return;
@@ -69,11 +65,8 @@ public class IndexPriceComponentRepository {
                 ps.setString(1, k.instrumentId());
                 ps.setLong(2, k.sequence());
             }
-
             @Override
-            public int getBatchSize() {
-                return keys.size();
-            }
+            public int getBatchSize() { return keys.size(); }
         });
         int affected = 0;
         for (int r : results) affected += r == Statement.SUCCESS_NO_INFO ? 1 : Math.max(0, r);

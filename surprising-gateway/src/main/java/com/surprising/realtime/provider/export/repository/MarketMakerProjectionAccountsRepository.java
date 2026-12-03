@@ -1,8 +1,8 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -16,7 +16,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class MarketMakerProjectionAccountsRepository {
-
     private final JpaSqlOperations jdbc;
     private final Set<Long> configuredMakerAccounts;
 

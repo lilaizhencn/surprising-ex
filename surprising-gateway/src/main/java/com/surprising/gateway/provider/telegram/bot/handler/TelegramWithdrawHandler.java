@@ -1,14 +1,11 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.gateway.provider.reconciliation.EmergencyWithdrawalCircuitBreaker;
 import com.surprising.gateway.provider.service.CustodyWithdrawalService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
+import com.surprising.gateway.provider.telegram.bot.model.*;
+import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
@@ -19,7 +16,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramWithdrawHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramWithdrawHandler.class);
 
     private final CustodyWithdrawalService withdrawalService;
@@ -107,7 +103,6 @@ public class TelegramWithdrawHandler {
                 "❌ 提币数量必须大于 0，请重新输入：", "❌ 数量格式无效，请输入正确的纯数字（例如 100 或 50.5）：");
         if (amount == null) return;
         state.putData("amount", amount.toPlainString());
-
         long userId = authHandler.resolveUserId(tgUser);
         String asset = (String) state.getData().get("asset"), chain = (String) state.getData().get("chain"),
                 toAddress = (String) state.getData().get("toAddress");
@@ -148,7 +143,6 @@ public class TelegramWithdrawHandler {
         String asset = (String) state.getData().get("asset"), chain = (String) state.getData().get("chain"),
                 toAddress = (String) state.getData().get("toAddress"), amountStr = (String) state.getData().get("amount");
         String idempotencyKey = "tg_withdraw_" + UUID.randomUUID().toString().substring(0, 16);
-
         CustodyWithdrawalService.WithdrawalResponse resp;
         try {
             var req = new CustodyWithdrawalService.WithdrawalRequest(null, chain, asset, toAddress, amountStr, idempotencyKey, null);
@@ -162,7 +156,6 @@ public class TelegramWithdrawHandler {
             return;
         }
         sessionService.clearState(tgUser.id());
-
         if (resp == null || resp.withdrawalId() == null) {
             render(botClient, chatId, messageId,
                     "❌ <b>提币申请未返回有效回执</b>\n请前往资产页核对记录，切勿重复盲目重试。",

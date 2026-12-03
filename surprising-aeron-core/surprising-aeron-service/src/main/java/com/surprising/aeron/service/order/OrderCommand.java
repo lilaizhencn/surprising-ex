@@ -1,21 +1,14 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.settlement.TradeSettlementPlan;
-import com.surprising.aeron.protocol.CommandFingerprint;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreResultCode;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import com.surprising.aeron.service.liquidation.LiquidationService;
-import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
-import com.surprising.aeron.service.result.CommandResultBuilder;
-import com.surprising.aeron.service.result.ResponseSlotPool;
-import com.surprising.aeron.service.settlement.TradeSettlement;
-import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
-import com.surprising.aeron.support.collection.ImmutableLongArrayList;
-import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
+import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
+import com.surprising.aeron.service.result.*;
+import com.surprising.aeron.service.settlement.*;
+import com.surprising.aeron.support.collection.*;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -82,7 +75,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         final AfterCheckMatchCallback orderCheckMatching;
         final ControlMatchCallback controlMatching;
         final OrderMatchCallback orderMatching;
-
         MatchingTasks(OrderCommand ownerSlot) {
             this.orderCheckMatching = new AfterCheckMatchCallback(ownerSlot);
             this.controlMatching = new ControlMatchCallback(ownerSlot);
@@ -665,7 +657,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         private int responseLength;
         private ResponseSlotPool responseSlotPool;
         private ResponseSlotPool.Slot responseSlot;
-
         void bind(long first, long second, ResponseSlotPool responseSlotPool) {
             clear();
             this.responseSlotPool = responseSlotPool;
@@ -677,7 +668,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
                 count = 2;
             }
         }
-
         boolean active() { return count != 0; }
         Order order(long id) {
             for (int index = 0; index < count; index++) if (ids[index] == id) return orders[index];
@@ -687,7 +677,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             for (int index = 0; index < count; index++) if (ids[index] == id) return symbols[index];
             return null;
         }
-
         @Override public int resultCount() { return count; }
         @Override public boolean captureUnchangedResults() { return true; }
         @Override public boolean resultPrepared(int index) { return (capturedMask & (1 << index)) != 0; }
@@ -705,7 +694,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             prepared = false;
             response = null;
             responseLength = 0;
-
             int validCount = 0;
             for (int i = 0; i < count; i++) {
                 if (orders[i] != null) {
@@ -739,21 +727,17 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
                 throw failure;
             }
         }
-
         private final com.surprising.aeron.service.result.OrderSource[] sources = {
                 new com.surprising.aeron.service.result.OrderSource(),
                 new com.surprising.aeron.service.result.OrderSource()
         };
-
         @Override public byte[] preparedResponse() { return response; }
         @Override public int preparedResponseLength() { return responseLength; }
-
         void transferResponseOwnership() {
             responseSlot = null;
             response = null;
             responseLength = 0;
         }
-
         void clear() {
             if (responseSlot != null && responseSlotPool != null) {
                 responseSlotPool.release(responseSlot);

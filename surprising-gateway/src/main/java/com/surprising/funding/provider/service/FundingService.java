@@ -1,33 +1,20 @@
 package com.surprising.funding.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.extern.slf4j.Slf4j;
-
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.client.AeronLifecycleRetry;
-import com.surprising.aeron.protocol.CoreFundingProgressCodec;
-
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.TradingCommandCodec;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.funding.api.model.FundingApiModels.*;
-
 import com.surprising.funding.provider.config.FundingProperties;
-import com.surprising.funding.provider.repository.FundingLeaseRepository;
-import com.surprising.funding.provider.repository.FundingPaymentRepository;
-import com.surprising.funding.provider.repository.FundingRateInputRepository;
-import com.surprising.funding.provider.repository.FundingRateRepository;
-import com.surprising.funding.provider.repository.FundingSequenceRepository;
-import com.surprising.funding.provider.repository.FundingSettlementRateRepository;
+import com.surprising.funding.provider.model.*;
+import com.surprising.funding.provider.repository.*;
 import com.surprising.price.api.model.PriceApiModels.PerpFundingRateEvent;
 import com.surprising.price.consumer.LatestMarkPriceCache;
-import com.surprising.funding.provider.model.CoreFundingSettlement;
-import com.surprising.funding.provider.model.FundingPageQuery;
-import com.surprising.funding.provider.repository.FundingSettlementProjectionRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
@@ -35,7 +22,6 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class FundingService {
-
     private final FundingProperties properties;
     private final FundingLeaseRepository leaseRepository;
     private final FundingSequenceRepository sequenceRepository;
@@ -141,9 +127,7 @@ public class FundingService {
                 String commandPrefix = properties.getProductLine() + ":funding:"
                         + rate.instrumentId() + ':' + settlement.settlementId();
                 long cursor = 0;
-                if (persisted != null && !persisted.complete()) {
-                    cursor = persisted.nextCursorUserId();
-                }
+                if (persisted != null && !persisted.complete()) { cursor = persisted.nextCursorUserId(); }
                 boolean complete = false;
                 for (int page = 0; page < properties.getSettlement().getMaxPagesPerRun(); page++) {
                     UUID commandId = UUID.nameUUIDFromBytes((commandPrefix + ':' + cursor)
@@ -252,9 +236,7 @@ public class FundingService {
     }
 
     public record SettlementCycle(boolean enabled, int dueRates, int settledRates, int pages, int failedRates) {
-        static SettlementCycle disabled() {
-            return new SettlementCycle(false, 0, 0, 0, 0);
-        }
+        static SettlementCycle disabled() { return new SettlementCycle(false, 0, 0, 0, 0); }
     }
 
     private String resolveNodeId(String configured) {

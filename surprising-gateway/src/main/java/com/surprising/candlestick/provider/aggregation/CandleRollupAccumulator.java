@@ -1,8 +1,7 @@
 package com.surprising.candlestick.provider.aggregation;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import lombok.Getter;
@@ -62,14 +61,10 @@ public class CandleRollupAccumulator {
         baseVolume = baseVolume.add(minute.baseVolume());
         quoteVolume = quoteVolume.add(minute.quoteVolume());
         tradeCount += minute.tradeCount();
-        if (updatedAt == null || minute.eventTime().isAfter(updatedAt)) {
-            updatedAt = minute.eventTime();
-        }
+        if (updatedAt == null || minute.eventTime().isAfter(updatedAt)) { updatedAt = minute.eventTime(); }
     }
 
-    public void close() {
-        complete = true;
-    }
+    public void close() { complete = true; }
 
     public CandleUpdatedEvent event(Instant emittedAt) {
         if (activeMinute != null) {

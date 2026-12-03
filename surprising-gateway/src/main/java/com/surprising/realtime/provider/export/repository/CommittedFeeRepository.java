@@ -1,10 +1,10 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreOrderStateView;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTradeFeeObservation;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
@@ -13,12 +13,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFeeRepository {
-
     private final JpaSqlOperations jdbc;
 
-    public CommittedFeeRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public CommittedFeeRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public void baseline(ProductLine product, CoreTradeFeeObservation value) {
         jdbc.update("INSERT INTO trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",

@@ -1,18 +1,14 @@
 package com.surprising.realtime.api;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.product.api.ProductLine;
-
-import org.springframework.data.redis.core.StringRedisTemplate;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.*;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 public final class ValkeySnapshotRequests {
     private final StringRedisTemplate redis;
 
-    public ValkeySnapshotRequests(StringRedisTemplate redis) {
-        this.redis = redis;
-    }
+    public ValkeySnapshotRequests(StringRedisTemplate redis) { this.redis = redis; }
 
     /**
      * Rate-limit recovery snapshots outside Core; absolute deltas remain the ordinary update path.
@@ -24,9 +20,7 @@ public final class ValkeySnapshotRequests {
                                 claimKey(product, user), "1", java.time.Duration.ofSeconds(5)));
     }
 
-    public void releaseClaim(ProductLine product, long user) {
-        redis.delete(claimKey(product, user));
-    }
+    public void releaseClaim(ProductLine product, long user) { redis.delete(claimKey(product, user)); }
 
     private static String claimKey(ProductLine product, long user) {
         return "rt:refresh-sent:{" + product.name() + ":" + user + "}";

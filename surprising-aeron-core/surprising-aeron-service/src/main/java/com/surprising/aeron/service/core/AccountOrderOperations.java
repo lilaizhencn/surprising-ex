@@ -1,16 +1,11 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
-import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.UserAccount;
+import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderCheckService;
-import com.surprising.aeron.service.order.OrderFundsReservation;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
+import com.surprising.aeron.service.order.*;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 import org.agrona.collections.Long2LongHashMap;
@@ -20,9 +15,7 @@ import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 final class AccountOrderOperations {
     private final AccountBook book;
 
-    AccountOrderOperations(AccountBook book) {
-        this.book = book;
-    }
+    AccountOrderOperations(AccountBook book) { this.book = book; }
 
     void cancelOrder(long orderId, long userId, long releaseUnits) {
         book.assertOwner();

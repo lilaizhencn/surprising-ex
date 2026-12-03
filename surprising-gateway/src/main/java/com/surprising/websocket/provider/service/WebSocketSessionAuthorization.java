@@ -1,12 +1,11 @@
 package com.surprising.websocket.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.websocket.C2cChatRealtime;
-import com.surprising.websocket.provider.session.ClientConnection;
-import com.surprising.websocket.provider.session.WsCloseStatus;
-import org.springframework.stereotype.Service;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.websocket.provider.session.*;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.stereotype.Service;
 
 /** Revalidates a connected trading session; queueing and worker lifecycle belong to the task. */
 @Service

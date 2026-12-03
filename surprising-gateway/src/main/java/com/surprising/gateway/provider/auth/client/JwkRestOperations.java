@@ -12,7 +12,6 @@ import org.springframework.web.client.RestOperations;
  */
 @SuppressWarnings({"deprecation", "removal"})
 final class JwkRestOperations {
-
     private JwkRestOperations() {}
 
     static RestOperations adapt(RestClient client) {
@@ -34,9 +33,7 @@ final class JwkRestOperations {
                         RestClient.RequestBodySpec spec = client.method(Objects.requireNonNull(request.getMethod()))
                                 .uri(request.getUrl())
                                 .headers(headers -> headers.addAll(request.getHeaders()));
-                        if (request.getBody() != null) {
-                            spec = spec.body(request.getBody());
-                        }
+                        if (request.getBody() != null) { spec = spec.body(request.getBody()); }
                         return spec.retrieve().toEntity(type);
                     }
                     throw new UnsupportedOperationException(method.toString());

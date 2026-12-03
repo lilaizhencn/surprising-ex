@@ -1,9 +1,8 @@
 package com.surprising.aeron.protocol;
 
-
-import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
+import java.util.Objects;
 
 public record CoreTriggerOrderStateView(long triggerOrderId, ProductLine productLine, long userId,
         String clientTriggerOrderId,

@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.controller;
 
+import com.surprising.gateway.provider.auth.model.CurrentUser;
 import com.surprising.gateway.provider.auth.model.AuthModels.NotificationView;
 import com.surprising.gateway.provider.auth.service.UserNotificationService;
-import com.surprising.gateway.provider.auth.model.CurrentUser;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -17,12 +17,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class UserNotificationController {
-
     private final UserNotificationService notifications;
 
-    public UserNotificationController(UserNotificationService notifications) {
-        this.notifications = notifications;
-    }
+    public UserNotificationController(UserNotificationService notifications) { this.notifications = notifications; }
 
     @GetMapping
     public List<NotificationView> list(
@@ -55,7 +52,5 @@ public class UserNotificationController {
     }
 
     @PostMapping("/read-all")
-    public int markAllRead(@CurrentUser long userId) {
-        return notifications.markAllRead(userId);
-    }
+    public int markAllRead(@CurrentUser long userId) { return notifications.markAllRead(userId); }
 }

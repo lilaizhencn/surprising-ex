@@ -1,15 +1,14 @@
 package com.surprising.aeron.support.math;
 
-import com.surprising.aeron.protocol.CoreGuards;
+import static com.surprising.aeron.support.math.CoreArithmetic.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.instrument.api.model.InstrumentApiModels.OptionType;
 import java.math.BigInteger;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-import static com.surprising.aeron.support.math.CoreArithmetic.*;
 
 /** 期权专用的权利金、虚值程度、卖方保证金和到期现金计算。价格以 tick、数量以数量步数传入，返回金额使用结算资产的最小整数单位，不在这里写入账户。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)

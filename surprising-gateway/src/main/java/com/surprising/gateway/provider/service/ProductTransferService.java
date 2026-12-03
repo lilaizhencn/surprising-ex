@@ -1,16 +1,15 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.ProductTransferOperationRequest;
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.model.GatewayModels.*;
-
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.time.Instant;

@@ -1,13 +1,12 @@
 package com.surprising.gateway.c2c.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.c2c.controller.C2cControllers.*;
-
 import com.surprising.gateway.c2c.model.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.service.*;
 import com.surprising.gateway.c2c.utils.*;
 import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.trading.api.utils.Guards;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;

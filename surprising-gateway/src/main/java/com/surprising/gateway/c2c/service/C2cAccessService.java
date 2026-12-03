@@ -1,19 +1,15 @@
 package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
-
 import com.surprising.gateway.c2c.model.C2cModels.C2cMarket;
-import com.surprising.gateway.c2c.repository.C2cProfileRepository;
-import com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository;
-import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
-import java.time.Instant;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
+import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.product.api.ProductLine;
+import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -88,5 +84,4 @@ public class C2cAccessService {
                 security.verify(user.userId(), "SECURITY_SETTINGS", emailCode, totpCode, Instant.now())));
         if (!accepted) throw C2cProblem.conflict("请完成本次安全设置验证");
     }
-
 }

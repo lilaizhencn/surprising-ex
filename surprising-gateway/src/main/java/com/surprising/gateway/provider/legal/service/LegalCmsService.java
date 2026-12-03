@@ -1,9 +1,7 @@
 package com.surprising.gateway.provider.legal.service;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.content.service.ContentMediaService;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;

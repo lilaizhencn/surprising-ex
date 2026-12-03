@@ -1,8 +1,8 @@
 package com.surprising.trading.order.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ProjectionWatermarkWaiter {
-
     static final int DEFAULT_MAX_WAIT_MS = 2_000;
     private static final long INITIAL_POLL_MS = 10L;
     private static final long MAX_POLL_MS = 100L;

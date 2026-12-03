@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.support;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import io.netty.handler.codec.http.cookie.ServerCookieDecoder;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,7 +11,6 @@ import org.springframework.http.ResponseCookie;
 
 /** 浏览器登录令牌 Cookie：Web 和后台各用一个 Cookie 名，由请求头 X-Auth-Client（web / admin）区分。 */
 public final class BrowserSessionCookies {
-
     public static final String CLIENT_HEADER = "X-Auth-Client";
     public static final List<String> CLIENTS = List.of("web", "admin");
 
@@ -45,18 +44,14 @@ public final class BrowserSessionCookies {
         var decoded = ServerCookieDecoder.LAX.decode(cookieHeader);
         for (String client : CLIENTS) {
             String name = sessionCookieName(client);
-            for (var c : decoded) {
-                if (name.equals(c.name()) && Guards.hasText(c.value())) return c.value();
-            }
+            for (var c : decoded) { if (name.equals(c.name()) && Guards.hasText(c.value())) return c.value(); }
         }
         return null;
     }
 
     private static String findCookie(Cookie[] cookies, String name) {
         if (cookies == null) return null;
-        for (Cookie c : cookies) {
-            if (name.equals(c.getName()) && Guards.hasText(c.getValue())) return c.getValue();
-        }
+        for (Cookie c : cookies) { if (name.equals(c.getName()) && Guards.hasText(c.getValue())) return c.getValue(); }
         return null;
     }
 

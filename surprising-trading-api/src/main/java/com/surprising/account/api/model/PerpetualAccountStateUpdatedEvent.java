@@ -1,10 +1,8 @@
 package com.surprising.account.api.model;
 
-
 import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import java.time.Instant;
 import java.util.List;
 
@@ -30,7 +28,6 @@ public record PerpetualAccountStateUpdatedEvent(
         List<OrderLock> orderLocks,
         PositionMode positionMode,
         Instant eventTime) {
-
     public static final int CURRENT_SCHEMA_VERSION = 1;
 
     public PerpetualAccountStateUpdatedEvent {
@@ -41,12 +38,8 @@ public record PerpetualAccountStateUpdatedEvent(
         if (eventId <= 0L || accountRevision <= 0L) {
             throw new IllegalArgumentException("eventId and accountRevision must be positive");
         }
-        if (productLine == null) {
-            throw new IllegalArgumentException("productLine is required");
-        }
-        if (userId <= 0L) {
-            throw new IllegalArgumentException("userId must be positive");
-        }
+        if (productLine == null) { throw new IllegalArgumentException("productLine is required"); }
+        if (userId <= 0L) { throw new IllegalArgumentException("userId must be positive"); }
         accountType = requireText(accountType, "accountType");
         AccountType accountTypeValue;
         try {
@@ -64,15 +57,10 @@ public record PerpetualAccountStateUpdatedEvent(
         positionMargins = copyRequired(positionMargins, "positionMargins");
         orderLocks = copyRequired(orderLocks, "orderLocks");
         positionMode = PositionMode.defaultIfNull(positionMode);
-        if (eventTime == null) {
-            throw new IllegalArgumentException("eventTime is required");
-        }
-
+        if (eventTime == null) { throw new IllegalArgumentException("eventTime is required"); }
     }
 
-    public String partitionKey() {
-        return productLine.name() + ":" + userId;
-    }
+    public String partitionKey() { return productLine.name() + ":" + userId; }
 
     public record Balance(String asset, long availableUnits, long lockedUnits) {
         public Balance {
@@ -111,9 +99,7 @@ public record PerpetualAccountStateUpdatedEvent(
             } else if (entryPriceTicks <= 0L || entryValueTicks <= 0L) {
                 throw new IllegalArgumentException("open position fields are incomplete");
             }
-            if (updatedAt == null) {
-                throw new IllegalArgumentException("position updatedAt is required");
-            }
+            if (updatedAt == null) { throw new IllegalArgumentException("position updatedAt is required"); }
         }
     }
 
@@ -127,32 +113,24 @@ public record PerpetualAccountStateUpdatedEvent(
             asset = normalizeAsset(asset);
             marginMode = MarginMode.defaultIfNull(marginMode);
             positionSide = PositionSide.defaultIfNull(positionSide);
-            if (marginUnits < 0L) {
-                throw new IllegalArgumentException("position margin units must not be negative");
-            }
+            if (marginUnits < 0L) { throw new IllegalArgumentException("position margin units must not be negative"); }
         }
     }
 
     public record OrderLock(String asset, long lockedUnits) {
         public OrderLock {
             asset = normalizeAsset(asset);
-            if (lockedUnits < 0L) {
-                throw new IllegalArgumentException("order lock units must not be negative");
-            }
+            if (lockedUnits < 0L) { throw new IllegalArgumentException("order lock units must not be negative"); }
         }
     }
 
     private static <T> List<T> copyRequired(List<T> values, String field) {
-        if (values == null) {
-            throw new IllegalArgumentException(field + " is required");
-        }
+        if (values == null) { throw new IllegalArgumentException(field + " is required"); }
         return List.copyOf(values);
     }
 
     private static String requireText(String value, String field) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException(field + " is required");
-        }
+        if (value == null || value.isBlank()) { throw new IllegalArgumentException(field + " is required"); }
         return value.trim().toUpperCase();
     }
 

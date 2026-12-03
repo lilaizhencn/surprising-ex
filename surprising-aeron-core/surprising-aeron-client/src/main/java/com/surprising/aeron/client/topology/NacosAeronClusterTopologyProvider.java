@@ -1,11 +1,10 @@
 package com.surprising.aeron.client.topology;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.alibaba.nacos.api.PropertyKeyConst;
 import com.alibaba.nacos.api.naming.NamingFactory;
 import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.api.naming.pojo.Instance;
-import com.surprising.aeron.protocol.ProductLineClusterLayout;
+import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
 import java.util.Comparator;
 import java.util.List;
@@ -67,9 +66,7 @@ public class NacosAeronClusterTopologyProvider implements AeronClusterTopologyPr
             instances = namingService.selectInstances(serviceName, group, true);
         } catch (RuntimeException e) {
             throw new IllegalStateException(failureMessage(productLine), e);
-        } catch (Exception e) {
-            throw new IllegalStateException(failureMessage(productLine), e);
-        }
+        } catch (Exception e) { throw new IllegalStateException(failureMessage(productLine), e); }
         CoreGuards.rejectStateIf(instances == null || instances.isEmpty(), failureMessage(productLine) + ": Nacos returned no instances");
         List<Instance> matched = instances.stream().filter(inst -> {
                     Map<String, String> meta = inst.getMetadata();

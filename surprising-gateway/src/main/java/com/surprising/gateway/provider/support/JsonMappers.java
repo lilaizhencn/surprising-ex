@@ -10,7 +10,5 @@ public final class JsonMappers {
     private JsonMappers() {
     }
 
-    public static ObjectMapper orDefault(ObjectMapper mapper) {
-        return Objects.requireNonNullElse(mapper, DEFAULT);
-    }
+    public static ObjectMapper orDefault(ObjectMapper mapper) { return Objects.requireNonNullElse(mapper, DEFAULT); }
 }

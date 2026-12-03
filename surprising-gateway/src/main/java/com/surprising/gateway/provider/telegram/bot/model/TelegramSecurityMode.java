@@ -7,13 +7,9 @@ public enum TelegramSecurityMode {
     OTP_VERIFY;
 
     public static TelegramSecurityMode fromString(String value) {
-        if (Guards.isBlank(value)) {
-            return CONFIRM_ONLY;
-        }
+        if (Guards.isBlank(value)) { return CONFIRM_ONLY; }
         try {
             return TelegramSecurityMode.valueOf(value.trim().toUpperCase());
-        } catch (IllegalArgumentException e) {
-            return CONFIRM_ONLY;
-        }
+        } catch (IllegalArgumentException e) { return CONFIRM_ONLY; }
     }
 }

@@ -1,15 +1,13 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.account.provider.exception.AccountStateUnavailableException;
 import com.surprising.account.api.model.AccountApiModels.*;
 import com.surprising.account.api.model.GatewayAccountModels.*;
-
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.ProductLineConfiguration;
+import com.surprising.account.provider.exception.AccountStateUnavailableException;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView;
+import com.surprising.product.api.*;
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,9 +113,7 @@ public class AccountService {
         return commandGateway.transfer(request);
     }
 
-    public PositionModeResponse positionMode(long userId) {
-        return positionMode(currentProductLine(), userId);
-    }
+    public PositionModeResponse positionMode(long userId) { return positionMode(currentProductLine(), userId); }
 
     public PositionModeResponse positionMode(ProductLine productLine, long userId) {
         requireUserId(userId);
@@ -167,9 +163,7 @@ public class AccountService {
                         com.surprising.trading.api.model.TradingApiModels.PositionSide.NET, 0L, Instant.EPOCH));
     }
 
-    public PositionQueryResponse positions(long userId) {
-        return positions(userId, null);
-    }
+    public PositionQueryResponse positions(long userId) { return positions(userId, null); }
 
     public PositionQueryResponse positions(long userId, com.surprising.trading.api.model.TradingApiModels.PositionSide positionSide) {
         requireUserId(userId);
@@ -239,12 +233,9 @@ public class AccountService {
         Guards.rejectIf(productLine == ProductLine.SPOT, "现货账户不支持持仓业务");
     }
 
-    private static void requireRequest(Object request) {
-        Guards.requireNonNull(request, "request is required");
-    }
+    private static void requireRequest(Object request) { Guards.requireNonNull(request, "request is required"); }
 
     private static void requireUserId(Long userId) {
         Guards.rejectIf(userId == null || userId <= 0L, "userId must be positive");
     }
-
 }

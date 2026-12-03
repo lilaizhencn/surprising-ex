@@ -46,5 +46,4 @@ public final class LoginVerificationModels {
             @jakarta.validation.constraints.Size(max = 6) String emailCode,
             @jakarta.validation.constraints.Size(max = 6) String phoneCode,
             @jakarta.validation.constraints.Size(max = 6) String totpCode) {}
-
 }

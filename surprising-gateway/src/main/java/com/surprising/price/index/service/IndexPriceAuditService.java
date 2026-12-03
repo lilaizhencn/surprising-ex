@@ -1,10 +1,9 @@
 package com.surprising.price.index.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.price.api.model.PriceApiModels.IndexPriceEvent;
-import com.surprising.price.index.repository.IndexPriceComponentRepository;
-import com.surprising.price.index.repository.IndexPriceTickRepository;
+import com.surprising.price.index.repository.*;
 import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -18,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class IndexPriceAuditService {
-
     private final IndexPriceTickRepository tickRepository;
     private final IndexPriceComponentRepository componentRepository;
 
@@ -30,9 +28,7 @@ public class IndexPriceAuditService {
 
     @Transactional
     public void saveBatch(List<IndexPriceEvent> events) {
-        if (Guards.isEmpty(events)) {
-            return;
-        }
+        if (Guards.isEmpty(events)) { return; }
         tickRepository.saveBatch(events);
         componentRepository.saveBatch(events);
     }
@@ -40,9 +36,7 @@ public class IndexPriceAuditService {
     @Transactional
     public int deleteBefore(Instant cutoff, int limit) {
         List<TickKey> keys = tickRepository.findExpiredForDeletion(cutoff, limit);
-        if (keys.isEmpty()) {
-            return 0;
-        }
+        if (keys.isEmpty()) { return 0; }
         componentRepository.deleteByKeys(keys);
         return tickRepository.deleteByKeys(keys);
     }

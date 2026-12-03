@@ -1,13 +1,11 @@
 package com.surprising.aeron.service.position;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -154,9 +152,7 @@ public final class Position {
         private static final Comparator<Order> NEWEST_FIRST =
                 Comparator.comparingLong(Order::createdAtEpochMillis).reversed()
                         .thenComparing(Comparator.comparingLong(Order::orderId).reversed());
-
         private CloseCapacity() {}
-
         public static List<Long> conflictsFor(AccountPartition lane, long userId, int symbolId,
                 long positionKey, CorePositionSide positionSide, CoreOrderSide closeSide,
                 long excludedOrderId, long incomingQuantitySteps) {
@@ -181,7 +177,6 @@ public final class Position {
             }
             long overflow = Math.subtractExact(Math.addExact(requestedQuantity, incomingQuantitySteps), positionQuantity);
             if (overflow <= 0) return List.of();
-
             ArrayList<Order> candidates = new ArrayList<>();
             iterator = ids.iterator();
             while (iterator.hasNext()) {
@@ -206,7 +201,6 @@ public final class Position {
             return ImmutableLongArrayList.takeOwnership(count == conflicts.length
                     ? conflicts : Arrays.copyOf(conflicts, count));
         }
-
         private static boolean matches(Order order, long userId, int symbolId,
                 CorePositionSide positionSide, CoreOrderSide closeSide) {
             return order != null && order.status() == CoreOrderStatus.OPEN && order.userId() == userId

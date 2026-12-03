@@ -1,13 +1,10 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreAlgoOrderState;
 import com.surprising.aeron.model.CoreStateModels.*;
-
-import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.core.identity.IdIndex;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,9 +13,7 @@ import java.util.List;
 final class AlgoOrderOperations {
     private final AccountBook book;
 
-    AlgoOrderOperations(AccountBook book) {
-        this.book = book;
-    }
+    AlgoOrderOperations(AccountBook book) { this.book = book; }
 
     void updateCancelAllAfter(long userId, CoreCancelAllAfterCommand command) {
         CoreGuards.rejectIf(command == null || userId <= 0, "invalid runtime cancel-all-after update");

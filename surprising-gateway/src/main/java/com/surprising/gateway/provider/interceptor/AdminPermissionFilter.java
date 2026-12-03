@@ -17,7 +17,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Component
 public class AdminPermissionFilter extends OncePerRequestFilter {
-
     private static final String ADMIN_PREFIX = "/api/v1/admin/";
     private static final String ADMIN_GATEWAY_PREFIX = "/api/v1/admin/gateway/";
     private static final Pattern C2C_PAY_ACCOUNT = Pattern.compile("/c2c/payment-accounts/[^/]+");
@@ -28,9 +27,7 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
 
     private final AuthService authService;
 
-    public AdminPermissionFilter(AuthService authService) {
-        this.authService = authService;
-    }
+    public AdminPermissionFilter(AuthService authService) { this.authService = authService; }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -62,16 +59,10 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
 
     String permissionCode(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        if (uri == null || !(uri.equals("/api/v1/admin") || uri.startsWith(ADMIN_PREFIX))) {
-            return null;
-        }
-        if (uri.startsWith(ADMIN_GATEWAY_PREFIX)) {
-            return null;
-        }
+        if (uri == null || !(uri.equals("/api/v1/admin") || uri.startsWith(ADMIN_PREFIX))) { return null; }
+        if (uri.startsWith(ADMIN_GATEWAY_PREFIX)) { return null; }
         HttpMethod method = HttpMethod.valueOf(request.getMethod());
-        if (HttpMethod.OPTIONS.equals(method)) {
-            return null;
-        }
+        if (HttpMethod.OPTIONS.equals(method)) { return null; }
         boolean read = HttpMethod.GET.equals(method) || HttpMethod.HEAD.equals(method);
         String path = uri.substring("/api/v1/admin".length()).toLowerCase(Locale.ROOT);
         if (path.equals("/c2c") || path.startsWith("/c2c/")) {
@@ -86,30 +77,18 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
             }
             return "admin.c2c." + (read ? "read" : "write");
         }
-        if (path.startsWith("/product-lines")) {
-            return "admin.gateway.instrument-admin." + (read ? "read" : "write");
-        }
+        if (path.startsWith("/product-lines")) { return "admin.gateway.instrument-admin." + (read ? "read" : "write"); }
         if (path.startsWith("/users") || path.startsWith("/sessions") || path.startsWith("/sub-accounts")) {
             return "admin.users." + (read ? "read" : "write");
         }
-        if (path.startsWith("/audit")) {
-            return "admin.audit.read";
-        }
-        if (path.startsWith("/approvals")) {
-            return "admin.approvals." + (read ? "read" : "write");
-        }
-        if (path.startsWith("/system")) {
-            return "admin.system.read";
-        }
-        if (path.startsWith("/security/mfa")) {
-            return "admin.security.mfa";
-        }
+        if (path.startsWith("/audit")) { return "admin.audit.read"; }
+        if (path.startsWith("/approvals")) { return "admin.approvals." + (read ? "read" : "write"); }
+        if (path.startsWith("/system")) { return "admin.system.read"; }
+        if (path.startsWith("/security/mfa")) { return "admin.security.mfa"; }
         if ((path.equals("/assets") || path.startsWith("/assets/") || path.startsWith("/wallet/withdrawals"))) {
             return "admin.wallet." + (read ? "read" : "write");
         }
-        if (path.startsWith("/support")) {
-            return "admin.support." + (read ? "read" : "write");
-        }
+        if (path.startsWith("/support")) { return "admin.support." + (read ? "read" : "write"); }
         if (path.equals("/content/media") && !read) return "admin.content.media.write";
         if (path.equals("/legal") || path.startsWith("/legal/")) {
             if (path.endsWith("/publish") || path.endsWith("/withdraw")) return "admin.legal.publish";
@@ -119,14 +98,10 @@ public class AdminPermissionFilter extends OncePerRequestFilter {
             return "admin.telegram.broadcast";
         }
         if (path.startsWith("/announcements")) {
-            if (path.endsWith("/publish") || path.endsWith("/withdraw")) {
-                return "admin.announcements.publish";
-            }
+            if (path.endsWith("/publish") || path.endsWith("/withdraw")) { return "admin.announcements.publish"; }
             return "admin.announcements." + (read ? "read" : "write");
         }
-        if (path.startsWith("/compliance")) {
-            return "admin.compliance." + (read ? "read" : "write");
-        }
+        if (path.startsWith("/compliance")) { return "admin.compliance." + (read ? "read" : "write"); }
         if (path.startsWith("/roles") || path.startsWith("/permissions")) {
             return "admin.permissions." + (read ? "read" : "write");
         }

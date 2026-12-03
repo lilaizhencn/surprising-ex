@@ -1,21 +1,13 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.order.*;
-
+import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
 import com.surprising.aeron.client.RealtimeOutbox;
-import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.config.CoreRuntimeConfiguration;
-import com.surprising.aeron.config.RealtimeConfiguration;
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.model.OwnerLogContext;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.WireMessageKind;
-import com.surprising.aeron.service.order.OrderCommandQueue.IngressWindow;
-import com.surprising.aeron.service.order.OrderCommandQueue.PipelineState;
+import com.surprising.aeron.service.order.*;
+import com.surprising.aeron.service.order.OrderCommandQueue.*;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.aeron.support.ingress.OwnerIngressRing;
@@ -24,7 +16,6 @@ import io.aeron.cluster.service.Cluster;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
-import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
 
 /** 启动步骤 8、交易步骤 1 和 5：在 Owner 线程推进复制命令，并把完成结果交给响应出口。公开的恢复、快照、角色切换和完成通知装配方法供启动层在 Owner 线程调用，不能据此跨线程访问状态。 */
 @Slf4j
@@ -105,15 +96,11 @@ public final class TradingCoreOwner {
     private void progressCommands() {
         state.bindOwner();
         OrderCommandQueue.IngressWindow window = commandPipeline.commandWindow();
-
         if (!commandPipeline.hasCommittingHead() && window.size() != 0) beginCommandCommit();
         if (commandPipeline.hasCommittingHead()) {
             pollCommandCommitBatch(true, OrderCommandQueue.PipelineState.COMPLETION_BATCH_SIZE);
         }
-        if (commandPipeline.hasActiveControl()) {
-            if (!pollControl()) return;
-        }
-
+        if (commandPipeline.hasActiveControl()) { if (!pollControl()) return; }
         int admittedInputs = 0;
         while (admittedInputs < configuration.ownerInputBatchSize() && window.size() < window.capacity() && !commandPipeline.hasActiveControl()) {
             var next = ingress.first();
@@ -170,7 +157,6 @@ public final class TradingCoreOwner {
             admittedInputs++;
             commandPipeline.recordOrderCheck();
         }
-
         if (!commandPipeline.hasCommittingHead() && window.size() != 0) beginCommandCommit();
     }
 

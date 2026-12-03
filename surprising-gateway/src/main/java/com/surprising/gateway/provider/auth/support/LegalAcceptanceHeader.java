@@ -1,10 +1,10 @@
 package com.surprising.gateway.provider.auth.support;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.content.model.ContentLocale;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
 import com.surprising.gateway.provider.legal.model.LegalModels.Acceptance;
+import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

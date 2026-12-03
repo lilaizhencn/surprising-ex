@@ -1,18 +1,18 @@
 package com.surprising.price.index.config;
 
+import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import java.util.HashMap;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.CooperativeStickyAssignor;
 import org.apache.kafka.common.serialization.StringDeserializer;
-import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
-import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
@@ -21,7 +21,6 @@ import org.springframework.util.backoff.FixedBackOff;
 
 @Configuration
 public class IndexKafkaProducerConfiguration {
-
     @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String defaultBootstrapServers = "localhost:9092";
 

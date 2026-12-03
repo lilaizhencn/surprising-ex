@@ -1,11 +1,10 @@
 package com.surprising.liquidation.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.liquidation.provider.model.CoreLiquidationProjection;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
@@ -14,7 +13,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class CoreLiquidationProjectionRepository {
-
     private static final String SELECT_SQL = "SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side, signed_quantity_steps, close_quantity_steps, execution_price_ticks, liquidation_fee_rate_ppm, liquidation_fee_units, status, updated_at_epoch_ms FROM trading_liquidations WHERE product_line = ?";
     private static final JpaSqlOperations.RowMapper<CoreLiquidationProjection> ROW_MAPPER = (rs, n) -> new CoreLiquidationProjection(
             rs.getLong("liquidation_id"), rs.getLong("user_id"), rs.getString("instrument_id"), rs.getString("asset"),

@@ -1,11 +1,9 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
-import com.surprising.trading.api.utils.Guards;
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
-
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class TelegramMarketHandler {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramMarketHandler.class);
 
     private final MatchingMarketDataService marketDataService;
@@ -46,7 +43,6 @@ public class TelegramMarketHandler {
                 ⏱ <i>更新时间: %s (UTC+8)</i>
                 """.formatted(sym, DIV_LONG, formatUsd(priceFmt, snap.lastPrice),
                 formatUsd(priceFmt, snap.bid1), formatUsd(priceFmt, snap.ask1), statusLine, DIV_LONG, nowTime());
-
         render(botClient, chatId, messageId, text, kb(
                 row(cb("BTC", "market:view:BTC-USDT"), cb("ETH", "market:view:ETH-USDT"),
                         cb("SOL", "market:view:SOL-USDT"), cb("DOGE", "market:view:DOGE-USDT"), cb("XRP", "market:view:XRP-USDT")),
@@ -59,7 +55,6 @@ public class TelegramMarketHandler {
         String sym = normalizeSymbol(symbol);
         MarketSnapshot snap = fetchMarketSnapshot(sym);
         DecimalFormat priceFmt = new DecimalFormat("#,##0.00"), qtyFmt = new DecimalFormat("#,##0.000");
-
         StringBuilder sb = new StringBuilder("📖 <b>" + sym + " L2 盘口买卖 5 档深度</b>\n" + DIV_LONG + "\n");
         if (snap.bids.isEmpty() && snap.asks.isEmpty()) {
             sb.append("<i>当前暂无实时盘口深度数据，请稍后刷新。</i>\n");

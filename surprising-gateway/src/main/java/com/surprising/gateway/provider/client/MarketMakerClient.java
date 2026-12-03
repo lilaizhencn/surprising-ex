@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.interceptor.GatewayAccessSupport.GatewayIdentity;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.Enumeration;
@@ -23,7 +23,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @Component
 public class MarketMakerClient {
-
     private static final List<String> FORWARDED_HEADERS = List.of(
             HttpHeaders.AUTHORIZATION,
             HttpHeaders.CONTENT_TYPE,
@@ -48,9 +47,7 @@ public class MarketMakerClient {
         String baseUrl = properties.getRoutes().containsKey("market-maker")
                 ? properties.getRoutes().get("market-maker").getBaseUrl()
                 : "http://localhost:9096";
-        if (baseUrl.endsWith("/")) {
-            baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
-        }
+        if (baseUrl.endsWith("/")) { baseUrl = baseUrl.substring(0, baseUrl.length() - 1); }
         String path = request.getRequestURI();
         String query = request.getQueryString();
         String fullUrl = baseUrl + path + (Guards.hasText(query) ? "?" + query : "");
@@ -89,15 +86,11 @@ public class MarketMakerClient {
         HttpHeaders headers = new HttpHeaders();
         for (String headerName : FORWARDED_HEADERS) {
             Enumeration<String> values = request.getHeaders(headerName);
-            while (values != null && values.hasMoreElements()) {
-                headers.add(headerName, values.nextElement());
-            }
+            while (values != null && values.hasMoreElements()) { headers.add(headerName, values.nextElement()); }
         }
         if (identity != null) {
             headers.set("X-Admin-User-Id", identity.userId());
-            if (identity.username() != null) {
-                headers.set("X-Admin-Username", identity.username());
-            }
+            if (identity.username() != null) { headers.set("X-Admin-Username", identity.username()); }
         }
         return headers;
     }

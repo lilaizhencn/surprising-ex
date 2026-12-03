@@ -1,24 +1,18 @@
 package com.surprising.trading.order.service;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.order.model.StableOrderIdentity;
-
-import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
-import com.surprising.aeron.protocol.CoreAlgoOrderCommand;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreMessageType;
-
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.config.TradingOrderProperties;
+import com.surprising.trading.order.model.StableOrderIdentity;
 import com.surprising.trading.order.model.OrderDomainModels.AlgoOrderRecord;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
-import com.surprising.trading.order.config.TradingOrderProperties;
 
 @Service
 public class AeronAlgoOrderStore {
@@ -78,7 +72,6 @@ public class AeronAlgoOrderStore {
     }
     public AlgoOrderRecord record(CoreAlgoOrderView value) {
         var productLine = properties.getProductLine();
-
         return new AlgoOrderRecord(value.algoOrderId(), productLine, value.userId(), empty(value.clientAlgoOrderId()),
                 value.instrumentId(), ALGO_ORDER_TYPES[value.algoTypeCode()], OrderSide.valueOf(value.side().name()),
                 value.priceTicks(), value.quantitySteps(), value.childQuantitySteps(), value.intervalSeconds(),

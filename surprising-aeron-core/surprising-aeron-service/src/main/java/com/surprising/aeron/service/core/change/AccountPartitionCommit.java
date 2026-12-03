@@ -1,19 +1,13 @@
 package com.surprising.aeron.service.core.change;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.model.CoreTriggerOrderState;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.UserAccount;
+import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderResultTarget;
-import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.risk.RiskMarginCalculator;
+import com.surprising.aeron.service.risk.*;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import lombok.Getter;
@@ -204,7 +198,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         lane.recordSettlementOperation();
         int completionOffset = laneId * CACHE_LINE_LONGS;
         CoreGuards.rejectStateIf((long) LONGS.getAcquire(completedLanes, completionOffset) != 0, "Account Lane committed the same sequence twice");
-
         LONGS.setRelease(completedLanes, completionOffset, 1L);
     }
 
@@ -242,7 +235,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 canceledTriggers[laneId] = 0;
             }
         }
-
         if (metadataOrderIds != null) {
             long metadataLanes = lanes;
             while (metadataLanes != 0) {
@@ -253,7 +245,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             }
         }
         metadataTimestamp = metadataPosition = 0;
-
         while (lanes != 0) {
             int laneId = Long.numberOfTrailingZeros(lanes);
             lanes &= lanes - 1;

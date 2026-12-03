@@ -1,10 +1,6 @@
 package com.surprising.aeron.tools.replay;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageCodec;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.product.api.ProductLine;
 import java.io.BufferedInputStream;
@@ -31,9 +27,7 @@ public final class OfflineReplayMain {
                 int length;
                 try {
                     length = Integer.reverseBytes(input.readInt());
-                } catch (EOFException endOfFile) {
-                    break;
-                }
+                } catch (EOFException endOfFile) { break; }
                 CoreGuards.rejectIf(length <= 0 || length > MAX_MESSAGE_LENGTH, "invalid replay message length: " + length);
                 byte[] encoded = input.readNBytes(length);
                 if (encoded.length != length) {

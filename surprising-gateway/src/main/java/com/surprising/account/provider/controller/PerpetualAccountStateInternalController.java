@@ -1,14 +1,13 @@
 package com.surprising.account.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.api.AccountApiPaths;
-import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.PerpetualAccountStateUpdatedEvent;
+import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.provider.service.AccountAeronGateway;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreReservationView;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -22,12 +21,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping(AccountApiPaths.INTERNAL_BASE_PATH)
 public class PerpetualAccountStateInternalController {
-
     private final AccountAeronGateway aeron;
 
-    public PerpetualAccountStateInternalController(AccountAeronGateway aeron) {
-        this.aeron = aeron;
-    }
+    public PerpetualAccountStateInternalController(AccountAeronGateway aeron) { this.aeron = aeron; }
 
     @GetMapping("/perpetual-state/snapshot")
     public PerpetualAccountStateUpdatedEvent snapshot(@RequestParam("productLine") ProductLine productLine,

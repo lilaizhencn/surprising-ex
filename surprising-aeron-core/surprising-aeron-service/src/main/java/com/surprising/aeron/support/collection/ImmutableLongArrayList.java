@@ -31,19 +31,15 @@ public final class ImmutableLongArrayList extends AbstractList<Long>
         @Accessors(fluent = true, chain = false)
         @Getter
         private int size;
-
         public Builder(int initialCapacity) { values = new long[Math.max(1, initialCapacity)]; }
-
         public void add(long value) {
             if (size == values.length) values = Arrays.copyOf(values, values.length << 1);
             values[size++] = value;
         }
-
         public long last() {
             CoreGuards.rejectStateIf(size == 0, "empty primitive list");
             return values[size - 1];
         }
-
         public ImmutableLongArrayList freeze() {
             if (size == 0) return EMPTY;
             return takeOwnership(size == values.length ? values : Arrays.copyOf(values, size));

@@ -9,7 +9,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TelegramSessionService {
-
     private static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
     private final ConcurrentHashMap<Long, TelegramSessionState> sessions = new ConcurrentHashMap<>();
 

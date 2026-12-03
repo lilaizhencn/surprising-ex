@@ -1,30 +1,21 @@
 package com.surprising.aeron.service.liquidation;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.model.CoreStateModels.CoreRiskStatus;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.position.Position;
-import com.surprising.aeron.service.risk.RiskMarginCalculator;
-import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.treasury.InsuranceAllocationPolicy;
-import com.surprising.aeron.service.treasury.SystemLedgerCommand;
-import com.surprising.aeron.service.treasury.SystemFunds;
+import com.surprising.aeron.service.risk.*;
+import com.surprising.aeron.service.treasury.*;
 import com.surprising.aeron.support.math.*;
-import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.aeron.support.math.OptionContractMath;
 import java.util.Collection;
 import java.util.List;
 import lombok.AccessLevel;
@@ -59,13 +50,11 @@ public final class LiquidationService {
         private int count;
         private long laneMask;
         private boolean dispatched, done;
-
         public void prepare(ExecuteLiquidationCommand command, AccountBook accountBook, IdIndex identities) {
             initialize(accountBook, identities, 1);
             singleCommand = command;
             prepareAction(0, command.liquidationId());
         }
-
         public void prepare(ExecuteLiquidationBatchCommand command, AccountBook accountBook, IdIndex identities) {
             initialize(accountBook, identities, command.actions().size());
             batchCommand = command;
@@ -74,7 +63,6 @@ public final class LiquidationService {
                 prepareAction(index, action.liquidationId());
             }
         }
-
         private void initialize(AccountBook accountBook, IdIndex identities, int count) {
             accountBook.assertOwner();
             CoreGuards.rejectStateIf(this.accountBook != null, "liquidation checks already prepared");
@@ -86,7 +74,6 @@ public final class LiquidationService {
             this.accountBook = accountBook; this.identities = identities;
             this.count = count; laneMask = 0; dispatched = done = false;
         }
-
         private void prepareAction(int index, long liquidationId) {
             results[index] = OBSOLETE; laneIds[index] = -1;
             var route = accountBook.liquidationRoute(liquidationId);
@@ -95,9 +82,7 @@ public final class LiquidationService {
             laneIds[index] = accountBook.topology().accountLaneId(userId);
             results[index] = CHECK_LANE; laneMask |= 1L << laneIds[index];
         }
-
         public boolean prepared() { return accountBook != null; }
-
         public boolean poll() {
             if (done) return true;
             accountBook.assertOwner();
@@ -110,7 +95,6 @@ public final class LiquidationService {
             done = true;
             return true;
         }
-
         @Override public Object apply(int laneId) {
             for (int index = 0; index < count; index++) {
                 if (laneIds[index] != laneId || results[index] != CHECK_LANE) continue;
@@ -125,7 +109,6 @@ public final class LiquidationService {
             }
             return null;
         }
-
         private void checkAction(int index, long liquidationId, long priceSequence, long executionPriceTicks, long cursor) {
             RiskScanner.LiquidationOrder value = accountBook.liquidation(liquidationId);
             liquidations[index] = value;
@@ -151,22 +134,17 @@ public final class LiquidationService {
             results[index] = positionKey != 0 && LiquidationService.executable(
                     accountBook, value, instrument, positionKey) ? EXECUTABLE : OBSOLETE;
         }
-
         public RiskScanner.LiquidationOrder liquidation(int index) { requireResult(index); return liquidations[index]; }
-
         public boolean cancelsOrders(int index) { requireResult(index); return results[index] == EXECUTABLE; }
-
         public boolean executable(int index) {
             requireResult(index);
             if (results[index] == STALE_PRICE)
                 throw new CoreStateRejectedException("STALE_MARK_PRICE", "liquidation mark price changed");
             return results[index] == EXECUTABLE;
         }
-
         private void requireResult(int index) {
             CoreGuards.rejectStateIf(!done || index < 0 || index >= count, "liquidation Lane check is not complete");
         }
-
         public void clearReferences() {
             java.util.Arrays.fill(liquidations, 0, count, null);
             singleCommand = null; batchCommand = null;
@@ -216,12 +194,10 @@ public final class LiquidationService {
             implements java.util.function.BooleanSupplier {
         private final BatchExecutionStage[] stages;
         private boolean done;
-
         private BatchFinancialWork(AccountBook accountBook, BatchExecutionStage[] stages) {
             initializeLedgerCommand(accountBook);
             this.stages = stages;
         }
-
         @Override public boolean getAsBoolean() {
             if (done) return true;
             if (!accountBook.pollControlLanes()) return false;
@@ -238,7 +214,6 @@ public final class LiquidationService {
             done = true;
             return true;
         }
-
         @Override protected void applyLedger(SystemFunds ledger) {
             for (BatchExecutionStage stage : stages) stage.applyLedger(ledger);
         }
@@ -252,7 +227,6 @@ public final class LiquidationService {
         private long positionKey;
         private boolean liquidated;
         private long insuranceDelta, deficitUnits;
-
         private void execute(long liquidationId, long triggerPriceSequence, long executionPriceTicks,
                              long liquidationFeeRatePpm, long cursorOrderId,
                              Collection<CancellationOrder> canceledOrders,
@@ -326,13 +300,11 @@ public final class LiquidationService {
             }
             executeAccountLiquidation(executionPriceTicks, liquidationFeeRatePpm, accountBook, liquidation, instrument);
         }
-
         private void executeAccountLiquidation(long executionPriceTicks, long liquidationFeeRatePpm,
                 AccountBook accountBook, RiskScanner.LiquidationOrder liquidation, CoreInstrument instrument) {
             Position position = accountBook.position(positionKey);
             AccountBalance balance = accountBook.balance(liquidation.userId(), assetId);
             CoreGuards.rejectStateIf(position == null || balance == null, "runtime liquidation entities are missing");
-
             long currentAbs = Math.absExact(position.signedQuantitySteps());
             long closeQuantity = liquidation.closeQuantitySteps();
             long remainingAbs = Math.subtractExact(currentAbs, closeQuantity);
@@ -383,7 +355,6 @@ public final class LiquidationService {
             AccountBalance nextBalance = new AccountBalance(balance.userId(), balance.assetId(), available, locked);
             long uncovered = pnl < 0 ? Math.subtractExact(Math.negateExact(pnl),
                     Math.negateExact(Math.min(0, appliedPnl))) : 0;
-
             long nextQuantity = remainingAbs == 0 ? 0
                     : position.signedQuantitySteps() > 0 ? remainingAbs : Math.negateExact(remainingAbs);
             long nextEntryValue = remainingAbs == 0 ? 0
@@ -396,7 +367,6 @@ public final class LiquidationService {
             long insuranceDelta = Math.addExact(Math.negateExact(appliedPnl), collectedFee);
             CoreLiquidationState.Status nextStatus = uncovered > 0
                     ? CoreLiquidationState.Status.INSURANCE_REQUIRED : CoreLiquidationState.Status.COMPLETED;
-
             accountBook.replaceBalance(nextBalance);
             accountBook.replacePosition(positionKey, nextPosition);
             accountBook.replaceLiquidation(copy(liquidation, uncovered, executionPriceTicks,
@@ -407,7 +377,6 @@ public final class LiquidationService {
             this.deficitUnits = uncovered;
             this.liquidated = true;
         }
-
         private void applyLedger(SystemFunds ledger) {
             if (!liquidated) return;
             long nextInsurance = Math.addExact(ledger.insurance(assetId), insuranceDelta);
@@ -427,7 +396,6 @@ public final class LiquidationService {
         private long nextCursorOrderId;
         private IdIndex identities;
         private boolean done;
-
         private long prepare(ExecuteLiquidationCommand command, Collection<CancellationOrder> canceledOrders,
                 long nextCursorOrderId, AccountBook accountBook, IdIndex identities) {
             initializeLedgerCommand(accountBook);
@@ -438,7 +406,6 @@ public final class LiquidationService {
             this.done = false;
             return accountBook.topology().accountLaneMask(userId);
         }
-
         @Override
         public Object apply(int ignored) {
             if (stage == null) stage = new BatchExecutionStage();
@@ -446,7 +413,6 @@ public final class LiquidationService {
                     command.liquidationFeeRatePpm(), command.cursorOrderId(), canceledOrders, nextCursorOrderId, accountBook, identities);
             return null;
         }
-
         @Override
         public boolean getAsBoolean() {
             if (done) return true;
@@ -459,11 +425,7 @@ public final class LiquidationService {
             done = true;
             return true;
         }
-
-        @Override protected void applyLedger(SystemFunds ledger) {
-            stage.applyLedger(ledger);
-        }
-
+        @Override protected void applyLedger(SystemFunds ledger) { stage.applyLedger(ledger); }
         public void clearReferences() {
             command = null;
             canceledOrders = null;
@@ -533,7 +495,6 @@ public final class LiquidationService {
         private int[] claimLanes = new int[4];
         private RiskScanner.LiquidationOrder[] claimReceipts = new RiskScanner.LiquidationOrder[4];
         private int claimCount;
-
         private void prepare(AccountBook accountBook, ResolveLiquidationCommand command, int assetId) {
             initializeLedgerCommand(accountBook);
             accountBook.requireRevisionCapacity();
@@ -542,7 +503,6 @@ public final class LiquidationService {
             liquidation = nextLiquidation = null;
             done = accountsDispatched = capturingClaims = false;
         }
-
         private void prepareClaimReads(Iterable<Long> candidateIds, IdIndex identities) {
             claimCount = 0;
             long readMask = accountBook.topology().accountLaneMask(sourceUserId);
@@ -566,7 +526,6 @@ public final class LiquidationService {
             capturingClaims = true;
             accountBook.dispatchControlLanes(readMask, this);
         }
-
         @Override protected void applyLedger(SystemFunds ledger) {
             long nextDeficit = liquidation.deficitUnits();
             CoreLiquidationState.Status nextStatus;
@@ -607,7 +566,6 @@ public final class LiquidationService {
                     current.signedQuantitySteps(), current.closeQuantitySteps(), nextDeficit, current.executionPriceTicks(),
                     current.liquidationFeeRatePpm(), current.liquidationFeeUnits(), nextStatus, 0);
         }
-
         @Override public Object apply(int laneId) {
             if (capturingClaims) {
                 if (accountBook.currentLaneOwns(sourceUserId)) {
@@ -625,7 +583,6 @@ public final class LiquidationService {
             accountBook.replaceLiquidation(nextLiquidation);
             return null;
         }
-
         @Override public boolean getAsBoolean() {
             if (done) return true;
             if (capturingClaims) {
@@ -642,7 +599,6 @@ public final class LiquidationService {
             finish();
             return true;
         }
-
         private void finish() {
             if (done) return;
             accountBook.setMetadata(accountBook.productLine(), Math.incrementExact(accountBook.revision()));

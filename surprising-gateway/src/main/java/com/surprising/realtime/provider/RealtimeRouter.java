@@ -1,24 +1,23 @@
 package com.surprising.realtime.provider;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.realtime.provider.config.RealtimeRouterProperties;
-
 import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.*;
+import com.surprising.realtime.provider.config.RealtimeRouterProperties;
+import com.surprising.trading.api.utils.Guards;
 import io.aeron.*;
 import jakarta.annotation.PreDestroy;
-import org.agrona.concurrent.UnsafeBuffer;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.stereotype.Component;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.*;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.LongAdder;
+import org.agrona.concurrent.UnsafeBuffer;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
 
 /** All Valkey and per-node publication work is isolated from the trading process. */
 @Component
@@ -333,9 +332,7 @@ public final class RealtimeRouter implements AutoCloseable {
             node.lastUsed = now;
             // A later update must not overtake an earlier update waiting for this same node.
             if (!node.pending.isEmpty()) {
-                if (queuedCopy == null) {
-                    queuedCopy = Arrays.copyOf(sendScratch.array(), encodedLength);
-                }
+                if (queuedCopy == null) { queuedCopy = Arrays.copyOf(sendScratch.array(), encodedLength); }
                 enqueue(node, queuedCopy, f);
                 continue;
             }
@@ -351,9 +348,7 @@ public final class RealtimeRouter implements AutoCloseable {
                 closeNode(node);
                 nodes.remove(entry.getKey());
             } else {
-                if (queuedCopy == null) {
-                    queuedCopy = Arrays.copyOf(sendScratch.array(), encodedLength);
-                }
+                if (queuedCopy == null) { queuedCopy = Arrays.copyOf(sendScratch.array(), encodedLength); }
                 enqueue(node, queuedCopy, f);
             }
         }
@@ -518,13 +513,9 @@ public final class RealtimeRouter implements AutoCloseable {
                 failure == null ? "capacity-or-continuity" : failure.getClass().getSimpleName(), stack);
     }
 
-    public long dropped() {
-        return inputDropped.sum() + transportDropped.sum();
-    }
+    public long dropped() { return inputDropped.sum() + transportDropped.sum(); }
 
-    public long failures() {
-        return failures.sum() + receiver.failures();
-    }
+    public long failures() { return failures.sum() + receiver.failures(); }
 
     @PreDestroy
     @Override
@@ -534,9 +525,7 @@ public final class RealtimeRouter implements AutoCloseable {
         worker.interrupt();
         try {
             worker.join(5000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
     private static final class Node {
@@ -544,7 +533,6 @@ public final class RealtimeRouter implements AutoCloseable {
         final String endpoint;
         final ArrayDeque<PendingFrame> pending = new ArrayDeque<>();
         long lastUsed;
-
         Node(ExclusivePublication p, String endpoint, long now) {
             publication = p;
             this.endpoint = endpoint;

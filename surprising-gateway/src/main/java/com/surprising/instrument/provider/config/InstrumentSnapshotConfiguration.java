@@ -10,10 +10,7 @@ import org.springframework.context.annotation.Primary;
  */
 @Configuration("gatewayInstrumentSnapshotConfiguration")
 public class InstrumentSnapshotConfiguration {
-
     @Bean
     @Primary
-    public InstrumentSnapshotCache gatewayInstrumentSnapshotCache() {
-        return new InstrumentSnapshotCache();
-    }
+    public InstrumentSnapshotCache gatewayInstrumentSnapshotCache() { return new InstrumentSnapshotCache(); }
 }

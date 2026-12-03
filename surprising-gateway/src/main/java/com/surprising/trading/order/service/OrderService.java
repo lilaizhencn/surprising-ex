@@ -1,43 +1,19 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.order.model.StableOrderIdentity;
-
 import static com.surprising.trading.order.service.OrderCoreMapper.*;
-
 import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.protocol.AmendOrderCommand;
-import com.surprising.aeron.protocol.CancelOrderCommand;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreOrderStateView;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-
-import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.protocol.ReplaceOrderCommand;
-import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.ValkeyUserQueries;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.MarketPriceProtection;
-
-import com.surprising.trading.api.model.OrderCommandResult;
-
-import com.surprising.trading.api.model.OrderResponse;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import com.surprising.trading.order.config.TradingOrderProperties;
+import com.surprising.trading.order.model.*;
 import com.surprising.trading.order.model.OrderDomainModels.*;
-
-import com.surprising.trading.order.model.TradeReadCursor;
-
-import com.surprising.trading.order.repository.AeronOrderProjectionRepository;
-import com.surprising.trading.order.repository.TradeProjectionRepository;
+import com.surprising.trading.order.repository.*;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
@@ -47,7 +23,6 @@ import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class OrderService {
-
     private final TradingOrderProperties properties;
     private final OrderValidator orderValidator;
     private final OrderAeronGateway aeron;
@@ -88,9 +63,7 @@ public class OrderService {
         this.batchOps = new OrderBatchService(this, queries);
     }
 
-    OrderQueryService queries() {
-        return queries;
-    }
+    OrderQueryService queries() { return queries; }
 
     public ObjectNode tradingMetrics(int window, int limit, ProductLine requestedProduct) {
         return queries.tradingMetrics(window, limit, requestedProduct);
@@ -106,9 +79,7 @@ public class OrderService {
         return queries.adminTrades(userId, instrumentId, orderId, limit, cursor, ascending, requestedProduct);
     }
 
-    public OrderPriceProtectionResponse priceProtection() {
-        return queries.priceProtection();
-    }
+    public OrderPriceProtectionResponse priceProtection() { return queries.priceProtection(); }
 
     public OrderResponse place(PlaceOrderRequest request) {
         requireAeron();
@@ -152,9 +123,7 @@ public class OrderService {
                 "placed order missing");
     }
 
-    CommandExecution submitPlaceCommand(PlaceOrderRequest request) {
-        return submit(preparePlace(request));
-    }
+    CommandExecution submitPlaceCommand(PlaceOrderRequest request) { return submit(preparePlace(request)); }
 
     CompletionStage<CommandExecution> submitPlaceCommandAsync(PlaceOrderRequest request) {
         return submitAsync(preparePlace(request));
@@ -185,9 +154,7 @@ public class OrderService {
                 .thenApply(outcome -> new CommandExecution(command.commandId(), command.orderIds(), outcome, command.kind()));
     }
 
-    PlaceOrderRequest prepareOrder(PlaceOrderRequest request) {
-        return prepareOrder(request, false);
-    }
+    PlaceOrderRequest prepareOrder(PlaceOrderRequest request) { return prepareOrder(request, false); }
 
     private PlaceOrderRequest prepareOrder(PlaceOrderRequest request, boolean algoChild) {
         PlaceOrderRequest normalized = normalize(request);
@@ -202,9 +169,7 @@ public class OrderService {
         return normalized;
     }
 
-    public OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) {
-        return batchOps.placeBatch(request);
-    }
+    public OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) { return batchOps.placeBatch(request); }
 
     public OrderCommandReceipt placeBatchCommand(BatchPlaceOrderRequest request) {
         return batchOps.placeBatchCommand(request);
@@ -225,9 +190,7 @@ public class OrderService {
     public TestOrderResponse test(PlaceOrderRequest request) {
         PlaceOrderRequest normalized = normalize(request);
         ValidationResult validation = orderValidator.validate(normalized);
-        if (!validation.accepted()) {
-            return testRejected(validation, "ORDER_RULES");
-        }
+        if (!validation.accepted()) { return testRejected(validation, "ORDER_RULES"); }
         return dryRunOpeningFunds(normalized, validation);
     }
 
@@ -284,9 +247,7 @@ public class OrderService {
         return submitReplaceCommandAsync(OrderRequestNormalizer.normalizeAmend(request)).thenApply(this::receipt);
     }
 
-    CommandExecution submitReplaceCommand(AmendOrderRequest request) {
-        return submit(prepareAmend(request));
-    }
+    CommandExecution submitReplaceCommand(AmendOrderRequest request) { return submit(prepareAmend(request)); }
 
     CompletionStage<CommandExecution> submitReplaceCommandAsync(AmendOrderRequest request) {
         return submitAsync(prepareAmend(request));
@@ -309,9 +270,7 @@ public class OrderService {
                 CommandKind.AMEND);
     }
 
-    public AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) {
-        return batchOps.amendBatch(request);
-    }
+    public AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) { return batchOps.amendBatch(request); }
 
     public OrderCommandReceipt amendBatchCommand(BatchAmendOrdersRequest request) {
         return batchOps.amendBatchCommand(request);
@@ -414,9 +373,7 @@ public class OrderService {
         return submitCancelCommandAsync(request.userId(), request.orderId()).thenApply(this::receipt);
     }
 
-    CommandExecution submitCancelCommand(long userId, long orderId) {
-        return submit(prepareCancel(userId, orderId));
-    }
+    CommandExecution submitCancelCommand(long userId, long orderId) { return submit(prepareCancel(userId, orderId)); }
 
     CompletionStage<CommandExecution> submitCancelCommandAsync(long userId, long orderId) {
         return submitAsync(prepareCancel(userId, orderId));
@@ -432,9 +389,7 @@ public class OrderService {
                 CommandKind.CANCEL);
     }
 
-    public OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) {
-        return batchOps.cancelBatch(request);
-    }
+    public OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) { return batchOps.cancelBatch(request); }
 
     public OrderCommandReceipt cancelBatchCommand(BatchCancelOrdersRequest request) {
         return batchOps.cancelBatchCommand(request);
@@ -476,9 +431,7 @@ public class OrderService {
         return queries.amendment(userId, clientRequestId);
     }
 
-    public OrderCommandReceipt cancellation(long userId, long orderId) {
-        return queries.cancellation(userId, orderId);
-    }
+    public OrderCommandReceipt cancellation(long userId, long orderId) { return queries.cancellation(userId, orderId); }
 
     public OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
         return batchOps.cancelOpenOrders(request);
@@ -497,9 +450,7 @@ public class OrderService {
         return queries.lifecycleOpenOrders(instrumentId, limit);
     }
 
-    public OrderResponse get(long userId, long orderId) {
-        return get(userId, orderId, null);
-    }
+    public OrderResponse get(long userId, long orderId) { return get(userId, orderId, null); }
 
     public OrderResponse get(long userId, long orderId, Long minExportSequence) {
         return queries.get(userId, orderId, minExportSequence);
@@ -607,9 +558,7 @@ public class OrderService {
                 rejection.rawOfferResult());
     }
 
-    private String commandResultUrl(UUID commandId) {
-        return commandResultUrl(configuredProductLine(), commandId);
-    }
+    private String commandResultUrl(UUID commandId) { return commandResultUrl(configuredProductLine(), commandId); }
 
     static String commandResultUrl(ProductLine productLine, UUID commandId) {
         return OrderCommandReceipt.commandResultUrl(commandId) + "?productLine=" + productLine.name();
@@ -619,9 +568,7 @@ public class OrderService {
         return StableOrderIdentity.commandId(productLine, userId, "batch:" + kind + ':' + batchKey);
     }
 
-    ProductLine configuredProductLine() {
-        return requireProductLine(properties.getProductLine());
-    }
+    ProductLine configuredProductLine() { return requireProductLine(properties.getProductLine()); }
 
     private static ProductLine requireProductLine(ProductLine productLine) {
         Guards.rejectStateIf(productLine == null, "trading provider product line is required");
@@ -659,13 +606,9 @@ public class OrderService {
         return OrderRequestNormalizer.normalizeClientOrderId(clientOrderId);
     }
 
-    static void requireOrderId(long orderId) {
-        OrderRequestNormalizer.requireOrderId(orderId);
-    }
+    static void requireOrderId(long orderId) { OrderRequestNormalizer.requireOrderId(orderId); }
 
-    public ProductLine currentProductLine() {
-        return properties.getProductLine();
-    }
+    public ProductLine currentProductLine() { return properties.getProductLine(); }
 
     record PreparedCommand(CoreMessageType type, UUID commandId, long userId,
                            byte[] payload, List<Long> orderIds, CommandKind kind) {

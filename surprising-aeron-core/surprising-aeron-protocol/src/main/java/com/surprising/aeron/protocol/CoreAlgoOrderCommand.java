@@ -1,8 +1,7 @@
 package com.surprising.aeron.protocol;
 
-
-import java.util.Objects;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import java.util.Objects;
 /** 算法单新建意图与生命周期增量；账户归属由命令头提供。 */
 public sealed interface CoreAlgoOrderCommand {
     int TWAP_TYPE_CODE = 0;

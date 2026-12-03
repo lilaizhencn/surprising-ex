@@ -1,21 +1,18 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 public class QuotePlanner {
-
     private static final long ONE_PPM = 1_000_000L;
 
     public QuotePlan plan(MarketMakerProperties.Strategy strategy,
@@ -122,9 +119,7 @@ public class QuotePlanner {
             previousBidDistance = bidDistance;
             previousAskDistance = askDistance;
             long bidPrice = Math.max(minPrice, anchor - bidDistance);
-            if (bestAsk > 0) {
-                bidPrice = Math.min(bidPrice, bestAsk - 1L);
-            }
+            if (bestAsk > 0) { bidPrice = Math.min(bidPrice, bestAsk - 1L); }
             // When old opposite quotes cap the best price, move the whole ladder with it.
             // Clamping every level to the same top price collapses fifty levels into one.
             if (level > 0) bidPrice = Math.min(bidPrice, previousBidPrice - bidGap);
@@ -133,11 +128,8 @@ public class QuotePlanner {
                     riskPositionSteps, clampQuantity(instrument,
                             levelQuantity(strategy, quoting, referenceOrderBook, OrderSide.BUY, level)));
             else suppressedDuplicateQuotes++;
-
             long askPrice = Math.min(maxPrice, anchor + askDistance);
-            if (bestBid > 0) {
-                askPrice = Math.max(askPrice, bestBid + 1L);
-            }
+            if (bestBid > 0) { askPrice = Math.max(askPrice, bestBid + 1L); }
             if (level > 0) askPrice = Math.max(askPrice, previousAskPrice + askGap);
             previousAskPrice = askPrice;
             if (askPrice <= maxPrice) suppressedDuplicateQuotes += addQuoteIfAllowed(strategy, risk, quotes, OrderSide.SELL, level, askPrice,
@@ -263,9 +255,7 @@ public class QuotePlanner {
         var levels = side == OrderSide.BUY ? reference.bids() : reference.asks();
         if (level >= levels.size()) return ONE_PPM;
         var total = java.math.BigInteger.ZERO;
-        for (var entry : levels) {
-            total = total.add(java.math.BigInteger.valueOf(Math.max(0L, entry.quantitySteps())));
-        }
+        for (var entry : levels) total = total.add(java.math.BigInteger.valueOf(Math.max(0L, entry.quantitySteps())));
         if (total.signum() == 0) return ONE_PPM;
         var observed = java.math.BigInteger.valueOf(Math.max(0L, levels.get(level).quantitySteps()))
                 .multiply(java.math.BigInteger.valueOf(levels.size()));
@@ -382,16 +372,12 @@ public class QuotePlanner {
                                   long priceTicks,
                                   long signedPositionSteps,
                                   long referenceQuantitySteps) {
-        if (priceTicks <= 0 || !sideAllowed(side, strategy, risk, signedPositionSteps)) {
-            return 0;
-        }
+        if (priceTicks <= 0 || !sideAllowed(side, strategy, risk, signedPositionSteps)) { return 0; }
         long quantity = adjustedQuantity(strategy, risk, side, signedPositionSteps, referenceQuantitySteps);
         if (quantity > 0) {
             boolean duplicatePrice = quotes.stream()
                     .anyMatch(quote -> quote.side() == side && quote.priceTicks() == priceTicks);
-            if (duplicatePrice) {
-                return 1;
-            }
+            if (duplicatePrice) { return 1; }
             quotes.add(new DesiredQuote(side, level, priceTicks, quantity));
         }
         return 0;
@@ -402,9 +388,7 @@ public class QuotePlanner {
                                 MarketMakerProperties.Risk risk,
                                 long signedPositionSteps) {
         long maxInventory = maxInventory(strategy, risk);
-        if (side == OrderSide.BUY) {
-            return signedPositionSteps < maxInventory;
-        }
+        if (side == OrderSide.BUY) { return signedPositionSteps < maxInventory; }
         return signedPositionSteps > -maxInventory;
     }
 
@@ -444,24 +428,14 @@ public class QuotePlanner {
         long fromReference = referenceMid(referenceOrderBook);
         if (fromReference > 0) return fromReference;
         long fromMark = markToTicks(instrument, markPrice);
-        if (fromMark > 0) {
-            return fromMark;
-        }
+        if (fromMark > 0) { return fromMark; }
         long bestBid = bestBid(orderBook);
         long bestAsk = bestAsk(orderBook);
-        if (bestBid > 0 && bestAsk > 0) {
-            return (bestBid + bestAsk) / 2L;
-        }
-        if (bestBid > 0) {
-            return bestBid;
-        }
-        if (bestAsk > 0) {
-            return bestAsk;
-        }
+        if (bestBid > 0 && bestAsk > 0) { return (bestBid + bestAsk) / 2L; }
+        if (bestBid > 0) { return bestBid; }
+        if (bestAsk > 0) { return bestAsk; }
         // 启动时没有任何盘口时，只接受策略显式提供的锚点，禁止凭空生成价格。
-        if (strategy != null && strategy.getInitialAnchorPriceTicks() > 0) {
-            return strategy.getInitialAnchorPriceTicks();
-        }
+        if (strategy != null && strategy.getInitialAnchorPriceTicks() > 0) return strategy.getInitialAnchorPriceTicks();
         throw new IllegalStateException("cannot resolve quote anchor price; configuredInitialAnchor="
                 + (strategy == null ? "null" : strategy.getInitialAnchorPriceTicks()));
     }
@@ -490,9 +464,7 @@ public class QuotePlanner {
     }
 
     private long volatilitySpreadTicks(MarketMakerProperties.Quoting quoting, long volatilityTicks) {
-        if (volatilityTicks <= 0 || quoting.getVolatilitySpreadMultiplierPpm() <= 0) {
-            return 0L;
-        }
+        if (volatilityTicks <= 0 || quoting.getVolatilitySpreadMultiplierPpm() <= 0) { return 0L; }
         long spread = multiplyDiv(volatilityTicks, quoting.getVolatilitySpreadMultiplierPpm(), ONE_PPM);
         return Math.min(Math.max(1L, spread), quoting.getMaxVolatilitySpreadTicks());
     }
@@ -510,17 +482,13 @@ public class QuotePlanner {
     }
 
     private long bestBid(OrderBookSnapshotResponse orderBook) {
-        if (orderBook == null || Guards.isEmpty(orderBook.bids())) {
-            return 0L;
-        }
+        if (orderBook == null || Guards.isEmpty(orderBook.bids())) { return 0L; }
         OrderBookLevel level = orderBook.bids().get(0);
         return level == null ? 0L : level.priceTicks();
     }
 
     private long bestAsk(OrderBookSnapshotResponse orderBook) {
-        if (orderBook == null || Guards.isEmpty(orderBook.asks())) {
-            return 0L;
-        }
+        if (orderBook == null || Guards.isEmpty(orderBook.asks())) { return 0L; }
         OrderBookLevel level = orderBook.asks().get(0);
         return level == null ? 0L : level.priceTicks();
     }
@@ -528,9 +496,7 @@ public class QuotePlanner {
     private long referenceDistance(ReferenceOrderBookSnapshot referenceOrderBook, OrderSide side, int level) {
         long mid = referenceMid(referenceOrderBook);
         ReferenceOrderBookLevel referenceLevel = referenceLevel(referenceOrderBook, side, level);
-        if (mid <= 0 || referenceLevel == null || referenceLevel.priceTicks() <= 0) {
-            return 0L;
-        }
+        if (mid <= 0 || referenceLevel == null || referenceLevel.priceTicks() <= 0) { return 0L; }
         long distance = side == OrderSide.BUY
                 ? mid - referenceLevel.priceTicks()
                 : referenceLevel.priceTicks() - mid;
@@ -603,15 +569,11 @@ public class QuotePlanner {
     private ReferenceOrderBookLevel referenceLevel(ReferenceOrderBookSnapshot referenceOrderBook,
                                                   OrderSide side,
                                                   int level) {
-        if (referenceOrderBook == null || !referenceOrderBook.hasTwoSidedDepth() || level < 0) {
-            return null;
-        }
+        if (referenceOrderBook == null || !referenceOrderBook.hasTwoSidedDepth() || level < 0) { return null; }
         List<ReferenceOrderBookLevel> levels = side == OrderSide.BUY
                 ? referenceOrderBook.bids()
                 : referenceOrderBook.asks();
-        if (level >= levels.size()) {
-            return null;
-        }
+        if (level >= levels.size()) { return null; }
         return levels.get(level);
     }
 

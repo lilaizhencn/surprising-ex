@@ -1,8 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
-
-import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
@@ -28,9 +27,7 @@ public class BrowserSessionController {
     }
 
     @GetMapping("/csrf")
-    public Map<String, String> csrf(CsrfToken token) {
-        return Map.of("token", token.getToken());
-    }
+    public Map<String, String> csrf(CsrfToken token) { return Map.of("token", token.getToken()); }
 
     /** 登出：作废当前会话（Cookie 或 Authorization 均可），浏览器客户端同时清除 Cookie。 */
     @PostMapping("/logout")

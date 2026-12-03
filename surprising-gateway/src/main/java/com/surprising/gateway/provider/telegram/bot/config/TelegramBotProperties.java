@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "telegram.bot")
 public class TelegramBotProperties {
-
     private String token = "";
     private String username = "surprising_ex_bot";
     private String webhookUrl = "";
@@ -20,7 +19,5 @@ public class TelegramBotProperties {
     private boolean pollingEnabled = false;
     private Long alertChatId = null;
 
-    public boolean isConfigured() {
-        return Guards.hasText(token);
-    }
+    public boolean isConfigured() { return Guards.hasText(token); }
 }

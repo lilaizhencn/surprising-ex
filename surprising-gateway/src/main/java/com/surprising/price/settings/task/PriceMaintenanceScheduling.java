@@ -14,7 +14,6 @@ import org.springframework.stereotype.Component;
 /** Schedules price maintenance at business deadlines on the existing price scheduler. */
 @Component
 public final class PriceMaintenanceScheduling extends DynamicIntervalScheduling {
-
     public PriceMaintenanceScheduling(@Qualifier("taskScheduler") TaskScheduler scheduler,
             IndexPriceMaintenanceTask indexTasks, MarkPriceMaintenanceTask markTasks,
             IndexPriceProperties index, MarkPriceProperties mark) {
@@ -26,7 +25,5 @@ public final class PriceMaintenanceScheduling extends DynamicIntervalScheduling 
     }
 
     @EventListener
-    public void settingsInstalled(PriceSettingsSnapshot snapshot) {
-        refreshJobs();
-    }
+    public void settingsInstalled(PriceSettingsSnapshot snapshot) { refreshJobs(); }
 }

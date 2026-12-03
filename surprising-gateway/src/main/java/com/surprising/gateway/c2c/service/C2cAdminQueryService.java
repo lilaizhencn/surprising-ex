@@ -1,17 +1,9 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.gateway.c2c.repository.C2cAdsRepository;
-import com.surprising.gateway.c2c.repository.C2cFundsRepository;
-import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
-import com.surprising.gateway.c2c.utils.C2cViews;
-import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cAdminViews;
-
-import com.surprising.gateway.c2c.repository.C2cAppealRepository;
-import com.surprising.gateway.c2c.repository.C2cMarketRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
-import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
-import com.surprising.gateway.c2c.repository.C2cReportRepository;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+import com.surprising.gateway.c2c.repository.*;
+import com.surprising.gateway.c2c.utils.C2cViews;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;

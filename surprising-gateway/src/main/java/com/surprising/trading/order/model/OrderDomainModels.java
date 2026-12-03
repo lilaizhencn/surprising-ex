@@ -1,10 +1,10 @@
 package com.surprising.trading.order.model;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.utils.AdminCursorPage.Cursor;
 import java.time.Instant;
 import java.util.Objects;
@@ -41,14 +41,11 @@ public final class OrderDomainModels {
             Instant nextSliceAt,
             Instant createdAt,
             Instant updatedAt) {
-
         public AlgoOrderRecord {
             if (algoType == AlgoOrderType.TWAP) timeInForce = TimeInForce.IOC;
             productLine = Objects.requireNonNull(productLine, "productLine");
         }
-        public boolean postOnly() {
-            return timeInForce == TimeInForce.GTX;
-        }
+        public boolean postOnly() { return timeInForce == TimeInForce.GTX; }
     }
 
     /** 费率历史查询的原生分页；入口解析文本，Repository映射固定SQL列。 */
@@ -57,15 +54,12 @@ public final class OrderDomainModels {
             UPDATED_DESC("updatedAt", true), UPDATED_ASC("updatedAt", false),
             CREATED_DESC("createdAt", true), CREATED_ASC("createdAt", false),
             EFFECTIVE_DESC("effectiveTime", true), EFFECTIVE_ASC("effectiveTime", false);
-
             private final String field;
             private final boolean descending;
-
             Order(String field, boolean descending) {
                 this.field = field;
                 this.descending = descending;
             }
-
             public String field() { return field; }
             public boolean descending() { return descending; }
             public String token() { return field + "." + (descending ? "desc" : "asc"); }
@@ -94,7 +88,6 @@ public final class OrderDomainModels {
             long notionalMultiplierUnits,
             long maxLeveragePpm,
             long initialMarginRatePpm) {
-
         public InstrumentRule(String instrumentId,
                               long changeId,
                               String status,
@@ -116,10 +109,7 @@ public final class OrderDomainModels {
                     reduceOnlyEnabled, 1L, minQuantitySteps, maxQuantitySteps, minNotionalUnits,
                     maxNotionalUnits, notionalMultiplierUnits, maxLeveragePpm, initialMarginRatePpm);
         }
-
-        public boolean spot() {
-            return instrumentType == InstrumentType.SPOT;
-        }
+        public boolean spot() { return instrumentType == InstrumentType.SPOT; }
     }
 
     /** 每条产品线的订单业务规则。连接、线程参数不在此处。 */
@@ -149,9 +139,7 @@ public final class OrderDomainModels {
             long makerFeeRatePpm,
             long takerFeeRatePpm,
             String source) {
-
         private static final long MAX_ABS_FEE_RATE_PPM = 1_000_000L;
-
         public OrderFeeSnapshot {
             productLine = Objects.requireNonNull(productLine, "productLine");
             if (makerFeeRatePpm < -MAX_ABS_FEE_RATE_PPM || makerFeeRatePpm > MAX_ABS_FEE_RATE_PPM
@@ -160,7 +148,6 @@ public final class OrderDomainModels {
             }
             source = Guards.isBlank(source) ? "INSTRUMENT" : source.trim();
         }
-
     }
 
     /** 单一产品线数据库版本与完整订单规则。 */
@@ -176,49 +163,35 @@ public final class OrderDomainModels {
             long instrumentChangeId,
             InstrumentType instrumentType,
             ContractType contractType) {
-
         public ValidationResult {
             instrumentType = instrumentType == null ? InstrumentType.PERPETUAL : instrumentType;
             contractType = contractType == null ? defaultContractType(instrumentType) : contractType;
         }
-
-        public static ValidationResult ok() {
-            return ok(0L);
-        }
-
+        public static ValidationResult ok() { return ok(0L); }
         public static ValidationResult ok(long instrumentChangeId) {
             return ok(instrumentChangeId, InstrumentType.PERPETUAL);
         }
-
         public static ValidationResult ok(long instrumentChangeId, InstrumentType instrumentType) {
             return ok(instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
-
         public static ValidationResult ok(long instrumentChangeId,
                                           InstrumentType instrumentType,
                                           ContractType contractType) {
             return new ValidationResult(true, null, instrumentChangeId, instrumentType, contractType);
         }
-
-        public static ValidationResult reject(String rejectReason) {
-            return reject(rejectReason, 0L);
-        }
-
+        public static ValidationResult reject(String rejectReason) { return reject(rejectReason, 0L); }
         public static ValidationResult reject(String rejectReason, long instrumentChangeId) {
             return reject(rejectReason, instrumentChangeId, InstrumentType.PERPETUAL);
         }
-
         public static ValidationResult reject(String rejectReason, long instrumentChangeId, InstrumentType instrumentType) {
             return reject(rejectReason, instrumentChangeId, instrumentType, defaultContractType(instrumentType));
         }
-
         public static ValidationResult reject(String rejectReason,
                                               long instrumentChangeId,
                                               InstrumentType instrumentType,
                                               ContractType contractType) {
             return new ValidationResult(false, rejectReason, instrumentChangeId, instrumentType, contractType);
         }
-
         private static ContractType defaultContractType(InstrumentType instrumentType) {
             return instrumentType == InstrumentType.SPOT ? ContractType.SPOT : ContractType.LINEAR_PERPETUAL;
         }

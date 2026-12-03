@@ -1,21 +1,18 @@
 package com.surprising.price.index.service;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.extern.slf4j.Slf4j;
-
 import com.surprising.price.api.model.PriceApiModels.*;
-
-import com.surprising.price.index.client.ExternalSpotPriceClient;
-import com.surprising.price.index.client.FiatRateClient;
-import com.surprising.price.index.model.FiatRateSnapshot;
+import com.surprising.price.index.client.*;
 import com.surprising.price.index.config.IndexPriceProperties;
+import com.surprising.price.index.model.FiatRateSnapshot;
 import com.surprising.price.index.repository.ExchangeRateRepository;
+import com.surprising.price.index.utils.CurrencyFormats;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import com.surprising.price.index.utils.CurrencyFormats;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -23,7 +20,6 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class ExchangeRateService {
-
     private final IndexPriceProperties properties;
     private final ExchangeRateRepository exchangeRateRepository;
     private final ExchangeRateSnapshotCache snapshotCache;
@@ -56,9 +52,7 @@ public class ExchangeRateService {
 
     public void refreshFiatRates() {
         IndexPriceProperties.Fiat fiat = properties.getFiat();
-        if (!fiat.isEnabled()) {
-            return;
-        }
+        if (!fiat.isEnabled()) { return; }
         String baseCurrency = CurrencyFormats.normalize(fiat.getBaseCurrency());
         try {
             saveOpenExchangeRateApiRates(baseCurrency, fiat, fiatRateClient.fetch(baseCurrency, fiat));
@@ -70,9 +64,7 @@ public class ExchangeRateService {
 
     public void refreshStableCoinRate() {
         IndexPriceProperties.StableCoin stableCoin = properties.getFiat().getStableCoin();
-        if (!properties.getFiat().isEnabled() || !stableCoin.isEnabled()) {
-            return;
-        }
+        if (!properties.getFiat().isEnabled() || !stableCoin.isEnabled()) { return; }
         String stableCurrency = CurrencyFormats.normalize(stableCoin.getCurrency());
         String fiatCurrency = CurrencyFormats.normalize(stableCoin.getFiatCurrency());
         try {
@@ -110,12 +102,8 @@ public class ExchangeRateService {
             return new ExchangeRateConvertResponse(from, to, amount, amount, BigDecimal.ONE,
                     from + "->" + to, Instant.now());
         }
-
         ResolvedRate direct = tryResolveDirect(from, to);
-        if (direct != null) {
-            return convertWithRate(amount, direct.rate(), from, to, direct.route(), direct.rateTime());
-        }
-
+        if (direct != null) return convertWithRate(amount, direct.rate(), from, to, direct.route(), direct.rateTime());
         String bridge = CurrencyFormats.normalize(properties.getFiat().getBaseCurrency());
         ResolvedRate first = resolveDirect(from, bridge);
         ResolvedRate second = resolveDirect(bridge, to);
@@ -198,7 +186,6 @@ public class ExchangeRateService {
     }
 
     private record ResolvedRate(BigDecimal rate, String route, String provider, Instant rateTime, Instant updatedAt) {
-
         private ExchangeRateResponse toResponse() {
             String[] currencies = route.split("->", 2);
             return new ExchangeRateResponse(currencies[0], currencies[1], rate, provider, rateTime, updatedAt);

@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.notification.controller;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.model.CurrentUser;
 import com.surprising.gateway.provider.notification.model.NotificationModels.UserDeviceToken;
 import com.surprising.gateway.provider.notification.service.DeviceRegistrationService;
+import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -17,23 +17,13 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/user/devices")
 public class DeviceTokenController {
-
     private final DeviceRegistrationService deviceService;
 
-    public DeviceTokenController(DeviceRegistrationService deviceService) {
-        this.deviceService = deviceService;
-    }
+    public DeviceTokenController(DeviceRegistrationService deviceService) { this.deviceService = deviceService; }
 
-    public record RegisterDeviceRequest(
-            String deviceToken,
-            String platform,
-            String deviceName,
-            String locale
-    ) {}
+    public record RegisterDeviceRequest(String deviceToken, String platform, String deviceName, String locale) {}
 
-    public record UnregisterDeviceRequest(
-            String deviceToken
-    ) {}
+    public record UnregisterDeviceRequest(String deviceToken) {}
 
     @PostMapping("/register")
     public Map<String, Object> register(

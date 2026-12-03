@@ -1,7 +1,6 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.OrderWrite;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedOrderRepository {
-
     private static final String UPSERT = """
             INSERT INTO trading_orders (product_line,order_id,user_id,client_order_id,instrument_id,status,
                created_at_epoch_ms,updated_at_epoch_ms,cluster_position,order_revision,export_sequence,raw_order_state)
@@ -26,9 +24,7 @@ public class CommittedOrderRepository {
 
     private final JpaSqlOperations jdbc;
 
-    public CommittedOrderRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public CommittedOrderRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public List<Long> existingOrders(ProductLine product, List<Long> ids) {
         var args = new ArrayList<Object>(ids.size() + 1);

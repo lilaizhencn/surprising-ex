@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.auth.repository;
 
+import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
 import java.util.Map;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Repository;
 
 @Repository

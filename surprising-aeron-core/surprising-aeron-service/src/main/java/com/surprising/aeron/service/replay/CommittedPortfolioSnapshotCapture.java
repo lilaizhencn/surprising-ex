@@ -2,8 +2,7 @@ package com.surprising.aeron.service.replay;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.support.math.CoreContractMath;
-import com.surprising.aeron.support.math.OptionContractMath;
+import com.surprising.aeron.support.math.*;
 import java.math.BigInteger;
 import java.util.Map;
 import java.util.Set;
@@ -40,9 +39,7 @@ public final class CommittedPortfolioSnapshotCapture {
                             : CoreContractMath.pnlUnits(instrument, position.signedQuantitySteps(),
                                     position.entryPriceTicks(), mark.markPriceTicks());
                     units.merge(position.marginAsset(), BigInteger.valueOf(equityDelta), BigInteger::add);
-                } catch (ArithmeticException unrepresentablePosition) {
-                    complete = false;
-                }
+                } catch (ArithmeticException unrepresentablePosition) { complete = false; }
             }
             var exact = new TreeMap<String, String>();
             units.forEach((asset, amount) -> exact.put(asset, amount.toString()));

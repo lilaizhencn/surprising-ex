@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.compliance.por.controller;
 
+import com.surprising.gateway.provider.auth.model.CurrentUser;
 import com.surprising.gateway.provider.compliance.por.model.PorModels.*;
 import com.surprising.gateway.provider.compliance.por.service.ProofOfReservesService;
-import com.surprising.gateway.provider.auth.model.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
@@ -12,17 +12,12 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/compliance/por")
 public class ProofOfReservesController {
-
     private final ProofOfReservesService porService;
 
-    public ProofOfReservesController(ProofOfReservesService porService) {
-        this.porService = porService;
-    }
+    public ProofOfReservesController(ProofOfReservesService porService) { this.porService = porService; }
 
     @GetMapping("/latest")
-    public PorSnapshotSummary latest() {
-        return porService.getLatestSummary();
-    }
+    public PorSnapshotSummary latest() { return porService.getLatestSummary(); }
 
     @GetMapping("/my-proof")
     public UserPorProofResponse myProof(@CurrentUser long userId) {

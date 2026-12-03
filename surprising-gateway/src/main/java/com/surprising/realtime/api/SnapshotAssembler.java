@@ -1,7 +1,6 @@
 package com.surprising.realtime.api;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
-
 import java.util.*;
 
 /** Bounded incomplete snapshots expire; only a contiguous, fenced batch can be installed. */
@@ -42,9 +41,6 @@ public final class SnapshotAssembler {
         final long started;
         int bytes;
         final List<RealtimeFrame> frames = new ArrayList<>();
-
-        Pending(long now) {
-            started = now;
-        }
+        Pending(long now) { started = now; }
     }
 }

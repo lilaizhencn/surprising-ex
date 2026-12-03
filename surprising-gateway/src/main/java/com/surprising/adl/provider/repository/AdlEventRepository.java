@@ -1,14 +1,11 @@
 package com.surprising.adl.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.adl.api.model.AdlEventResponse;
-import com.surprising.adl.api.model.AdlSide;
-import com.surprising.adl.provider.model.AdlEventPageQuery;
-import com.surprising.adl.provider.model.CoreAdlLiquidationProjection;
+import com.surprising.adl.api.model.*;
+import com.surprising.adl.provider.model.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreAdlCandidateView;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.model.TradingApiModels.PositionSide;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +14,6 @@ import org.springframework.stereotype.Repository;
 /** 仅负责 adl_events 表。 */
 @Repository
 public class AdlEventRepository {
-
     private static final JpaSqlOperations.RowMapper<AdlEventResponse> ROW_MAPPER = (rs, rowNum) ->
             new AdlEventResponse(rs.getLong("event_id"), rs.getLong("deficit_user_id"), rs.getLong("target_user_id"),
                     rs.getString("asset"), rs.getString("instrument_id"), AdlSide.valueOf(rs.getString("target_side")),
@@ -29,9 +25,7 @@ public class AdlEventRepository {
 
     private final JpaSqlOperations jdbcTemplate;
 
-    public AdlEventRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public AdlEventRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public void insertCompleted(long eventId, String accountType, CoreAdlLiquidationProjection liquidation,
                                 CoreAdlCandidateView candidate, long closeSteps, long realizedProfitUnits,

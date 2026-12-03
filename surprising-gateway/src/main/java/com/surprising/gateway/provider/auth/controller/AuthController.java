@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth.controller;
 
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
-
 import com.surprising.gateway.provider.auth.exception.AccountFrozenException;
 import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
@@ -21,7 +20,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
-
     private final AuthClientMetadataBinding clients;
     private final AuthService authService;
     private final PasswordResetService passwordResetService;

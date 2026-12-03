@@ -1,12 +1,10 @@
 package com.surprising.aeron.service.product;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.CoreContractMath;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
@@ -135,7 +133,6 @@ public interface ProductTradingRules {
     public long reservationUnits(CoreInstrument instrument, Position position,
                                  ResolvedPlaceOrder order, long leverage, long pendingQuantitySteps) {
         long current = position == null ? 0 : position.signedQuantitySteps();
-
         long openSteps = order.reduceOnly() ? 0 : order.quantitySteps();
         long projectedRisk = Math.addExact(Math.absExact(current), order.quantitySteps());
         long margin = openingMargin(instrument, projectedRisk, openSteps, order.reservationPriceTicks(), leverage);

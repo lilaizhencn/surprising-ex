@@ -1,13 +1,10 @@
 package com.surprising.aeron.service.instrument;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.AssetBalance;
-
-import com.surprising.aeron.protocol.RegisterInstrumentCommand;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Objects;

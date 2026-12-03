@@ -4,16 +4,12 @@ import com.surprising.aeron.client.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
-
 import jakarta.annotation.PreDestroy;
-
+import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
-
 import tools.jackson.databind.ObjectMapper;
-
-import java.time.Instant;
 
 /** Peripheral price/candle producer. Never installed in the trading Core. */
 @Component
@@ -83,13 +79,9 @@ public final class RealtimeJsonPublisher implements AutoCloseable {
         }
     }
 
-    public long dropped() {
-        return dropped.sum() + outbox.droppedBatches() + sender.dropped();
-    }
+    public long dropped() { return dropped.sum() + outbox.droppedBatches() + sender.dropped(); }
 
     @PreDestroy
     @Override
-    public void close() {
-        sender.close();
-    }
+    public void close() { sender.close(); }
 }

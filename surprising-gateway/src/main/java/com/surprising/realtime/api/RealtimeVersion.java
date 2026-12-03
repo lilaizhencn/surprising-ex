@@ -27,7 +27,5 @@ public final class RealtimeVersion {
         } while (number != 0);
     }
 
-    public static String fence(long sequence) {
-        return of(sequence, Integer.MAX_VALUE);
-    }
+    public static String fence(long sequence) { return of(sequence, Integer.MAX_VALUE); }
 }

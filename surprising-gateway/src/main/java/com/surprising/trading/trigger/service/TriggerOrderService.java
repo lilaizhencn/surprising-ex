@@ -1,28 +1,18 @@
 package com.surprising.trading.trigger.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.realtime.api.exception.ReadViewUnavailableException;
-
-import com.surprising.trading.trigger.repository.TriggerOrderProjectionRepository;
-
-import lombok.extern.slf4j.Slf4j;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
-
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.realtime.api.exception.ReadViewUnavailableException;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
-
-import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
-
-import com.surprising.trading.api.model.TriggerOrderResponse;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.*;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import com.surprising.trading.trigger.config.TriggerProperties;
-import java.nio.charset.StandardCharsets;
 import com.surprising.trading.trigger.model.OpenTriggerPageQuery;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.trading.trigger.repository.TriggerOrderProjectionRepository;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.function.Consumer;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -115,9 +106,7 @@ public class TriggerOrderService {
     public TriggerOrderBatchResponse placeBatch(BatchPlaceTriggerOrderRequest request) {
         List<PlaceTriggerOrderRequest> orders = request == null ? List.of() : request.orders();
         requireBatchSize(orders.size(), 20, "orders");
-        if (request != null && Boolean.TRUE.equals(request.atomic())) {
-            return placeAtomicBatch(orders);
-        }
+        if (request != null && Boolean.TRUE.equals(request.atomic())) { return placeAtomicBatch(orders); }
         List<TriggerOrderBatchItemResponse> results = new ArrayList<>();
         for (int i = 0; i < orders.size(); i++) {
             try {
@@ -196,9 +185,7 @@ public class TriggerOrderService {
                 + ":" + takeProfitClientId + ":" + stopLossClientId).getBytes(StandardCharsets.UTF_8));
     }
 
-    public TriggerOrderResponse get(long triggerOrderId) {
-        return get(triggerOrderId, currentProductLine());
-    }
+    public TriggerOrderResponse get(long triggerOrderId) { return get(triggerOrderId, currentProductLine()); }
 
     public TriggerOrderResponse get(long userId, long triggerOrderId) {
         Guards.rejectIf(userId <= 0 || triggerOrderId <= 0, "userId and triggerOrderId must be positive");
@@ -483,7 +470,5 @@ public class TriggerOrderService {
         return properties.getProductLine();
     }
 
-    private String emptyToNull(String value) {
-        return Guards.isBlank(value) ? null : value.trim();
-    }
+    private String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
 }

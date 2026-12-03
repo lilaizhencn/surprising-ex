@@ -1,7 +1,6 @@
 package com.surprising.asset.repository;
 
-import com.surprising.asset.model.AssetConfiguration.Network;
-import com.surprising.asset.model.AssetConfiguration.NetworkRequest;
+import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
 import java.util.Optional;
@@ -9,7 +8,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class AssetNetworkRepository {
-
     private final JpaSqlOperations jdbc;
 
     public AssetNetworkRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

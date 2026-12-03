@@ -1,15 +1,9 @@
 package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
-import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
-
-import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cChatRows.Inbox;
-
-import com.surprising.gateway.c2c.repository.C2cConversationRepository;
-import com.surprising.gateway.c2c.repository.C2cMessageReadRepository;
-import com.surprising.gateway.c2c.repository.C2cProfileRepository;
-import com.surprising.gateway.c2c.repository.C2cRelationRepository;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import java.time.Instant;
 import java.util.*;

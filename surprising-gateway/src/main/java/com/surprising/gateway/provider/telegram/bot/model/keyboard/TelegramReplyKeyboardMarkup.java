@@ -11,13 +11,11 @@ public record TelegramReplyKeyboardMarkup(
         @JsonProperty("resize_keyboard") boolean resizeKeyboard,
         @JsonProperty("one_time_keyboard") boolean oneTimeKeyboard,
         @JsonProperty("is_persistent") boolean isPersistent) {
-
     public static Builder builder() { return new Builder(); }
 
     public static class Builder {
         private final List<List<TelegramKeyboardButton>> rows = new ArrayList<>();
         private boolean resizeKeyboard = true, oneTimeKeyboard = false, isPersistent = true;
-
         public Builder addRow(TelegramKeyboardButton... buttons) { rows.add(List.of(buttons)); return this; }
         public Builder addRow(List<TelegramKeyboardButton> buttons) { rows.add(new ArrayList<>(buttons)); return this; }
         public Builder resizeKeyboard(boolean resize) { this.resizeKeyboard = resize; return this; }

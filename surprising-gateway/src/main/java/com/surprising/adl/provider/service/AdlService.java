@@ -1,21 +1,14 @@
 package com.surprising.adl.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.api.utils.AdminCursorPage;
-import com.surprising.adl.provider.model.AdlEventPageQuery;
-import com.surprising.adl.api.model.AdlEventQueryResponse;
-import com.surprising.adl.api.model.AdlEventResponse;
-import com.surprising.adl.api.model.AdlQueuePositionResponse;
-import com.surprising.adl.api.model.AdlQueueQueryResponse;
-import com.surprising.adl.api.model.AdlSide;
+import com.surprising.adl.api.model.*;
 import com.surprising.adl.provider.config.AdlProperties;
-import com.surprising.adl.provider.model.CoreAdlLiquidationProjection;
+import com.surprising.adl.provider.model.*;
 import com.surprising.adl.provider.repository.AdlEventRepository;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.client.AeronLifecycleRetry;
-
 import com.surprising.aeron.protocol.TradingCommandCodec;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.trading.api.model.TradingApiModels.PositionSide;
+import com.surprising.trading.api.utils.*;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -24,7 +17,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AdlService {
-
     private final AdlProperties properties;
     private final AdlAeronGateway aeron;
     private final AdlEventRepository events;
@@ -99,9 +91,7 @@ public class AdlService {
         return executed;
     }
 
-    public AdlQueueQueryResponse queue(String asset, int limit) {
-        return queue(asset, limit, null, null);
-    }
+    public AdlQueueQueryResponse queue(String asset, int limit) { return queue(asset, limit, null, null); }
 
     public AdlQueueQueryResponse queue(String asset, int limit, String cursor, String sort) {
         Guards.rejectIf(Guards.hasText(sort) && !"priorityScorePpm.desc".equals(sort.trim()), "unsupported sort: " + sort);
@@ -154,9 +144,7 @@ public class AdlService {
             return new CoreAdlCandidateView(Long.parseLong(parts[2]), parts[3], "USDT", CoreMarginMode.CROSS,
                     CorePositionSide.NET, 1, 1, 1, 1, 1, Long.parseLong(parts[1]), 1, 1, 1,
                     Long.parseLong(parts[0]));
-        } catch (RuntimeException exception) {
-            throw new IllegalArgumentException("invalid cursor", exception);
-        }
+        } catch (RuntimeException exception) { throw new IllegalArgumentException("invalid cursor", exception); }
     }
 
     private static PositionSide positionSide(CorePositionSide side) {
@@ -175,13 +163,9 @@ public class AdlService {
         return asset.trim().toUpperCase();
     }
 
-    private String accountType() {
-        return properties.getAccountType();
-    }
+    private String accountType() { return properties.getAccountType(); }
 
     public record AdlCycle(boolean enabled, int resolutions, int executed) {
-        static AdlCycle disabled() {
-            return new AdlCycle(false, 0, 0);
-        }
+        static AdlCycle disabled() { return new AdlCycle(false, 0, 0); }
     }
 }

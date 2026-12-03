@@ -1,20 +1,11 @@
 package com.surprising.aeron.service.query;
 
-import com.surprising.aeron.protocol.CoreGuards;
+import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.model.CoreStateModels.AssetBalance;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-
-import com.surprising.aeron.service.account.AccountLaneCommand;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.core.TradingCore;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -95,9 +86,7 @@ final class RiskAccountQuery extends java.util.concurrent.CompletableFuture<Core
         try { owner.accountBook().readAccountLane(lane, this); }
         catch (QueryTooLargeException failure) {
             failures[lane.laneId()] = CoreResultCode.QUERY_RESPONSE_TOO_LARGE;
-        } catch (IllegalArgumentException failure) {
-            failures[lane.laneId()] = CoreResultCode.INVALID_COMMAND;
-        }
+        } catch (IllegalArgumentException failure) { failures[lane.laneId()] = CoreResultCode.INVALID_COMMAND; }
         long bit = 1L << lane.laneId();
         long previous, complete;
         do {

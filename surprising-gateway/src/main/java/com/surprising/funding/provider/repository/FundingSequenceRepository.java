@@ -1,13 +1,12 @@
 package com.surprising.funding.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import org.springframework.stereotype.Repository;
 
 /** 仅负责 price_symbol_sequences 表。 */
 @Repository
 public class FundingSequenceRepository {
-
     private static final String RATE_MODULE = "funding-rate";
     private final JpaSqlOperations jdbcTemplate;
 

@@ -1,15 +1,11 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
-import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
-
-import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
-import com.surprising.gateway.provider.auth.model.ApiKeyModels.ApiKeyView;
-import com.surprising.gateway.provider.auth.model.ApiKeyModels.CreatedApiKey;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
-import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.auth.model.ApiKeyModels.*;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
+import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
+import com.surprising.gateway.provider.auth.utils.*;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -20,7 +16,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class GatewayApiKeyService {
-
     private final GatewayApiKeyRepository repository;
     private final AuthService authService;
     private final TotpService totpService;
@@ -180,16 +175,12 @@ public class GatewayApiKeyService {
     }
 
     private List<String> splitIpAllowlist(String value) {
-        if (Guards.isBlank(value)) {
-            return List.of();
-        }
+        if (Guards.isBlank(value)) { return List.of(); }
         return List.of(value.split(","));
     }
 
     private void requireIpAllowlist(String value, String remoteAddress) {
-        if (Guards.isBlank(value)) {
-            return;
-        }
+        if (Guards.isBlank(value)) { return; }
         if (Guards.isBlank(remoteAddress)
                 || !clientIpResolver.isAllowed(remoteAddress, splitIpAllowlist(value))) {
             throw new IllegalArgumentException("api key IP address is not allowed");
@@ -221,5 +212,4 @@ public class GatewayApiKeyService {
         AuthCodeFormats.SECURE_RANDOM.nextBytes(value);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
     }
-
 }

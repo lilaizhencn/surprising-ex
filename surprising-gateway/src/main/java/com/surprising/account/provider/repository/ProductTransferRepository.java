@@ -11,12 +11,9 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class ProductTransferRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public ProductTransferRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public ProductTransferRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(Long userId, AccountType accountType, String asset,
                                                                           AccountHistoryPageQuery pageQuery) {

@@ -1,15 +1,15 @@
 package com.surprising.gateway.provider.telegram.bot.client;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUpdate;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramInlineKeyboardMarkup;
+import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
@@ -25,7 +25,6 @@ import org.springframework.web.client.RestClientResponseException;
 
 @Component
 public class TelegramBotClient {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramBotClient.class);
     private static final String TG_API_BASE = "https://api.telegram.org/bot";
 
@@ -57,9 +56,7 @@ public class TelegramBotClient {
             String detail = ex.getResponseBodyAsString();
             return new SendOutcome(false, ex.getStatusCode().value() == 429,
                     clip(Guards.isBlank(detail) ? ex.getMessage() : detail));
-        } catch (RestClientException ex) {
-            return new SendOutcome(false, false, clip(ex.getMessage()));
-        }
+        } catch (RestClientException ex) { return new SendOutcome(false, false, clip(ex.getMessage())); }
     }
 
     public boolean editMessageText(long chatId, long messageId, String text, TelegramInlineKeyboardMarkup replyMarkup) {

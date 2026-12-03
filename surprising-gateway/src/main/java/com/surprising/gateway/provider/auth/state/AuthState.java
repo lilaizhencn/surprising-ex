@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.state;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.Map;
@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class AuthState {
-
     public static final String INVALIDATE_CHANNEL = "auth:invalidate";
     private static final Logger log = LoggerFactory.getLogger(AuthState.class);
     private static final int MAX_LOCAL_ENTRIES = 100_000;
@@ -208,11 +207,8 @@ public class AuthState {
             volatile long retryAtMillis;
             Entry(V value, long loadedAtMillis) { this.value = value; this.loadedAtMillis = loadedAtMillis; }
         }
-
         private final ConcurrentHashMap<String, Entry<V>> entries = new ConcurrentHashMap<>();
-
         Entry<V> entry(String key) { return entries.get(key); }
-
         void put(String key, V value, long now) {
             if (entries.size() >= MAX_LOCAL_ENTRIES && !entries.containsKey(key)) {
                 var it = entries.keySet().iterator();
@@ -220,7 +216,6 @@ public class AuthState {
             }
             entries.put(key, new Entry<>(value, now));
         }
-
         void remove(String key) { entries.remove(key); }
     }
 }

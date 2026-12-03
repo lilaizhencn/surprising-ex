@@ -1,7 +1,7 @@
 package com.surprising.asset.model;
 
-import com.surprising.trading.api.utils.Guards;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Locale;
@@ -48,7 +48,6 @@ public final class AssetConfiguration {
                     listed, listed, tradingEnabled, listed, listed, listed, false, false, false,
                     revision, updatedAt);
         }
-
         public Asset(int assetId, String asset, String displayName, String logoUrl, long scaleUnits,
                      boolean listed, boolean tradingEnabled, boolean depositEnabled,
                      boolean withdrawalEnabled, boolean transferEnabled, long revision, Instant updatedAt) {
@@ -99,7 +98,6 @@ public final class AssetConfiguration {
             c2cEnabled = Boolean.TRUE.equals(c2cEnabled);
             collateralEnabled = Boolean.TRUE.equals(collateralEnabled);
         }
-
         public AssetRequest(Integer assetId, String asset, String displayName, String logoUrl,
                             long scaleUnits, boolean listed, boolean tradingEnabled, long revision,
                             String reason) {
@@ -108,7 +106,6 @@ public final class AssetConfiguration {
                     listed, listed, tradingEnabled, listed, listed, listed,
                     false, false, false, revision, reason);
         }
-
         public AssetRequest(Integer assetId, String asset, String displayName, String logoUrl,
                             long scaleUnits, boolean listed, boolean tradingEnabled,
                             boolean depositEnabled, boolean withdrawalEnabled, boolean transferEnabled,
@@ -219,7 +216,6 @@ public final class AssetConfiguration {
             explorerTxUrlTemplate = explorerTxUrlTemplate == null ? "" : explorerTxUrlTemplate.trim();
             specialTips = specialTips == null ? "" : specialTips.trim();
         }
-
         public NetworkRequest(Integer networkId, String networkCode, String displayName,
                               String contractAddress, boolean nativeAsset, int chainDecimals,
                               boolean depositEnabled, boolean withdrawalEnabled,

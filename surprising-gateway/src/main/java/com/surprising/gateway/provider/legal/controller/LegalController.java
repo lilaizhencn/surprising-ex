@@ -4,8 +4,7 @@ import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.legal.exception.LegalProblem;
 import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
 import com.surprising.gateway.provider.legal.model.LegalModels.*;
-import com.surprising.gateway.provider.legal.service.LegalConsentService;
-import com.surprising.gateway.provider.legal.service.LegalDocumentService;
+import com.surprising.gateway.provider.legal.service.*;
 import java.util.List;
 import org.springframework.web.bind.annotation.*;
 

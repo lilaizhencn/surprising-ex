@@ -1,18 +1,15 @@
 package com.surprising.instrument.provider.service;
 
-import lombok.extern.slf4j.Slf4j;
-
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus;
 import com.surprising.instrument.provider.config.InstrumentProperties;
 import java.time.Instant;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
 public class InstrumentLifecycleService {
-
-
     private final InstrumentStorageService storageService;
     private final InstrumentService instrumentService;
     private final InstrumentLifecycleReadinessService readinessService;
@@ -29,9 +26,7 @@ public class InstrumentLifecycleService {
     }
 
     public void advanceLifecycle() {
-        if (!properties.getLifecycle().isEnabled()) {
-            return;
-        }
+        if (!properties.getLifecycle().isEnabled()) { return; }
         Instant now = Instant.now();
         int batchSize = Math.max(1, properties.getLifecycle().getBatchSize());
         markExpiredContractsSettling(now, batchSize);

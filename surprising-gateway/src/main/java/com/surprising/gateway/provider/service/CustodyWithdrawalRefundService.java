@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels;
 import com.surprising.gateway.provider.product.GatewayProductServices;
+import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Set;

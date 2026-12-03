@@ -1,18 +1,13 @@
 package com.surprising.realtime.provider.export.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.aeron.protocol.CoreOrderStateView;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-import com.surprising.aeron.protocol.CoreTriggerOrderCodec;
+import static com.surprising.realtime.provider.export.utils.CommittedCommandResults.requireSameResult;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-
 import com.surprising.product.api.ProductLine;
-import com.surprising.realtime.provider.export.model.CommittedProjectionRows.DeliveryLedgerEntry;
-import com.surprising.realtime.provider.export.model.CommittedProjectionRows.ExecutionWrite;
-import com.surprising.realtime.provider.export.model.CommittedProjectionRows.OrderWrite;
-import com.surprising.realtime.provider.export.model.CommittedProjectionRows.TriggerWrite;
+import com.surprising.realtime.provider.export.model.CommittedProjectionRows.*;
 import com.surprising.realtime.provider.export.repository.*;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -26,7 +21,6 @@ import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import static com.surprising.realtime.provider.export.utils.CommittedCommandResults.requireSameResult;
 
 /** Read model only: the committed Archive replay remains the authority for order state. */
 @Service
@@ -309,9 +303,7 @@ public class CommittedOrderProjectionService {
                     fees.observe(product, fee, orderRows.feeBaseline(product, fee.orderId()));
                 }
             }
-            if (!retailStats.isEmpty()) {
-                statistics.persist(product, retailStats);
-            }
+            if (!retailStats.isEmpty()) { statistics.persist(product, retailStats); }
             algos.persist(product, algoChanges, exportSequence);
             liquidationRows.persist(product, liquidationChanges);
             portfolio.persist(balanceFlows);
@@ -325,9 +317,7 @@ public class CommittedOrderProjectionService {
                             && order.executedQuantitySteps() > 0
                             && !userTradedOrders.contains(order.orderId()))
                     .map(CoreOrderStateView::orderId).toList();
-            if (!candidates.isEmpty()) {
-                userTradedOrders.addAll(orderRows.existingOrders(product, candidates));
-            }
+            if (!candidates.isEmpty()) { userTradedOrders.addAll(orderRows.existingOrders(product, candidates)); }
             latest.values().removeIf(write -> marketMakerAccounts.contains(write.order().userId())
                     && !userTradedOrders.contains(write.order().orderId()));
             orderRows.persist(product, latest.values(), exportSequence);
@@ -348,11 +338,8 @@ public class CommittedOrderProjectionService {
             };
             if (marketMakerAccounts.contains(receipt.userId()) && !protection) continue;
             var prior = receipts.putIfAbsent(receipt.commandId(), receipt);
-            if (prior != null) {
-                requireSameResult(prior, receipt);
-            }
+            if (prior != null) { requireSameResult(prior, receipt); }
         }
         return receipts;
     }
-
 }

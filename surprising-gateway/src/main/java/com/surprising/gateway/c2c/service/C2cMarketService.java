@@ -1,13 +1,8 @@
 package com.surprising.gateway.c2c.service;
 
 import com.surprising.gateway.c2c.exception.C2cProblem;
-
-import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
-import com.surprising.gateway.c2c.repository.C2cConfigurationRepository;
-import com.surprising.gateway.c2c.repository.C2cMarketRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantBondRepository;
+import com.surprising.gateway.c2c.repository.*;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -47,7 +42,5 @@ public class C2cMarketService {
         if (!bonds.coversCurrentPolicy(userId)) throw C2cProblem.conflict("商家质押尚未确认，请先完成质押");
     }
 
-    public void requireOpen() {
-        if (!configuration().enabled()) throw C2cProblem.conflict("C2C 暂未开放");
-    }
+    public void requireOpen() { if (!configuration().enabled()) throw C2cProblem.conflict("C2C 暂未开放"); }
 }

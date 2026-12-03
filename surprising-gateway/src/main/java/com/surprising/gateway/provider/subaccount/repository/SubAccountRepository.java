@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.subaccount.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.subaccount.model.SubAccountModels.SubAccountRecord;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -10,15 +10,12 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class SubAccountRepository {
-
     private static final String SELECT_SQL =
             "SELECT id, parent_user_id, sub_user_id, sub_account_name, permissions, status, created_at FROM gateway_sub_account_relations";
 
     private final JpaSqlOperations jdbc;
 
-    public SubAccountRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public SubAccountRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
     public SubAccountRecord createRelation(long parentUserId, long subUserId, String subAccountName, String permissions) {
         return jdbc.queryForObject("""

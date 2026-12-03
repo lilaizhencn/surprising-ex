@@ -1,21 +1,16 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.model.MarketPriceProtection;
+import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
-import com.surprising.trading.api.model.PlaceOrderRequest;
-
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.OrderDomainModels.*;
 import com.surprising.trading.order.repository.OrderMarkPriceRepository;
-
 import java.util.OptionalLong;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 public class OrderValidator {
-
     private final InstrumentSnapshotRuleLookup instrumentRuleLookup;
     private final TradingOrderProperties properties;
     private final OrderMarkPriceRepository markPriceLookup;
@@ -49,23 +44,14 @@ public class OrderValidator {
     }
 
     public ValidationResult validate(PlaceOrderRequest request, InstrumentRule rule) {
-        if (request.userId() <= 0) {
-            return ValidationResult.reject("userId must be positive");
-        }
+        if (request.userId() <= 0) { return ValidationResult.reject("userId must be positive"); }
         if (request.side() == null || request.orderType() == null || request.timeInForce() == null) {
             return ValidationResult.reject("side, orderType and timeInForce are required");
         }
-        if (request.quantitySteps() <= 0) {
-            return ValidationResult.reject("quantitySteps must be positive");
-        }
-
-        if (rule == null) {
-            return ValidationResult.reject("unknown instrumentId");
-        }
+        if (request.quantitySteps() <= 0) { return ValidationResult.reject("quantitySteps must be positive"); }
+        if (rule == null) { return ValidationResult.reject("unknown instrumentId"); }
         ValidationResult tradingMode = validateInstrumentTradingMode(request, rule);
-        if (!tradingMode.accepted()) {
-            return tradingMode;
-        }
+        if (!tradingMode.accepted()) { return tradingMode; }
         if (!rule.supportedOrderTypes().contains(request.orderType().name())) {
             return ValidationResult.reject("order type is not supported", rule.changeId(), rule.instrumentType());
         }
@@ -87,9 +73,7 @@ public class OrderValidator {
         }
         if (request.hasBracketOrders()) {
             ValidationResult bracketValidation = validateBracketOrders(request, rule);
-            if (!bracketValidation.accepted()) {
-                return bracketValidation;
-            }
+            if (!bracketValidation.accepted()) { return bracketValidation; }
         }
         if (request.postOnly() && !rule.postOnlyEnabled()) {
             return ValidationResult.reject("post-only is disabled", rule.changeId(), rule.instrumentType());
@@ -100,9 +84,7 @@ public class OrderValidator {
         if (request.postOnly() && request.orderType() != OrderType.LIMIT) {
             return ValidationResult.reject("post-only requires a limit order", rule.changeId(), rule.instrumentType());
         }
-        if (request.orderType() == OrderType.MARKET) {
-            return validateMarket(request, rule);
-        }
+        if (request.orderType() == OrderType.MARKET) { return validateMarket(request, rule); }
         return validateLimit(request, rule);
     }
 
@@ -113,9 +95,7 @@ public class OrderValidator {
         long referencePriceTicks = request.priceTicks();
         if (referencePriceTicks <= 0) {
             OptionalLong markOpt = latestMarkPriceTicks(request.instrumentId(), rule.changeId(), properties.getRisk().getMarketMaxMarkAgeMs());
-            if (markOpt.isPresent()) {
-                referencePriceTicks = markOpt.getAsLong();
-            }
+            if (markOpt.isPresent()) { referencePriceTicks = markOpt.getAsLong(); }
         }
         if (referencePriceTicks > 0) {
             if (request.side() == OrderSide.BUY) {
@@ -192,14 +172,10 @@ public class OrderValidator {
         // 衍生品强制校验标记价价格带保护；现货在行情可用时执行防手抖保护，短暂不可用时宽容放行
         if (!rule.spot()) {
             ValidationResult priceBand = validateLimitPriceBand(request, rule, false);
-            if (!priceBand.accepted()) {
-                return priceBand;
-            }
+            if (!priceBand.accepted()) { return priceBand; }
         } else if (properties.getRisk().isLimitPriceProtectionEnabled()) {
             ValidationResult priceBand = validateLimitPriceBand(request, rule, true);
-            if (!priceBand.accepted()) {
-                return priceBand;
-            }
+            if (!priceBand.accepted()) { return priceBand; }
         }
         return validateNotionalRange(request, rule, request.priceTicks(), request.priceTicks());
     }

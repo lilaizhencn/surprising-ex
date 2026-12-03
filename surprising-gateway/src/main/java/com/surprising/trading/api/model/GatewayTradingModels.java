@@ -1,9 +1,8 @@
 package com.surprising.trading.api.model;
 
-
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -71,7 +70,6 @@ public final class GatewayTradingModels {
 
     public record BatchCancelTriggerOrdersRequest(
             @NotEmpty @Size(max = 50) List<@Valid CancelTriggerOrderRequest> orders) {
-
         public BatchCancelTriggerOrdersRequest {
             orders = orders == null ? List.of() : List.copyOf(orders);
         }
@@ -80,11 +78,7 @@ public final class GatewayTradingModels {
     public record BatchPlaceTriggerOrderRequest(
             @NotEmpty @Size(max = 20) List<@Valid PlaceTriggerOrderRequest> orders,
             Boolean atomic) {
-
-        public BatchPlaceTriggerOrderRequest(List<PlaceTriggerOrderRequest> orders) {
-            this(orders, false);
-        }
-
+        public BatchPlaceTriggerOrderRequest(List<PlaceTriggerOrderRequest> orders) { this(orders, false); }
         public BatchPlaceTriggerOrderRequest {
             orders = orders == null ? List.of() : List.copyOf(orders);
             atomic = Boolean.TRUE.equals(atomic);
@@ -111,7 +105,6 @@ public final class GatewayTradingModels {
             long takerFeeRatePpm,
             String source,
             Instant resolvedAt) {
-
     }
 
     public record FeeScheduleQueryResponse(
@@ -129,7 +122,6 @@ public final class GatewayTradingModels {
             long snapshotSequence,
             String checksum,
             List<FeeScheduleResponse> schedules) {
-
         public FeeScheduleSnapshotResponse {
             Guards.requireNonNull(productLine, "productLine is required");
             schedules = schedules == null ? List.of() : schedules.stream().filter(java.util.Objects::nonNull).toList();
@@ -150,7 +142,6 @@ public final class GatewayTradingModels {
             FeeScheduleStatus status,
             Instant effectiveTime,
             Instant expireTime) {
-
     }
 
     public record LeverageSettingRequest(
@@ -161,17 +152,14 @@ public final class GatewayTradingModels {
             @Positive long leveragePpm,
             @Size(max = 256) String reason,
             Boolean repriceCrossMargin) {
-
         public LeverageSettingRequest(long userId, ProductLine productLine, String instrumentId,
                 MarginMode marginMode, long leveragePpm, String reason) {
             this(userId, productLine, instrumentId, marginMode, leveragePpm, reason, false);
         }
-
         public LeverageSettingRequest {
             marginMode = MarginMode.defaultIfNull(marginMode);
             repriceCrossMargin = Boolean.TRUE.equals(repriceCrossMargin);
         }
-
     }
 
     public record LeverageSettingResponse(
@@ -184,7 +172,6 @@ public final class GatewayTradingModels {
             long initialMarginRatePpm,
             String source,
             Instant updatedAt) {
-
         public LeverageSettingResponse {
             productLine = Objects.requireNonNull(productLine, "productLine");
             marginMode = MarginMode.defaultIfNull(marginMode);
@@ -203,7 +190,6 @@ public final class GatewayTradingModels {
             int completed,
             int failed,
             List<TriggerOrderBatchItemResponse> results) {
-
         public TriggerOrderBatchResponse {
             results = results == null ? List.of() : List.copyOf(results);
         }

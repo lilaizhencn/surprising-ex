@@ -1,27 +1,19 @@
 package com.surprising.candlestick.provider.config;
 
+import com.surprising.candlestick.api.model.CandlestickApiModels.*;
+import com.surprising.candlestick.provider.aggregation.*;
+import com.surprising.candlestick.provider.model.CandleSnapshot;
+import com.surprising.candlestick.provider.repository.PostgresCandleSink;
+import com.surprising.candlestick.provider.service.*;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.realtime.provider.RealtimeRouter;
-import org.springframework.beans.factory.annotation.Value;
-import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
-import com.surprising.candlestick.provider.aggregation.CandleAccumulator;
-import com.surprising.candlestick.provider.aggregation.CandleAggregationProcessor;
-import com.surprising.candlestick.provider.aggregation.CandleRollupAccumulator;
-import com.surprising.candlestick.provider.aggregation.CandleRollupProcessor;
-import com.surprising.candlestick.provider.repository.PostgresCandleSink;
-import com.surprising.candlestick.provider.model.CandleSnapshot;
-import com.surprising.candlestick.provider.aggregation.CandleStores;
-import com.surprising.candlestick.provider.service.CandleHotCache;
-import com.surprising.candlestick.provider.service.PublicTradeEventMapper;
-import com.surprising.candlestick.provider.service.SymbolRegistryService;
 import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
 import java.util.HashMap;
 import java.util.Map;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.Serde;
 import org.apache.kafka.common.serialization.Serdes;
 import org.apache.kafka.streams.StreamsBuilder;
@@ -31,12 +23,13 @@ import org.apache.kafka.streams.kstream.KStream;
 import org.apache.kafka.streams.kstream.Named;
 import org.apache.kafka.streams.kstream.Produced;
 import org.apache.kafka.streams.state.Stores;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.annotation.EnableKafkaStreams;
-import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.config.KafkaStreamsConfiguration;
 import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.support.serializer.JacksonJsonSerde;
 
 @Configuration
@@ -142,13 +135,11 @@ public class CandlestickStreamConfiguration {
             PublicTradeEventMapper tradeEventMapper,
             CandleHotCache hotCache,
             com.surprising.candlestick.provider.repository.CandleQueryRepository minutes) {
-
         Serde<PublicTradeEvent> tradeSerde = jsonSerde(PublicTradeEvent.class);
         Serde<CandleUpdatedEvent> updateSerde = jsonSerde(CandleUpdatedEvent.class);
         Serde<CandleAccumulator> accumulatorSerde = jsonSerde(CandleAccumulator.class);
         Serde<CandleSnapshot> snapshotSerde = jsonSerde(CandleSnapshot.class);
         Serde<CandleRollupAccumulator> rollupSerde = jsonSerde(CandleRollupAccumulator.class);
-
         // Persistent stores are backed by RocksDB and restored from Kafka Streams changelog topics.
         streamsBuilder.addStateStore(Stores.keyValueStoreBuilder(
                 Stores.persistentKeyValueStore(CandleStores.CANDLE_STORE),
@@ -182,7 +173,6 @@ public class CandlestickStreamConfiguration {
                 Stores.persistentKeyValueStore(CandleStores.ROLLUP_WATERMARK_STORE),
                 Serdes.String(),
                 Serdes.Long()));
-
         KStream<String, CandleUpdatedEvent> updates = streamsBuilder
                 .stream(properties.getKafka().getTradeTopic(), Consumed.with(Serdes.String(), tradeSerde))
                 .process(() -> new CandleAggregationProcessor(properties, candleSink, symbolRegistryService,
@@ -193,12 +183,10 @@ public class CandlestickStreamConfiguration {
                         CandleStores.CLOSED_M1_WATERMARK_STORE,
                         CandleStores.DEDUPE_STORE,
                         CandleStores.SEQUENCE_STORE);
-
         updates.to(properties.getKafka().getCandleTopic(), Produced.with(Serdes.String(), updateSerde));
         updates.foreach((key,event) -> {
             publishCandle(properties, event);
         });
-
         KStream<String, CandleUpdatedEvent> rollups = streamsBuilder
                 .stream(properties.getKafka().getCandleTopic(), Consumed.with(Serdes.String(), updateSerde))
                 .filter((key, event) -> event != null

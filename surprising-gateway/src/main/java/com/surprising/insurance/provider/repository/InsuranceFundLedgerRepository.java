@@ -12,12 +12,9 @@ import org.springframework.stereotype.Repository;
 /** 仅负责 insurance_fund_ledger 表。 */
 @Repository
 public class InsuranceFundLedgerRepository {
-
     private final JpaSqlOperations jdbcTemplate;
 
-    public InsuranceFundLedgerRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public InsuranceFundLedgerRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
 
     public boolean insert(long entryId, String accountType, String asset, long amountUnits, long balanceAfterUnits,
                           String referenceType, String referenceId, String reason, Instant now) {

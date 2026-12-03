@@ -1,11 +1,11 @@
 package com.surprising.realtime.provider.export;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.export.CoreExportModels.CoreProjectionBatchEvent;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
@@ -74,9 +74,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
                     while (running.get()) {
                         var records = consumer.poll(Duration.ofMillis(250));
                         if (records.isEmpty()) continue;
-                        for (ConsumerRecord<String, String> record : records) {
-                            applyRecord(record.value());
-                        }
+                        for (ConsumerRecord<String, String> record : records) { applyRecord(record.value()); }
                         consumer.commitSync();
                     }
                 } catch (WakeupException expected) {
@@ -109,12 +107,8 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
                 event.liquidationChanges(),
                 event.balanceFlows(),
                 event.feeObservations());
-        for (var funding : event.fundingPages()) {
-            orders.persistFunding(funding);
-        }
-        for (var delivery : event.deliveryPages()) {
-            orders.persistDelivery(delivery);
-        }
+        for (var funding : event.fundingPages()) { orders.persistFunding(funding); }
+        for (var delivery : event.deliveryPages()) { orders.persistDelivery(delivery); }
         if (event.statistics() != null) {
             var stats = event.statistics();
             orders.statistics().publish(product, stats.activity(), stats.clusterPosition(), stats.occurredAt());
@@ -143,21 +137,15 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         LockSupport.unpark(current);
         try {
             current.join(10_000);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         worker = null;
     }
 
     @Override
-    public boolean isRunning() {
-        return running.get();
-    }
+    public boolean isRunning() { return running.get(); }
 
     @Override
-    public int getPhase() {
-        return SmartLifecycle.DEFAULT_PHASE;
-    }
+    public int getPhase() { return SmartLifecycle.DEFAULT_PHASE; }
 
     @Override
     public Health health() {

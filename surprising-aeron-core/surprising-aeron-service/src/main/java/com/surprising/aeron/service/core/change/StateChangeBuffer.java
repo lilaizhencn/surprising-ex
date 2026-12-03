@@ -1,11 +1,9 @@
 package com.surprising.aeron.service.core.change;
 
-import java.util.Objects;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.order.*;
-import com.surprising.aeron.service.order.Order;
-import com.surprising.aeron.service.order.OrderFundsReservation;
 import com.surprising.aeron.service.position.Position;
+import java.util.Objects;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
@@ -156,9 +154,7 @@ public class StateChangeBuffer<V> {
     int emptyIndexPosition(long key) {
         int mask = indexSlots.length - 1;
         int position = longHash(key) & mask;
-        while (indexGenerations[position] == indexGeneration) {
-            position = (position + 1) & mask;
-        }
+        while (indexGenerations[position] == indexGeneration) { position = (position + 1) & mask; }
         return position;
     }
 
@@ -382,9 +378,7 @@ public static final class Orders extends Indexed<Order, Void> {
         return slot;
     }
 
-    @Override Indexed<Order, Void> emptyLike() {
-        return new Orders();
-    }
+    @Override Indexed<Order, Void> emptyLike() { return new Orders(); }
 
     public @Override void swapWith(Indexed<Order, Void> other) {
         if (!(other instanceof Orders orders))
@@ -411,9 +405,7 @@ public static final class Positions extends Indexed<Position, Position.IndexValu
         return super.put(key, value);
     }
 
-    @Override Indexed<Position, Position.IndexValue> emptyLike() {
-        return new Positions();
-    }
+    @Override Indexed<Position, Position.IndexValue> emptyLike() { return new Positions(); }
 
     @Override void swapWith(Indexed<Position, Position.IndexValue> other) {
         if (!(other instanceof Positions positions))

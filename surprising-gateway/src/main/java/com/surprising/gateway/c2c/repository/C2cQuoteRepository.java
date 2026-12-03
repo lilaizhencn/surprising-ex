@@ -1,7 +1,6 @@
 package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import java.math.BigDecimal;
 import java.util.UUID;

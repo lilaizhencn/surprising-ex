@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ValkeyAuthStateBackend implements AuthStateBackend {
-
     private static final Logger log = LoggerFactory.getLogger(ValkeyAuthStateBackend.class);
 
     private static final DefaultRedisScript<Long> HASH_PUT = new DefaultRedisScript<>("""
@@ -69,9 +68,7 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
     private final StringRedisTemplate redis;
     private RedisMessageListenerContainer container;
 
-    public ValkeyAuthStateBackend(StringRedisTemplate redis) {
-        this.redis = redis;
-    }
+    public ValkeyAuthStateBackend(StringRedisTemplate redis) { this.redis = redis; }
 
     @Override
     public Map<String, String> hashGet(String key) {
@@ -97,14 +94,10 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
     }
 
     @Override
-    public boolean exists(String key) {
-        return call(() -> Boolean.TRUE.equals(redis.hasKey(key)));
-    }
+    public boolean exists(String key) { return call(() -> Boolean.TRUE.equals(redis.hasKey(key))); }
 
     @Override
-    public void delete(String... keys) {
-        call(() -> redis.delete(List.of(keys)));
-    }
+    public void delete(String... keys) { call(() -> redis.delete(List.of(keys))); }
 
     @Override
     public boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis) {
@@ -141,9 +134,7 @@ public class ValkeyAuthStateBackend implements AuthStateBackend {
     }
 
     @jakarta.annotation.PreDestroy
-    synchronized void stop() throws Exception {
-        if (container != null) container.destroy();
-    }
+    synchronized void stop() throws Exception { if (container != null) container.destroy(); }
 
     private <T> T call(java.util.function.Supplier<T> action) {
         try {

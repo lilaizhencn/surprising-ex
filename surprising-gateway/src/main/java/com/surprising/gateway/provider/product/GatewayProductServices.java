@@ -1,19 +1,16 @@
 package com.surprising.gateway.provider.product;
 
-import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.client.*;
+import com.surprising.aeron.client.topology.AeronClusterTopologyProvider;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.gateway.provider.config.GatewayProductsProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.ProductUnavailableException;
-
 import com.surprising.gateway.provider.model.GatewayModels.GatewayProductSetting;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
-import com.surprising.aeron.client.CoreCommandOutcome;
-import com.surprising.aeron.client.SurprisingAeronClient;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
-import com.surprising.aeron.client.topology.AeronClusterTopologyProvider;
 import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentEvent;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.nio.file.Path;
 import java.util.*;
@@ -228,9 +225,7 @@ public final class GatewayProductServices implements AutoCloseable {
         List<String> hosts = (topologyProvider != null)
                 ? topologyProvider.lookupHostnames(product)
                 : core.getHostnames();
-        if (Guards.isEmpty(hosts)) {
-            hosts = core.getHostnames();
-        }
+        if (Guards.isEmpty(hosts)) { hosts = core.getHostnames(); }
         String joinedHosts = String.join(",", hosts);
         for (String prefix : List.of("surprising.account.aeron", "surprising.trading.order.aeron",
                 "surprising.trading.trigger.aeron", "surprising.risk.aeron")) {
@@ -263,18 +258,14 @@ public final class GatewayProductServices implements AutoCloseable {
         try {
             int port = Integer.parseInt(baseChannel.substring(colon + 1).trim());
             return baseChannel.substring(0, colon + 1) + (port + product.ordinal());
-        } catch (NumberFormatException ignored) {
-            return baseChannel;
-        }
+        } catch (NumberFormatException ignored) { return baseChannel; }
     }
 
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {
         if (closed || event == null || event.productLine() == null) return;
         Runtime runtime = products.get(event.productLine());
-        if (runtime != null && runtime.context().isActive()) {
-            runtime.context().publishEvent(event);
-        }
+        if (runtime != null && runtime.context().isActive()) { runtime.context().publishEvent(event); }
     }
 
     @Override @PreDestroy
@@ -296,5 +287,4 @@ public final class GatewayProductServices implements AutoCloseable {
             if (failure != null) throw failure;
         }
     }
-
 }

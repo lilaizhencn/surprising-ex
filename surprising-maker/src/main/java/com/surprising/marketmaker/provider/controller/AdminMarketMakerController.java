@@ -1,20 +1,14 @@
 package com.surprising.marketmaker.provider.controller;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
-
 import com.surprising.marketmaker.api.model.MakerApiModels.*;
-
-import com.surprising.marketmaker.provider.service.MarketMakerService;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAdminMetricsResponse;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerRunLogQueryResponse;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerStrategyConfigResponse;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerStrategyConfigUpdateRequest;
-import com.surprising.product.api.ProductLine;
-import java.util.Locale;
+import com.surprising.marketmaker.provider.exception.MarketMakerSettingsConflictException;
 import com.surprising.marketmaker.provider.model.MakerModels.MarketMakerRunEventPageQuery;
-import com.surprising.trading.api.utils.AdminCursorPage;
+import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.*;
+import com.surprising.marketmaker.provider.service.MarketMakerService;
+import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.*;
 import java.time.DateTimeException;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -32,7 +26,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/market-maker")
 public class AdminMarketMakerController {
-
     private final MarketMakerService marketMakerService;
 
     public AdminMarketMakerController(MarketMakerService marketMakerService) {
@@ -203,18 +196,12 @@ public class AdminMarketMakerController {
 
     private ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim().toUpperCase(Locale.ROOT);
         ProductLine byAccountType = ProductLine.fromAccountTypeCode(normalized).orElse(null);
-        if (byAccountType != null) {
-            return byAccountType;
-        }
+        if (byAccountType != null) { return byAccountType; }
         ProductLine byContractType = ProductLine.fromContractTypeCode(normalized).orElse(null);
-        if (byContractType != null) {
-            return byContractType;
-        }
+        if (byContractType != null) { return byContractType; }
         String enumName = normalized.replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {
             if (productLine.name().equals(enumName) || productLine.topicSegment().equalsIgnoreCase(value.trim())) {
@@ -240,5 +227,4 @@ public class AdminMarketMakerController {
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: "+value);
         return normalized;
     }
-
 }

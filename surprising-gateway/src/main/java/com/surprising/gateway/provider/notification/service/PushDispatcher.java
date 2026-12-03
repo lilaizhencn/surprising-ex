@@ -1,10 +1,9 @@
 package com.surprising.gateway.provider.notification.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.repository.UserNotificationRepository;
 import com.surprising.gateway.provider.notification.model.NotificationModels.*;
-
 import com.surprising.gateway.provider.notification.repository.PushOutboxRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -21,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class PushDispatcher {
-
     private static final Logger log = LoggerFactory.getLogger(PushDispatcher.class);
 
     private final UserNotificationRepository inAppRepository;
@@ -49,7 +47,6 @@ public class PushDispatcher {
     public void publish(long userId, String category, String title, String body,
                         String route, String routeParams, String idempotencyKey) {
         Instant now = Instant.now();
-
         // 1. 偏好校验与站内信写入
         var preference = preferenceService.getPreference(userId);
         boolean inAppAllowed = preferenceService.isChannelEnabled(preference, category, "IN_APP");
@@ -58,25 +55,21 @@ public class PushDispatcher {
         } else {
             log.debug("In-app notification skipped for userId={}, category={} due to preferences", userId, category);
         }
-
         // 2. 偏好校验与系统级推送出件箱入队
         boolean pushAllowed = preferenceService.isChannelEnabled(preference, category, "PUSH");
         if (!pushAllowed) {
             log.debug("Push notification skipped for userId={}, category={} due to preferences", userId, category);
             return;
         }
-
         List<UserDeviceToken> activeDevices = deviceService.getActiveDeviceTokens(userId);
         if (activeDevices.isEmpty()) {
             log.debug("No active push devices found for userId={}", userId);
             return;
         }
-
         for (UserDeviceToken device : activeDevices) {
             String deviceKey = (Guards.hasText(idempotencyKey))
                     ? idempotencyKey + ":" + device.tokenId()
                     : UUID.randomUUID().toString();
-
             outboxRepository.enqueue(
                     UUID.randomUUID(),
                     userId,
@@ -101,7 +94,6 @@ public class PushDispatcher {
         try {
             List<PushOutboxItem> batch = outboxRepository.claimPending(Instant.now(), 50);
             if (batch.isEmpty()) return;
-
             for (PushOutboxItem item : batch) {
                 try {
                     pushSender.send(item);
@@ -109,7 +101,6 @@ public class PushDispatcher {
                 } catch (Exception ex) {
                     log.warn("Failed to push notification to device pushId={}, attempts={}, error={}",
                             item.pushId(), item.attempts(), ex.getMessage());
-
                     boolean permanent = item.attempts() >= 5;
                     // 指数退避：5s, 15s, 45s, 135s...
                     long backoffSeconds = (long) Math.min(300, 5 * Math.pow(3, item.attempts() - 1));

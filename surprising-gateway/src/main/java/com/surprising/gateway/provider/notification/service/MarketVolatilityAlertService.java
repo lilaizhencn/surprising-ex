@@ -19,7 +19,6 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class MarketVolatilityAlertService {
-
     private static final Logger log = LoggerFactory.getLogger(MarketVolatilityAlertService.class);
     private static final DateTimeFormatter HOUR_KEY_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HH")
             .withZone(ZoneId.systemDefault());
@@ -44,32 +43,25 @@ public class MarketVolatilityAlertService {
      */
     public void evaluateMarketMovement(String symbol, BigDecimal currentPrice, BigDecimal change24hPct) {
         if (symbol == null || currentPrice == null || change24hPct == null) return;
-
         BigDecimal absChange = change24hPct.abs();
         String hourKey = HOUR_KEY_FMT.format(Instant.now());
-
         // 查询开启了行情推送、且波动阈值 <= 当前波动率的用户列表
         List<Long> targetUserIds = preferenceRepository.findVolatilityAlertUserIds(absChange, ALERT_BATCH_LIMIT);
-
         if (targetUserIds.isEmpty()) return;
-
         String direction = change24hPct.compareTo(BigDecimal.ZERO) >= 0 ? "急涨" : "急跌";
         String sign = change24hPct.compareTo(BigDecimal.ZERO) >= 0 ? "+" : "";
         String pctStr = sign + change24hPct.setScale(2, RoundingMode.HALF_UP).toPlainString() + "%";
         String priceStr = currentPrice.setScale(2, RoundingMode.HALF_UP).toPlainString();
-
         String title = String.format("行情剧烈异动：%s 24H %s %s", symbol, direction, pctStr);
         String body = String.format("【行情预警】%s 当前价格达到 $%s，24小时涨跌幅已达 %s。点击立即查看深度盘口与仓位风险。",
                 symbol, priceStr, pctStr);
         String upperSymbol = symbol.toUpperCase(Locale.ROOT);
         String route = "/trade/usd-perpetual";
         String routeParams = objectMapper.writeValueAsString(Map.of("symbol", upperSymbol));
-
         for (Long userId : targetUserIds) {
             String idempotencyKey = "VOLATILITY:" + userId + ":" + upperSymbol + ":" + hourKey;
             pushDispatcher.publish(userId, "MARKET", title, body, route, routeParams, idempotencyKey);
         }
-
         log.info("Dispatched market volatility alert for symbol={}, change={}, targetUsersCount={}",
                 symbol, pctStr, targetUserIds.size());
     }

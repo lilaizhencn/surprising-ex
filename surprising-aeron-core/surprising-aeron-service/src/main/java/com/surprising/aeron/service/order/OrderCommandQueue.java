@@ -1,11 +1,7 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.CancelOrderBatchCommand;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.PlaceOrderBatchCommand;
+import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.support.ingress.OwnerIngressRing;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -14,7 +10,6 @@ import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
 import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap;
-import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
 
 @Accessors(fluent = true, chain = false)
 public final class OrderCommandQueue {

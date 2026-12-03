@@ -1,20 +1,17 @@
 package com.surprising.gateway.provider.interceptor;
 
-import java.util.Objects;
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
 import com.surprising.gateway.provider.auth.exception.ApiKeyAccessBlockedException;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
+import com.surprising.gateway.provider.auth.service.*;
+import com.surprising.gateway.provider.auth.support.ApiKeyRequestBinding;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -79,9 +76,7 @@ public final class GatewayAccessSupport {
             GatewayProperties properties,
             HttpServletRequest request,
             String missingAuthMessage) {
-        if (authService == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, missingAuthMessage);
-        }
+        if (authService == null) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, missingAuthMessage); }
         try {
             JwtPrincipal principal = resolveBearerPrincipal(authService, request.getHeader(HttpHeaders.AUTHORIZATION));
             if (principal.roles().stream().noneMatch(properties.getSecurity().getAdminRoles()::contains)) {
@@ -181,9 +176,7 @@ public final class GatewayAccessSupport {
             boolean success,
             String errorMessage,
             String clientIp) {
-        if (adminOperations == null || identity == null || !identity.admin()) {
-            return;
-        }
+        if (adminOperations == null || identity == null || !identity.admin()) { return; }
         adminOperations.recordGatewayOperation(new AdminOperationRecord(
                 parseLong(identity.userId()),
                 identity.username(),
@@ -212,33 +205,23 @@ public final class GatewayAccessSupport {
     }
 
     public static String bodySha256(byte[] body, boolean hashEmptyWhenNull) {
-        if ((body == null || body.length == 0) && !hashEmptyWhenNull) {
-            return null;
-        }
+        if ((body == null || body.length == 0) && !hashEmptyWhenNull) { return null; }
         return com.surprising.gateway.provider.support.Sha256Digests.hex(Objects.requireNonNullElse(body, EMPTY_BYTES));
     }
 
     public static Long parseLong(String value) {
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         try {
             return Long.parseLong(value);
-        } catch (NumberFormatException ex) {
-            return null;
-        }
+        } catch (NumberFormatException ex) { return null; }
     }
 
     public static boolean containsAscii(byte[] haystack, byte[] needle) {
-        if (haystack == null || needle == null || needle.length == 0 || haystack.length < needle.length) {
-            return false;
-        }
+        if (haystack == null || needle == null || needle.length == 0 || haystack.length < needle.length) return false;
         byte first = needle[0];
         int max = haystack.length - needle.length;
         for (int i = 0; i <= max; i++) {
-            if (haystack[i] != first) {
-                continue;
-            }
+            if (haystack[i] != first) { continue; }
             boolean match = true;
             for (int j = 1; j < needle.length; j++) {
                 if (haystack[i + j] != needle[j]) {
@@ -246,9 +229,7 @@ public final class GatewayAccessSupport {
                     break;
                 }
             }
-            if (match) {
-                return true;
-            }
+            if (match) { return true; }
         }
         return false;
     }

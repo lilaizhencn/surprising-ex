@@ -4,19 +4,13 @@ import com.surprising.account.api.model.AccountApiModels.PositionResponse;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.marketmaker.api.model.MakerApiModels.MarketMakerStrategyStatus;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAdminMetricsResponse;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerAnomaly;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerLiquidityMetric;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerMetricWarning;
-import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.MarketMakerStrategyMetric;
-import com.surprising.marketmaker.provider.model.MakerModels.*;
-
 import com.surprising.marketmaker.provider.model.StrategyRuntimeState;
+import com.surprising.marketmaker.provider.model.MakerModels.*;
+import com.surprising.marketmaker.provider.model.MarketMakerAdminModels.*;
 import com.surprising.price.api.model.PriceApiModels.MarkPriceResponse;
 import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.OrderResponse;
-
+import com.surprising.trading.api.model.TradingApiModels.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,14 +49,10 @@ final class MarketMakerMetricsAssembler {
         List<MarketMakerMetricWarning> warnings = new ArrayList<>();
         for (MarketMakerProperties.Strategy strategy : service.strategiesSnapshot(productLine)) {
             for (String configuredSymbol : strategy.getInstrumentIds()) {
-                if (rows.size() >= boundedLimit) {
-                    break;
-                }
+                if (rows.size() >= boundedLimit) { break; }
                 String instrumentId = MarketMakerParameterSupport.normalizeSymbol(configuredSymbol);
                 for (long accountId : strategy.getAccountIds()) {
-                    if (rows.size() >= boundedLimit) {
-                        break;
-                    }
+                    if (rows.size() >= boundedLimit) { break; }
                     rows.add(strategyMetric(strategy, instrumentId, accountId, now, anomalies, warnings));
                 }
             }
@@ -137,7 +127,6 @@ final class MarketMakerMetricsAssembler {
             long quoteCoveragePpm = desiredQuotes <= 0 ? 0
                     : Math.round(matchedDesired * 1_000_000.0d / desiredQuotes);
             long markTicks = MakerSimulatedTradeSupport.markPriceTicks(instrument, markPrice);
-
             if (properties.getReferenceMarket().isEnabled() && referenceOrderBook == null) {
                 rowAnomalies.add(MakerMetricsSupport.anomaly("CRITICAL", "REFERENCE_BOOK_UNAVAILABLE", strategyId,
                         productLine, instrumentId, accountId, 0, 1,

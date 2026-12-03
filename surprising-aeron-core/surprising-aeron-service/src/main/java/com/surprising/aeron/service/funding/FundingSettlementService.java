@@ -1,19 +1,16 @@
 package com.surprising.aeron.service.funding;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.exception.CoreStateRejectedException;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.service.account.AccountBalance;
-import com.surprising.aeron.service.account.AccountExposureIndex;
+import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.product.ProductTradingRules;
-import com.surprising.aeron.service.treasury.SystemLedgerCommand;
-import com.surprising.aeron.service.treasury.SystemFunds;
+import com.surprising.aeron.service.treasury.*;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
 import com.surprising.instrument.api.math.PerpetualContractMath;
 import java.util.ArrayList;
@@ -51,13 +48,11 @@ public final class FundingSettlementService {
             }
             fundingMark = mark.markPriceTicks();
         } else fundingMark = previousProgress.markPriceTicks();
-
         int settleAssetId = identities.assetId(instrument.settleAsset());
         long previousSettlement = accountBook.systemFunds().fundingSettlement(symbolId);
         if (command.settlementId() <= previousSettlement) {
             throw new CoreStateRejectedException("STALE_SETTLEMENT_ID", "funding settlement id must increase");
         }
-
         if (previousProgress == null && command.cursorUserId() != 0) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "funding cursor must start at zero");
         }
@@ -67,7 +62,6 @@ public final class FundingSettlementService {
                 || previousProgress.nextCursorUserId() != command.cursorUserId())) {
             throw new CoreStateRejectedException("INVALID_COMMAND", "funding cursor does not match progress");
         }
-
         if (reuse == null || !reuse.reusable()) return new FundingWork(command, accountBook, instrument, symbolId,
                 settleAssetId, fundingMark, indexedUserIds);
         return reuse.reset(command, accountBook, instrument, symbolId, settleAssetId, fundingMark, indexedUserIds);
@@ -89,13 +83,11 @@ public final class FundingSettlementService {
         private FundingResult result;
         private LaneFundingResult[] laneResults;
         private final ArrayList<CoreFundingPaymentView> payments = new ArrayList<>();
-
         private FundingWork(ApplyFundingCommand command, AccountBook accountBook,
                 CoreInstrument instrument, int symbolId, int settleAssetId, long fundingMark,
                 Iterable<Long> indexedUserIds) {
             reset(command, accountBook, instrument, symbolId, settleAssetId, fundingMark, indexedUserIds);
         }
-
         private FundingWork reset(ApplyFundingCommand command,
                 AccountBook accountBook, CoreInstrument instrument, int symbolId,
                 int settleAssetId, long fundingMark, Iterable<Long> indexedUserIds) {
@@ -117,7 +109,6 @@ public final class FundingSettlementService {
             selectAccountUsers();
             return this;
         }
-
         private void selectAccountUsers() {
             userPage = AccountExposureIndex.Page.select(indexedUserIds, command.cursorUserId(), command.maxUsers());
             ImmutableLongArrayList selectedUserIds = userPage.userIds();
@@ -128,13 +119,11 @@ public final class FundingSettlementService {
             }
             indexedUserIds = null;
         }
-
         private Object applyLane(int laneId) {
             laneResults[laneId] = FundingSettlementService.applyLane(command, usersByLane[laneId], accountBook,
                     instrument, symbolId, settleAssetId, fundingMark);
             return null;
         }
-
         public boolean poll() {
             accountBook.assertOwner();
             if (result != null) return true;
@@ -157,12 +146,10 @@ public final class FundingSettlementService {
             }
             return false;
         }
-
         public FundingResult result() {
             CoreGuards.rejectStateIf(result == null, "funding has not completed");
             return result;
         }
-
         @Override protected void applyLedger(SystemFunds ledger) {
             long fundingResidual = 0;
             boolean balancesChanged = false;
@@ -179,7 +166,6 @@ public final class FundingSettlementService {
                     instrument, command.fundingRatePpm(), userPage.nextCursorUserId(), fundingMark));
             payments.sort(java.util.Comparator.comparingLong(CoreFundingPaymentView::userId));
         }
-
         private FundingResult finishOwnerResult() {
             boolean complete = userPage.complete();
             accountBook.setMetadata(accountBook.productLine(), Math.incrementExact(accountBook.revision()));
@@ -208,7 +194,6 @@ public final class FundingSettlementService {
                         position.signedQuantitySteps(), markPriceTicks, command.fundingRatePpm());
                 requestedDelta = Math.addExact(requestedDelta, positionDelta);
             }
-
             AccountBalance balance = accountBook.balance(userId, settleAssetId);
             if (balance == null) {
                 throw new CoreStateRejectedException("BALANCE_NOT_FOUND", "required balance is missing");
@@ -222,7 +207,6 @@ public final class FundingSettlementService {
                 accountBook.advanceUserRevision(userId);
                 changedUserIds.add(userId);
             }
-
             long debitRelief = Math.subtractExact(appliedDelta, requestedDelta);
             for (int positionIndex = 0; positionIndex < positionKeys.size(); positionIndex++) {
                 long positionKey = positionKeys.get(positionIndex);

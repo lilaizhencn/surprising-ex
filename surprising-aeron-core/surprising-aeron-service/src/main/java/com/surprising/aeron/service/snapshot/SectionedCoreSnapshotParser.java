@@ -1,22 +1,14 @@
 package com.surprising.aeron.service.snapshot;
 
 import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.protocol.CommandFingerprint;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.aeron.protocol.ProtocolException;
-
 import com.surprising.aeron.service.core.TradingCore;
-import com.surprising.aeron.service.matcher.OrderBookSnapshot;
-import com.surprising.aeron.service.matcher.OrderBookSnapshotCodec;
+import com.surprising.aeron.service.matcher.*;
 import com.surprising.aeron.service.result.CommandResultLog;
 import com.surprising.aeron.service.retention.CompletedOrderArchive;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotValidation.HeaderManifest;
-import com.surprising.aeron.service.snapshot.state.AccountLaneSnapshot;
-import com.surprising.aeron.service.snapshot.state.CoreFeePolicySnapshotCodec;
-import com.surprising.aeron.service.snapshot.state.CoreTransferSnapshotCodec;
-import com.surprising.aeron.service.snapshot.state.TradingStateSnapshotCodec;
+import com.surprising.aeron.service.snapshot.state.*;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -196,15 +188,12 @@ public final class SectionedCoreSnapshotParser {
                 if (candidate != null) {
                     try {
                         candidate.close();
-                    } catch (RuntimeException closeFailure) {
-                        exception.addSuppressed(closeFailure);
-                    }
+                    } catch (RuntimeException closeFailure) { exception.addSuppressed(closeFailure); }
                 }
                 throw new com.surprising.aeron.protocol.ProtocolException(
                         "invalid restored snapshot state: " + exception.getMessage(), exception);
             }
         }
-
         CoreSnapshotManifest manifest(ProductLine expectedProductLine) {
             requireProductLine(expectedProductLine);
             return new CoreSnapshotManifest(productLine, SectionedCoreSnapshotCodec.VERSION,
@@ -213,7 +202,6 @@ public final class SectionedCoreSnapshotParser {
                     manifest.businessStateHash(), matcherSnapshot.engineStateHash(),
                     manifest.sourceSequenceDigest(), matcherSnapshot.topology(), checksum);
         }
-
         private void requireProductLine(ProductLine expectedProductLine) {
             if (productLine != expectedProductLine) {
                 throw new ProtocolException("snapshot product line mismatch: " + productLine);

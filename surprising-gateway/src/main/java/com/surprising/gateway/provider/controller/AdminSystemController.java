@@ -1,10 +1,8 @@
 package com.surprising.gateway.provider.controller;
 
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
-
-import com.surprising.gateway.provider.service.AdminSystemService;
 import com.surprising.gateway.provider.model.GatewayModels.*;
-
+import com.surprising.gateway.provider.service.AdminSystemService;
 import java.util.function.Supplier;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,7 +18,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/system")
 public class AdminSystemController {
-
     private final AdminSystemService adminSystemService;
 
     public AdminSystemController(AdminSystemService adminSystemService) {

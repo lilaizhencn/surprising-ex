@@ -14,7 +14,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 public class TradingMarketController {
-
     private final MatchingMarketDataService marketDataService;
 
     public TradingMarketController(MatchingMarketDataService marketDataService) {

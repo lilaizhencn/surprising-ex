@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 /** Single scheduler boundary for the derivatives lifecycle domains. */
 @Component
 public final class DerivativesLifecycleMaintenanceTask {
-
     private final LiquidationService liquidation;
     private final InsuranceService insurance;
     private final AdlService adl;
@@ -21,15 +20,9 @@ public final class DerivativesLifecycleMaintenanceTask {
         this.adl = adl;
     }
 
-    public void processLiquidationWork() {
-        liquidation.processWork();
-    }
+    public void processLiquidationWork() { liquidation.processWork(); }
 
-    public void coverInsuranceDeficits() {
-        insurance.coverDeficits();
-    }
+    public void coverInsuranceDeficits() { insurance.coverDeficits(); }
 
-    public void processAdlDeficits() {
-        adl.processResidualDeficits();
-    }
+    public void processAdlDeficits() { adl.processResidualDeficits(); }
 }

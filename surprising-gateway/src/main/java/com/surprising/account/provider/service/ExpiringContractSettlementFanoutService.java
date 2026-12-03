@@ -1,16 +1,10 @@
 package com.surprising.account.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.account.provider.config.AccountProperties;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreSettlementProgressCodec;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreStateQueryCodec;
-
-import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
@@ -18,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class ExpiringContractSettlementFanoutService {
-
     private final AccountAeronGateway aeron;
     private final AccountProperties properties;
 

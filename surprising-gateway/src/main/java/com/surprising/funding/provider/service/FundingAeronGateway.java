@@ -1,21 +1,16 @@
 package com.surprising.funding.provider.service;
 
 import com.surprising.aeron.client.AeronClientPool;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
-import com.surprising.aeron.protocol.CoreResultCode;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 public class FundingAeronGateway {
-
     private final AeronClientPool clients;
 
-    public FundingAeronGateway(AeronClientPool clients) {
-        this.clients = clients;
-    }
+    public FundingAeronGateway(AeronClientPool clients) { this.clients = clients; }
 
     public void command(CoreMessageType type, UUID commandId, byte[] payload) {
         commandWithResponse(type, commandId, payload);
@@ -33,5 +28,4 @@ public class FundingAeronGateway {
     public CoreResponse query(CoreMessageType type, UUID queryId, byte[] payload) {
         return clients.query(type, queryId, 0, payload);
     }
-
 }

@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.config;
 
 import static com.surprising.gateway.provider.config.ConfigValues.*;
-
 import java.time.Duration;
 import java.util.List;
 import lombok.Getter;

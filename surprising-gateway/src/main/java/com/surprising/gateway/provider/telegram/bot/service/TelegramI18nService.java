@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramUser;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Arrays;
@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class TelegramI18nService {
-
     private static final Logger log = LoggerFactory.getLogger(TelegramI18nService.class);
 
     public record SupportedLanguage(String code, String displayName, Locale locale) {}

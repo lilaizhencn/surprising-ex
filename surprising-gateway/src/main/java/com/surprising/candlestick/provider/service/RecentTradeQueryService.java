@@ -1,9 +1,10 @@
 package com.surprising.candlestick.provider.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.trading.api.model.TradingApiModels.PublicTradeEvent;
+import com.surprising.trading.api.utils.Guards;
+import jakarta.annotation.PreDestroy;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -15,16 +16,15 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
-import jakarta.annotation.PreDestroy;
 import org.apache.kafka.clients.consumer.Consumer;
-import org.apache.kafka.common.errors.TimeoutException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.utils.Utils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -59,9 +59,7 @@ public class RecentTradeQueryService {
         this.consumerFactory = consumerFactory;
     }
 
-    static Properties consumerConfig(CandlestickProperties properties) {
-        return consumerConfig(properties, null);
-    }
+    static Properties consumerConfig(CandlestickProperties properties) { return consumerConfig(properties, null); }
 
     static Properties consumerConfig(CandlestickProperties properties, String defaultBootstrapServers) {
         Properties config = new Properties();

@@ -1,24 +1,16 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.liquidation.LiquidationService;
-import com.surprising.aeron.service.settlement.ContractExpirySettlementService;
-
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.protocol.CoreResponse;
-import com.surprising.aeron.protocol.CoreResultCode;
-
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.index.ActiveOrderIndex;
+import com.surprising.aeron.service.liquidation.LiquidationService;
+import com.surprising.aeron.service.matcher.*;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
-import com.surprising.aeron.service.matcher.OrderBookSnapshot;
-import com.surprising.aeron.service.matcher.OrderCancelResult;
-import com.surprising.aeron.service.matcher.OrderMatchingResult;
 import com.surprising.aeron.service.risk.RiskScanner;
-import com.surprising.aeron.service.settlement.TradeSettlement;
+import com.surprising.aeron.service.settlement.*;
 import exchange.core2.core.common.MatcherEventType;
 import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.ArrayList;
@@ -568,7 +560,6 @@ public final class OrderCommitService {
             RiskScanner riskWork;
             long beforeRiskRevision;
             boolean riskStarted;
-
             @Override public boolean getAsBoolean() {
                 if (accountWork != null) {
                     if (!accountWork.getAsBoolean()) return false;
@@ -949,9 +940,7 @@ public static final class Publication {
     private boolean activated;
     private boolean closed;
 
-    Publication(TradingCore owner) {
-        this.owner = Objects.requireNonNull(owner);
-    }
+    Publication(TradingCore owner) { this.owner = Objects.requireNonNull(owner); }
 
     public void initialize(long runtimePatchRevision, long publishedSequence) {
         CoreGuards.rejectStateIf(deferred || dirty || active, "cannot initialize an active commit publication");

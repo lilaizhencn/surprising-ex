@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.client;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.config.GoogleLoginProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,9 +54,7 @@ public class GoogleIdentityClient {
         } catch (BadJwtException | IllegalArgumentException failure) {
             // Provider tokens, claims and remote errors never enter API errors or logs.
             throw new IllegalArgumentException("Google authorization is invalid or expired");
-        } catch (JwtException unavailable) {
-            throw new Unavailable();
-        }
+        } catch (JwtException unavailable) { throw new Unavailable(); }
     }
 
     public static Profile validate(Jwt token, GoogleLoginProperties properties, String nonce,

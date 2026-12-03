@@ -1,16 +1,11 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.exception.C2cProblem;
-
-import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.model.C2cChatViews;
-
-import com.surprising.gateway.c2c.repository.C2cConversationRepository;
-import com.surprising.gateway.c2c.repository.C2cMessageReadRepository;
-import com.surprising.gateway.c2c.repository.C2cMessageRepository;
-import com.surprising.gateway.c2c.repository.C2cOrderEventRepository;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -114,9 +109,7 @@ public class C2cMessageService {
     private void requireMessage(UUID conversation,long id) {
         Guards.rejectIf(!messages.exists(conversation,id), "消息位置不属于此会话");
     }
-    private void requireEvent(UUID order,long id) {
-        Guards.rejectIf(!events.exists(order,id), "事件位置不属于此订单");
-    }
+    private void requireEvent(UUID order,long id) { Guards.rejectIf(!events.exists(order,id), "事件位置不属于此订单"); }
     private C2cChatViews.Message view(C2cMessage message) {
         return view(message,message.attachment()==null?null:attachments.ready(message.attachment()));
     }

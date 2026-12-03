@@ -12,17 +12,12 @@ import org.springframework.stereotype.Component;
 /** 指数模块的汇率 JVM 快照；数据库只用于启动恢复、更新落账和历史查询。 */
 @Component
 public class ExchangeRateSnapshotCache {
-
     private final ConcurrentMap<CurrencyPair, ExchangeRateResponse> rates = new ConcurrentHashMap<>();
     private volatile boolean ready;
 
-    public boolean ready() {
-        return ready;
-    }
+    public boolean ready() { return ready; }
 
-    public void markNotReady() {
-        ready = false;
-    }
+    public void markNotReady() { ready = false; }
 
     public void restore(List<ExchangeRateResponse> snapshot) {
         ready = false;
@@ -40,23 +35,17 @@ public class ExchangeRateSnapshotCache {
     }
 
     public void put(ExchangeRateResponse rate) {
-        if (rate == null || rate.rate() == null || rate.rate().signum() <= 0) {
-            return;
-        }
+        if (rate == null || rate.rate() == null || rate.rate().signum() <= 0) { return; }
         rates.put(key(rate.baseCurrency(), rate.quoteCurrency()), rate);
     }
 
     public Optional<ExchangeRateResponse> latest(String baseCurrency, String quoteCurrency) {
-        if (!ready) {
-            return Optional.empty();
-        }
+        if (!ready) { return Optional.empty(); }
         return Optional.ofNullable(rates.get(key(baseCurrency, quoteCurrency)));
     }
 
     public List<ExchangeRateResponse> byBaseCurrency(String baseCurrency) {
-        if (!ready) {
-            return List.of();
-        }
+        if (!ready) { return List.of(); }
         String normalizedBase = normalize(baseCurrency);
         return rates.entrySet().stream()
                 .filter(entry -> entry.getKey().baseCurrency().equals(normalizedBase))

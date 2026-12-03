@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.interceptor;
 
-import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;

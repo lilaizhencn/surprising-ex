@@ -5,8 +5,8 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.model.*;
-import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.model.TradeReadCursor;
 import com.surprising.trading.order.utils.TradeReadCursors;
 import java.time.Instant;
@@ -17,7 +17,6 @@ import org.springframework.stereotype.Repository;
 /** User fills and admin history read the realtime-owned committed execution table only. */
 @Repository
 public class TradeProjectionRepository {
-
     private final JpaSqlOperations jdbc;
 
     public TradeProjectionRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

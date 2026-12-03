@@ -1,9 +1,8 @@
 package com.surprising.trading.api.model;
 
-
-import com.surprising.trading.api.model.TradingApiModels.*;
-import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.product.api.ProductLine;
+import com.surprising.product.api.utils.InstrumentIds;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import java.util.List;
 
 /** A single quote cycle's inventory and authoritative effective fees; never a cross-cycle cache. */

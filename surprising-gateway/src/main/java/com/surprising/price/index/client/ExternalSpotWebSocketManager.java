@@ -1,12 +1,9 @@
 package com.surprising.price.index.client;
 
-import com.surprising.trading.api.utils.Guards;
-import lombok.extern.slf4j.Slf4j;
-
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
-import com.surprising.price.index.service.IndexInstrumentConfigService;
-import com.surprising.price.index.service.LatestSourceQuoteStore;
+import com.surprising.price.index.service.*;
+import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -30,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.ContextRefreshedEvent;
@@ -42,7 +40,6 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class ExternalSpotWebSocketManager {
-
     private final IndexPriceProperties properties;
     private final java.util.Set<IndexInstrumentConfigService> configServices = ConcurrentHashMap.newKeySet();
     private final ExternalSpotPriceClient externalSpotPriceClient;
@@ -67,9 +64,7 @@ public class ExternalSpotWebSocketManager {
                                         LatestSourceQuoteStore latestSourceQuoteStore,
                                         @Qualifier("taskScheduler") TaskScheduler taskScheduler) {
         this.properties = properties;
-        if (indexInstrumentConfigService != null) {
-            this.configServices.add(indexInstrumentConfigService);
-        }
+        if (indexInstrumentConfigService != null) { this.configServices.add(indexInstrumentConfigService); }
         this.externalSpotPriceClient = externalSpotPriceClient;
         this.latestSourceQuoteStore = latestSourceQuoteStore;
         this.taskScheduler = taskScheduler;
@@ -83,27 +78,21 @@ public class ExternalSpotWebSocketManager {
     }
 
     public void registerConfigService(IndexInstrumentConfigService service) {
-        if (service != null) {
-            configServices.add(service);
-        }
+        if (service != null) { configServices.add(service); }
     }
 
     @Order(Ordered.LOWEST_PRECEDENCE)
     @EventListener(ContextRefreshedEvent.class)
     public void start() {
         running = true;
-        if (!refreshAndSchedule()) {
-            log.info("No external spot WebSocket sources configured");
-        }
+        if (!refreshAndSchedule()) { log.info("No external spot WebSocket sources configured"); }
     }
 
     private void ensureHealthCheckScheduled() {
         if (taskScheduler == null || healthCheckFuture.get() != null) return;
         long intervalMs = Math.max(1000L, properties.getWebSocket().getHealthCheckInterval().toMillis());
         ScheduledFuture<?> scheduled = taskScheduler.scheduleAtFixedRate(this::checkIdleSessions, Duration.ofMillis(intervalMs));
-        if (!healthCheckFuture.compareAndSet(null, scheduled)) {
-            scheduled.cancel(false);
-        }
+        if (!healthCheckFuture.compareAndSet(null, scheduled)) { scheduled.cancel(false); }
     }
 
     public void refreshConnections() {
@@ -182,9 +171,7 @@ public class ExternalSpotWebSocketManager {
         sessions.forEach((url, session) -> {
             if (!grouped.containsKey(url) && sessions.remove(url, session)) {
                 WebSocket webSocket = session.webSocket.getAndSet(null);
-                if (webSocket != null) {
-                    webSocket.abort();
-                }
+                if (webSocket != null) { webSocket.abort(); }
             }
         });
         grouped.forEach((url, sources) -> {
@@ -239,9 +226,7 @@ public class ExternalSpotWebSocketManager {
         }
     }
 
-    private void scheduleReconnect(WsSession session, String reason) {
-        scheduleReconnect(session, reason, null);
-    }
+    private void scheduleReconnect(WsSession session, String reason) { scheduleReconnect(session, reason, null); }
 
     private void scheduleReconnect(WsSession session, String reason, SourceWebSocketListener expected) {
         // Lifecycle transitions are infrequent. The check and retirement must be atomic with
@@ -281,9 +266,7 @@ public class ExternalSpotWebSocketManager {
     }
 
     void checkIdleSessions() {
-        if (!running) {
-            return;
-        }
+        if (!running) { return; }
         long now = System.currentTimeMillis();
         long idleTimeoutMs = Math.max(1000L, properties.getWebSocket().getIdleTimeout().toMillis());
         sessions.values().forEach(session -> {
@@ -304,9 +287,7 @@ public class ExternalSpotWebSocketManager {
         tools.jackson.databind.JsonNode message;
         try {
             message = externalSpotPriceClient.parseWebSocketMessage(payload);
-        } catch (RuntimeException invalidMessage) {
-            return;
-        }
+        } catch (RuntimeException invalidMessage) { return; }
         boolean matched = false;
         for (TrackedSource trackedSource : session.sources()) {
             Optional<SourceQuote> quote = externalSpotPriceClient.parseWebSocketPayload(
@@ -316,9 +297,7 @@ public class ExternalSpotWebSocketManager {
                 matched |= freshQuote(quote.get(), receivedAt);
             }
         }
-        if (matched) {
-            session.reconnectAttempts.set(0);
-        }
+        if (matched) { session.reconnectAttempts.set(0); }
     }
 
     private boolean freshQuote(SourceQuote quote, Instant now) {
@@ -331,25 +310,16 @@ public class ExternalSpotWebSocketManager {
     private void subscribeNewSources(WebSocket webSocket, WsSession session) {
         for (TrackedSource trackedSource : session.sources()) {
             String message = trackedSource.source().getWebsocketSubscribeMessage();
-            if (hasText(message) && session.sentSubscribeMessages.add(message)) {
-                webSocket.sendText(message, true);
-            }
+            if (hasText(message) && session.sentSubscribeMessages.add(message)) { webSocket.sendText(message, true); }
         }
     }
 
-    private boolean hasText(String value) {
-        return Guards.hasText(value);
-    }
+    private boolean hasText(String value) { return Guards.hasText(value); }
 
     private class SourceWebSocketListener implements WebSocket.Listener {
-
         private final WsSession session;
         private final StringBuilder buffer = new StringBuilder();
-
-        private SourceWebSocketListener(WsSession session) {
-            this.session = session;
-        }
-
+        private SourceWebSocketListener(WsSession session) { this.session = session; }
         @Override
         public void onOpen(WebSocket webSocket) {
             synchronized (session) {
@@ -361,9 +331,7 @@ public class ExternalSpotWebSocketManager {
                 Set<String> subscribeMessages = new LinkedHashSet<>();
                 for (TrackedSource trackedSource : session.sources()) {
                     String message = trackedSource.source().getWebsocketSubscribeMessage();
-                    if (hasText(message)) {
-                        subscribeMessages.add(message);
-                    }
+                    if (hasText(message)) { subscribeMessages.add(message); }
                 }
                 subscribeMessages.forEach(message -> {
                     session.sentSubscribeMessages.add(message);
@@ -372,7 +340,6 @@ public class ExternalSpotWebSocketManager {
                 webSocket.request(1);
             }
         }
-
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             if (session.listener != this) return CompletableFuture.completedFuture(null);
@@ -386,7 +353,6 @@ public class ExternalSpotWebSocketManager {
             webSocket.request(1);
             return CompletableFuture.completedFuture(null);
         }
-
         @Override
         public CompletionStage<?> onPing(WebSocket webSocket, ByteBuffer message) {
             if (session.listener != this) return CompletableFuture.completedFuture(null);
@@ -394,7 +360,6 @@ public class ExternalSpotWebSocketManager {
             webSocket.request(1);
             return webSocket.sendPong(message);
         }
-
         @Override
         public CompletionStage<?> onPong(WebSocket webSocket, ByteBuffer message) {
             if (session.listener != this) return CompletableFuture.completedFuture(null);
@@ -402,13 +367,11 @@ public class ExternalSpotWebSocketManager {
             webSocket.request(1);
             return CompletableFuture.completedFuture(null);
         }
-
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
             scheduleReconnect(session, "closed status=" + statusCode + " reason=" + reason, this);
             return CompletableFuture.completedFuture(null);
         }
-
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
             scheduleReconnect(session, "error: " + error.getMessage(), this);
@@ -426,19 +389,12 @@ public class ExternalSpotWebSocketManager {
         private final AtomicBoolean reconnectScheduled = new AtomicBoolean();
         private final AtomicInteger reconnectAttempts = new AtomicInteger();
         private final AtomicLong lastFrameEpochMillis = new AtomicLong(System.currentTimeMillis());
-
         private WsSession(String url, List<TrackedSource> sources) {
             this.url = url;
             updateSources(sources);
         }
-
-        private void updateSources(List<TrackedSource> latestSources) {
-            sources = List.copyOf(latestSources);
-        }
-
-        private List<TrackedSource> sources() {
-            return sources;
-        }
+        private void updateSources(List<TrackedSource> latestSources) { sources = List.copyOf(latestSources); }
+        private List<TrackedSource> sources() { return sources; }
     }
 
     private record TrackedSource(String instrumentId, IndexPriceProperties.SourceConfig source) {

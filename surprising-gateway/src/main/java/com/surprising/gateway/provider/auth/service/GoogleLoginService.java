@@ -1,12 +1,11 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.GoogleIdentityClient;
-import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
 import com.surprising.gateway.provider.auth.model.LoginResult;
-import com.surprising.gateway.provider.auth.repository.GoogleLoginRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
+import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Base64;
 import org.springframework.stereotype.Service;

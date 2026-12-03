@@ -1,13 +1,12 @@
 package com.surprising.aeron.registry;
 
-import com.surprising.aeron.protocol.CoreGuards;
 import com.alibaba.nacos.api.PropertyKeyConst;
 import com.alibaba.nacos.api.naming.NamingFactory;
 import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.api.naming.pojo.Instance;
 import com.surprising.aeron.config.ClusterTopology;
 import com.surprising.aeron.controller.ClusterRoleChangeListener;
-import com.surprising.aeron.protocol.ProductLineClusterLayout;
+import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
 import io.aeron.cluster.service.Cluster;
 import java.net.InetAddress;
@@ -118,14 +117,12 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         int nodeId = topology.nodeId();
         int clientPort = ProductLineClusterLayout.port(productLine, nodeId, ProductLineClusterLayout.CLIENT_FACING_OFFSET);
         String host = resolveHost();
-
         Instance instance = new Instance();
         instance.setIp(host);
         instance.setPort(clientPort);
         instance.setClusterName(properties.clusterName());
         instance.setHealthy(true);
         instance.setWeight(1.0);
-
         Map<String, String> metadata = new HashMap<>();
         metadata.put("productLine", productLine.name());
         metadata.put("clusterId", String.valueOf(ProductLineClusterLayout.clusterId(productLine)));
@@ -136,7 +133,6 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         metadata.put("memberFacingPort", String.valueOf(ProductLineClusterLayout.port(productLine, nodeId, 3)));
         metadata.put("logPort", String.valueOf(ProductLineClusterLayout.port(productLine, nodeId, 4)));
         metadata.put("transferPort", String.valueOf(ProductLineClusterLayout.port(productLine, nodeId, 5)));
-
         instance.setMetadata(metadata);
         return instance;
     }
@@ -147,9 +143,7 @@ public class AeronNodeRegistrationService implements SmartInitializingSingleton,
         if ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host)) {
             try {
                 return InetAddress.getLocalHost().getHostAddress();
-            } catch (Exception ignored) {
-                return "127.0.0.1";
-            }
+            } catch (Exception ignored) { return "127.0.0.1"; }
         }
         return host;
     }

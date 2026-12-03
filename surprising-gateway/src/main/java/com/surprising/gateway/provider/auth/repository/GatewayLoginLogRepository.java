@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;

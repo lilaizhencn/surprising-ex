@@ -2,8 +2,7 @@ package com.surprising.gateway.provider.content.service;
 
 import com.surprising.gateway.provider.content.client.ContentR2Storage;
 import com.surprising.gateway.provider.content.config.ContentMediaProperties;
-import com.surprising.gateway.provider.content.repository.ContentMediaRepository;
-import com.surprising.gateway.provider.content.repository.ContentMediaReferenceRepository;
+import com.surprising.gateway.provider.content.repository.*;
 import java.time.Duration;
 import java.time.Instant;
 import org.slf4j.Logger;

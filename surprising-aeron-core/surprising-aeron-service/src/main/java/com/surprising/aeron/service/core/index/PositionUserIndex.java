@@ -1,17 +1,14 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.query.QueryTooLargeException;
-
-import com.surprising.aeron.service.order.*;
-
-import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.config.LaneTopology;
-import com.surprising.aeron.model.CoreStateModels.CorePositionState;
+import com.surprising.aeron.config.*;
 import com.surprising.aeron.model.InstrumentId;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import com.surprising.aeron.model.CoreStateModels.CorePositionState;
+import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
+import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
+import com.surprising.aeron.service.query.QueryTooLargeException;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeSet;

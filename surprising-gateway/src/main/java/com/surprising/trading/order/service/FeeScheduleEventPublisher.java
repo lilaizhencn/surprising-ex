@@ -1,9 +1,8 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import java.time.Instant;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Service;
 /** 进程内直接更新费率 JVM 快照并异步投影到仓储，不再经由 Kafka 自发自收。 */
 @Service
 public class FeeScheduleEventPublisher {
-
     private final FeeScheduleSnapshotCache snapshotCache;
     private final OrderFeeRepository projectionRepository;
 
@@ -32,8 +30,6 @@ public class FeeScheduleEventPublisher {
                 schedule.updatedAt() == null ? Instant.now() : schedule.updatedAt());
         FeeScheduleSnapshotCache.ApplyResult result = snapshotCache.apply(event);
         Guards.rejectStateIf(result == FeeScheduleSnapshotCache.ApplyResult.CONFLICT, "费率 JVM 快照同一修订号出现不同状态");
-        if (projectionRepository != null) {
-            projectionRepository.project(event.schedule());
-        }
+        if (projectionRepository != null) { projectionRepository.project(event.schedule()); }
     }
 }

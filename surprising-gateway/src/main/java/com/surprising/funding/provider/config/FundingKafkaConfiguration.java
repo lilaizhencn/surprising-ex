@@ -9,7 +9,6 @@ import org.springframework.kafka.core.ProducerFactory;
 
 @Configuration
 public class FundingKafkaConfiguration {
-
     @Bean
     public ProducerFactory<String, Object> fundingProducerFactory(
             @Qualifier("gatewaySharedJsonProducerFactory") ProducerFactory<String, Object> shared) {

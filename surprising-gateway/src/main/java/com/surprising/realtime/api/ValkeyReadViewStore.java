@@ -1,14 +1,12 @@
 package com.surprising.realtime.api;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
-
+import com.surprising.trading.api.utils.Guards;
+import java.util.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
-
-import java.util.*;
 
 /** Derived, rebuildable read view. Every mutation is atomic within one user hash slot. */
 public final class ValkeyReadViewStore {
@@ -58,22 +56,16 @@ public final class ValkeyReadViewStore {
                     """,
                     Long.class);
 
-    public ValkeyReadViewStore(StringRedisTemplate redis) {
-        this.redis = redis;
-    }
+    public ValkeyReadViewStore(StringRedisTemplate redis) { this.redis = redis; }
 
     public void unavailable(ProductLine product, long user) {
         redis.opsForHash().put(keys(product, user).getFirst(), "@invalid", "snapshot_unavailable");
         redis.expire(keys(product, user).getFirst(), java.time.Duration.ofHours(1));
     }
 
-    public boolean apply(RealtimeFrame frame) {
-        return applyBatch(List.of(frame)) > 0;
-    }
+    public boolean apply(RealtimeFrame frame) { return applyBatch(List.of(frame)) > 0; }
 
-    public long applyBatch(List<RealtimeFrame> frames) {
-        return applyBatch(frames, 0);
-    }
+    public long applyBatch(List<RealtimeFrame> frames) { return applyBatch(frames, 0); }
 
     public long applyBatch(List<RealtimeFrame> frames, long exportSequence) {
         if (frames.isEmpty()) return 0;
@@ -152,13 +144,9 @@ public final class ValkeyReadViewStore {
         return args.toArray();
     }
 
-    private static byte[] utf8(String value) {
-        return value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-    }
+    private static byte[] utf8(String value) { return value.getBytes(java.nio.charset.StandardCharsets.UTF_8); }
 
-    public boolean install(List<RealtimeFrame> snapshot, long receivedAt) {
-        return install(snapshot, receivedAt, "0");
-    }
+    public boolean install(List<RealtimeFrame> snapshot, long receivedAt) { return install(snapshot, receivedAt, "0"); }
 
     public void sourceEpoch(ProductLine product, String epoch) {
         redis.opsForValue().set("rt:source:" + product.name(), epoch);
@@ -258,10 +246,7 @@ public final class ValkeyReadViewStore {
                 List<RealtimeFrame> frames) {
             this(status, snapshotVersion, snapshotAt, frames, RealtimeVersion.of(0, 0));
         }
-
-        public long exportSequence() {
-            return Long.parseLong(exportVersion.substring(0, 19));
-        }
+        public long exportSequence() { return Long.parseLong(exportVersion.substring(0, 19)); }
     }
 
     public static long exportSequence(RealtimeFrame end) {
@@ -272,9 +257,7 @@ public final class ValkeyReadViewStore {
                 : 0;
     }
 
-    private static String field(RealtimeFrame f) {
-        return f.kind() + ":" + f.entityId();
-    }
+    private static String field(RealtimeFrame f) { return f.kind() + ":" + f.entityId(); }
 
     private static String encode(RealtimeFrame f) {
         return Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(f));

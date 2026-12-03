@@ -2,17 +2,15 @@ package com.surprising.gateway.provider.reconciliation;
 
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-
 @Component
 public class EmergencyAlertNotifier {
-
     private static final Logger log = LoggerFactory.getLogger(EmergencyAlertNotifier.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
             .withZone(ZoneId.of("UTC"));
@@ -36,7 +34,6 @@ public class EmergencyAlertNotifier {
         sb.append("❌ <b>负余额账户数:</b> <code>").append(result.negativeBalanceCount()).append("</code>\n");
         sb.append("💸 <b>在途提现挂起数:</b> <code>").append(result.pendingWithdrawalsCount()).append("</code>\n");
         sb.append("💰 <b>轧差偏差金额:</b> <code>").append(result.totalDiscrepancyUsdt()).append(" USDT</code>\n\n");
-
         if (result.discrepancies() != null && !result.discrepancies().isEmpty()) {
             sb.append("🔍 <b>异常快照详情:</b>\n");
             for (int i = 0; i < Math.min(result.discrepancies().size(), 5); i++) {
@@ -44,7 +41,6 @@ public class EmergencyAlertNotifier {
             }
         }
         sb.append("\n<b>处置动作:</b> 全平台 API、Web 与 Telegram 提现通道已强制关闭，请值班技术与风控人员立即登录核查！");
-
         sendTelegramAlert(sb.toString());
     }
 

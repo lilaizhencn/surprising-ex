@@ -1,17 +1,16 @@
 package com.surprising.gateway.provider.reconciliation;
 
+import com.surprising.jpa.JpaSqlOperations;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import com.surprising.jpa.JpaSqlOperations;
-import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 /**
  * 资金平账与提现核查服务
@@ -22,7 +21,6 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Service
 public class FundCheckService {
-
     private static final Logger log = LoggerFactory.getLogger(FundCheckService.class);
 
     private final JpaSqlOperations jdbc;
@@ -41,7 +39,6 @@ public class FundCheckService {
         this.jdbc = jdbc;
         this.circuitBreaker = circuitBreaker;
         this.alertNotifier = alertNotifier;
-
         if (meterRegistry != null) {
             Gauge.builder("exchange.financial.reconciliation.healthy", fundCheckHealthyGauge, AtomicInteger::get)
                     .description("Fund check health status (1=OK, 0=MISMATCH/STOPPED)")
@@ -61,13 +58,11 @@ public class FundCheckService {
     public FundCheckResult checkFunds() {
         long start = System.currentTimeMillis();
         log.info("[FUND-CHECK] 开始执行高频资金总账审计核对...");
-
         List<String> discrepancies = new ArrayList<>();
         long accountsChecked = 0;
         long negativeCount = 0;
         long pendingWithdrawals = 0;
         BigDecimal discrepancyUsdt = BigDecimal.ZERO;
-
         try {
             // 1. 检查是否存在负余额账户（严重违规/穿仓）
             String negativeCheckSql = "SELECT user_id, asset, balance_after_units, entry_id " +
@@ -77,7 +72,6 @@ public class FundCheckService {
                     "    FROM account_ledger_entries " +
                     ") t " +
                     "WHERE rn = 1 AND balance_after_units < 0";
-
             try {
                 var negativeRows = jdbc.query(negativeCheckSql, (rs, rowNum) ->
                         String.format("UID %d 币种 %s 出现负余额: %d units (最新流水 entryId=%d)",
@@ -95,7 +89,6 @@ public class FundCheckService {
                 log.error("[FUND-CHECK] 负余额穿仓核查失败: {}", ex.getMessage(), ex);
                 discrepancies.add("负余额穿仓核查异常: " + ex.getMessage());
             }
-
             // 2. 统计已检查的总账账户数
             try {
                 String countSql = "SELECT COUNT(DISTINCT user_id) FROM account_ledger_entries";
@@ -105,7 +98,6 @@ public class FundCheckService {
                 log.error("[FUND-CHECK] 查询总账账户数失败: {}", ex.getMessage(), ex);
                 discrepancies.add("总账账户统计异常: " + ex.getMessage());
             }
-
             // 3. 统计在途提现记录数
             try {
                 String pendingWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " +
@@ -116,7 +108,6 @@ public class FundCheckService {
                 log.error("[FUND-CHECK] 查询在途提现记录数失败: {}", ex.getMessage(), ex);
                 discrepancies.add("在途提现统计异常: " + ex.getMessage());
             }
-
             // 4. 核对已完成但缺失托管钱包提现单号的幽灵提现记录
             try {
                 String orphanWithdrawalSql = "SELECT COUNT(*) FROM gateway_wallet_withdrawals " +
@@ -129,15 +120,12 @@ public class FundCheckService {
                 log.error("[FUND-CHECK] 核对幽灵提现记录失败: {}", ex.getMessage(), ex);
                 discrepancies.add("核对幽灵提现异常: " + ex.getMessage());
             }
-
         } catch (Exception ex) {
             log.error("[FUND-CHECK] 资金核查过程中发生未捕获异常: {}", ex.getMessage(), ex);
             discrepancies.add("资金核查执行异常: " + ex.getMessage());
         }
-
         long durationMs = System.currentTimeMillis() - start;
         boolean healthy = discrepancies.isEmpty() && negativeCount == 0;
-
         FundCheckResult result;
         if (healthy) {
             result = FundCheckResult.healthy(accountsChecked, pendingWithdrawals, durationMs);
@@ -152,17 +140,13 @@ public class FundCheckService {
             fundCheckHealthyGauge.set(0);
             negativeAccountsGauge.set((int) negativeCount);
             discrepancyGauge.set(discrepancyUsdt);
-
             String stopReason = "资金核查异常: 发现 " + negativeCount + " 个负余额穿仓账户，" + discrepancies.size() + " 项差异";
             log.error("[FUND-CHECK] ❌ 资金核查不平！立即熔断全平台提现！原因: {}", stopReason);
-
             // 1. 立即停机提现通道
             circuitBreaker.triggerEmergencyStop(stopReason);
-
             // 2. 并发向 Telegram 报警群与管理员发送最高等级事故警报
             alertNotifier.broadcastFundCheckAlert(result);
         }
-
         return result;
     }
 }

@@ -1,6 +1,5 @@
 package com.surprising.instrument.api.model;
 
-
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import java.time.Instant;
 import java.util.List;
@@ -60,7 +59,6 @@ public record InstrumentResponse(
         List<RiskLimitBracket> riskLimitBrackets,
         List<IndexSourceConfig> indexSources,
         long lastChangeId) {
-
     public InstrumentResponse {
         if (instrumentId <= 0) throw new IllegalArgumentException("instrumentId must be positive");
         supportedOrderTypes = supportedOrderTypes == null ? List.of() : List.copyOf(supportedOrderTypes);
@@ -130,9 +128,7 @@ public record InstrumentResponse(
      * 校验非空并返回不可变合约快照（所有集合已在紧凑构造器中不可变复制，零拷贝复用）。
      */
     public static InstrumentResponse immutableCopy(InstrumentResponse value) {
-        if (value == null) {
-            throw new IllegalArgumentException("instrument snapshot is required");
-        }
+        if (value == null) { throw new IllegalArgumentException("instrument snapshot is required"); }
         return value;
     }
 }

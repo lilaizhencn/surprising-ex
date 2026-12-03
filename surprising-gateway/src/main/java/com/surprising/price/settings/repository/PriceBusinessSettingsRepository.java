@@ -1,8 +1,7 @@
 package com.surprising.price.settings.repository;
 
 import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.price.settings.model.PriceBusinessSettings;
-import com.surprising.price.settings.model.PriceSettingsSnapshot;
+import com.surprising.price.settings.model.*;
 import com.surprising.product.api.ProductLine;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,7 +15,6 @@ import tools.jackson.databind.ObjectReader;
 /** 只访问 price_business_settings；JSON 编解码限于此持久化边界。 */
 @Repository
 public class PriceBusinessSettingsRepository {
-
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
     private final ObjectReader settingsReader;

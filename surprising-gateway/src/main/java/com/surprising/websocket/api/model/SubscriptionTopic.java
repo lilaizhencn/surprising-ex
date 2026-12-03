@@ -1,11 +1,10 @@
 package com.surprising.websocket.api.model;
 
-
-import java.util.Objects;
+import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.api.model.WsApiModels.*;
-import com.surprising.product.api.ProductLine;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 public record SubscriptionTopic(
@@ -15,7 +14,6 @@ public record SubscriptionTopic(
         Long userId,
         ProductLine productLine,
         Integer depth) {
-
     public static final String WILDCARD = "*";
     public static final int MAX_DEPTH = 50;
     private static final Pattern PERIOD_PATTERN = Pattern.compile("[0-9]{1,3}[mhdw]");
@@ -48,14 +46,10 @@ public record SubscriptionTopic(
         return new SubscriptionTopic(channel, instrumentId, period, userId, productLine, depth);
     }
 
-    public int effectiveDepth() {
-        return Objects.requireNonNullElse(depth, MAX_DEPTH);
-    }
+    public int effectiveDepth() { return Objects.requireNonNullElse(depth, MAX_DEPTH); }
 
     private static Integer normalizeDepth(Integer depth, WsChannel channel) {
-        if (channel != WsChannel.DEPTH || depth == null) {
-            return null;
-        }
+        if (channel != WsChannel.DEPTH || depth == null) { return null; }
         Guards.rejectIf(depth < 1 || depth > MAX_DEPTH, "depth must be between 1 and " + MAX_DEPTH);
         return depth;
     }
@@ -68,35 +62,23 @@ public record SubscriptionTopic(
 
     private static String normalizeInstrumentId(String instrumentId, WsChannel channel) {
         if (channel == WsChannel.MARKET_LIST) {
-            if (Guards.isBlank(instrumentId) || WILDCARD.equals(instrumentId.trim())) {
-                return WILDCARD;
-            }
+            if (Guards.isBlank(instrumentId) || WILDCARD.equals(instrumentId.trim())) { return WILDCARD; }
         }
-        if (!channel.isPublicChannel() && (Guards.isBlank(instrumentId))) {
-            return WILDCARD;
-        }
+        if (!channel.isPublicChannel() && (Guards.isBlank(instrumentId))) { return WILDCARD; }
         Guards.requireNonBlank(instrumentId, "instrumentId is required for channel " + channel.code());
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        if (!channel.isPublicChannel() && WILDCARD.equals(normalized)) {
-            return WILDCARD;
-        }
+        if (!channel.isPublicChannel() && WILDCARD.equals(normalized)) { return WILDCARD; }
         Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "invalid instrumentId: " + instrumentId);
         return normalized;
     }
 
     private static ProductLine parseProductLine(String value) {
-        if (Guards.isBlank(value)) {
-            return null;
-        }
+        if (Guards.isBlank(value)) { return null; }
         String normalized = value.trim().toUpperCase(Locale.ROOT);
         ProductLine byAccountType = ProductLine.fromAccountTypeCode(normalized).orElse(null);
-        if (byAccountType != null) {
-            return byAccountType;
-        }
+        if (byAccountType != null) { return byAccountType; }
         ProductLine byContractType = ProductLine.fromContractTypeCode(normalized).orElse(null);
-        if (byContractType != null) {
-            return byContractType;
-        }
+        if (byContractType != null) { return byContractType; }
         String enumName = normalized.replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {
             if (productLine.name().equals(enumName) || productLine.topicSegment().equalsIgnoreCase(value.trim())) {
@@ -107,9 +89,7 @@ public record SubscriptionTopic(
     }
 
     private static String normalizePeriod(String period, WsChannel channel) {
-        if (channel != WsChannel.CANDLES) {
-            return null;
-        }
+        if (channel != WsChannel.CANDLES) { return null; }
         Guards.requireNonBlank(period, "period is required for candles");
         String normalized = period.trim().toLowerCase(Locale.ROOT);
         Guards.rejectIf(!PERIOD_PATTERN.matcher(normalized).matches(), "invalid candle period: " + period);

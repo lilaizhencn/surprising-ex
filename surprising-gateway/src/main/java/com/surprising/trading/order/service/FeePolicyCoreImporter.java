@@ -1,23 +1,17 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.client.ResultUnknownException;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.TradingCommandCodec;
-
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
 public final class FeePolicyCoreImporter {
-
     private final OrderAeronGateway aeron;
 
-    public FeePolicyCoreImporter(OrderAeronGateway aeron) {
-        this.aeron = aeron;
-    }
+    public FeePolicyCoreImporter(OrderAeronGateway aeron) { this.aeron = aeron; }
 
     public void importPolicy(FeeScheduleResponse policy) {
         long revision = policy.updatedAt().toEpochMilli();

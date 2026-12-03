@@ -37,5 +37,4 @@ public final class ApiKeyModels {
             this(apiKey, label, permissions, status, ipAllowlist, createdAt, lastUsedAt, revokedAt, null);
         }
     }
-
 }

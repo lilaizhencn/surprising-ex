@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 @ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CommittedFundingPaymentRepository {
-
     private final JpaSqlOperations jdbc;
 
     public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }

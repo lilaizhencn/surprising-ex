@@ -2,13 +2,11 @@ package com.surprising.candlestick.provider.controller;
 
 import com.surprising.candlestick.api.CandlestickApiPaths;
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
-import com.surprising.candlestick.provider.service.CandleQueryService;
-import com.surprising.candlestick.provider.service.RecentTradeQueryService;
+import com.surprising.candlestick.provider.service.*;
 import jakarta.validation.Valid;
 import java.time.Instant;
-import org.springframework.http.HttpStatus;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -19,7 +17,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Validated
 @RestController
 public class CandlestickController {
-
     private final CandleQueryService candleQueryService;
     private final RecentTradeQueryService recentTradeQueryService;
     private final com.surprising.candlestick.provider.config.CandlestickProperties properties;

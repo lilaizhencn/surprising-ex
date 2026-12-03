@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 public class RuntimeController {
-
     private final GatewayProductServices products;
 
     public RuntimeController(GatewayProductServices products) {
@@ -26,7 +25,5 @@ public class RuntimeController {
     }
 
     @GetMapping("/api/v1/time")
-    public Map<String, Long> time() {
-        return Map.of("serverTime", System.currentTimeMillis());
-    }
+    public Map<String, Long> time() { return Map.of("serverTime", System.currentTimeMillis()); }
 }

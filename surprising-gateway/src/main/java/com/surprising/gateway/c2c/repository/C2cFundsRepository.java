@@ -1,11 +1,11 @@
 package com.surprising.gateway.c2c.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.c2c.model.C2cAdminRows.FundIntent;
 import com.surprising.gateway.c2c.model.C2cModels.C2cFundTotals;
 import com.surprising.gateway.c2c.model.C2cProfileRows.Escrow;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.UUID;

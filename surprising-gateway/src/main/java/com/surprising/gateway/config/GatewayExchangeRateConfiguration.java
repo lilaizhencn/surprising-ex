@@ -1,14 +1,10 @@
 package com.surprising.gateway.config;
 
-import com.surprising.price.index.client.ExternalSpotPriceClient;
-import com.surprising.price.index.client.ExternalSpotWebSocketManager;
-import com.surprising.price.index.client.FiatRateClient;
+import com.surprising.price.index.client.*;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.controller.ExchangeRateController;
 import com.surprising.price.index.repository.ExchangeRateRepository;
-import com.surprising.price.index.service.ExchangeRateService;
-import com.surprising.price.index.service.ExchangeRateSnapshotCache;
-import com.surprising.price.index.service.LatestSourceQuoteStore;
+import com.surprising.price.index.service.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -23,7 +19,6 @@ import tools.jackson.databind.ObjectMapper;
 @Configuration(proxyBeanMethods = false)
 @Import({ExchangeRateRepository.class, ExchangeRateSnapshotCache.class, ExchangeRateController.class, LatestSourceQuoteStore.class})
 public class GatewayExchangeRateConfiguration {
-
     private static IndexPriceProperties bindHttpAndFiat(Environment environment) {
         var properties = new IndexPriceProperties();
         var binder = Binder.get(environment);

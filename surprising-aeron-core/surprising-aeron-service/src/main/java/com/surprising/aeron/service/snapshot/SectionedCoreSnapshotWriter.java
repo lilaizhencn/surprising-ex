@@ -1,15 +1,10 @@
 package com.surprising.aeron.service.snapshot;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.ProductLineWireCode;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCore;
-import com.surprising.aeron.service.matcher.OrderBookSnapshot;
-import com.surprising.aeron.service.matcher.OrderBookSnapshotCodec;
+import com.surprising.aeron.service.matcher.*;
 import com.surprising.aeron.service.result.CommandResultLog;
-import com.surprising.aeron.service.snapshot.state.AccountLaneSnapshot;
-import com.surprising.aeron.service.snapshot.state.CoreFeePolicySnapshotCodec;
-import com.surprising.aeron.service.snapshot.state.CoreTransferSnapshotCodec;
-import com.surprising.aeron.service.snapshot.state.TradingStateSnapshotCodec;
+import com.surprising.aeron.service.snapshot.state.*;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -83,7 +78,6 @@ public final class SectionedCoreSnapshotWriter {
             totalLength = Math.addExact(totalLength, payload.length);
         }
         CoreGuards.rejectIf(totalLength > maximumSnapshotBytes, "core snapshot exceeds maximum size");
-
         byte[] envelope = ByteBuffer.allocate(SectionedCoreSnapshotCodec.ENVELOPE_LENGTH).order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(SectionedCoreSnapshotCodec.MAGIC)
                 .putShort((short) SectionedCoreSnapshotCodec.VERSION)

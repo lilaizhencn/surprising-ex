@@ -1,8 +1,8 @@
 package com.surprising.trading.maintenance.model;
 
-import com.surprising.trading.api.utils.Guards;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.util.UUID;
 
 /** 已绑定的维护意图；价格与范围组合属于业务规则，Service在持久化前校验。 */

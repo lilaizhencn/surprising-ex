@@ -1,17 +1,13 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.c2c.storage.C2cR2Storage;
 import com.surprising.gateway.c2c.exception.C2cProblem;
-import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
-
 import com.surprising.gateway.c2c.model.C2cModels.*;
-
-import com.surprising.gateway.c2c.repository.C2cAttachmentRepository;
-import com.surprising.gateway.c2c.repository.C2cMessageRepository;
-import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.gateway.c2c.repository.*;
+import com.surprising.gateway.c2c.storage.C2cR2Storage;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.exception.GatewayExceptions.KycDocumentStorageException;
+import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.trading.api.utils.Guards;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;

@@ -1,8 +1,8 @@
 package com.surprising.gateway.provider.announcement.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -11,7 +11,6 @@ import tools.jackson.databind.ObjectMapper;
 /** 只访问gateway_announcement_audit；快照由Service聚合，本类负责JSON持久化。 */
 @Repository
 public class AnnouncementAuditRepository {
-
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
 

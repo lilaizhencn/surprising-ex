@@ -1,7 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
-import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.protocol.ProtocolException;
+import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
@@ -75,12 +74,10 @@ public final class SectionedCoreSnapshotCodec {
         private final List<byte[]> chunks;
         @Getter
         private final int length;
-
         public SectionedSnapshot(List<byte[]> chunks, int length) {
             this.chunks = List.copyOf(chunks);
             this.length = length;
         }
-
         public byte[] toByteArray() {
             byte[] snapshot = new byte[length];
             int offset = 0;

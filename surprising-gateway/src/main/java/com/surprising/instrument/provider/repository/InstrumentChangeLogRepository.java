@@ -1,10 +1,9 @@
 package com.surprising.instrument.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.utils.Guards;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -13,16 +12,11 @@ import org.springframework.stereotype.Repository;
 /** Append-only operational evidence, never a source of executable historical configurations. */
 @Repository
 public class InstrumentChangeLogRepository {
-
     private final JpaSqlOperations jdbc;
 
-    public InstrumentChangeLogRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
-    }
+    public InstrumentChangeLogRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
 
-    public long nextId() {
-        return jdbc.queryForObject("SELECT nextval('instrument_change_log_sequence')", Long.class);
-    }
+    public long nextId() { return jdbc.queryForObject("SELECT nextval('instrument_change_log_sequence')", Long.class); }
 
     public void append(ProductLine line, int instrumentId, String symbol, long id, String operator, String reason,
                        Instant now, String before, String after) {

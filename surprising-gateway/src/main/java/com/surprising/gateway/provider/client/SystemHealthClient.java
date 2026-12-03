@@ -36,9 +36,7 @@ public class SystemHealthClient {
                         false, status, null, Duration.between(startedAt, Instant.now()).toMillis(), null, null);
             }
             HttpHeaders headers = new HttpHeaders();
-            if (route.hasBasicAuth()) {
-                headers.setBasicAuth(route.getBasicAuthUsername(), route.getBasicAuthPassword());
-            }
+            if (route.hasBasicAuth()) headers.setBasicAuth(route.getBasicAuthUsername(), route.getBasicAuthPassword());
             ResponseEntity<String> response = GatewayRestCalls.exchange(
                     restClient, healthUri, HttpMethod.GET, headers, null, String.class);
             long latencyMs = Duration.between(startedAt, Instant.now()).toMillis();
@@ -84,10 +82,7 @@ public class SystemHealthClient {
     }
 
     private static String truncate(String value, int maxLength) {
-        if (value == null || value.length() <= maxLength) {
-            return value;
-        }
+        if (value == null || value.length() <= maxLength) { return value; }
         return value.substring(0, maxLength);
     }
-
 }

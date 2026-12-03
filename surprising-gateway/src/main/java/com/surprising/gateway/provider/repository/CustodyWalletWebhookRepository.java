@@ -1,16 +1,14 @@
 package com.surprising.gateway.provider.repository;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class CustodyWalletWebhookRepository {
     private final JpaSqlOperations jdbcTemplate;
-    public CustodyWalletWebhookRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
-    }
+    public CustodyWalletWebhookRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
     public ClaimResult claim(String eventId, String eventType, String bodySha256, Instant now) {
         int inserted = jdbcTemplate.update("""
                 INSERT INTO gateway_wallet_webhook_events (event_id, event_type, body_sha256, status, attempts, received_at, updated_at)

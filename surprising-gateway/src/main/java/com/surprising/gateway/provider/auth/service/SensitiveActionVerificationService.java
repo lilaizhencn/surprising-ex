@@ -1,11 +1,10 @@
 package com.surprising.gateway.provider.auth.service;
 
-import com.surprising.trading.api.utils.Guards;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
-
 import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
-import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
@@ -14,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class SensitiveActionVerificationService {
-
     private static final String PURPOSE = "SENSITIVE_ACTION";
     private static final Set<String> MANDATORY_SCENES = Set.of("WITHDRAWAL", "API_WITHDRAWAL");
     private static final Set<String> ALWAYS_VERIFIED_SCENES = Set.of("SECURITY_SETTINGS");
@@ -60,9 +58,7 @@ public class SensitiveActionVerificationService {
     @Transactional
     public boolean verify(long userId, String sceneCode, String emailCode, String totpCode, Instant now) {
         String normalizedScene = normalizeScene(sceneCode);
-        if (!isEnabled(userId, normalizedScene) && !ALWAYS_VERIFIED_SCENES.contains(normalizedScene)) {
-            return true;
-        }
+        if (!isEnabled(userId, normalizedScene) && !ALWAYS_VERIFIED_SCENES.contains(normalizedScene)) { return true; }
         var user = persistence.user(userId).orElseThrow(() -> new IllegalArgumentException("user not found"));
         String destination = normalizeEmail(user.email());
         var challenge = challengeRepository.findActive(userId, PURPOSE, destination, now).orElse(null);

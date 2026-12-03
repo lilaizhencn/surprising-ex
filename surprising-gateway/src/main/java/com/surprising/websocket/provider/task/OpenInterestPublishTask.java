@@ -9,12 +9,8 @@ import org.springframework.stereotype.Component;
 public final class OpenInterestPublishTask {
     private final OpenInterestPublisher service;
 
-    public OpenInterestPublishTask(OpenInterestPublisher service) {
-        this.service = service;
-    }
+    public OpenInterestPublishTask(OpenInterestPublisher service) { this.service = service; }
 
     @Scheduled(fixedDelay = 1000)
-    public void publish() {
-        service.publish();
-    }
+    public void publish() { service.publish(); }
 }

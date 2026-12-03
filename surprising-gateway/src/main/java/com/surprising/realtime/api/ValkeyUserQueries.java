@@ -1,10 +1,9 @@
 package com.surprising.realtime.api;
 
 import com.surprising.product.api.ProductLine;
-
+import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 
 @Component
 public final class ValkeyUserQueries {

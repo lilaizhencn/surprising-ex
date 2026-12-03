@@ -25,7 +25,6 @@ import org.rocksdb.WriteBufferManager;
  * buffers and compaction remain predictable under multi-node deployments.</p>
  */
 public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
-
     public static final String BLOCK_CACHE_SIZE_BYTES_CONFIG = "surprising.candlestick.rocksdb.block.cache.size.bytes";
     public static final String WRITE_BUFFER_SIZE_BYTES_CONFIG = "surprising.candlestick.rocksdb.write.buffer.size.bytes";
     public static final String WRITE_BUFFER_MANAGER_SIZE_BYTES_CONFIG = "surprising.candlestick.rocksdb.write.buffer.manager.size.bytes";
@@ -49,7 +48,6 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
     public void setConfig(String storeName, Options options, Map<String, Object> configs) {
         List<RocksObject> resources = new ArrayList<>();
         Cache cache = sharedBlockCache(configs);
-
         BlockBasedTableConfig tableConfig = blockBasedTableConfig(options);
         tableConfig.setBlockCache(cache)
                 .setBlockSize(getLong(configs, BLOCK_SIZE_BYTES_CONFIG, 16 * 1024L))
@@ -57,13 +55,11 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
                 .setCacheIndexAndFilterBlocksWithHighPriority(true)
                 .setPinL0FilterAndIndexBlocksInCache(true)
                 .setOptimizeFiltersForMemory(true);
-
         if (getBoolean(configs, BLOOM_FILTER_ENABLED_CONFIG, true)) {
             Filter bloomFilter = new BloomFilter(getDouble(configs, BLOOM_FILTER_BITS_PER_KEY_CONFIG, 10.0d), false);
             tableConfig.setFilterPolicy(bloomFilter);
             resources.add(bloomFilter);
         }
-
         options.setTableFormatConfig(tableConfig)
                 .setWriteBufferSize(getLong(configs, WRITE_BUFFER_SIZE_BYTES_CONFIG, 64L * 1024L * 1024L))
                 .setWriteBufferManager(sharedWriteBufferManager(configs, cache))
@@ -73,15 +69,12 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
                 .setBytesPerSync(getLong(configs, BYTES_PER_SYNC_CONFIG, 1024L * 1024L))
                 .setCompressionType(compressionType(configs))
                 .setLevelCompactionDynamicLevelBytes(true);
-
         storeResources.put(storeName, resources);
     }
 
     private BlockBasedTableConfig blockBasedTableConfig(Options options) {
         TableFormatConfig existing = options.tableFormatConfig();
-        if (existing instanceof BlockBasedTableConfig blockBasedTableConfig) {
-            return blockBasedTableConfig;
-        }
+        if (existing instanceof BlockBasedTableConfig blockBasedTableConfig) { return blockBasedTableConfig; }
         return new BlockBasedTableConfig();
     }
 
@@ -137,33 +130,25 @@ public class CandlestickRocksDbConfig implements RocksDBConfigSetter {
 
     private long getLong(Map<String, Object> configs, String key, long defaultValue) {
         Object value = configs.get(key);
-        if (value instanceof Number number) {
-            return number.longValue();
-        }
+        if (value instanceof Number number) { return number.longValue(); }
         return value == null ? defaultValue : Long.parseLong(value.toString());
     }
 
     private int getInt(Map<String, Object> configs, String key, int defaultValue) {
         Object value = configs.get(key);
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
+        if (value instanceof Number number) { return number.intValue(); }
         return value == null ? defaultValue : Integer.parseInt(value.toString());
     }
 
     private double getDouble(Map<String, Object> configs, String key, double defaultValue) {
         Object value = configs.get(key);
-        if (value instanceof Number number) {
-            return number.doubleValue();
-        }
+        if (value instanceof Number number) { return number.doubleValue(); }
         return value == null ? defaultValue : Double.parseDouble(value.toString());
     }
 
     private boolean getBoolean(Map<String, Object> configs, String key, boolean defaultValue) {
         Object value = configs.get(key);
-        if (value instanceof Boolean bool) {
-            return bool;
-        }
+        if (value instanceof Boolean bool) { return bool; }
         return value == null ? defaultValue : Boolean.parseBoolean(value.toString());
     }
 }

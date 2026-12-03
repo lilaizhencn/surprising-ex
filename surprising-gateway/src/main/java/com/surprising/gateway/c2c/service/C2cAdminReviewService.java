@@ -1,25 +1,16 @@
 package com.surprising.gateway.c2c.service;
 
-import com.surprising.trading.api.utils.Guards;
-import com.surprising.gateway.c2c.model.C2cModels.*;
-import com.surprising.gateway.c2c.model.C2cAdminReviewModels.*;
-
 import com.surprising.gateway.c2c.exception.C2cProblem;
-import com.surprising.gateway.c2c.repository.C2cAdsRepository;
-import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
+import com.surprising.gateway.c2c.model.C2cAdminReviewModels.*;
+import com.surprising.gateway.c2c.model.C2cModels.*;
+import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.utils.C2cViews;
-
-import com.surprising.gateway.c2c.repository.C2cAppealRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
-import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
-import com.surprising.gateway.c2c.repository.C2cProfileRepository;
-import com.surprising.gateway.c2c.repository.C2cReportRepository;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

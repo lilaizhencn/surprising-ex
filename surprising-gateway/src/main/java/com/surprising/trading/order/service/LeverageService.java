@@ -1,25 +1,21 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.api.utils.Guards;
+import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
+import com.surprising.realtime.api.ValkeyUserQueries;
+import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
-
 import com.surprising.trading.api.model.TradingApiModels.MarginMode;
+import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import com.surprising.trading.order.repository.OrderLeverageMath;
 import java.time.Instant;
 import java.util.UUID;
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.TradingCommandCodec;
-
 import org.springframework.stereotype.Service;
-import com.surprising.realtime.api.ValkeyUserQueries;
-import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 
 @Service
 public class LeverageService {
-
     private static final long MIN_LEVERAGE_PPM = 1_000_000L;
 
     private final InstrumentSnapshotRuleLookup instrumentRuleLookup;

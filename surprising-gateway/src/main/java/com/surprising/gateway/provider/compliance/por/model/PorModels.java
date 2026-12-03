@@ -16,10 +16,7 @@ public final class PorModels {
             Instant snapshotTime
     ) {}
 
-    public record MerkleProofStep(
-            String siblingHash,
-            boolean isRightSibling
-    ) {}
+    public record MerkleProofStep(String siblingHash, boolean isRightSibling) {}
 
     public record UserPorProofResponse(
             long userId,
@@ -39,9 +36,5 @@ public final class PorModels {
             List<MerkleProofStep> proofPath
     ) {}
 
-    public record VerifyPorProofResponse(
-            boolean valid,
-            String computedRootHash,
-            String expectedRootHash
-    ) {}
+    public record VerifyPorProofResponse(boolean valid, String computedRootHash, String expectedRootHash) {}
 }

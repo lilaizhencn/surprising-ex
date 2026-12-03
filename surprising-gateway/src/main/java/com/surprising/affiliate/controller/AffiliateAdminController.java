@@ -13,7 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/v1/admin/affiliate")
 public class AffiliateAdminController {
-
   private final AuthService auth;
   private final AffiliateService service;
   private final AffiliateQueryService queries;

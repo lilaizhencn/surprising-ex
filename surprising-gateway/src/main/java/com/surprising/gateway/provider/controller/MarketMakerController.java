@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.controller;
 
-import com.surprising.gateway.provider.auth.service.AdminApprovalService;
-import com.surprising.gateway.provider.auth.service.AuthService;
+import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.client.MarketMakerClient;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.interceptor.GatewayAccessSupport;
@@ -24,7 +23,6 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @RestController
 public class MarketMakerController {
-
     private static final String ADMIN_MARKET_MAKER_PREFIX = "/api/v1/admin/market-maker";
 
     private final GatewayProperties properties;
@@ -52,7 +50,6 @@ public class MarketMakerController {
                 authService, properties, request, "admin authorization required");
         boolean readMethod = GatewayAccessSupport.isReadMethod(method.name());
         GatewayAccessSupport.enforceAdminPermission(authService, "market-maker", readMethod, identity);
-
         String bodyHash = GatewayAccessSupport.bodySha256(body, false);
         URI targetUri = marketMakerClient.resolveTargetUri(request);
         try {
@@ -80,9 +77,7 @@ public class MarketMakerController {
                                         long elapsedMs,
                                         boolean success,
                                         String error) {
-        if (adminApprovalService == null) {
-            return;
-        }
+        if (adminApprovalService == null) { return; }
         GatewayAccessSupport.recordAdminOperation(adminApprovalService, identity, "market-maker",
                 method.name(), request, target.toString(), bodyHash, statusCode, elapsedMs, success, error,
                 request.getRemoteAddr());
