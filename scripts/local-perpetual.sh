@@ -30,6 +30,8 @@ MANAGE_KAFKA=true
 KAFKA_BOOTSTRAP_SERVERS=127.0.0.1:19092
 GATEWAY_JWT_SECRET=$(openssl rand -hex 48)
 FRONTEND_PORT=5174
+# false skips the dedicated AnyTLS client and leaves price feeds on a direct connection.
+ANYTLS_ENABLED=true
 CONFIG
   echo "Created configuration: $CONFIG"
 fi
@@ -118,6 +120,85 @@ stop() {
   fi
   rm -f "$LOCAL_DIR/pids/$name.pid"
 }
+# Dedicated local price proxy. Credentials stay in the checkout; launchd starts the
+# staged copy because it cannot reliably read a program under Desktop privacy protection.
+ANYTLS_DIR="$ROOT/anytls"
+ANYTLS_PORT=27990
+ANYTLS_SERVER=43.110.44.53
+ANYTLS_SERVER_PORT=24443
+ANYTLS_SNI=aliyun-wallet
+ANYTLS_SSH_HOST=aliyun-wallet
+retire_anytls_login_item() {
+  launchctl bootout "gui/$(id -u)/com.surprising.anytls-client" >/dev/null 2>&1 ||
+    launchctl remove com.surprising.anytls-client >/dev/null 2>&1 || true
+  rm -f "$HOME/Library/LaunchAgents/com.surprising.anytls-client.plist"
+}
+stop_managed_anytls() {
+  retire_anytls_login_item
+  stop anytls
+}
+refresh_anytls() {
+  local staged="$LOCAL_DIR/anytls"
+  command -v scp >/dev/null || fail 'missing executable: scp'
+  [[ -x "$ANYTLS_DIR/sing-box" ]] || fail "missing AnyTLS client: $ANYTLS_DIR/sing-box"
+  stop_managed_anytls
+  for ((i=0;i<10;i++)); do
+    nc -z 127.0.0.1 "$ANYTLS_PORT" >/dev/null 2>&1 || break
+    sleep 1
+  done
+  nc -z 127.0.0.1 "$ANYTLS_PORT" >/dev/null 2>&1 && fail "port $ANYTLS_PORT is occupied by another process"
+  mkdir -p "$ANYTLS_DIR" "$staged"
+  chmod 700 "$ANYTLS_DIR" "$staged"
+  scp -q -o BatchMode=yes -o ConnectTimeout=20 \
+    "$ANYTLS_SSH_HOST:/etc/sing-box/cert.pem" "$ANYTLS_DIR/cert.pem.tmp"
+  scp -q -o BatchMode=yes -o ConnectTimeout=20 \
+    "$ANYTLS_SSH_HOST:/etc/sing-box/password" "$ANYTLS_DIR/password.tmp"
+  mv "$ANYTLS_DIR/cert.pem.tmp" "$ANYTLS_DIR/cert.pem"
+  mv "$ANYTLS_DIR/password.tmp" "$ANYTLS_DIR/password"
+  chmod 600 "$ANYTLS_DIR/cert.pem" "$ANYTLS_DIR/password"
+  grep -q -- '-----BEGIN CERTIFICATE-----' "$ANYTLS_DIR/cert.pem" ||
+    fail 'fetched proxy certificate is not a PEM certificate'
+  cp -p "$ANYTLS_DIR/sing-box" "$staged/sing-box"
+  cp -p "$ANYTLS_DIR/cert.pem" "$staged/cert.pem"
+  chmod 755 "$staged/sing-box"
+  chmod 600 "$staged/cert.pem"
+  python3 - "$ANYTLS_DIR" "$staged" "$ANYTLS_SERVER" "$ANYTLS_SERVER_PORT" "$ANYTLS_SNI" "$ANYTLS_PORT" <<'PY'
+import json, pathlib, sys
+source, runtime, server, server_port, sni, listen_port = sys.argv[1:]
+password = pathlib.Path(source, "password").read_text().strip("\r\n")
+if not password:
+    raise SystemExit("fetched proxy password is empty")
+def write(directory, certificate):
+    config = {
+        "log": {"level": "info", "timestamp": True},
+        "inbounds": [{
+            "type": "mixed", "tag": "local-in", "listen": "127.0.0.1",
+            "listen_port": int(listen_port),
+        }],
+        "outbounds": [{
+            "type": "anytls", "tag": "proxy",
+            "server": server, "server_port": int(server_port), "password": password,
+            "tls": {"enabled": True, "server_name": sni, "certificate_path": certificate},
+        }],
+        "route": {"final": "proxy"},
+    }
+    path = pathlib.Path(directory, "client.json")
+    path.write_text(json.dumps(config, indent=2) + "\n")
+    path.chmod(0o600)
+write(source, str(pathlib.Path(source, "cert.pem")))
+write(runtime, str(pathlib.Path(runtime, "cert.pem")))
+PY
+  if ! "$staged/sing-box" check -c "$staged/client.json" >"$LOCAL_DIR/logs/anytls-check.log" 2>&1; then
+    fail "proxy client config rejected; see $LOCAL_DIR/logs/anytls-check.log"
+  fi
+  start anytls "$staged/sing-box" run -c "$staged/client.json"
+  for ((i=0;i<20;i++)); do
+    nc -z 127.0.0.1 "$ANYTLS_PORT" >/dev/null 2>&1 && return
+    alive anytls || fail "proxy exited; see $LOCAL_DIR/logs/anytls.log"
+    sleep 1
+  done
+  fail "proxy did not listen on 127.0.0.1:$ANYTLS_PORT; see $LOCAL_DIR/logs/anytls.log"
+}
 wait_port() {
   local host="$1" port="$2"
   for ((i=0;i<90;i++)); do
@@ -153,7 +234,7 @@ case "$ACTION" in
       "http://127.0.0.1:9094/api/v1/trading/market/orderbook?instrumentId=$READINESS_INSTRUMENT_ID&depth=1" \
       >/dev/null || fail 'Core query unavailable: process may still be recovering; inspect core-node0.log'
     fi
-    for name in postgres redis kafka frontend checkpoints; do
+    for name in postgres redis kafka frontend checkpoints anytls; do
       if alive "$name"; then echo "$name=RUNNING"; else echo "$name=STOPPED_OR_EXTERNAL"; fi
     done
     echo "PAGE=http://127.0.0.1:$FRONTEND_PORT/trade/usd-perpetual"
@@ -170,6 +251,7 @@ case "$ACTION" in
     fi
     stop postgres
     stop awake
+    stop_managed_anytls
     echo "Stopped. Data retained: $LOCAL_DIR"
     exit ;;
 esac
@@ -185,9 +267,19 @@ if [[ "${MANAGE_KAFKA:-false}" == true ]]; then
   for bin in kafka-storage kafka-server-start; do command -v "$bin" >/dev/null || fail "install Kafka 4.3: missing $bin"; done
 fi
 [[ -f "$FRONTEND_DIR/node_modules/vite/bin/vite.js" ]] || fail "run npm ci in $FRONTEND_DIR first"
+if [[ "${ANYTLS_ENABLED:-true}" == true ]]; then
+  export PRICE_HTTP_PROXY_ENABLED=true
+  export PRICE_HTTP_PROXY_HOST=127.0.0.1
+  export PRICE_HTTP_PROXY_PORT="$ANYTLS_PORT"
+  refresh_anytls
+else
+  stop_managed_anytls
+fi
 # A successful repeated up is a no-op; a partially running backend must be stopped explicitly.
 if backend status > "$LOCAL_DIR/logs/status.log" 2>&1; then
   echo 'Backend already running.'
+  [[ "${ANYTLS_ENABLED:-true}" == true ]] &&
+    echo 'Proxy refreshed. Run down then up before an already running Gateway uses it.'
 else
   for pidfile in "$RUNTIME_ROOT/$RUN_ID/pids/"*.pid; do
     [[ -f "$pidfile" ]] || continue
@@ -308,6 +400,7 @@ if ! alive frontend; then
 fi
 wait_port 127.0.0.1 "$FRONTEND_PORT"
 echo 'SERVICES=ready; configure and enable maker strategies in the admin Web'
+[[ "${ANYTLS_ENABLED:-true}" == true ]] && echo "PROXY=http://127.0.0.1:$ANYTLS_PORT"
 echo "PAGE=http://127.0.0.1:$FRONTEND_PORT/trade/usd-perpetual"
 echo "CONFIG=$CONFIG"
 echo "LOGS=$RUNTIME_ROOT/$RUN_ID/logs"

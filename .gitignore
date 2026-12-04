@@ -18,3 +18,9 @@ performance-artifacts/
 surprising-gateway/config/application.yaml
 *.env
 surprising-aeron-client-*/
+
+# Local AnyTLS client. Not part of the trading source tree.
+anytls/sing-box
+anytls/password
+anytls/cert.pem
+anytls/client.json

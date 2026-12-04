@@ -10,6 +10,8 @@ Prerequisites: HotSpot JDK 27, Maven, Node, PostgreSQL 18, Kafka, and Redis/Valk
 
 The launcher runs linear-perpetual Core, Gateway, Price, Realtime, Derivatives Lifecycle, Maker, and the user Web frontend. Official local start uses one Aeron Core node, one account lane thread, and one matcher. Wallet is not started. macOS uses launchd. `build` builds the backend; the launcher prepares the running frontend copy.
 
+Each `up` refreshes the dedicated AnyTLS client used for external index prices. It copies `cert.pem` and `password` from `aliyun-wallet:/etc/sing-box/` into `anytls/`, writes `anytls/client.json`, and listens on `127.0.0.1:27990`. Gateway and Maker use that proxy. The checked-in client binary is `anytls/sing-box`; startup does not download it again. `down` stops this client. It is not a login item. Set `ANYTLS_ENABLED=false` in `local.env` to skip it.
+
 ## Persistent data and configuration
 
 On first use, the launcher creates `~/.local/share/surprising-ex/perpetual-pmm-20/local.env`. Use it for deployment parameters such as database, messaging, ports, and secrets. Keep the existing run-directory identity. Set `MANAGE_POSTGRES=false` for an externally managed database.
