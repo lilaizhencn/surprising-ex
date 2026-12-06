@@ -220,7 +220,7 @@ class TradingFeeServiceTest {
             ProductLine productLine,
             FeePolicyCoreImporter coreImporter) {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(productLine);
+        properties.setProductLine(productLine);
         return new TradingFeeService(
                 feeRepository,
                 instrumentRuleLookup,

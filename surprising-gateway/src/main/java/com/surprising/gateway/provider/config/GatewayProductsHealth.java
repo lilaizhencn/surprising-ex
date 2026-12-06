@@ -11,10 +11,8 @@ import io.aeron.driver.MediaDriver;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.UUID;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.health.contributor.*;
 import org.springframework.context.annotation.*;
-import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @Configuration(proxyBeanMethods = false)
@@ -50,14 +48,6 @@ public class GatewayProductsHealth {
                                         + UUID.randomUUID())
                         .toString();
         return SurprisingAeronClient.newMediaDriver(dir);
-    }
-
-    @Bean("gatewaySharedJsonProducerFactory")
-    public DefaultKafkaProducerFactory<String, Object> gatewaySharedJsonProducerFactory(
-            @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
-                    String defaultBootstrapServers) {
-        return new DefaultKafkaProducerFactory<>(
-                KafkaBootstrapServers.jsonProducerConfig(defaultBootstrapServers));
     }
 
     @Bean("markPriceReadiness")

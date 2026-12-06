@@ -23,7 +23,6 @@ import org.springframework.transaction.support.*;
 public class InstrumentService {
     private final InstrumentStorageService storageService;
     private final InstrumentValidator instrumentValidator;
-    private final InstrumentProperties properties;
     private final InstrumentOutboxService outboxService;
     private final MarketSummaryService marketSummaries;
     private final ApplicationEventPublisher eventPublisher;
@@ -76,7 +75,6 @@ public class InstrumentService {
         this.nanoTime = nanoTime;
         this.storageService = storageService;
         this.instrumentValidator = instrumentValidator;
-        this.properties = properties;
         this.outboxService = outboxService;
         this.marketSummaries = marketSummaries;
         this.eventPublisher = eventPublisher;

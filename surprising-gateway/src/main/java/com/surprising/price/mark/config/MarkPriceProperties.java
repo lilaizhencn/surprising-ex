@@ -2,7 +2,6 @@ package com.surprising.price.mark.config;
 
 import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -15,7 +14,7 @@ import org.springframework.validation.annotation.Validated;
 @Getter
 @Validated
 public class MarkPriceProperties {
-    @Setter private Kafka kafka = new Kafka();
+    private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Setter private volatile Calculation calculation = new Calculation();
 
     @Setter
@@ -28,12 +27,8 @@ public class MarkPriceProperties {
         this.aeron = aeron == null ? new Aeron() : aeron;
     }
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
-
     public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
+        this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
     }
 
     @Getter
@@ -73,44 +68,8 @@ public class MarkPriceProperties {
         }
     }
 
-    public String bookTickerTopic() {
-        return productTopics().bookTickerTopic();
-    }
-
-    public String matchTradesTopic() {
-        return productTopics().matchTradesTopic();
-    }
-
-    public String fundingRateTopic() {
-        return productTopics().fundingRateTopic();
-    }
-
     public boolean isFundingRateExpected() {
-        return kafka.productLine.isFundingProduct();
-    }
-
-    public String priceEventsTopic() {
-        return productTopics().priceEventsTopic();
-    }
-
-    private ProductTopicNames productTopics() {
-        return ProductTopicNames.of(kafka.productLine);
-    }
-
-    @Getter
-    public static class Kafka {
-        @Setter private String bootstrapServers;
-        private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-        @Setter private int concurrency = 2;
-        @Setter private int maxPollRecords = 500;
-
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
-
-        public String getGroupId() {
-            return ProductTopicNames.of(productLine).consumerGroup("mark-price");
-        }
+        return productLine.isFundingProduct();
     }
 
     @Getter

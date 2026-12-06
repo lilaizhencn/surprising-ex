@@ -49,7 +49,7 @@ class LifecycleApplicationContextTest {
                         "surprising.insurance.product-line=" + line,
                         "surprising.adl.product-line=" + line,
                         "surprising.price.consumer.product-line=" + line,
-                        "surprising.funding.kafka.product-line=" + line,
+                        "surprising.funding.product-line=" + line,
                         "surprising.funding.calculation.enabled=false",
                         "surprising.funding.settlement.enabled=false",
                         "surprising.liquidation.execution.enabled=false",
@@ -92,10 +92,6 @@ class LifecycleApplicationContextTest {
                                                         com.surprising.funding.provider.task
                                                                 .FundingMaintenanceTask.class))
                                 : runner)
-                .withBean(
-                        "gatewaySharedJsonProducerFactory",
-                        org.springframework.kafka.core.ProducerFactory.class,
-                        () -> mock(org.springframework.kafka.core.ProducerFactory.class))
                 .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
                 .withBean(
                         org.springframework.transaction.PlatformTransactionManager.class,

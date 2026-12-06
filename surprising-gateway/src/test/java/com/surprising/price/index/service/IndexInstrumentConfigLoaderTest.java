@@ -37,7 +37,7 @@ class IndexInstrumentConfigLoaderTest {
     @Test
     void productSnapshotSelectsConfiguredContractType() {
         IndexPriceProperties properties = new IndexPriceProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_DELIVERY);
+        properties.setProductLine(ProductLine.LINEAR_DELIVERY);
         InstrumentSnapshotCache cache = new InstrumentSnapshotCache();
         cache.replace(ProductLine.LINEAR_DELIVERY, List.of());
         IndexInstrumentConfigLoader loader = new IndexInstrumentConfigLoader(properties, cache);
@@ -66,7 +66,7 @@ class IndexInstrumentConfigLoaderTest {
             names = {"LINEAR_DELIVERY", "INVERSE_DELIVERY"})
     void deliveryKeepsItsIndexSourceWhileSettlingAndRemovesItWhenClosed(ContractType type) {
         var properties = new IndexPriceProperties();
-        properties.getKafka().setProductLine(type.productLine());
+        properties.setProductLine(type.productLine());
         var cache = new InstrumentSnapshotCache();
         cache.replace(
                 type.productLine(),

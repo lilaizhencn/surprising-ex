@@ -81,32 +81,50 @@ public final class GatewayProductServices implements AutoCloseable {
         if (!pending.isEmpty()) {
             var updated = new EnumMap<ProductLine, Runtime>(ProductLine.class);
             updated.putAll(products);
-            try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
-                var futures =
-                        new java.util.LinkedHashMap<
-                                ProductLine, java.util.concurrent.Future<Runtime>>();
-                for (var product : pending) {
-                    if (closed || Thread.currentThread().isInterrupted()) break;
-                    futures.put(product, executor.submit(() -> start(product)));
-                }
-                for (var entry : futures.entrySet()) {
-                    var product = entry.getKey();
+            if (pending.size() == 1) {
+                var product = pending.getFirst();
+                if (!closed && !Thread.currentThread().isInterrupted()) {
                     try {
-                        var runtime = entry.getValue().get();
+                        var runtime = start(product);
                         if (closed) {
                             runtime.context().close();
                         } else {
                             updated.put(product, runtime);
                         }
-                    } catch (InterruptedException interrupted) {
-                        Thread.currentThread().interrupt();
+                    } catch (RuntimeException | Error failure) {
                         failures.put(product, "初始化失败，请检查 Core 及本机服务日志；系统会自动重试");
-                    } catch (java.util.concurrent.ExecutionException execution) {
-                        failures.put(product, "初始化失败，请检查 Core 及本机服务日志；系统会自动重试");
-                        log.warn(
-                                "product activation failed product={}",
-                                product,
-                                execution.getCause());
+                        log.warn("product activation failed product={}", product, failure);
+                    }
+                }
+            } else {
+                try (var executor =
+                        java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                    var futures =
+                            new java.util.LinkedHashMap<
+                                    ProductLine, java.util.concurrent.Future<Runtime>>();
+                    for (var product : pending) {
+                        if (closed || Thread.currentThread().isInterrupted()) break;
+                        futures.put(product, executor.submit(() -> start(product)));
+                    }
+                    for (var entry : futures.entrySet()) {
+                        var product = entry.getKey();
+                        try {
+                            var runtime = entry.getValue().get();
+                            if (closed) {
+                                runtime.context().close();
+                            } else {
+                                updated.put(product, runtime);
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            failures.put(product, "初始化失败，请检查 Core 及本机服务日志；系统会自动重试");
+                        } catch (java.util.concurrent.ExecutionException execution) {
+                            failures.put(product, "初始化失败，请检查 Core 及本机服务日志；系统会自动重试");
+                            log.warn(
+                                    "product activation failed product={}",
+                                    product,
+                                    execution.getCause());
+                        }
                     }
                 }
             }
@@ -141,7 +159,6 @@ public final class GatewayProductServices implements AutoCloseable {
             mapping.setApplicationContext(child);
             mapping.afterPropertiesSet();
             awaitCoreReadiness(child);
-            awaitConsumerAssignments(child);
             requireActivationOpen(child);
             return new Runtime(child, mapping);
         } catch (RuntimeException | Error failure) {
@@ -208,35 +225,6 @@ public final class GatewayProductServices implements AutoCloseable {
         Guards.rejectStateIf(closed || !child.isActive(), "Product activation stopped");
     }
 
-    private void awaitConsumerAssignments(AnnotationConfigApplicationContext child) {
-        requireActivationOpen(child);
-        var listeners =
-                child
-                        .getBean(
-                                org.springframework.kafka.config.KafkaListenerEndpointRegistry
-                                        .class)
-                        .getListenerContainers()
-                        .stream()
-                        .filter(
-                                org.springframework.kafka.listener.MessageListenerContainer
-                                        ::isAutoStartup)
-                        .toList();
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(30);
-        while (listeners.stream()
-                .anyMatch(listener ->
-                        !listener.isRunning()
-                                || Guards.isEmpty(listener.getAssignedPartitions()))) {
-            requireActivationOpen(child);
-            Guards.rejectStateIf(System.nanoTime() >= deadline, "Kafka consumers are not assigned");
-            try {
-                java.util.concurrent.TimeUnit.MILLISECONDS.sleep(25);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("Product activation interrupted", ex);
-            }
-        }
-    }
-
     public List<ProductLine> enabled() {
         return List.copyOf(products.keySet());
     }
@@ -273,18 +261,16 @@ public final class GatewayProductServices implements AutoCloseable {
         Map<String, Object> values = new HashMap<>();
         for (String prefix :
                 List.of(
-                        "surprising.account.kafka",
-                        "surprising.trading.order.kafka",
+                        "surprising.account",
+                        "surprising.trading.order",
                         "surprising.trading.trigger",
                         "surprising.price.consumer",
-                        "surprising.websocket.kafka",
-                        "surprising.price.index.kafka",
-                        "surprising.price.mark.kafka",
+                        "surprising.price.index",
+                        "surprising.price.mark",
                         "surprising.candlestick.kafka",
                         "surprising.risk",
                         "surprising.insurance",
-                        "surprising.funding.kafka"))
-            values.put(prefix + ".product-line", product.name());
+                        "surprising.funding")) values.put(prefix + ".product-line", product.name());
         List<String> hosts =
                 (topologyProvider != null)
                         ? topologyProvider.lookupHostnames(product)

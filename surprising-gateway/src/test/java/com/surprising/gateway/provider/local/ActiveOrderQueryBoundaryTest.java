@@ -44,9 +44,9 @@ class ActiveOrderQueryBoundaryTest {
     void setup(ProductLine product) {
         line = product;
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var account = new AccountProperties();
-        account.getKafka().setProductLine(line);
+        account.setProductLine(line);
         var triggerProperties = new TriggerProperties();
         triggerProperties.setProductLine(line);
         var order = new OrderService(properties, null, core, null, null, null, null, views);

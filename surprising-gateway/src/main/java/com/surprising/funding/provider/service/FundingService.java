@@ -10,14 +10,15 @@ import com.surprising.funding.provider.model.FundingProviderModels.*;
 import com.surprising.funding.provider.repository.*;
 import com.surprising.price.api.model.PriceApiModels.PerpFundingRateEvent;
 import com.surprising.price.consumer.LatestMarkPriceCache;
+import com.surprising.price.mark.service.MarkPriceService;
+import com.surprising.realtime.api.RealtimeJsonPublisher;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -33,8 +34,9 @@ public class FundingService {
     private final FundingSettlementProjectionRepository settlementProjection;
     private final LatestMarkPriceCache markPriceCache;
     private final LatestFundingRateCache latestFundingRateCache;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final FundingAeronGateway aeron;
+    private final RealtimeJsonPublisher realtime;
+    private final MarkPriceService markPriceService;
     private final String nodeId;
     private final AeronLifecycleRetry lifecycleRetry = new AeronLifecycleRetry();
 
@@ -47,10 +49,11 @@ public class FundingService {
             FundingSettlementRateRepository settlementRepository,
             FundingPaymentRepository paymentRepository,
             LatestFundingRateCache latestFundingRateCache,
-            @Qualifier("fundingKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
             FundingAeronGateway aeron,
             FundingSettlementProjectionRepository settlementProjection,
-            LatestMarkPriceCache markPriceCache) {
+            LatestMarkPriceCache markPriceCache,
+            @Autowired(required = false) RealtimeJsonPublisher realtime,
+            @Autowired(required = false) MarkPriceService markPriceService) {
         this.settlementProjection = settlementProjection;
         this.markPriceCache = markPriceCache;
         this.properties = properties;
@@ -61,10 +64,11 @@ public class FundingService {
         this.settlementRepository = settlementRepository;
         this.paymentRepository = paymentRepository;
         this.latestFundingRateCache = latestFundingRateCache;
-        this.kafkaTemplate = kafkaTemplate;
         this.aeron = aeron;
+        this.realtime = realtime;
+        this.markPriceService = markPriceService;
         Guards.rejectIf(
-                !properties.getKafka().isFundingProductLine(),
+                !properties.isFundingProductLine(),
                 "funding provider requires a funding ProductLine");
         this.nodeId = resolveNodeId(properties.getCoordination().getNodeId());
     }
@@ -92,10 +96,19 @@ public class FundingService {
                             "PREDICTED",
                             now);
             latestFundingRateCache.update(rate);
-            kafkaTemplate.send(
-                    properties.getKafka().getFundingRateTopic(),
-                    rate.instrumentId(),
-                    fundingRateEvent(rate));
+            if (markPriceService != null) {
+                markPriceService.acceptFundingRate(fundingRateEvent(rate));
+            }
+            if (realtime != null) {
+                realtime.publish(
+                        properties.getProductLine(),
+                        RealtimeFrame.Kind.FUNDING,
+                        rate.instrumentId(),
+                        rate.instrumentId(),
+                        rate.sequence(),
+                        rate.eventTime(),
+                        rate);
+            }
         }
     }
 

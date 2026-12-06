@@ -293,7 +293,7 @@ class TradeProjectionPostgresTest {
 
     private com.surprising.trading.order.service.OrderQueryService queryService(ProductLine line) {
         var properties = new com.surprising.trading.order.config.TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         return new com.surprising.trading.order.service.OrderQueryService(
                 properties, null, null, null, repository, null);
     }

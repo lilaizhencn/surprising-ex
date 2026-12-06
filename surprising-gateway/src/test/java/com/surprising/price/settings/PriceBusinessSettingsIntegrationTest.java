@@ -30,8 +30,8 @@ class PriceBusinessSettingsIntegrationTest {
     private Instance instance(JpaSqlOperations jdbc, ProductLine line) {
         var env =
                 new MockEnvironment()
-                        .withProperty("surprising.price.index.kafka.product-line", line.name())
-                        .withProperty("surprising.price.mark.kafka.product-line", line.name())
+                        .withProperty("surprising.price.index.product-line", line.name())
+                        .withProperty("surprising.price.mark.product-line", line.name())
                         .withProperty("surprising.price.index.calculation.poll-delay-ms", "50")
                         .withProperty("surprising.price.index.fiat.enabled", "true")
                         .withProperty("surprising.price.index.http.proxy-port", "12345");

@@ -70,7 +70,7 @@ class InstrumentOrderDrainServiceTest {
             AlgoOrderService algoOrderService,
             ApplicationEventPublisher publisher) {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_DELIVERY);
+        properties.setProductLine(ProductLine.LINEAR_DELIVERY);
         return new InstrumentOrderDrainService(
                 properties, orderAdminService, algoOrderService, triggers, publisher);
     }

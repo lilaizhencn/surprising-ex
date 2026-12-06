@@ -19,7 +19,7 @@ class MarkPriceMarketSubscriptionTest {
     @Test
     void decodesCommittedBookAndTradeAndIsolatesProductLines() {
         var properties = new MarkPriceProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         var service = mock(MarkPriceService.class);
         var encodings = mock(MarkPriceEncodingService.class);
         when(encodings.currentEncoding("1"))
@@ -69,7 +69,7 @@ class MarkPriceMarketSubscriptionTest {
         }
         String channel = "aeron:udp?endpoint=127.0.0.1:" + port;
         var properties = new MarkPriceProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         var service = mock(MarkPriceService.class);
         when(service.indexSymbols()).thenReturn(java.util.Set.of());
         var encodings = mock(MarkPriceEncodingService.class);

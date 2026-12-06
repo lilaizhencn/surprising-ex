@@ -25,7 +25,7 @@ class InstrumentCoreSyncServiceTest {
     void draftCanBeRegisteredAndRecoveredBeforeListing(ProductLine line) {
         var cache = new InstrumentSnapshotCache();
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var gateway = mock(OrderAeronGateway.class);
         Map<String, RegisterInstrumentCommand> registeredCommands = new ConcurrentHashMap<>();
         when(gateway.commandOutcome(any(), any(), anyLong(), any()))
@@ -67,7 +67,7 @@ class InstrumentCoreSyncServiceTest {
     void appliesStartupAndLaterConfigurationChangesThroughTheSameCoreCommand(ProductLine line) {
         var cache = new InstrumentSnapshotCache();
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var gateway = mock(OrderAeronGateway.class);
         var sequence = new AtomicLong();
         Map<String, RegisterInstrumentCommand> registeredCommands = new ConcurrentHashMap<>();

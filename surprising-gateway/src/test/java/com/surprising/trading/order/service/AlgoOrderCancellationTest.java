@@ -206,7 +206,7 @@ class AlgoOrderCancellationTest {
                                     0,
                                     pendingChild));
             var properties = new TradingOrderProperties();
-            properties.getKafka().setProductLine(ProductLine.SPOT);
+            properties.setProductLine(ProductLine.SPOT);
             properties.getAlgo().setEnabled(true);
             when(gateway.algoOrder(7, 701))
                     .thenAnswer(call -> {

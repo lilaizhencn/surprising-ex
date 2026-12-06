@@ -2,7 +2,6 @@ package com.surprising.price.index.config;
 
 import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -16,7 +15,7 @@ import org.springframework.validation.annotation.Validated;
 @Getter
 @Validated
 public class IndexPriceProperties {
-    @Setter private Kafka kafka = new Kafka();
+    private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Setter private volatile Calculation calculation = new Calculation();
     @Setter private Http http = new Http();
     @Setter private volatile WebSocket webSocket = new WebSocket();
@@ -28,12 +27,8 @@ public class IndexPriceProperties {
     @Setter private PriceAuditProperties audit = new PriceAuditProperties();
     private List<String> requiredInstrumentIds = List.of();
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
-
     public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
+        this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
     }
 
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
@@ -45,27 +40,6 @@ public class IndexPriceProperties {
                                 .map(value -> value.trim().toUpperCase(Locale.ROOT))
                                 .distinct()
                                 .toList();
-    }
-
-    @Getter
-    public static class Kafka {
-        @Setter private String bootstrapServers;
-        private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-        @Setter private String groupId = "surprising-index-price-v1";
-        @Setter private int concurrency = 2;
-        @Setter private int maxPollRecords = 500;
-
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
-
-        public String getPriceEventsTopic() {
-            return productTopics().priceEventsTopic();
-        }
-
-        private ProductTopicNames productTopics() {
-            return ProductTopicNames.of(productLine);
-        }
     }
 
     @Getter

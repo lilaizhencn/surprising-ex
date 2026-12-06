@@ -22,7 +22,7 @@ class AccountServiceLocalSnapshotTest {
         var queries = mock(com.surprising.realtime.api.ValkeyUserQueries.class);
         var commands = mock(AccountCommandGateway.class);
         var properties = properties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var service = new AccountService(properties, commands, queries);
         when(queries.balance(line, 1001, "USDT", null))
                 .thenReturn(java.util.Optional.of(new CoreBalanceView("USDT", 800, 200)));
@@ -174,7 +174,7 @@ class AccountServiceLocalSnapshotTest {
 
     private static AccountProperties properties() {
         AccountProperties properties = new AccountProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         return properties;
     }
 

@@ -320,7 +320,7 @@ class ExpiringContractSettlementFanoutServiceTest {
 
     private static AccountProperties properties(ProductLine productLine) {
         AccountProperties properties = new AccountProperties();
-        properties.getKafka().setProductLine(productLine);
+        properties.setProductLine(productLine);
         return properties;
     }
 }

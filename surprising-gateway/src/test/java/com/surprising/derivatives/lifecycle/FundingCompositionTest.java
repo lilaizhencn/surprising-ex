@@ -35,7 +35,7 @@ class FundingCompositionTest {
                         FundingConfiguration.class, LifecycleSchedulingConfiguration.class)
                 .withPropertyValues(
                         "surprising.risk.product-line=" + line,
-                        "surprising.funding.kafka.product-line=" + line)
+                        "surprising.funding.product-line=" + line)
                 .withBean(RiskProperties.class, () -> risk)
                 .withBean(AeronClientPool.class, () -> mock(AeronClientPool.class))
                 .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
@@ -59,10 +59,6 @@ class FundingCompositionTest {
                         "derivativesInstrumentSnapshotCache",
                         InstrumentSnapshotCache.class,
                         InstrumentSnapshotCache::new)
-                .withBean(
-                        "gatewaySharedJsonProducerFactory",
-                        org.springframework.kafka.core.ProducerFactory.class,
-                        () -> mock(org.springframework.kafka.core.ProducerFactory.class))
                 .withBean(ObjectMapper.class, ObjectMapper::new);
     }
 
@@ -94,7 +90,7 @@ class FundingCompositionTest {
     @Test
     void mismatchedFundingProductFailsBeforeTasksStart() {
         context(ProductLine.LINEAR_PERPETUAL)
-                .withPropertyValues("surprising.funding.kafka.product-line=INVERSE_PERPETUAL")
+                .withPropertyValues("surprising.funding.product-line=INVERSE_PERPETUAL")
                 .run(ctx -> assertThat(ctx).hasFailed());
     }
 

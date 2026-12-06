@@ -1,7 +1,6 @@
 package com.surprising.funding.provider.config;
 
 import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.utils.ProductTopicNames;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -14,35 +13,17 @@ import org.springframework.validation.annotation.Validated;
 @Setter
 @Validated
 public class FundingProperties {
-    @Valid private Kafka kafka = new Kafka();
+    private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     @Valid private volatile Calculation calculation = new Calculation();
     @Valid private volatile Settlement settlement = new Settlement();
     @Valid private volatile Coordination coordination = new Coordination();
 
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
-
     public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
+        this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
     }
 
-    @Getter
-    public static class Kafka {
-        @Setter private String bootstrapServers;
-        private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
-
-        public void setProductLine(ProductLine productLine) {
-            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        }
-
-        public String getFundingRateTopic() {
-            return ProductTopicNames.of(productLine).fundingRateTopic();
-        }
-
-        public boolean isFundingProductLine() {
-            return productLine.isFundingProduct();
-        }
+    public boolean isFundingProductLine() {
+        return productLine.isFundingProduct();
     }
 
     @Getter

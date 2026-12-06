@@ -25,7 +25,7 @@ class BboOrderServiceTest {
         var aeron = mock(OrderAeronGateway.class);
         var validator = mock(OrderValidator.class);
         var config = new TradingOrderProperties();
-        config.getKafka().setProductLine(product);
+        config.setProductLine(product);
         var service = new OrderService(config, validator, aeron, null, gateway, null, null, null);
         when(aeron.commandOutcome(
                         eq(CoreMessageType.PLACE_ORDER),
@@ -121,7 +121,7 @@ class BboOrderServiceTest {
         var aeron = mock(OrderAeronGateway.class);
         var validator = mock(OrderValidator.class);
         var config = new TradingOrderProperties();
-        config.getKafka().setProductLine(product);
+        config.setProductLine(product);
         var service = new OrderService(config, validator, aeron, null, gateway, null, null, null);
         when(gateway.orderBookSnapshot(eq("1"), anyInt()))
                 .thenReturn(

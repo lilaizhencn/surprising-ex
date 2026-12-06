@@ -18,9 +18,9 @@ class OptionPricePipelineTest {
     @Test
     void transportsDistinctPremiumIndexAndSameExpiryForwardToCore() {
         var indexProperties = new IndexPriceProperties();
-        indexProperties.getKafka().setProductLine(ProductLine.OPTION);
+        indexProperties.setProductLine(ProductLine.OPTION);
         var markProperties = new MarkPriceProperties();
-        markProperties.getKafka().setProductLine(ProductLine.OPTION);
+        markProperties.setProductLine(ProductLine.OPTION);
         Instant now = Instant.parse("2026-10-05T10:00:00Z"), expiry = now.plusSeconds(86400);
         var source = new IndexPriceProperties.SourceConfig();
         source.setName("option-source");

@@ -56,7 +56,7 @@ class StableOrderIdentityTest {
     void placeIdentitySurvivesProviderReconstruction() {
         OrderAeronGateway aeron = Mockito.mock(OrderAeronGateway.class);
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         properties.getAeron().setNodeId(3);
         when(aeron.preflight(eq(1001L), any(PlaceOrderCommand.class)))
                 .thenReturn(
@@ -103,7 +103,7 @@ class StableOrderIdentityTest {
         OrderAeronGateway aeron = Mockito.mock(OrderAeronGateway.class);
         BracketOrderDispatcher bracketDispatcher = Mockito.mock(BracketOrderDispatcher.class);
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         properties.getAeron().setNodeId(3);
         when(aeron.preflight(eq(1001L), any(PlaceOrderCommand.class)))
                 .thenReturn(

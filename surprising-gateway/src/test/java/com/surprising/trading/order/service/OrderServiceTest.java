@@ -182,7 +182,7 @@ class OrderServiceTest {
     @EnumSource(ProductLine.class)
     void priceProtectionUsesTheCurrentProductSettingsWithoutQueryingCore(ProductLine line) {
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var service =
                 new OrderService(
                         properties, orderValidator, aeron, projection, null, null, null, null);
@@ -368,7 +368,7 @@ class OrderServiceTest {
                                 line, 1001, 7, List.of(), List.of(), List.of(position)));
         stubPlaceOutcome(gateway, line);
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
         var service =
                 new OrderService(
@@ -845,7 +845,7 @@ class OrderServiceTest {
             com.surprising.realtime.api.ValkeyUserQueries queries,
             com.surprising.trading.order.repository.TradeProjectionRepository trades) {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(productLine);
+        properties.setProductLine(productLine);
         when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
         if (queries != null)
             when(queries.require(productLine, 1001L, null)).thenReturn(readView(List.of()));

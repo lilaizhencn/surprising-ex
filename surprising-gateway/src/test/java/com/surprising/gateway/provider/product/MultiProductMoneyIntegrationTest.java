@@ -161,7 +161,7 @@ class MultiProductMoneyIntegrationTest {
         Core(ProductLine line) {
             this.line = line;
             var properties = new AccountProperties();
-            properties.getKafka().setProductLine(line);
+            properties.setProductLine(line);
             var aeron = mock(AccountAeronGateway.class);
             when(aeron.command(any(), any(), anyLong(), any()))
                     .thenAnswer(call -> {

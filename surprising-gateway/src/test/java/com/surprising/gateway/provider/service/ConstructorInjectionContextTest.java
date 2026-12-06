@@ -39,7 +39,7 @@ class ConstructorInjectionContextTest {
     void productQueriesAndLocalProxyUseTheConstructorInjectedViews(ProductLine product) {
         try (var context = new AnnotationConfigApplicationContext()) {
             var orderProperties = new TradingOrderProperties();
-            orderProperties.getKafka().setProductLine(product);
+            orderProperties.setProductLine(product);
             context.registerBean(TradingOrderProperties.class, () -> orderProperties);
             var triggerProperties = new TriggerProperties();
             triggerProperties.setProductLine(product);

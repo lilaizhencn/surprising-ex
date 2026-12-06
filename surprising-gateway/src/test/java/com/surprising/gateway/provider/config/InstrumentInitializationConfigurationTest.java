@@ -93,7 +93,7 @@ class InstrumentInitializationConfigurationTest {
 
     private ApplicationContextRunner context(ProductLine line, InstrumentService instruments) {
         var orders = new TradingOrderProperties();
-        orders.getKafka().setProductLine(line);
+        orders.setProductLine(line);
         return new ApplicationContextRunner()
                 .withUserConfiguration(SnapshotComponents.class)
                 .withBean(InstrumentService.class, () -> instruments)

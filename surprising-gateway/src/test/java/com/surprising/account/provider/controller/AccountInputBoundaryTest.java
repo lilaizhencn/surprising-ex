@@ -35,7 +35,7 @@ class AccountInputBoundaryTest {
 
     void setup(ProductLine line) {
         var properties = new AccountProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var commands =
                 new AccountCommandGateway(
                         properties, aeron, mock(BalanceAdjustmentRepository.class));

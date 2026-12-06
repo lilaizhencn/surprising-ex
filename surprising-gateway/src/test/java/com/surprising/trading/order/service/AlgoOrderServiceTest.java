@@ -13,7 +13,7 @@ class AlgoOrderServiceTest {
     @Test
     void missingCommittedAlgoIsANativeAbsenceWithoutCoreOrStoreFallback() {
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.SPOT);
+        properties.setProductLine(ProductLine.SPOT);
         var store = mock(AeronAlgoOrderStore.class);
         var projection =
                 mock(com.surprising.trading.order.repository.AlgoOrderProjectionRepository.class);
@@ -31,7 +31,7 @@ class AlgoOrderServiceTest {
     @Test
     void creationRecoveryUsesOnlyCommittedReceiptsAndParentState() {
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.SPOT);
+        properties.setProductLine(ProductLine.SPOT);
         var store = mock(AeronAlgoOrderStore.class);
         var projection =
                 mock(com.surprising.trading.order.repository.AlgoOrderProjectionRepository.class);
@@ -188,7 +188,7 @@ class AlgoOrderServiceTest {
     void openReadsOnlyTheCommittedProjectionForEachProduct() {
         for (var line : ProductLine.values()) {
             var properties = new TradingOrderProperties();
-            properties.getKafka().setProductLine(line);
+            properties.setProductLine(line);
             var store = mock(AeronAlgoOrderStore.class);
             var projection =
                     mock(
@@ -215,7 +215,7 @@ class AlgoOrderServiceTest {
     @Test
     void icebergPostOnlyUsesGtxWithoutASecondStoredFlag() {
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.SPOT);
+        properties.setProductLine(ProductLine.SPOT);
         var store = mock(AeronAlgoOrderStore.class);
         org.mockito.Mockito.when(store.create(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(
@@ -262,7 +262,7 @@ class AlgoOrderServiceTest {
 
     private AlgoOrderService service(ProductLine line) {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         properties.getAlgo().setMinDurationSeconds(1);
         properties.getAlgo().setMinIntervalSeconds(1);
         return new AlgoOrderService(

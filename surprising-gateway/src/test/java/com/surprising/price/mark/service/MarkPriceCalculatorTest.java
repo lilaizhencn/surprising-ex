@@ -57,9 +57,7 @@ class MarkPriceCalculatorTest {
     @Test
     void nonFundingProductDoesNotRequireFundingRateForHealthyMarkPrice() {
         MarkPriceProperties properties = new MarkPriceProperties();
-        properties
-                .getKafka()
-                .setProductLine(com.surprising.product.api.ProductLine.LINEAR_DELIVERY);
+        properties.setProductLine(com.surprising.product.api.ProductLine.LINEAR_DELIVERY);
         MarkPriceCalculator calculator = new MarkPriceCalculator(properties);
         Instant now = Instant.parse("2026-06-30T10:00:00Z");
 

@@ -31,7 +31,7 @@ class IndexPriceServiceTest {
     void
             publishesCompleteIndexSnapshotToTheProductSpecificTopicWithoutSynchronouslyWritingAuditTables() {
         IndexPriceProperties properties = properties();
-        properties.getKafka().setProductLine(ProductLine.OPTION);
+        properties.setProductLine(ProductLine.OPTION);
         IndexPriceProperties.SymbolConfig instrumentId = instrumentId("45");
         IndexInstrumentConfigService configService = mock(IndexInstrumentConfigService.class);
         ExternalSpotPriceClient spotPriceClient = mock(ExternalSpotPriceClient.class);

@@ -17,10 +17,6 @@ class ProductBusinessConfigurationTest {
     @EnableConfigurationProperties(AccountProperties.class)
     static class Properties {}
 
-    @EnableConfigurationProperties(
-            com.surprising.websocket.provider.config.WebSocketProperties.class)
-    static class RootProperties {}
-
     @Test
     void eachChildBindsItsOwnProductInsteadOfInheritingParentPropertyAdapter() {
         try (var parent = new AnnotationConfigApplicationContext()) {
@@ -30,20 +26,11 @@ class ProductBusinessConfigurationTest {
                             new MapPropertySource(
                                     "parent",
                                     Map.of(
-                                            "surprising.account.kafka.product-line",
-                                                    "LINEAR_PERPETUAL",
-                                            "surprising.trading.order.kafka.product-line",
-                                                    "LINEAR_PERPETUAL",
-                                            "surprising.websocket.kafka.group-id", "shared-node")));
+                                            "surprising.account.product-line", "LINEAR_PERPETUAL",
+                                            "surprising.trading.order.product-line",
+                                                    "LINEAR_PERPETUAL")));
             ConfigurationPropertySources.attach(parent.getEnvironment());
-            parent.register(RootProperties.class);
             parent.refresh();
-            assertThat(
-                            parent.getBean(
-                                            com.surprising.websocket.provider.config
-                                                    .WebSocketProperties.class)
-                                    .getProductLine())
-                    .isNull();
             for (var line : ProductLine.values())
                 try (var child = new AnnotationConfigApplicationContext()) {
                     child.setParent(parent);
@@ -54,27 +41,12 @@ class ProductBusinessConfigurationTest {
                                     new MapPropertySource(
                                             "product",
                                             Map.of(
-                                                    "surprising.account.kafka.product-line",
-                                                            line.name(),
-                                                    "surprising.trading.order.kafka.product-line",
-                                                            line.name(),
-                                                    "surprising.websocket.kafka.product-line",
+                                                    "surprising.account.product-line", line.name(),
+                                                    "surprising.trading.order.product-line",
                                                             line.name())));
                     ConfigurationPropertySources.attach(child.getEnvironment());
-                    child.registerBean(
-                            "surprising.websocket-com.surprising.websocket.provider.config.WebSocketProperties",
-                            com.surprising.websocket.provider.config.WebSocketProperties.class,
-                            () ->
-                                    new com.surprising.gateway.config.ProductBusinessConfiguration()
-                                            .webSocketProperties(child.getEnvironment()));
                     child.register(Properties.class, OrderInfrastructureConfiguration.class);
                     child.refresh();
-                    assertThat(
-                                    child.getBean(
-                                                    com.surprising.websocket.provider.config
-                                                            .WebSocketProperties.class)
-                                            .getProductLine())
-                            .isEqualTo(line);
                     assertThat(child.getBean(AccountProperties.class).getProductLine())
                             .isEqualTo(line);
                     assertThat(child.getBean(TradingOrderProperties.class).getProductLine())
@@ -223,52 +195,6 @@ class ProductBusinessConfigurationTest {
                             spot.getBeansOfType(
                                     com.surprising.risk.provider.service.RiskAeronGateway.class))
                     .isEmpty();
-        }
-    }
-
-    @Test
-    void childContextsReuseParentSharedJsonProducerFactoryWithoutDestroyingItOnChildClose()
-            throws Exception {
-        @SuppressWarnings("unchecked")
-        org.springframework.kafka.core.ProducerFactory<String, Object> shared =
-                org.mockito.Mockito.mock(
-                        org.springframework.kafka.core.ProducerFactory.class,
-                        org.mockito.Mockito.withSettings()
-                                .extraInterfaces(
-                                        org.springframework.beans.factory.DisposableBean.class));
-        try (var parent = new AnnotationConfigApplicationContext()) {
-            parent.registerBean(
-                    "gatewaySharedJsonProducerFactory",
-                    org.springframework.kafka.core.ProducerFactory.class,
-                    () -> shared);
-            parent.refresh();
-            try (var child = new AnnotationConfigApplicationContext()) {
-                child.setParent(parent);
-                var markProps = new com.surprising.price.mark.config.MarkPriceProperties();
-                var indexProps = new com.surprising.price.index.config.IndexPriceProperties();
-                var fundingProps = new com.surprising.funding.provider.config.FundingProperties();
-                child.registerBean(
-                        com.surprising.price.mark.config.MarkPriceProperties.class,
-                        () -> markProps);
-                child.registerBean(
-                        com.surprising.price.index.config.IndexPriceProperties.class,
-                        () -> indexProps);
-                child.registerBean(
-                        com.surprising.funding.provider.config.FundingProperties.class,
-                        () -> fundingProps);
-                child.register(
-                        com.surprising.funding.provider.config.FundingKafkaConfiguration.class);
-                child.refresh();
-                child.getBean(
-                                "fundingProducerFactory",
-                                org.springframework.kafka.core.ProducerFactory.class)
-                        .createProducer();
-                org.mockito.Mockito.verify(shared, org.mockito.Mockito.times(1)).createProducer();
-            }
-            org.mockito.Mockito.verify(
-                            (org.springframework.beans.factory.DisposableBean) shared,
-                            org.mockito.Mockito.never())
-                    .destroy();
         }
     }
 

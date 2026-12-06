@@ -246,7 +246,7 @@ class MarkPriceServiceTest {
         when(coordinationService.nextSequence("price-mark", "1")).thenReturn(11L);
         when(coordinationService.currentEncoding("1")).thenReturn(encoding());
         MarkPriceProperties properties = properties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_DELIVERY);
+        properties.setProductLine(ProductLine.LINEAR_DELIVERY);
         MarkPriceService service =
                 new MarkPriceService(
                         properties,
@@ -286,7 +286,7 @@ class MarkPriceServiceTest {
         when(coordinationService.currentEncoding("1"))
                 .thenThrow(new IllegalStateException("mark price encoding not found for BTC-USDT"));
         MarkPriceProperties properties = properties();
-        properties.getKafka().setProductLine(ProductLine.OPTION);
+        properties.setProductLine(ProductLine.OPTION);
         MarkPriceService service =
                 new MarkPriceService(
                         properties,

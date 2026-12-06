@@ -109,9 +109,9 @@ public class AccountQueryService {
     }
 
     private ProductLine currentProductLine() {
-        AccountProperties.Kafka kafka = properties == null ? null : properties.getKafka();
-        Guards.rejectStateIf(kafka == null || kafka.getProductLine() == null, "account 未配置唯一产品线");
-        return kafka.getProductLine();
+        ProductLine productLine = properties == null ? null : properties.getProductLine();
+        Guards.rejectStateIf(productLine == null, "account 未配置唯一产品线");
+        return productLine;
     }
 
     private void requireCurrentProduct(ProductLine productLine) {

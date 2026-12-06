@@ -9,43 +9,9 @@ import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
-import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 
 class InstrumentSnapshotSupportTest {
-
-    @Test
-    void ignoresEventsFromOtherProductLinesInSharedTopic() throws Exception {
-        InstrumentEvent event =
-                new InstrumentEvent(
-                        1,
-                        "BTC-USDT-260925",
-                        1L,
-                        InstrumentStatus.TRADING,
-                        InstrumentEventType.UPSERTED,
-                        Instant.parse("2026-08-04T00:00:00Z"),
-                        instrument("BTC-USDT-260925"),
-                        ProductLine.LINEAR_DELIVERY,
-                        1L);
-        ObjectMapper mapper = new ObjectMapper();
-        ConsumerRecord<String, String> record =
-                new ConsumerRecord<>(
-                        "surprising.instrument.events.v1",
-                        11,
-                        0L,
-                        "LINEAR_DELIVERY:BTC-USDT-260925",
-                        mapper.writeValueAsString(event));
-        InstrumentSnapshotCache cache = new InstrumentSnapshotCache();
-
-        InstrumentEvent returned =
-                InstrumentSnapshotSupport.consume(
-                        JsonMapper.builder().build(), record, cache, ProductLine.OPTION, "期权测试");
-
-        assertEquals(event, returned);
-        assertTrue(cache.current(ProductLine.OPTION).isEmpty());
-    }
 
     @Test
     void initializesAnEmptyCatalogForLaterHotListing() {

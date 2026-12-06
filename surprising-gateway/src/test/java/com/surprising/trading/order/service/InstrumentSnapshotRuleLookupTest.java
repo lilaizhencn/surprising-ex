@@ -16,7 +16,7 @@ class InstrumentSnapshotRuleLookupTest {
     @Test
     void readsCurrentRuleFromTheProductLineSnapshot() {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.INVERSE_DELIVERY);
+        properties.setProductLine(ProductLine.INVERSE_DELIVERY);
         InstrumentSnapshotCache cache = new InstrumentSnapshotCache();
         cache.replace(ProductLine.INVERSE_DELIVERY, List.of(instrument()));
 

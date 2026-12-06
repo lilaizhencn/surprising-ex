@@ -8,21 +8,12 @@ import lombok.Setter;
 
 @Getter
 public class TradingOrderProperties {
+    /** 必须由部署配置显式指定，禁止缺省落到永续产品线。 */
     @Setter private ProductLine productLine;
 
-    public ProductLine getProductLine() {
-        return productLine != null ? productLine : (kafka != null ? kafka.getProductLine() : null);
-    }
-
-    @Setter private Kafka kafka = new Kafka();
-    private EventPublish eventPublish = new EventPublish();
     @Setter private volatile Risk risk = new Risk();
     @Setter private volatile Algo algo = new Algo();
     private Aeron aeron = new Aeron();
-
-    public void setEventPublish(EventPublish eventPublish) {
-        this.eventPublish = eventPublish == null ? new EventPublish() : eventPublish;
-    }
 
     public void setAeron(Aeron aeron) {
         this.aeron = aeron == null ? new Aeron() : aeron;
@@ -71,33 +62,6 @@ public class TradingOrderProperties {
         public void setNodeId(int nodeId) {
             Guards.rejectIf(nodeId < 0 || nodeId > 1023, "order nodeId must be in [0,1023]");
             this.nodeId = nodeId;
-        }
-    }
-
-    @Getter
-    public static class Kafka {
-        /** 结果广播消费组的实例唯一标识；每个订单节点必须使用不同值。 */
-        private String clientId = "trading-provider-" + java.util.UUID.randomUUID();
-
-        /** 必须由部署配置显式指定，禁止缺省落到永续产品线。 */
-        @Setter private ProductLine productLine;
-
-        public void setClientId(String clientId) {
-            Guards.requireNonBlank(clientId, "订单节点 clientId 不能为空");
-            this.clientId = clientId.trim();
-        }
-    }
-
-    /** Kafka 通知发送配置，不承担订单或账户事实持久化。 */
-    @Getter
-    public static class EventPublish {
-        private Duration sendTimeout = Duration.ofSeconds(3);
-
-        public void setSendTimeout(Duration sendTimeout) {
-            Guards.rejectIf(
-                    sendTimeout == null || sendTimeout.isZero() || sendTimeout.isNegative(),
-                    "事件通知 sendTimeout 必须为正数");
-            this.sendTimeout = sendTimeout;
         }
     }
 

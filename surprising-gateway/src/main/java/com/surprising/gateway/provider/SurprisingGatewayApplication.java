@@ -5,7 +5,6 @@ import com.surprising.websocket.provider.config.WebSocketProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.scheduling.annotation.*;
 
 @SpringBootApplication(
@@ -43,7 +42,6 @@ import org.springframework.scheduling.annotation.*;
     com.surprising.realtime.api.RealtimeJsonPublisher.class,
     com.surprising.gateway.config.GatewayExchangeRateConfiguration.class
 })
-@EnableKafka
 @EnableAsync
 @EnableScheduling
 public class SurprisingGatewayApplication {

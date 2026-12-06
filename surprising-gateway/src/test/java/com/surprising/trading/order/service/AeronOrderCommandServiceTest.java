@@ -46,7 +46,7 @@ class AeronOrderCommandServiceTest {
     void setUp() {
         TradingOrderProperties properties = new TradingOrderProperties();
         properties.getAeron().setNodeId(3);
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         service =
                 new OrderService(
                         properties,

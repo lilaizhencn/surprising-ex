@@ -81,9 +81,6 @@ surprising:
       issuer: surprising-ex-gateway
       jwt-secret: ${GATEWAY_JWT_SECRET}
   websocket:
-    kafka:
-      bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS}
-      group-id: ${SURPRISING_WEBSOCKET_GROUP_ID}
     security:
       jwt-secret: ${GATEWAY_JWT_SECRET}
       allowed-origins: ${SURPRISING_WS_ALLOWED_ORIGINS}

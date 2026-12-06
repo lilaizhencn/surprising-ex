@@ -28,12 +28,12 @@ import com.surprising.funding.provider.repository.FundingSettlementProjectionRep
 import com.surprising.funding.provider.repository.FundingSettlementRateRepository;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.consumer.LatestMarkPriceCache;
+import com.surprising.price.mark.service.MarkPriceService;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.kafka.core.KafkaTemplate;
 
 class FundingServiceTest {
 
@@ -187,8 +187,7 @@ class FundingServiceTest {
 
         ArgumentCaptor<PerpFundingRateEvent> event =
                 ArgumentCaptor.forClass(PerpFundingRateEvent.class);
-        verify(fixture.kafka)
-                .send(eq(properties.getKafka().getFundingRateTopic()), eq("1"), event.capture());
+        verify(fixture.markPriceService).acceptFundingRate(event.capture());
         assertThat(event.getValue().fundingRate()).isEqualByComparingTo("0.000110");
         assertThat(fixture.service.latestRate("1").status()).isEqualTo("PREDICTED");
     }
@@ -296,7 +295,7 @@ class FundingServiceTest {
     @Test
     void rejectsWrongProductLine() {
         FundingProperties properties = new FundingProperties();
-        properties.getKafka().setProductLine(ProductLine.SPOT);
+        properties.setProductLine(ProductLine.SPOT);
 
         assertThatThrownBy(() -> new Fixture(properties))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -412,10 +411,7 @@ class FundingServiceTest {
         private final FundingPaymentRepository paymentRepository =
                 mock(FundingPaymentRepository.class);
         private final FundingAeronGateway aeron = mock(FundingAeronGateway.class);
-
-        @SuppressWarnings("unchecked")
-        private final KafkaTemplate<String, Object> kafka = mock(KafkaTemplate.class);
-
+        private final MarkPriceService markPriceService = mock(MarkPriceService.class);
         private final LatestFundingRateCache cache;
         private final FundingService service;
 
@@ -446,10 +442,11 @@ class FundingServiceTest {
                             settlementRepository,
                             paymentRepository,
                             cache,
-                            kafka,
                             aeron,
                             settlementProjection,
-                            markPriceCache);
+                            markPriceCache,
+                            null,
+                            markPriceService);
         }
     }
 }

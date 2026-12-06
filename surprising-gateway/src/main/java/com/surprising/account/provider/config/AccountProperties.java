@@ -10,25 +10,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Getter
 @ConfigurationProperties(prefix = "surprising.account")
 public class AccountProperties {
-    @Setter private Kafka kafka = new Kafka();
+    /** 必须由部署配置显式指定，禁止缺省落到永续产品线。 */
+    @Setter private ProductLine productLine;
+
     private Aeron aeron = new Aeron();
 
     public void setAeron(Aeron aeron) {
         this.aeron = aeron == null ? new Aeron() : aeron;
-    }
-
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
-
-    public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
-    }
-
-    @Getter
-    public static class Kafka {
-        /** 必须由部署配置显式指定，禁止缺省落到永续产品线。 */
-        @Setter private ProductLine productLine;
     }
 
     @Getter

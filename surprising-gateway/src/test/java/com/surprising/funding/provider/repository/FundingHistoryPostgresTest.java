@@ -38,7 +38,7 @@ class FundingHistoryPostgresTest {
         for (String table :
                 List.of("funding_settlement_rates", "funding_settlements", "funding_payments"))
             jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
     }
 
     @AfterEach
@@ -57,7 +57,7 @@ class FundingHistoryPostgresTest {
                         new FundingSettlementRateRepository(jdbc, properties)
                                 .reserve(rate(999, 20), first.fundingTime().toEpochMilli()))
                 .isEqualTo(first);
-        properties.getKafka().setProductLine(ProductLine.INVERSE_PERPETUAL);
+        properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
         assertThat(
                         new FundingSettlementRateRepository(jdbc, properties)
                                 .reserve(rate(999, 20), first.fundingTime().toEpochMilli())
@@ -79,7 +79,7 @@ class FundingHistoryPostgresTest {
                         jdbc.queryForObject(
                                 "SELECT count(*) FROM funding_settlement_rates", Integer.class))
                 .isZero();
-        properties.getKafka().setProductLine(ProductLine.INVERSE_PERPETUAL);
+        properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
         assertThat(projection.latestCore("1").orElseThrow().fundingRatePpm()).isEqualTo(200);
     }
 
@@ -132,7 +132,7 @@ class FundingHistoryPostgresTest {
                                 .getFirst()
                                 .premiumRatePpm())
                 .isNull();
-        properties.getKafka().setProductLine(ProductLine.INVERSE_PERPETUAL);
+        properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
         assertThat(repository.historyPage("1", new FundingPageQuery(10, true, null)).items())
                 .extracting(value -> value.fundingRatePpm())
                 .containsExactly(400L);
@@ -172,7 +172,7 @@ class FundingHistoryPostgresTest {
                 .containsExactly(firstId, firstId + 1);
         assertThat(repository.corePage(42L, null, new FundingPageQuery(10, true, null)).items())
                 .hasSize(3);
-        properties.getKafka().setProductLine(ProductLine.INVERSE_PERPETUAL);
+        properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
         assertThat(repository.corePage(42L, "1", new FundingPageQuery(10, true, null)).items())
                 .extracting(v -> v.paymentId())
                 .containsExactly(firstId + 2);

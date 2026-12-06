@@ -200,16 +200,14 @@ public class TradingFeeService {
     }
 
     private void requireCurrentProductLine(ProductLine requested) {
-        Guards.rejectStateIf(properties == null || properties.getKafka() == null, "交易费率服务未配置产品线");
+        Guards.rejectStateIf(
+                properties == null || properties.getProductLine() == null, "交易费率服务未配置产品线");
         ProductLineConfiguration.requireSame(properties.getProductLine(), requested, "trading fee");
     }
 
     private ProductLine currentProductLine() {
         Guards.rejectStateIf(
-                properties == null
-                        || properties.getKafka() == null
-                        || properties.getProductLine() == null,
-                "交易费率服务未配置产品线");
+                properties == null || properties.getProductLine() == null, "交易费率服务未配置产品线");
         return properties.getProductLine();
     }
 }

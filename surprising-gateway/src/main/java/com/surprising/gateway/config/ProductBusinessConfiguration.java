@@ -2,10 +2,8 @@ package com.surprising.gateway.config;
 
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.trading.trigger.config.TriggerProperties;
-import com.surprising.websocket.provider.config.WebSocketProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
-import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 
@@ -42,23 +40,9 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
     com.surprising.candlestick.provider.config.CandlestickProperties.class
 })
 @Import(com.surprising.realtime.api.ValkeyUserQueries.class)
-@EnableKafka
 @EnableScheduling
 @EnableTransactionManagement
 public class ProductBusinessConfiguration {
-    // 公共 WebSocket 的配置位于父容器；每条产品线的 Kafka 订阅必须另行绑定。
-    @org.springframework.context.annotation.Bean(
-            "surprising.websocket-com.surprising.websocket.provider.config.WebSocketProperties")
-    public WebSocketProperties webSocketProperties(
-            org.springframework.core.env.Environment environment) {
-        return org.springframework.boot.context.properties.bind.Binder.get(environment)
-                .bind(
-                        "surprising.websocket",
-                        org.springframework.boot.context.properties.bind.Bindable.of(
-                                WebSocketProperties.class))
-                .orElseThrow(() -> new IllegalArgumentException("missing WebSocket configuration"));
-    }
-
     @Bean(name = "productAeronClientPool", destroyMethod = "close")
     public com.surprising.aeron.client.AeronClientPool productAeronClientPool(
             AccountProperties properties,

@@ -46,10 +46,10 @@ class PriceSettingsBoundaryPostgresTest {
         var jdbc = jdbc();
         jdbc.update("DELETE FROM price_business_settings WHERE product_line=?", line.name());
         var index = new IndexPriceProperties();
-        index.getKafka().setProductLine(line);
+        index.setProductLine(line);
         index.getCoordination().setNodeId("index-node");
         var mark = new MarkPriceProperties();
-        mark.getKafka().setProductLine(line);
+        mark.setProductLine(line);
         mark.getCoordination().setNodeId("mark-node");
         var events = mock(ApplicationEventPublisher.class);
         var service =
@@ -112,9 +112,9 @@ class PriceSettingsBoundaryPostgresTest {
         var jdbc = jdbc();
         jdbc.update("DELETE FROM price_business_settings WHERE product_line=?", line.name());
         var index = new IndexPriceProperties();
-        index.getKafka().setProductLine(line);
+        index.setProductLine(line);
         var mark = new MarkPriceProperties();
-        mark.getKafka().setProductLine(line);
+        mark.setProductLine(line);
         var repository = new PriceBusinessSettingsRepository(jdbc, json);
         var manager = new DataSourceTransactionManager(jdbc.getDataSource());
         try (var context = new AnnotationConfigApplicationContext()) {

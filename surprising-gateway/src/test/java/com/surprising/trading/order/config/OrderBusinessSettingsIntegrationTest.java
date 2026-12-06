@@ -32,7 +32,7 @@ class OrderBusinessSettingsIntegrationTest {
         jdbc.update("DELETE FROM order_business_settings WHERE product_line=?", line.name());
         var env =
                 new MockEnvironment()
-                        .withProperty("surprising.trading.order.kafka.product-line", line.name())
+                        .withProperty("surprising.trading.order.product-line", line.name())
                         .withProperty(
                                 "surprising.trading.order.risk.market-max-slippage-ppm", "900000")
                         .withProperty("surprising.trading.order.algo.enabled", "false")
@@ -121,7 +121,7 @@ class OrderBusinessSettingsIntegrationTest {
                                 System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM order_business_settings WHERE product_line=?", line.name());
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         var json = JsonMapper.builder().findAndAddModules().build();
         var repository = new OrderBusinessSettingsRepository(jdbc, json);
         try (var context =

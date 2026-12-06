@@ -32,7 +32,7 @@ class OrderBatchServiceTest {
     @BeforeEach
     void setUp() {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         service =
                 new OrderService(
                         properties,

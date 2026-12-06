@@ -1,8 +1,5 @@
 package com.surprising.websocket.provider.config;
 
-import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.utils.ProductTopicNames;
-import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,57 +11,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @Setter
 @ConfigurationProperties(prefix = "surprising.websocket")
 public class WebSocketProperties {
-    private Kafka kafka = new Kafka();
     private Session session = new Session();
     private Security security = new Security();
     private Fanout fanout = new Fanout();
     private Netty netty = new Netty();
-
-    public ProductLine getProductLine() {
-        return kafka.getProductLine();
-    }
-
-    public void setProductLine(ProductLine productLine) {
-        kafka.setProductLine(productLine);
-    }
-
-    public static class Kafka {
-        @Getter @Setter private String bootstrapServers;
-        @Getter private ProductLine productLine;
-        @Setter private String groupId = "surprising-websocket-local";
-        @Getter @Setter private int concurrency = 2;
-        @Getter @Setter private int maxPollRecords = 1000;
-
-        public void setProductLine(ProductLine productLine) {
-            Guards.requireNonNull(productLine, "websocket product line is required");
-            this.productLine = productLine;
-        }
-
-        public String getGroupId() {
-            return productTopics().consumerGroup("websocket") + "-" + groupId;
-        }
-
-        public String getCandleTopic() {
-            return productTopics().candleEventsTopic();
-        }
-
-        public String getPriceEventsTopic() {
-            return productTopics().priceEventsTopic();
-        }
-
-        public String getFundingRateTopic() {
-            return productTopics().fundingRateTopic();
-        }
-
-        public boolean isFundingRateTopicEnabled() {
-            return productLine.isFundingProduct();
-        }
-
-        private ProductTopicNames productTopics() {
-            Guards.rejectStateIf(productLine == null, "websocket product line is required");
-            return ProductTopicNames.of(productLine);
-        }
-    }
 
     @Getter
     @Setter

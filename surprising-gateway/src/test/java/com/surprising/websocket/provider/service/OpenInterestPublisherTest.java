@@ -10,7 +10,6 @@ import com.surprising.account.provider.service.AccountOpenInterestSnapshotServic
 import com.surprising.product.api.ProductLine;
 import com.surprising.websocket.api.model.*;
 import com.surprising.websocket.api.model.WsApiModels.*;
-import com.surprising.websocket.provider.config.WebSocketProperties;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +19,6 @@ class OpenInterestPublisherTest {
     private final SubscriptionRegistry registry = mock(SubscriptionRegistry.class);
     private final AccountOpenInterestSnapshotService snapshots =
             mock(AccountOpenInterestSnapshotService.class);
-    private final WebSocketProperties properties = new WebSocketProperties();
     private final ProductLine product = ProductLine.LINEAR_PERPETUAL;
 
     private SubscriptionTopic topic(String instrumentId, ProductLine line) {
@@ -28,7 +26,6 @@ class OpenInterestPublisherTest {
     }
 
     private OpenInterestPublisher publisher() {
-        properties.getKafka().setProductLine(product);
         var products = mock(com.surprising.gateway.provider.product.GatewayProductServices.class);
         when(products.enabled()).thenReturn(List.of(product));
         when(products.service(product, AccountOpenInterestSnapshotService.class))

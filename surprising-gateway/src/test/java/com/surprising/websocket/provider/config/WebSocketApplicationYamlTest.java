@@ -12,15 +12,14 @@ import org.springframework.core.io.ClassPathResource;
 class WebSocketApplicationYamlTest {
 
     @Test
-    void defaultConsumerGroupUsesStableNodeName() throws IOException {
+    void applicationYamlDoesNotPinProductLinesOrWebsocketKafka() throws IOException {
         YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
         List<PropertySource<?>> sources =
                 loader.load("application", new ClassPathResource("application.yml"));
 
         assertThat(sources)
                 .extracting(source -> source.getProperty("surprising.websocket.kafka.group-id"))
-                .contains("surprising-websocket-${random.uuid}");
-        assertThat(new WebSocketProperties.Kafka().getMaxPollRecords()).isEqualTo(1000);
+                .containsOnlyNulls();
         assertThat(sources)
                 .extracting(source -> source.getProperty("surprising.websocket.kafka.product-line"))
                 .containsOnlyNulls();

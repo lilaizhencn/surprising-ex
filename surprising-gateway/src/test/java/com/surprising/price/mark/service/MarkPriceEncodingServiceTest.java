@@ -18,7 +18,7 @@ class MarkPriceEncodingServiceTest {
     @Test
     void readsEncodingFromTheInstrumentSnapshot() {
         MarkPriceProperties properties = new MarkPriceProperties();
-        properties.getKafka().setProductLine(ProductLine.INVERSE_PERPETUAL);
+        properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
         InstrumentSnapshotCache cache = new InstrumentSnapshotCache();
         cache.replace(
                 ProductLine.INVERSE_PERPETUAL,

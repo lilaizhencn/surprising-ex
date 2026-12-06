@@ -22,8 +22,8 @@ class PriceSettingsSchedulingEventTest {
         var events = mock(ApplicationEventPublisher.class);
         var index = new IndexPriceProperties();
         var mark = new MarkPriceProperties();
-        index.getKafka().setProductLine(ProductLine.SPOT);
-        mark.getKafka().setProductLine(ProductLine.SPOT);
+        index.setProductLine(ProductLine.SPOT);
+        mark.setProductLine(ProductLine.SPOT);
         var json = JsonMapper.builder().build();
         var service = new PriceBusinessSettingsService(repository, json, index, mark, events);
         var first =
@@ -60,9 +60,9 @@ class PriceSettingsSchedulingEventTest {
     void rejectsMixedProductConfigurationBeforePersistenceOrInstallation() {
         var repository = mock(PriceBusinessSettingsRepository.class);
         var index = new IndexPriceProperties();
-        index.getKafka().setProductLine(ProductLine.SPOT);
+        index.setProductLine(ProductLine.SPOT);
         var mark = new MarkPriceProperties();
-        mark.getKafka().setProductLine(ProductLine.OPTION);
+        mark.setProductLine(ProductLine.OPTION);
         assertThatThrownBy(() ->
                         new PriceBusinessSettingsService(
                                 repository, JsonMapper.builder().build(), index, mark, event -> {}))

@@ -24,7 +24,7 @@ class SpotMarketCommandTest {
         var gateway = mock(OrderAeronGateway.class);
         var books = mock(MatchingMarketDataService.class);
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.SPOT);
+        properties.setProductLine(ProductLine.SPOT);
         when(books.orderBookSnapshot("1", 1))
                 .thenReturn(
                         new OrderBookSnapshotResponse(
@@ -67,7 +67,7 @@ class SpotMarketCommandTest {
         var gateway = mock(OrderAeronGateway.class);
         var books = mock(MatchingMarketDataService.class);
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.SPOT);
+        properties.setProductLine(ProductLine.SPOT);
         when(books.orderBookSnapshot("1", 1))
                 .thenReturn(
                         new OrderBookSnapshotResponse(

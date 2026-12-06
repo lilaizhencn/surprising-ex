@@ -20,12 +20,12 @@ public class FundingConfiguration {
     public FundingProperties fundingProperties(
             org.springframework.core.env.Environment environment, RiskProperties risk) {
         var funding = new FundingProperties();
-        funding.getKafka().setProductLine(risk.getProductLine());
+        funding.setProductLine(risk.getProductLine());
         org.springframework.boot.context.properties.bind.Binder.get(environment)
                 .bind(
-                        "surprising.funding.kafka",
-                        org.springframework.boot.context.properties.bind.Bindable.ofInstance(
-                                funding.getKafka()));
+                        "surprising.funding.product-line",
+                        com.surprising.product.api.ProductLine.class)
+                .ifBound(funding::setProductLine);
         funding.getCoordination().setNodeId(environment.getProperty("FUNDING_NODE_ID"));
         Guards.rejectStateIf(
                 funding.getProductLine() != risk.getProductLine(),

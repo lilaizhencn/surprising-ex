@@ -100,7 +100,7 @@ class FeeScheduleBoundaryPostgresTest {
         publisher = mock(FeeScheduleEventPublisher.class);
         importer = mock(FeePolicyCoreImporter.class);
         var properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         service =
                 new TradingFeeService(
                         repository,

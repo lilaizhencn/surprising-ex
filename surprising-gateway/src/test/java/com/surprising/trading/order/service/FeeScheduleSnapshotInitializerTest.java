@@ -54,7 +54,7 @@ class FeeScheduleSnapshotInitializerTest {
 
     private static TradingOrderProperties properties() {
         TradingOrderProperties properties = new TradingOrderProperties();
-        properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
+        properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
         return properties;
     }
 

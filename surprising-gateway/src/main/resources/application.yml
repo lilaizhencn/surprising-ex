@@ -191,9 +191,6 @@ surprising:
         target-prefix: /api/v1/admin/market-maker
         private-route: true
   websocket:
-    kafka:
-      # 合并部署后每个实例组名随主机名固定，避免每次重启产生随机孤儿 Consumer Group。
-      group-id: surprising-websocket-${HOSTNAME:local}
     security:
       allowed-origins:
         - "http://localhost:*"

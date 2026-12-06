@@ -193,7 +193,7 @@ class AccountHistoryPagePostgresTest {
 
     private AccountController controller(ProductLine line) {
         var properties = new AccountProperties();
-        properties.getKafka().setProductLine(line);
+        properties.setProductLine(line);
         return new AccountController(
                 live,
                 new AccountQueryService(basic, product, transfers, adjustments, properties),

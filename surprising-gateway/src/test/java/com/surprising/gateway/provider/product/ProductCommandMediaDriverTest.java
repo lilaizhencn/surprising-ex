@@ -44,10 +44,10 @@ class ProductCommandMediaDriverTest {
                 try (var child = new AnnotationConfigApplicationContext()) {
                     child.setParent(parent);
                     var account = new AccountProperties();
-                    account.getKafka().setProductLine(product);
+                    account.setProductLine(product);
                     account.getAeron().setClientConnections(1);
                     var order = new TradingOrderProperties();
-                    order.getKafka().setProductLine(product);
+                    order.setProductLine(product);
                     order.getAeron().setClientConnections(1);
                     var trigger = new TriggerProperties();
                     trigger.setProductLine(product);

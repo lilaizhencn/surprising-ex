@@ -35,7 +35,6 @@ import org.mockito.MockedConstruction;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.StandardEnvironment;
-import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -47,8 +46,6 @@ class GatewayProductServicesTest {
     private final GatewayProductSettings settings = mock(GatewayProductSettings.class);
     private final GatewayProductsProperties configuration = new GatewayProductsProperties();
     private final AccountAeronGateway account = mock(AccountAeronGateway.class);
-    private final KafkaListenerEndpointRegistry listeners =
-            mock(KafkaListenerEndpointRegistry.class);
     private GatewayProductServices products;
     private MockedConstruction<AnnotationConfigApplicationContext> contexts;
     private MockedConstruction<RequestMappingHandlerMapping> mappings;
@@ -67,7 +64,6 @@ class GatewayProductServicesTest {
                                         ProductLine.SPOT, true, 1, "test", "test", Instant.EPOCH)));
         configuration.getCores().put(ProductLine.SPOT, new GatewayProductsProperties.Core());
         products = new GatewayProductServices(parent, configuration, settings);
-        when(listeners.getListenerContainers()).thenReturn(List.of());
         contexts =
                 mockConstruction(
                         AnnotationConfigApplicationContext.class,
@@ -75,8 +71,6 @@ class GatewayProductServicesTest {
                             when(child.getEnvironment()).thenReturn(new StandardEnvironment());
                             when(child.isActive()).thenReturn(true);
                             when(child.getBean(AccountAeronGateway.class)).thenReturn(account);
-                            when(child.getBean(KafkaListenerEndpointRegistry.class))
-                                    .thenReturn(listeners);
                         });
         mappings = mockConstruction(RequestMappingHandlerMapping.class);
     }
@@ -302,11 +296,9 @@ class GatewayProductServicesTest {
     void closeAfterCoreReadinessPreventsRuntimePublication() {
         when(account.query(
                         eq(CoreMessageType.LANE_METRICS_QUERY), any(UUID.class), any(byte[].class)))
-                .thenReturn(new CoreResponse(ResponseStatus.OK, 0));
-        when(listeners.getListenerContainers())
                 .thenAnswer(ignored -> {
                     products.close();
-                    return List.of();
+                    return new CoreResponse(ResponseStatus.OK, 0);
                 });
 
         products.reload();
