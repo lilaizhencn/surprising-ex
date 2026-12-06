@@ -153,7 +153,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
         // 本次投影、业务辅助和物化共用的独立整数身份表
         var identities = new IdIndex();
         try (/* 本次直接业务或异步控制使用的运行时，按既有资源作用域或 finally 关闭 */ var accountBook = SnapshotLoader.loadSnapshot(opening, identities)) {
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             // 本段到期结算可轮询工作；任务完成不代表整体结算进度已经 complete
             var work = ContractExpirySettlementService.prepare(null, command, List.of(USER_ID, SECOND_MAKER_ID),
                     new ActiveOrderIndex(opening), accountBook, identities);
@@ -186,7 +186,7 @@ class CoreDeliveryOptionFinancialMatrixTest {
              /* 同一起点投影的冷运行时，和异步账本路径逐步比较 */ var cold = SnapshotLoader.loadSnapshot(opening, coldIdentities)) {
             // 从原状态建立的活跃订单索引，结算首段和补款重试复用
             var index = new ActiveOrderIndex(opening);
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             // 本段到期结算可轮询工作；任务完成不代表整体结算进度已经 complete
             var work = ContractExpirySettlementService.prepare(null, command, List.of(USER_ID), index, accountBook, identities);
             LedgerControlTestSupport.await(accountBook, work::poll);

@@ -152,7 +152,7 @@ class RuntimeChangedIndexCommitTest {
                 CoreMarginMode.CROSS, CorePositionSide.NET, CoreStateTestFixtures.runtimeInstrument(),
                 2, 100, 200, 0, 40));
         accountBook.clearChangedKeys();
-        accountBook.startAccountLanes();
+
 
         // 四项可断言索引及共同事实应用入口组成的测试记录
         IndexSet indexes = indexes(initial, identities);
@@ -208,7 +208,7 @@ class RuntimeChangedIndexCommitTest {
         RiskScanner.LiquidationOrder planned = new RiskScanner.LiquidationOrder(1, userId, symbolId,
                 CoreMarginMode.CROSS, CorePositionSide.NET, CoreStateTestFixtures.runtimeInstrument(), 9, 2, 2,
                 0, 0, 0, 0, CoreLiquidationState.Status.PLANNED, 0);
-        accountBook.startAccountLanes();
+
         // 四项可断言索引及共同事实应用入口组成的测试记录
         IndexSet indexes = indexes(initial, identities);
 

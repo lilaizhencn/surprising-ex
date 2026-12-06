@@ -1,6 +1,5 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.bootstrap.account.*;
 import com.surprising.aeron.config.*;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.*;
@@ -25,7 +24,6 @@ import com.surprising.aeron.service.settlement.*;
 import com.surprising.aeron.service.snapshot.state.*;
 import com.surprising.aeron.service.treasury.*;
 import com.surprising.aeron.service.trigger.TriggerOrderOperations;
-import com.surprising.aeron.support.concurrent.LaneSequenceQueue;
 import com.surprising.product.api.ProductLine;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -44,7 +42,7 @@ public final class AccountBook implements AutoCloseable {
     long revision;
     @Getter final LaneTopology topology;
     final AccountPartition[] accountLanes;
-    final AccountLaneLifecycle laneLifecycle;
+    private Throwable fatalFailure;
     final IntObjectHashMap<MarkPrice> markPrices = new IntObjectHashMap<>();
     final SystemFunds systemFunds = new SystemFunds();
     final IntObjectHashMap<CoreInstrument> instruments = new IntObjectHashMap<>();
@@ -95,8 +93,8 @@ public final class AccountBook implements AutoCloseable {
     static final int EVENT_POOL_PREALLOCATE_COUNT = 512;
     final CoreRuntimeConfiguration configuration;
     final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[] laneUserScratch;
-    final PaddedReadyMask accountOrderCheckReadyShards;
-    final LaneSequenceQueue[] placeOrderCheckReadyQueues;
+    long accountOrderCheckReadyShards;
+    final SequenceRing[] placeOrderCheckReadyQueues;
     final int[] accountLaneQueueHighWaterMarks;
     final long[] publishedLaneCommittedSlots;
     final long[] dispatchedLaneCommitSequences;
@@ -112,10 +110,10 @@ public final class AccountBook implements AutoCloseable {
     final TradeSettlementChanges[] matcherSettlementChangesRing;
     final int[] freeMatcherSettlementChangeSlots;
     int freeMatcherSettlementChangeCount;
-    volatile long retiredOwnerSequence;
+    long retiredOwnerSequence;
     final AccountCommandService.Dispatcher controlLanes;
-    final PaddedReadyMask directSettlementReadyLanes;
-    final PaddedReadyMask placeOrderCheckReadyLanes;
+    long directSettlementReadyLanes;
+    long placeOrderCheckReadyLanes;
     final FundsTotal controlValidationFunds = new FundsTotal();
     final BizIndex.PositionUndo controlPositionUndo = new BizIndex.PositionUndo();
     boolean controlFundsValidated;
@@ -132,7 +130,7 @@ public final class AccountBook implements AutoCloseable {
         try { OWNER_THREAD = java.lang.invoke.MethodHandles.lookup().findVarHandle(AccountBook.class, "owner", Thread.class); }
         catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
     }
-    public boolean accountLanesStarted() { return laneLifecycle.started(); }
+    public boolean accountLanesStarted() { return false; }
     public long marketRevision() { return marketRevision; }
     public StateChangeBuffer<RiskScanner.LiquidationOrder> changedLiquidations() { return changedLiquidations; }
     public StateChangeBuffer<CoreAlgoOrderState> changedAlgoOrders() { return changedAlgoOrders; }
@@ -160,11 +158,7 @@ public final class AccountBook implements AutoCloseable {
         this.topology = topology;
         this.accountLanes = new AccountPartition[topology.accountLaneCount()];
         this.accountRollback = new AccountTransactionRollback(this, topology.accountLaneCount());
-        this.laneLifecycle = new AccountLaneLifecycle(accountLanes, topology, this::assertOwner);
         this.configuration = config;
-        this.accountOrderCheckReadyShards = new PaddedReadyMask(topology.matchingEngineCount());
-        this.directSettlementReadyLanes = new PaddedReadyMask(topology.accountLaneCount());
-        this.placeOrderCheckReadyLanes = new PaddedReadyMask(topology.accountLaneCount());
         int deltaRingCapacity = Math.max(64, config.maxPendingMatching());
         this.matcherSettlementChangesRing = new TradeSettlementChanges[deltaRingCapacity];
         this.freeMatcherSettlementChangeSlots = new int[deltaRingCapacity];
@@ -175,14 +169,14 @@ public final class AccountBook implements AutoCloseable {
         }
         this.laneDeltas = new AccountPartitionCommit.Delta[topology.accountLaneCount()];
         this.laneUserScratch = new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[topology.accountLaneCount()];
-        this.placeOrderCheckReadyQueues = new LaneSequenceQueue[topology.accountLaneCount()];
+        this.placeOrderCheckReadyQueues = new SequenceRing[topology.accountLaneCount()];
         this.accountLaneQueueHighWaterMarks = new int[topology.accountLaneCount()];
         this.publishedLaneCommittedSlots = new long[Math.multiplyExact(topology.accountLaneCount(), COMMITTED_SEQUENCE_STRIDE)];
         this.dispatchedLaneCommitSequences = new long[topology.accountLaneCount()];
         this.controlLanes = new AccountCommandService.Dispatcher(this);
         for (int laneId = 0; laneId < accountLanes.length; laneId++) {
             accountLanes[laneId] = new AccountPartition(laneId, topology.accountLaneQueueCapacity(), config.laneInitialEntities());
-            placeOrderCheckReadyQueues[laneId] = new LaneSequenceQueue(topology.accountLaneQueueCapacity());
+            placeOrderCheckReadyQueues[laneId] = new SequenceRing(topology.accountLaneQueueCapacity());
             publishLaneCommittedSequence(accountLanes[laneId]);
             laneUserScratch[laneId] = new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList(4);
             laneDeltas[laneId] = new AccountPartitionCommit.Delta();
@@ -209,24 +203,19 @@ public final class AccountBook implements AutoCloseable {
         CoreGuards.rejectStateIf(lane == null || lane.laneId() < 0 || lane.laneId() >= accountLanes.length || accountLanes[lane.laneId()] != lane, "account access crossed its owning Lane");
         lane.assertOwner();
     }
-    public void publishMatcherSettlement(int laneId, int shard, com.surprising.aeron.service.settlement.TradeSettlement event) { laneLifecycle.worker(laneId).publishMatcherSettlement(shard, event); }
-    public void submitAccountCommand(int laneId, AccountLaneCommand command) { assertOwner(); laneLifecycle.worker(laneId).submit(command); }
     public int laneWorkerDepth(int laneId) {
         assertOwner();
         CoreGuards.rejectIf(laneId < 0 || laneId >= accountLanes.length, "invalid Lane id");
-        SettlementLaneWorker worker = laneLifecycle.worker(laneId);
-        return worker == null ? 0 : Math.max(0, worker.depth());
+        return 0;
     }
     public void writeAccountLaneMetrics(int laneId, com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder encoder) {
         assertOwner();
         CoreGuards.rejectIf(laneId < 0 || laneId >= accountLanes.length || encoder == null, "invalid Lane metrics request");
-        int depth = laneWorkerDepth(laneId);
-        accountLanes[laneId].writeMetrics(encoder, depth, laneWorkerCapacity(laneId), observeLaneQueueHighWaterMark(laneId, depth));
+        accountLanes[laneId].writeMetrics(encoder, 0, laneWorkerCapacity(laneId), observeLaneQueueHighWaterMark(laneId, 0));
     }
     public int laneWorkerCapacity(int laneId) {
         assertOwner();
-        SettlementLaneWorker worker = laneLifecycle.worker(laneId);
-        return worker == null ? accountLanes[laneId].queueCapacity() : worker.metricsQueueCapacity();
+        return accountLanes[laneId].queueCapacity();
     }
     public int observeLaneQueueHighWaterMark(int laneId, int depth) {
         assertOwner();
@@ -239,16 +228,18 @@ public final class AccountBook implements AutoCloseable {
         CoreGuards.rejectStateIf(sequence < retiredOwnerSequence, "order retirement fence moved backwards");
         retiredOwnerSequence = sequence;
     }
-    public void startAccountLanes() { startAccountLanes(TradingCpuAffinity.disabled()); }
-    public void startAccountLanes(TradingCpuAffinity affinity) { laneLifecycle.start(affinity); }
-    public void setParkOnIdle(boolean parkOnIdle) { laneLifecycle.setParkOnIdle(parkOnIdle); }
-    public boolean ownerLaneAccess() { return laneLifecycle.ownerHasAccess(); }
-    public void releaseCompletedSequentialLaneStage() { if (ownerLaneAccess() && !orderBatchMutationScope) releaseOwnerLaneAccess(); }
-    public boolean tryAcquireOwnerLaneAccess() { return laneLifecycle.tryAcquireOwnerAccess(); }
-    public void acquireOwnerLaneAccess() { while (!tryAcquireOwnerLaneAccess()) Thread.onSpinWait(); }
-    public void releaseOwnerLaneAccess() { laneLifecycle.releaseOwnerAccess(); }
-    public void assertAccountLanesHealthy() { laneLifecycle.assertHealthy(); }
-    public void recordFailure(Throwable problem) { laneLifecycle.recordFailure(problem); }
+    public boolean ownerLaneAccess() { return true; }
+    public void releaseCompletedSequentialLaneStage() {}
+    public boolean tryAcquireOwnerLaneAccess() { return true; }
+    public void acquireOwnerLaneAccess() {}
+    public void releaseOwnerLaneAccess() {}
+    public void assertAccountLanesHealthy() {
+        Throwable problem = fatalFailure;
+        if (problem instanceof RuntimeException runtime) throw runtime;
+        if (problem instanceof Error error) throw error;
+        if (problem != null) throw new IllegalStateException("account lane failed", problem);
+    }
+    public void recordFailure(Throwable problem) { if (fatalFailure == null) fatalFailure = problem; }
     public void bindLedgerPositionOwner() { assertOwner(); if (bizIndex != null) bizIndex.bindBusinessOwner(Thread.currentThread()); }
     public long ledgerOrderCheckOpenInterest(String instrumentId) {
         CoreGuards.rejectStateIf(bizIndex == null, "position indexes are not bound");
@@ -307,10 +298,7 @@ public final class AccountBook implements AutoCloseable {
         } finally { exitLaneCommandScope(lane); }
     }
     public AccountPartition currentLaneCommandScope() {
-        Thread current = Thread.currentThread();
-        if (current == owner) return ownerLaneScope;
-        if (current instanceof LaneThread laneThread) { AccountPartition lane = laneThread.lane(); return lane.commandScopeActive() ? lane : null; }
-        return null;
+        return Thread.currentThread() == owner ? ownerLaneScope : null;
     }
     public <T> T readAccountLane(AccountPartition lane, java.util.function.Function<AccountPartition, T> query) { return laneCoordinator.readAccountLane(lane, query); }
     public boolean dispatchAccountQuery(long laneMask, AccountLaneCommand query) { return laneCoordinator.dispatchAccountQuery(laneMask, query); }
@@ -409,8 +397,8 @@ public final class AccountBook implements AutoCloseable {
     }
     public TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) { return laneCoordinator.acquireMatcherSettlementChanges(laneMask); }
     public void releaseMatcherSettlementChanges(TradeSettlementChanges changes) { laneCoordinator.releaseMatcherSettlementChanges(changes); }
-    @Override public void close() { laneLifecycle.close(); }
-    public boolean workersStopped() { return laneLifecycle.workersStopped(); }
+    @Override public void close() {}
+    public boolean workersStopped() { return true; }
     public org.eclipse.collections.api.map.primitive.LongLongMap metadataOrderUsers(Iterable<Long> orderIds) { return stateChanges.metadataOrderUsers(orderIds); }
     public AccountPartitionCommit dispatchLaneMutation(long coreSequence, Iterable<Long> userIds,
             org.eclipse.collections.api.map.primitive.LongLongMap orderUsers, Iterable<Long> triggerIds, long timestamp, long position) {
@@ -447,24 +435,49 @@ public final class AccountBook implements AutoCloseable {
     }
     public void publishPlaceOrderCheckReady(int laneId, long coreSequence) {
         placeOrderCheckReadyQueues[laneId].publish(coreSequence);
-        placeOrderCheckReadyLanes.setBit(laneId);
+        placeOrderCheckReadyLanes |= 1L << laneId;
     }
-    public long takePlaceOrderCheckReadyLaneMask() { assertOwner(); return placeOrderCheckReadyLanes.getAndClear(); }
+    public long takePlaceOrderCheckReadyLaneMask() { assertOwner(); long ready = placeOrderCheckReadyLanes; placeOrderCheckReadyLanes = 0; return ready; }
     public long pollPlaceOrderCheckReady(int laneId) { assertOwner(); return placeOrderCheckReadyQueues[laneId].poll(); }
     public void publishAccountOrderCheckReadyShard(int matcherShard) {
         CoreGuards.rejectIf(matcherShard < 0 || matcherShard >= topology.matchingEngineCount(), "invalid matcher shard");
-        accountOrderCheckReadyShards.setBit(matcherShard);
+        accountOrderCheckReadyShards |= 1L << matcherShard;
     }
-    public long takeAccountOrderCheckReadyShardMask() { assertOwner(); return accountOrderCheckReadyShards.getAndClear(); }
+    public long takeAccountOrderCheckReadyShardMask() { assertOwner(); long ready = accountOrderCheckReadyShards; accountOrderCheckReadyShards = 0; return ready; }
     public boolean hasMatchingNotifications() {
         assertOwner();
-        assertAccountLanesHealthy();
-        return placeOrderCheckReadyLanes.get() != 0 || hasPlaceOrderCheckNotifications() || hasSettlementNotifications();
+        return placeOrderCheckReadyLanes != 0 || accountOrderCheckReadyShards != 0 || directSettlementReadyLanes != 0;
     }
-    public boolean hasPlaceOrderCheckNotifications() { return accountOrderCheckReadyShards.get() != 0; }
-    public boolean hasSettlementNotifications() { return directSettlementReadyLanes.get() != 0; }
-    public void publishDirectMatcherSettlementReady(int laneId) { directSettlementReadyLanes.setBit(laneId); }
-    public long takeDirectMatcherSettlementReadyLaneMask() { return directSettlementReadyLanes.getAndClear(); }
+    public boolean hasPlaceOrderCheckNotifications() { return accountOrderCheckReadyShards != 0; }
+    public boolean hasSettlementNotifications() { return directSettlementReadyLanes != 0; }
+    public void publishDirectMatcherSettlementReady(int laneId) { directSettlementReadyLanes |= 1L << laneId; }
+    public long takeDirectMatcherSettlementReadyLaneMask() { long ready = directSettlementReadyLanes; directSettlementReadyLanes = 0; return ready; }
+    static final class SequenceRing {
+        private final long[] sequences;
+        private final int mask;
+        private long head;
+        private long tail;
+        SequenceRing(int requestedCapacity) {
+            int capacity = 1;
+            while (capacity < requestedCapacity) capacity = Math.multiplyExact(capacity, 2);
+            sequences = new long[capacity];
+            mask = capacity - 1;
+        }
+        void publish(long coreSequence) {
+            CoreGuards.rejectIf(coreSequence <= 0, "core sequence must be positive");
+            CoreGuards.rejectStateIf(tail - head >= sequences.length, "lane sequence queue is full");
+            sequences[(int) tail & mask] = coreSequence;
+            tail++;
+        }
+        long poll() {
+            if (head >= tail) return 0;
+            int index = (int) head & mask;
+            long coreSequence = sequences[index];
+            sequences[index] = 0;
+            head++;
+            return coreSequence;
+        }
+    }
     public ResolvedPlaceOrder collectPlaceOrderCheck(PlaceOrderCheckEvent event) { return laneCoordinator.collectPlaceOrderCheck(event); }
     public void dispatchMatcherFinancialSettlement(TradeSettlement event) { laneCoordinator.dispatchMatcherFinancialSettlement(event); }
     public boolean pollMatcherFinancialSettlement(TradeSettlement event) { return laneCoordinator.pollMatcherFinancialSettlement(event); }

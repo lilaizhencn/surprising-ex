@@ -19,11 +19,8 @@ import java.util.function.LongConsumer;
 import org.agrona.DirectBuffer;
 import org.agrona.concurrent.*;
 import org.slf4j.*;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
 
 /** Aeron Cluster 生命周期与交易命令内联推进器，在 Aeron 容器服务线程直接驱动命令生命周期。 */
-@Component
 public final class AeronTradingClusterService implements ClusteredService {
     private static final Logger LOG = LoggerFactory.getLogger(AeronTradingClusterService.class);
     private static final long DEADLINE_NS = 30_000_000_000L;
@@ -42,11 +39,10 @@ public final class AeronTradingClusterService implements ClusteredService {
     private final CommandFingerprint.Calculator fingerprints = new CommandFingerprint.Calculator();
     private Cluster cluster;
     private final List<ClusterRoleChangeListener> roleChangeListeners;
-    @Autowired
     public AeronTradingClusterService(ClusterTopology topology, ClusterServiceEgress egress, TradingCpuAffinity affinity,
             LaneTopology laneTopology, CoreRuntimeConfiguration configuration, RealtimeConfiguration realtimeConfiguration,
-            @Autowired(required = false) List<ClusterRoleChangeListener> roleChangeListeners,
-            @Autowired(required = false) com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
+            List<ClusterRoleChangeListener> roleChangeListeners,
+            com.surprising.aeron.service.export.CoreProjectionExportConfiguration exportConfiguration) {
         this(topology.productLine(), egress, affinity, laneTopology, configuration, realtimeConfiguration, roleChangeListeners, exportConfiguration);
     }
     public AeronTradingClusterService(ClusterTopology topology, ClusterServiceEgress egress, TradingCpuAffinity affinity,

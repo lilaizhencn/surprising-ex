@@ -3,17 +3,14 @@ package com.surprising.aeron.config;
 import com.surprising.aeron.protocol.CoreGuards;
 import io.aeron.ChannelUri;
 import io.aeron.driver.ThreadingMode;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /** 启动时一次绑定并校验的 Aeron 网络、会话和驱动线程配置。 */
-@ConfigurationProperties(prefix = "surprising.aeron")
 public record CoreTransportConfiguration(
-        @DefaultValue("64") int maxConcurrentSessions,
-        @DefaultValue Driver core,
-        @DefaultValue Service service,
-        @DefaultValue("aeron:udp?term-length=16m") String clusterIngressChannel,
-        @DefaultValue("aeron:ipc?term-length=1m") String archiveLocalControlChannel) {
+        int maxConcurrentSessions,
+        Driver core,
+        Service service,
+        String clusterIngressChannel,
+        String archiveLocalControlChannel) {
     public CoreTransportConfiguration {
         if (maxConcurrentSessions < 1 || maxConcurrentSessions > 1_024) throw new IllegalArgumentException("surprising.aeron.max-concurrent-sessions must be in [1,1024]");
         CoreGuards.rejectIf(core == null || service == null, "Aeron driver and service configuration are required");

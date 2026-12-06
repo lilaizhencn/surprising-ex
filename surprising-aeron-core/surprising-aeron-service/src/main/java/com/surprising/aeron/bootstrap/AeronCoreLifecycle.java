@@ -16,17 +16,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.agrona.ErrorHandler;
 import org.agrona.concurrent.*;
-import org.jspecify.annotations.NonNull;
-import org.springframework.beans.factory.DisposableBean;
-import org.springframework.context.ApplicationListener;
-import org.springframework.context.event.ContextClosedEvent;
-import org.springframework.stereotype.Component;
 
 /** 启动步骤 3–5：拥有单节点 Aeron 资源的创建、启动、等待与逆序关闭。参数 topology：本节点固定的地址与目录配置 参数 clusteredService：负责把 Cluster 回调交给交易 Owner 的服务。 */
 @Slf4j
 @RequiredArgsConstructor
-@Component
-public final class AeronCoreLifecycle implements ApplicationListener<ContextClosedEvent>, DisposableBean {
+public final class AeronCoreLifecycle {
     private final ClusterTopology topology;
     private final AeronTradingClusterService clusteredService;
     private final CoreTransportConfiguration transport;
@@ -60,8 +54,8 @@ public final class AeronCoreLifecycle implements ApplicationListener<ContextClos
             }
         }
     }
-    @Override public void onApplicationEvent(@NonNull ContextClosedEvent event) { barrier.signalAll(); }
-    @Override public void destroy() { barrier.close(); }
+    public void stop() { barrier.signalAll(); }
+    public void destroy() { barrier.close(); }
     private static ErrorHandler errorHandler(String component) { return errorHandler(component, status -> Runtime.getRuntime().halt(status)); }
     static ErrorHandler errorHandler(String component, java.util.function.IntConsumer terminate) {
         return throwable -> {

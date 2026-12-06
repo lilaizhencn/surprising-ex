@@ -4,9 +4,9 @@ spring:
 
 surprising:
   aeron:
-    # 首次启动的交易拓扑；恢复时使用快照保存的拓扑，不重新分配已有账户。
+    # 首次启动的交易拓扑；1M/1L 默认走单线程内联执行（实测吞吐更高、延迟更低）；恢复时使用快照保存的拓扑，不重新分配已有账户。
     matching-engines: 1
-    account-lanes: 2
+    account-lanes: 1
     account-lane-seed: 7640891576956012809
     matcher-window-size: 4096
     matching-completion-capacity: 4096

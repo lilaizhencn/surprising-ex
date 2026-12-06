@@ -134,7 +134,7 @@ class IdIndexTest {
             registry.releaseClientKeyInLane(accountBook.accountLane(accountBook.accountLaneId(7)), 7, first);
             assertThat(registry.findClientKeyValue(7, "客户-A")).isZero();
             assertThat(registry.clientOrderId(8, second)).isEqualTo("客户-B");
-            accountBook.startAccountLanes();
+
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> registry.clientOrderId(8, second))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(com.surprising.aeron.service.core.AccountLaneQueryTestSupport.read(

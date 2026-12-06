@@ -544,7 +544,7 @@ class CoreRiskStateTest {
         IdIndex identities = new IdIndex();
         // 由测试状态投影出的可变运行时状态，接受标记价和分批风险处理。
         AccountBook accountBook = SnapshotLoader.loadSnapshot(state, identities);
-        accountBook.startAccountLanes();
+
         try {
             RuntimeTestStateTransitions.applyRiskMarkPrice(state, command, accountBook, identities);
             assertThat(SnapshotWriter.writeSnapshot(accountBook, identities))
@@ -586,7 +586,7 @@ class CoreRiskStateTest {
         IdIndex identities = new IdIndex();
         // 由测试状态投影出的可变运行时状态，接受标记价和分批风险处理。
         AccountBook accountBook = SnapshotLoader.loadSnapshot(state, identities);
-        accountBook.startAccountLanes();
+
         try {
             RuntimeTestStateTransitions.applyRiskMarkPrice(state, command, accountBook, identities);
             RuntimeStateParityChecker.assertMatches(authoritative, identities, accountBook);

@@ -1,6 +1,5 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.bootstrap.account.SettlementLaneWorker;
 import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
@@ -120,49 +119,32 @@ final class AccountSnapshotViews {
         book.assertOwner();
         CoreGuards.rejectIf(globalState == null || globalState.productLine() != book.productLine, "global snapshot state is required");
         book.pendingReservations.assertPendingReservationCounts();
-        boolean acquired = book.accountLanesStarted() && !book.ownerLaneAccess();
-        try {
-            if (acquired) while (!book.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-                book.onLane(laneId, lane -> {
-                    lane.requireSnapshot(fenceSequence);
-                    return null;
-                });
-            }
-            List<AccountLaneSnapshot> snapshots = new ArrayList<>(book.accountLanes.length);
-            for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-                int currentLaneId = laneId;
-                snapshots.add(book.onLane(currentLaneId, lane -> lane.snapshot(fenceSequence)));
-            }
-            for (AccountLaneSnapshot snapshot : snapshots) {
-                boolean unchanged = book.onLane(snapshot.laneId(), lane -> lane.revision() == snapshot.revision()
-                                && lane.appliedSequence() == snapshot.appliedSequence() && lane.committedSequence() == snapshot.committedSequence()
-                                && lane.localStateHash() == snapshot.localStateHash() && lane.localFundsHash() == snapshot.localFundsHash());
-                CoreGuards.rejectStateIf(!unchanged, "account lane changed during snapshot capture");
-            }
-            return List.copyOf(snapshots);
-        } finally { if (acquired) book.releaseOwnerLaneAccess(); }
+        for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
+            book.onLane(laneId, lane -> {
+                lane.requireSnapshot(fenceSequence);
+                return null;
+            });
+        }
+        List<AccountLaneSnapshot> snapshots = new ArrayList<>(book.accountLanes.length);
+        for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
+            int currentLaneId = laneId;
+            snapshots.add(book.onLane(currentLaneId, lane -> lane.snapshot(fenceSequence)));
+        }
+        for (AccountLaneSnapshot snapshot : snapshots) {
+            boolean unchanged = book.onLane(snapshot.laneId(), lane -> lane.revision() == snapshot.revision()
+                            && lane.appliedSequence() == snapshot.appliedSequence() && lane.committedSequence() == snapshot.committedSequence()
+                            && lane.localStateHash() == snapshot.localStateHash() && lane.localFundsHash() == snapshot.localFundsHash());
+            CoreGuards.rejectStateIf(!unchanged, "account lane changed during snapshot capture");
+        }
+        return List.copyOf(snapshots);
     }
     boolean hasUnfinishedSettlementRing() {
         book.assertOwner();
-        if (book.controlLanes.pending()) return true;
-        if (book.accountLanesStarted()) {
-            for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-                SettlementLaneWorker worker = book.laneLifecycle.worker(laneId);
-                if (worker != null && worker.depth() != 0) return true;
-            }
-        }
-        return false;
+        return book.controlLanes.pending();
     }
     void requireSnapshotFenceReady() {
         book.assertOwner();
         CoreGuards.rejectStateIf(book.controlLanes.pending(), "control Lane work is unfinished");
-        if (book.accountLanesStarted()) {
-            for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-                SettlementLaneWorker worker = book.laneLifecycle.worker(laneId);
-                CoreGuards.rejectStateIf(worker != null && worker.depth() != 0, "Matcher settlement ring is unfinished");
-            }
-        }
         book.pendingReservations.assertPendingReservationCounts();
         CoreGuards.rejectStateIf(book.pendingReservations.totalPendingReservations() != 0 || !book.pendingReservations.sequenceIndexEmpty() || !book.pendingReservations.pendingUserIndexEmpty() || book.snapshotProjectionStateDirty(), "runtime contains unfinished reservation or patch work");
     }

@@ -396,17 +396,16 @@ public final class TradingCore implements AutoCloseable {
         CoreGuards.rejectStateIf(state.activated, "account lanes must restore before activation");
         accountBook.restoreAccountLaneSnapshots(snapshots, fenceSequence, snapshotTradingState());
     }
-    public void parkOnIdle(boolean parkOnIdle) { matcherPipeline.setParkOnIdle(parkOnIdle); accountBook.setParkOnIdle(parkOnIdle); }
+    public void parkOnIdle(boolean parkOnIdle) {}
     public void activate() { activate(TradingCpuAffinity.disabled()); }
     public void activate(TradingCpuAffinity affinity) {
         if (state.activated) return;
         CoreGuards.rejectStateIf(state.closed, "cannot activate closed core state");
         affinity.validateConfiguration(laneTopology());
         try {
-            matcherPipeline.start(matchingAdapter::activateShard, affinity);
+            matcherPipeline.start(matchingAdapter::activateShard);
             bindOwner();
             completedOrderArchive.activate();
-            accountBook.startAccountLanes(affinity);
             accountBook.bindLedgerPositionOwner();
             matchingAdapter.activate();
             commits.publication.activate();

@@ -83,7 +83,7 @@ class SystemLedgerControlTest {
             // 用例保险或费用对应的 USDT 稠密资产编号。
             int asset = identities.assetId("USDT");
             accountBook.systemFunds().setInsurance(asset, Long.MAX_VALUE, 0); accountBook.clearChangedKeys();
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             // 试图在长整数最大保险余额上增加一的溢出控制任务。
             var overflow = InsuranceFundCommands.prepare(accountBook, identities, new AdjustInsuranceFundCommand("USDT", 1));
             assertThatThrownBy(() -> LedgerControlTestSupport.await(accountBook, overflow)).isInstanceOf(ArithmeticException.class);
@@ -120,7 +120,7 @@ class SystemLedgerControlTest {
             // 用例保险或费用对应的 USDT 稠密资产编号。
             int asset = identities.assetId("USDT");
             accountBook.systemFunds().setInsurance(asset, 30, 0); accountBook.clearChangedKeys();
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             /**
              * 测试局部保险预留任务，账本先暂扣保险但不结束范围，等待账户阶段结果。
              */
@@ -185,7 +185,7 @@ class SystemLedgerControlTest {
             // 操作前保留的资金费分页进度引用，回滚后应恢复同一记录。
             var progress = new SystemFunds.FundingProgressRuntime(3, instrument, 1000, 1, 100);
             original.setFee(asset, 9); original.setFundingSettlement(symbol, 2); original.setFundingProgress(symbol, progress);
-            accountBook.clearChangedKeys(); accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+            accountBook.clearChangedKeys();accountBook.bindLedgerPositionOwner();
             /**
              * 测试局部费用及资金费标记更新任务，复用父类首值捕获和回滚协议。
              */

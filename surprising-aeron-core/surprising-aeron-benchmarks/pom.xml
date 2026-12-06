@@ -108,7 +108,7 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
-                            <finalName>product-core-benchmarks</finalName>
+                            <outputFile>${project.build.directory}/product-core-benchmarks.jar</outputFile>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
                             <filters>
                                 <filter>

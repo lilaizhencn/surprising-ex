@@ -6,16 +6,9 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import lombok.Getter;
 import lombok.Setter;
-import org.springframework.boot.context.properties.*;
-import org.springframework.boot.context.properties.bind.*;
-import org.springframework.context.annotation.*;
-import org.springframework.core.env.StandardEnvironment;
 
 /** 接收 surprising.aeron 下的启动配置，并把它们组装成一个节点可直接使用的配置对象。 */
 @Getter
-@Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({CoreRuntimeConfiguration.class, CoreTransportConfiguration.class, RealtimeConfiguration.class})
-@ConfigurationProperties(prefix = "surprising.aeron")
 public class CoreConfiguration {
     @Setter private int matchingEngines = LaneTopology.DEFAULT_MATCHING_ENGINE_COUNT;
     @Setter private int accountLanes = LaneTopology.DEFAULT_ACCOUNT_LANE_COUNT;
@@ -23,10 +16,10 @@ public class CoreConfiguration {
     @Setter private int matcherWindowSize = LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE;
     @Setter private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
     @Setter private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
-    @Bean public LaneTopology laneTopology() { return createLaneTopology(); }
+    public LaneTopology laneTopology() { return createLaneTopology(); }
     private LaneTopology createLaneTopology() { return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize, matchingCompletionCapacity, accountLaneQueueCapacity); }
     public static LaneTopology standaloneLaneTopology() {
-        return Binder.get(new StandardEnvironment()).bind("surprising.aeron", Bindable.of(CoreConfiguration.class)).orElseGet(CoreConfiguration::new).createLaneTopology();
+        return CoreConfigLoader.fromSystemProperties().coreConfiguration().createLaneTopology();
     }
     private final CpuAffinity cpuAffinity = new CpuAffinity();
     @Setter
@@ -37,7 +30,7 @@ public class CoreConfiguration {
         private int lane0Cpu = -1;
         private int lane1Cpu = -1;
     }
-    @Bean public TradingCpuAffinity tradingCpuAffinity() {
+    public TradingCpuAffinity tradingCpuAffinity() {
         return new TradingCpuAffinity(cpuAffinity.enabled, cpuAffinity.ownerCpu, cpuAffinity.matcherCpu, cpuAffinity.lane0Cpu, cpuAffinity.lane1Cpu);
     }
     private String productLine;
@@ -47,7 +40,7 @@ public class CoreConfiguration {
     public void setProductLine(String productLine) { this.productLine = productLine == null ? null : productLine.trim(); }
     public void setHostnames(String hostnames) { if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim(); }
     public void setDataDir(Path dataDir) { if (dataDir != null) this.dataDir = dataDir; }
-    @Bean public ClusterTopology clusterTopology() {
+    public ClusterTopology clusterTopology() {
         if (CoreGuards.isBlank(productLine)) throw new IllegalStateException("surprising.aeron.product-line is required");
         return new ClusterTopology(ProductLine.requireExternalCode(productLine), nodeId, Arrays.stream(hostnames.split(",")).map(String::trim).toList(), dataDir);
     }

@@ -33,9 +33,12 @@ public class ResolvedPlaceOrder {
     public final void initializeResolvedOrder(PlaceOrderCommand intent, CoreInstrument instrument, int symbolId,
             long matchingPriceTicks, long reservationPriceTicks, long markPriceTicks, long indexPriceTicks, long forwardPriceTicks, ReservationKind reservationKind,
             String reservationAsset, long makerFeeRatePpm, long takerFeeRatePpm) {
+        boolean knownInstrumentAsset = reservationAsset == instrument.settleAsset()
+                || reservationAsset == instrument.quoteAsset()
+                || reservationAsset == instrument.baseAsset();
         if (resolved || intent == null || instrument == null || symbolId < 0 || (this.intent != null && (this.intent != intent || this.instrument != instrument || this.symbolId != symbolId))
                 || matchingPriceTicks <= 0 || reservationPriceTicks <= 0 || markPriceTicks <= 0 || indexPriceTicks < 0 || forwardPriceTicks < 0
-                || (forwardPriceTicks > 0 && indexPriceTicks == 0) || reservationKind == null || CoreGuards.isBlank(reservationAsset)
+                || (forwardPriceTicks > 0 && indexPriceTicks == 0) || reservationKind == null || (!knownInstrumentAsset && CoreGuards.isBlank(reservationAsset))
                 || makerFeeRatePpm < -1_000_000 || makerFeeRatePpm > 1_000_000 || takerFeeRatePpm < -1_000_000 || takerFeeRatePpm > 1_000_000 || makerFeeRatePpm > takerFeeRatePpm) {
             throw new IllegalArgumentException("invalid resolved place order");
         }
@@ -47,7 +50,7 @@ public class ResolvedPlaceOrder {
         this.indexPriceTicks = indexPriceTicks;
         this.forwardPriceTicks = forwardPriceTicks;
         this.reservationKind = reservationKind;
-        this.reservationAsset = AssetBalance.normalizeAsset(reservationAsset);
+        this.reservationAsset = knownInstrumentAsset ? reservationAsset : AssetBalance.normalizeAsset(reservationAsset);
         this.makerFeeRatePpm = makerFeeRatePpm;
         this.takerFeeRatePpm = takerFeeRatePpm;
         resolved = true;

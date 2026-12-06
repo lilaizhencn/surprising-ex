@@ -1,6 +1,5 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.bootstrap.account.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
@@ -25,43 +24,28 @@ final class AccountLaneCoordinator {
     AccountLaneCoordinator(AccountBook book) { this.book = book; }
     void readFence(long userId, long committedCoreSequence) {
         book.assertOwner();
-        boolean acquired = book.accountLanesStarted() && !book.ownerLaneAccess();
-        try {
-            if (acquired) while (!book.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            book.onLane(book.topology.accountLaneId(userId), lane -> {
-                lane.readFence(committedCoreSequence);
-                return null;
-            });
-        } finally { if (acquired) book.releaseOwnerLaneAccess(); }
+        book.onLane(book.topology.accountLaneId(userId), lane -> {
+            lane.readFence(committedCoreSequence);
+            return null;
+        });
     }
     void readFenceAll(long committedCoreSequence) {
         book.assertOwner();
-        boolean acquired = book.accountLanesStarted() && !book.ownerLaneAccess();
-        try {
-            if (acquired) while (!book.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-                final int currentLaneId = laneId;
-                book.onLane(currentLaneId, lane -> {
-                    lane.requireReadFence(committedCoreSequence);
-                    return null;
-                });
-            }
-            for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-                final int currentLaneId = laneId;
-                book.onLane(currentLaneId, lane -> {
-                    lane.advanceReadFence(committedCoreSequence);
-                    return null;
-                });
-            }
-        } finally { if (acquired) book.releaseOwnerLaneAccess(); }
+        for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
+            book.onLane(laneId, lane -> {
+                lane.requireReadFence(committedCoreSequence);
+                return null;
+            });
+        }
+        for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
+            book.onLane(laneId, lane -> {
+                lane.advanceReadFence(committedCoreSequence);
+                return null;
+            });
+        }
     }
     <T> T readAccountLane(AccountPartition lane, Function<AccountPartition, T> query) {
-        CoreGuards.rejectIf(lane == null || query == null || lane.laneId() >= book.accountLanes.length || book.accountLanes[lane.laneId()] != lane || (book.accountLanesStarted() && book.laneLifecycle.worker(lane.laneId()) == null), "invalid account lane read scope");
-        if (book.accountLanesStarted()) {
-            Thread current = Thread.currentThread();
-            boolean valid = current instanceof LaneThread lt ? lt.lane() == lane : current == book.laneLifecycle.worker(lane.laneId()).thread();
-            CoreGuards.rejectStateIf(!valid, "account query must run on its owning Lane thread");
-        }
+        CoreGuards.rejectIf(lane == null || query == null || lane.laneId() >= book.accountLanes.length || book.accountLanes[lane.laneId()] != lane, "invalid account lane read scope");
         enterLaneCommandScope(lane);
         lane.queryScopeActive(true);
         try { return query.apply(lane); }
@@ -72,25 +56,10 @@ final class AccountLaneCoordinator {
         CoreGuards.rejectStateIf(Thread.currentThread() != book.owner, "account query producer must be Owner");
         long validMask = book.accountLanes.length == Long.SIZE ? -1L : (1L << book.accountLanes.length) - 1;
         CoreGuards.rejectIf(query == null || laneMask == 0 || (laneMask & ~validMask) != 0, "invalid account query dispatch");
-        if (!book.accountLanesStarted()) {
-            long lanes = laneMask;
-            while (lanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(lanes); lanes &= lanes - 1;
-                query.execute(book.accountLanes[laneId]);
-            }
-            return true;
-        }
-        book.assertAccountLanesHealthy();
         long lanes = laneMask;
         while (lanes != 0) {
             int laneId = Long.numberOfTrailingZeros(lanes); lanes &= lanes - 1;
-            if (!book.laneLifecycle.worker(laneId).hasCapacity()) return false;
-        }
-        book.releaseOwnerLaneAccess();
-        lanes = laneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes); lanes &= lanes - 1;
-            book.laneLifecycle.worker(laneId).submit(query);
+            query.execute(book.accountLanes[laneId]);
         }
         return true;
     }
@@ -98,52 +67,33 @@ final class AccountLaneCoordinator {
         CoreGuards.rejectStateIf(lane == null || lane.laneId() >= book.accountLanes.length || book.accountLanes[lane.laneId()] != lane, "invalid account lane command scope");
         Thread current = Thread.currentThread();
         if (book.owner == null) book.bindOwner();
-        CoreGuards.rejectStateIf(current == book.owner ? book.ownerLaneScope != null : lane.commandScopeActive(), "invalid account lane command scope");
-        SettlementLaneWorker worker = book.laneLifecycle.worker(lane.laneId());
-        CoreGuards.rejectStateIf(current != book.owner && (worker == null || worker.thread() != current), "account command must run on its owning Lane thread");
-        CoreGuards.rejectStateIf(current == book.owner && book.accountLanesStarted() && !book.ownerLaneAccess(), "active account access must run on its owning Lane thread");
-        if (current != book.owner || !book.accountLanesStarted()) lane.assertOwner();
-        if (current == book.owner) {
-            book.ownerLaneScope = lane;
-            if (!book.accountLanesStarted()) lane.commandScopeActive(true);
-        } else lane.commandScopeActive(true);
+        CoreGuards.rejectStateIf(current != book.owner || book.ownerLaneScope != null, "invalid account lane command scope");
+        lane.assertOwner();
+        book.ownerLaneScope = lane;
+        lane.commandScopeActive(true);
     }
     void enterMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) {
-        CoreGuards.rejectStateIf(changes == null || lane == null || lane.matcherSettlementChanges() != null || Thread.currentThread() == book.owner && book.ownerMatcherSettlementChangesScope != null || (changes.activeLaneMask() & (1L << lane.laneId())) == 0, "invalid matcher settlement scope");
+        CoreGuards.rejectStateIf(changes == null || lane == null || lane.matcherSettlementChanges() != null || book.ownerMatcherSettlementChangesScope != null || (changes.activeLaneMask() & (1L << lane.laneId())) == 0, "invalid matcher settlement scope");
         enterLaneCommandScope(lane);
-        if (Thread.currentThread() == book.owner) book.ownerMatcherSettlementChangesScope = changes;
+        book.ownerMatcherSettlementChangesScope = changes;
         lane.matcherSettlementChanges(changes);
     }
     void exitLaneCommandScope(AccountPartition lane) { exitLaneCommandScope(lane, true); }
     void exitLaneCommandScope(AccountPartition lane, boolean captureRetirementProof) {
-        Thread current = Thread.currentThread();
-        CoreGuards.rejectStateIf(lane == null || (current == book.owner ? book.ownerLaneScope != lane : !lane.commandScopeActive()), "account lane command scope is not active");
-        if (current != book.owner || !book.accountLanesStarted()) {
-            lane.assertOwner();
-            if (captureRetirementProof) book.laneDeltas[lane.laneId()].preparePositionRetirement(lane);
-        }
-        if (current == book.owner) {
-            book.ownerLaneScope = null;
-            if (!book.accountLanesStarted()) lane.commandScopeActive(false);
-            book.flushPublishedChanges(lane.laneId());
-        } else lane.commandScopeActive(false);
+        CoreGuards.rejectStateIf(lane == null || book.ownerLaneScope != lane, "account lane command scope is not active");
+        lane.assertOwner();
+        if (captureRetirementProof) book.laneDeltas[lane.laneId()].preparePositionRetirement(lane);
+        book.ownerLaneScope = null;
+        lane.commandScopeActive(false);
+        book.flushPublishedChanges(lane.laneId());
     }
     void exitMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) {
-        CoreGuards.rejectStateIf(changes == null || lane == null || (Thread.currentThread() == book.owner ? book.ownerMatcherSettlementChangesScope != changes : lane.matcherSettlementChanges() != changes), "matcher settlement scope is not active");
-        if (Thread.currentThread() == book.owner) book.ownerMatcherSettlementChangesScope = null;
+        CoreGuards.rejectStateIf(changes == null || lane == null || book.ownerMatcherSettlementChangesScope != changes, "matcher settlement scope is not active");
+        book.ownerMatcherSettlementChangesScope = null;
         lane.matcherSettlementChanges(null);
         exitLaneCommandScope(lane, false);
     }
-    void ensureLaneWorkerCapacity(long laneMask) {
-        book.assertAccountLanesHealthy();
-        if (!book.accountLanesStarted()) return;
-        long lanes = laneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            if (!book.laneLifecycle.worker(laneId).hasCapacity()) { throw new RejectedExecutionException("Lane " + laneId + " is full"); }
-        }
-    }
+    void ensureLaneWorkerCapacity(long laneMask) {}
     void applyLaneUsers(AccountPartition lane, LongArrayList users, long coreSequence) {
         LongIterator iterator = users.longIterator();
         while (iterator.hasNext()) { long userId = iterator.next(); if (!lane.owns(userId)) lane.registerUser(userId); }
@@ -217,8 +167,6 @@ final class AccountLaneCoordinator {
         long commitMask = laneMask;
         if (target != null) laneMask |= 1L << responseLaneId;
         if (laneMask == 0) return null;
-        if (book.accountLanesStarted()) book.releaseOwnerLaneAccess();
-        ensureLaneWorkerCapacity(laneMask);
         AccountPartitionCommit event = book.laneCommitEventPool.pollFirst();
         if (event == null) event = new AccountPartitionCommit(book.accountLanes.length);
         event.prepare(coreSequence, laneMask, book.laneUserScratch, book);
@@ -235,9 +183,7 @@ final class AccountLaneCoordinator {
         while (lanes != 0) {
             int laneId = Long.numberOfTrailingZeros(lanes);
             lanes &= lanes - 1;
-            if (!book.accountLanesStarted()) {
-                event.execute(book.accountLanes[laneId]);
-            } else book.laneLifecycle.worker(laneId).submit(event);
+            event.execute(book.accountLanes[laneId]);
             if ((commitMask & (1L << laneId)) != 0) book.dispatchedLaneCommitSequences[laneId] = coreSequence;
         }
         return event;
@@ -269,14 +215,7 @@ final class AccountLaneCoordinator {
         event.prepare(coreSequence, userId, commandId, settlementStatus, assetId, laneId, book, identities, timestamp, position);
         if (event.instrument().usesOpenInterestForUserLimit() && !event.reduceOnly()) { event.bindOpenInterest(book.ledgerOrderCheckOpenInterest(event.instrumentId())); }
         try {
-            if (book.accountLanesStarted() && !book.laneLifecycle.worker(laneId).hasOrderCheckCapacity())
-                throw new RejectedExecutionException("account admission mailbox is full");
-            if (!book.accountLanesStarted()) {
-                event.execute(book.accountLanes[laneId]);
-            } else {
-                book.releaseOwnerLaneAccess();
-                book.laneLifecycle.worker(laneId).submitOrderCheck(event);
-            }
+            event.execute(book.accountLanes[laneId]);
         } catch (RuntimeException | Error failure) {
             if (!event.complete()) event.discard();
             book.placeOrderCheckEventPool.addFirst(event);
@@ -301,12 +240,7 @@ final class AccountLaneCoordinator {
             event.bindOpenInterest(book.ledgerOrderCheckOpenInterest(decision.instrument().instrumentId()));
         }
         try {
-            if (!book.accountLanesStarted()) {
-                event.execute(book.accountLanes[laneId]);
-            } else {
-                book.releaseOwnerLaneAccess();
-                book.laneLifecycle.worker(laneId).submit(event);
-            }
+            event.execute(book.accountLanes[laneId]);
         } catch (RuntimeException | Error failure) {
             event.discard();
             book.replacementOrderCheckEventPool.addFirst(event);
@@ -330,12 +264,7 @@ final class AccountLaneCoordinator {
         if (event == null) event = new PlaceBatchCheckEvent();
         event.prepare(coreSequence, userId, commandId, orders, clientKeys, admittedOrders, itemCount, laneId, matcherShard, book, changes, identities, source, timestamp, position);
         try {
-            if (!book.accountLanesStarted()) {
-                event.execute(book.accountLanes[laneId]);
-            } else {
-                book.releaseOwnerLaneAccess();
-                book.laneLifecycle.worker(laneId).submitOrderCheck(event);
-            }
+            event.execute(book.accountLanes[laneId]);
         } catch (RuntimeException | Error failure) {
             releaseMatcherSettlementChanges(event.discardChanges());
             event.clear();
@@ -397,7 +326,7 @@ final class AccountLaneCoordinator {
         }
         if (userBefore != null) {
             UserAccount current = lane.user(userId);
-            lane.storeUser(userId, (book.accountLanesStarted() ? current.laneValue() : current).withState(userBefore.revision(), userBefore.positionMode()));
+            lane.storeUser(userId, current.withState(userBefore.revision(), userBefore.positionMode()));
         }
     }
     ResolvedPlaceOrder collectPlaceOrderCheck(PlaceOrderCheckEvent event) {
@@ -595,16 +524,7 @@ final class AccountLaneCoordinator {
     void publishMatcherOwned(TradeSettlement event) {
         CoreGuards.rejectStateIf(event == null || event.accountBook() != book || !event.direct() || !event.dispatched() || !event.resultPrepared(), "invalid Matcher-owned settlement publication");
         CoreGuards.rejectStateIf(event.dispatched() && event.queuedLaneMask() != 0, "Matcher settlement was already dispatched");
-        long lanes = event.routedLaneMask();
-        CoreGuards.rejectStateIf(lanes == 0, "Matcher settlement has no routed Lane");
-        if (!book.accountLanesStarted()) return;
-        int shard = event.directShard();
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            event.markLaneQueued(laneId);
-            book.publishMatcherSettlement(laneId, shard, event);
-        }
+        CoreGuards.rejectStateIf(event.routedLaneMask() == 0, "Matcher settlement has no routed Lane");
     }
     void releaseMatcherSettlement(TradeSettlement event) {
         book.assertOwner();

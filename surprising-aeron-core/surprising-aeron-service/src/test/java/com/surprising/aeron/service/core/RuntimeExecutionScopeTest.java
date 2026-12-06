@@ -17,7 +17,7 @@ class RuntimeExecutionScopeTest {
     @Test
     void ownerCompatibilityScopeCannotClearTheWorkersActiveScope() throws Exception {
         try (/* 当前生产拓扑的测试运行时，用例退出时自动关闭 */ var accountBook = new AccountBook(com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
-            accountBook.startAccountLanes();
+
             // 工作 Lane 进入自身命令作用域后通知 Owner 的门闩
             var entered = new java.util.concurrent.CountDownLatch(1);
             // Owner 临时作用域退出后放行工作线程的门闩

@@ -482,7 +482,6 @@ class RuntimeCommitRecoveryTest {
                 long handoffBefore = com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(uninterrupted.state().accountBook);
                 replayClustered(uninterrupted, List.of(executeLiquidation));
                 assertThat(com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(uninterrupted.state().accountBook)).isEqualTo(handoffBefore);
-                assertThat(uninterrupted.state().accountBook.ownerLaneAccess()).isFalse();
                 current = liquidation(uninterrupted.state(), planned.liquidationId());
             }
             assertThat(liquidationPages).isEqualTo(3);

@@ -58,27 +58,4 @@ class CoreShutdownFailureTest {
             core.close();
         }
     }
-
-    @Test void accountFailureStillStopsAllWorkers() {
-        var laneFailure = new NoSuchMethodError("account worker failed");
-        var core = new TradingCore(ProductLine.SPOT);
-        core.activate();
-        var accounts = core.accountBook();
-        Thread[] workers = new Thread[accounts.topology().accountLaneCount()];
-        for (int lane = 0; lane < workers.length; lane++) workers[lane] = com.surprising.aeron.service.core.AccountLaneTestAccess.workers(accounts)[lane].thread();
-        try {
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            accounts.submitAccountCommand(0, lane -> { throw laneFailure; });
-            while (AccountLaneTestAccess.failure(accounts).get() == null) {
-                if (System.nanoTime() >= deadline) throw new AssertionError("account failure was not published");
-                Thread.onSpinWait();
-            }
-            assertThatThrownBy(core::close).isSameAs(laneFailure);
-            assertThat(core.matcherPipeline().workersStopped()).isTrue();
-            for (Thread worker : workers) assertThat(worker.isAlive()).isFalse();
-        } finally {
-            catchThrowable(core::close);
-            catchThrowable(accounts::close);
-        }
-    }
 }

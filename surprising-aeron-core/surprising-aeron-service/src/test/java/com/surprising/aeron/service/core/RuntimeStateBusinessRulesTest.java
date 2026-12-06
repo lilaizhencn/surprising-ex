@@ -545,7 +545,7 @@ class RuntimeStateBusinessRulesTest {
                         .isInstanceOf(RuntimeException.class);
                 assertThat(SnapshotWriter.writeSnapshot(accountBook, identities)).isEqualTo(withPosition);
             }
-            accountBook.startAccountLanes();
+
             for (long /* 账户 Lane 依次执行的合法逐仓保证金调整额，先加五百后减三百 */ amount : new long[] {500, -300}) {
                 // 本次逐仓保证金调整的可轮询账户控制任务
                 var work = new AccountCommandService().preparePositionMarginAdjustment(accountBook, identities, 101,
@@ -618,7 +618,7 @@ class RuntimeStateBusinessRulesTest {
         // 本次运行时投影独用的整数身份表
         var identities = new IdIndex();
         try (/* 从用例原状态投影的运行时，直接业务或账户控制任务在其中执行，作用域结束关闭 */ var accountBook = SnapshotLoader.loadSnapshot(before, identities)) {
-            accountBook.startAccountLanes();
+
             // 本次降低全仓杠杆并补足保证金的可轮询账户控制任务
             var work = new AccountCommandService().prepareLeverageChange(accountBook, identities, 101, command);
             // 本次控制任务轮询的单调时钟五秒期限

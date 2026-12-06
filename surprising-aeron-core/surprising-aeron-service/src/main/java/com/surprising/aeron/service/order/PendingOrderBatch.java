@@ -241,7 +241,6 @@ public final class PendingOrderBatch implements OrderResultTarget, TradingOrderB
         for (int index = 0; index < preparedCount; index++) {
             if (preparedOrders[index] != null) preparedOrders[index].clear();
         }
-        java.util.Arrays.fill(preparedOrders, 0, preparedCount, null);
         java.util.Arrays.fill(preparedDecisions, 0, preparedCount, null);
         java.util.Arrays.fill(preparedClientKeyValues, 0, preparedCount, 0);
         java.util.Arrays.fill(preparedAdmittedOrders, 0, preparedCount, null);

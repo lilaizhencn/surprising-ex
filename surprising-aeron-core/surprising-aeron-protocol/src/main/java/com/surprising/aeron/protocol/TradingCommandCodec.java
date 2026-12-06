@@ -12,7 +12,7 @@ public final class TradingCommandCodec {
     private static final int AMEND_ORDER_V1_MARKER = 0x414d5631;
     private static final int TRANSFER_FUNDS_VERSION = 2;
     private static final int MAX_TEXT_BYTES = 64;
-    private static final int SYMBOL_CACHE_SIZE = 256;
+    private static final int SYMBOL_CACHE_SIZE = 2048;
     private static final int SYMBOL_CACHE_MASK = SYMBOL_CACHE_SIZE - 1;
     private static final class CachedSymbol {
         final byte[] bytes;
@@ -372,7 +372,7 @@ public final class TradingCommandCodec {
             offset += Short.BYTES;
             if (textLength > MAX_TEXT_BYTES) throw new ProtocolException("invalid optional text length");
             requireRange(offset, textLength, limit);
-            clientOrderId = decodeAsciiSymbol(payload, offset, textLength);
+            clientOrderId = textLength == 0 ? "" : new String(payload, offset, textLength, StandardCharsets.UTF_8);
             offset += textLength;
         }
         if (offset != limit) throw new ProtocolException("trailing bytes in trading command payload");

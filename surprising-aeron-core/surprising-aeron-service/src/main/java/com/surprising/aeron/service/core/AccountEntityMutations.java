@@ -19,12 +19,7 @@ final class AccountEntityMutations {
         book.assertOwner();
         book.accountRollback.captureUserBefore(user.userId());
         book.onLane(user.userId(), lane -> {
-            UserAccount current = lane.user(user.userId());
-            UserAccount value = user;
-            if (book.accountLanesStarted()) {
-                value = current == null || current.productLine() != user.productLine() ? user.laneValue() : current.laneValue().withState(user.revision(), user.positionMode());
-            }
-            lane.storeUser(user.userId(), value);
+            lane.storeUser(user.userId(), user);
             lane.registerUser(user.userId());
             return null;
         });
@@ -58,8 +53,7 @@ final class AccountEntityMutations {
         book.accountRollback.captureUserBefore(userId);
         UserAccount updated = book.onLane(userId, lane -> {
             UserAccount current = lane.user(userId);
-            UserAccount value = current == null ? new UserAccount(book.productLine, userId, revision, mode) : (book.accountLanesStarted() ? current.laneValue() : current).withState(revision, mode);
-            if (book.accountLanesStarted()) value = value.laneValue();
+            UserAccount value = current == null ? new UserAccount(book.productLine, userId, revision, mode) : current.withState(revision, mode);
             lane.storeUser(userId, value);
             lane.registerUser(userId);
             return value;

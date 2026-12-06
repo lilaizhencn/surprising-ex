@@ -68,7 +68,7 @@ class LedgerPositionPublicationTest {
             long key = ids.findPositionKeyValue(7, instrument, CorePositionSide.NET);
             // 标的一对应的内部稠密编号，用于 Treasury 暂存
             int symbol = ids.symbolId("1");
-            runtime.startAccountLanes(); runtime.bindLedgerPositionOwner();
+runtime.bindLedgerPositionOwner();
             for (/* 本次控制删除、校验与回滚的轮次，共两轮 */ int round = 0; round < 2; round++) {
                 if (systemFundsScope) {
                     // 可选的本次资金费暂存账本命令，初始化时绑定原运行时

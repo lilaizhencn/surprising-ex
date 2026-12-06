@@ -115,7 +115,7 @@ class LaneClientIdentitiesTest {
             identities.bindClientLanes(accountBook);
             // 本轮需要准备、读取或释放的客户身份整数键。
             long key = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(accountBook.accountLane(accountBook.accountLaneId(7)), 7, "retained-name"));
-            accountBook.startAccountLanes();
+
             assertThatThrownBy(() -> identities.findClientKeyValue(7, "retained-name"))
                     .isInstanceOf(IllegalStateException.class).hasMessageContaining("bound to another thread");
             assertThatThrownBy(() -> identities.clientOrderId(7, key)).isInstanceOf(IllegalStateException.class);
@@ -168,7 +168,7 @@ class LaneClientIdentitiesTest {
             assertThatThrownBy(() -> identities.prepareClientKeyInLane(
                     new AccountPartition(secondLane.laneId(), 16), otherUser, "foreign"))
                     .isInstanceOf(IllegalStateException.class);
-            accountBook.startAccountLanes();
+
             // 计数为二的并发门闩，两条 Lane 都进入后才继续，检查互不阻塞。
             var entered = new java.util.concurrent.CountDownLatch(2);
             accountBook.dispatchControlLanes((1L << firstLane.laneId()) | (1L << secondLane.laneId()), /* 本次控制回调正在执行的实际 Lane 编号。 */ laneId -> {

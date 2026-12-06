@@ -41,8 +41,6 @@ class CoreLiquidationLaneCheckTest {
                         first.triggerPriceSequence(), first.executionPriceTicks(), 0));
             var before = core.tradingState();
             var accountBook = core.accountBook;
-            if (!accountBook.accountLanesStarted()) accountBook.startAccountLanes();
-            assertThat(accountBook.accountLanesStarted()).isTrue();
             var check = new ExecutionCheck();
             try {
                 check.prepare(new ExecuteLiquidationBatchCommand(actions, 4, 0, null, 0), accountBook, core.identities);
@@ -73,8 +71,6 @@ class CoreLiquidationLaneCheckTest {
     @Test
     void batchPublishesBothAccountFinancialResultsExactlyOnce() throws Exception {
         try (var core = prepared()) {
-            assertThat(core.accountBook.topology().accountLaneId(1))
-                    .isNotEqualTo(core.accountBook.topology().accountLaneId(7));
             long beforeFunds = funds(core);
             var batch = ExecuteLiquidationBatchCommand.fromWork(work(core), 0, 0);
             CoreResponse result;

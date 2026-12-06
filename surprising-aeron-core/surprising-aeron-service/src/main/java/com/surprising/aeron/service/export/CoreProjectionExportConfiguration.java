@@ -1,11 +1,6 @@
 package com.surprising.aeron.service.export;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
-
 /** Core 异步投影导出配置（Leader 线程无阻塞入队，后台线程批量写 Kafka）。 */
-@Component
-@ConfigurationProperties("surprising.aeron.export")
 public class CoreProjectionExportConfiguration {
     private boolean enabled = false;
     private String bootstrapServers = "";

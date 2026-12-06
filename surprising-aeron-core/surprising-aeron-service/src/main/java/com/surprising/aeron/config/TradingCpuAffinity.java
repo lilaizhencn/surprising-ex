@@ -32,7 +32,7 @@ public final class TradingCpuAffinity {
         requireLinux();
         validateCpuIds(cpus);
         validateAllowedCpus(cpus, Affinity.getAffinity());
-        CoreGuards.rejectIf(topology.matchingEngineCount() != 1 || topology.accountLaneCount() != 2, "CPU affinity requires one Matcher and two Account Lanes");
+        CoreGuards.rejectIf(topology.matchingEngineCount() != 1 || topology.accountLaneCount() < 1 || topology.accountLaneCount() > 2, "CPU affinity requires one Matcher and one or two Account Lanes");
     }
     public Binding owner() { return bind(0, "Owner"); }
     public Binding matcher(int shard) {

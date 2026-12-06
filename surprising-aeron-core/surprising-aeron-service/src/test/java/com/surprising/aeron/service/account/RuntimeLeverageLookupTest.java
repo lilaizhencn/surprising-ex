@@ -50,7 +50,7 @@ class RuntimeLeverageLookupTest {
             var field = LaneColdState.class.getDeclaredField("leverages");
             field.setAccessible(true);
             field.set(blockedLane.cold, blockedLookup);
-            accountBook.startAccountLanes();
+
             try {
                 org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                         accountBook.leverage(blockedLane, blockedUser, "1", CoreMarginMode.CROSS))
@@ -99,7 +99,7 @@ class RuntimeLeverageLookupTest {
             accountBook.putLeverage(new CoreLeverageKey(first, "1", CoreMarginMode.CROSS), 2_000_000);
             accountBook.putLeverage(new CoreLeverageKey(second, "2", CoreMarginMode.ISOLATED), 3_000_000);
             accountBook.clearChangedKeys();
-            accountBook.startAccountLanes();
+
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> accountBook.leverage(accountBook.accountLane(accountBook.accountLaneId(first)), first, "1", CoreMarginMode.CROSS))
                     .isInstanceOf(IllegalStateException.class);
             // 计数为二的门闩，要求两个 Lane 回调均已进入再开始重复查找。

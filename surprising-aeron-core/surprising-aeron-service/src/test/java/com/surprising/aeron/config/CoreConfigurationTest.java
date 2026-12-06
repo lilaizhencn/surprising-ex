@@ -14,99 +14,77 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.WebApplicationType;
-import org.springframework.core.env.StandardEnvironment;
-import org.springframework.core.env.SystemEnvironmentPropertySource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** 验证真实配置绑定、Spring 到 Owner 的拓扑传递，以及六产品线恢复不读取新的节点路由。 */
+/** 验证真实配置绑定、纯 Java Loader 到 Owner 的拓扑传递，以及六产品线恢复不读取新的节点路由。 */
 class CoreConfigurationTest {
     /** 本测试创建的 YAML 目录，测试结束后由 JUnit 清理。 */
     @TempDir
     Path directory;
 
-    /** 发布的 YAML 与 Java 默认值应一致，覆盖全部分片、种子和队列参数。 */
+    /** 发布的 YAML 默认采用实测最优的 1M/1L 单线程内联拓扑。 */
     @Test
     void applicationYamlAndJavaDefaultsDescribeTheSameTopology() {
-        // 读取真实发布配置并通过容器取得 Bean，避免直接调用未代理的 Bean 方法。
-        try (var context = application().run("--surprising.aeron.product-line=SPOT",
-                "--surprising.aeron.hostnames=localhost")) {
-            assertThat(context.getBean(LaneTopology.class)).isEqualTo(com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY);
-        }
+        var loader = CoreConfigLoader.load(new String[]{"--surprising.aeron.product-line=SPOT", "--surprising.aeron.hostnames=localhost"});
+        assertThat(loader.coreConfiguration().laneTopology()).isEqualTo(
+                new LaneTopology(1, 1, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
+                        LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE, LaneTopology.DEFAULT_QUEUE_CAPACITY, LaneTopology.DEFAULT_QUEUE_CAPACITY));
     }
 
-    /** 命令行覆盖系统属性和 YAML，真实 Owner 的账户、Matcher 及快照应共用绑定后的拓扑。 */
+    /** 命令行覆盖 YAML，真实 Owner 的账户、Matcher 及快照应共用绑定后的拓扑。 */
     @Test
     void springOwnerUsesYamlAndCommandLineWithoutRereadingSystemProperties() throws Exception {
-        // 创建不同于默认值的节点 YAML，覆盖种子与三种队列参数。
         Path yaml = writeYaml();
-        // 故意提供非法低优先级属性，检查运行时内部不会绕过 Spring 再读一遍。
-        String previous = System.getProperty("surprising.aeron.account-lanes");
-        System.setProperty("surprising.aeron.account-lanes", "3");
-        try (/* 只装配配置、出口与真实 Owner，不启动网络驱动。 */ var context = application().run(
+        var loader = CoreConfigLoader.load(new String[]{
                 "--spring.config.location=" + yaml.toUri(),
                 "--surprising.aeron.product-line=SPOT", "--surprising.aeron.hostnames=localhost",
-                "--surprising.aeron.account-lanes=8")) {
-            // Spring 绑定后唯一的启动拓扑。
-            var topology = context.getBean(LaneTopology.class);
-            var runtimeConfiguration = context.getBean(CoreRuntimeConfiguration.class);
-            assertThat(runtimeConfiguration.matcherGroupSize()).isEqualTo(17);
-            assertThat(runtimeConfiguration.laneInitialEntities()).isEqualTo(32);
-            assertThat(topology).isEqualTo(new LaneTopology(2, 8, 42, 32, 64, 128));
-            // 用最小 Cluster 元数据启动真实 Owner 线程，并捕获它实际使用的拓扑。
-            var cluster = cluster();
-            var egress = context.getBean(ClusterServiceEgress.class);
-            var service = context.getBean(AeronTradingClusterService.class);
-            egress.start(cluster);
-            try {
-                service.onStart(cluster, null);
-                try (var restored = com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.decodePassive(
-                        service.captureSnapshot(1, 0), ProductLine.SPOT, runtimeConfiguration, topology)) {
-                    assertThat(restored.accountBook().topology()).isEqualTo(topology);
-                }
-            } finally {
-                service.onTerminate(cluster);
-                egress.clear();
+                "--surprising.aeron.account-lanes=8"});
+        var coreConfig = loader.coreConfiguration();
+        var topology = coreConfig.laneTopology();
+        var runtimeConfiguration = loader.runtimeConfiguration();
+        assertThat(runtimeConfiguration.matcherGroupSize()).isEqualTo(17);
+        assertThat(runtimeConfiguration.laneInitialEntities()).isEqualTo(32);
+        assertThat(topology).isEqualTo(new LaneTopology(2, 8, 42, 32, 64, 128));
+        var cluster = cluster();
+        var egress = new ClusterServiceEgress();
+        var service = new AeronTradingClusterService(coreConfig.clusterTopology(), egress, coreConfig.tradingCpuAffinity(),
+                topology, runtimeConfiguration, loader.realtimeConfiguration());
+        egress.start(cluster);
+        try {
+            service.onStart(cluster, null);
+            try (var restored = com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.decodePassive(
+                    service.captureSnapshot(1, 0), ProductLine.SPOT, runtimeConfiguration, topology)) {
+                assertThat(restored.accountBook().topology()).isEqualTo(topology);
             }
         } finally {
-            restoreProperty("surprising.aeron.account-lanes", previous);
+            service.onTerminate(cluster);
+            egress.clear();
         }
     }
 
-    /** 环境变量应覆盖 YAML，而命令行仍能覆盖环境变量。 */
+    /** 覆盖配置与命令行共用同一套键归一化规则。 */
     @Test
     void environmentAndCommandLineUseTheSameBindingAsYaml() throws Exception {
-        // 在真实 Spring 环境中模拟进程环境变量，不改当前进程的环境。
-        var environment = new StandardEnvironment();
-        environment.getPropertySources().replace(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
-                new SystemEnvironmentPropertySource(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, Map.of(
-                "SURPRISING_AERON_MATCHINGENGINES", "4",
-                "SURPRISING_AERON_ACCOUNTLANES", "8",
-                "SURPRISING_AERON_ACCOUNTLANESEED", "99")));
-        // 启动时使用的应用实例，仅装配配置与 Owner 资源。
-        var application = application();
-        application.setEnvironment(environment);
-        try (/* Spring 配置上下文，不启动 Owner 工作线程。 */ var context = application.run(
+        var loader = CoreConfigLoader.load(new String[]{
                 "--spring.config.location=" + writeYaml().toUri(),
                 "--surprising.aeron.product-line=SPOT", "--surprising.aeron.hostnames=localhost",
-                "--surprising.aeron.account-lanes=16")) {
-            assertThat(context.getBean(LaneTopology.class))
-                    .isEqualTo(new LaneTopology(4, 16, 99, 32, 64, 128));
-        }
+                "--surprising.aeron.matching-engines=4",
+                "--surprising.aeron.account-lanes=16",
+                "--surprising.aeron.account-lane-seed=99"});
+        assertThat(loader.coreConfiguration().laneTopology())
+                .isEqualTo(new LaneTopology(4, 16, 99, 32, 64, 128));
     }
 
     /** 非二次幂队列容量必须在创建启动拓扑时拒绝，不能延迟到交易线程执行。 */
     @Test
     void invalidYamlCapacityFailsBeforeOwnerStarts() throws Exception {
-        // 其他参数沿用合法 YAML，只覆盖一个非法队列容量。
         Path yaml = writeYaml();
-        assertThatThrownBy(() -> application().run("--spring.config.location=" + yaml.toUri(),
+        assertThatThrownBy(() -> CoreConfigLoader.load(new String[]{"--spring.config.location=" + yaml.toUri(),
                 "--surprising.aeron.product-line=SPOT", "--surprising.aeron.hostnames=localhost",
-                "--surprising.aeron.account-lane-queue-capacity=3"))
-                .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasStackTraceContaining("accountLaneQueueCapacity");
+                "--surprising.aeron.account-lane-queue-capacity=3"}).coreConfiguration().laneTopology())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("accountLaneQueueCapacity");
     }
 
     /**
@@ -166,15 +144,6 @@ class CoreConfigurationTest {
                     matcher-group-size: 17
                     lane-initial-entities: 32
                 """);
-    }
-
-    /** 创建实际配置和 Owner 的 Spring 装配入口，不包含 Aeron 网络生命周期组件。 */
-    private static SpringApplication application() {
-        // 测试保留真实配置加载和依赖注入，避免测试替身掩盖传参遗漏。
-        var application = new SpringApplication(CoreConfiguration.class, AeronTradingClusterService.class, ClusterServiceEgress.class);
-        application.setWebApplicationType(WebApplicationType.NONE);
-        application.setLogStartupInfo(false);
-        return application;
     }
 
     /** 创建仅提供 Owner 启动与快照所需元数据的 Cluster 替身。 */

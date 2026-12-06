@@ -113,7 +113,7 @@ class OwnerPositionRetirementTest {
             accountBook.putRiskSnapshot(key, new RiskMarginCalculator.Snapshot(7, symbol, CorePositionSide.NET,
                     9, 1_000, 20, 100, 100_000));
             accountBook.clearChangedKeys();
-            accountBook.startAccountLanes();
+
         }
 
         /**

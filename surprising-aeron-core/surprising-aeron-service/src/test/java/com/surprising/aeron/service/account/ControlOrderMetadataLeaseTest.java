@@ -32,7 +32,7 @@ class ControlOrderMetadataLeaseTest {
      */
     @Test void metadataKeepsPooledAuthorityAndPublishesAnIndependentFrozenValue() throws Exception {
         try (/* 用户已入金的独立交易运行时，结束时自动关闭工作线程。 */ var state = fundedRuntime()) {
-            state.startAccountLanes();
+
             // 把 Lane 创建的实际权威订单引用交给测试线程核对的原子槽。
             var authority = new AtomicReference<Order>();
             // 用户七实际所属的账户 Lane 编号。
@@ -70,7 +70,7 @@ class ControlOrderMetadataLeaseTest {
      */
     @Test void metadataRollbackRestoresAnExistingOrdersPreCommandFields() {
         try (/* 用户已入金的独立交易运行时，结束时自动关闭工作线程。 */ var state = fundedRuntime()) {
-            state.startAccountLanes();
+
             // 把 Lane 创建的实际权威订单引用交给测试线程核对的原子槽。
             var authority = new AtomicReference<Order>();
             state.dispatchControlLanes(state.topology().accountLaneMask(7), /* 控制回调提供的 Lane 编号，本用例按固定用户及订单执行，不读取此参数。 */ ignored -> {

@@ -67,10 +67,6 @@ public final class OrderBookEngine implements AutoCloseable {
     }
     private MatcherCommandScope currentCommandScope() {
         Thread current = Thread.currentThread();
-        if (current instanceof com.surprising.aeron.support.concurrent.MatcherThread mt) {
-            int shardId = mt.shardId();
-            if (shardId >= 0 && shardId < shardCommandScopes.length) return shardCommandScopes[shardId];
-        }
         if (current == standaloneThread) return standaloneCommandScope;
         Thread[] threads = shardThreads;
         if (threads != null) {

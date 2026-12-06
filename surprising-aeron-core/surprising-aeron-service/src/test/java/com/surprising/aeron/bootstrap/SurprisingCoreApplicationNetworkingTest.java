@@ -1,12 +1,10 @@
 package com.surprising.aeron.bootstrap;
 
+import com.surprising.aeron.config.CoreConfigLoader;
 import com.surprising.aeron.config.CoreTransportConfiguration;
 import io.aeron.driver.ThreadingMode;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -14,8 +12,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SurprisingCoreApplicationNetworkingTest {
 
     private static CoreTransportConfiguration bind(Map<String, Object> values) {
-        return new Binder(new MapConfigurationPropertySource(values))
-                .bindOrCreate("surprising.aeron", Bindable.of(CoreTransportConfiguration.class));
+        Map<String, String> str = new java.util.LinkedHashMap<>();
+        values.forEach((k, v) -> str.put(k, String.valueOf(v)));
+        return CoreConfigLoader.fromProperties(str).transportConfiguration();
     }
 
     @Test

@@ -178,10 +178,7 @@ class SectionedCoreSnapshotCodecTest {
     /** 部署默认仍是一 GiB，默认恢复器实际使用该预算；协议硬界限独立约束数组长度。 */
     @Test
     void deploymentSnapshotLimitAndProtocolHardLimitRemainSeparate() throws Exception {
-        var defaults = new org.springframework.boot.context.properties.bind.Binder(
-                new org.springframework.boot.context.properties.source.MapConfigurationPropertySource())
-                .bindOrCreate("surprising.aeron", org.springframework.boot.context.properties.bind.Bindable.of(
-                        com.surprising.aeron.config.CoreRuntimeConfiguration.class));
+        var defaults = com.surprising.aeron.config.CoreConfigLoader.fromProperties(java.util.Map.of()).runtimeConfiguration();
         assertThat(defaults.snapshot().maxBytes())
                 .isGreaterThan(64 * 1024 * 1024)
                 .isEqualTo(SectionedCoreSnapshotCodec.DEFAULT_MAX_SNAPSHOT_BYTES);
@@ -272,7 +269,8 @@ class SectionedCoreSnapshotCodecTest {
     void rejectsMissingDuplicateAndMisroutedAccountLaneSectionsAfterChecksumRecomputation() {
         // 当前正常捕获或轮询得到的完整字节，轮询未完成时为空。
         byte[] snapshot;
-        try (/* 当前创建的运行时或激活前钩子接收到的候选，具体用途由当前语句决定。 */ TradingCore state = new TradingCore(ProductLine.SPOT)) {
+        var twoLanes = new com.surprising.aeron.config.LaneTopology(1, 2, com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4096, 4096, 4096);
+        try (/* 当前创建的运行时或激活前钩子接收到的候选，具体用途由当前语句决定。 */ TradingCore state = new TradingCore(ProductLine.SPOT, twoLanes)) {
             snapshot = state.snapshot(49);
         }
         // 第十段号被覆盖成九的错误克隆。

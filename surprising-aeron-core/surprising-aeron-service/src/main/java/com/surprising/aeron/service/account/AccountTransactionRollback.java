@@ -131,11 +131,7 @@ public final class AccountTransactionRollback {
                 lane.orderCheckOrderIndex.reservationIdsByUser.remove(userId);
                 lane.orderCheckOrderIndex.activeOrderIdsByUser.remove(userId);
             } else {
-                UserAccount authority = users.hasPreparedAt(index) ? users.preparedAt(index) : lane.users.get(userId);
-                if (state.accountLanesStarted()) {
-                    authority = (authority == null ? before : authority).laneValue().withState(before.revision(), before.positionMode());
-                } else authority = before.publicationValue();
-                lane.users.put(userId, authority);
+                lane.users.put(userId, before.publicationValue());
                 lane.registerUser(userId);
             }
         }
@@ -316,8 +312,7 @@ public final class AccountTransactionRollback {
         state.assertOwner();
         for (LongCaptures<Position> captured : patchPositionsBeforeByLane)
             if (captured.containsKey(positionKey)) return captured.get(positionKey);
-        if (state.currentLaneCommandScope() != null || !state.accountLanesStarted()) return state.position(positionKey);
-        return state.changedPositionValue(positionKey);
+        return state.position(positionKey);
     }
     record PatchOrderBefore(Order value, boolean pending, Order authority) {
         PatchOrderBefore(Order value, boolean pending) { this(value, pending, value); }

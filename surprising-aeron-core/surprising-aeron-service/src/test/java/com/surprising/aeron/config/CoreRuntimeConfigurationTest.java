@@ -2,15 +2,13 @@ package com.surprising.aeron.config;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import static org.assertj.core.api.Assertions.*;
 
 class CoreRuntimeConfigurationTest {
     private CoreRuntimeConfiguration bind(Map<String, Object> values) {
-        return new Binder(new MapConfigurationPropertySource(values))
-                .bindOrCreate("surprising.aeron", Bindable.of(CoreRuntimeConfiguration.class));
+        Map<String, String> str = new java.util.LinkedHashMap<>();
+        values.forEach((k, v) -> str.put(k, String.valueOf(v)));
+        return CoreConfigLoader.fromProperties(str).runtimeConfiguration();
     }
 
     @Test void defaultsAreBoundWithoutAContainer() {
@@ -43,7 +41,7 @@ class CoreRuntimeConfigurationTest {
         try (var runtime = new com.surprising.aeron.service.core.TradingCore(
                 com.surprising.product.api.ProductLine.SPOT, com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY, configuration)) {
             runtime.activate();
-            assertThat(runtime.accountBook().accountLanesStarted()).isTrue();
+            assertThat(runtime.activated()).isTrue();
             byte[] snapshot = runtime.snapshot(1);
             try (var restored = com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.decode(snapshot,
                     com.surprising.product.api.ProductLine.SPOT, configuration,
@@ -70,7 +68,6 @@ class CoreRuntimeConfigurationTest {
                 restored.activate(TradingCpuAffinity.disabled());
                 assertThat(restored.configuration()).isSameAs(configuration);
                 assertThat(restored.activated()).isTrue();
-                assertThat(restored.accountBook().accountLanesStarted()).isTrue();
             }
         }
     }

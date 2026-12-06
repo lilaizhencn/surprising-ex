@@ -40,7 +40,7 @@ class AccountControlTaskResultTest {
         try (var accountBook = SnapshotLoader.loadSnapshot(initial, ids,
                 new LaneTopology(1, lanes, 42, 32, 64, 128))) {
             assertThat(ids.assetId("USDT")).isGreaterThan(127);
-            accountBook.startAccountLanes();
+
             var task = new AccountCommandService();
             var exceedsAvailable = new TransferFundsCommand(91, product, product,
                     product.accountTypeCode(), product.accountTypeCode(), "USDT", 901, "frozen-test", "", 7, 8);

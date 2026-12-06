@@ -75,7 +75,7 @@ class TriggerOrderIndexTest {
                     new AdlPositionIndex(initial, identities)), identities);
             accountBook.setMetadata(ProductLine.SPOT, 10);
             accountBook.clearChangedKeys();
-            accountBook.startAccountLanes();
+
 
             // 携带两个跨 Lane 用户关联触发撤销的首个可复用提交事件
             var event = accountBook.dispatchLaneMutation(1, java.util.List.of(7L, second),
@@ -128,7 +128,7 @@ class TriggerOrderIndexTest {
             final long userId = user;
             // 账户启动前写入的原触发状态，回滚后必须恢复为同一对象
             var initial = trigger(901, userId, 100);
-            accountBook.putTriggerOrder(initial); accountBook.clearChangedKeys(); accountBook.startAccountLanes();
+            accountBook.putTriggerOrder(initial); accountBook.clearChangedKeys();
             assertThatThrownBy(() -> accountBook.triggerOrder(901)).isInstanceOf(IllegalStateException.class);
             assertThat(AccountLaneQueryTestSupport.read(accountBook, userId, () -> accountBook.triggerOrder(901))).isSameAs(initial);
             // 同触发 ID 的新阈值一百一十状态，供账户更新和回执断言
@@ -160,7 +160,7 @@ class TriggerOrderIndexTest {
                 Map.of(7L, new UserAccountSnapshot(ProductLine.SPOT, 7, 0, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode.ONE_WAY)), Map.of(), Map.of(),
                 CoreRiskState.empty(), CoreTreasuryState.empty(), Map.of(), Map.of(), Map.of(), Map.of(901L, initial));
         try (/* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook = SnapshotLoader.loadSnapshot(state, new IdIndex())) {
-            accountBook.startAccountLanes();
+
             assertThat(AccountLaneQueryTestSupport.read(accountBook, 7, () -> accountBook.triggerOrder(901))).isEqualTo(initial);
             while (!accountBook.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
             accountBook.replaceAuxiliaryState(TradingCoreState.empty(ProductLine.SPOT));

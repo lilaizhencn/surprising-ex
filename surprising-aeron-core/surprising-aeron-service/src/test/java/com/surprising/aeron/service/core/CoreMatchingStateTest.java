@@ -131,28 +131,6 @@ class CoreMatchingStateTest {
     }
 
     /**
-     * 先确认通知探测为空，再反射向账户 Lane 故障槽注入异常，要求下一次探测原样抛出该异常，finally 清空测试故障。
-     */
-    @Test
-    void emptyNotificationProbeStillDetectsAFailedLaneWithoutACompletion() throws Exception {
-        try (/* 本用例独立创建并在结束时关闭的产品线交易运行时。 */ var state = new TradingCore(ProductLine.LINEAR_PERPETUAL)) {
-            applyInstrument(state);
-            var signal = AccountLaneTestAccess.failure(state.accountBook());
-            // 本用例注入且希望下一次通知探测原样抛出的异常。
-            var failure = new IllegalStateException("injected lane failure before completion publication");
-            // 比当前纳秒时间晚一秒的测试探测时刻，随后再人为推进探测时间。
-            long now = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(1);
-            assertThat(state.matchingProgress.hasNotifications(now)).isFalse();
-            signal.compareAndSet(null, failure);
-            try {
-                assertThatThrownBy(() -> state.matchingProgress.hasNotifications(now + 1_000_000)).isSameAs(failure);
-            } finally {
-                signal.set(null);
-            }
-        }
-    }
-
-    /**
      * 先提交正常在途订单，再提交因标记价过期而同步拒绝的订单，完成前缀后显式收集拒绝回执，要求收集一条且在途队列清空。
      */
     @Test

@@ -4,12 +4,6 @@ import java.util.BitSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.ClassPathResource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -19,22 +13,15 @@ class TradingCpuAffinityTest {
     @Test
     void applicationFileAndJavaConfigurationBothDisableAffinityByDefault() {
         assertThat(new CoreConfiguration().getCpuAffinity().isEnabled()).isFalse();
-        // 读取发布包中实际使用的配置文件，避免只验证 Java 字段默认值。
-        var yaml = new YamlPropertiesFactoryBean();
-        yaml.setResources(new ClassPathResource("application.yml"));
-        // 取得 YAML 转换后的属性，核对开关的实际配置文本。
-        var properties = yaml.getObject();
-        assertThat(properties).isNotNull();
-        assertThat(properties.getProperty("surprising.aeron.cpu-affinity.enabled")).isEqualTo("false");
-        assertThat(bind(yaml).getCpuAffinity().isEnabled()).isFalse();
+        var loader = CoreConfigLoader.fromProperties(java.util.Map.of());
+        assertThat(loader.getString("surprising.aeron.cpu-affinity.enabled", null)).isEqualTo("false");
+        assertThat(loader.coreConfiguration().getCpuAffinity().isEnabled()).isFalse();
     }
 
     /** 显式 YAML 应准确绑定四个角色的 CPU 编号，不得调换 Owner、Matcher 或账户 Lane。 */
     @Test
     void bindsExplicitSwitchAndRoleCpuIdsFromYaml() {
-        // 构造最小的内存 YAML，仅包含本测试要验证的 CPU 配置。
-        var yaml = new YamlPropertiesFactoryBean();
-        yaml.setResources(new ByteArrayResource("""
+        var cpus = CoreConfigLoader.fromYaml("""
                 surprising:
                   aeron:
                     cpu-affinity:
@@ -43,27 +30,10 @@ class TradingCpuAffinityTest {
                       matcher-cpu: 8
                       lane0-cpu: 16
                       lane1-cpu: 32
-                """.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        // 读取通过 Spring Binder 得到的配置，确认与直接构造 Java 对象时的顺序一致。
-        var cpus = bind(yaml).getCpuAffinity();
+                """).coreConfiguration().getCpuAffinity();
         assertThat(cpus.isEnabled()).isTrue();
         assertThat(new int[]{cpus.getOwnerCpu(), cpus.getMatcherCpu(), cpus.getLane0Cpu(), cpus.getLane1Cpu()})
                 .containsExactly(2, 8, 16, 32);
-    }
-
-    /**
-     * 用真实 Spring Binder 把 YAML 属性绑定到 CoreConfiguration，复现启动时的配置装配。
-     * @param yaml 已设置好资源的 YAML 属性读取器
-     */
-    private static CoreConfiguration bind(YamlPropertiesFactoryBean yaml) {
-        // Binder 能读取的属性源；这里只在测试里把 YAML 键值放进去。
-        var source = new MapConfigurationPropertySource();
-        yaml.getObject().forEach((/* YAML 属性名，需要转换成字符串交给 Binder。 */ key,
-                /* 对应的原始配置值，保留布尔值和数字等类型。 */ value) -> source.put(key.toString(), value));
-        // 让 Binder 填充这个实际配置实例，测试后返回它检查各个字段。
-        var configuration = new CoreConfiguration();
-        new Binder(source).bind("surprising.aeron", Bindable.ofInstance(configuration));
-        return configuration;
     }
 
     /** 关闭功能时，无效 CPU 编号和额外分片都不应触发本地绑定或阻止线程启动。 */

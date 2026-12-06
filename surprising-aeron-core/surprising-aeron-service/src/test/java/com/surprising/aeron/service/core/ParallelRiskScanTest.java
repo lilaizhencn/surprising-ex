@@ -64,7 +64,7 @@ class ParallelRiskScanTest {
                     new com.surprising.aeron.service.core.index.ActiveOrderIndex(source),
                     new AdlPositionIndex(source, ids)), ids);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             // 本次风险续步对象，Owner 轮询它完成；小预算连续命令场景会复用同一对象。
             var work = new RiskScanner(budget, index, accountBook, ids);
             for (/* 已经推进的页数，限制循环次数并在交替预算场景选择本页预算。 */ int page = 0; accountBook.firstRiskIncompleteScan() != null; page++) {
@@ -115,7 +115,7 @@ class ParallelRiskScanTest {
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
             var index = new PositionUserIndex(source, TOPOLOGY);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
-            accountBook.startAccountLanes();
+
             // 本次风险续步对象，Owner 轮询它完成；小预算连续命令场景会复用同一对象。
             var work = new RiskScanner(TOPOLOGY.accountLaneCount(), index, accountBook, ids);
             while (!work.poll()) {
@@ -139,7 +139,7 @@ class ParallelRiskScanTest {
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
             var index = new PositionUserIndex(source, TOPOLOGY);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
-            accountBook.startAccountLanes();
+
             run(accountBook, ids, index, TOPOLOGY.accountLaneCount());
             // 只完成首批工作量的检查点，每条 Lane 都应留下进行中的用户。
             var partial = SnapshotWriter.writeSnapshot(accountBook, ids);
@@ -152,7 +152,7 @@ class ParallelRiskScanTest {
             // 恢复运行时重新建立的身份映射，不依赖恢复前整数键恰好相同。
             var restoredIds = new IdIndex();
             try (/* 从快照恢复状态投影的第二个运行时，与原运行时应用同样的行情和预算。 */ var restored = SnapshotLoader.loadSnapshot(restoredState, restoredIds, TOPOLOGY)) {
-                restored.startAccountLanes();
+
                 // 恢复状态上的持仓用户索引，使用恢复后的身份映射。
                 var restoredIndex = new PositionUserIndex(restoredState, TOPOLOGY);
                 var previousProgress = accountBook.riskScan(ids.findSymbolIdValue(1)).laneProgress();
@@ -218,7 +218,7 @@ class ParallelRiskScanTest {
         try (/* 由初始业务状态投影的测试运行时，离开作用域时关闭相关线程和资源。 */ var accountBook = SnapshotLoader.loadSnapshot(source, ids, TOPOLOGY)) {
             RiskMarginCalculator.applyMarkPriceRuntime(new ApplyMarkPriceCommand("2", 100, 1, 1_700_000_000_000L), accountBook, ids);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 120), accountBook, ids);
-            accountBook.startAccountLanes();
+
             run(accountBook, ids, new PositionUserIndex(source, TOPOLOGY), TOPOLOGY.accountLaneCount());
             // 从初始账户中选出的一个用户，用它模拟扫描中途盈利平仓。
             long userId = source.users().keySet().iterator().next();
@@ -334,7 +334,7 @@ class ParallelRiskScanTest {
             var index = new PositionUserIndex(source, TOPOLOGY);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
             accountBook.setNextLiquidationId(Long.MAX_VALUE - 1);
-            accountBook.startAccountLanes();
+
             assertThatThrownBy(() -> run(accountBook, ids, index, TOPOLOGY.accountLaneCount()))
                     .isInstanceOf(ArithmeticException.class);
             assertThat(accountBook.nextLiquidationId()).isEqualTo(Long.MAX_VALUE - 1);

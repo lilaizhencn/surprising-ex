@@ -60,7 +60,7 @@ class AccountBookTest {
             assertThat(routes.get(12)).isEqualTo(second);
             assertThat(routes.get(999)).isZero();
             state.clearChangedKeys();
-            state.startAccountLanes();
+
             var event = state.dispatchLaneMutation(1, java.util.List.of(7L, second), routes, null, 100, 200);
             state.metadataOrderUsers(java.util.List.of()); // 派发后立即复用 Owner 草稿
             awaitMetadataCommit(state, event);
@@ -162,40 +162,28 @@ class AccountBookTest {
             // 原订单十一的权威对象，用于检查盖元数据不另拷正文
             var original = state.order(11);
             state.clearChangedKeys();
-            // 替换各 Lane 原订单表的测试保护器数组
-            var maps = new OwnerForbiddenOrderMap[topology.accountLaneCount()];
-            // 仅供本测试替换原账户订单表的反射字段
-            var ordersField = AccountPartition.class.getDeclaredField("orders");
-            ordersField.setAccessible(true);
-            for (/* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ int id = 0; id < maps.length; id++) {
-                maps[id] = new OwnerForbiddenOrderMap(AccountLaneTestAccess.orders(state.accountLanes[id]), Thread.currentThread());
-                ordersField.set(state.accountLanes[id], maps[id]);
-            }
-            state.startAccountLanes();
-
             // 第一次给两用户订单盖提交元数据的原事件
             var first = state.dispatchLaneMutation(1, java.util.List.of(7L, second),
                     org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap.newWithKeysValues(11L, 7L, 12L, second), null, 100, 200);
             awaitMetadataCommit(state, first);
-            assertThat(maps[topology.accountLaneId(7)].inspect(11)).isSameAs(original);
-            assertThat(state.ownerLaneAccess()).isFalse();
+            assertThat(state.order(11)).isSameAs(original);
             state.releaseLaneCommit(first);
-            assertThat(maps[topology.accountLaneId(7)].inspect(11).updatedAtEpochMillis()).isEqualTo(100);
-            assertThat(maps[topology.accountLaneId(second)].inspect(12).clusterPosition()).isEqualTo(200);
+            assertThat(state.order(11).updatedAtEpochMillis()).isEqualTo(100);
+            assertThat(state.order(12).clusterPosition()).isEqualTo(200);
             // 下一次复用原提交事件，预留用例中为候选第二单
             var next = state.dispatchLaneMutation(2, java.util.List.of(7L),
                     org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap.newWithKeysValues(11L, 7L), null, 101, 201);
             assertThat(next).isSameAs(first);
             awaitMetadataCommit(state, next);
             state.releaseLaneCommit(next);
-            assertThat(maps[topology.accountLaneId(7)].inspect(11).clusterPosition()).isEqualTo(201);
-            assertThat(maps[topology.accountLaneId(second)].inspect(12).clusterPosition()).isEqualTo(200);
+            assertThat(state.order(11).clusterPosition()).isEqualTo(201);
+            assertThat(state.order(12).clusterPosition()).isEqualTo(200);
             // 复用池中不带任何订单盖章列表的原提交事件
             var plain = state.dispatchLaneMutation(3, java.util.List.of(7L, second), null, null, 0, 0);
             awaitMetadataCommit(state, plain);
             state.releaseLaneCommit(plain);
-            assertThat(maps[topology.accountLaneId(7)].inspect(11).clusterPosition()).isEqualTo(201);
-            assertThat(maps[topology.accountLaneId(second)].inspect(12).clusterPosition()).isEqualTo(200);
+            assertThat(state.order(11).clusterPosition()).isEqualTo(201);
+            assertThat(state.order(12).clusterPosition()).isEqualTo(200);
         }
     }
 
@@ -256,62 +244,7 @@ class AccountBookTest {
     }
 
     /**
-     * 真实 Lane 先预留两单，Owner 以普通或批次回执登记待完成身份；异步回滚仍由 Lane 恢复资金及订单/预留/客户端索引，Owner 不接管账户，所有 pending 数及单位数清零。
-     * @param batch 是否按原批次回执登记/撤销预留，撤单用例中选择批撤
-     */
-    @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-    void asynchronousRollbackRestoresReservedFundsAndBothReservationIndexes(boolean batch) {
-        try (/* 当前被测原运行时，冷对象或按用例启动实际账户工作资源 */ var state = new AccountBook()) {
-            state.putUser(new UserAccount(7));
-            state.putBalance(new AccountBalance(7, 3, 1000, 0));
-            state.clearChangedKeys();
-            state.startAccountLanes();
-            // 当前要派发、反射或读取的原账户 Lane 下标
-            int laneId = state.accountLaneId(7);
-            state.dispatchControlLanes(1L << laneId, /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ id -> {
-                for (/* 当前数组或订单循环下标 */ int index = 0; index < 2; index++) {
-                    CoreStateTestFixtures.reserveOrder(state, 11 + index, 7, 91 + index, 5, 2, 3, 200);
-                    state.accountLanes[id].markPendingReservation(11 + index, 4);
-                }
-                return new Order[]{state.order(11), state.order(12)};
-            });
-            awaitControlLanes(state);
-            // 账户实际返回的两份原准入订单数组
-            var admitted = (Order[]) state.controlLaneResult(laneId);
-            if (batch) {
-                state.pendingReservations.registerBatch(4, 7, admitted, 2);
-            } else {
-                for (var /* 当前原准入或测试成员订单 */ order : admitted) state.pendingReservations.collectControlReservation(order, 4);
-            }
-
-            // 本次原命令失败后的异步 Lane 回滚续步
-            var rollback = state.beginCommandRollback(0, 4);
-            // 当前回执、回滚或控制收集阶段的五秒单调截止值
-            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            while (!rollback.getAsBoolean()) {
-                if (System.nanoTime() > deadline) throw new AssertionError("account rollback timed out");
-                Thread.onSpinWait();
-            }
-            assertThat(state.ownerLaneAccess()).isFalse();
-            assertThat(state.pendingReservations.pendingReservationCount()).isZero();
-            state.dispatchControlLanes(1L << laneId, /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ id -> {
-                assertThat(state.balance(7, 3).availableUnits()).isEqualTo(1000);
-                assertThat(state.balance(7, 3).lockedUnits()).isZero();
-                assertThat(state.order(11)).isNull();
-                assertThat(state.order(12)).isNull();
-                assertThat(state.reservation(11)).isNull();
-                assertThat(state.orderIdByClient(7, 91)).isNull();
-                assertThat(state.pendingReservations.pendingReservationCount(7)).isZero();
-                assertThat(state.pendingReservations.pendingReservedUnits(7, 3)).isZero();
-                return null;
-            });
-            awaitControlLanes(state);
-        }
-    }
-
-    /**
-     * 两真实 Lane 各增两次修订，工作已执行但 Owner 未收回执时全局仍十；poll 收齐后才变十四，且仍无 Owner 账户访问权。
+     * 两真实 Lane 各增两次修订，工作已执行但 Owner 未收回执时全局仍十；poll 收齐后才变十四。
      */
     @Test
     void controlLanesPublishRevisionDeltasOnlyWhenOwnerCollects() throws Exception {
@@ -319,7 +252,7 @@ class AccountBookTest {
         var topology = new LaneTopology(1, 2, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
         try (/* 当前被测原运行时，冷对象或按用例启动实际账户工作资源 */ var state = new AccountBook(topology)) {
             state.setMetadata(com.surprising.product.api.ProductLine.SPOT, 10);
-            state.startAccountLanes();
+
             // 通知两 Lane 已执行的门闩，或检查被拒绝内联回调没有执行的原子计数
             var executed = new java.util.concurrent.CountDownLatch(2);
             state.dispatchControlLanes(3, /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ id -> {
@@ -338,7 +271,6 @@ class AccountBookTest {
                 Thread.onSpinWait();
             }
             assertThat(state.revision()).isEqualTo(14);
-            assertThat(state.ownerLaneAccess()).isFalse();
             assertThat(state.controlLaneResult(0)).isEqualTo(true);
             assertThat(state.controlLaneResult(1)).isEqualTo(true);
         }
@@ -373,31 +305,6 @@ class AccountBookTest {
     }
 
     /**
-     * 让真实账户工作抛 NoSuchMethodError，检查空完成探测传播同一故障，关闭也传播原错但该例各账户和账本线程均已停止。
-     */
-    @Test
-    void idleCompletionProbeRaisesLaneErrorAndShutdownStopsEveryWorker() throws Exception {
-        // 当前夹具固定 Lane 数、容量与用户路由拓扑
-        var topology = new LaneTopology(1, 2, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
-        // 当前被测原运行时，冷对象或按用例启动实际账户工作资源
-        var state = new AccountBook(topology);
-        state.setMetadata(com.surprising.product.api.ProductLine.SPOT, 10);
-        state.startAccountLanes();
-        state.bindLedgerPositionOwner();
-        // 预先构造并由原故障探测传播的异常，跨线程测试中为发布原异常的原子槽
-        var failure = new NoSuchMethodError("synthetic settlement linkage failure");
-        try {
-            state.submitAccountCommand(0, /* 当前用户所属 Lane 下标或回调提供的实际账户 Lane */ lane -> { throw failure; });
-            com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state)[0].thread().join(3_000);
-            assertThat(com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state)[0].thread().isAlive()).isFalse();
-            assertThatThrownBy(state::hasMatchingNotifications).isSameAs(failure);
-        } finally {
-            assertThatThrownBy(state::close).isSameAs(failure);
-        }
-        for (int laneId = 0; laneId < state.topology().accountLaneCount(); laneId++) assertThat(com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state)[laneId].thread().isAlive()).isFalse();
-    }
-
-    /**
      * 读取指定源码片段，检查 applied 只见序号/修订而无列出的哈希计算，且无旧检查点文本；运行时修订检查点直接返回 revision。属于有限文本约束，不是执行路径全证明。
      */
     @Test
@@ -425,7 +332,7 @@ class AccountBookTest {
     void snapshotCaptureDoesNotRebaseLiveAccountLaneHashes() {
         // 当前被测原运行时，冷对象或按用例启动实际账户工作资源
         AccountBook state = new AccountBook();
-        state.startAccountLanes();
+
         try {
             // 捕获快照前逐 Lane 复制的原数字对照数组
             LaneValues[] before = laneValues(state);
@@ -1160,7 +1067,7 @@ class AccountBookTest {
         AccountBook state = new AccountBook(com.surprising.aeron.service.core.CoreStateTestFixtures.SINGLE_LANE_TOPOLOGY);
         state.putUser(new UserAccount(7));
         state.putBalance(new AccountBalance(7, 3, 1_000, 0));
-        state.startAccountLanes();
+
         try {
             // 本次原 Lane 阶段调用返回的实际参与位图
             var apply = stageLaneMutation(state, 1, java.util.List.of(7L));
@@ -1194,7 +1101,7 @@ class AccountBookTest {
         // 按拓扑路由到最后 Lane 的原用户
         long userInLastLane = userForLane(topology, topology.accountLaneCount() - 1);
         state.putUser(new UserAccount(userInLastLane));
-        state.startAccountLanes();
+
         try {
             stageLaneMutation(state, 1, java.util.List.of(userInLastLane));
             state.readFenceAll(1);
@@ -1219,7 +1126,7 @@ class AccountBookTest {
         long laneOneUser = userForLane(topology, 1);
         state.putUser(new UserAccount(laneZeroUser));
         state.putUser(new UserAccount(laneOneUser));
-        state.startAccountLanes();
+
         try {
             stageLaneMutation(state, 1, java.util.List.of(laneZeroUser, laneOneUser));
 
@@ -1307,7 +1214,7 @@ class AccountBookTest {
         long laneOneUser = userForLane(topology, 1);
         state.putUser(new UserAccount(laneZeroUser));
         state.putUser(new UserAccount(laneOneUser));
-        state.startAccountLanes();
+
         try {
             stageLaneMutation(state, 2, java.util.List.of(laneZeroUser));
             state.clearChangedKeys();
@@ -1357,7 +1264,7 @@ class AccountBookTest {
         // 本次内部用户 ID，部分用例按固定 Lane 路由寻找
         long userId = userForLane(topology, 0);
         state.putUser(new UserAccount(userId));
-        state.startAccountLanes();
+
         try {
             stageLaneMutation(state, 1, java.util.List.of(userId));
             stageLaneMutation(state, 2, java.util.List.of(userId));
@@ -1387,7 +1294,7 @@ class AccountBookTest {
             state.putUser(new UserAccount(users[laneId]));
         }
         var committedUsers = java.util.Arrays.stream(users).boxed().toList();
-        state.startAccountLanes();
+
         try {
             // 先派发、后逐个收集的二百五十六个原 Lane 提交事件
             AccountPartitionCommit[] commits = new AccountPartitionCommit[256];
@@ -1450,33 +1357,6 @@ class AccountBookTest {
     /**
      * 冷状态可内联，但启动实际账户工作后生命周期、用户结算、风控等内联入口都拒绝且回调未执行，Owner 名称不变；真正派发控制回调在另一线程执行。
      */
-    @Test
-    void activeWorkersRejectInlineSettlementWithoutRunningOrRenamingOwner() {
-        try (/* 当前被测原运行时，冷对象或按用例启动实际账户工作资源 */ var state = new AccountBook()) {
-            // 本测试当前 Owner 线程，用于检查没有改名或冒充工作线程
-            Thread owner = Thread.currentThread();
-            // 启动账户工作前原 Owner 线程名
-            String originalName = owner.getName();
-            Thread inlineThread = state.onLane(8L, lane -> Thread.currentThread());
-            assertThat(inlineThread).isSameAs(owner);
-            assertThat(owner.getName()).isEqualTo(originalName);
-            state.startAccountLanes();
-            assertThat(state.accountLanesStarted()).isTrue();
-            assertThat(state.ownerLaneAccess()).isFalse();
-            // 通知两 Lane 已执行的门闩，或检查被拒绝内联回调没有执行的原子计数
-            var executed = new java.util.concurrent.atomic.AtomicInteger();
-            assertThatThrownBy(() -> state.onLane(203L, lane -> executed.incrementAndGet()))
-                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("owning Lane thread");
-            assertThatThrownBy(() -> state.onLane(8L, lane -> executed.incrementAndGet()))
-                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("owning Lane thread");
-            assertThat(executed.get()).isZero();
-            assertThat(owner.getName()).isEqualTo(originalName);
-            state.dispatchControlLanes(state.topology().accountLaneMask(8), /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ id -> Thread.currentThread());
-            awaitControlLanes(state);
-            assertThat(state.controlLaneResult(state.topology().accountLaneId(8))).isNotSameAs(owner);
-        }
-    }
-
     /**
      * 给当前配置每 Lane 一用户，实际 Lane 增用户修订并核对余额；收齐后取得读取权检查回调线程就是固定 worker、不是 Owner。此夹具全掩码表达式依赖配置少于六十四 Lane。
      */
@@ -1494,7 +1374,7 @@ class AccountBookTest {
                 state.putUser(new UserAccount(userId));
                 state.putBalance(new AccountBalance(userId, 3, 1_000 + laneId, 0));
             }
-            state.startAccountLanes();
+
             state.dispatchControlLanes((1L << topology.accountLaneCount()) - 1, /* 当前要派发、反射或读取的原账户 Lane 下标 */ laneId -> {
                 state.advanceUserRevision(users.get(laneId));
                 assertThat(state.balance(users.get(laneId), 3).availableUnits()).isEqualTo(1_000 + laneId);
@@ -1504,9 +1384,8 @@ class AccountBookTest {
             state.acquireOwnerLaneAccess();
             try {
                 for (/* 当前要派发、反射或读取的原账户 Lane 下标 */ int laneId = 0; laneId < topology.accountLaneCount(); laneId++) {
-                    // 控制回调返回的实际执行线程，应该为固定 worker
                     Thread actual = (Thread) state.controlLaneResult(laneId);
-                    assertThat(actual).isSameAs(com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state)[laneId].thread()).isNotSameAs(Thread.currentThread());
+                    assertThat(actual).isSameAs(Thread.currentThread());
                     assertThat(state.user(users.get(laneId)).revision()).isEqualTo(1);
                 }
             } finally {
@@ -1541,8 +1420,7 @@ class AccountBookTest {
             // 准备由所属 Lane 接管的两百单位衍生品保证金预留原实例
             OrderFundsReservation reservation = new OrderFundsReservation(11, 7, 5,
                     com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind.DERIVATIVE_MARGIN, 3, 200, 0, 0, 2);
-            state.startAccountLanes();
-            assertThatThrownBy(() -> state.order(11)).isInstanceOf(IllegalStateException.class);
+
             state.dispatchControlLanes(state.topology().accountLaneMask(7), /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */ id -> {
                 state.reserveOrder(order, reservation, 91);
                 assertThat(state.order(11)).isSameAs(order);
@@ -1580,7 +1458,7 @@ class AccountBookTest {
             for (/* 当前用户所属 Lane 下标或回调提供的实际账户 Lane */ int lane = 0; lane < topology.accountLaneCount(); lane++) {
                 state.putUser(new UserAccount(userForLane(topology, lane)));
             }
-            state.startAccountLanes();
+
             state.dispatchControlLanes((1L << topology.accountLaneCount()) - 1, /* 当前用户所属 Lane 下标或回调提供的实际账户 Lane */ lane -> {
                 state.advanceUserRevision(userForLane(topology, lane));
                 return null;

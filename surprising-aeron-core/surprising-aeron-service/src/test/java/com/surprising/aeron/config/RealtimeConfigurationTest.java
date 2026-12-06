@@ -2,15 +2,13 @@ package com.surprising.aeron.config;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.context.properties.bind.Bindable;
-import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import static org.assertj.core.api.Assertions.*;
 
 class RealtimeConfigurationTest {
     private RealtimeConfiguration bind(Map<String, Object> properties) {
-        return new Binder(new MapConfigurationPropertySource(properties))
-                .bindOrCreate("surprising.realtime", Bindable.of(RealtimeConfiguration.class));
+        Map<String, String> str = new java.util.LinkedHashMap<>();
+        properties.forEach((k, v) -> str.put(k, String.valueOf(v)));
+        return CoreConfigLoader.fromProperties(str).realtimeConfiguration();
     }
     @Test void disabledByDefaultAndUsesPlatformDirectory() {
         var configuration = bind(Map.of());

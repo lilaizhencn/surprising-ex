@@ -422,11 +422,8 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     }
     @RequiredArgsConstructor
     public static final class Dispatcher {
-        private static final int CACHE_LINE_LONGS = 16;
-        private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
         private final AccountBook owner;
         private LaneControlTask[] tasks;
-        private long[] completedLanes;
         private long requiredLaneMask;
         private long observedCompletedMask;
         @Getter private boolean pending;
@@ -435,7 +432,6 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             if (tasks != null) return;
             int count = owner.topology().accountLaneCount();
             tasks = new LaneControlTask[count];
-            completedLanes = new long[count * CACHE_LINE_LONGS];
             for (int laneId = 0; laneId < count; laneId++) tasks[laneId] = new LaneControlTask(laneId);
         }
         public boolean active() {
@@ -449,14 +445,13 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             task.revisionDelta = Math.incrementExact(task.revisionDelta);
         }
         public String diagnostics() {
-            return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask) + ",completed=" + Long.toHexString(completedMask()) + ",operation=" + operationType;
+            return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask) + ",completed=" + Long.toHexString(observedCompletedMask) + ",operation=" + operationType;
         }
         public void dispatch(long laneMask, DirectCommandDispatcher.OperationType type, IntFunction<Object> operation) {
             owner.assertOwner();
             initializeTasks();
             long validMask = tasks.length == 64 ? -1L : (1L << tasks.length) - 1;
             CoreGuards.rejectStateIf(pending || laneMask == 0 || (laneMask & ~validMask) != 0 || operation == null || type == null, "invalid control Lane dispatch");
-            if (owner.accountLanesStarted()) { owner.ensureLaneWorkerCapacity(laneMask); owner.releaseOwnerLaneAccess(); }
             for (LaneControlTask task : tasks) task.clear();
             requiredLaneMask = laneMask;
             observedCompletedMask = 0;
@@ -466,18 +461,14 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             while (lanes != 0) {
                 int laneId = Long.numberOfTrailingZeros(lanes);
                 lanes &= lanes - 1;
-                LONGS.setRelease(completedLanes, laneId * CACHE_LINE_LONGS, 0L);
                 tasks[laneId].operation = operation;
-                if (!owner.accountLanesStarted()) {
-                    tasks[laneId].execute(owner.accountLane(laneId));
-                } else owner.submitAccountCommand(laneId, tasks[laneId]);
+                tasks[laneId].execute(owner.accountLane(laneId));
             }
         }
         public boolean poll() {
             owner.assertOwner();
-            owner.assertAccountLanesHealthy();
             if (!pending) return true;
-            if (completedMask() != requiredLaneMask) return false;
+            if (observedCompletedMask != requiredLaneMask) return false;
             pending = false;
             long revisionDelta = 0;
             RuntimeException rejection = null;
@@ -501,17 +492,8 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         }
         public Object result(int laneId) {
             owner.assertOwner();
-            CoreGuards.rejectStateIf(tasks == null || laneId < 0 || laneId >= tasks.length || (requiredLaneMask & (1L << laneId)) == 0 || pending || completedMask() != requiredLaneMask, "Lane result is not ready");
+            CoreGuards.rejectStateIf(tasks == null || laneId < 0 || laneId >= tasks.length || (requiredLaneMask & (1L << laneId)) == 0 || pending || observedCompletedMask != requiredLaneMask, "Lane result is not ready");
             return tasks[laneId].result;
-        }
-        private long completedMask() {
-            long lanes = requiredLaneMask & ~observedCompletedMask;
-            while (lanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(lanes);
-                lanes &= lanes - 1;
-                if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0) observedCompletedMask |= 1L << laneId;
-            }
-            return observedCompletedMask;
         }
         @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
         private final class LaneControlTask implements AccountLaneCommand {
@@ -537,7 +519,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                     executing = false;
                     operation = null;
                 }
-                LONGS.setRelease(completedLanes, laneId * CACHE_LINE_LONGS, 1L);
+                observedCompletedMask |= 1L << laneId;
             }
         }
     }

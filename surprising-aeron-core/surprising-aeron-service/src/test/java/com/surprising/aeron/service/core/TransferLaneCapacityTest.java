@@ -30,7 +30,7 @@ class TransferLaneCapacityTest {
             for (/* 预填待完成记录的正值身份循环下标 */ int id = 1; id <= com.surprising.aeron.service.treasury.SystemFunds.MAX_PENDING_TRANSFERS; id++)
                 accountBook.putPendingTransfer(id == 1 ? first : command(id));
             accountBook.clearChangedKeys();
-            accountBook.startAccountLanes();
+
             assertThat(accountBook.hasPendingTransferCapacity()).isFalse();
             // 超过初始容量的下一个新划转身份
             var next = command(com.surprising.aeron.service.treasury.SystemFunds.MAX_PENDING_TRANSFERS + 1L);

@@ -241,7 +241,7 @@ class UserRevisionReuseTest {
         try (/* 本场景独立交易运行时，作用域结束关闭工作资源。 */ var accountBook = new AccountBook()) {
             accountBook.putUser(new UserAccount(7));
             accountBook.clearChangedKeys();
-            accountBook.startAccountLanes();
+
             // 用户七所属账户 Lane 编号，只把实际回滚测试派发到此分区。
             int laneId = accountBook.topology().accountLaneId(7);
             accountBook.dispatchControlLanes(1L << laneId, /* 控制回调提供的 Lane 编号，本测试用当前命令作用域访问，不读取此参数。 */ ignored -> {

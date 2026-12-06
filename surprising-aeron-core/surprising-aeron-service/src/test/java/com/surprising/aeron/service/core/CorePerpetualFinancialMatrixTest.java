@@ -195,7 +195,8 @@ class CorePerpetualFinancialMatrixTest {
         RuntimeTestStateTransitions.FundingApplication expected = reducer.applyFundingWithFacts(marked, command);
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         IdIndex identities = new IdIndex();
-        try (/* 本次验证直接转换或异步控制使用的投影运行时 */ AccountBook accountBook = SnapshotLoader.loadSnapshot(marked, identities)) {
+        var twoLanes = new com.surprising.aeron.config.LaneTopology(1, 2, com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4096, 4096, 4096);
+        try (/* 本次验证直接转换或异步控制使用的投影运行时 */ AccountBook accountBook = SnapshotLoader.loadSnapshot(marked, identities, twoLanes)) {
             assertThat(accountBook.topology().accountLaneId(USER_ID))
                     .isNotEqualTo(accountBook.topology().accountLaneId(SECOND_MAKER_ID));
             // 直接资金费处理返回的支付事实和进度，不是另一个运行时快照
@@ -247,7 +248,7 @@ class CorePerpetualFinancialMatrixTest {
         IdIndex identities = new IdIndex();
         // 本次验证直接转换或异步控制使用的投影运行时
         AccountBook accountBook = SnapshotLoader.loadSnapshot(beforeAdl, identities);
-        accountBook.startAccountLanes();
+
         try {
             // 已派到账户 Lane 的 ADL 可轮询工作
             var work = AdlService.begin(null, command, accountBook, identities);
@@ -290,7 +291,7 @@ class CorePerpetualFinancialMatrixTest {
                 .isEqualTo(accountLaneCount == 1);
         var identities = new IdIndex(topology);
         try (/* 本次验证直接转换或异步控制使用的投影运行时 */ var accountBook = SnapshotLoader.loadSnapshot(marked, identities, topology)) {
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             // 在原 System Ledger 作用域内准备的资金费续步工作
             var work = FundingSettlementService.prepare(null, command, List.of(USER_ID, SECOND_MAKER_ID), accountBook,
                     identities);
@@ -320,7 +321,7 @@ class CorePerpetualFinancialMatrixTest {
             // 本例先完成选页，再激活线程，才能只阻塞资金记账，不把用户选页也挡在满队列后。
             var work = FundingSettlementService.prepare(null, command,
                     List.of(USER_ID, SECOND_MAKER_ID), accountBook, identities);
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             LedgerControlTestSupport.await(accountBook, work::poll);
             var retained = work.result();
             assertThat(retained.payments()).isEqualTo(expected.payments());
@@ -363,7 +364,7 @@ class CorePerpetualFinancialMatrixTest {
                 .isEqualTo(accountLaneCount == 1);
         var identities = new IdIndex(topology);
         try (/* 本次验证直接转换或异步控制使用的投影运行时 */ var accountBook = SnapshotLoader.loadSnapshot(marked, identities, topology)) {
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             // 按原账户及账本路径准备的可轮询强平执行工作
             var execution = LiquidationService.beginExecution(null, execute, List.of(), 0, accountBook, identities);
             LedgerControlTestSupport.await(accountBook, execution);
@@ -418,7 +419,7 @@ class CorePerpetualFinancialMatrixTest {
                 .isEqualTo(accountLaneCount == 1);
         var identities = new IdIndex(topology);
         try (var accountBook = SnapshotLoader.loadSnapshot(marked, identities, topology)) {
-            accountBook.startAccountLanes(); accountBook.bindLedgerPositionOwner();
+accountBook.bindLedgerPositionOwner();
             var requests = actions.stream().map(action ->
                     new LiquidationService.ExecutionRequest(action, List.of(), 0)).toList();
             var work = LiquidationService.beginExecutionBatch(

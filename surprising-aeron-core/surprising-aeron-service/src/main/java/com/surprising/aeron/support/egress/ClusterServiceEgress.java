@@ -11,10 +11,8 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.agrona.DirectBuffer;
 import org.agrona.concurrent.UnsafeBuffer;
-import org.springframework.stereotype.Component;
 
 /** 交易步骤 6：在 Cluster 回调线程立即编码和发送 Owner 已完成的响应。 */
-@Component
 public final class ClusterServiceEgress {
     public static final long NO_SESSION_ID = -1L;
     private static final byte[] EMPTY = new byte[0];

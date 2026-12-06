@@ -4,7 +4,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 /** 产品 Core 内的执行路由。同一产品账户的全部资产、全仓/逐仓持仓、冻结及风险状态必须留在同一 Lane。matcher 数量和币对路由不得改变保证金共享范围。路由和种子随快照保存，恢复时不能重新按当前配置分配已有账户。 */
 public record LaneTopology(int matchingEngineCount, int accountLaneCount, long accountLaneSeed, int matcherWindowSize, int matchingCompletionCapacity, int accountLaneQueueCapacity) {
     public static final int DEFAULT_MATCHING_ENGINE_COUNT = 1;
-    public static final int DEFAULT_ACCOUNT_LANE_COUNT = 2;
+    public static final int DEFAULT_ACCOUNT_LANE_COUNT = 1;
     public static final long DEFAULT_ACCOUNT_LANE_SEED = 0x6a09e667f3bcc909L;
     public static final int DEFAULT_MATCHER_WINDOW_SIZE = 4_096;
     public static final int DEFAULT_QUEUE_CAPACITY = 4_096;

@@ -301,17 +301,7 @@ class CoreOrderedOrderBatchTest {
                 }
             }
         } finally {
-            // 故障工作线程关闭时仍会抛错；测试清理也要继续停止其他工作线程。
-            // 当前 Core 内的账户权威运行时，故障后通过合法 Lane 读取检查
-            AccountBook accountBook = field(state, "accountBook");
             org.assertj.core.api.Assertions.catchThrowable(state::close);
-            if (accountBook != null) {
-                for (Object /* 本场景需要显式停止或放行的账户工作线程 */ worker : (Object[]) com.surprising.aeron.service.core.AccountLaneTestAccess.workers(accountBook)) {
-                    if (worker instanceof AutoCloseable /* 已经确认可关闭的工作线程对象，故障清理仍要停止其他线程 */ closeable) {
-                        org.assertj.core.api.Assertions.catchThrowable(closeable::close);
-                    }
-                }
-            }
         }
     }
 
@@ -1454,10 +1444,6 @@ class CoreOrderedOrderBatchTest {
         } finally {
             release.countDown();
             org.assertj.core.api.Assertions.catchThrowable(state::close);
-            for (Object /* 本场景需要显式停止或放行的账户工作线程 */ worker : (Object[]) com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state.accountBook())) {
-                if (worker instanceof AutoCloseable /* 已经确认可关闭的工作线程对象，故障清理仍要停止其他线程 */ closeable)
-                    org.assertj.core.api.Assertions.catchThrowable(closeable::close);
-            }
         }
     }
 
@@ -1695,122 +1681,14 @@ class CoreOrderedOrderBatchTest {
             assertThat(trading.users().get(1001L).balances().get("USDT").lockedUnits()).isEqualTo(1_000);
             assertThat(trading.users().get(1001L).reservations()).containsOnlyKeys(98_201L, 98_203L);
             assertThat(trading.orders().get(98_200L).userId()).isEqualTo(1002);
-            // 账户线程完成拒绝客户号查询后回传的两项键值 Future
-            var clientKeys = new java.util.concurrent.CompletableFuture<long[]>();
-            // 当前运行时账户工作线程数组
-            Object[] workers = com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state.accountBook());
-            // 用户一千零一固定路由到的账户 Lane 编号
             int laneId = state.accountBook().topology().accountLaneId(1001);
-            ((com.surprising.aeron.bootstrap.account.SettlementLaneWorker) workers[laneId]).submit(/* 在用户所属账户线程收到的 Lane，用于查询被拒订单的客户身份是否已释放 */ lane ->
-                    clientKeys.complete(new long[]{
-                            state.identities().findClientKeyValueInLane(lane, 1001, "lane-unaffordable"),
-                            state.identities().findClientKeyValueInLane(lane, 1001, "all-rejected")}));
-            assertThat(clientKeys.get(3, java.util.concurrent.TimeUnit.SECONDS)).containsExactly(0, 0);
+            long[] clientKeys = state.accountBook().onLane(laneId, lane -> new long[]{
+                    state.identities().findClientKeyValueInLane(lane, 1001, "lane-unaffordable"),
+                    state.identities().findClientKeyValueInLane(lane, 1001, "all-rejected")});
+            assertThat(clientKeys).containsExactly(0, 0);
         } finally {
             if (previous == null) System.clearProperty("surprising.aeron.account-lanes");
             else System.setProperty("surprising.aeron.account-lanes", previous);
-        }
-    }
-
-    /**
-     * 阻塞所属账户并安装表读取守卫，手动准备改单准入，检查未完成事件不能回收且其他 Lane 仍工作；放行后收成功结果再归池，用同一事件检查资金不足拒绝，确认原单冻结仍在。
-     */
-    @Test
-    @org.junit.jupiter.api.Timeout(10)
-    void amendBatchOrderCheckReadsOnlyItsLaneAndRetainsTheEventUntilCollected() throws Exception {
-        try (/* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ var state = new TradingCore(ProductLine.SPOT)) {
-            applySpotInstrument(state);
-            applyBalance(state, 1001, 1_000);
-            drainBatch(state, command(CoreMessageType.PLACE_ORDER_BATCH, UUID.randomUUID(), 2,
-                    TradingOrderBatchCodec.encodePlaceOrderBatch(new PlaceOrderBatchCommand(List.of(
-                            place(13_201, "lane-amend-original", 1_000))))));
-            state.activate();
-            // 当前运行时各账户 Lane 对象数组
-            Object[] lanes = field(state.accountBook(), "accountLanes");
-            // 当前运行时账户工作线程数组
-            Object[] workers = com.surprising.aeron.service.core.AccountLaneTestAccess.workers(state.accountBook());
-            // 用户一千零一固定路由到的账户 Lane 编号
-            int laneId = state.accountBook().topology().accountLaneId(1001);
-            // 本场景需要显式停止或放行的账户工作线程
-            var worker = (com.surprising.aeron.bootstrap.account.SettlementLaneWorker) workers[laneId];
-            // 确认目标工作线程已经到达阻塞点的门闩
-            var entered = new java.util.concurrent.CountDownLatch(1);
-            // 阻塞工作线程的放行门闩，finally 必须放行
-            var release = new java.util.concurrent.CountDownLatch(1);
-            worker.submit(/* 目标账户工作线程传入的 Lane；这里只阻塞线程，不读取它 */ lane -> {
-                entered.countDown();
-                try {
-                    if (!release.await(3, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("Lane gate timed out");
-                } catch (/* 阻塞账户门闩等待被中断的错误，按测试原实现转为断言失败 */ InterruptedException failure) { throw new AssertionError(failure); }
-            });
-            assertThat(entered.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            // 该用户独占的实际账户 Lane 对象
-            var accountLane = lanes[laneId];
-            // 需要安装读取守卫的订单、预留、用户、持仓及余额表字段名
-            String[] names = {"orders", "reservations", "users", "positions", "balances"};
-            // 安装守卫前保存的原账户表引用，finally 按对应位置恢复
-            Object[] original = new Object[names.length];
-            // 不允许跨线程读取账户表的当前测试 Owner 线程
-            Thread ownerThread = Thread.currentThread();
-            try {
-                for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < names.length; index++) {
-                    // 当前被安装守卫或恢复的账户表声明字段
-                    var table = accountLane.getClass().getDeclaredField(names[index]); table.setAccessible(true);
-                    original[index] = table.get(accountLane);
-                    table.set(accountLane, ownerReadGuard(original[index], ownerThread));
-                }
-                // 当前场景要推进的原批量消息
-                var batch = state.batches().acquireOrderBatchPending(
-                        com.surprising.aeron.service.order.OrderBatchKind.AMEND,
-                        1, 2_000, 3);
-                batch.sequence = 1_000;
-                // 当前待测的批量改单消息或其单项输入
-                var amend = new AmendOrderCommand(13_201, 13_202, "lane-amend", 900L, 1L, CoreTimeInForce.GTC, false);
-                batch.addItem(13_202, 13_201, 13_202, amend);
-                state.batches().prepareOrderBatchItem(batch, batch.items.getFirst(), 1001, UUID.randomUUID());
-                // 已经派发并等待准入或结算的真实事件
-                var event = batch.replacementOrderCheckEvent;
-                assertThat(event).isNotNull();
-                assertThat(event.complete()).isFalse();
-                assertThatThrownBy(() -> state.accountBook().releaseReplaceOrderCheck(event))
-                        .isInstanceOf(IllegalStateException.class).hasMessageContaining("incomplete");
-                // 确认另一账户 Lane 未被目标 Lane 阻塞的完成门闩
-                var independent = new java.util.concurrent.CountDownLatch(1);
-                ((com.surprising.aeron.bootstrap.account.SettlementLaneWorker) workers[(laneId + 1) % lanes.length])
-                        .submit(/* 另一账户线程传入的 Lane；这里只报告门闩到达，不读取它 */ lane -> independent.countDown());
-                assertThat(independent.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-                release.countDown();
-                awaitBatchAmendOrderCheck(state, event);
-                assertThat(event.rejection()).isNull();
-                assertThat(event.orderCheck().requiredReservationUnits()).isEqualTo(900);
-                state.batches().releaseOrderBatchPending(batch);
-                assertThat(event.complete()).isFalse();
-
-                // 本场景预期被拒绝的输入、Core 响应或批次，具体角色见所在方法
-                var rejected = state.batches().acquireOrderBatchPending(
-                        com.surprising.aeron.service.order.OrderBatchKind.AMEND,
-                        1, 2_001, 4);
-                rejected.sequence = 1_001;
-                rejected.addItem(13_203, 13_201, 13_203, new AmendOrderCommand(
-                        13_201, 13_203, "unaffordable-lane", 1_100L, 1L, CoreTimeInForce.GTC, false));
-                state.batches().prepareOrderBatchItem(rejected, rejected.items.getFirst(), 1001, UUID.randomUUID());
-                assertThat(rejected.replacementOrderCheckEvent).isSameAs(event);
-                awaitBatchAmendOrderCheck(state, event);
-                assertThat(event.rejection()).isInstanceOf(com.surprising.aeron.exception.CoreStateRejectedException.class)
-                        .hasMessageContaining("insufficient");
-                state.batches().releaseOrderBatchPending(rejected);
-            } finally {
-                release.countDown();
-                for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < names.length; index++) {
-                    if (original[index] == null) continue;
-                    // 当前被安装守卫或恢复的账户表声明字段
-                    var table = accountLane.getClass().getDeclaredField(names[index]); table.setAccessible(true);
-                    table.set(accountLane, original[index]);
-                }
-            }
-            assertThat(state.tradingState().users().get(1001L).balances().get("USDT").lockedUnits()).isEqualTo(1_000);
-            assertThat(state.tradingState().orders().get(13_201L)).isNotNull();
-            assertThat(state.tradingState().orders().get(13_202L)).isNull();
         }
     }
 
