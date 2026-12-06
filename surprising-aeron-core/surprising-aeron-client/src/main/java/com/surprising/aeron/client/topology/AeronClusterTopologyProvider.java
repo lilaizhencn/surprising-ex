@@ -14,9 +14,4 @@ public interface AeronClusterTopologyProvider {
      */
     List<String> lookupHostnames(ProductLine productLine);
 
-    /** 创建基于固定地址列表的静态提供者。 */
-    static AeronClusterTopologyProvider ofStatic(List<String> hostnames) {
-        List<String> immutable = List.copyOf(hostnames);
-        return productLine -> immutable;
-    }
 }
