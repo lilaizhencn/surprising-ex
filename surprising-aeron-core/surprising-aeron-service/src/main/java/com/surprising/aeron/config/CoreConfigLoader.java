@@ -101,31 +101,6 @@ public final class CoreConfigLoader {
                 getInt(
                         "surprising.aeron.account-lane-queue-capacity",
                         cfg.getAccountLaneQueueCapacity()));
-        cfg.getCpuAffinity()
-                .setEnabled(
-                        getBoolean(
-                                "surprising.aeron.cpu-affinity.enabled",
-                                cfg.getCpuAffinity().isEnabled()));
-        cfg.getCpuAffinity()
-                .setOwnerCpu(
-                        getInt(
-                                "surprising.aeron.cpu-affinity.owner-cpu",
-                                cfg.getCpuAffinity().getOwnerCpu()));
-        cfg.getCpuAffinity()
-                .setMatcherCpu(
-                        getInt(
-                                "surprising.aeron.cpu-affinity.matcher-cpu",
-                                cfg.getCpuAffinity().getMatcherCpu()));
-        cfg.getCpuAffinity()
-                .setLane0Cpu(
-                        getInt(
-                                "surprising.aeron.cpu-affinity.lane0-cpu",
-                                cfg.getCpuAffinity().getLane0Cpu()));
-        cfg.getCpuAffinity()
-                .setLane1Cpu(
-                        getInt(
-                                "surprising.aeron.cpu-affinity.lane1-cpu",
-                                cfg.getCpuAffinity().getLane1Cpu()));
         String productLine = getString("surprising.aeron.product-line", null);
         if (productLine != null) cfg.setProductLine(productLine);
         cfg.setNodeId(getInt("surprising.aeron.node-id", cfg.getNodeId()));

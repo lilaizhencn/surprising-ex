@@ -35,27 +35,6 @@ public class CoreConfiguration {
         return CoreConfigLoader.fromSystemProperties().coreConfiguration().createLaneTopology();
     }
 
-    private final CpuAffinity cpuAffinity = new CpuAffinity();
-
-    @Setter
-    @Getter
-    public static final class CpuAffinity {
-        private boolean enabled;
-        private int ownerCpu = -1;
-        private int matcherCpu = -1;
-        private int lane0Cpu = -1;
-        private int lane1Cpu = -1;
-    }
-
-    public TradingCpuAffinity tradingCpuAffinity() {
-        return new TradingCpuAffinity(
-                cpuAffinity.enabled,
-                cpuAffinity.ownerCpu,
-                cpuAffinity.matcherCpu,
-                cpuAffinity.lane0Cpu,
-                cpuAffinity.lane1Cpu);
-    }
-
     private String productLine;
     @Setter private int nodeId;
     private String hostnames = "localhost,localhost,localhost";

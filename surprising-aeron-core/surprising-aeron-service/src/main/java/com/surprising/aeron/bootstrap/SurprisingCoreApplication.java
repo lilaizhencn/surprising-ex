@@ -18,7 +18,6 @@ public class SurprisingCoreApplication {
         CoreConfiguration coreConfig = loader.coreConfiguration();
         ClusterTopology clusterTopology = coreConfig.clusterTopology();
         LaneTopology laneTopology = coreConfig.laneTopology();
-        TradingCpuAffinity cpuAffinity = coreConfig.tradingCpuAffinity();
         CoreRuntimeConfiguration runtimeConfig = loader.runtimeConfiguration();
         CoreTransportConfiguration transportConfig = loader.transportConfiguration();
         RealtimeConfiguration realtimeConfig = loader.realtimeConfiguration();
@@ -28,7 +27,6 @@ public class SurprisingCoreApplication {
                 new AeronClusterEventHandler(
                         clusterTopology,
                         egress,
-                        cpuAffinity,
                         laneTopology,
                         runtimeConfig,
                         realtimeConfig,

@@ -6,7 +6,6 @@ import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.CoreRuntimeConfiguration;
 import com.surprising.aeron.config.RealtimeConfiguration;
-import com.surprising.aeron.config.TradingCpuAffinity;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
@@ -33,7 +32,6 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        TradingCpuAffinity.disabled(),
                         CoreConfiguration.standaloneLaneTopology(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
@@ -91,7 +89,6 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        TradingCpuAffinity.disabled(),
                         CoreConfiguration.standaloneLaneTopology(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
@@ -121,7 +118,6 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        TradingCpuAffinity.disabled(),
                         CoreConfiguration.standaloneLaneTopology(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
@@ -157,7 +153,6 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        TradingCpuAffinity.disabled(),
                         CoreConfiguration.standaloneLaneTopology(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
@@ -201,7 +196,6 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        TradingCpuAffinity.disabled(),
                         CoreConfiguration.standaloneLaneTopology(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());

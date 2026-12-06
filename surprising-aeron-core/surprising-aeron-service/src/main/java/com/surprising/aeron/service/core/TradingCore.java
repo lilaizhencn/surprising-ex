@@ -854,16 +854,9 @@ public final class TradingCore implements AutoCloseable {
         accountBook.restoreAccountLaneSnapshots(snapshots, fenceSequence, snapshotTradingState());
     }
 
-    public void parkOnIdle(boolean parkOnIdle) {}
-
     public void activate() {
-        activate(TradingCpuAffinity.disabled());
-    }
-
-    public void activate(TradingCpuAffinity affinity) {
         if (state.activated) return;
         CoreGuards.rejectStateIf(state.closed, "cannot activate closed core state");
-        affinity.validateConfiguration(laneTopology());
         try {
             for (int shardId = 0;
                     shardId < matchingAdapter.topology().matchingEngineCount();

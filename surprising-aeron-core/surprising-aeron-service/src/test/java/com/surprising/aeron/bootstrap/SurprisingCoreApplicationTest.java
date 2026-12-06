@@ -19,8 +19,7 @@ class SurprisingCoreApplicationTest {
                         new String[] {
                             "--surprising.aeron.product-line=" + product.name(),
                             "--surprising.aeron.hostnames=localhost",
-                            "--surprising.aeron.account-lanes=4",
-                            "--surprising.aeron.cpu-affinity.enabled=false"
+                            "--surprising.aeron.account-lanes=4"
                         });
         var coreConfig = loader.coreConfiguration();
         var clusterTopology = coreConfig.clusterTopology();
@@ -30,7 +29,6 @@ class SurprisingCoreApplicationTest {
                 new AeronClusterEventHandler(
                         clusterTopology,
                         egress,
-                        coreConfig.tradingCpuAffinity(),
                         laneTopology,
                         loader.runtimeConfiguration(),
                         loader.realtimeConfiguration(),

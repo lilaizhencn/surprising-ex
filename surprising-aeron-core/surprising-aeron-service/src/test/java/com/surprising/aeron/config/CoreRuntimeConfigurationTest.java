@@ -102,7 +102,7 @@ class CoreRuntimeConfigurationTest {
                             com.surprising.aeron.service.core.CoreStateTestFixtures
                                     .DEFAULT_TOPOLOGY)) {
                 assertThat(restored.activated()).isFalse();
-                restored.activate(TradingCpuAffinity.disabled());
+                restored.activate();
                 assertThat(restored.configuration()).isSameAs(configuration);
                 assertThat(restored.activated()).isTrue();
             }

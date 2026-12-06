@@ -37,8 +37,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
     private final ClusterServiceEgress egress;
     private final TradingCoreOwner coreOwner;
     private final OwnerIngressRing input;
-    private final TradingCpuAffinity affinityConfiguration;
-    private TradingCpuAffinity.Binding cpuAffinity;
     private volatile Throwable failure;
     private volatile boolean started;
     private OwnerLogContext logContext;
@@ -51,7 +49,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
-            TradingCpuAffinity affinity,
             LaneTopology laneTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
@@ -61,7 +58,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
         this(
                 topology.productLine(),
                 egress,
-                affinity,
                 laneTopology,
                 configuration,
                 realtimeConfiguration,
@@ -72,7 +68,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
-            TradingCpuAffinity affinity,
             LaneTopology laneTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
@@ -80,7 +75,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
         this(
                 topology.productLine(),
                 egress,
-                affinity,
                 laneTopology,
                 configuration,
                 realtimeConfiguration,
@@ -91,14 +85,12 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
-            TradingCpuAffinity affinity,
             LaneTopology laneTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration) {
         this(
                 topology.productLine(),
                 egress,
-                affinity,
                 laneTopology,
                 configuration,
                 realtimeConfiguration,
@@ -109,25 +101,15 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
-            TradingCpuAffinity affinity,
             LaneTopology laneTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration) {
-        this(
-                productLine,
-                egress,
-                affinity,
-                laneTopology,
-                configuration,
-                realtimeConfiguration,
-                null,
-                null);
+        this(productLine, egress, laneTopology, configuration, realtimeConfiguration, null, null);
     }
 
     public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
-            TradingCpuAffinity affinity,
             LaneTopology laneTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
@@ -135,7 +117,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
         this(
                 productLine,
                 egress,
-                affinity,
                 laneTopology,
                 configuration,
                 realtimeConfiguration,
@@ -146,14 +127,12 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
-            TradingCpuAffinity affinity,
             LaneTopology laneTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
             List<ClusterRoleChangeListener> roleChangeListeners,
             com.surprising.aeron.service.export.CoreProjectionExportConfiguration
                     exportConfiguration) {
-        this.affinityConfiguration = java.util.Objects.requireNonNull(affinity);
         this.egress = java.util.Objects.requireNonNull(egress);
         this.snapshotTimeoutNanos =
                 TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds());
@@ -183,9 +162,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
         coreOwner.start(logContext);
         var recovery = readSnapshot(snapshot, cluster);
         if (recovery != null) coreOwner.restoreSnapshot(recovery);
-        // 先启动所有工作资源，再收窄当前服务线程 CPU mask，避免 Ledger 等线程继承单核限制。
-        coreOwner.state().activate(affinityConfiguration);
-        cpuAffinity = affinityConfiguration.owner();
+        coreOwner.state().activate();
         started = true;
         if (!roleChangeListeners.isEmpty()) {
             for (ClusterRoleChangeListener listener : roleChangeListeners) {
@@ -444,14 +421,6 @@ public final class AeronClusterEventHandler implements ClusteredService {
         } catch (Throwable fatal) {
             if (failure == null) failure = fatal;
         } finally {
-            if (cpuAffinity != null) {
-                try {
-                    cpuAffinity.close();
-                } catch (Throwable fatal) {
-                    if (failure == null) failure = fatal;
-                }
-                cpuAffinity = null;
-            }
             input.discard();
             egress.clear();
             cluster = null;

@@ -66,7 +66,6 @@ class CoreConfigurationTest {
                 new AeronClusterEventHandler(
                         coreConfig.clusterTopology(),
                         egress,
-                        coreConfig.tradingCpuAffinity(),
                         topology,
                         runtimeConfiguration,
                         loader.realtimeConfiguration());

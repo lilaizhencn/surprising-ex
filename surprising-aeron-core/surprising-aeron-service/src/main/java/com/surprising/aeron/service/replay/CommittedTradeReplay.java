@@ -51,7 +51,6 @@ public final class CommittedTradeReplay implements AutoCloseable {
                 snapshot == null
                         ? new TradingCore(product, config)
                         : TradingCore.fromSnapshot(product, snapshot, config);
-        state.parkOnIdle(true);
         state.assertClusterCallbackComplete();
         capture = state.attachRealtime(outbox);
         capture.orderProjectionOnly(true);
