@@ -8,20 +8,20 @@ import com.surprising.aeron.protocol.CoreMessageHeader;
 import com.surprising.aeron.protocol.CoreMessageType;
 import com.surprising.aeron.protocol.CoreProtocol;
 import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
-import com.surprising.aeron.support.ingress.CoreMessageFlyweightDecoder;
+import com.surprising.aeron.support.ingress.CoreMessageDecoder;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.junit.jupiter.api.Test;
 
 /** 验证直接缓冲解码的独立消息、可复用读取器和借用槽三种生命周期；重点检查变长载荷复用时，旧容量尾部不进入编码、相等性或请求指纹，未退休槽也不会被覆盖。 */
-class CoreMessageFlyweightDecoderTest {
+class CoreMessageDecoderTest {
 
     /** 让订单载荷长度在一千零二十五到二千零四十八字节之间循环两轮，每次归还后复用同一槽和底层数组；核对有效长度、相等性、哈希、编码及指纹都与独立消息相同。 */
     @Test
     void varyingOrderLengthsReuseCapacityAndExcludeStaleTailFromWireAndFingerprint() {
         // 本场景实际使用的解码器及其固定复用缓存
-        var decoder = new CoreMessageFlyweightDecoder();
+        var decoder = new CoreMessageDecoder();
         // 前一次归还的借用消息，供下次核对同对象复用
         CoreMessage previous = null;
         // 前一次借用消息的底层载荷数组引用
@@ -74,7 +74,7 @@ class CoreMessageFlyweightDecoderTest {
     @Test
     void mixedPayloadLengthsReuseTheirOwnBuffersWithoutChangingLeasedFrames() {
         // 本场景实际使用的解码器及其固定复用缓存
-        var decoder = new CoreMessageFlyweightDecoder();
+        var decoder = new CoreMessageDecoder();
         // 需要建立独立精确长度桶的管理命令载荷长度集合
         int[] sizes = {0, 1, 8, 31, 256, 2048, 8192};
         // 各管理命令对应的完整编码帧
@@ -186,9 +186,9 @@ class CoreMessageFlyweightDecoderTest {
                                                 new com.surprising.aeron.protocol.CoreProtocolModels
                                                         .BalanceAdjustmentCommand("USDT", 9))));
         // 第一个独立解码器及其读取器
-        var decoderA = new CoreMessageFlyweightDecoder();
+        var decoderA = new CoreMessageDecoder();
         // 第二个独立解码器及其读取器
-        var decoderB = new CoreMessageFlyweightDecoder();
+        var decoderB = new CoreMessageDecoder();
         // 第一个解码器当前复用的头部读取视图
         var viewA = decoderA.reader(new UnsafeBuffer(first), 0, first.length);
         // 第二个解码器的独立读取视图
@@ -225,7 +225,7 @@ class CoreMessageFlyweightDecoderTest {
         // 包裹原编码帧的 DirectBuffer
         var buffer = new UnsafeBuffer(encoded);
         // 本场景实际使用的解码器及其固定复用缓存
-        var decoder = new CoreMessageFlyweightDecoder();
+        var decoder = new CoreMessageDecoder();
         // 同时保留解码租约的五百一十二条消息
         var messages = new CoreMessage[512];
         for (/* 当前缓存槽或重复借还的循环下标 */ int index = 0; index < messages.length; index++)
@@ -282,8 +282,7 @@ class CoreMessageFlyweightDecoderTest {
 
         // 复制有效载荷后返回的独立消息
         CoreMessage decoded =
-                new CoreMessageFlyweightDecoder()
-                        .decode(new UnsafeBuffer(framed), 4, encoded.length);
+                new CoreMessageDecoder().decode(new UnsafeBuffer(framed), 4, encoded.length);
         framed[4 + CoreProtocol.HEADER_LENGTH] = 0;
 
         assertThat(decoded).isEqualTo(message);

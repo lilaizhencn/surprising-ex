@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.TradingCoreOwner;
-import com.surprising.aeron.support.ingress.CoreMessageFlyweightDecoder;
+import com.surprising.aeron.support.ingress.CoreMessageDecoder;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
 import io.aeron.cluster.service.ClientSession;
@@ -27,7 +27,7 @@ class BorrowedHeaderEgressTest {
             var target = fixture.session(1);
             if (removed) fixture.egress.closeSession(target.actual);
             else target.transport.close();
-            var decoder = new CoreMessageFlyweightDecoder();
+            var decoder = new CoreMessageDecoder();
             var message = decode(decoder, 1);
             fixture.publish(target, message, response(message, 1, new byte[0]));
             message.releaseDecoderSlot();
@@ -41,7 +41,7 @@ class BorrowedHeaderEgressTest {
     void actualPublisherEncodesBeforeDecoderReuseAndKeepsSentValuesStable() {
         try (var fixture = new Fixture()) {
             var target = fixture.session(1);
-            var decoder = new CoreMessageFlyweightDecoder();
+            var decoder = new CoreMessageDecoder();
             var message = decode(decoder, 1);
             fixture.publish(target, message, response(message, 1, new byte[] {1, 2, 3}));
             assertThat(target.received).hasSize(1);
@@ -66,7 +66,7 @@ class BorrowedHeaderEgressTest {
         try (var fixture = new Fixture()) {
             var target = fixture.session(1);
             target.backpressured = true;
-            var decoder = new CoreMessageFlyweightDecoder();
+            var decoder = new CoreMessageDecoder();
             var message = decode(decoder, 1);
             var detached = new CoreMessage(message.header(), message.payloadUnsafe());
             fixture.publish(target, message, response(message, 1, new byte[] {1, 2, 3}));
@@ -140,12 +140,12 @@ class BorrowedHeaderEgressTest {
         }
     }
 
-    private static CoreMessage decode(CoreMessageFlyweightDecoder decoder, long id) {
+    private static CoreMessage decode(CoreMessageDecoder decoder, long id) {
         byte[] bytes = frame(id);
         return decoder.decodeBorrowed(new UnsafeBuffer(bytes), 0, bytes.length);
     }
 
-    private static boolean reuse(CoreMessageFlyweightDecoder decoder, CoreMessage released) {
+    private static boolean reuse(CoreMessageDecoder decoder, CoreMessage released) {
         boolean reused = false;
         for (int index = 0; index < 1_024; index++) {
             var next = decode(decoder, index + 2);

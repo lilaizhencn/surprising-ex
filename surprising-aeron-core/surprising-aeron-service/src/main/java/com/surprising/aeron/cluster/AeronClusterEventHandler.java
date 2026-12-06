@@ -43,7 +43,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
     private volatile boolean started;
     private OwnerLogContext logContext;
     private long ownerEpoch;
-    private final CoreMessageFlyweightDecoder messageDecoder;
+    private final CoreMessageDecoder messageDecoder;
     private final CommandFingerprint.Calculator fingerprints = new CommandFingerprint.Calculator();
     private Cluster cluster;
     private final List<ClusterRoleChangeListener> roleChangeListeners;
@@ -158,7 +158,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
         this.snapshotTimeoutNanos =
                 TimeUnit.SECONDS.toNanos(configuration.snapshotTimeoutSeconds());
         this.maximumSnapshotBytes = configuration.snapshot().maxBytes();
-        this.messageDecoder = new CoreMessageFlyweightDecoder(configuration.decoderCacheSlots());
+        this.messageDecoder = new CoreMessageDecoder(configuration.decoderCacheSlots());
         this.coreOwner =
                 new TradingCoreOwner(
                         productLine,

@@ -53,7 +53,35 @@ flowchart TB
 
 ## Core Pipeline and Execution Ownership
 
-Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`TradingCore.executeMatching` → `OrderBookEngine`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs.
+Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`TradingCore.executeMatching` → `OrderBookEngine`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs. For Aeron internals (MediaDriver, Raft `ConsensusModule`, Archive, and snapshot recovery), see [How Aeron Works in Surprising EX](surprising-aeron-core/README.md#how-aeron-works-in-surprising-ex).
+
+### Walkthrough: What Happens When a Place-Order Request Arrives
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant User as Client (Web / App / API)
+    participant GW as TradingController -> OrderService
+    participant Pool as OrderAeronGateway -> AeronClientPool
+    participant Raft as Aeron ConsensusModule + Archive
+    participant CB as AeronClusterEventHandler
+    participant Core as TradingCoreOwner (Single Thread)
+    participant Side as RealtimeOutbox & CoreProjectionExporter
+
+    User->>GW: POST /api/v1/trading/orders
+    Note over GW: Validate params, assign idempotent commandId,<br/>TradingCommandCodec.encodePlaceOrder()
+    GW->>Pool: send PLACE_ORDER frame
+    Pool->>Raft: Aeron MediaDriver offer (correlationId)
+    Note over Raft: Raft orders logPosition & clusterTime,<br/>Archive persists with CRC32C checksum
+    Raft-->>CB: onSessionMessage(session, clusterTime, buffer, header)
+    Note over CB: CoreMessageDecoder zero-alloc decode<br/>+ CommandFingerprint -> OwnerIngressRing
+    CB->>Core: pollCommands() (synchronous inline)
+    Note over Core: 1. OrderCheckService: idempotency & balance/margin freeze<br/>2. TradingCore.executeMatching -> OrderBookEngine: sync match<br/>3. TradeSettlement -> AccountBook: inline settlement / rollback<br/>4. OrderCommitService + SystemFunds: verify fundsDiff == 0
+    Core-->>Pool: ClusterServiceEgress.publishResponse(ownerEpoch)
+    Pool-->>GW: Complete CompletableFuture(CoreResponse)
+    GW-->>User: HTTP 200 OrderResponse (filled / open / rejected)
+    Core--)Side: Non-blocking UDP realtime -> WS;<br/>Archive tail -> Kafka / PostgreSQL projections
+```
 
 | Component | State and Work | Completion Boundary |
 | --- | --- | --- |

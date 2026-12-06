@@ -6,7 +6,7 @@ import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
-import com.surprising.aeron.support.ingress.CoreMessageFlyweightDecoder;
+import com.surprising.aeron.support.ingress.CoreMessageDecoder;
 import com.surprising.product.api.ProductLine;
 import io.aeron.ExclusivePublication;
 import io.aeron.Image;
@@ -30,7 +30,7 @@ public final class TradingOwnerTestSupport implements ClusteredService {
     private final TradingCoreOwner owner;
 
     /** 解码已复制帧的复用解码器，按真实租约规则使用。 */
-    private final CoreMessageFlyweightDecoder messageDecoder = new CoreMessageFlyweightDecoder();
+    private final CoreMessageDecoder messageDecoder = new CoreMessageDecoder();
 
     /** 本次启动接入的测试 Cluster。 */
     private Cluster cluster;

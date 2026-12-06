@@ -10,7 +10,7 @@ import org.agrona.DirectBuffer;
 
 /** 交易步骤 1：从 Aeron DirectBuffer 校验并解码 Core 帧。仍有解码或响应租约的槽不能重用，缓存满时创建独立消息而非覆盖在途输入。 */
 @Accessors(fluent = true, chain = false)
-public final class CoreMessageFlyweightDecoder {
+public final class CoreMessageDecoder {
     private static final int DEFAULT_CACHE_SLOTS = 512;
     private static final int MAX_CACHED_FRAME_BYTES = 16_384;
     private final int cacheSlots;
@@ -23,11 +23,11 @@ public final class CoreMessageFlyweightDecoder {
     private int replacementCursor;
     private final DirectMessageReader messageReader = new DirectMessageReader();
 
-    public CoreMessageFlyweightDecoder() {
+    public CoreMessageDecoder() {
         this(DEFAULT_CACHE_SLOTS);
     }
 
-    public CoreMessageFlyweightDecoder(int cacheSlots) {
+    public CoreMessageDecoder(int cacheSlots) {
         if (cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0)
             throw new IllegalArgumentException("cacheSlots must be a power of two: " + cacheSlots);
         this.cacheSlots = cacheSlots;

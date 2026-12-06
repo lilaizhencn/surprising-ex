@@ -30,7 +30,7 @@ class CoreResultLedgerTest {
         // 可生成借用指纹槽和独立指纹值的计算器
         var calculator = new com.surprising.aeron.protocol.CommandFingerprint.Calculator();
         // 本场景反复借还输入消息的解码器
-        var decoder = new com.surprising.aeron.support.ingress.CoreMessageFlyweightDecoder();
+        var decoder = new com.surprising.aeron.support.ingress.CoreMessageDecoder();
         // 按场景保存参照指纹或应用计数与保留序号的有序 Map
         var expected = new LinkedHashMap<UUID, com.surprising.aeron.protocol.CommandFingerprint>();
         // 最早从账本取出的不可变指纹值，须超出池记录复用期仍保持稳定
