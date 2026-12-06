@@ -30,7 +30,6 @@ public class TriggerOrderProjectionRepository {
             String user = userId == null ? "" : " AND user_id=?";
             if (userId != null) args.add(userId);
             return readAssociated(
-                            product,
                             "SELECT * FROM trading_trigger_orders WHERE product_line=? AND"
                                     + " trigger_order_id=?"
                                     + user,
@@ -96,7 +95,6 @@ public class TriggerOrderProjectionRepository {
         try {
             var values =
                     readAssociated(
-                            product,
                             sql.toString(),
                             "created_at_epoch_ms" + direction + ",trigger_order_id" + direction,
                             this::decode,
@@ -143,7 +141,6 @@ public class TriggerOrderProjectionRepository {
     }
 
     private <T> List<T> readAssociated(
-            ProductLine product,
             String sql,
             String orderBy,
             com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper,

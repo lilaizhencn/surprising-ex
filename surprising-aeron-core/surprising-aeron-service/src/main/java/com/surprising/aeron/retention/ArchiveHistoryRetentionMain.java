@@ -86,22 +86,22 @@ public final class ArchiveHistoryRetentionMain {
         int[] segmentLength = {0};
         if (archive.listRecording(
                                 recordingId,
-                                (controlSessionId,
-                                        correlationId,
-                                        id,
-                                        startTimestamp,
-                                        stopTimestamp,
+                                (_,
+                                        _,
+                                        _,
+                                        _,
+                                        _,
                                         startPosition,
-                                        stopPosition,
-                                        initialTermId,
+                                        _,
+                                        _,
                                         segmentFileLength,
                                         termBufferLength,
-                                        mtuLength,
-                                        sessionId,
-                                        streamId,
-                                        strippedChannel,
-                                        originalChannel,
-                                        sourceIdentity) -> {
+                                        _,
+                                        _,
+                                        _,
+                                        _,
+                                        _,
+                                        _) -> {
                                     start[0] = startPosition;
                                     termLength[0] = termBufferLength;
                                     segmentLength[0] = segmentFileLength;

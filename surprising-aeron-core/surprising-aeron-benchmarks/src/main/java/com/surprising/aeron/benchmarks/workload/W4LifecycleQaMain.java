@@ -361,26 +361,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         long buyer = user(2);
         adjust(seller, "BTC", 5);
         adjust(buyer, "USDT", 1_000);
-        place(
-                seller,
-                order(1),
-                instrumentId,
-                CoreOrderSide.SELL,
-                CoreMarginMode.CROSS,
-                ReservationKind.SPOT_ASSET,
-                "BTC",
-                5,
-                5);
-        place(
-                buyer,
-                order(2),
-                instrumentId,
-                CoreOrderSide.BUY,
-                CoreMarginMode.CROSS,
-                ReservationKind.SPOT_ASSET,
-                "USDT",
-                500,
-                5);
+        place(seller, order(1), instrumentId, CoreOrderSide.SELL, CoreMarginMode.CROSS, 5);
+        place(buyer, order(2), instrumentId, CoreOrderSide.BUY, CoreMarginMode.CROSS, 5);
         awaitSpotOrdersFilled();
         requireBookEmpty(instrumentId);
         reconcile();
@@ -405,9 +387,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     instrumentId,
                     CoreOrderSide.SELL,
                     marginMode,
-                    ReservationKind.DERIVATIVE_MARGIN,
-                    settleAsset(),
-                    100,
                     10);
             place(
                     longUser,
@@ -415,9 +394,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     instrumentId,
                     CoreOrderSide.BUY,
                     marginMode,
-                    ReservationKind.DERIVATIVE_MARGIN,
-                    settleAsset(),
-                    100,
                     10);
             queryRisk(shortUser);
             queryRisk(longUser);
@@ -429,7 +405,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     Math.negateExact(FUNDING_RATE_PPM));
             readFundingProgress(instrumentId);
             applyMark(instrumentId, productLine == ProductLine.INVERSE_PERPETUAL ? 25 : 80);
-            resolveBoundedLiquidationWork(instrumentId);
+            resolveBoundedLiquidationWork();
             queryAdlCandidates();
             runProviderCycles(instrumentId, shortUser);
             requireBookEmpty(instrumentId);
@@ -460,9 +436,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     instrumentId,
                     CoreOrderSide.SELL,
                     marginMode,
-                    ReservationKind.DERIVATIVE_MARGIN,
-                    settleAsset(),
-                    100,
                     10);
             place(
                     buyer,
@@ -470,11 +443,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     instrumentId,
                     CoreOrderSide.BUY,
                     marginMode,
-                    ReservationKind.DERIVATIVE_MARGIN,
-                    settleAsset(),
-                    100,
                     10);
-            settle(instrumentId, 110, 0, 1_000L + marginMode.ordinal());
+            settle(instrumentId, 110, 0);
             readSettlementProgress(instrumentId);
             runProviderCycles(instrumentId, buyer);
             requireBookEmpty(instrumentId);
@@ -506,9 +476,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                         instrumentId,
                         CoreOrderSide.SELL,
                         CoreMarginMode.CROSS,
-                        ReservationKind.DERIVATIVE_MARGIN,
-                        "USDT",
-                        0,
                         2);
                 place(
                         buyer,
@@ -516,15 +483,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                         instrumentId,
                         CoreOrderSide.BUY,
                         CoreMarginMode.CROSS,
-                        ReservationKind.DERIVATIVE_MARGIN,
-                        "USDT",
-                        0,
                         2);
-                settle(
-                        instrumentId,
-                        settlementPrice,
-                        settlementPrice,
-                        2_000L + optionTypeOffset(optionType) + moneynessOffset(moneyness));
+                settle(instrumentId, settlementPrice, settlementPrice);
                 readSettlementProgress(instrumentId);
                 runProviderCycles(instrumentId, buyer);
                 requireBookEmpty(instrumentId);
@@ -725,9 +685,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             String instrumentId,
             CoreOrderSide side,
             CoreMarginMode marginMode,
-            ReservationKind reservationKind,
-            String reservationAsset,
-            long reservedUnits,
             long quantity) {
         participantUsers.add(userId);
         String body =
@@ -895,8 +852,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                                 settlementId, instrumentId, fundingRatePpm, 0, 256)));
     }
 
-    private void settle(
-            String instrumentId, long price, long underlyingSettlementPrice, long settlementId) {
+    private void settle(String instrumentId, long price, long underlyingSettlementPrice) {
         request(
                 "instrument",
                 "POST",
@@ -977,9 +933,9 @@ public final class W4LifecycleQaMain implements AutoCloseable {
         }
     }
 
-    private void resolveBoundedLiquidationWork(String instrumentId) {
+    private void resolveBoundedLiquidationWork() {
         CoreLiquidationWorkView work =
-                liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.EXECUTION);
+                liquidationWork(0, CoreLiquidationWorkView.Purpose.EXECUTION);
         if (work.riskScanPending()) {
             command(
                     CoreMessageType.CONTINUE_RISK_SCAN,
@@ -989,7 +945,6 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                                     .ContinueRiskScanCommand(256)));
             work =
                     liquidationWork(
-                            instrumentId,
                             work.nextCursorLiquidationId(),
                             CoreLiquidationWorkView.Purpose.EXECUTION);
         }
@@ -1010,8 +965,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
                     if (!exception.getMessage().contains("LIQUIDATION_STATE_CONFLICT"))
                         throw exception;
                     CoreLiquidationWorkView refreshed =
-                            liquidationWork(
-                                    instrumentId, 0, CoreLiquidationWorkView.Purpose.EXECUTION);
+                            liquidationWork(0, CoreLiquidationWorkView.Purpose.EXECUTION);
                     boolean stillPending =
                             refreshed.actions().stream()
                                     .anyMatch(candidate ->
@@ -1029,9 +983,8 @@ public final class W4LifecycleQaMain implements AutoCloseable {
             rows.add(productLine + ":LIQUIDATION_WORK_APPLIED");
         }
         CoreLiquidationWorkView insurance =
-                liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.INSURANCE);
-        CoreLiquidationWorkView adl =
-                liquidationWork(instrumentId, 0, CoreLiquidationWorkView.Purpose.ADL);
+                liquidationWork(0, CoreLiquidationWorkView.Purpose.INSURANCE);
+        CoreLiquidationWorkView adl = liquidationWork(0, CoreLiquidationWorkView.Purpose.ADL);
         for (CoreLiquidationWorkView.Resolution resolution : insurance.resolutions()) {
             expectedFunds.merge(
                     resolution.asset(),
@@ -1044,7 +997,7 @@ public final class W4LifecycleQaMain implements AutoCloseable {
     }
 
     private CoreLiquidationWorkView liquidationWork(
-            String instrumentId, long cursor, CoreLiquidationWorkView.Purpose purpose) {
+            long cursor, CoreLiquidationWorkView.Purpose purpose) {
         return CoreLiquidationWorkCodec.decodeWork(
                 query(
                         CoreMessageType.LIQUIDATION_WORK_QUERY,

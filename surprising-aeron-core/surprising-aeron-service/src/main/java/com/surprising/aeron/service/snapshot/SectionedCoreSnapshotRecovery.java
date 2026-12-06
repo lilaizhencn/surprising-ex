@@ -104,7 +104,7 @@ public final class SectionedCoreSnapshotRecovery {
             ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return components(expectedProductLine, configuration, deploymentTopology)
+        return components(expectedProductLine, deploymentTopology)
                 .restore(expectedProductLine, configuration, true);
     }
 
@@ -121,7 +121,7 @@ public final class SectionedCoreSnapshotRecovery {
             ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return components(expectedProductLine, configuration, deploymentTopology)
+        return components(expectedProductLine, deploymentTopology)
                 .restore(expectedProductLine, configuration, false);
     }
 
@@ -129,7 +129,6 @@ public final class SectionedCoreSnapshotRecovery {
         var components =
                 components(
                         expectedProductLine,
-                        com.surprising.aeron.config.CoreRuntimeConfiguration.standalone(),
                         com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
         try {
             return components.manifest(expectedProductLine);
@@ -207,7 +206,6 @@ public final class SectionedCoreSnapshotRecovery {
 
     private SectionedCoreSnapshotParser.Components components(
             ProductLine expectedProductLine,
-            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
         ensureComplete();
         try {

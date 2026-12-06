@@ -249,7 +249,7 @@ public final class TradeSettlement
         changes = accountBook.acquireMatcherSettlementChanges(laneMask);
         changes.directPositionIdentities = true;
         state.collected = false;
-        resetCompletions(accountBook.topology().accountLaneCount());
+        resetCompletions();
     }
 
     public void cancellation(long userId) {
@@ -1328,7 +1328,7 @@ public final class TradeSettlement
         return Long.bitCount(requiredLaneMask & (laneBit - 1));
     }
 
-    private void resetCompletions(int laneCount) {
+    private void resetCompletions() {
         state.observedCompletedLaneMask = 0;
         state.ownerObservedComplete = false;
         completedLanesMask = 0;
