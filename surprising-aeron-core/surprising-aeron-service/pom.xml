@@ -34,12 +34,6 @@
             <groupId>com.surprising</groupId>
             <artifactId>surprising-aeron-client</artifactId>
             <version>${project.version}</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.alibaba.nacos</groupId>
-                    <artifactId>nacos-client</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>com.surprising</groupId>
