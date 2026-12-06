@@ -257,23 +257,13 @@ class ProductBusinessConfigurationTest {
                         com.surprising.funding.provider.config.FundingProperties.class,
                         () -> fundingProps);
                 child.register(
-                        com.surprising.price.mark.config.MarkKafkaConfiguration.class,
-                        com.surprising.price.index.config.IndexKafkaProducerConfiguration.class,
                         com.surprising.funding.provider.config.FundingKafkaConfiguration.class);
                 child.refresh();
-                child.getBean(
-                                "markProducerFactory",
-                                org.springframework.kafka.core.ProducerFactory.class)
-                        .createProducer();
-                child.getBean(
-                                "indexProducerFactory",
-                                org.springframework.kafka.core.ProducerFactory.class)
-                        .createProducer();
                 child.getBean(
                                 "fundingProducerFactory",
                                 org.springframework.kafka.core.ProducerFactory.class)
                         .createProducer();
-                org.mockito.Mockito.verify(shared, org.mockito.Mockito.times(3)).createProducer();
+                org.mockito.Mockito.verify(shared, org.mockito.Mockito.times(1)).createProducer();
             }
             org.mockito.Mockito.verify(
                             (org.springframework.beans.factory.DisposableBean) shared,

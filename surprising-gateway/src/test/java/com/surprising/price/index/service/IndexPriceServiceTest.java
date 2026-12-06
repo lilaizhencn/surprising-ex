@@ -24,7 +24,6 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.kafka.core.KafkaTemplate;
 
 class IndexPriceServiceTest {
 
@@ -40,7 +39,6 @@ class IndexPriceServiceTest {
         PriceLeaseRepository leaseRepository = mock(PriceLeaseRepository.class);
         PriceSequenceRepository sequenceRepository = mock(PriceSequenceRepository.class);
         LatestIndexPriceCache latestIndexPriceCache = mock(LatestIndexPriceCache.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
         MarkPriceService markPriceService = mock(MarkPriceService.class);
         var realtime = mock(RealtimeJsonPublisher.class);
         Instant now = Instant.now();
@@ -65,17 +63,11 @@ class IndexPriceServiceTest {
                         leaseRepository,
                         sequenceRepository,
                         latestIndexPriceCache,
-                        kafkaTemplate,
                         markPriceService,
                         realtime);
 
         service.pollAndPublish();
 
-        verify(kafkaTemplate)
-                .send(
-                        eq("surprising.option.price.events.v1"),
-                        eq("45"),
-                        any(PricePublishedEvent.class));
         verify(markPriceService).acceptIndexPrice(any(IndexPriceEvent.class));
         verify(realtime)
                 .publish(
@@ -101,7 +93,6 @@ class IndexPriceServiceTest {
         PriceLeaseRepository leaseRepository = mock(PriceLeaseRepository.class);
         PriceSequenceRepository sequenceRepository = mock(PriceSequenceRepository.class);
         LatestIndexPriceCache latestIndexPriceCache = mock(LatestIndexPriceCache.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
         MarkPriceService markPriceService = mock(MarkPriceService.class);
 
         when(configService.symbols()).thenReturn(List.of(instrumentId));
@@ -119,7 +110,6 @@ class IndexPriceServiceTest {
                         leaseRepository,
                         sequenceRepository,
                         latestIndexPriceCache,
-                        kafkaTemplate,
                         markPriceService,
                         (RealtimeJsonPublisher) null)
                 .pollAndPublish();
@@ -139,7 +129,6 @@ class IndexPriceServiceTest {
         PriceLeaseRepository leaseRepository = mock(PriceLeaseRepository.class);
         PriceSequenceRepository sequenceRepository = mock(PriceSequenceRepository.class);
         LatestIndexPriceCache latestIndexPriceCache = mock(LatestIndexPriceCache.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
         MarkPriceService markPriceService = mock(MarkPriceService.class);
         Instant now = Instant.now();
 
@@ -162,7 +151,6 @@ class IndexPriceServiceTest {
                         leaseRepository,
                         sequenceRepository,
                         latestIndexPriceCache,
-                        kafkaTemplate,
                         markPriceService,
                         (RealtimeJsonPublisher) null)
                 .pollAndPublish();

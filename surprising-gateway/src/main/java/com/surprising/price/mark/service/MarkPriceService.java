@@ -13,9 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -26,7 +24,6 @@ public class MarkPriceService {
     private final MarkPriceProperties properties;
     private final MarkPriceCalculator markPriceCalculator;
     private final MarkPriceCoordinationService coordinationService;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final LatestMarkPriceCache latestMarkPriceCache;
     private final MarkPriceCorePublisher corePublisher;
     private final ApplicationEventPublisher eventPublisher;
@@ -47,7 +44,6 @@ public class MarkPriceService {
             MarkPriceProperties properties,
             MarkPriceCalculator markPriceCalculator,
             MarkPriceCoordinationService coordinationService,
-            @Qualifier("markKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
             LatestMarkPriceCache latestMarkPriceCache,
             RealtimeJsonPublisher realtime,
             MarkPriceCorePublisher corePublisher) {
@@ -55,7 +51,6 @@ public class MarkPriceService {
                 properties,
                 markPriceCalculator,
                 coordinationService,
-                kafkaTemplate,
                 latestMarkPriceCache,
                 realtime,
                 corePublisher,
@@ -67,7 +62,6 @@ public class MarkPriceService {
             MarkPriceProperties properties,
             MarkPriceCalculator markPriceCalculator,
             MarkPriceCoordinationService coordinationService,
-            @Qualifier("markKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
             LatestMarkPriceCache latestMarkPriceCache,
             @org.springframework.beans.factory.annotation.Autowired(required = false)
                     RealtimeJsonPublisher realtime,
@@ -80,7 +74,6 @@ public class MarkPriceService {
         this.properties = properties;
         this.markPriceCalculator = markPriceCalculator;
         this.coordinationService = coordinationService;
-        this.kafkaTemplate = kafkaTemplate;
         this.latestMarkPriceCache = latestMarkPriceCache;
         this.nodeId = resolveNodeId(properties.getCoordination().getNodeId());
     }
@@ -242,7 +235,6 @@ public class MarkPriceService {
                         properties.getCalculation().getBasisWindow().toSeconds(),
                         now);
         PricePublishedEvent publishedEvent = PricePublishedEvent.mark(publication);
-        kafkaTemplate.send(properties.priceEventsTopic(), instrumentId, publishedEvent);
         if (eventPublisher != null) {
             eventPublisher.publishEvent(publishedEvent);
         }

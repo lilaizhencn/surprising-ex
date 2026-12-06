@@ -14,7 +14,6 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.*;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -30,7 +29,6 @@ public class IndexPriceService {
     private final PriceLeaseRepository leaseRepository;
     private final PriceSequenceRepository sequenceRepository;
     private final LatestIndexPriceCache latestIndexPriceCache;
-    private final KafkaTemplate<String, Object> kafkaTemplate;
     private final MarkPriceService markPriceService;
     private final String nodeId;
 
@@ -44,7 +42,6 @@ public class IndexPriceService {
             PriceLeaseRepository leaseRepository,
             PriceSequenceRepository sequenceRepository,
             LatestIndexPriceCache latestIndexPriceCache,
-            @Qualifier("indexKafkaTemplate") KafkaTemplate<String, Object> kafkaTemplate,
             MarkPriceService markPriceService,
             @Autowired(required = false) RealtimeJsonPublisher realtime) {
         this.realtime = realtime;
@@ -56,7 +53,6 @@ public class IndexPriceService {
         this.leaseRepository = leaseRepository;
         this.sequenceRepository = sequenceRepository;
         this.latestIndexPriceCache = latestIndexPriceCache;
-        this.kafkaTemplate = kafkaTemplate;
         this.markPriceService = markPriceService;
         this.nodeId = resolveNodeId(properties.getCoordination().getNodeId());
     }
@@ -96,10 +92,6 @@ public class IndexPriceService {
                         Instant.now());
         latestIndexPriceCache.update(event);
         markPriceService.acceptIndexPrice(event);
-        kafkaTemplate.send(
-                properties.getKafka().getPriceEventsTopic(),
-                instrumentId,
-                PricePublishedEvent.index(event));
         if (realtime != null) {
             realtime.publish(
                     properties.getProductLine(),

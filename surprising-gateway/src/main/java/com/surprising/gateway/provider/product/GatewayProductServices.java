@@ -75,7 +75,7 @@ public final class GatewayProductServices implements AutoCloseable {
                 settings.list().stream()
                         .filter(setting ->
                                 setting.enabled() && !products.containsKey(setting.productLine()))
-                        .map(setting -> setting.productLine())
+                        .map(GatewayProductSetting::productLine)
                         .toList();
         var failures = new EnumMap<ProductLine, String>(ProductLine.class);
         if (!pending.isEmpty()) {
@@ -175,9 +175,10 @@ public final class GatewayProductServices implements AutoCloseable {
                 connecting = failure;
                 try {
                     TimeUnit.NANOSECONDS.sleep(
-                            Math.min(
-                                    TimeUnit.MILLISECONDS.toNanos(25),
-                                    Math.max(1, deadline - System.nanoTime())));
+                            Math.clamp(
+                                    deadline - System.nanoTime(),
+                                    1,
+                                    TimeUnit.MILLISECONDS.toNanos(25)));
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw new IllegalStateException("Product activation interrupted", interrupted);

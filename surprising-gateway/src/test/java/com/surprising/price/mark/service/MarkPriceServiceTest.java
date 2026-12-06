@@ -23,7 +23,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import tools.jackson.databind.ObjectMapper;
 
 class MarkPriceServiceTest {
@@ -31,8 +31,8 @@ class MarkPriceServiceTest {
     @Test
     void doesNotPublishMarkPriceWithoutFreshIndexPrice() throws Exception {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
-        MarkPriceService service = service(coordinationService, kafkaTemplate);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        MarkPriceService service = service(coordinationService, eventPublisher);
         ObjectMapper objectMapper = new ObjectMapper();
         Instant now = Instant.now();
 
@@ -56,14 +56,14 @@ class MarkPriceServiceTest {
                         List.of()));
         service.publishMarkPrices();
 
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
     void doesNotPublishMarkPriceWhenIndexStatusIsNotUsable() throws Exception {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
-        MarkPriceService service = service(coordinationService, kafkaTemplate);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        MarkPriceService service = service(coordinationService, eventPublisher);
         ObjectMapper objectMapper = new ObjectMapper();
         Instant now = Instant.now();
 
@@ -87,15 +87,15 @@ class MarkPriceServiceTest {
                         List.of()));
         service.publishMarkPrices();
 
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
     void insufficientIndexPriceReplacesPreviouslyHealthyIndexPrice() throws Exception {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
         when(coordinationService.nextSequence("price-mark", "1")).thenReturn(11L);
-        MarkPriceService service = service(coordinationService, kafkaTemplate);
+        MarkPriceService service = service(coordinationService, eventPublisher);
         ObjectMapper objectMapper = new ObjectMapper();
         Instant now = Instant.now();
 
@@ -117,12 +117,11 @@ class MarkPriceServiceTest {
                         BigDecimal.valueOf(3),
                         now,
                         List.of()));
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
         service.publishMarkPrices();
-        verify(kafkaTemplate)
-                .send(eq(properties().priceEventsTopic()), eq("1"), any(PricePublishedEvent.class));
+        verify(eventPublisher).publishEvent(any(PricePublishedEvent.class));
 
-        reset(coordinationService, kafkaTemplate);
+        reset(coordinationService, eventPublisher);
         supplyMarket(service, now);
         service.acceptIndexPrice(
                 new IndexPriceEvent(
@@ -137,13 +136,13 @@ class MarkPriceServiceTest {
                         List.of()));
         service.publishMarkPrices();
 
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
     void publishesMarkPriceAfterFreshIndexPriceArrives() throws Exception {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
         when(coordinationService.nextSequence("price-mark", "1")).thenReturn(11L);
         when(coordinationService.currentEncoding("1")).thenReturn(encoding());
         var realtime = mock(RealtimeJsonPublisher.class);
@@ -155,10 +154,10 @@ class MarkPriceServiceTest {
                         properties,
                         new MarkPriceCalculator(properties),
                         coordinationService,
-                        kafkaTemplate,
                         cache,
                         realtime,
-                        corePublisher);
+                        corePublisher,
+                        eventPublisher);
         ObjectMapper objectMapper = new ObjectMapper();
         Instant now = Instant.now();
 
@@ -174,12 +173,11 @@ class MarkPriceServiceTest {
                         BigDecimal.valueOf(3),
                         now,
                         List.of()));
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
         service.publishMarkPrices();
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(kafkaTemplate)
-                .send(eq(properties.priceEventsTopic()), eq("1"), eventCaptor.capture());
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
         assertThat(eventCaptor.getValue()).isInstanceOf(PricePublishedEvent.class);
         PricePublishedEvent publication = (PricePublishedEvent) eventCaptor.getValue();
         assertThat(publication.generatedAt()).isEqualTo(publication.markPrice().calculatedAt());
@@ -206,9 +204,9 @@ class MarkPriceServiceTest {
     @Test
     void usesCurrentInstrumentEncodingAfterPriceTickChanges() {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
         when(coordinationService.nextSequence("price-mark", "1")).thenReturn(11L, 12L);
-        MarkPriceService service = service(coordinationService, kafkaTemplate);
+        MarkPriceService service = service(coordinationService, eventPublisher);
         when(coordinationService.currentEncoding("1"))
                 .thenReturn(
                         encoding(),
@@ -231,8 +229,7 @@ class MarkPriceServiceTest {
         service.publishMarkPrices();
 
         ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
-        verify(kafkaTemplate, times(2))
-                .send(eq(properties().priceEventsTopic()), eq("1"), events.capture());
+        verify(eventPublisher, times(2)).publishEvent(events.capture());
         MarkPriceEvent first =
                 ((PricePublishedEvent) events.getAllValues().get(0)).markPrice().result();
         MarkPriceEvent second =
@@ -245,7 +242,7 @@ class MarkPriceServiceTest {
     @Test
     void publishesMarkPriceToProductSpecificTopicsWhenEnabled() throws Exception {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
         when(coordinationService.nextSequence("price-mark", "1")).thenReturn(11L);
         when(coordinationService.currentEncoding("1")).thenReturn(encoding());
         MarkPriceProperties properties = properties();
@@ -255,10 +252,10 @@ class MarkPriceServiceTest {
                         properties,
                         new MarkPriceCalculator(properties),
                         coordinationService,
-                        kafkaTemplate,
                         mock(LatestMarkPriceCache.class),
                         (RealtimeJsonPublisher) null,
-                        (MarkPriceCorePublisher) null);
+                        (MarkPriceCorePublisher) null,
+                        eventPublisher);
         Instant now = Instant.now();
 
         supplyMarket(service, now);
@@ -273,15 +270,11 @@ class MarkPriceServiceTest {
                         BigDecimal.valueOf(3),
                         now,
                         List.of()));
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
         service.publishMarkPrices();
 
         ArgumentCaptor<Object> eventCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(kafkaTemplate)
-                .send(
-                        eq("surprising.linear-delivery.price.events.v1"),
-                        eq("1"),
-                        eventCaptor.capture());
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
         MarkPriceEvent event = ((PricePublishedEvent) eventCaptor.getValue()).markPrice().result();
         assertThat(event.status()).isEqualTo(PriceStatus.HEALTHY);
     }
@@ -289,7 +282,7 @@ class MarkPriceServiceTest {
     @Test
     void skipsIndexOnlyUnderlyingWithoutMarkPriceEncoding() throws Exception {
         MarkPriceCoordinationService coordinationService = mock(MarkPriceCoordinationService.class);
-        KafkaTemplate<String, Object> kafkaTemplate = mock(KafkaTemplate.class);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
         when(coordinationService.currentEncoding("1"))
                 .thenThrow(new IllegalStateException("mark price encoding not found for BTC-USDT"));
         MarkPriceProperties properties = properties();
@@ -299,10 +292,10 @@ class MarkPriceServiceTest {
                         properties,
                         new MarkPriceCalculator(properties),
                         coordinationService,
-                        kafkaTemplate,
                         mock(LatestMarkPriceCache.class),
                         (RealtimeJsonPublisher) null,
-                        (MarkPriceCorePublisher) null);
+                        (MarkPriceCorePublisher) null,
+                        eventPublisher);
         Instant now = Instant.now();
 
         supplyMarket(service, now);
@@ -319,15 +312,15 @@ class MarkPriceServiceTest {
                         List.of()));
         service.publishMarkPrices();
 
-        verify(kafkaTemplate, never()).send(any(), any(), any());
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
     void startsFromValidIndexWithoutInventingMarketInputs() {
         var coordination = mock(MarkPriceCoordinationService.class);
         when(coordination.nextSequence("price-mark", "1")).thenReturn(1L);
-        KafkaTemplate<String, Object> kafka = mock(KafkaTemplate.class);
-        var service = service(coordination, kafka);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        var service = service(coordination, eventPublisher);
         Instant now = Instant.now();
         service.acceptIndexPrice(
                 new IndexPriceEvent(
@@ -342,7 +335,7 @@ class MarkPriceServiceTest {
                         List.of()));
         service.publishMarkPrices();
         var capture = ArgumentCaptor.forClass(Object.class);
-        verify(kafka).send(any(), any(), capture.capture());
+        verify(eventPublisher).publishEvent(capture.capture());
         var publication = ((PricePublishedEvent) capture.getValue()).markPrice();
         var result = publication.result();
         assertThat(result.status()).isEqualTo(PriceStatus.DEGRADED);
@@ -360,8 +353,8 @@ class MarkPriceServiceTest {
     void realBasisChangesMarkAndEmptyBookReturnsToExplicitStartingRule() {
         var coordination = mock(MarkPriceCoordinationService.class);
         when(coordination.nextSequence("price-mark", "1")).thenReturn(1L);
-        KafkaTemplate<String, Object> kafka = mock(KafkaTemplate.class);
-        var service = service(coordination, kafka);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        var service = service(coordination, eventPublisher);
         Instant now = Instant.now();
         service.acceptIndexPrice(
                 new IndexPriceEvent(
@@ -388,15 +381,15 @@ class MarkPriceServiceTest {
                         "1", "older", 1, now, new BigDecimal("100"), BigDecimal.ONE, "BUY"));
         service.publishMarkPrices();
         var capture = ArgumentCaptor.forClass(Object.class);
-        verify(kafka).send(any(), any(), capture.capture());
+        verify(eventPublisher).publishEvent(capture.capture());
         var result = ((PricePublishedEvent) capture.getValue()).markPrice().result();
         assertThat(result.markPrice()).isEqualByComparingTo("102");
         assertThat(result.basisAverage()).isEqualByComparingTo("2");
         service.acceptBookTicker(new PerpBookTickerEvent("1", null, null, 3, now));
-        reset(kafka);
+        reset(eventPublisher);
         service.publishMarkPrices();
         var restart = ArgumentCaptor.forClass(Object.class);
-        verify(kafka).send(any(), any(), restart.capture());
+        verify(eventPublisher).publishEvent(restart.capture());
         var restarted = ((PricePublishedEvent) restart.getValue()).markPrice().result();
         assertThat(restarted.status()).isEqualTo(PriceStatus.DEGRADED);
         assertThat(restarted.markPrice()).isEqualByComparingTo(restarted.price1());
@@ -408,8 +401,8 @@ class MarkPriceServiceTest {
     void retainsOldRealTradeAsDegradedWithItsOriginalTimestamp() {
         var coordination = mock(MarkPriceCoordinationService.class);
         when(coordination.nextSequence("price-mark", "1")).thenReturn(1L);
-        KafkaTemplate<String, Object> kafka = mock(KafkaTemplate.class);
-        var service = service(coordination, kafka);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        var service = service(coordination, eventPublisher);
         Instant now = Instant.now();
         service.acceptIndexPrice(
                 new IndexPriceEvent(
@@ -435,7 +428,7 @@ class MarkPriceServiceTest {
                         "BUY"));
         service.publishMarkPrices();
         var capture = ArgumentCaptor.forClass(Object.class);
-        verify(kafka).send(any(), any(), capture.capture());
+        verify(eventPublisher).publishEvent(capture.capture());
         var publication = ((PricePublishedEvent) capture.getValue()).markPrice();
         assertThat(publication.result().status()).isEqualTo(PriceStatus.DEGRADED);
         assertThat(publication.result().lastTradePrice()).isEqualByComparingTo("102");
@@ -446,8 +439,8 @@ class MarkPriceServiceTest {
     void transportGapImmediatelyInvalidatesOldBookTradeAndBasisUntilFreshInputsArrive() {
         var coordination = mock(MarkPriceCoordinationService.class);
         when(coordination.nextSequence("price-mark", "1")).thenReturn(1L);
-        KafkaTemplate<String, Object> kafka = mock(KafkaTemplate.class);
-        var service = service(coordination, kafka);
+        ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+        var service = service(coordination, eventPublisher);
         Instant now = Instant.now();
         service.acceptIndexPrice(
                 new IndexPriceEvent(
@@ -468,7 +461,7 @@ class MarkPriceServiceTest {
         assertThat(service.inputs("1").lastTrade()).isNull();
         service.publishMarkPrices();
         var capture = ArgumentCaptor.forClass(Object.class);
-        verify(kafka).send(any(), any(), capture.capture());
+        verify(eventPublisher).publishEvent(capture.capture());
         var publication = ((PricePublishedEvent) capture.getValue()).markPrice();
         assertThat(publication.result().status()).isEqualTo(PriceStatus.DEGRADED);
         assertThat(publication.bookInput()).isNull();
@@ -493,17 +486,17 @@ class MarkPriceServiceTest {
 
     private MarkPriceService service(
             MarkPriceCoordinationService coordinationService,
-            KafkaTemplate<String, Object> kafkaTemplate) {
+            ApplicationEventPublisher eventPublisher) {
         MarkPriceProperties properties = properties();
         when(coordinationService.currentEncoding("1")).thenReturn(encoding());
         return new MarkPriceService(
                 properties,
                 new MarkPriceCalculator(properties),
                 coordinationService,
-                kafkaTemplate,
                 mock(LatestMarkPriceCache.class),
                 (RealtimeJsonPublisher) null,
-                (MarkPriceCorePublisher) null);
+                (MarkPriceCorePublisher) null,
+                eventPublisher);
     }
 
     private MarkPriceEncoding encoding() {
