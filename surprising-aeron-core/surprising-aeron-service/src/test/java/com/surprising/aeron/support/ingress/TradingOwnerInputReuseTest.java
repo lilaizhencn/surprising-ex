@@ -2,11 +2,11 @@ package com.surprising.aeron.support.ingress;
 
 import static org.assertj.core.api.Assertions.*;
 
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.CoreRuntimeConfiguration;
 import com.surprising.aeron.config.RealtimeConfiguration;
 import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
@@ -30,7 +30,7 @@ class TradingOwnerInputReuseTest {
         var waiting = new CountDownLatch(1);
         var egress = new ClusterServiceEgress();
         var loop =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
                         TradingCpuAffinity.disabled(),
@@ -88,7 +88,7 @@ class TradingOwnerInputReuseTest {
     void saturatedRingRejectsWithoutLosingInputSlot() throws Exception {
         var egress = new ClusterServiceEgress();
         var loop =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
                         TradingCpuAffinity.disabled(),
@@ -118,7 +118,7 @@ class TradingOwnerInputReuseTest {
     void failedServiceEnqueueReturnsTheBorrowedDecoderLease() throws Exception {
         var egress = new ClusterServiceEgress();
         var service =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
                         TradingCpuAffinity.disabled(),
@@ -154,7 +154,7 @@ class TradingOwnerInputReuseTest {
         var egress = new ClusterServiceEgress();
         egress.start(cluster);
         var loop =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
                         TradingCpuAffinity.disabled(),
@@ -198,7 +198,7 @@ class TradingOwnerInputReuseTest {
                         });
         egress.start(cluster);
         var loop =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
                         TradingCpuAffinity.disabled(),
@@ -309,7 +309,7 @@ class TradingOwnerInputReuseTest {
                                 });
     }
 
-    private static OwnerIngressRing input(AeronTradingClusterService loop) throws Exception {
+    private static OwnerIngressRing input(AeronClusterEventHandler loop) throws Exception {
         return (OwnerIngressRing) field(loop, "input");
     }
 

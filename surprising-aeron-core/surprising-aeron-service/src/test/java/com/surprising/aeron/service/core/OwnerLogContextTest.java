@@ -2,11 +2,11 @@ package com.surprising.aeron.service.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.CoreRuntimeConfiguration;
 import com.surprising.aeron.config.RealtimeConfiguration;
 import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
@@ -17,7 +17,7 @@ import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** 覆盖六产品线的真实 AeronTradingClusterService：Owner 只能使用复制进来的日志元数据，不能从业务线程调用 Cluster；动作边界后按输入顺序观察最新值。 */
+/** 覆盖六产品线的真实 AeronClusterEventHandler：Owner 只能使用复制进来的日志元数据，不能从业务线程调用 Cluster；动作边界后按输入顺序观察最新值。 */
 class OwnerLogContextTest {
     /**
      * 把 Cluster 代理限制为仅回调线程可用；启动真实服务，依序交入两条命令，再通过角色切换边界等待，断言保存最后的业务时间、位置和新角色。
@@ -60,7 +60,7 @@ class OwnerLogContextTest {
         egress.start(cluster);
         // 创建实际服务的生产对象
         var service =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         product,
                         egress,
                         TradingCpuAffinity.disabled(),

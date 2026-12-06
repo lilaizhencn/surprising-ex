@@ -3,7 +3,7 @@ package com.surprising.aeron.config;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.aeron.controller.AeronTradingClusterService;
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
 import com.surprising.product.api.ProductLine;
@@ -63,7 +63,7 @@ class CoreConfigurationTest {
         var cluster = cluster();
         var egress = new ClusterServiceEgress();
         var service =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         coreConfig.clusterTopology(),
                         egress,
                         coreConfig.tradingCpuAffinity(),

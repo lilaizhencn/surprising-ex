@@ -8,7 +8,7 @@ Prerequisites: HotSpot JDK 27, Maven, Node, PostgreSQL 18, Kafka, and Redis/Valk
 ./scripts/local-perpetual.sh down
 ```
 
-The launcher runs linear-perpetual Core, Gateway, Price, Realtime, Derivatives Lifecycle, Maker, and the user Web frontend. Official local start uses one Aeron Core node, one account lane thread, and one matcher. Wallet is not started. macOS uses launchd. `build` builds the backend; the launcher prepares the running frontend copy.
+The launcher runs linear-perpetual Core, Gateway, Price, Realtime, Derivatives Lifecycle, Maker, and the user Web frontend. Official local start uses one single-thread Aeron Core node (`1M/1L`). Wallet is not started. macOS uses launchd. `build` builds the backend; the launcher prepares the running frontend copy.
 
 Each `up` refreshes the dedicated AnyTLS client used for external index prices. It copies `cert.pem` and `password` from `aliyun-wallet:/etc/sing-box/` into `anytls/`, writes `anytls/client.json`, and listens on `127.0.0.1:27990`. Gateway and Maker use that proxy. The checked-in client binary is `anytls/sing-box`; startup does not download it again. `down` stops this client. It is not a login item. Set `ANYTLS_ENABLED=false` in `local.env` to skip it.
 

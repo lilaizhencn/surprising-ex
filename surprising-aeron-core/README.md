@@ -20,7 +20,7 @@ Use HotSpot JDK 27; run Maven from the repository root.
 mvn -pl surprising-aeron-core/surprising-aeron-service -am package -DskipTests
 ```
 
-Prefer the [single-node launcher](../deployment/test-single-node/README.md) for an integrated environment. Explicitly configure product line, member hosts, node ID, and separate data directories. Core is pure Java (zero Spring/Nacos/RocksDB): `SurprisingCoreApplication` → `CoreConfigLoader` → `AeronCoreLifecycle` → `AeronTradingClusterService.onStart` → `TradingCoreOwner.start`.
+Prefer the [single-node launcher](../deployment/test-single-node/README.md) for an integrated environment. Explicitly configure product line, member hosts, node ID, and separate data directories. Core is pure Java (zero Spring/Nacos/RocksDB): `SurprisingCoreApplication` → `CoreConfigLoader` → `AeronCoreLifecycle` → `AeronClusterEventHandler.onStart` → `TradingCoreOwner.start`.
 
 ## Ownership and execution
 

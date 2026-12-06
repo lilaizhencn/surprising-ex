@@ -1,4 +1,4 @@
-package com.surprising.aeron.controller;
+package com.surprising.aeron.cluster;
 
 import io.aeron.cluster.service.Cluster;
 

@@ -1,7 +1,7 @@
 package com.surprising.aeron.bootstrap;
 
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.*;
-import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.service.export.CoreProjectionExportConfiguration;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
 import lombok.AccessLevel;
@@ -24,8 +24,8 @@ public class SurprisingCoreApplication {
         RealtimeConfiguration realtimeConfig = loader.realtimeConfiguration();
         CoreProjectionExportConfiguration exportConfig = loader.exportConfiguration();
         ClusterServiceEgress egress = new ClusterServiceEgress();
-        AeronTradingClusterService clusteredService =
-                new AeronTradingClusterService(
+        AeronClusterEventHandler clusteredService =
+                new AeronClusterEventHandler(
                         clusterTopology,
                         egress,
                         cpuAffinity,

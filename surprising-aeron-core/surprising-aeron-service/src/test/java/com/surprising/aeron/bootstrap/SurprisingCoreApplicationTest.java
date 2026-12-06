@@ -2,8 +2,8 @@ package com.surprising.aeron.bootstrap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.*;
-import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.support.egress.ClusterServiceEgress;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,7 +27,7 @@ class SurprisingCoreApplicationTest {
         var laneTopology = coreConfig.laneTopology();
         var egress = new ClusterServiceEgress();
         var service =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         clusterTopology,
                         egress,
                         coreConfig.tradingCpuAffinity(),

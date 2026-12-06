@@ -82,7 +82,7 @@ Key processing invariants:
 
 ## Build and Local Operation
 
-Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.0, Agrona 2.7.0, `exchange.core2:exchange-core:0.5.19-emporia`; Spring Boot 4.1.2 / Spring Cloud 2025.1.4 are used by Gateway and Maker only—Core is pure Java).
+Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.3, Agrona 2.7.0, `exchange.core2:exchange-core:0.5.19-emporia`, Lombok 1.18.48, Spotless 3.12.0 / `google-java-format` 2.0.0 AOSP; Spring Boot 4.2.0 parent / Spring Cloud 2026.0.0 are used by Gateway and Maker only—Core is pure Java).
 
 Install the local `exchange-core-lilaizhencn` fork before building:
 

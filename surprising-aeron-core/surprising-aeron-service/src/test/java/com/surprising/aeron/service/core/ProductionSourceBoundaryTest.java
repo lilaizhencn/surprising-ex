@@ -2,7 +2,7 @@ package com.surprising.aeron.service.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.aeron.controller.AeronTradingClusterService;
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.model.OwnerLogContext;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.DirectOrderCommand;
@@ -78,8 +78,7 @@ class ProductionSourceBoundaryTest {
     @Test
     void d4UsesOneInputRingWithoutAnOwnerRelayOrReturnQueue() throws Exception {
         assertThat(
-                        java.util.Arrays.stream(
-                                        AeronTradingClusterService.class.getDeclaredFields())
+                        java.util.Arrays.stream(AeronClusterEventHandler.class.getDeclaredFields())
                                 .map(java.lang.reflect.Field::getName))
                 .doesNotContain("availableInput", "unpublishedInput");
         assertThat(
@@ -93,7 +92,7 @@ class ProductionSourceBoundaryTest {
                 .doesNotContain("enqueueCommittedCommand", "awaitIngressCapacity");
         assertThat(TradingCoreOwner.class.getDeclaredField("ingress").getType())
                 .isEqualTo(OwnerIngressRing.class);
-        assertThat(AeronTradingClusterService.class.getDeclaredField("input").getType())
+        assertThat(AeronClusterEventHandler.class.getDeclaredField("input").getType())
                 .isEqualTo(OwnerIngressRing.class);
         assertThat(
                         OrderCommandQueue.PipelineState.class

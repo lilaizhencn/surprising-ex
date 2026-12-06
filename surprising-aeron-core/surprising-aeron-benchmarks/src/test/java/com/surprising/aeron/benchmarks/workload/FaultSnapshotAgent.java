@@ -29,8 +29,7 @@ public final class FaultSnapshotAgent {
                             Class<?> cls,
                             ProtectionDomain domain,
                             byte[] bytes) {
-                        if (!name.equals(
-                                "com/surprising/aeron/controller/AeronTradingClusterService"))
+                        if (!name.equals("com/surprising/aeron/cluster/AeronClusterEventHandler"))
                             return null;
                         return ClassFile.of()
                                 .transformClass(

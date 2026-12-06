@@ -1,4 +1,4 @@
-package com.surprising.aeron.controller;
+package com.surprising.aeron.cluster;
 
 import com.surprising.aeron.config.*;
 import com.surprising.aeron.model.OwnerLogContext;
@@ -22,7 +22,7 @@ import org.agrona.concurrent.*;
 
 /** Aeron Cluster 生命周期与交易命令内联推进器，在 Aeron 容器服务线程直接驱动命令生命周期。 */
 @Slf4j
-public final class AeronTradingClusterService implements ClusteredService {
+public final class AeronClusterEventHandler implements ClusteredService {
     private static final long DEADLINE_NS = 30_000_000_000L;
     private static final boolean DUTY_CYCLE_METRICS =
             Boolean.getBoolean("surprising.aeron.metrics.duty-cycle");
@@ -48,7 +48,7 @@ public final class AeronTradingClusterService implements ClusteredService {
     private Cluster cluster;
     private final List<ClusterRoleChangeListener> roleChangeListeners;
 
-    public AeronTradingClusterService(
+    public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
             TradingCpuAffinity affinity,
@@ -69,7 +69,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                 exportConfiguration);
     }
 
-    public AeronTradingClusterService(
+    public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
             TradingCpuAffinity affinity,
@@ -88,7 +88,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                 null);
     }
 
-    public AeronTradingClusterService(
+    public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
             TradingCpuAffinity affinity,
@@ -106,7 +106,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                 null);
     }
 
-    public AeronTradingClusterService(
+    public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
             TradingCpuAffinity affinity,
@@ -124,7 +124,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                 null);
     }
 
-    public AeronTradingClusterService(
+    public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
             TradingCpuAffinity affinity,
@@ -143,7 +143,7 @@ public final class AeronTradingClusterService implements ClusteredService {
                 null);
     }
 
-    public AeronTradingClusterService(
+    public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
             TradingCpuAffinity affinity,
@@ -273,7 +273,7 @@ public final class AeronTradingClusterService implements ClusteredService {
             if (!reported && System.nanoTime() - startedNs >= TimeUnit.SECONDS.toNanos(5)) {
                 log.error(
                         "Core owner input has made no capacity for 5 seconds queued={}"
-                                + " ownerFailure={}",
+                                + " ownerFailure",
                         input.size(),
                         failure);
                 reported = true;

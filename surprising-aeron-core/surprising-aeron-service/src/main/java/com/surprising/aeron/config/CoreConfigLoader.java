@@ -80,8 +80,7 @@ public final class CoreConfigLoader {
     }
 
     public static CoreConfigLoader fromSystemProperties() {
-        Map<String, String> map = new LinkedHashMap<>();
-        map.putAll(readSystemProperties());
+        Map<String, String> map = new LinkedHashMap<>(readSystemProperties());
         return new CoreConfigLoader(map);
     }
 

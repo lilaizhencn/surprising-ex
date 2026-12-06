@@ -1,8 +1,8 @@
 package com.surprising.aeron.bootstrap;
 
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.*;
 import com.surprising.aeron.config.CoreTransportConfiguration.ServiceIdleStrategy;
-import com.surprising.aeron.controller.AeronTradingClusterService;
 import io.aeron.archive.*;
 import io.aeron.archive.client.AeronArchive;
 import io.aeron.cluster.*;
@@ -25,7 +25,7 @@ import org.agrona.concurrent.*;
 @RequiredArgsConstructor
 public final class AeronCoreLifecycle {
     private final ClusterTopology topology;
-    private final AeronTradingClusterService clusteredService;
+    private final AeronClusterEventHandler clusteredService;
     private final CoreTransportConfiguration transport;
     private final ShutdownSignalBarrier barrier = new ShutdownSignalBarrier();
 

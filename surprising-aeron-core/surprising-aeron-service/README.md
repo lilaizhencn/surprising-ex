@@ -7,7 +7,7 @@ This is the authoritative trading node for one product line. Startup, commands, 
 | Step | Main classes / packages |
 | --- | --- |
 | Startup and shutdown | `config`, `bootstrap.AeronCoreLifecycle`, `SurprisingCoreApplication` |
-| Cluster callback | `controller.AeronTradingClusterService` |
+| Cluster callback | `cluster.AeronClusterEventHandler` |
 | Input scheduling | `service.core.TradingCoreOwner`, `TradingCore`, `support.ingress.OwnerIngressRing` |
 | Order admission | `service.order.OrderCheckService`, `OrderCommand`, `OrderCommandQueue`, `OrderMatchingFlow`, `OrderBatchProcessor` |
 | Account ownership | `service.account.AccountPartition`, `service.order.OrderCheckService` |
@@ -25,7 +25,7 @@ This is the authoritative trading node for one product line. Startup, commands, 
 
 ```mermaid
 flowchart LR
-    Callback[AeronTradingClusterService] --> Owner[TradingCoreOwner]
+    Callback[AeronClusterEventHandler] --> Owner[TradingCoreOwner]
     Owner --> Runtime[TradingCore]
     Runtime --> Admission[OrderCheckService]
     Admission --> Flow[OrderMatchingFlow / OrderCommand]

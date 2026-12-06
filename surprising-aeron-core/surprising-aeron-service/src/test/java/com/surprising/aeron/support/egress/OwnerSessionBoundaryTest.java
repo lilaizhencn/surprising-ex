@@ -2,11 +2,11 @@ package com.surprising.aeron.support.egress;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.aeron.cluster.AeronClusterEventHandler;
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.config.CoreRuntimeConfiguration;
 import com.surprising.aeron.config.RealtimeConfiguration;
 import com.surprising.aeron.config.TradingCpuAffinity;
-import com.surprising.aeron.controller.AeronTradingClusterService;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
@@ -146,7 +146,7 @@ class OwnerSessionBoundaryTest {
         egress.start(cluster);
         // 启动真实服务对象
         var loop =
-                new AeronTradingClusterService(
+                new AeronClusterEventHandler(
                         product,
                         egress,
                         TradingCpuAffinity.disabled(),
