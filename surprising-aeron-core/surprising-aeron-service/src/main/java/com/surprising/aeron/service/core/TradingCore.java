@@ -42,7 +42,6 @@ public final class TradingCore implements AutoCloseable {
     Thread owner;
     @Getter final IdIndex identities;
     @Getter final AccountBook accountBook;
-    private final OrderBookRouter matcherPipeline;
     public final OrderCommitService commits = new OrderCommitService(this);
     public final OrderMatchingFlow matchingFlow = new OrderMatchingFlow(this);
     public final OrderMatchingFlow.Progress matchingProgress = new OrderMatchingFlow.Progress(this);
@@ -59,7 +58,6 @@ public final class TradingCore implements AutoCloseable {
     final TriggerOrderCommands triggers;
     final DirectCommandDispatcher directCommands;
     final ResponseSlotPool responseSlotPool;
-    final CrossShardCancellationCoordinator crossShardCancellations;
     final com.surprising.aeron.service.core.index.BizIndex bizIndex;
     final CommandResultLog commandResultLog;
     final SourceSequenceIndex sourceSequenceIndex;
@@ -114,12 +112,10 @@ public final class TradingCore implements AutoCloseable {
     public OrderCheckService orderChecks() { return orderChecks; }
     public TriggerOrderCommands triggers() { return triggers; }
     public ResponseSlotPool responseSlotPool() { return responseSlotPool; }
-    public CrossShardCancellationCoordinator crossShardCancellations() { return crossShardCancellations; }
     public CoreRuntimeConfiguration configuration() { return configuration; }
     public com.surprising.aeron.service.core.index.BizIndex bizIndex() { return bizIndex; }
     public CommandResultLog commandResultLog() { return commandResultLog; }
     public OrderCommandQueue pendingMatching() { assertOwner(); return pendingMatching; }
-    public OrderBookRouter matcherPipeline() { assertOwner(); return matcherPipeline; }
     public OrderBookEngine matchingAdapter() { return matchingAdapter; }
     public CompletedOrderArchive completedOrderArchive() { return completedOrderArchive; }
     public boolean clusterPipelineOrderCheck() { return state.clusterPipelineOrderCheck; }
@@ -194,7 +190,6 @@ public final class TradingCore implements AutoCloseable {
         this.triggers = new TriggerOrderCommands(this);
         this.directCommands = new DirectCommandDispatcher(this, this.triggers);
         this.responseSlotPool = new ResponseSlotPool(configuration);
-        this.crossShardCancellations = new CrossShardCancellationCoordinator(this);
         this.commandResultLog = new CommandResultLog(commandResults, this.responseSlotPool);
         this.sourceSequenceIndex = new SourceSequenceIndex(lastSourceSequences);
         this.completedOrderArchive = completedOrderArchive;
@@ -205,7 +200,6 @@ public final class TradingCore implements AutoCloseable {
         this.orderChecks.initializeLifecycleScopes();
         commits.initializeMatcherProgress(adapter.topology().matchingEngineCount() + 1);
         commits.initializeMatcherProgress(matcherSnapshot);
-        this.matcherPipeline = new OrderBookRouter(adapter.topology().matchingEngineCount(), Math.min(adapter.topology().matcherWindowSize(), adapter.topology().matchingCompletionCapacity()), queue.contexts());
         this.accountBook.restoreFeePolicies(restoredFeePolicies);
         this.accountBook.restorePendingTransfers(restoredPendingTransfers);
         commits.publication.initialize(snapshotState.revision(), projectionSequence);
@@ -382,9 +376,10 @@ public final class TradingCore implements AutoCloseable {
     public byte[] encodeLaneMetrics() {
         assertOwner();
         int count = matchingAdapter.topology().accountLaneCount();
-        var encoder = new com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder(matchingAdapter.topology().matchingEngineCount(), count, matcherPipeline.submissionDepth(), matcherPipeline.capacity(),
-                matcherPipeline.submissionHighWaterMark(), matcherPipeline.completionDepth(), matcherPipeline.capacity(), matcherPipeline.completionHighWaterMark(),
-                pendingMatching.inFlight(), pendingMatching.capacity(), pendingMatching.highWaterMark(), state.committedCoreSequence);
+        int cap = Math.multiplyExact(matchingAdapter.topology().matchingEngineCount(),
+                Math.min(matchingAdapter.topology().matcherWindowSize(), matchingAdapter.topology().matchingCompletionCapacity()));
+        var encoder = new com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder(matchingAdapter.topology().matchingEngineCount(), count, 0, cap,
+                0, 0, cap, 0, pendingMatching.inFlight(), pendingMatching.capacity(), pendingMatching.highWaterMark(), state.committedCoreSequence);
         for (int laneId = 0; laneId < count; laneId++) accountBook.writeAccountLaneMetrics(laneId, encoder);
         return encoder.finish();
     }
@@ -403,7 +398,7 @@ public final class TradingCore implements AutoCloseable {
         CoreGuards.rejectStateIf(state.closed, "cannot activate closed core state");
         affinity.validateConfiguration(laneTopology());
         try {
-            matcherPipeline.start(matchingAdapter::activateShard);
+            for (int shardId = 0; shardId < matchingAdapter.topology().matchingEngineCount(); shardId++) matchingAdapter.activateShard(shardId);
             bindOwner();
             completedOrderArchive.activate();
             accountBook.bindLedgerPositionOwner();
@@ -657,8 +652,9 @@ public final class TradingCore implements AutoCloseable {
         try { snapshots.releaseSnapshotFence(); }
         catch (RuntimeException | Error problem) { failure = problem; }
         snapshots.inFlightMatcherSnapshot().set(null);
-        try { matcherPipeline.closeShards(matchingAdapter::closeShard); }
-        catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
+        try {
+            for (int shardId = 0; shardId < matchingAdapter.topology().matchingEngineCount(); shardId++) matchingAdapter.closeShard(shardId);
+        } catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
         try { accountBook.endOrderBatchMutationScope(); }
         catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
         try { commits.publication.close(); }
@@ -667,20 +663,16 @@ public final class TradingCore implements AutoCloseable {
         catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
         try { completedOrderArchive.assertHealthy(); }
         catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, new IllegalStateException("Core workers stopped with a failure", problem)); }
-        // 未确认全部线程退出时保留其输入引用。
-        if (matcherPipeline.workersStopped() && accountBook.workersStopped()) {
-            try {
-                bookQueries.clearPendingQueries();
-                clearFactContext();
-                directCommand.clear();
-                batches.clearPendingBatches();
-                pendingMatching.clear();
-                crossShardCancellations.clear();
-                orderChecks.clearLifecycleScopes();
-            } catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
-            try { completedOrderArchive.close(); }
-            catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
-        }
+        try {
+            bookQueries.clearPendingQueries();
+            clearFactContext();
+            directCommand.clear();
+            batches.clearPendingBatches();
+            pendingMatching.clear();
+            orderChecks.clearLifecycleScopes();
+        } catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
+        try { completedOrderArchive.close(); }
+        catch (RuntimeException | Error problem) { failure = shutdownFailure(failure, problem); }
         if (failure instanceof Error error) throw error;
         if (failure instanceof RuntimeException runtime) throw runtime;
     }
@@ -719,70 +711,50 @@ public final class TradingCore implements AutoCloseable {
     public record SourceKey(CommandSource source, long sourceId) {}
     public byte[] snapshot() { return snapshots.snapshot(); }
     public byte[] snapshot(long snapshotId) { return snapshots.snapshot(snapshotId); }
-    @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
-    public static final class CrossShardCancellationCoordinator {
-        private final TradingCore owner;
-        private final java.util.ArrayDeque<Progress> pending = new java.util.ArrayDeque<>();
-        public void start(OrderCommand command, java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders) {
-            if (command.crossShardCancellationStarted()) return;
-            command.crossShardCancellationStarted(true);
-            pending.addLast(new Progress(owner, command, orders));
-            poll();
+    public void executeMatching(int shardId, long coreSequence, java.util.function.Supplier<?> command, TradeSettlement settlement) {
+        CoreGuards.rejectIf(coreSequence <= 0 || command == null, "invalid matcher submission");
+        OrderCommand context = pendingMatching.contexts().required(coreSequence);
+        context.claimMatcherSubmission(shardId);
+        boolean direct = settlement != null && settlement.direct();
+        if (direct) settlement.matcherCompletionRoute(context, shardId);
+        Object result = null;
+        Throwable failure = null;
+        try {
+            if (direct) settlement.beginMatcherPublication();
+            Object raw = command.get();
+            result = raw instanceof OrderMatchingResult.Control matchingResult ? matchingResult.withCoreSequenceInPlace(coreSequence) : raw;
+            CoreGuards.rejectStateIf(settlement != null && !settlement.resultPrepared(), "direct matcher did not publish its native result");
+        } catch (Throwable problem) {
+            if (settlement != null) settlement.failDirect(problem);
+            failure = problem;
+        } finally {
+            if (direct) settlement.completeMatcherPublication();
         }
-        public void poll() {
-            for (int work = 0; work < 64 && !pending.isEmpty(); work++) {
-                Progress progress = pending.peekFirst();
-                if (progress.token != 0) {
-                    var result = (com.surprising.aeron.service.matcher.OrderMatchingResult.Control) owner.matcherPipeline().pollControl(progress.shard, progress.token);
-                    if (result == null) return;
-                    progress.results.add(result);
-                    progress.failed = !result.accepted();
-                    progress.token = 0;
-                    progress.index++;
-                }
-                if (progress.index < progress.orders.size()) {
-                    if (progress.failed) {
-                        progress.results.add(new com.surprising.aeron.service.matcher.OrderMatchingResult.Control(false, "NOT_SUBMITTED"));
-                        progress.index++;
-                        continue;
-                    }
-                    var order = progress.orders.get(progress.index);
-                    progress.shard = owner.matchingAdapter().topology().matcherShardId(order.symbolId());
-                    progress.currentOrder = order;
-                    progress.token = owner.matcherPipeline().submitControl(progress.shard, progress);
-                    continue;
-                }
-                var command = progress.command;
-                var evidenced = owner.matchingAdapter().completeControlCancellations(command.sequence(), command.command().header().commandId(),
-                        command.command().header().submittedAtEpochMillis(), progress.orders, progress.results);
-                pending.removeFirst();
-                command.crossShardCancellationStarted(false);
-                owner.matchingFlow.publishMatchingCompletion(command.sequence(), evidenced);
-                command.matchingSubmitted();
-                owner.matchingProgress.submissionCompleted(command);
+        if (failure != null) {
+            if (context.submittedMatcherShard() == shardId) context.releaseMatcherSubmission(shardId);
+            if (failure instanceof Error error) throw error;
+            if (failure instanceof RuntimeException runtime) throw runtime;
+            throw new IllegalStateException("matcher command failed", failure);
+        }
+        if (!direct) context.publishMatcherResult(shardId, (OrderMatchingResult.Control) result);
+    }
+    public void executeCrossShardCancellations(OrderCommand command, java.util.List<CancellationOrder> orders) {
+        var results = new java.util.ArrayList<OrderMatchingResult.Control>(orders.size());
+        boolean failed = false;
+        long timestamp = command.command().header().submittedAtEpochMillis();
+        for (var order : orders) {
+            if (failed) {
+                results.add(new OrderMatchingResult.Control(false, "NOT_SUBMITTED"));
+            } else {
+                var result = matchingAdapter.cancelControlOrder(timestamp, order.userId(), order.orderId(), order.symbolId());
+                results.add(result);
+                failed = !result.accepted();
             }
         }
-        void clear() { pending.clear(); }
-        public boolean hasPending() { return !pending.isEmpty(); }
-        /** 一条跨分片撤单的推进状态，保存稳定订单描述、对应结果及当前控制任务身份。只由 Owner 修改。 */
-        private static final class Progress implements java.util.function.Supplier<com.surprising.aeron.service.matcher.OrderMatchingResult.Control> {
-            final TradingCore owner;
-            final OrderCommand command;
-            final java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders;
-            final java.util.ArrayList<com.surprising.aeron.service.matcher.OrderMatchingResult.Control> results;
-            int index, shard;
-            long token;
-            com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder currentOrder;
-            boolean failed;
-            Progress(TradingCore owner, OrderCommand command, java.util.List<com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder> orders) {
-                this.owner = owner; this.command = command; this.orders = orders;
-                results = new java.util.ArrayList<>(orders.size());
-            }
-            @Override public com.surprising.aeron.service.matcher.OrderMatchingResult.Control get() {
-                var order = currentOrder;
-                return owner.matchingAdapter().cancelControlOrder(command.command().header().submittedAtEpochMillis(), order.userId(), order.orderId(), order.symbolId());
-            }
-        }
+        var evidenced = matchingAdapter.completeControlCancellations(command.sequence(), command.command().header().commandId(), timestamp, orders, results);
+        matchingFlow.publishMatchingCompletion(command.sequence(), evidenced);
+        command.matchingSubmitted();
+        matchingProgress.submissionCompleted(command);
     }
     public com.surprising.aeron.service.settlement.TradeSettlement prepareForMatching(OrderCommand pending) { return ingressCoordinator.prepareForMatching(pending); }
     public SourceSequenceIndex sourceSequenceIndex() { return sourceSequenceIndex; }

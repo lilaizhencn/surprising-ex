@@ -69,7 +69,7 @@ final class TradingCoreRealtimeCoordinator {
         core.state.realtimeBookPosition = position;
         core.state.realtimeBookTimestamp = timestamp;
         try {
-            core.state.realtimeBook = core.matcherPipeline().readAtSubmissionFence(core.matchingAdapter.matcherShardId(instrumentId), () -> core.matchingAdapter.orderBookLevels(instrumentId, 50));
+            core.state.realtimeBook = java.util.concurrent.CompletableFuture.completedFuture(core.matchingAdapter.orderBookLevels(instrumentId, 50));
         } catch (RuntimeException failure) { core.state.realtimeCapture.failed(); }
     }
     void captureRealtimeTrades(OrderCommand pending) {

@@ -171,7 +171,7 @@ public final class OrderBatchProcessor {
                 shard, owner.identities(), pending.commitFenceTimestamp(), pending.commitFenceClusterPosition(), pending.preMatchingCancellationOrderIds(), batch);
         batch.settlementEvent.reserveMatcherPublication();
         batch.pipelinedPlaceBatchSubmission.prepare(this, pending, batch, userId, shard);
-        owner.matcherPipeline().submit(shard, pending.sequence(), batch.pipelinedPlaceBatchSubmission, batch.settlementEvent);
+        owner.executeMatching(shard, pending.sequence(), batch.pipelinedPlaceBatchSubmission, batch.settlementEvent);
         owner.pendingMatching().progressChanged();
         batch.markPredispatched();
         pending.countPipelinedSettlement();
@@ -393,7 +393,7 @@ public final class OrderBatchProcessor {
             batch.items.get(batch.nextIndex).captureAdmittedOrder(direct.admittedOrder());
             if (owner.realtimeCapture() != null) batch.items.get(batch.nextIndex).realtimeTakerOrder = batch.items.get(batch.nextIndex).admittedOrder;
         }
-        owner.matcherPipeline().submit(shard, pending.sequence(), prepareOrderBatchMatchingCommand(pending, batch, batch.items.get(batch.nextIndex), shard, direct), direct);
+        owner.executeMatching(shard, pending.sequence(), prepareOrderBatchMatchingCommand(pending, batch, batch.items.get(batch.nextIndex), shard, direct), direct);
     }
     void submitCancelBatchChunk(OrderCommand pending, PendingOrderBatch batch) {
         batch.lastMatchingResult = null;
@@ -431,7 +431,7 @@ public final class OrderBatchProcessor {
         direct.reserveMatcherPublication();
         batch.itemSettlementEvent = direct;
         batch.cancelBatchChunkSubmission.prepare(this, pending, batch, shard, start, chunkEnd, direct);
-        owner.matcherPipeline().submit(shard, pending.sequence(), batch.cancelBatchChunkSubmission, direct);
+        owner.executeMatching(shard, pending.sequence(), batch.cancelBatchChunkSubmission, direct);
     }
     public CoreResponse completeOrderBatchMatching(long sequence, OrderMatchingResult matchingResult, long clusterTimestamp, long clusterPosition) {
         OrderCommand pending = owner.pendingMatching().get(sequence);

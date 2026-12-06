@@ -25,7 +25,6 @@ import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
-import com.surprising.aeron.service.matcher.OrderBookRouter;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.aeron.service.order.PipelineTestAccess;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
@@ -732,63 +731,6 @@ class TradingCoreOwnerTest {
     }
 
     /**
-     * 阻塞 Matcher 后会话入口可返回并由轮询登记盘口查询，尚无响应；放行控制任务并显式 finishCommands 后得到 OK。当前测试不是通过另一条真实日志回调才完成。
-     */
-    @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void bookQueryDoesNotWaitForBlockedMatcherAndCompletesOnLaterLoggedCallback() throws Exception {
-        // 本用例进程内 Owner 测试辅助，结束时按原生命周期终止
-        var service = service();
-        // 模拟会话复制出的原响应字节清单，支持工作线程可见性
-        var responses = new CopyOnWriteArrayList<byte[]>();
-        // 放行阻塞工作的门闩，各退出路径确保放行
-        var release = new java.util.concurrent.CountDownLatch(1);
-        service.onStart(cluster(), null);
-        try {
-            assertThat(CoreTestCompletion.applyAsynchronously(service.state(), timerInstrument()).status())
-                    .isEqualTo(ResponseStatus.APPLIED);
-            // 通知测试线程被阻塞的 Lane、Matcher 或账本工作已经进入的门闩
-            var entered = new java.util.concurrent.CountDownLatch(1);
-            // 本次阻塞 Matcher 控制任务的原队列身份
-            long token = service.state().matcherPipeline().submitControl(0, () -> {
-                entered.countDown();
-                try { if (!release.await(5, TimeUnit.SECONDS)) throw new AssertionError("matcher release timeout"); }
-                catch (/* 当前被注入或捕获的原测试故障，按所在异常边界处理 */ InterruptedException failure) { throw new AssertionError(failure); }
-                return Boolean.TRUE;
-            });
-            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            // 测试阻塞/填满账本的空查询或原异步只读消息
-            var query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.BOOK_STATE_QUERY,
-                    UUID.randomUUID(), ProductLine.SPOT, CommandSource.GATEWAY, 77, 0, 0, 1000, 9),
-                    com.surprising.aeron.protocol.CoreStateQueryCodec.encodeOrderBookQuery(
-                            new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookQuery("1", 10)));
-            // 本次交回调的完整原消息字节
-            byte[] encoded = CoreMessageCodec.encode(query);
-            service.onSessionMessage(clientSession(responses), 1000, new UnsafeBuffer(encoded), 0,
-                    encoded.length, aeronHeader());
-            // 当前局部等待阶段的单调截止值，按该方法原代码独立或共用
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-            while (!service.state().bookQueries.hasPendingQuery(query.header().commandId()) && System.nanoTime() < deadline) {
-                service.pollCommands();
-                java.util.concurrent.locks.LockSupport.parkNanos(100_000);
-            }
-            assertThat(service.state().bookQueries.hasPendingQuery(query.header().commandId())).isTrue();
-            assertThat(responses).isEmpty();
-            assertThat(release.getCount()).isOne();
-            release.countDown();
-            // 本轮原业务、Matcher 控制或撮合结果，未就绪可为空
-            Object result;
-            do { result = service.state().matcherPipeline().pollControl(0, token); Thread.onSpinWait(); }
-            while (result == null && System.nanoTime() < deadline);
-            assertThat(result).isEqualTo(Boolean.TRUE);
-            finishCommands(service);
-            assertThat(responses).hasSize(1);
-            assertThat(CoreProtocol.decodeResponse(CoreMessageCodec.decode(responses.getFirst()).payloadUnsafe()).status())
-                    .isEqualTo(ResponseStatus.OK);
-        } finally { service.onTerminate(null); }
-    }
-
-    /**
      * 用显式纳秒参数检查空轮询健康检测的一毫秒分频：阈值前不检查，原命令执行立即抛已注入提交发布故障，达到阈值的空探测也抛同一异常；不是实测墙钟延迟上限。
      */
     @Test
@@ -812,131 +754,6 @@ class TradingCoreOwnerTest {
             assertThatThrownBy(() -> state.matchingProgress.hasNotifications(now + 1_000_000)).isSameAs(failure);
         } finally {
             state.commitPublicationFailure(null);
-            service.onTerminate(null);
-        }
-    }
-
-    /**
-     * Matcher 受阻时提交订单及排队实时快照，检查回调不调用阻塞等待、背景重入不启动读取；放行后完成业务再完成实时 Lane 查询，冻结与实时用户均见两千冻结，快照恢复业务哈希相同。
-     */
-    @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void stageProgressAndReentrantBackgroundDeferSnapshotUntilSettlementCompletes() throws Exception {
-        // 本用例进程内 Owner 测试辅助，结束时按原生命周期终止
-        var service = service();
-        // 模拟会话复制出的原响应字节清单，支持工作线程可见性
-        var responses = new CopyOnWriteArrayList<byte[]>();
-        // 通知测试线程被阻塞的 Lane、Matcher 或账本工作已经进入的门闩
-        var entered = new java.util.concurrent.CountDownLatch(1);
-        // 放行阻塞工作的门闩，各退出路径确保放行
-        var release = new java.util.concurrent.CountDownLatch(1);
-        // 调用即失败的测试等待器，检查命令回调没有靠阻塞 idle 推进
-        var idle = /* 任何 idle 都会失败的测试等待器，用来发现回调阻塞等待。 */ new org.agrona.concurrent.IdleStrategy() {
-            /**
-             * 若回调使用这个等待入口立即让测试失败，禁止靠 idle 阻塞等命令完成。
-             * @param work 回调报告的工作量，本测试等待器直接失败不退避
-             */
-            public void idle(int work) { throw new AssertionError("command callback must not idle"); }
-            /**
-             * 无参数等待也转到失败入口，避免漏检另一重载。
-             */
-            public void idle() { idle(0); }
-            /**
-             * 测试等待器没有可重置状态，保持空操作。
-             */
-            public void reset() { }
-            /**
-             * 返回该测试等待器固定名称，供既有等待契约使用。
-             */
-            public String alias() { return "nonblocking-callback"; }
-        };
-        // 除等待策略外沿用固定行为的原 Cluster 代理
-        Cluster delegate = cluster();
-        // 覆盖等待策略的 Cluster 代理，其他调用转原 delegate
-        Cluster controlled = (Cluster) Proxy.newProxyInstance(Cluster.class.getClassLoader(),
-                new Class<?>[]{Cluster.class}, (/* 当前动态代理对象，测试实现不读取其身份 */ proxy, /* 当前被调用的反射方法，按名称选择原代理行为 */ method, /* 当前动态代理收到的原实参数组 */ arguments) ->
-                        method.getName().equals("idleStrategy") ? idle : method.invoke(delegate, arguments));
-        service.onStart(controlled, null);
-        // 本用例接入的原实时字节缓存，部分场景刻意限制容量
-        var outbox = new com.surprising.aeron.client.RealtimeOutbox(1024, 1_048_576);
-        CoreFaults.attachRealtime(service, outbox);
-        try {
-            CoreTestCompletion.applyAsynchronously(service.state(), timerInstrument());
-            CoreTestCompletion.applyAsynchronously(service.state(), command(CoreMessageType.ADJUST_BALANCE, 1, 1001,
-                    TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 10_000))));
-            // 仅供测试读取原内部字段的反射对象
-            var field = TradingCore.class.getDeclaredField("matcherPipeline");
-            field.setAccessible(true);
-            // 本用例原 Matcher 分组，用提交围栏读取工作构造阻塞
-            var pipeline = (OrderBookRouter) field.get(service.state());
-            // 被门闩挡住的原 Matcher 读取 Future
-            var blocked = pipeline.readAtSubmissionFence(0, () -> {
-                entered.countDown();
-                try {
-                    if (!release.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("test matcher timeout");
-                } catch (/* 当前被注入或捕获的原测试故障，按所在异常边界处理 */ InterruptedException failure) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(failure);
-                }
-                return 1;
-            });
-            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
-            // Owner 原有的有界实时快照请求队列，本测试只排入一项
-            var requests = service.snapshotRequests();
-            assertThat(requests.offer(new com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame(ProductLine.SPOT,
-                    com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.SNAPSHOT_REQUEST,
-                    1001, 0, 0, 0, 91, "", "", new byte[0]))).isTrue();
-            // 本测试刻意待处理或随后已完成的原下单消息
-            var place = command(CoreMessageType.PLACE_ORDER, 2, 1001,
-                    TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(904, "1",
-                            CoreOrderSide.BUY, 1_000, 2, false, CoreMarginMode.CROSS,
-                            CorePositionSide.NET, CoreOrderType.LIMIT, CoreTimeInForce.GTC, false, "progress")));
-            // 本次交回调的完整原消息字节
-            byte[] encoded = CoreMessageCodec.encode(place);
-            service.onSessionMessage(clientSession(responses), 1_000, new UnsafeBuffer(encoded), 0,
-                    encoded.length, aeronHeader());
-            for (/* 等待原 Matcher 时前台及重入背景探测轮次，原测试做四轮 */ int tick = 0; tick < 4; tick++) {
-                service.pollCommands();
-                // 后台轮询可推进其他阶段；此处只约束响应与快照不能越过 Matcher 门闩。
-                service.doBackgroundWork(System.nanoTime());
-                assertThat(responses).isEmpty();
-                assertThat(service.state().realtimeSnapshotPending()).isFalse();
-            }
-            assertThat(blocked.isDone()).isFalse();
-            release.countDown();
-            finishCommands(service);
-            assertThat(blocked.join()).isEqualTo(1);
-            assertThat(responses).hasSize(1);
-            service.state().assertClusterCallbackComplete();
-            // 本轮跨实时查询推进收集的完整轨迹帧列表
-            var snapshotFrames = drainRealtime(outbox);
-            // 命令窗口完成后才可派发实时读取，
-            // 前面结算未完时的重入背景探测不能提前派发。
-            assertThat(requests.isEmpty()).isTrue();
-            // 最多两秒推进已派发用户快照读取的单调截止值
-            long snapshotDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-            while (service.state().realtimeSnapshotPending() && System.nanoTime() < snapshotDeadline) {
-                service.doBackgroundWork(System.nanoTime());
-                Thread.yield();
-            }
-            assertThat(service.state().realtimeSnapshotPending()).isFalse();
-            // 实时读取自身也会占用 Lane 邮箱工作，
-            // 要等它完成后再检查完整围栏状态，不能只等交易响应。
-            assertThat(service.state().tradingState().users().get(1001L).balances().get("USDT").lockedUnits())
-                    .isEqualTo(2_000);
-            snapshotFrames.addAll(drainRealtime(outbox));
-            assertThat(snapshotFrames).anySatisfy(/* 当前断言的实时协议帧 */ frame -> {
-                assertThat(frame.kind()).isEqualTo(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.USER);
-                // 原用户 ID，或实时用户帧解码/冷状态查得的原账户视图
-                var user = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(frame.payload());
-                assertThat(user.balances().getFirst().lockedUnits()).isEqualTo(2_000);
-            });
-            try (/* 从本轮原快照恢复的独立业务运行时 */ var restored = TradingCore.fromSnapshot(ProductLine.SPOT, service.state().snapshot())) {
-                assertThat(restored.tradingState().businessStateHash())
-                        .isEqualTo(service.state().tradingState().businessStateHash());
-            }
-        } finally {
-            release.countDown();
             service.onTerminate(null);
         }
     }

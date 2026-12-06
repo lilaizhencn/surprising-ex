@@ -11,7 +11,7 @@ This is the authoritative trading node for one product line. Startup, commands, 
 | Input scheduling | `service.core.TradingCoreOwner`, `TradingCore`, `support.ingress.OwnerIngressRing` |
 | Order admission | `service.order.OrderCheckService`, `OrderCommand`, `OrderCommandQueue`, `OrderMatchingFlow`, `OrderBatchProcessor` |
 | Account ownership | `service.account.AccountPartition`, `service.order.OrderCheckService` |
-| Matching | `service.matcher.OrderBookEngine`, `service.matcher.OrderBookRouter` |
+| Matching | `service.matcher.OrderBookEngine`, `TradingCore.executeMatching` |
 | Settlement | `service.settlement.TradeSettlement`, `SpotTradeSettlementService`, `DerivativeTradeSettlementService` |
 | Treasury and funding | `service.treasury`, `service.funding`, `service.insurance` |
 | Risk and resolution | `service.risk`, `service.liquidation`, `service.adl` |
@@ -29,13 +29,13 @@ flowchart LR
     Owner --> Runtime[TradingCore]
     Runtime --> Admission[OrderCheckService]
     Admission --> Flow[OrderMatchingFlow / OrderCommand]
-    Flow --> Matcher[OrderBookRouter Inline]
+    Flow --> Matcher[OrderBookEngine Direct Sync]
     Matcher --> Account[AccountBook / AccountPartition]
     Account --> Commit[OrderCommitService]
     Commit --> Output[OrderCommitService.Publication / terminal response]
 ```
 
-The callback preserves original log time, position, and input leases. Owner checks identity, source progress, dependencies, and capacity, then runs authoritative admission, inline matching (`OrderBookRouter`), inline account settlement (`AccountBook`), Treasury work, funds verification, and ordered publication on the single Cluster Service thread. A business rejection is not a runtime fault. A failed funds audit propagates and poisons the runtime via `fatalFailure`.
+The callback preserves original log time, position, and input leases. Owner checks identity, source progress, dependencies, and capacity, then runs authoritative admission, direct synchronous matching (`OrderBookEngine`), inline account settlement (`AccountBook`), Treasury work, funds verification, and ordered publication on the single Cluster Service thread. A business rejection is not a runtime fault. A failed funds audit propagates and poisons the runtime via `fatalFailure`.
 
 Same-user assets and cross-margin state stay within one logical `AccountPartition`. Full cold state is materialized only at query, snapshot, or controlled recovery boundaries. `OrderMatchCallback` is reused across place, cancel, and replace and cannot be overwritten before matching completion and retirement.
 

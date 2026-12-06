@@ -30,7 +30,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
     private UserAccount userBefore;
     private UserAccount userBeforeSlot;
     private RuntimeException rejection;
-    private volatile boolean completed;
+    private boolean completed;
     public PlaceBatchCheckEvent prepare(long coreSequence, long userId, UUID commandId, ResolvedPlaceOrder[] orders, long[] clientKeys, Order[] admittedOrders, int itemCount, int laneId, int matcherShard,
             AccountBook accountBook, TradeSettlementChanges changes, IdIndex identities, PendingOrderBatch source, long timestamp, long position) {
         if (timestamp < 0 || position < 0 || coreSequence <= 0 || userId <= 0 || commandId == null || orders == null

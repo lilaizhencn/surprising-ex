@@ -8,7 +8,7 @@ abstract class OrderCheckEvent extends ResolvedPlaceOrder {
     long openInterestSteps;
     RuntimeException rejection;
     List<Long> closeCapacityCancellations = List.of();
-    volatile boolean completed;
+    boolean completed;
     public void bindOpenInterest(long openInterestSteps) { this.openInterestSteps = openInterestSteps; }
     public long openInterestSteps() { return openInterestSteps; }
     public boolean complete() { return completed; }

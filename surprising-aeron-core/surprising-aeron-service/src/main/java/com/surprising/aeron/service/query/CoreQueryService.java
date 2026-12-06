@@ -292,12 +292,8 @@ public final class CoreQueryService {
         var result = new CompletableFuture<QueryResult>();
         registerQuery(message, result);
         try {
-            owner.matcherPipeline().readAtSubmissionFence(owner.matchingAdapter().matcherShardId(query.instrumentId()),
-                    () -> owner.matchingAdapter().orderBookLevels(query.instrumentId(), query.depth())).whenComplete((levels, failure) -> {
-                        if (failure != null) result.completeExceptionally(failure);
-                        else result.complete(QueryResult.single(levels));
-                    });
-        } catch (RuntimeException failure) { result.completeExceptionally(failure); }
+            result.complete(QueryResult.single(owner.matchingAdapter().orderBookLevels(query.instrumentId(), query.depth())));
+        } catch (RuntimeException | Error failure) { result.completeExceptionally(failure); }
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
     public CoreResponse beginBookBootstrapQuery(CoreMessage message) {
@@ -311,14 +307,12 @@ public final class CoreQueryService {
         String snapshotId = message.header().commandId().toString();
         registerQuery(message, result);
         try {
-            var snapshot = owner.matchingAdapter().topology().matchingEngineCount() == 1 ? owner.matcherPipeline().readAtSubmissionFence(0,
-                    () -> owner.matchingAdapter().orderBookBootstrapShard(0, query.depth())) : owner.matcherPipeline().readEachAsync(
- shardId -> owner.matchingAdapter().orderBookBootstrapShard(shardId, query.depth())).thenApply(owner.matchingAdapter()::mergeBookBootstrapShards);
-            snapshot.whenComplete((value, failure) -> {
-                if (failure != null) result.completeExceptionally(failure);
-                else result.complete(QueryResult.bootstrap(snapshotId, query, value));
-            });
-        } catch (RuntimeException failure) { result.completeExceptionally(failure); }
+            int shards = owner.matchingAdapter().topology().matchingEngineCount();
+            var value = shards == 1 ? owner.matchingAdapter().orderBookBootstrapShard(0, query.depth())
+                    : owner.matchingAdapter().mergeBookBootstrapShards(
+                            java.util.stream.IntStream.range(0, shards).mapToObj(s -> owner.matchingAdapter().orderBookBootstrapShard(s, query.depth())).toList());
+            result.complete(QueryResult.bootstrap(snapshotId, query, value));
+        } catch (RuntimeException | Error failure) { result.completeExceptionally(failure); }
         return new CoreResponse(ResponseStatus.OK, ResponseStatus.OK, com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
     private void registerQuery(CoreMessage message, CompletableFuture<QueryResult> query) {

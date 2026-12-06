@@ -30,7 +30,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
     private com.surprising.aeron.service.market.MarkPrice decisionMark;
     private FeePolicyBook decisionPolicies;
     private long decisionTimestamp;
-    private volatile boolean matcherConsumed;
+    private boolean matcherConsumed;
     public void prepareDecision(com.surprising.aeron.protocol.PlaceOrderCommand intent, com.surprising.aeron.service.instrument.CoreInstrument instrument, int symbolId,
             com.surprising.aeron.service.market.MarkPrice mark, FeePolicyBook policies, long timestamp) {
         CoreGuards.rejectIf(policies == null || timestamp <= 0, "invalid place decision input");
@@ -123,19 +123,11 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
     }
     public void awaitMatcherReceipt(TradeSettlement target) {
         CoreGuards.rejectIf(target == null, "place admission target is required");
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-        while (!completed) {
-            if (System.nanoTime() >= deadline) throw new IllegalStateException("timed out waiting for place admission sequence=" + coreSequence + " lane=" + laneId);
-            Thread.onSpinWait();
-            CoreGuards.rejectStateIf(Thread.currentThread().isInterrupted(), "place admission wait was interrupted");
-        }
+        CoreGuards.rejectStateIf(!completed, "place admission is incomplete");
         CoreResultCode resultCode = rejection == null ? CoreResultCode.NONE : rejection instanceof CoreStateRejectedException stateRejected
                 ? CoreResultCode.fromRejectionCode(stateRejected.code()) : rejection instanceof ArithmeticException ? CoreResultCode.ARITHMETIC_OVERFLOW : CoreResultCode.INVALID_COMMAND;
         target.orderCheckReceipt(orderId(), rejection == null, resultCode.wireCode());
         if (rejection == null) target.addOrderCheckCancellations(closeCapacityCancellations);
-        // Owner 可能立即清空池化事件。
-        // 消费位可见后 Matcher 只使用已捕获引用，不再读取事件字段。
-        // 消费位发布后，Owner 可以回收本事件，不再访问事件字段。
         matcherConsumed = true;
     }
     public boolean matcherConsumed() { return matcherConsumed; }

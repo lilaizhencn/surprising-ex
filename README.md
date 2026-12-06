@@ -53,12 +53,12 @@ flowchart TB
 
 ## Core Pipeline and Execution Ownership
 
-Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`OrderBookRouter`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs.
+Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`TradingCore.executeMatching` → `OrderBookEngine`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs.
 
 | Component | State and Work | Completion Boundary |
 | --- | --- | --- |
 | `TradingCoreOwner` / `TradingCore` | Command scheduling, dependency barriers, ordered retirement, Treasury, and result identities | Original cluster-log order |
-| `OrderBookRouter` / `OrderBookEngine` | Synchronous inline native order book and matching | Direct native result into `TradeSettlement` |
+| `OrderBookEngine` | Synchronous inline native order book and matching | Direct native result into `TradeSettlement` |
 | `AccountBook` / `AccountPartition` | User balances, holds, orders, positions, and account risk (default `1M/1L`) | Inline settlement and rollback boundary |
 | Realtime Transport | Publications, subscriptions, and copied frames | Transport only; no state mutation |
 
@@ -67,7 +67,7 @@ flowchart LR
     Ingress[OwnerIngressRing] --> Owner[TradingCoreOwner]
     Owner --> Window[IngressWindow]
     Window --> Admission[OrderCheckService]
-    Admission --> Matcher[OrderBookRouter Inline]
+    Admission --> Matcher[OrderBookEngine Direct Sync]
     Matcher --> Account[AccountBook Inline Settlement]
     Account --> Commit[OrderCommitService & SystemFunds]
     Commit --> Publish[Committed Output & Response]

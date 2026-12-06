@@ -215,8 +215,7 @@ public final class TradingCoreOwner {
                 + " head=" + (head == null ? "none" : head.sequence + "/" + head.request.header().messageType() + "/" + head.request.header().commandId())
                 + " pending=" + (pending == null ? "none" : pending.sequence() + "/" + pending.command().header().messageType() + "/" + pending.matchingLifecycleName())
                 + " ingressHead=" + (ingressHead == null || ingressHead.command() == null ? "none" : ingressHead.command().header().messageType()
-                        + "/" + ingressHead.command().header().commandId()) + " matcherSubmissionDepth=" + state.matcherPipeline().submissionDepth()
-                + " matcherCompletionDepth=" + state.matcherPipeline().completionDepth() + " controlLanes=" + state.accountBook.controlLaneDiagnostics()
+                        + "/" + ingressHead.command().header().commandId()) + " controlLanes=" + state.accountBook.controlLaneDiagnostics()
                 + " completionAvailable=" + ownerCompletionAvailable() + " localMatchingWork=" + state.matchingProgress.hasLocalMatchingWork() + " drainWork=" + state.matchingProgress.hasDrainWork();
     }
     private void finishSnapshotPrefix(long deadline) {
@@ -272,7 +271,7 @@ public final class TradingCoreOwner {
             state = null;
         }
     }
-    boolean ownerCompletionAvailable() { return state != null && (state.accountBook.hasMatchingNotifications() || state.matcherPipeline().hasMatchingCompletions() || state.hasCompletedLaneCommit()); }
+    boolean ownerCompletionAvailable() { return state != null && (state.accountBook.hasMatchingNotifications() || state.hasCompletedLaneCommit()); }
     public int pollCommands() {
         long before = commandPipeline.commandProgress();
         long matchingBefore = state.pendingMatching().dispatchRevision();

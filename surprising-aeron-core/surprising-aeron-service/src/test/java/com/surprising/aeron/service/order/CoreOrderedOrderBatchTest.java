@@ -33,7 +33,6 @@ import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.market.MarkPrice;
-import com.surprising.aeron.service.matcher.OrderBookRouter;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherResult;
 import exchange.core2.core.common.OrderAction;
@@ -638,18 +637,6 @@ class CoreOrderedOrderBatchTest {
                 drainBatch(state, command(CoreMessageType.PLACE_ORDER, UUID.randomUUID(), 2 + index,
                         TradingCommandCodec.encodePlaceOrder(place(18_001 + index, "chunk-" + index, 1_000))));
             }
-            // 当前 Core 使用的 Matcher 分片管线组
-            OrderBookRouter group = field(state, "matcherPipeline");
-            // 反射读取管线组内部 shards 数组的字段
-            var shardsField = OrderBookRouter.class.getDeclaredField("shards");
-            shardsField.setAccessible(true);
-            // 实际 Matcher 分片工作队列数组
-            var shards = (OrderBookRouter.ShardPipeline[]) shardsField.get(group);
-            // 撤单批次前分片零的提交位置，用差值检查合并片段数
-            long[] cursors = field(shards[0], "cursors");
-            java.lang.invoke.VarHandle cursorHandle = field(shards[0], "CURSORS");
-            int submittedIndex = field(shards[0], "SUBMITTED");
-            long submittedBefore = (long) cursorHandle.getVolatile(cursors, submittedIndex);
             // 含自有、重复或缺失订单的待测撤单命令
             CoreMessage cancel = command(CoreMessageType.CANCEL_ORDER_BATCH, UUID.randomUUID(), 6,
                     TradingOrderBatchCodec.encodeCancelOrderBatch(new CancelOrderBatchCommand(List.of(
@@ -674,8 +661,6 @@ class CoreOrderedOrderBatchTest {
             assertThat(items.get(1).resultCode()).isEqualTo(CoreResultCode.MATCHING_REJECTED);
             assertThat(items.get(3).resultCode()).isEqualTo(CoreResultCode.ORDER_NOT_FOUND);
             assertThat(items).extracting(CoreOrderBatchResult.Item::index).containsExactly(0, 1, 2, 3, 4, 5);
-            long submittedAfter = (long) cursorHandle.getVolatile(cursors, submittedIndex);
-            assertThat(submittedAfter - submittedBefore).isEqualTo(2);
             assertThat(state.pendingMatching().size()).isZero();
             assertThat(state.tradingState().users().get(1001L).balances()).isEqualTo(before);
             assertThat(state.tradingState().users().get(1001L).reservations()).isEmpty();
@@ -1348,102 +1333,6 @@ class CoreOrderedOrderBatchTest {
             assertThat(canceled.items().get(1).resultCode()).isEqualTo(CoreResultCode.ORDER_NOT_FOUND);
             assertThat(state.tradingState().orders().get(12_002L)).isNull();
             assertThat(state.tradingState().users().get(1001L).reservations()).isEmpty();
-        }
-    }
-
-    /**
-     * 先阻塞真实 Matcher，再向当前直达事件写入旧单已撤、新单未找到的部分替换事实；检查报致命恢复故障、后项不执行、不保存业务拒绝终态，最后释放门闩并停止工作线程。
-     */
-    @Test
-    @org.junit.jupiter.api.Timeout(10)
-    void amendPartialMatcherFailureMustFailStickyBeforeRecordingBusinessRejection() throws Exception {
-        // 本场景独立 Core 运行时，资源结束或 finally 中关闭
-        TradingCore state = new TradingCore(ProductLine.SPOT);
-        // 阻塞工作线程的放行门闩，finally 必须放行
-        var release = new java.util.concurrent.CountDownLatch(1);
-        try {
-            applySpotInstrument(state);
-            applyBalance(state, 1001, 100_000);
-            // 给改单和撤单提供原活动订单的前置下单批次
-            CoreMessage place = command(CoreMessageType.PLACE_ORDER_BATCH, UUID.randomUUID(), 2,
-                    TradingOrderBatchCodec.encodePlaceOrderBatch(new PlaceOrderBatchCommand(List.of(
-                            place(12_101, "partial-amend-source", 1_000)))));
-            assertThat(drainBatch(state, place).status()).isEqualTo(ResponseStatus.APPLIED);
-
-            // 当前需要检查终态缓存及重复请求的原 UUID
-            UUID commandId = UUID.randomUUID();
-            // 当前待测的批量改单消息或其单项输入
-            CoreMessage amend = command(CoreMessageType.AMEND_ORDER_BATCH, commandId, 3,
-                    TradingOrderBatchCodec.encodeAmendOrderBatch(new AmendOrderBatchCommand(List.of(
-                            new AmendOrderCommand(12_101, 12_102, "partial-amend-replacement", 1_100L, 2L,
-                                    CoreTimeInForce.GTC, false),
-                            new AmendOrderCommand(12_101, 12_103, "must-not-run", 1_200L, 1L,
-                                    CoreTimeInForce.GTC, false)))));
-
-            // 确认目标工作线程已经到达阻塞点的门闩
-            var entered = new java.util.concurrent.CountDownLatch(1);
-            state.matcherPipeline().readAtSubmissionFence(0, () -> {
-                entered.countDown();
-                try {
-                    if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS))
-                        throw new AssertionError("matcher gate timeout");
-                } catch (/* 等待 Matcher 门闩被中断的异常，恢复中断标记后交测试失败 */ InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(exception);
-                }
-                return 1;
-            });
-            assertThat(entered.await(2, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            assertThat(state.apply(amend).resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
-            // 当前待完成命令的完整 Core 序号
-            long sequence = state.matchingSequence(commandId);
-            // 在真实 Matcher 到账户事件的边界注入。
-            // 一旦命令已有直达结算事件，Owner 另传的令牌就不是该路径的权威事实。
-            // 等待真实改单准入及直达事件建立的两秒截止点
-            long orderCheckDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(2);
-            while (state.pendingMatching().get(sequence).orderBatch.itemSettlementEvent == null) {
-                // 当前仍在队列中的批次命令槽
-                var pending = state.pendingMatching().get(sequence);
-                if (!pending.orderBatch.activated())
-                    state.batches().activateOrderBatch(pending.orderBatch, pending, true);
-                state.accountBook().assertAccountLanesHealthy();
-                if (System.nanoTime() >= orderCheckDeadline) throw new AssertionError("amend admission timeout");
-                Thread.onSpinWait();
-            }
-            // 已经派发并等待准入或结算的真实事件
-            var event = state.pendingMatching().get(sequence).orderBatch.itemSettlementEvent;
-            assertThat(event).isNotNull();
-            // 注入的原生旧单撤销成功事实
-            var nativeCancellation = nativeResult(CommandResultCode.SUCCESS, 12_101);
-            // 注入的原生新单放入失败事实，和旧单成功构成部分前缀
-            var nativePlacement = nativeResult(CommandResultCode.MATCHING_UNKNOWN_ORDER_ID, 12_102);
-            event.publishDirectNativeReplacement(nativeCancellation, nativePlacement, sequence,
-                    commandId.getMostSignificantBits(), commandId.getLeastSignificantBits(),
-                    12_102, 2, 0);
-            // 本轮已完成响应、序号列表或最后取得的终态，具体角色见所在方法
-            CoreResponse completed = null;
-            // 本轮等待捕获的致命分歧异常，故障后仍须返回同一实例
-            Throwable divergence = null;
-            try {
-                completed = completeEventually(state, sequence, event, 2_000, 4);
-            } catch (/* 完成入口抛出的部分撮合故障，转存给外层断言 */ Throwable t) {
-                divergence = t;
-            }
-
-            assertThat(divergence).isInstanceOf(
-                    FatalMatchingDivergenceException.class);
-            assertThat(AccountLaneQueryTestSupport.read(state.accountBook(), 1001, () -> state.accountBook().order(12_101)).status())
-                    .isEqualTo(com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN);
-            assertThat(AccountLaneQueryTestSupport.read(state.accountBook(), 1001, () -> state.accountBook().order(12_102))).isNull();
-            assertThat(AccountLaneQueryTestSupport.read(state.accountBook(), 1001, () -> state.accountBook().order(12_103))).isNull();
-            assertThat(state.pendingMatching().size()).isEqualTo(1);
-            assertThat(state.commandResults()).doesNotContainKey(commandId);
-            assertThat(state.pendingMatching().get(sequence)).isNotNull();
-            assertThatThrownBy(() -> state.apply(probe(UUID.randomUUID(), 4)))
-                    .isSameAs(divergence);
-        } finally {
-            release.countDown();
-            org.assertj.core.api.Assertions.catchThrowable(state::close);
         }
     }
 

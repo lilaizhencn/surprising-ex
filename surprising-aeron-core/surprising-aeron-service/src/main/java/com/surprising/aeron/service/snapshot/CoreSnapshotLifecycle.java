@@ -23,10 +23,17 @@ public final class CoreSnapshotLifecycle {
     @Getter SnapshotFence snapshotFence;
     @Setter long lastSnapshotId;
     public CompletionStage<OrderBookSnapshot> captureMatcherSnapshot(long snapshotId, long coreSequence, long businessStateHash, TradingCoreState state, Iterable<CoreOrderState> activeOrders) {
-        return owner.matcherPipeline().readEachAsync(shardId -> owner.matchingAdapter().captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders))
-                .thenApply(shards -> owner.matchingAdapter().finishShardedSnapshot(snapshotId, coreSequence, businessStateHash, state, shards)).whenComplete((snapshot, failure) -> {
-                    if (failure != null) owner.matchingAdapter().discardSnapshot(snapshotId);
-                }).minimalCompletionStage();
+        try {
+            int count = owner.matchingAdapter().topology().matchingEngineCount();
+            var shards = java.util.stream.IntStream.range(0, count)
+                    .mapToObj(shardId -> owner.matchingAdapter().captureShardSnapshot(shardId, snapshotId, coreSequence, activeOrders))
+                    .toList();
+            return java.util.concurrent.CompletableFuture.completedStage(
+                    owner.matchingAdapter().finishShardedSnapshot(snapshotId, coreSequence, businessStateHash, state, shards));
+        } catch (Throwable failure) {
+            owner.matchingAdapter().discardSnapshot(snapshotId);
+            return java.util.concurrent.CompletableFuture.failedStage(failure);
+        }
     }
     public byte[] snapshot() { return snapshot(Math.max(Math.addExact(lastSnapshotId, 1), Math.max(1, Math.addExact(owner.appliedCommandCount(), 1)))); }
     public byte[] snapshot(long snapshotId) {

@@ -24,7 +24,7 @@ Prefer the [single-node launcher](../deployment/test-single-node/README.md) for 
 
 ## Ownership and execution
 
-Core runs synchronously on the single Aeron Cluster Service Owner thread (default `1M/1L`, zero worker threads or cross-thread spin-wait queues). Owner schedules commands, executes order-book matching inline via `OrderBookRouter`, settles balances/holds/orders/positions/risk inline via `AccountBook`, verifies `SystemFunds` conservation (`fundsDiff == 0`), and retires commands in original log order.
+Core runs synchronously on the single Aeron Cluster Service Owner thread (default `1M/1L`, zero worker threads or cross-thread spin-wait queues). Owner schedules commands, executes order-book matching directly via `TradingCore.executeMatching` → `OrderBookEngine`, settles balances/holds/orders/positions/risk inline via `AccountBook`, verifies `SystemFunds` conservation (`fundsDiff == 0`), and retires commands in original log order.
 
 `OrderCommandQueue.IngressWindow` retains command leases, decoded slots, dependency indices, and response metadata. Order metadata uses captured command changes before consulting active indices; terminal orders must not depend on still being active.
 

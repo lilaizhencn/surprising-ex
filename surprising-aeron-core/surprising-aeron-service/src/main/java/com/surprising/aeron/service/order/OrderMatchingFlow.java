@@ -112,8 +112,8 @@ public final class OrderMatchingFlow {
         if (pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH && owner.matchingAdapter().topology().matchingEngineCount() > 1) {
             List<CancellationOrder> orders = batchCancellationOrders(pending);
             int shardId = singleMatcherShard(orders);
-            if (shardId == -2) { owner.crossShardCancellations().start(pending, orders); return; }
-            owner.matcherPipeline().submit(shardId < 0 ? matcherShard(pending) : shardId, pending.sequence(), prepareControlCancellations(pending, orders), null);
+            if (shardId == -2) { owner.executeCrossShardCancellations(pending, orders); return; }
+            owner.executeMatching(shardId < 0 ? matcherShard(pending) : shardId, pending.sequence(), prepareControlCancellations(pending, orders), null);
             pending.matchingSubmitted();
             owner.matchingProgress.submissionCompleted(pending);
             return;
@@ -122,7 +122,7 @@ public final class OrderMatchingFlow {
         var command = prepareMatchingCommand(pending, direct);
         java.util.function.Supplier<?> matcherSubmission = command;
         if (direct != null && pending.placeOrderCheck() != null) { matcherSubmission = pending.gateOrderCheck(owner, pending.placeOrderCheck(), matcherShard(pending), direct, matcherSubmission); }
-        owner.matcherPipeline().submit(matcherShard(pending), pending.sequence(), matcherSubmission, direct);
+        owner.executeMatching(matcherShard(pending), pending.sequence(), matcherSubmission, direct);
         pending.matchingSubmitted();
         if (pending.placeOrderCheck() == null) owner.matchingProgress.submissionCompleted(pending);
     }
@@ -414,17 +414,11 @@ public static final class Progress {
         }
     }
     public boolean hasDrainWork() {
-        return owner.crossShardCancellations().hasPending() || readyShardMask != 0 || owner.accountBook().hasMatchingNotifications()
-                || owner.matcherPipeline().hasMatchingCompletions() || hasLocalMatchingWork();
+        return readyShardMask != 0 || owner.accountBook().hasMatchingNotifications() || hasLocalMatchingWork();
     }
     public void drainMatchingCompletions() {
-        if (owner.crossShardCancellations().hasPending()) owner.crossShardCancellations().poll();
         drainPlaceOrderCheckCompletions();
         if (readyShardMask != 0 || owner.accountBook().hasPlaceOrderCheckNotifications() || hasDeferredMatchingSubmission()) { progressPlaceBatchOrderChecks(); }
-        if (owner.matcherPipeline().hasMatchingCompletions()) {
-            owner.matcherPipeline().drainMatchingCompletions();
-            owner.pendingMatching().progressChanged();
-        }
         if (owner.accountBook().hasSettlementNotifications()) owner.commits.drainMatcherSettlementCompletions();
     }
     private void drainPlaceOrderCheckCompletions() {
@@ -459,7 +453,7 @@ public static final class Progress {
     public boolean hasNotifications() { return hasNotifications(System.nanoTime()); }
     public boolean hasNotifications(long now) {
         if (now - nextHealthCheckNs >= 0) { owner.assertHealthy(); nextHealthCheckNs = now + 1_000_000L; }
-        return owner.accountBook().hasMatchingNotifications() || owner.matcherPipeline().hasMatchingCompletions();
+        return owner.accountBook().hasMatchingNotifications();
     }
 }
 }
