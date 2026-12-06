@@ -85,6 +85,28 @@
                                         <exclude>org/xerial/snappy/native/Linux/s390*</exclude>
                                         <exclude>org/xerial/snappy/native/Linux/riscv*</exclude>
                                         <exclude>org/xerial/snappy/native/Linux/loongarch*</exclude>
+                                        <exclude>org/eclipse/collections/impl/bag/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/stack/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/multimap/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/bimap/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/parallel/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/immutable/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/sorted/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/fixed/**</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/*Byte*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/*Char*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/*Double*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/*Float*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/*Short*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/*Boolean*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/Synchronized*</exclude>
+                                        <exclude>org/eclipse/collections/impl/map/mutable/primitive/Unmodifiable*</exclude>
+                                        <exclude>it/unimi/dsi/fastutil/doubles/**</exclude>
+                                        <exclude>it/unimi/dsi/fastutil/floats/**</exclude>
+                                        <exclude>it/unimi/dsi/fastutil/shorts/**</exclude>
+                                        <exclude>it/unimi/dsi/fastutil/chars/**</exclude>
+                                        <exclude>it/unimi/dsi/fastutil/bytes/**</exclude>
+                                        <exclude>it/unimi/dsi/fastutil/booleans/**</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
