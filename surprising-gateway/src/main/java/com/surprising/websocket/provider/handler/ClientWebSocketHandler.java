@@ -22,6 +22,13 @@ public class ClientWebSocketHandler {
         this.c2c = chat;
     }
 
+    private TradingWsCommandHandler tradingWs;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void tradingWs(TradingWsCommandHandler handler) {
+        this.tradingWs = handler;
+    }
+
     private RealtimeWebSocketDispatcher realtime;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -106,6 +113,12 @@ public class ClientWebSocketHandler {
             var envelope = objectMapper.readTree(payload);
             Guards.rejectIf(!envelope.isObject(), "invalid websocket command");
             operation = envelope.path("op").asString("");
+            if (operation.startsWith("order.")) {
+                Guards.requireNonNull(tradingWs, "WebSocket trading is not available");
+                tradingWs.handle(connection, envelope);
+                connection.admittedMessage();
+                return;
+            }
             if (operation.startsWith("c2c.")) {
                 Guards.rejectIf(
                         connection.apiKey() != null,
