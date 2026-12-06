@@ -56,8 +56,11 @@ public final class ArchiveHistoryRetention {
     public static long readExportLogPosition(Path checkpoint) throws IOException {
         ByteBuffer header = ByteBuffer.allocate(4096).order(ByteOrder.BIG_ENDIAN);
         try (FileChannel channel = FileChannel.open(checkpoint, StandardOpenOption.READ)) {
-            while (header.hasRemaining() && channel.read(header) > 0) {
-                // A short product name always fits in the first page.
+            // A short product name always fits in the first page.
+            while (header.hasRemaining()) {
+                if (channel.read(header) <= 0) {
+                    break;
+                }
             }
             header.flip();
             if (header.remaining() < 4)
@@ -120,6 +123,10 @@ public final class ArchiveHistoryRetention {
                         .add(snapshot);
             }
         }
+        return createComplete(byPosition);
+    }
+
+    private static List<Snapshot> createComplete(Map<Long, List<Snapshot>> byPosition) {
         List<Snapshot> complete = new ArrayList<>();
         for (List<Snapshot> group : byPosition.values()) {
             boolean consensus = false;
@@ -131,7 +138,7 @@ public final class ArchiveHistoryRetention {
                 if (newest == null || snapshot.timestampMillis() > newest.timestampMillis())
                     newest = snapshot;
             }
-            if (consensus && trading && newest != null) complete.add(newest);
+            if (consensus && trading) complete.add(newest);
         }
         return complete;
     }
