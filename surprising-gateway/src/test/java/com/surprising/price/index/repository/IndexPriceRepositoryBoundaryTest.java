@@ -4,14 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
-
-import com.surprising.price.index.service.IndexPriceAuditService;
 import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
+import com.surprising.price.index.service.IndexPriceAuditService;
 import java.math.BigDecimal;
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
@@ -20,8 +21,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
-import com.surprising.jpa.JpaSqlOperations;
 
 class IndexPriceRepositoryBoundaryTest {
 
@@ -102,16 +101,20 @@ class IndexPriceRepositoryBoundaryTest {
         when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
                 .thenReturn(results);
         IndexPriceComponentRepository repository = new IndexPriceComponentRepository(jdbcTemplate);
-        List<TickKey> keys = java.util.stream.LongStream.range(0, 1_000)
-                .mapToObj(sequence -> new TickKey("1", sequence))
-                .toList();
+        List<TickKey> keys =
+                java.util.stream.LongStream.range(0, 1_000)
+                        .mapToObj(sequence -> new TickKey("1", sequence))
+                        .toList();
 
         assertThat(repository.deleteByKeys(keys)).isEqualTo(1_000);
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<BatchSetter> setter = ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate, times(1)).batchUpdate(sql.capture(), setter.capture());
-        assertThat(sql.getValue()).doesNotContain(" IN (").contains("instrument_id = ?").contains("sequence = ?");
+        assertThat(sql.getValue())
+                .doesNotContain(" IN (")
+                .contains("instrument_id = ?")
+                .contains("sequence = ?");
         assertThat(setter.getValue().getBatchSize()).isEqualTo(1_000);
         PreparedStatement statement = mock(PreparedStatement.class);
         setter.getValue().setValues(statement, 999);
@@ -120,7 +123,15 @@ class IndexPriceRepositoryBoundaryTest {
     }
 
     private static IndexPriceEvent event() {
-        return new IndexPriceEvent("1", new BigDecimal("100"), 7, PriceStatus.HEALTHY,
-                3, 3, BigDecimal.valueOf(3), Instant.parse("2026-07-17T00:00:00Z"), List.of());
+        return new IndexPriceEvent(
+                "1",
+                new BigDecimal("100"),
+                7,
+                PriceStatus.HEALTHY,
+                3,
+                3,
+                BigDecimal.valueOf(3),
+                Instant.parse("2026-07-17T00:00:00Z"),
+                List.of());
     }
 }

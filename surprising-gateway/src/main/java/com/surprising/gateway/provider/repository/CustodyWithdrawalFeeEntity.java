@@ -15,10 +15,13 @@ public class CustodyWithdrawalFeeEntity {
     @Id
     @Column(name = "withdrawal_id")
     private UUID withdrawalId;
+
     @Column(name = "user_id")
     private long userId;
+
     @Column(name = "asset_symbol")
     private String assetSymbol;
+
     @Column(name = "fee_units")
     private long feeUnits;
 }

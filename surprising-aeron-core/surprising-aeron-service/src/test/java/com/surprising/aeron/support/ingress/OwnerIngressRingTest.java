@@ -1,5 +1,7 @@
 package com.surprising.aeron.support.ingress;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.surprising.aeron.model.OwnerLogContext;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
@@ -10,49 +12,49 @@ import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
-import org.agrona.concurrent.NoOpIdleStrategy;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
 
-/**
- * 检查唯一输入环的字段发布、反复绕回和租约边界；条目移除、解码租约归还以及命令按序完成是不同动作，测试分别验证。
- */
+/** 检查唯一输入环的字段发布、反复绕回和租约边界；条目移除、解码租约归还以及命令按序完成是不同动作，测试分别验证。 */
 class OwnerIngressRingTest {
-    /**
-     * 由单独消费者线程与测试生产者交替业务输入条目，绕环三次再多十七条；逐项核对请求、指纹和原日志字段，并检查观察标记已清零，最后回收线程和输入。
-     */
-    @Test void concurrentCommandsKeepTheirFieldsAcrossThreeWraps() throws Exception {
+    /** 由单独消费者线程与测试生产者交替业务输入条目，绕环三次再多十七条；逐项核对请求、指纹和原日志字段，并检查观察标记已清零，最后回收线程和输入。 */
+    @Test
+    void concurrentCommandsKeepTheirFieldsAcrossThreeWraps() throws Exception {
         // 本场景实际使用的唯一输入环
         var ring = new OwnerIngressRing();
         // 两种载荷长度的固定消息引用，按奇偶交替发送
-        var commands = new CoreMessage[]{probe(1), CoreMessage.owned(probe(2).header(), new byte[64])};
+        var commands =
+                new CoreMessage[] {probe(1), CoreMessage.owned(probe(2).header(), new byte[64])};
         // 与两种固定消息一一对应的请求指纹
-        var fingerprints = new CommandFingerprint[]{CommandFingerprint.of(commands[0]), CommandFingerprint.of(commands[1])};
+        var fingerprints =
+                new CommandFingerprint[] {
+                    CommandFingerprint.of(commands[0]), CommandFingerprint.of(commands[1])
+                };
         // 超过三次完整环容量的总条目数
         int count = OwnerIngressRing.CAPACITY * 3 + 17;
         // 生产与消费循环共用的十秒截止时间
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         // 消费者任务的完成或异常结果，生产等待时也会检查它
-        var consumed = new FutureTask<Void>(() -> {
-            for (/* 本轮条目序号，同时决定业务字段的预期值 */ int i = 0; i < count; i++) {
-                // 当前借看的输入条目，移除后必须视为可复用
-                OwnerIngressRing.Entry entry;
-                while ((entry = ring.first()) == null) {
-                    assertThat(Thread.currentThread().isInterrupted()).isFalse();
-                    assertThat(System.nanoTime()).isLessThan(deadline);
-                    Thread.onSpinWait();
-                }
-                assertThat(entry.command).isSameAs(commands[i & 1]);
-                assertThat(entry.fingerprint).isSameAs(fingerprints[i & 1]);
-                assertThat(entry.sessionId).isEqualTo(i);
-                assertThat(entry.timestamp).isEqualTo(i + 10L);
-                assertThat(entry.position).isEqualTo(i + 20L);
-                assertThat(entry.ownerObserved).isFalse();
-                entry.ownerObserved = true;
-                ring.remove();
-            }
-            return null;
-        });
+        var consumed =
+                new FutureTask<Void>(() -> {
+                    for (/* 本轮条目序号，同时决定业务字段的预期值 */ int i = 0; i < count; i++) {
+                        // 当前借看的输入条目，移除后必须视为可复用
+                        OwnerIngressRing.Entry entry;
+                        while ((entry = ring.first()) == null) {
+                            assertThat(Thread.currentThread().isInterrupted()).isFalse();
+                            assertThat(System.nanoTime()).isLessThan(deadline);
+                            Thread.onSpinWait();
+                        }
+                        assertThat(entry.command).isSameAs(commands[i & 1]);
+                        assertThat(entry.fingerprint).isSameAs(fingerprints[i & 1]);
+                        assertThat(entry.sessionId).isEqualTo(i);
+                        assertThat(entry.timestamp).isEqualTo(i + 10L);
+                        assertThat(entry.position).isEqualTo(i + 20L);
+                        assertThat(entry.ownerObserved).isFalse();
+                        entry.ownerObserved = true;
+                        ring.remove();
+                    }
+                    return null;
+                });
         // 与测试生产者并发读取输入环的专用线程
         var consumer = new Thread(consumed, "d4-ingress-consumer");
         consumer.start();
@@ -75,10 +77,9 @@ class OwnerIngressRingTest {
         }
     }
 
-    /**
-     * 移除输入条目后槽字段应清空，但已借出的命令不能重新取得解码租约；显式归还命令租约后才可再借。
-     */
-    @Test void releasingTransportSlotDoesNotReleaseTheAdmittedCommandLease() {
+    /** 移除输入条目后槽字段应清空，但已借出的命令不能重新取得解码租约；显式归还命令租约后才可再借。 */
+    @Test
+    void releasingTransportSlotDoesNotReleaseTheAdmittedCommandLease() {
         // 本场景实际使用的唯一输入环
         var ring = new OwnerIngressRing();
         // 具有显式解码租约的测试消息
@@ -101,10 +102,9 @@ class OwnerIngressRingTest {
         command.releaseDecoderSlot();
     }
 
-    /**
-     * 对仍归输入环的借用命令连续清理两次，要求解码槽可再借且字节预算归零；空环 remove 必须明确报错。
-     */
-    @Test void fatalDiscardReturnsUnadmittedDecoderLeasesExactlyOnce() {
+    /** 对仍归输入环的借用命令连续清理两次，要求解码槽可再借且字节预算归零；空环 remove 必须明确报错。 */
+    @Test
+    void fatalDiscardReturnsUnadmittedDecoderLeasesExactlyOnce() {
         // 本场景实际使用的唯一输入环
         var ring = new OwnerIngressRing();
         // 具有显式解码租约的测试消息
@@ -112,24 +112,30 @@ class OwnerIngressRingTest {
         assertThat(command.acquireDecoderSlot()).isTrue();
         command.decoderPayloadBuffer(8);
         ring.offer(command, -1, 1, 2, null);
-        ring.discard(); ring.discard();
+        ring.discard();
+        ring.discard();
         assertThat(command.acquireDecoderSlot()).isTrue();
         command.releaseDecoderSlot();
 
         assertThatThrownBy(ring::remove).isInstanceOf(IllegalStateException.class);
     }
 
-    /**
-     * 将两条余额命令交入输入环，真实 Owner 按序完成前缀与后继，响应和应用数保持原顺序。
-     */
-    @Test void commandsDrainInOrderAcrossRing() {
+    /** 将两条余额命令交入输入环，真实 Owner 按序完成前缀与后继，响应和应用数保持原顺序。 */
+    @Test
+    void commandsDrainInOrderAcrossRing() {
         // 真实 Owner 已交出终态的 UUID 列表，用来核对命令完成顺序
         var responses = new ArrayList<UUID>();
         // 直接在测试线程推进的真实交易 Owner
-        var owner = new TradingCoreOwner(ProductLine.SPOT, (/* 终态回调附带的会话 ID */ session, /* 终态回调的响应头 */ header, /* 终态回调交出的结果 */ result, /* 终态回调附带的提交序号 */ sequence) -> {
-            assertThat(result.commandStatus()).isEqualTo(ResponseStatus.APPLIED);
-            responses.add(header.commandId());
-        });
+        var owner =
+                new TradingCoreOwner(
+                        ProductLine.SPOT,
+                        (/* 终态回调附带的会话 ID */ session, /* 终态回调的响应头 */
+                                header, /* 终态回调交出的结果 */
+                                result, /* 终态回调附带的提交序号 */
+                                sequence) -> {
+                            assertThat(result.commandStatus()).isEqualTo(ResponseStatus.APPLIED);
+                            responses.add(header.commandId());
+                        });
         owner.start(new OwnerLogContext(Cluster.Role.LEADER, 0, 0));
         try {
             var ring = owner.ingress();
@@ -138,18 +144,34 @@ class OwnerIngressRingTest {
             ring.offer(first, 0, 10, 100, CommandFingerprint.of(first));
             ring.offer(second, 0, 20, 200, CommandFingerprint.of(second));
             owner.finishCommands();
-            assertThat(responses).containsExactly(first.header().commandId(), second.header().commandId());
+            assertThat(responses)
+                    .containsExactly(first.header().commandId(), second.header().commandId());
             assertThat(owner.pendingCommandCount()).isZero();
             assertThat(owner.state().appliedCommandCount()).isEqualTo(2);
-        } finally { owner.terminate(); }
+        } finally {
+            owner.terminate();
+        }
     }
 
     /**
      * 构造现货余额加一的唯一命令，用指定序号生成 UUID 和来源进度。
+     *
      * @param id 探针唯一命令序号
      */
     private static CoreMessage probe(long id) {
-        return CoreMessage.owned(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, new UUID(19, id),
-                ProductLine.SPOT, CommandSource.GATEWAY, 19, id, 7, id, id), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", 1)));
+        return CoreMessage.owned(
+                CoreMessageHeader.command(
+                        CoreMessageType.ADJUST_BALANCE,
+                        new UUID(19, id),
+                        ProductLine.SPOT,
+                        CommandSource.GATEWAY,
+                        19,
+                        id,
+                        7,
+                        id,
+                        id),
+                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(
+                        new com.surprising.aeron.protocol.CoreProtocolModels
+                                .BalanceAdjustmentCommand("USDT", 1)));
     }
 }

@@ -5,13 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.surprising.product.api.ProductLine;
 import java.net.URI;
 import java.util.Map;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.Test;
-import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
-import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.support.serializer.JacksonJsonSerializer;
 
 class IndexKafkaProducerConfigurationTest {
@@ -20,7 +16,8 @@ class IndexKafkaProducerConfigurationTest {
     void defaultsToLinearPerpetualTopics() {
         IndexPriceProperties properties = new IndexPriceProperties();
 
-        assertThat(properties.getKafka().getPriceEventsTopic()).isEqualTo("surprising.linear-perp.price.events.v1");
+        assertThat(properties.getKafka().getPriceEventsTopic())
+                .isEqualTo("surprising.linear-perp.price.events.v1");
     }
 
     @Test
@@ -39,7 +36,12 @@ class IndexKafkaProducerConfigurationTest {
         properties.getHttp().setProxyHost("127.0.0.1");
         properties.getHttp().setProxyPort(7897);
 
-        var proxy = properties.getHttp().proxySelector().select(URI.create("https://api.example.com")).getFirst();
+        var proxy =
+                properties
+                        .getHttp()
+                        .proxySelector()
+                        .select(URI.create("https://api.example.com"))
+                        .getFirst();
 
         assertThat(proxy.type()).isEqualTo(java.net.Proxy.Type.HTTP);
         assertThat(proxy.address().toString()).isEqualTo("/127.0.0.1:7897");
@@ -47,14 +49,19 @@ class IndexKafkaProducerConfigurationTest {
 
     @Test
     void producerUsesDurableIdempotentSettings() {
-        var shared = new com.surprising.gateway.provider.config.GatewayProductsHealth()
-                .gatewaySharedJsonProducerFactory("kafka-index:9092");
+        var shared =
+                new com.surprising.gateway.provider.config.GatewayProductsHealth()
+                        .gatewaySharedJsonProducerFactory("kafka-index:9092");
         var delegated = new IndexKafkaProducerConfiguration().indexProducerFactory(shared);
 
         Map<String, Object> config = delegated.getConfigurationProperties();
-        assertThat(config).containsEntry(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "kafka-index:9092");
-        assertThat(config).containsEntry(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        assertThat(config).containsEntry(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
+        assertThat(config)
+                .containsEntry(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, "kafka-index:9092");
+        assertThat(config)
+                .containsEntry(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        assertThat(config)
+                .containsEntry(
+                        ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
         assertThat(config).containsEntry(ProducerConfig.ACKS_CONFIG, "all");
         assertThat(config).containsEntry(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
         assertThat(config).containsEntry(ProducerConfig.COMPRESSION_TYPE_CONFIG, "zstd");

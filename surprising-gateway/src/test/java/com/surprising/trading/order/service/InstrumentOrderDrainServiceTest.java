@@ -2,14 +2,12 @@ package com.surprising.trading.order.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import org.junit.jupiter.api.Test;
@@ -26,7 +24,8 @@ class InstrumentOrderDrainServiceTest {
         AlgoOrderService algoOrderService = mock(AlgoOrderService.class);
         when(orderAdminService.hasLifecycleActiveOrders("1")).thenReturn(true);
         ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-        InstrumentOrderDrainService service = service(orderAdminService, algoOrderService, publisher);
+        InstrumentOrderDrainService service =
+                service(orderAdminService, algoOrderService, publisher);
 
         assertThatThrownBy(() -> service.drain(event()))
                 .isInstanceOf(IllegalStateException.class)
@@ -45,11 +44,13 @@ class InstrumentOrderDrainServiceTest {
 
         service(orderAdminService, algoOrderService, publisher).drain(event());
 
-        ArgumentCaptor<InstrumentLifecycleDrainEvent> captor = ArgumentCaptor.forClass(InstrumentLifecycleDrainEvent.class);
+        ArgumentCaptor<InstrumentLifecycleDrainEvent> captor =
+                ArgumentCaptor.forClass(InstrumentLifecycleDrainEvent.class);
         verify(publisher).publishEvent(captor.capture());
         assertThat(captor.getValue().instrumentId()).isEqualTo("1");
         assertThat(captor.getValue().productLine()).isEqualTo(ProductLine.LINEAR_DELIVERY);
-        assertThat(captor.getValue().component()).isEqualTo(InstrumentLifecycleDrainComponent.ORDER);
+        assertThat(captor.getValue().component())
+                .isEqualTo(InstrumentLifecycleDrainComponent.ORDER);
     }
 
     @Test
@@ -58,17 +59,20 @@ class InstrumentOrderDrainServiceTest {
         var algos = mock(AlgoOrderService.class);
         var publisher = mock(ApplicationEventPublisher.class);
         when(triggers.hasLifecycleActiveOrders("1")).thenReturn(true);
-        assertThatThrownBy(() -> service(orders, algos, publisher).drain(event())).hasMessageContaining("尚未完成");
+        assertThatThrownBy(() -> service(orders, algos, publisher).drain(event()))
+                .hasMessageContaining("尚未完成");
         verify(triggers).cancelLifecycleOrders("1", 1000);
         verifyNoInteractions(publisher);
     }
 
-    private InstrumentOrderDrainService service(OrderAdminService orderAdminService,
-                                                AlgoOrderService algoOrderService,
-                                                ApplicationEventPublisher publisher) {
+    private InstrumentOrderDrainService service(
+            OrderAdminService orderAdminService,
+            AlgoOrderService algoOrderService,
+            ApplicationEventPublisher publisher) {
         TradingOrderProperties properties = new TradingOrderProperties();
         properties.getKafka().setProductLine(ProductLine.LINEAR_DELIVERY);
-        return new InstrumentOrderDrainService(properties, orderAdminService, algoOrderService, triggers, publisher);
+        return new InstrumentOrderDrainService(
+                properties, orderAdminService, algoOrderService, triggers, publisher);
     }
 
     private InstrumentEvent event() {

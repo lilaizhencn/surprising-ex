@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 import com.surprising.gateway.provider.auth.repository.MfaRecoveryRepository.RecoveryRequest;
 import com.surprising.gateway.provider.repository.SecurityEmailNotificationRepository;
+import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -19,14 +20,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class SecurityNotificationPostgresTest {
@@ -46,16 +46,25 @@ class SecurityNotificationPostgresTest {
         admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "security_notification_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        var source = new DriverManagerDataSource(
-                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password);
+        var source =
+                new DriverManagerDataSource(
+                        url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
+                        user,
+                        password);
         jdbc = JpaSqlOperations.forDataSource(source);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(source));
-        for (String statement : Files.readString(Path.of("../deployment/migrations/20261021-security-notification-outbox.sql")).split(";")) {
+        for (String statement :
+                Files.readString(
+                                Path.of(
+                                        "../deployment/migrations/20261021-security-notification-outbox.sql"))
+                        .split(";")) {
             if (!statement.isBlank()) jdbc.execute(statement);
         }
         repository = new SecurityEmailNotificationRepository(jdbc);
-        notifications = new SecurityNotificationService(repository,
-                (recipient, subject, body) -> delivered.add(recipient + '|' + subject));
+        notifications =
+                new SecurityNotificationService(
+                        repository,
+                        (recipient, subject, body) -> delivered.add(recipient + '|' + subject));
     }
 
     @AfterEach
@@ -72,19 +81,26 @@ class SecurityNotificationPostgresTest {
         notifications.deliverDue();
 
         assertThat(status()).isEqualTo("SENT");
-        assertThat(delivered).containsExactly("user@example.test|Surprising authenticator recovery update");
+        assertThat(delivered)
+                .containsExactly("user@example.test|Surprising authenticator recovery update");
         notifications.deliverDue();
         assertThat(delivered).hasSize(1);
     }
 
     @Test
     void rollingBackBusinessTransactionRemovesNotificationIntent() {
-        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
-            notifications.mfaRecoveryDecision(decision(1), "user@example.test");
-            throw new IllegalStateException("business failed");
-        })).hasMessage("business failed");
+        assertThatThrownBy(() ->
+                        transactions.executeWithoutResult(tx -> {
+                            notifications.mfaRecoveryDecision(decision(1), "user@example.test");
+                            throw new IllegalStateException("business failed");
+                        }))
+                .hasMessage("business failed");
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM gateway_security_email_notifications", Integer.class)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM gateway_security_email_notifications",
+                                Integer.class))
+                .isZero();
         notifications.deliverDue();
         assertThat(delivered).isEmpty();
     }
@@ -93,7 +109,8 @@ class SecurityNotificationPostgresTest {
     void deliveryBoundaryCannotSendAnIntentFromAnUncommittedBusinessTransaction() {
         try (var context = new AnnotationConfigApplicationContext()) {
             context.register(Transactions.class);
-            context.registerBean(PlatformTransactionManager.class, transactions::getTransactionManager);
+            context.registerBean(
+                    PlatformTransactionManager.class, transactions::getTransactionManager);
             context.registerBean(SecurityNotificationService.class, () -> notifications);
             context.refresh();
             var service = context.getBean(SecurityNotificationService.class);
@@ -105,30 +122,50 @@ class SecurityNotificationPostgresTest {
                 tx.setRollbackOnly();
             });
         }
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM gateway_security_email_notifications", Integer.class)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM gateway_security_email_notifications",
+                                Integer.class))
+                .isZero();
         assertThat(delivered).isEmpty();
     }
 
     @Test
     void failedDeliveryIsPersistedAndAnotherServiceInstanceCanRetryIt() {
         notifications.mfaRecoveryDecision(decision(1), "user@example.test");
-        EmailMessageSender unavailable = (recipient, subject, body) -> {
-            throw new IllegalStateException("provider error contains private recipient");
-        };
+        EmailMessageSender unavailable =
+                (recipient, subject, body) -> {
+                    throw new IllegalStateException("provider error contains private recipient");
+                };
         new SecurityNotificationService(repository, unavailable).deliverDue();
 
         assertThat(status()).isEqualTo("PENDING");
-        assertThat(jdbc.queryForObject("SELECT attempts FROM gateway_security_email_notifications", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT last_failure FROM gateway_security_email_notifications", String.class))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT attempts FROM gateway_security_email_notifications",
+                                Integer.class))
+                .isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT last_failure FROM gateway_security_email_notifications",
+                                String.class))
                 .isEqualTo("IllegalStateException");
-        jdbc.update("UPDATE gateway_security_email_notifications SET next_attempt_at=now()-interval '1 second'");
+        jdbc.update(
+                "UPDATE gateway_security_email_notifications SET next_attempt_at=now()-interval '1"
+                        + " second'");
 
-        new SecurityNotificationService(new SecurityEmailNotificationRepository(jdbc),
-                (recipient, subject, body) -> delivered.add(subject)).deliverDue();
+        new SecurityNotificationService(
+                        new SecurityEmailNotificationRepository(jdbc),
+                        (recipient, subject, body) -> delivered.add(subject))
+                .deliverDue();
 
         assertThat(status()).isEqualTo("SENT");
         assertThat(delivered).containsExactly("Surprising authenticator recovery update");
-        assertThat(jdbc.queryForObject("SELECT attempts FROM gateway_security_email_notifications", Integer.class)).isEqualTo(2);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT attempts FROM gateway_security_email_notifications",
+                                Integer.class))
+                .isEqualTo(2);
     }
 
     @Test
@@ -154,8 +191,16 @@ class SecurityNotificationPostgresTest {
         notifications.mfaRecoveryDecision(decision(1), "user@example.test");
         var start = new CountDownLatch(1);
         try (var executor = Executors.newFixedThreadPool(2)) {
-            var first = executor.submit(() -> { start.await(); return repository.claim(Instant.now()); });
-            var second = executor.submit(() -> { start.await(); return repository.claim(Instant.now()); });
+            var first =
+                    executor.submit(() -> {
+                        start.await();
+                        return repository.claim(Instant.now());
+                    });
+            var second =
+                    executor.submit(() -> {
+                        start.await();
+                        return repository.claim(Instant.now());
+                    });
             start.countDown();
             var firstClaim = first.get(5, TimeUnit.SECONDS);
             var secondClaim = second.get(5, TimeUnit.SECONDS);
@@ -167,25 +212,34 @@ class SecurityNotificationPostgresTest {
     void eventIdentityIsIdempotentAndItsRecipientAndContentRemainFixed() {
         notifications.mfaRecoveryDecision(decision(1), "user@example.test");
         notifications.mfaRecoveryDecision(decision(1), "user@example.test");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM gateway_security_email_notifications", Integer.class)).isEqualTo(1);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM gateway_security_email_notifications",
+                                Integer.class))
+                .isEqualTo(1);
 
-        assertThatThrownBy(() -> notifications.mfaRecoveryDecision(decision(1), "another@example.test"))
+        assertThatThrownBy(() ->
+                        notifications.mfaRecoveryDecision(decision(1), "another@example.test"))
                 .hasMessageContaining("different content");
-        assertThat(jdbc.queryForObject("SELECT recipient FROM gateway_security_email_notifications", String.class))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT recipient FROM gateway_security_email_notifications",
+                                String.class))
                 .isEqualTo("user@example.test");
     }
 
     private String status() {
-        return jdbc.queryForObject("SELECT status FROM gateway_security_email_notifications", String.class);
+        return jdbc.queryForObject(
+                "SELECT status FROM gateway_security_email_notifications", String.class);
     }
 
     private RecoveryRequest decision(long id) {
         Instant now = Instant.now().minusSeconds(1);
-        return new RecoveryRequest(id, 42, "APPROVED", "lost authenticator", now, 7L, now,
-                "identity verified", now);
+        return new RecoveryRequest(
+                id, 42, "APPROVED", "lost authenticator", now, 7L, now, "identity verified", now);
     }
 
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement
-    static class Transactions { }
+    static class Transactions {}
 }

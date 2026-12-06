@@ -5,7 +5,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.instrument.api.model.InstrumentResponse;
@@ -21,10 +20,10 @@ class LiquidationPriceCalculatorTest {
     void findsLongAndShortBoundariesAtOneTickPrecision() {
         instrument(ContractType.LINEAR_PERPETUAL);
         var calculator = new LiquidationPriceCalculator(cache, ProductLine.LINEAR_PERPETUAL);
-        assertThat(calculator.price(position(1, CoreMarginMode.ISOLATED, 20, 20, 0),
-                List.of())).isEqualTo(89);
-        assertThat(calculator.price(position(-1, CoreMarginMode.ISOLATED, 20, 20, 0),
-                List.of())).isEqualTo(109);
+        assertThat(calculator.price(position(1, CoreMarginMode.ISOLATED, 20, 20, 0), List.of()))
+                .isEqualTo(89);
+        assertThat(calculator.price(position(-1, CoreMarginMode.ISOLATED, 20, 20, 0), List.of()))
+                .isEqualTo(109);
     }
 
     @Test
@@ -47,9 +46,15 @@ class LiquidationPriceCalculatorTest {
         when(cache.current(ProductLine.INVERSE_PERPETUAL, 1)).thenReturn(Optional.of(inverse));
         when(cache.scale(ProductLine.INVERSE_PERPETUAL, "BTC")).thenReturn(Optional.of(1_000L));
         var calculator = new LiquidationPriceCalculator(cache, ProductLine.INVERSE_PERPETUAL);
-        assertThat(calculator.price(position(1, CoreMarginMode.ISOLATED, 200, 200, 0, "BTC"), List.of()))
+        assertThat(
+                        calculator.price(
+                                position(1, CoreMarginMode.ISOLATED, 200, 200, 0, "BTC"),
+                                List.of()))
                 .isLessThan(100L);
-        assertThat(calculator.price(position(-1, CoreMarginMode.ISOLATED, 200, 200, 0, "BTC"), List.of()))
+        assertThat(
+                        calculator.price(
+                                position(-1, CoreMarginMode.ISOLATED, 200, 200, 0, "BTC"),
+                                List.of()))
                 .isGreaterThan(100L);
     }
 
@@ -57,8 +62,8 @@ class LiquidationPriceCalculatorTest {
     void optionHasNoSingleMarkPriceLiquidationBoundary() {
         instrument(ContractType.VANILLA_OPTION);
         var calculator = new LiquidationPriceCalculator(cache, ProductLine.LINEAR_PERPETUAL);
-        assertThat(calculator.price(position(1, CoreMarginMode.ISOLATED, 20, 20, 0),
-                List.of())).isNull();
+        assertThat(calculator.price(position(1, CoreMarginMode.ISOLATED, 20, 20, 0), List.of()))
+                .isNull();
     }
 
     private void instrument(ContractType contractType) {
@@ -72,14 +77,35 @@ class LiquidationPriceCalculatorTest {
         when(cache.scale(ProductLine.LINEAR_PERPETUAL, "USDT")).thenReturn(Optional.of(1L));
     }
 
-    private static CoreRiskSnapshotView position(long quantity, CoreMarginMode mode, long equity,
-                                                 long margin, long maintenance) {
+    private static CoreRiskSnapshotView position(
+            long quantity, CoreMarginMode mode, long equity, long margin, long maintenance) {
         return position(quantity, mode, equity, margin, maintenance, "USDT");
     }
 
-    private static CoreRiskSnapshotView position(long quantity, CoreMarginMode mode, long equity,
-                                                 long margin, long maintenance, String asset) {
-        return new CoreRiskSnapshotView(1, "1", mode, CorePositionSide.NET, asset, quantity,
-                100, 100, 100, margin, 1, equity, equity, 0, maintenance, 0, "NORMAL");
+    private static CoreRiskSnapshotView position(
+            long quantity,
+            CoreMarginMode mode,
+            long equity,
+            long margin,
+            long maintenance,
+            String asset) {
+        return new CoreRiskSnapshotView(
+                1,
+                "1",
+                mode,
+                CorePositionSide.NET,
+                asset,
+                quantity,
+                100,
+                100,
+                100,
+                margin,
+                1,
+                equity,
+                equity,
+                0,
+                maintenance,
+                0,
+                "NORMAL");
     }
 }

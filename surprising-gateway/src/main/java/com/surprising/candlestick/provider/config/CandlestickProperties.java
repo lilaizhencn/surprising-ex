@@ -15,46 +15,78 @@ import org.springframework.util.unit.DataSize;
 @Setter
 @ConfigurationProperties(prefix = "surprising.candlestick")
 public class CandlestickProperties {
-    private List<String> periods = new ArrayList<>(List.of("1m", "5m", "15m", "30m", "1h", "4h", "1d"));
+    private List<String> periods =
+            new ArrayList<>(List.of("1m", "5m", "15m", "30m", "1h", "4h", "1d"));
     private Kafka kafka = new Kafka();
     private Stream stream = new Stream();
     private Flush flush = new Flush();
     private Query query = new Query();
     private Rocksdb rocksdb = new Rocksdb();
-    public ProductLine getProductLine() { return kafka.getProductLine(); }
-    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-    @Getter public static class Kafka {
+
+    public ProductLine getProductLine() {
+        return kafka.getProductLine();
+    }
+
+    public void setProductLine(ProductLine productLine) {
+        kafka.setProductLine(productLine);
+    }
+
+    @Getter
+    public static class Kafka {
         @Setter private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
         @Setter private String applicationIdOverride;
-        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
-        public String getTradeTopic() { return productTopics().matchTradesTopic(); }
-        public String getCandleTopic() { return productTopics().candleEventsTopic(); }
+
+        public void setProductLine(ProductLine productLine) {
+            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
+        }
+
+        public String getTradeTopic() {
+            return productTopics().matchTradesTopic();
+        }
+
+        public String getCandleTopic() {
+            return productTopics().candleEventsTopic();
+        }
+
         public String getApplicationId() {
-            if (Guards.hasText(applicationIdOverride)) { return applicationIdOverride.trim(); }
+            if (Guards.hasText(applicationIdOverride)) {
+                return applicationIdOverride.trim();
+            }
             return productTopics().consumerGroup("candlestick");
         }
-        private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
+
+        private ProductTopicNames productTopics() {
+            return ProductTopicNames.of(productLine);
+        }
     }
+
     @Getter
-    @Setter public static class Stream {
+    @Setter
+    public static class Stream {
         private int threads = 1;
         private String stateDir = "data/kafka-streams";
         private Duration commitInterval = Duration.ofMillis(250);
         private Duration dedupeRetention = Duration.ofDays(3);
         private int dedupeCleanupMaxEntries = 10000;
     }
+
     @Getter
-    @Setter public static class Flush {
+    @Setter
+    public static class Flush {
         private Duration interval = Duration.ofSeconds(1);
         private int maxBatchSize = 1000;
     }
+
     @Getter
-    @Setter public static class Query {
+    @Setter
+    public static class Query {
         private int maxLimit = 1500;
     }
+
     @Getter
-    @Setter public static class Rocksdb {
+    @Setter
+    public static class Rocksdb {
         private DataSize blockCacheSize = DataSize.ofMegabytes(32);
         private DataSize writeBufferSize = DataSize.ofMegabytes(8);
         private DataSize writeBufferManagerSize = DataSize.ofMegabytes(32);

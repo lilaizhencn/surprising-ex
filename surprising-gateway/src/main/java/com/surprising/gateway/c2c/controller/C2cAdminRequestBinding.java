@@ -9,9 +9,19 @@ import org.springframework.stereotype.Component;
 @Component
 public final class C2cAdminRequestBinding {
     private final AdminApprovalService approvals;
-    public C2cAdminRequestBinding(AdminApprovalService approvals) { this.approvals=approvals; }
+
+    public C2cAdminRequestBinding(AdminApprovalService approvals) {
+        this.approvals = approvals;
+    }
+
     public C2cAdminRequest bind(HttpServletRequest req) {
-        return new C2cAdminRequest(AdminApprovalRequestBinding.reference(req.getHeader(approvals.approvalHeaderName())),
-                req.getMethod(),req.getRequestURI(),req.getQueryString(),req.getHeader("User-Agent"),req.getRemoteAddr());
+        return new C2cAdminRequest(
+                AdminApprovalRequestBinding.reference(
+                        req.getHeader(approvals.approvalHeaderName())),
+                req.getMethod(),
+                req.getRequestURI(),
+                req.getQueryString(),
+                req.getHeader("User-Agent"),
+                req.getRemoteAddr());
     }
 }

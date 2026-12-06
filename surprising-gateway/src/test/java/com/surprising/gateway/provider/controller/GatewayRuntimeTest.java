@@ -14,9 +14,15 @@ class GatewayRuntimeTest {
     void exposesConfiguredProductLines(ProductLine product) {
         var local = mock(GatewayProductServices.class);
         when(local.enabled()).thenReturn(java.util.List.of(product));
-        when(local.disabled()).thenReturn(java.util.List.of(ProductLine.values()).stream().filter(p -> p != product).toList());
+        when(local.disabled())
+                .thenReturn(
+                        java.util.List.of(ProductLine.values()).stream()
+                                .filter(p -> p != product)
+                                .toList());
         var controller = new RuntimeController(local);
         assertThat(controller.runtime().get("productLines")).containsExactly(product);
-        assertThat(controller.runtime().get("disabledProductLines")).doesNotContain(product).hasSize(5);
+        assertThat(controller.runtime().get("disabledProductLines"))
+                .doesNotContain(product)
+                .hasSize(5);
     }
 }

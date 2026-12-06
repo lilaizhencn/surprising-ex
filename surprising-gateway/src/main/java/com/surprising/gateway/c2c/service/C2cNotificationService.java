@@ -13,13 +13,20 @@ public class C2cNotificationService {
     private final C2cNotificationRepository notifications;
     private final C2cSecurityGrantRepository grants;
     private final C2cQuoteRepository quotes;
-    public C2cNotificationService(C2cPriceAlertRepository alerts, C2cNotificationRepository notifications, C2cSecurityGrantRepository grants, C2cQuoteRepository quotes) {
+
+    public C2cNotificationService(
+            C2cPriceAlertRepository alerts,
+            C2cNotificationRepository notifications,
+            C2cSecurityGrantRepository grants,
+            C2cQuoteRepository quotes) {
         this.alerts = alerts;
         this.notifications = notifications;
         this.grants = grants;
         this.quotes = quotes;
     }
-    @Transactional public int processBatch() {
+
+    @Transactional
+    public int processBatch() {
         var triggered = alerts.lockTriggered(32);
         int fired = alerts.fire(triggered.stream().map(C2cPriceAlertTrigger::id).toList());
         Guards.rejectStateIf(fired != triggered.size(), "锁定预警的触发数量不一致");

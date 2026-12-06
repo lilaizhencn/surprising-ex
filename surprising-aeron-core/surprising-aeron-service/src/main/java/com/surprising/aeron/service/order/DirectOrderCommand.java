@@ -6,12 +6,10 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.AccountCommandService;
 import com.surprising.aeron.service.adl.AdlService;
 import com.surprising.aeron.service.core.TradingCore;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
 import com.surprising.aeron.service.funding.FundingSettlementService;
 import com.surprising.aeron.service.liquidation.LiquidationService;
 import com.surprising.aeron.service.risk.RiskScanner;
 import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
-import java.util.List;
 import java.util.Objects;
 import java.util.function.*;
 import lombok.AccessLevel;
@@ -22,30 +20,41 @@ import lombok.experimental.Accessors;
 @Accessors(fluent = true, chain = false)
 public final class DirectOrderCommand {
     private final TradingCore owner;
+
     @Getter(value = AccessLevel.PACKAGE)
     private CoreMessage command;
+
     private CommandFingerprint fingerprint;
     private TradingCore.SourceKey sourceKey;
+
     @Getter(value = AccessLevel.PACKAGE)
     private long commitFenceTimestamp;
+
     private long commitFenceClusterPosition;
     @Getter private boolean active;
     private long beforeRevision;
+
     @Getter(value = AccessLevel.PACKAGE)
     private long checkpoint;
+
     private long identityCheckpoint;
     private BooleanSupplier controlWork;
+
     @Getter(value = AccessLevel.PACKAGE)
     private ResponseStatus status;
+
     @Getter(value = AccessLevel.PACKAGE)
     private CoreResultCode resultCode;
+
     @Getter @Setter
     private com.surprising.aeron.service.core.change.AccountPartitionCommit commitEvent;
+
     @Getter private boolean finalizationPrepared;
     private final FundingControlContinuation fundingControl = new FundingControlContinuation();
     private final RiskScanControlContinuation riskScanControl = new RiskScanControlContinuation();
     private final AdlControlContinuation adlControl = new AdlControlContinuation();
-    private final LiquidationResolutionControlContinuation liquidationResolutionControl = new LiquidationResolutionControlContinuation();
+    private final LiquidationResolutionControlContinuation liquidationResolutionControl =
+            new LiquidationResolutionControlContinuation();
     private final AccountCommandService accountControl = new AccountCommandService();
     private final BooleanSupplier accountControlWork;
     private final TriggerControlContinuation triggerControl = new TriggerControlContinuation();
@@ -54,15 +63,26 @@ public final class DirectOrderCommand {
     @Getter private AdlService.AdlWork reusableAdlWork;
     private LiquidationService.ResolutionWork reusableResolutionWork;
     private RiskScanner reusableRiskCoordinator;
+
     public DirectOrderCommand(TradingCore owner) {
         this.owner = Objects.requireNonNull(owner);
-        accountControlWork = () -> {
-            if (!accountControl.getAsBoolean()) return false;
-            if (accountControl.stateChanged()) this.owner.requestCommitPublication();
-            return true;
-        };
+        accountControlWork =
+                () -> {
+                    if (!accountControl.getAsBoolean()) return false;
+                    if (accountControl.stateChanged()) this.owner.requestCommitPublication();
+                    return true;
+                };
     }
-    public void initialize(CoreMessage command, CommandFingerprint fingerprint, TradingCore.SourceKey sourceKey, long timestamp, long position, long beforeRevision, long checkpoint, long identityCheckpoint) {
+
+    public void initialize(
+            CoreMessage command,
+            CommandFingerprint fingerprint,
+            TradingCore.SourceKey sourceKey,
+            long timestamp,
+            long position,
+            long beforeRevision,
+            long checkpoint,
+            long identityCheckpoint) {
         CoreGuards.rejectStateIf(active, "direct command slot is occupied");
         this.command = Objects.requireNonNull(command);
         this.fingerprint = Objects.requireNonNull(fingerprint);
@@ -74,97 +94,180 @@ public final class DirectOrderCommand {
         commitFenceClusterPosition = position;
         active = true;
     }
-    public boolean hasControlWork() { return controlWork != null; }
-    public void result(ResponseStatus status, CoreResultCode resultCode) { this.status = status; this.resultCode = resultCode; }
-    public void markFinalizationPrepared() { finalizationPrepared = true; }
-    public void clearFinalizationPrepared() { finalizationPrepared = false; }
-    public void clearCommitEvent() { commitEvent = null; }
+
+    public boolean hasControlWork() {
+        return controlWork != null;
+    }
+
+    public void result(ResponseStatus status, CoreResultCode resultCode) {
+        this.status = status;
+        this.resultCode = resultCode;
+    }
+
+    public void markFinalizationPrepared() {
+        finalizationPrepared = true;
+    }
+
+    public void clearFinalizationPrepared() {
+        finalizationPrepared = false;
+    }
+
+    public void clearCommitEvent() {
+        commitEvent = null;
+    }
+
     public void deferControl(BooleanSupplier work) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         controlWork = Objects.requireNonNull(work);
     }
+
     public void deferFundingControl(FundingSettlementService.FundingWork work) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         reusableFundingWork = Objects.requireNonNull(work);
         controlWork = fundingControl;
     }
-    public void deferRiskScanControl(RiskScanner risk, int symbolId, String instrumentId, int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
+
+    public void deferRiskScanControl(
+            RiskScanner risk,
+            int symbolId,
+            String instrumentId,
+            int maxUsers,
+            int pendingBefore,
+            long startedAt,
+            long beforeRevision) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        riskScanControl.prepare(risk, symbolId, instrumentId, maxUsers, pendingBefore, startedAt, beforeRevision);
+        riskScanControl.prepare(
+                risk, symbolId, instrumentId, maxUsers, pendingBefore, startedAt, beforeRevision);
         controlWork = riskScanControl;
     }
+
     public void deferAdlControl(AdlService.AdlWork work) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         reusableAdlWork = Objects.requireNonNull(work);
         controlWork = adlControl;
     }
+
     public void deferLiquidationResolutionControl(LiquidationService.ResolutionWork work) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         reusableResolutionWork = Objects.requireNonNull(work);
         controlWork = liquidationResolutionControl;
     }
-    public LiquidationService.ResolutionWork reusableLiquidationResolutionWork() { return reusableResolutionWork; }
+
+    public LiquidationService.ResolutionWork reusableLiquidationResolutionWork() {
+        return reusableResolutionWork;
+    }
+
     public RiskScanner reusableRiskScanCoordinator(int maxUsers) {
         if (reusableRiskCoordinator == null) {
-            reusableRiskCoordinator = new RiskScanner(maxUsers, owner.positionUserIndex(), owner.accountBook(), owner.identities());
+            reusableRiskCoordinator =
+                    new RiskScanner(
+                            maxUsers,
+                            owner.positionUserIndex(),
+                            owner.accountBook(),
+                            owner.identities());
         } else reusableRiskCoordinator.resetForCommand(maxUsers);
         return reusableRiskCoordinator;
     }
+
     public void deferBalanceAdjustment(long userId, String asset, long deltaUnits) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        accountControl.prepareBalanceAdjustment(owner.accountBook(), owner.identities(), userId, asset, deltaUnits);
+        accountControl.prepareBalanceAdjustment(
+                owner.accountBook(), owner.identities(), userId, asset, deltaUnits);
         controlWork = accountControlWork;
     }
+
     public void deferTransferOut(long userId, TransferFundsCommand command) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.prepareTransferOut(owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
+
     public void deferTransferComplete(long userId, long transferId) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.prepareTransferCompletion(owner.accountBook(), userId, transferId);
         controlWork = accountControlWork;
     }
+
     public void deferLeverageChange(long userId, UpdateLeverageCommand command) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        accountControl.prepareLeverageChange(owner.accountBook(), owner.identities(), userId, command);
+        accountControl.prepareLeverageChange(
+                owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
+
     public void deferPositionModeChange(long userId, UpdatePositionModeCommand command) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         accountControl.preparePositionModeChange(owner.accountBook(), userId, command);
         controlWork = accountControlWork;
     }
+
     public void deferPositionMarginAdjustment(long userId, AdjustPositionMarginCommand command) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        accountControl.preparePositionMarginAdjustment(owner.accountBook(), owner.identities(), userId, command);
+        accountControl.preparePositionMarginAdjustment(
+                owner.accountBook(), owner.identities(), userId, command);
         controlWork = accountControlWork;
     }
-    public void deferTriggerMutationControl(long userId, TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2, long arg3, boolean flag, String text) {
+
+    public void deferTriggerMutationControl(
+            long userId,
+            TriggerOrderCommands.Mutation mutation,
+            long triggerOrderId,
+            long arg1,
+            long arg2,
+            long arg3,
+            boolean flag,
+            String text) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        triggerControl.prepareMutation(userId, mutation, triggerOrderId, arg1, arg2, arg3, flag, text);
-        owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        triggerControl.prepareMutation(
+                userId, mutation, triggerOrderId, arg1, arg2, arg3, flag, text);
+        owner.accountBook()
+                .dispatchControlLanes(
+                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
         controlWork = triggerControl;
     }
-    public void deferTriggerUpsertControl(long userId, CoreTriggerOrderStateView trigger, int symbolId, long positionKey, boolean instrumentSettled) {
+
+    public void deferTriggerUpsertControl(
+            long userId,
+            CoreTriggerOrderStateView trigger,
+            int symbolId,
+            long positionKey,
+            boolean instrumentSettled) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        triggerControl.prepareTriggerUpsert(userId, trigger, symbolId, positionKey, instrumentSettled);
-        owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        triggerControl.prepareTriggerUpsert(
+                userId, trigger, symbolId, positionKey, instrumentSettled);
+        owner.accountBook()
+                .dispatchControlLanes(
+                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
         controlWork = triggerControl;
     }
-    public void deferTriggerOcoPairControl(long userId, CoreTriggerOrderStateView first, CoreTriggerOrderStateView second, int symbolId, long positionKey, boolean instrumentSettled) {
+
+    public void deferTriggerOcoPairControl(
+            long userId,
+            CoreTriggerOrderStateView first,
+            CoreTriggerOrderStateView second,
+            int symbolId,
+            long positionKey,
+            boolean instrumentSettled) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
-        triggerControl.prepareTriggerUpsert(userId, first, symbolId, positionKey, instrumentSettled);
+        triggerControl.prepareTriggerUpsert(
+                userId, first, symbolId, positionKey, instrumentSettled);
         triggerControl.secondTrigger = second;
-        owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        owner.accountBook()
+                .dispatchControlLanes(
+                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
         controlWork = triggerControl;
     }
-    public void deferAlgoUpsertControl(long userId, CoreAlgoOrderCommand algo, int symbolId, long clusterTimestamp) {
+
+    public void deferAlgoUpsertControl(
+            long userId, CoreAlgoOrderCommand algo, int symbolId, long clusterTimestamp) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareAlgoUpsert(userId, algo, symbolId, clusterTimestamp);
-        owner.accountBook().dispatchControlLanes(1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        owner.accountBook()
+                .dispatchControlLanes(
+                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
         controlWork = triggerControl;
     }
+
     public CoreResponse poll() {
         owner.assertOwner();
         CoreGuards.rejectStateIf(!active, "no pending direct command");
@@ -185,17 +288,35 @@ public final class DirectOrderCommand {
             }
             controlWork = null;
         }
-        if (status != ResponseStatus.APPLIED && (owner.commits.publication.dirty() || owner.accountBook().revision() != beforeRevision || owner.accountBook().hasUncommittedCommandChanges())) {
+        if (status != ResponseStatus.APPLIED
+                && (owner.commits.publication.dirty()
+                        || owner.accountBook().revision() != beforeRevision
+                        || owner.accountBook().hasUncommittedCommandChanges())) {
             if (controlWork == null) {
                 owner.commits.publication.clearBatchState();
-                controlWork = owner.accountBook().beginCommandRollback(checkpoint, Math.incrementExact(owner.appliedCommandCount()));
+                controlWork =
+                        owner.accountBook()
+                                .beginCommandRollback(
+                                        checkpoint,
+                                        Math.incrementExact(owner.appliedCommandCount()));
             }
             if (!controlWork.getAsBoolean()) return null;
             owner.identities().rollbackPositionKeys(identityCheckpoint);
             controlWork = null;
         }
-        return owner.finishDirectCommand(command, commitFenceTimestamp, commitFenceClusterPosition, sourceKey, fingerprint, beforeRevision, checkpoint, identityCheckpoint, status, resultCode);
+        return owner.finishDirectCommand(
+                command,
+                commitFenceTimestamp,
+                commitFenceClusterPosition,
+                sourceKey,
+                fingerprint,
+                beforeRevision,
+                checkpoint,
+                identityCheckpoint,
+                status,
+                resultCode);
     }
+
     public void clear() {
         riskScanControl.clear();
         accountControl.clear();
@@ -215,7 +336,8 @@ public final class DirectOrderCommand {
 
     /** 资金费工作完成后的 Owner 收集步骤，整理进度和受影响用户。 */
     private final class FundingControlContinuation implements BooleanSupplier {
-        @Override public boolean getAsBoolean() {
+        @Override
+        public boolean getAsBoolean() {
             var work = reusableFundingWork;
             if (!work.poll()) return false;
             var result = work.result();
@@ -237,7 +359,15 @@ public final class DirectOrderCommand {
         private long startedAt;
         private long beforeRevision;
         private BooleanSupplier triggers;
-        void prepare(RiskScanner risk, int symbolId, String instrumentId, int maxUsers, int pendingBefore, long startedAt, long beforeRevision) {
+
+        void prepare(
+                RiskScanner risk,
+                int symbolId,
+                String instrumentId,
+                int maxUsers,
+                int pendingBefore,
+                long startedAt,
+                long beforeRevision) {
             this.risk = risk;
             this.symbolId = symbolId;
             this.instrumentId = Objects.requireNonNull(instrumentId);
@@ -247,17 +377,27 @@ public final class DirectOrderCommand {
             this.beforeRevision = beforeRevision;
             this.triggers = null;
         }
+
         void clear() {
-            risk = null; instrumentId = null; triggers = null;
-            symbolId = maxUsers = pendingBefore = 0; startedAt = beforeRevision = 0;
+            risk = null;
+            instrumentId = null;
+            triggers = null;
+            symbolId = maxUsers = pendingBefore = 0;
+            startedAt = beforeRevision = 0;
         }
-        @Override public boolean getAsBoolean() {
+
+        @Override
+        public boolean getAsBoolean() {
             if (triggers == null) {
                 if (risk != null && !risk.poll()) return false;
-                if (owner.accountBook().revision() != beforeRevision) owner.requestCommitPublication();
+                if (owner.accountBook().revision() != beforeRevision)
+                    owner.requestCommitPublication();
                 int remaining = maxUsers - (risk == null ? 0 : risk.completedWork());
                 var completedScan = owner.accountBook().riskScan(symbolId);
-                triggers = remaining > 0 && completedScan != null && !completedScan.triggerComplete() ? owner.pendingTriggerScan(instrumentId, remaining) : COMPLETE_CONTROL;
+                triggers =
+                        remaining > 0 && completedScan != null && !completedScan.triggerComplete()
+                                ? owner.pendingTriggerScan(instrumentId, remaining)
+                                : COMPLETE_CONTROL;
             }
             if (!triggers.getAsBoolean()) return false;
             owner.logRiskScan("continuation", instrumentId, maxUsers, pendingBefore, startedAt);
@@ -267,7 +407,8 @@ public final class DirectOrderCommand {
 
     /** 在 Owner 轮询自动减仓工作完成并请求发布的固定续步。 */
     private final class AdlControlContinuation implements BooleanSupplier {
-        @Override public boolean getAsBoolean() {
+        @Override
+        public boolean getAsBoolean() {
             var work = reusableAdlWork;
             if (!work.getAsBoolean()) return false;
             owner.requestCommitPublication();
@@ -277,7 +418,8 @@ public final class DirectOrderCommand {
 
     /** 在 Owner 收集强平结果确认工作并请求发布的固定续步。 */
     private final class LiquidationResolutionControlContinuation implements BooleanSupplier {
-        @Override public boolean getAsBoolean() {
+        @Override
+        public boolean getAsBoolean() {
             var work = reusableResolutionWork;
             if (!work.getAsBoolean()) return false;
             owner.requestCommitPublication();
@@ -300,41 +442,125 @@ public final class DirectOrderCommand {
         private int symbolId;
         private long positionKey;
         private boolean instrumentSettled;
-        void prepareMutation(long userId, TriggerOrderCommands.Mutation mutation, long triggerOrderId, long arg1, long arg2, long arg3, boolean flag, String text) {
-            clear(); kind = MUTATION; this.userId = userId;
-            this.mutation = Objects.requireNonNull(mutation); this.triggerOrderId = triggerOrderId;
-            this.arg1 = arg1; this.arg2 = arg2; this.arg3 = arg3; this.flag = flag; this.text = text;
+
+        void prepareMutation(
+                long userId,
+                TriggerOrderCommands.Mutation mutation,
+                long triggerOrderId,
+                long arg1,
+                long arg2,
+                long arg3,
+                boolean flag,
+                String text) {
+            clear();
+            kind = MUTATION;
+            this.userId = userId;
+            this.mutation = Objects.requireNonNull(mutation);
+            this.triggerOrderId = triggerOrderId;
+            this.arg1 = arg1;
+            this.arg2 = arg2;
+            this.arg3 = arg3;
+            this.flag = flag;
+            this.text = text;
         }
-        void prepareTriggerUpsert(long userId, CoreTriggerOrderStateView trigger, int symbolId, long positionKey, boolean instrumentSettled) {
-            clear(); kind = TRIGGER_UPSERT;
-            this.userId = userId; this.trigger = Objects.requireNonNull(trigger); this.symbolId = symbolId;
-            this.positionKey = positionKey; this.instrumentSettled = instrumentSettled;
+
+        void prepareTriggerUpsert(
+                long userId,
+                CoreTriggerOrderStateView trigger,
+                int symbolId,
+                long positionKey,
+                boolean instrumentSettled) {
+            clear();
+            kind = TRIGGER_UPSERT;
+            this.userId = userId;
+            this.trigger = Objects.requireNonNull(trigger);
+            this.symbolId = symbolId;
+            this.positionKey = positionKey;
+            this.instrumentSettled = instrumentSettled;
         }
-        void prepareAlgoUpsert(long userId, CoreAlgoOrderCommand algo, int symbolId, long clusterTimestamp) {
-            clear(); kind = ALGO_UPSERT;
-            this.userId = userId; this.algo = Objects.requireNonNull(algo); this.symbolId = symbolId; this.arg1 = clusterTimestamp;
+
+        void prepareAlgoUpsert(
+                long userId, CoreAlgoOrderCommand algo, int symbolId, long clusterTimestamp) {
+            clear();
+            kind = ALGO_UPSERT;
+            this.userId = userId;
+            this.algo = Objects.requireNonNull(algo);
+            this.symbolId = symbolId;
+            this.arg1 = clusterTimestamp;
         }
+
         void clear() {
-            kind = 0; mutation = null; trigger = null; secondTrigger = null; algo = null; text = null;
+            kind = 0;
+            mutation = null;
+            trigger = null;
+            secondTrigger = null;
+            algo = null;
+            text = null;
             userId = triggerOrderId = arg1 = arg2 = arg3 = positionKey = 0;
-            flag = instrumentSettled = false; symbolId = 0;
+            flag = instrumentSettled = false;
+            symbolId = 0;
         }
-        @Override public Object apply(int ignoredLaneId) {
+
+        @Override
+        public Object apply(int ignoredLaneId) {
             var accountBook = owner.accountBook();
             return switch (kind) {
-                case MUTATION -> switch (mutation) {
-                    case CANCEL -> accountBook.triggerOrders().cancelTriggerOrder(userId, triggerOrderId);
-                    case CLAIM -> accountBook.triggerOrders().claimTriggerOrder(triggerOrderId, arg1, arg2, arg3);
-                    case COMPLETE -> accountBook.triggerOrders().completeTriggerOrder(triggerOrderId, flag, arg1, Objects.requireNonNullElse(text, ""), arg2);
-                    case TRAILING -> accountBook.triggerOrders().updateTrailingTriggerOrder(triggerOrderId, arg1, arg2, arg3);
-                    case EXPIRE -> accountBook.triggerOrders().expireTriggerOrder(triggerOrderId, arg1);
-                    case RETRY -> accountBook.triggerOrders().retryTriggerOrder(triggerOrderId, arg1, arg2);
-                };
+                case MUTATION ->
+                        switch (mutation) {
+                            case CANCEL ->
+                                    accountBook
+                                            .triggerOrders()
+                                            .cancelTriggerOrder(userId, triggerOrderId);
+                            case CLAIM ->
+                                    accountBook
+                                            .triggerOrders()
+                                            .claimTriggerOrder(triggerOrderId, arg1, arg2, arg3);
+                            case COMPLETE ->
+                                    accountBook
+                                            .triggerOrders()
+                                            .completeTriggerOrder(
+                                                    triggerOrderId,
+                                                    flag,
+                                                    arg1,
+                                                    Objects.requireNonNullElse(text, ""),
+                                                    arg2);
+                            case TRAILING ->
+                                    accountBook
+                                            .triggerOrders()
+                                            .updateTrailingTriggerOrder(
+                                                    triggerOrderId, arg1, arg2, arg3);
+                            case EXPIRE ->
+                                    accountBook
+                                            .triggerOrders()
+                                            .expireTriggerOrder(triggerOrderId, arg1);
+                            case RETRY ->
+                                    accountBook
+                                            .triggerOrders()
+                                            .retryTriggerOrder(triggerOrderId, arg1, arg2);
+                        };
                 case TRIGGER_UPSERT -> {
-                    if (secondTrigger == null) accountBook.triggerOrders().upsertTriggerOrder(userId, trigger, symbolId, positionKey, instrumentSettled);
-                    else accountBook.triggerOrders().placeOcoPair(userId, trigger, secondTrigger, symbolId, positionKey, instrumentSettled);
-                    yield secondTrigger == null ? accountBook.triggerOrder(trigger.triggerOrderId()).view() : java.util.List.of(accountBook.triggerOrder(trigger.triggerOrderId()).view(),
-                                    accountBook.triggerOrder(secondTrigger.triggerOrderId()).view());
+                    if (secondTrigger == null)
+                        accountBook
+                                .triggerOrders()
+                                .upsertTriggerOrder(
+                                        userId, trigger, symbolId, positionKey, instrumentSettled);
+                    else
+                        accountBook
+                                .triggerOrders()
+                                .placeOcoPair(
+                                        userId,
+                                        trigger,
+                                        secondTrigger,
+                                        symbolId,
+                                        positionKey,
+                                        instrumentSettled);
+                    yield secondTrigger == null
+                            ? accountBook.triggerOrder(trigger.triggerOrderId()).view()
+                            : java.util.List.of(
+                                    accountBook.triggerOrder(trigger.triggerOrderId()).view(),
+                                    accountBook
+                                            .triggerOrder(secondTrigger.triggerOrderId())
+                                            .view());
                 }
                 case ALGO_UPSERT -> {
                     accountBook.upsertAlgoOrder(userId, algo, symbolId, arg1);
@@ -343,16 +569,24 @@ public final class DirectOrderCommand {
                 default -> throw new IllegalStateException("unknown trigger continuation");
             };
         }
-        @Override public boolean getAsBoolean() {
+
+        @Override
+        public boolean getAsBoolean() {
             if (!owner.accountBook().pollControlLanes()) return false;
-            Object result = owner.accountBook().controlLaneResult(owner.accountBook().topology().accountLaneId(userId));
+            Object result =
+                    owner.accountBook()
+                            .controlLaneResult(
+                                    owner.accountBook().topology().accountLaneId(userId));
             if (kind == MUTATION) {
                 if (Boolean.TRUE.equals(result)) owner.requestCommitPublication();
             } else if (kind == TRIGGER_UPSERT) {
                 owner.requestCommitPublication();
-                if (secondTrigger == null) owner.resultBuilder.commandTriggerOrderViews = java.util.List.of((CoreTriggerOrderStateView) result);
+                if (secondTrigger == null)
+                    owner.resultBuilder.commandTriggerOrderViews =
+                            java.util.List.of((CoreTriggerOrderStateView) result);
                 else {
-                    @SuppressWarnings("unchecked") var views = (java.util.List<CoreTriggerOrderStateView>) result;
+                    @SuppressWarnings("unchecked")
+                    var views = (java.util.List<CoreTriggerOrderStateView>) result;
                     owner.resultBuilder.commandTriggerOrderViews = views;
                 }
             } else owner.requestCommitPublication();

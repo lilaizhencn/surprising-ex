@@ -16,23 +16,43 @@ public class IndexInstrumentConfigService {
     private final IndexInstrumentConfigLoader configLoader;
     private final ExternalSpotWebSocketManager webSocketManager;
     private volatile List<IndexPriceProperties.SymbolConfig> symbols = List.of();
-    public IndexInstrumentConfigService(IndexInstrumentConfigLoader configLoader) { this(configLoader, null); }
+
+    public IndexInstrumentConfigService(IndexInstrumentConfigLoader configLoader) {
+        this(configLoader, null);
+    }
+
     @Autowired
-    public IndexInstrumentConfigService(IndexInstrumentConfigLoader configLoader,
-                                        @Autowired(required = false) ExternalSpotWebSocketManager webSocketManager) {
+    public IndexInstrumentConfigService(
+            IndexInstrumentConfigLoader configLoader,
+            @Autowired(required = false) ExternalSpotWebSocketManager webSocketManager) {
         this.configLoader = configLoader;
         this.webSocketManager = webSocketManager;
-        if (webSocketManager != null) { webSocketManager.registerConfigService(this); }
+        if (webSocketManager != null) {
+            webSocketManager.registerConfigService(this);
+        }
     }
+
     @Order(Ordered.HIGHEST_PRECEDENCE)
     @EventListener(ContextRefreshedEvent.class)
-    public void onApplicationReady() { refresh(); }
-    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
-        if (event != null) { refresh(); }
+    public void onApplicationReady() {
+        refresh();
     }
+
+    @EventListener
+    public void onInstrumentEvent(InstrumentEvent event) {
+        if (event != null) {
+            refresh();
+        }
+    }
+
     public void refresh() {
         symbols = List.copyOf(configLoader.load());
-        if (webSocketManager != null) { webSocketManager.refreshConnections(); }
+        if (webSocketManager != null) {
+            webSocketManager.refreshConnections();
+        }
     }
-    public List<IndexPriceProperties.SymbolConfig> symbols() { return symbols; }
+
+    public List<IndexPriceProperties.SymbolConfig> symbols() {
+        return symbols;
+    }
 }

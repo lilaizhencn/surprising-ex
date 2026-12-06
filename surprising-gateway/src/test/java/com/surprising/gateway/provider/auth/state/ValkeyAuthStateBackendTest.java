@@ -28,8 +28,11 @@ class ValkeyAuthStateBackendTest {
 
     @BeforeEach
     void setUp() {
-        factory = new LettuceConnectionFactory(new RedisStandaloneConfiguration("127.0.0.1",
-                Integer.parseInt(System.getenv("GATEWAY_LIMIT_TEST_REDIS_PORT"))));
+        factory =
+                new LettuceConnectionFactory(
+                        new RedisStandaloneConfiguration(
+                                "127.0.0.1",
+                                Integer.parseInt(System.getenv("GATEWAY_LIMIT_TEST_REDIS_PORT"))));
         factory.afterPropertiesSet();
         factory.start();
         redis = new StringRedisTemplate(factory);
@@ -53,18 +56,38 @@ class ValkeyAuthStateBackendTest {
     void 会话和用户使用滑动过期_常驻用户没有过期时间() {
         state.putUser(AuthStateFixture.user(用户, "NORMAL", List.of("USER"), List.of("a.b")));
         long now = System.currentTimeMillis();
-        state.startSession(new SessionState(会话, 用户, null, now, 7 * 86400L, now), Duration.ofDays(7));
-        assertThat(redis.getExpire("auth:session:" + 会话, java.util.concurrent.TimeUnit.SECONDS)).isBetween(7 * 86400L - 5, 7 * 86400L);
-        assertThat(redis.getExpire("auth:user:" + 用户, java.util.concurrent.TimeUnit.SECONDS)).isBetween(7 * 86400L - 5, 7 * 86400L);
+        state.startSession(
+                new SessionState(会话, 用户, null, now, 7 * 86400L, now), Duration.ofDays(7));
+        assertThat(redis.getExpire("auth:session:" + 会话, java.util.concurrent.TimeUnit.SECONDS))
+                .isBetween(7 * 86400L - 5, 7 * 86400L);
+        assertThat(redis.getExpire("auth:user:" + 用户, java.util.concurrent.TimeUnit.SECONDS))
+                .isBetween(7 * 86400L - 5, 7 * 86400L);
         assertThat(state.user(用户).permissions()).containsExactly("a.b");
 
-        state.putUser(new UserState(用户, "maker", null, null, java.time.Instant.EPOCH, "NORMAL", List.of("USER"),
-                List.of(), new java.util.LinkedHashSet<>(), new java.util.LinkedHashSet<>(), true));
+        state.putUser(
+                new UserState(
+                        用户,
+                        "maker",
+                        null,
+                        null,
+                        java.time.Instant.EPOCH,
+                        "NORMAL",
+                        List.of("USER"),
+                        List.of(),
+                        new java.util.LinkedHashSet<>(),
+                        new java.util.LinkedHashSet<>(),
+                        true));
         assertThat(redis.getExpire("auth:user:" + 用户)).isEqualTo(-1L);
-        assertThat(backend.renewSession("auth:session:" + 会话, "auth:user:" + 用户, Duration.ofHours(1), now)).isTrue();
+        assertThat(
+                        backend.renewSession(
+                                "auth:session:" + 会话, "auth:user:" + 用户, Duration.ofHours(1), now))
+                .isTrue();
         assertThat(redis.getExpire("auth:session:" + 会话)).isLessThanOrEqualTo(3600L);
         assertThat(redis.getExpire("auth:user:" + 用户)).as("常驻用户不被续期脚本加上过期时间").isEqualTo(-1L);
-        assertThat(backend.renewSession("auth:session:none", "auth:user:" + 用户, Duration.ofHours(1), now)).isFalse();
+        assertThat(
+                        backend.renewSession(
+                                "auth:session:none", "auth:user:" + 用户, Duration.ofHours(1), now))
+                .isFalse();
     }
 
     @Test
@@ -75,12 +98,20 @@ class ValkeyAuthStateBackendTest {
         state.startSession(new SessionState(会话, 用户, null, now, 3600, now), Duration.ofHours(1));
         assertThat(other.session(会话)).isNotNull();
         state.endSessions(List.of(会话));
-        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(other.session(会话)).isNull());
+        await().atMost(Duration.ofSeconds(3))
+                .untilAsserted(() -> assertThat(other.session(会话)).isNull());
     }
 
     @Test
     void API_Key哈希原样往返且没有过期时间() {
-        var key = new ApiKeyState("sx_contract", java.util.UUID.randomUUID(), 用户, "READ,TRADE", "203.0.113.7", "cipher-text");
+        var key =
+                new ApiKeyState(
+                        "sx_contract",
+                        java.util.UUID.randomUUID(),
+                        用户,
+                        "READ,TRADE",
+                        "203.0.113.7",
+                        "cipher-text");
         state.putApiKey(key);
         var loaded = new AuthState(backend, new GatewayProperties()).apiKey("sx_contract");
         assertThat(loaded).isEqualTo(key);
@@ -93,7 +124,8 @@ class ValkeyAuthStateBackendTest {
         broken.afterPropertiesSet();
         try {
             var offline = new ValkeyAuthStateBackend(new StringRedisTemplate(broken));
-            assertThatThrownBy(() -> offline.hashGet("auth:user:1")).isInstanceOf(AuthStateUnavailableException.class);
+            assertThatThrownBy(() -> offline.hashGet("auth:user:1"))
+                    .isInstanceOf(AuthStateUnavailableException.class);
         } finally {
             broken.destroy();
         }

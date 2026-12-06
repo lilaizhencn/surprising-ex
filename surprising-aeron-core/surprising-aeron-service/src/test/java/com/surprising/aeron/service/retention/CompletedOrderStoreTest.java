@@ -56,7 +56,7 @@ class CompletedOrderStoreTest {
         assertThat(store.size()).isEqualTo(2);
     }
 
-    private record Value(long user, String client) { }
+    private record Value(long user, String client) {}
 
     @Test
     void growthWrapAndClientCollisionsMatchFifoReferenceBytes() throws Exception {
@@ -74,7 +74,10 @@ class CompletedOrderStoreTest {
                 assertThat(bytes(store)).isEqualTo(bytes(reference));
                 for (var entry : reference.entrySet()) {
                     assertThat(store.contains(entry.getKey())).isTrue();
-                    assertThat(store.containsClient(entry.getValue().user(), entry.getValue().client())).isTrue();
+                    assertThat(
+                                    store.containsClient(
+                                            entry.getValue().user(), entry.getValue().client()))
+                            .isTrue();
                 }
             }
         }
@@ -82,7 +85,8 @@ class CompletedOrderStoreTest {
         assertThat(snapshot).isEqualTo(bytes(reference));
         store.trim(0);
         assertThat(store.size()).isZero();
-        for (var value : reference.values()) assertThat(store.containsClient(value.user(), value.client())).isFalse();
+        for (var value : reference.values())
+            assertThat(store.containsClient(value.user(), value.client())).isFalse();
     }
 
     private static byte[] bytes(CompletedOrderStore store) throws Exception {

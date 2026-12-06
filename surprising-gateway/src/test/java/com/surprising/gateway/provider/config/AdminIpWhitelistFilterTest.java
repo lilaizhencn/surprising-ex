@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.config;
 
-import com.surprising.gateway.provider.interceptor.AdminIpWhitelistFilter;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.gateway.provider.interceptor.AdminIpWhitelistFilter;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.util.List;
@@ -32,7 +31,8 @@ class AdminIpWhitelistFilterTest {
         GatewayProperties properties = new GatewayProperties();
         properties.getSecurity().setAdminIpAllowlist(List.of("10.0.0.0/8"));
         AdminIpWhitelistFilter filter = new AdminIpWhitelistFilter(properties);
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/gateway/trading-market/orderbook");
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("GET", "/api/v1/gateway/trading-market/orderbook");
         request.setRemoteAddr("203.0.113.10");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -47,7 +47,8 @@ class AdminIpWhitelistFilterTest {
         properties.getSecurity().setAdminIpAllowlist(List.of("10.8.0.0/16"));
         properties.getSecurity().setTrustedProxyIpAllowlist(List.of("192.0.2.0/24"));
         AdminIpWhitelistFilter filter = new AdminIpWhitelistFilter(properties);
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/admin/gateway/account");
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("GET", "/api/v1/admin/gateway/account");
         request.setRemoteAddr("192.0.2.10");
         request.addHeader("X-Forwarded-For", "198.51.100.24, 10.8.2.3");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -58,7 +59,8 @@ class AdminIpWhitelistFilterTest {
     }
 
     @Test
-    void appendedForwardedIpCannotBeSpoofedByLeftmostHeaderValue() throws ServletException, IOException {
+    void appendedForwardedIpCannotBeSpoofedByLeftmostHeaderValue()
+            throws ServletException, IOException {
         GatewayProperties properties = new GatewayProperties();
         properties.getSecurity().setAdminIpAllowlist(List.of("10.8.0.0/16"));
         properties.getSecurity().setTrustedProxyIpAllowlist(List.of("192.0.2.0/24"));

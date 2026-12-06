@@ -24,21 +24,52 @@ class AeronClientPoolTest {
 
     @Test
     void rejectsInvalidConfigurationBeforeOpeningConnections() {
-        assertThatIllegalArgumentException().isThrownBy(() -> new AeronClientPool("order", ProductLine.SPOT,
-                List.of("localhost", "localhost"), "localhost", Duration.ofSeconds(1), 1));
-        assertThatIllegalArgumentException().isThrownBy(() -> new AeronClientPool("order", ProductLine.SPOT,
-                List.of("localhost", "localhost", "localhost"), "localhost", Duration.ZERO, 1));
-        assertThatIllegalArgumentException().isThrownBy(() -> new AeronClientPool("order", ProductLine.SPOT,
-                List.of("localhost", "localhost", "localhost"), "localhost", Duration.ofSeconds(1), 0));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new AeronClientPool(
+                                "order",
+                                ProductLine.SPOT,
+                                List.of("localhost", "localhost"),
+                                "localhost",
+                                Duration.ofSeconds(1),
+                                1));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new AeronClientPool(
+                                "order",
+                                ProductLine.SPOT,
+                                List.of("localhost", "localhost", "localhost"),
+                                "localhost",
+                                Duration.ZERO,
+                                1));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        new AeronClientPool(
+                                "order",
+                                ProductLine.SPOT,
+                                List.of("localhost", "localhost", "localhost"),
+                                "localhost",
+                                Duration.ofSeconds(1),
+                                0));
     }
 
     @Test
     void rejectsMessageTypesWithTheWrongWireKindWithoutConnecting() {
         try (AeronClientPool pool = pool()) {
-            assertThatIllegalArgumentException().isThrownBy(() -> pool.command(CoreMessageType.USER_STATE_QUERY,
-                    UUID.randomUUID(), 1, new byte[0]));
-            assertThatIllegalArgumentException().isThrownBy(() -> pool.query(CoreMessageType.ADJUST_BALANCE,
-                    UUID.randomUUID(), 1, new byte[0]));
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() ->
+                            pool.command(
+                                    CoreMessageType.USER_STATE_QUERY,
+                                    UUID.randomUUID(),
+                                    1,
+                                    new byte[0]));
+            assertThatIllegalArgumentException()
+                    .isThrownBy(() ->
+                            pool.query(
+                                    CoreMessageType.ADJUST_BALANCE,
+                                    UUID.randomUUID(),
+                                    1,
+                                    new byte[0]));
         }
     }
 
@@ -48,8 +79,13 @@ class AeronClientPoolTest {
         pool.close();
         pool.close();
 
-        assertThatIllegalStateException().isThrownBy(() -> pool.query(CoreMessageType.USER_STATE_QUERY,
-                    UUID.randomUUID(), 1, new byte[0]));
+        assertThatIllegalStateException()
+                .isThrownBy(() ->
+                        pool.query(
+                                CoreMessageType.USER_STATE_QUERY,
+                                UUID.randomUUID(),
+                                1,
+                                new byte[0]));
     }
 
     @Test
@@ -57,22 +93,36 @@ class AeronClientPoolTest {
         AeronClientPool pool = pool();
         pool.close();
 
-        assertThat(pool.tryCommandOnce(CoreMessageType.APPLY_MARK_PRICE, UUID.randomUUID(), 0, new byte[0]))
+        assertThat(
+                        pool.tryCommandOnce(
+                                CoreMessageType.APPLY_MARK_PRICE,
+                                UUID.randomUUID(),
+                                0,
+                                new byte[0]))
                 .isEqualTo(AeronClientPool.TryCommandResult.CLOSED);
     }
 
     @Test
     void hasNoRequestOrConnectionExecutor() {
-        assertThat(Arrays.stream(AeronClientPool.class.getDeclaredFields()).map(java.lang.reflect.Field::getName))
+        assertThat(
+                        Arrays.stream(AeronClientPool.class.getDeclaredFields())
+                                .map(java.lang.reflect.Field::getName))
                 .doesNotContain("commandExecutor", "connectionExecutor");
     }
 
     @Test
     void tryCommandOnceDoesNotWaitForClusterConnection() {
         try (AeronClientPool pool = pool(Duration.ofMillis(100), 1)) {
-            assertTimeoutPreemptively(Duration.ofSeconds(1), () ->
-                    assertThat(pool.tryCommandOnce(CoreMessageType.APPLY_MARK_PRICE, UUID.randomUUID(), 0,
-                            new byte[0])).isEqualTo(AeronClientPool.TryCommandResult.NOT_READY));
+            assertTimeoutPreemptively(
+                    Duration.ofSeconds(1),
+                    () ->
+                            assertThat(
+                                            pool.tryCommandOnce(
+                                                    CoreMessageType.APPLY_MARK_PRICE,
+                                                    UUID.randomUUID(),
+                                                    0,
+                                                    new byte[0]))
+                                    .isEqualTo(AeronClientPool.TryCommandResult.NOT_READY));
         }
     }
 
@@ -86,30 +136,37 @@ class AeronClientPoolTest {
             CountDownLatch ready = new CountDownLatch(workers);
             CountDownLatch start = new CountDownLatch(1);
             try {
-                List<Future<MediaDriver>> futures = java.util.stream.IntStream.range(0, workers)
-                        .mapToObj(index -> executor.submit(() -> {
-                            ready.countDown();
-                            start.await();
-                            try {
-                                return (MediaDriver) method.invoke(pool);
-                            } catch (InvocationTargetException exception) {
-                                Throwable cause = exception.getCause();
-                                if (cause instanceof RuntimeException runtimeException) {
-                                    throw runtimeException;
-                                }
-                                throw exception;
-                            }
-                        }))
-                        .toList();
+                List<Future<MediaDriver>> futures =
+                        java.util.stream.IntStream.range(0, workers)
+                                .mapToObj(index ->
+                                        executor.submit(() -> {
+                                            ready.countDown();
+                                            start.await();
+                                            try {
+                                                return (MediaDriver) method.invoke(pool);
+                                            } catch (InvocationTargetException exception) {
+                                                Throwable cause = exception.getCause();
+                                                if (cause
+                                                        instanceof
+                                                        RuntimeException runtimeException) {
+                                                    throw runtimeException;
+                                                }
+                                                throw exception;
+                                            }
+                                        }))
+                                .toList();
                 assertThat(ready.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
                 start.countDown();
-                Set<MediaDriver> drivers = futures.stream().map(future -> {
-                    try {
-                        return future.get();
-                    } catch (Exception exception) {
-                        throw new RuntimeException(exception);
-                    }
-                }).collect(java.util.stream.Collectors.toSet());
+                Set<MediaDriver> drivers =
+                        futures.stream()
+                                .map(future -> {
+                                    try {
+                                        return future.get();
+                                    } catch (Exception exception) {
+                                        throw new RuntimeException(exception);
+                                    }
+                                })
+                                .collect(java.util.stream.Collectors.toSet());
                 assertThat(drivers).hasSize(1);
             } finally {
                 executor.shutdownNow();
@@ -134,8 +191,12 @@ class AeronClientPoolTest {
     }
 
     private static AeronClientPool pool(Duration responseTimeout, int clientConnections) {
-        return new AeronClientPool("test", ProductLine.SPOT,
-                List.of("localhost", "localhost", "localhost"), "localhost", responseTimeout,
+        return new AeronClientPool(
+                "test",
+                ProductLine.SPOT,
+                List.of("localhost", "localhost", "localhost"),
+                "localhost",
+                responseTimeout,
                 clientConnections);
     }
 }

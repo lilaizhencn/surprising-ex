@@ -11,9 +11,19 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public final class ClusterProbeMain {
     private ClusterProbeMain() {}
+
     public static void main(String[] args) {
-        ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "SPOT"));
-        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).toList();
+        ProductLine productLine =
+                ProductLine.requireExternalCode(
+                        System.getProperty("surprising.aeron.product-line", "SPOT"));
+        List<String> hostnames =
+                Arrays.stream(
+                                System.getProperty(
+                                                "surprising.aeron.hostnames",
+                                                "localhost,localhost,localhost")
+                                        .split(","))
+                        .map(String::trim)
+                        .toList();
         String egressHostname = System.getProperty("surprising.aeron.egress-hostname", "localhost");
         long sourceId = Long.parseLong(System.getProperty("surprising.aeron.source-id", "0"));
         String mode = System.getProperty("surprising.aeron.probe-mode", "query");
@@ -22,18 +32,46 @@ public final class ClusterProbeMain {
         CoreGuards.rejectIf(!queryOnly && !metricsOnly, "probe-mode must be query or metrics");
         long now = System.currentTimeMillis();
         UUID commandId = UUID.randomUUID();
-        CoreMessageHeader header = CoreMessageHeader.query(metricsOnly ? CoreMessageType.LANE_METRICS_QUERY
-                        : CoreMessageType.STATE_HASH_QUERY, commandId, productLine, CommandSource.OPERATIONS, sourceId, now, 0, now, now);
+        CoreMessageHeader header =
+                CoreMessageHeader.query(
+                        metricsOnly
+                                ? CoreMessageType.LANE_METRICS_QUERY
+                                : CoreMessageType.STATE_HASH_QUERY,
+                        commandId,
+                        productLine,
+                        CommandSource.OPERATIONS,
+                        sourceId,
+                        now,
+                        0,
+                        now,
+                        now);
         CoreMessage message = new CoreMessage(header, CoreMessage.EMPTY_PAYLOAD);
-        try (SurprisingAeronClient client = SurprisingAeronClient.connect(productLine, hostnames, egressHostname, Duration.ofSeconds(10))) {
+        try (SurprisingAeronClient client =
+                SurprisingAeronClient.connect(
+                        productLine, hostnames, egressHostname, Duration.ofSeconds(10))) {
             var response = client.submit(message);
             if (metricsOnly) {
-                log.info("{}", CoreLaneMetricsPrometheusFormatter.format(productLine, CoreLaneMetricsCodec.decode(response.data())).stripTrailing());
+                log.info(
+                        "{}",
+                        CoreLaneMetricsPrometheusFormatter.format(
+                                        productLine, CoreLaneMetricsCodec.decode(response.data()))
+                                .stripTrailing());
                 return;
             }
-            long stateHash = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeStateHash(response.data());
-            log.info("{}", String.format(java.util.Locale.ROOT, "status=%s appliedCommandCount=%d stateHash=%016x commandId=%s%n",
-                    response.status(), response.appliedCommandCount(), stateHash, commandId).stripTrailing());
+            long stateHash =
+                    com.surprising.aeron.protocol.CoreStateQueryCodec.decodeStateHash(
+                            response.data());
+            log.info(
+                    "{}",
+                    String.format(
+                                    java.util.Locale.ROOT,
+                                    "status=%s appliedCommandCount=%d stateHash=%016x"
+                                            + " commandId=%s%n",
+                                    response.status(),
+                                    response.appliedCommandCount(),
+                                    stateHash,
+                                    commandId)
+                            .stripTrailing());
         }
     }
 }

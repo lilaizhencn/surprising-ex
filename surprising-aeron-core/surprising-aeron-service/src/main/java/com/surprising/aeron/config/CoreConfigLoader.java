@@ -25,18 +25,27 @@ public final class CoreConfigLoader {
         loadClasspathYaml(map, "application.yml");
         Map<String, String> cli = parseCliArgs(args);
         Map<String, String> sys = readSystemProperties();
-        String activeProfiles = firstNonBlank(sys.get("spring.profiles.active"), cli.get("spring.profiles.active"), map.get("spring.profiles.active"));
+        String activeProfiles =
+                firstNonBlank(
+                        sys.get("spring.profiles.active"),
+                        cli.get("spring.profiles.active"),
+                        map.get("spring.profiles.active"));
         if (activeProfiles != null) {
             for (String profile : activeProfiles.split(",")) {
                 String trimmed = profile.trim();
                 if (!trimmed.isEmpty()) loadClasspathYaml(map, "application-" + trimmed + ".yml");
             }
         }
-        String locations = firstNonBlank(sys.get("spring.config.location"), cli.get("spring.config.location"),
-                sys.get("spring.config.additional-location"), cli.get("spring.config.additional-location"));
+        String locations =
+                firstNonBlank(
+                        sys.get("spring.config.location"),
+                        cli.get("spring.config.location"),
+                        sys.get("spring.config.additional-location"),
+                        cli.get("spring.config.additional-location"));
         if (locations != null) {
             for (String loc : locations.split(",")) {
-                String cleaned = loc.trim().replaceFirst("^optional:", "").replaceFirst("^file:", "");
+                String cleaned =
+                        loc.trim().replaceFirst("^optional:", "").replaceFirst("^file:", "");
                 if (cleaned.isEmpty()) continue;
                 Path path = Path.of(cleaned);
                 if (Files.isRegularFile(path)) loadFileYaml(map, path);
@@ -78,17 +87,46 @@ public final class CoreConfigLoader {
 
     public CoreConfiguration coreConfiguration() {
         CoreConfiguration cfg = new CoreConfiguration();
-        cfg.setMatchingEngines(getInt("surprising.aeron.matching-engines", cfg.getMatchingEngines()));
+        cfg.setMatchingEngines(
+                getInt("surprising.aeron.matching-engines", cfg.getMatchingEngines()));
         cfg.setAccountLanes(getInt("surprising.aeron.account-lanes", cfg.getAccountLanes()));
-        cfg.setAccountLaneSeed(getLong("surprising.aeron.account-lane-seed", cfg.getAccountLaneSeed()));
-        cfg.setMatcherWindowSize(getInt("surprising.aeron.matcher-window-size", cfg.getMatcherWindowSize()));
-        cfg.setMatchingCompletionCapacity(getInt("surprising.aeron.matching-completion-capacity", cfg.getMatchingCompletionCapacity()));
-        cfg.setAccountLaneQueueCapacity(getInt("surprising.aeron.account-lane-queue-capacity", cfg.getAccountLaneQueueCapacity()));
-        cfg.getCpuAffinity().setEnabled(getBoolean("surprising.aeron.cpu-affinity.enabled", cfg.getCpuAffinity().isEnabled()));
-        cfg.getCpuAffinity().setOwnerCpu(getInt("surprising.aeron.cpu-affinity.owner-cpu", cfg.getCpuAffinity().getOwnerCpu()));
-        cfg.getCpuAffinity().setMatcherCpu(getInt("surprising.aeron.cpu-affinity.matcher-cpu", cfg.getCpuAffinity().getMatcherCpu()));
-        cfg.getCpuAffinity().setLane0Cpu(getInt("surprising.aeron.cpu-affinity.lane0-cpu", cfg.getCpuAffinity().getLane0Cpu()));
-        cfg.getCpuAffinity().setLane1Cpu(getInt("surprising.aeron.cpu-affinity.lane1-cpu", cfg.getCpuAffinity().getLane1Cpu()));
+        cfg.setAccountLaneSeed(
+                getLong("surprising.aeron.account-lane-seed", cfg.getAccountLaneSeed()));
+        cfg.setMatcherWindowSize(
+                getInt("surprising.aeron.matcher-window-size", cfg.getMatcherWindowSize()));
+        cfg.setMatchingCompletionCapacity(
+                getInt(
+                        "surprising.aeron.matching-completion-capacity",
+                        cfg.getMatchingCompletionCapacity()));
+        cfg.setAccountLaneQueueCapacity(
+                getInt(
+                        "surprising.aeron.account-lane-queue-capacity",
+                        cfg.getAccountLaneQueueCapacity()));
+        cfg.getCpuAffinity()
+                .setEnabled(
+                        getBoolean(
+                                "surprising.aeron.cpu-affinity.enabled",
+                                cfg.getCpuAffinity().isEnabled()));
+        cfg.getCpuAffinity()
+                .setOwnerCpu(
+                        getInt(
+                                "surprising.aeron.cpu-affinity.owner-cpu",
+                                cfg.getCpuAffinity().getOwnerCpu()));
+        cfg.getCpuAffinity()
+                .setMatcherCpu(
+                        getInt(
+                                "surprising.aeron.cpu-affinity.matcher-cpu",
+                                cfg.getCpuAffinity().getMatcherCpu()));
+        cfg.getCpuAffinity()
+                .setLane0Cpu(
+                        getInt(
+                                "surprising.aeron.cpu-affinity.lane0-cpu",
+                                cfg.getCpuAffinity().getLane0Cpu()));
+        cfg.getCpuAffinity()
+                .setLane1Cpu(
+                        getInt(
+                                "surprising.aeron.cpu-affinity.lane1-cpu",
+                                cfg.getCpuAffinity().getLane1Cpu()));
         String productLine = getString("surprising.aeron.product-line", null);
         if (productLine != null) cfg.setProductLine(productLine);
         cfg.setNodeId(getInt("surprising.aeron.node-id", cfg.getNodeId()));
@@ -110,23 +148,47 @@ public final class CoreConfigLoader {
         int matcherGroupNanos = getInt("surprising.aeron.matcher-group-nanos", 10000);
         int laneInitialEntities = getInt("surprising.aeron.lane-initial-entities", 1024);
         int snapshotMaxBytes = getInt("surprising.aeron.snapshot.max-bytes", 1_073_741_824);
-        Set<Long> selfTradeUsers = parseLongSet(getString("surprising.aeron.self-trade-allowed-users", null));
-        return new CoreRuntimeConfiguration(laneCompletionSpins, maxPendingMatching, snapshotTimeoutSeconds,
-                ownerInputBatchSize, ownerCommandWindow, decoderCacheSlots, matcherGroupSize, matcherGroupNanos,
-                laneInitialEntities, new CoreRuntimeConfiguration.SnapshotLimits(snapshotMaxBytes), selfTradeUsers);
+        Set<Long> selfTradeUsers =
+                parseLongSet(getString("surprising.aeron.self-trade-allowed-users", null));
+        return new CoreRuntimeConfiguration(
+                laneCompletionSpins,
+                maxPendingMatching,
+                snapshotTimeoutSeconds,
+                ownerInputBatchSize,
+                ownerCommandWindow,
+                decoderCacheSlots,
+                matcherGroupSize,
+                matcherGroupNanos,
+                laneInitialEntities,
+                new CoreRuntimeConfiguration.SnapshotLimits(snapshotMaxBytes),
+                selfTradeUsers);
     }
 
     public CoreTransportConfiguration transportConfiguration() {
         int maxSessions = getInt("surprising.aeron.max-concurrent-sessions", 64);
         String threadingRaw = getString("surprising.aeron.core.threading-mode", "");
-        ThreadingMode threadingMode = CoreGuards.isBlank(threadingRaw) ? null : ThreadingMode.valueOf(threadingRaw.trim().toUpperCase(Locale.ROOT));
+        ThreadingMode threadingMode =
+                CoreGuards.isBlank(threadingRaw)
+                        ? null
+                        : ThreadingMode.valueOf(threadingRaw.trim().toUpperCase(Locale.ROOT));
         String idleRaw = getString("surprising.aeron.service.idle-strategy", "");
-        CoreTransportConfiguration.ServiceIdleStrategy idleStrategy = CoreGuards.isBlank(idleRaw) ? null
-                : CoreTransportConfiguration.ServiceIdleStrategy.valueOf(idleRaw.trim().toUpperCase(Locale.ROOT));
-        String ingressChannel = getString("surprising.aeron.cluster-ingress-channel", "aeron:udp?term-length=16m");
-        String archiveLocalControl = getString("surprising.aeron.archive-local-control-channel", "aeron:ipc?term-length=1m");
-        return new CoreTransportConfiguration(maxSessions, new CoreTransportConfiguration.Driver(threadingMode),
-                new CoreTransportConfiguration.Service(idleStrategy), ingressChannel, archiveLocalControl);
+        CoreTransportConfiguration.ServiceIdleStrategy idleStrategy =
+                CoreGuards.isBlank(idleRaw)
+                        ? null
+                        : CoreTransportConfiguration.ServiceIdleStrategy.valueOf(
+                                idleRaw.trim().toUpperCase(Locale.ROOT));
+        String ingressChannel =
+                getString("surprising.aeron.cluster-ingress-channel", "aeron:udp?term-length=16m");
+        String archiveLocalControl =
+                getString(
+                        "surprising.aeron.archive-local-control-channel",
+                        "aeron:ipc?term-length=1m");
+        return new CoreTransportConfiguration(
+                maxSessions,
+                new CoreTransportConfiguration.Driver(threadingMode),
+                new CoreTransportConfiguration.Service(idleStrategy),
+                ingressChannel,
+                archiveLocalControl);
     }
 
     public RealtimeConfiguration realtimeConfiguration() {
@@ -141,11 +203,20 @@ public final class CoreConfigLoader {
     public CoreProjectionExportConfiguration exportConfiguration() {
         CoreProjectionExportConfiguration cfg = new CoreProjectionExportConfiguration();
         cfg.setEnabled(getBoolean("surprising.aeron.export.enabled", cfg.isEnabled()));
-        cfg.setBootstrapServers(getString("surprising.aeron.export.bootstrap-servers", cfg.getBootstrapServers()));
-        cfg.setQueueCapacity(getInt("surprising.aeron.export.queue-capacity", cfg.getQueueCapacity()));
-        cfg.setBatchMaxDelayMillis(getLong("surprising.aeron.export.batch-max-delay-millis", cfg.getBatchMaxDelayMillis()));
-        cfg.setBatchMaxRecords(getInt("surprising.aeron.export.batch-max-records", cfg.getBatchMaxRecords()));
-        cfg.setActivityIntervalMillis(getLong("surprising.aeron.export.activity-interval-millis", cfg.getActivityIntervalMillis()));
+        cfg.setBootstrapServers(
+                getString("surprising.aeron.export.bootstrap-servers", cfg.getBootstrapServers()));
+        cfg.setQueueCapacity(
+                getInt("surprising.aeron.export.queue-capacity", cfg.getQueueCapacity()));
+        cfg.setBatchMaxDelayMillis(
+                getLong(
+                        "surprising.aeron.export.batch-max-delay-millis",
+                        cfg.getBatchMaxDelayMillis()));
+        cfg.setBatchMaxRecords(
+                getInt("surprising.aeron.export.batch-max-records", cfg.getBatchMaxRecords()));
+        cfg.setActivityIntervalMillis(
+                getLong(
+                        "surprising.aeron.export.activity-interval-millis",
+                        cfg.getActivityIntervalMillis()));
         return cfg;
     }
 
@@ -202,7 +273,9 @@ public final class CoreConfigLoader {
     private static Map<String, String> readSystemProperties() {
         Map<String, String> sys = new LinkedHashMap<>();
         for (String name : System.getProperties().stringPropertyNames()) {
-            if (name.startsWith("surprising.") || name.startsWith("spring.") || name.equals("aeron.dir")) {
+            if (name.startsWith("surprising.")
+                    || name.startsWith("spring.")
+                    || name.equals("aeron.dir")) {
                 String value = System.getProperty(name);
                 if (value != null) sys.put(normalizeKey(name), value);
             }
@@ -211,8 +284,12 @@ public final class CoreConfigLoader {
     }
 
     private static void loadClasspathYaml(Map<String, String> target, String resource) {
-        try (InputStream in = CoreConfigLoader.class.getClassLoader().getResourceAsStream(resource)) {
-            if (in != null) parseSimpleYaml(target, new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)));
+        try (InputStream in =
+                CoreConfigLoader.class.getClassLoader().getResourceAsStream(resource)) {
+            if (in != null)
+                parseSimpleYaml(
+                        target,
+                        new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)));
         } catch (IOException ignored) {
             // Optional resource
         }
@@ -226,7 +303,8 @@ public final class CoreConfigLoader {
         }
     }
 
-    static void parseSimpleYaml(Map<String, String> target, BufferedReader reader) throws IOException {
+    static void parseSimpleYaml(Map<String, String> target, BufferedReader reader)
+            throws IOException {
         Deque<int[]> indents = new ArrayDeque<>();
         Deque<String> prefixes = new ArrayDeque<>();
         String line;
@@ -246,7 +324,7 @@ public final class CoreConfigLoader {
             }
             String fullKey = prefixes.isEmpty() ? key : prefixes.peek() + "." + key;
             if (val.isEmpty()) {
-                indents.push(new int[]{indent});
+                indents.push(new int[] {indent});
                 prefixes.push(fullKey);
             } else {
                 target.put(normalizeKey(fullKey), unquote(val));
@@ -261,7 +339,10 @@ public final class CoreConfigLoader {
             char c = line.charAt(i);
             if (c == '\'' && !inDouble) inSingle = !inSingle;
             else if (c == '"' && !inSingle) inDouble = !inDouble;
-            else if (c == '#' && !inSingle && !inDouble && (i == 0 || Character.isWhitespace(line.charAt(i - 1)))) {
+            else if (c == '#'
+                    && !inSingle
+                    && !inDouble
+                    && (i == 0 || Character.isWhitespace(line.charAt(i - 1)))) {
                 return line.substring(0, i);
             }
         }
@@ -269,7 +350,9 @@ public final class CoreConfigLoader {
     }
 
     private static String unquote(String val) {
-        if (val.length() >= 2 && ((val.startsWith("\"") && val.endsWith("\"")) || (val.startsWith("'") && val.endsWith("'")))) {
+        if (val.length() >= 2
+                && ((val.startsWith("\"") && val.endsWith("\""))
+                        || (val.startsWith("'") && val.endsWith("'")))) {
             return val.substring(1, val.length() - 1);
         }
         return val;
@@ -282,7 +365,9 @@ public final class CoreConfigLoader {
             if (c == '_') {
                 out.append('-');
             } else if (Character.isUpperCase(c)) {
-                if (i > 0 && out.charAt(out.length() - 1) != '.' && out.charAt(out.length() - 1) != '-') out.append('-');
+                if (i > 0
+                        && out.charAt(out.length() - 1) != '.'
+                        && out.charAt(out.length() - 1) != '-') out.append('-');
                 out.append(Character.toLowerCase(c));
             } else {
                 out.append(c);

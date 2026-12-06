@@ -16,55 +16,89 @@ import org.springframework.web.server.ResponseStatusException;
 public class RiskController {
     private final RiskService riskService;
     private final RiskRuntimeConfigService runtimeConfigService;
+
     public RiskController(RiskService riskService, RiskRuntimeConfigService runtimeConfigService) {
         this.riskService = riskService;
         this.runtimeConfigService = runtimeConfigService;
     }
+
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/account/latest")
-    public RiskAccountSnapshotResponse latestAccountRisk(@RequestParam("userId") long userId,
-                                                         @RequestParam("accountType") String accountType,
-                                                         @RequestParam("settleAsset") String settleAsset) {
+    public RiskAccountSnapshotResponse latestAccountRisk(
+            @RequestParam("userId") long userId,
+            @RequestParam("accountType") String accountType,
+            @RequestParam("settleAsset") String settleAsset) {
         try {
-            return riskService.latestAccount(RiskRequestBinding.userId(userId), RiskRequestBinding.accountType(accountType), RiskRequestBinding.asset(settleAsset));
+            return riskService.latestAccount(
+                    RiskRequestBinding.userId(userId),
+                    RiskRequestBinding.accountType(accountType),
+                    RiskRequestBinding.asset(settleAsset));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/positions/latest")
     public RiskPositionQueryResponse latestPositionRisk(@RequestParam("userId") long userId) {
         try {
             RiskRequestBinding.userId(userId);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
         return riskService.latestPositions(userId);
     }
+
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/liquidation-candidates")
     public LiquidationCandidateQueryResponse liquidationCandidates(
             @RequestParam(value = "status", defaultValue = "NEW") String status,
             @RequestParam(value = "limit", defaultValue = "100") int limit) {
         try {
-            return riskService.liquidationCandidates(RiskRequestBinding.candidates(status, limit, null, null));
+            return riskService.liquidationCandidates(
+                    RiskRequestBinding.candidates(status, limit, null, null));
         } catch (ReadViewUnavailableException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/admin/runtime-config")
     public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
         requireAdmin(adminUserId);
         return runtimeConfigService.current();
     }
+
     @PostMapping(RiskApiPaths.RISK_BASE_PATH + "/admin/runtime-config")
-    public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
-                                                   @RequestBody RuntimeConfigUpdate request) {
+    public Map<String, Object> updateRuntimeConfig(
+            @RequestHeader("X-Admin-User-Id") String adminUserId,
+            @RequestBody RuntimeConfigUpdate request) {
         try {
             Guards.requireNonNull(request, "request is required");
-            return runtimeConfigService.update(requireAdmin(adminUserId), RiskRequestBinding.command(new RiskRuleUpdateCommand(request.expectedVersion(), null, request.calculationEnabled(),
-                            request.scanDelayMs(), request.scanBatchSize(), request.reason())));
+            return runtimeConfigService.update(
+                    requireAdmin(adminUserId),
+                    RiskRequestBinding.command(
+                            new RiskRuleUpdateCommand(
+                                    request.expectedVersion(),
+                                    null,
+                                    request.calculationEnabled(),
+                                    request.scanDelayMs(),
+                                    request.scanBatchSize(),
+                                    request.reason())));
         } catch (RiskScanControlConflictException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
-    public record RuntimeConfigUpdate(Long expectedVersion, Boolean calculationEnabled, Long scanDelayMs, Integer scanBatchSize, String reason) {
-    }
+
+    public record RuntimeConfigUpdate(
+            Long expectedVersion,
+            Boolean calculationEnabled,
+            Long scanDelayMs,
+            Integer scanBatchSize,
+            String reason) {}
+
     private static String requireAdmin(String adminUserId) {
         Guards.requireNonBlank(adminUserId, "admin user header is required");
         return adminUserId.trim();

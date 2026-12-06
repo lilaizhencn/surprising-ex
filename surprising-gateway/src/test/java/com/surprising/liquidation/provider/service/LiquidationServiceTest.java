@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 class LiquidationServiceTest {
     private final LiquidationProperties properties = new LiquidationProperties();
     private final LiquidationAeronGateway aeron = mock(LiquidationAeronGateway.class);
-    private final LiquidationService service = new LiquidationService(properties, aeron,
-            mock(CoreLiquidationProjectionRepository.class));
+    private final LiquidationService service =
+            new LiquidationService(
+                    properties, aeron, mock(CoreLiquidationProjectionRepository.class));
 
     @Test
     void advancesTriggerOnlyWorkEvenWithoutRiskOrLiquidationCandidates() {
@@ -33,12 +34,20 @@ class LiquidationServiceTest {
     @Test
     void executesLiquidationsAfterScanningWithoutReusingQueriedRiskCursor() {
         control(true, 0);
-        var action = new CoreLiquidationActionView(1, 7, "49", CoreMarginMode.CROSS,
-                CorePositionSide.NET, 10, 1, 1, 100);
-        var work = new CoreLiquidationWorkView(ProductLine.LINEAR_PERPETUAL, 1, true,
-                new CoreRiskScanContinuation("49", 10, 0), List.of(action), List.of());
+        var action =
+                new CoreLiquidationActionView(
+                        1, 7, "49", CoreMarginMode.CROSS, CorePositionSide.NET, 10, 1, 1, 100);
+        var work =
+                new CoreLiquidationWorkView(
+                        ProductLine.LINEAR_PERPETUAL,
+                        1,
+                        true,
+                        new CoreRiskScanContinuation("49", 10, 0),
+                        List.of(action),
+                        List.of());
         when(aeron.work(0, 256, 1_048_576)).thenReturn(work);
-        when(aeron.executeBatch(work, 3000, 0)).thenReturn(new CoreLiquidationBatchResultView(1, 1, 0, 0, 0, 0));
+        when(aeron.executeBatch(work, 3000, 0))
+                .thenReturn(new CoreLiquidationBatchResultView(1, 1, 0, 0, 0, 0));
         assertThat(service.processWork().applied()).isEqualTo(1);
         var ordered = inOrder(aeron);
         ordered.verify(aeron).riskScanControl();
@@ -58,7 +67,10 @@ class LiquidationServiceTest {
     @Test
     void failedContinuationIsRetriedOnNextCycle() {
         control(true, 60_000);
-        doThrow(new IllegalStateException("unavailable")).doNothing().when(aeron).continueRiskScan(64);
+        doThrow(new IllegalStateException("unavailable"))
+                .doNothing()
+                .when(aeron)
+                .continueRiskScan(64);
         when(aeron.work(0, 256, 1_048_576)).thenReturn(emptyWork());
         assertThatThrownBy(service::processWork).hasMessage("unavailable");
         assertThat(service.processWork().riskScanContinued()).isTrue();
@@ -66,11 +78,14 @@ class LiquidationServiceTest {
     }
 
     private void control(boolean enabled, long delay) {
-        when(aeron.riskScanControl()).thenReturn(new CoreRiskScanControlView(1, "risk", enabled,
-                delay, 64, "test", "test", 0));
+        when(aeron.riskScanControl())
+                .thenReturn(
+                        new CoreRiskScanControlView(
+                                1, "risk", enabled, delay, 64, "test", "test", 0));
     }
 
     private CoreLiquidationWorkView emptyWork() {
-        return new CoreLiquidationWorkView(ProductLine.LINEAR_PERPETUAL, 0, true, null, List.of(), List.of());
+        return new CoreLiquidationWorkView(
+                ProductLine.LINEAR_PERPETUAL, 0, true, null, List.of(), List.of());
     }
 }

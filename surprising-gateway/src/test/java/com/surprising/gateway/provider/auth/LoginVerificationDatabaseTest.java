@@ -1,38 +1,33 @@
 package com.surprising.gateway.provider.auth;
 
-
-import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 import com.surprising.gateway.provider.auth.client.SmsMessageSender;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
+import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
 import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.repository.LoginChallengeRepository;
 import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.auth.service.LoginVerificationService;
 import com.surprising.gateway.provider.auth.service.PasswordHasher;
 import com.surprising.gateway.provider.auth.service.TotpService;
-
-import com.surprising.gateway.provider.auth.repository.LoginChallengeRepository;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.Mockito.*;
-
 import com.surprising.gateway.provider.config.GatewayProperties;
-
-import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.springframework.aop.framework.ProxyFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import com.surprising.jpa.JpaSqlOperations;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
-import org.springframework.transaction.interceptor.TransactionInterceptor;
-
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class LoginVerificationDatabaseTest {
@@ -60,10 +55,10 @@ class LoginVerificationDatabaseTest {
         jdbc = JpaSqlOperations.forDataSource(ds);
         jdbc.execute(
                 "CREATE TABLE gateway_users(user_id bigint PRIMARY KEY,email text,phone"
-                    + " text,updated_at timestamptz,email_verified_at timestamptz)");
+                        + " text,updated_at timestamptz,email_verified_at timestamptz)");
         jdbc.execute(
                 "CREATE TABLE gateway_user_mfa(user_id bigint PRIMARY KEY,enabled"
-                    + " boolean,verified_at timestamptz)");
+                        + " boolean,verified_at timestamptz)");
         String sql =
                 Files.readString(
                         Path.of("../deployment/migrations/20260928-login-verification.sql"));
@@ -104,18 +99,18 @@ class LoginVerificationDatabaseTest {
         when(users.consumeMfaCode(
                         org.mockito.ArgumentMatchers.eq(1L),
                         org.mockito.ArgumentMatchers.anyLong()))
-                .thenAnswer(
-                        invocation ->
-                                jdbc.update(
-                                                "UPDATE gateway_user_mfa SET last_login_step=?"
-                                                    + " WHERE user_id=1 AND last_login_step<?",
-                                                invocation.getArgument(1, Long.class),
-                                                invocation.getArgument(1, Long.class))
-                                        == 1);
+                .thenAnswer(invocation ->
+                        jdbc.update(
+                                        "UPDATE gateway_user_mfa SET last_login_step=?"
+                                                + " WHERE user_id=1 AND last_login_step<?",
+                                        invocation.getArgument(1, Long.class),
+                                        invocation.getArgument(1, Long.class))
+                                == 1);
         var target =
                 new LoginVerificationService(
                         new LoginChallengeRepository(jdbc),
-                        new com.surprising.gateway.provider.auth.repository.LoginFactorRepository(jdbc),
+                        new com.surprising.gateway.provider.auth.repository.LoginFactorRepository(
+                                jdbc),
                         new GatewayUserRepository(jdbc),
                         new GatewayUserMfaRepository(jdbc),
                         users,
@@ -172,18 +167,16 @@ class LoginVerificationDatabaseTest {
             List<Future<Boolean>> futures = new ArrayList<>();
             for (int i = 0; i < 6; i++)
                 futures.add(
-                        pool.submit(
-                                () -> {
-                                    start.await();
-                                    try {
-                                        return service.verify(
-                                                        request(challenge, totp.code(secret, now)),
-                                                        now)
-                                                == 1;
-                                    } catch (LoginVerificationService.VerificationFailure e) {
-                                        return false;
-                                    }
-                                }));
+                        pool.submit(() -> {
+                            start.await();
+                            try {
+                                return service.verify(
+                                                request(challenge, totp.code(secret, now)), now)
+                                        == 1;
+                            } catch (LoginVerificationService.VerificationFailure e) {
+                                return false;
+                            }
+                        }));
             start.countDown();
             int successes = 0;
             for (var f : futures) if (f.get(10, TimeUnit.SECONDS)) successes++;
@@ -230,28 +223,25 @@ class LoginVerificationDatabaseTest {
         var token = binding.challenge().challengeToken();
         String code = latestEmailCode();
         var incomplete = new LoginVerificationModels.VerifyRequest(token, code, null, null);
-        assertThatThrownBy(
-                        () ->
-                                service.confirmBinding(
-                                        1,
-                                        "EMAIL",
-                                        new LoginVerificationModels.SettingConfirmation(
-                                                "password", incomplete),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.confirmBinding(
+                                1,
+                                "EMAIL",
+                                new LoginVerificationModels.SettingConfirmation(
+                                        "password", incomplete),
+                                now))
                 .hasMessage("LOGIN_VERIFICATION_INVALID");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM gateway_login_factors", Integer.class))
                 .isZero();
         var codes =
                 new LoginVerificationModels.VerifyRequest(
                         token, code, null, totp.code(secret, now));
-        assertThatThrownBy(
-                        () ->
-                                service.confirmBinding(
-                                        1,
-                                        "EMAIL",
-                                        new LoginVerificationModels.SettingConfirmation(
-                                                "wrong", codes),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.confirmBinding(
+                                1,
+                                "EMAIL",
+                                new LoginVerificationModels.SettingConfirmation("wrong", codes),
+                                now))
                 .hasMessage("LOGIN_PASSWORD_INVALID");
         service.confirmBinding(
                 1,
@@ -260,14 +250,12 @@ class LoginVerificationDatabaseTest {
                 now);
         assertThat(jdbc.queryForObject("SELECT enabled FROM gateway_login_factors", Boolean.class))
                 .isTrue();
-        assertThatThrownBy(
-                        () ->
-                                service.confirmBinding(
-                                        1,
-                                        "EMAIL",
-                                        new LoginVerificationModels.SettingConfirmation(
-                                                "password", codes),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.confirmBinding(
+                                1,
+                                "EMAIL",
+                                new LoginVerificationModels.SettingConfirmation("password", codes),
+                                now))
                 .hasMessage("LOGIN_CHALLENGE_EXPIRED");
         var disabling =
                 service.beginBinding(

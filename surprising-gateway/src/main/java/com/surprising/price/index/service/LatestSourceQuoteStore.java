@@ -10,10 +10,26 @@ import org.springframework.stereotype.Component;
 @Component
 public class LatestSourceQuoteStore {
     private final ConcurrentMap<String, SourceQuote> quotes = new ConcurrentHashMap<>();
-    public void put(String instrumentId, IndexPriceProperties.SourceConfig source, SourceQuote quote) { quotes.put(key(instrumentId, source), quote); }
-    public Optional<SourceQuote> latest(String instrumentId, IndexPriceProperties.SourceConfig source) { return Optional.ofNullable(quotes.get(key(instrumentId, source))); }
-    private String key(String instrumentId, IndexPriceProperties.SourceConfig source) {
-        return normalize(instrumentId) + "|" + normalize(source.getName()) + "|" + normalize(source.getSourceSymbol());
+
+    public void put(
+            String instrumentId, IndexPriceProperties.SourceConfig source, SourceQuote quote) {
+        quotes.put(key(instrumentId, source), quote);
     }
-    private String normalize(String value) { return value == null ? "" : value.trim().toUpperCase(Locale.ROOT); }
+
+    public Optional<SourceQuote> latest(
+            String instrumentId, IndexPriceProperties.SourceConfig source) {
+        return Optional.ofNullable(quotes.get(key(instrumentId, source)));
+    }
+
+    private String key(String instrumentId, IndexPriceProperties.SourceConfig source) {
+        return normalize(instrumentId)
+                + "|"
+                + normalize(source.getName())
+                + "|"
+                + normalize(source.getSourceSymbol());
+    }
+
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+    }
 }

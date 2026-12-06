@@ -17,11 +17,13 @@ class GatewayHttpConfigurationTest {
 
         var config = new GatewayHttpConfiguration();
         var httpClient = config.gatewayHttpClient(properties);
-        var requestFactory = config.requestFactory(httpClient, properties.getHttpClient().getReadTimeout());
+        var requestFactory =
+                config.requestFactory(httpClient, properties.getHttpClient().getReadTimeout());
 
         assertThat(requestFactory).isInstanceOf(JdkClientHttpRequestFactory.class);
         assertThat(httpClient.connectTimeout()).contains(Duration.ofMillis(750));
-        assertThat(ReflectionTestUtils.getField(requestFactory, "readTimeout")).isEqualTo(Duration.ofSeconds(2));
+        assertThat(ReflectionTestUtils.getField(requestFactory, "readTimeout"))
+                .isEqualTo(Duration.ofSeconds(2));
     }
 
     @Test
@@ -31,9 +33,12 @@ class GatewayHttpConfigurationTest {
 
         var config = new GatewayHttpConfiguration();
         var httpClient = config.gatewayHttpClient(properties);
-        var requestFactory = config.requestFactory(httpClient, properties.getCustodyWallet().getRequestTimeout());
+        var requestFactory =
+                config.requestFactory(
+                        httpClient, properties.getCustodyWallet().getRequestTimeout());
 
         assertThat(requestFactory).isInstanceOf(JdkClientHttpRequestFactory.class);
-        assertThat(ReflectionTestUtils.getField(requestFactory, "readTimeout")).isEqualTo(Duration.ofMillis(1500));
+        assertThat(ReflectionTestUtils.getField(requestFactory, "readTimeout"))
+                .isEqualTo(Duration.ofMillis(1500));
     }
 }

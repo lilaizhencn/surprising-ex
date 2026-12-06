@@ -24,11 +24,15 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
- * 无状态 Gateway 投影消费者：直接消费 Core 异步推送到 Kafka 的 {@link CoreProjectionBatchEvent}，
- * 并幂等落库到 PostgreSQL 读模型，彻底取代 Gateway 内嵌 Aeron Archive 重放核心。
+ * 无状态 Gateway 投影消费者：直接消费 Core 异步推送到 Kafka 的 {@link CoreProjectionBatchEvent}， 并幂等落库到 PostgreSQL
+ * 读模型，彻底取代 Gateway 内嵌 Aeron Archive 重放核心。
  */
 @Component("tradeExport")
-@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(
+        prefix = "surprising.trade-export",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 @Slf4j
 public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndicator {
     private final ProductLine product;
@@ -38,20 +42,32 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     private volatile String state = "STOPPED";
     private volatile Thread worker;
     private volatile KafkaConsumer<String, String> activeConsumer;
-    public CoreProjectionKafkaConsumer(CandlestickProperties candles, CommittedOrderProjectionService orders,
-            @Value("${spring.kafka.bootstrap-servers:localhost:9092}") String defaultBootstrapServers) {
+
+    public CoreProjectionKafkaConsumer(
+            CandlestickProperties candles,
+            CommittedOrderProjectionService orders,
+            @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
+                    String defaultBootstrapServers) {
         this.product = candles.getProductLine();
         this.orders = orders;
-        this.bootstrapServers = KafkaBootstrapServers.resolve(candles.getKafka().getBootstrapServers(), defaultBootstrapServers);
+        this.bootstrapServers =
+                KafkaBootstrapServers.resolve(
+                        candles.getKafka().getBootstrapServers(), defaultBootstrapServers);
     }
-    @Override public synchronized void start() {
+
+    @Override
+    public synchronized void start() {
         if (worker != null && worker.isAlive()) return;
         running.set(true);
         state = "STARTING";
-        worker = new Thread(this::consumeLoop, "core-projection-consumer-" + product.name().toLowerCase());
+        worker =
+                new Thread(
+                        this::consumeLoop,
+                        "core-projection-consumer-" + product.name().toLowerCase());
         worker.setDaemon(true);
         worker.start();
     }
+
     private void consumeLoop() {
         String topic = CoreProjectionBatchEvent.projectionTopic(product);
         String groupId = "surprising-gateway-projection-" + product.name().toLowerCase();
@@ -61,50 +77,85 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
                     this.activeConsumer = consumer;
                     consumer.subscribe(List.of(topic));
                     state = "RUNNING";
-                    log.info("CoreProjectionKafkaConsumer started productLine={} topic={} bootstrapServers={}", product, topic, bootstrapServers);
+                    log.info(
+                            "CoreProjectionKafkaConsumer started productLine={} topic={}"
+                                    + " bootstrapServers={}",
+                            product,
+                            topic,
+                            bootstrapServers);
                     while (running.get()) {
                         var records = consumer.poll(Duration.ofMillis(250));
                         if (records.isEmpty()) continue;
-                        for (ConsumerRecord<String, String> record : records) { applyRecord(record.value()); }
+                        for (ConsumerRecord<String, String> record : records) {
+                            applyRecord(record.value());
+                        }
                         consumer.commitSync();
                     }
                 } catch (WakeupException expected) {
                     if (!running.get()) break;
                 } catch (Exception failure) {
                     state = "RETRYING";
-                    log.error("CoreProjectionKafkaConsumer failed productLine={}; retrying in 2s", product, failure);
+                    log.error(
+                            "CoreProjectionKafkaConsumer failed productLine={}; retrying in 2s",
+                            product,
+                            failure);
                     if (running.get()) LockSupport.parkNanos(Duration.ofSeconds(2).toNanos());
-                } finally { this.activeConsumer = null; }
+                } finally {
+                    this.activeConsumer = null;
+                }
             }
         } finally {
             running.set(false);
             state = "STOPPED";
         }
     }
+
     void applyRecord(String json) {
         if (Guards.isBlank(json)) return;
-        CoreProjectionBatchEvent event = com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(json, CoreProjectionBatchEvent.class);
-        Guards.rejectIf(event.product() != product, () -> "Cross-product projection event: " + event.product() + " != " + product);
-        orders.persist(product, event.orderChanges(), event.commandResults(), event.exportSequence(), event.algoChanges(), event.liquidationChanges(), event.balanceFlows(), event.feeObservations());
-        for (var funding : event.fundingPages()) { orders.persistFunding(funding); }
-        for (var delivery : event.deliveryPages()) { orders.persistDelivery(delivery); }
+        CoreProjectionBatchEvent event =
+                com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(
+                        json, CoreProjectionBatchEvent.class);
+        Guards.rejectIf(
+                event.product() != product,
+                () -> "Cross-product projection event: " + event.product() + " != " + product);
+        orders.persist(
+                product,
+                event.orderChanges(),
+                event.commandResults(),
+                event.exportSequence(),
+                event.algoChanges(),
+                event.liquidationChanges(),
+                event.balanceFlows(),
+                event.feeObservations());
+        for (var funding : event.fundingPages()) {
+            orders.persistFunding(funding);
+        }
+        for (var delivery : event.deliveryPages()) {
+            orders.persistDelivery(delivery);
+        }
         if (event.statistics() != null) {
             var stats = event.statistics();
-            orders.statistics().publish(product, stats.activity(), stats.clusterPosition(), stats.occurredAt());
+            orders.statistics()
+                    .publish(
+                            product, stats.activity(), stats.clusterPosition(), stats.occurredAt());
         }
     }
+
     private KafkaConsumer<String, String> createConsumer(String groupId) {
         Properties props = new Properties();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
-        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+        props.put(
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, "100");
         return new KafkaConsumer<>(props);
     }
-    @Override public synchronized void stop() {
+
+    @Override
+    public synchronized void stop() {
         running.set(false);
         KafkaConsumer<String, String> consumer = activeConsumer;
         if (consumer != null) consumer.wakeup();
@@ -113,12 +164,24 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         LockSupport.unpark(current);
         try {
             current.join(10_000);
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         worker = null;
     }
-    @Override public boolean isRunning() { return running.get(); }
-    @Override public int getPhase() { return SmartLifecycle.DEFAULT_PHASE; }
-    @Override public Health health() {
+
+    @Override
+    public boolean isRunning() {
+        return running.get();
+    }
+
+    @Override
+    public int getPhase() {
+        return SmartLifecycle.DEFAULT_PHASE;
+    }
+
+    @Override
+    public Health health() {
         return switch (state) {
             case "RUNNING", "STARTING" -> Health.up().withDetail("state", state).build();
             case "RETRYING" -> Health.down().withDetail("state", state).build();

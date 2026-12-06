@@ -1,20 +1,18 @@
 package com.surprising.gateway.provider.telegram.bot;
 
-import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
-
-import com.surprising.gateway.provider.telegram.bot.repository.TelegramBotSecurityRepository;
-import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
-import java.time.Instant;
-import java.util.Optional;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+
+import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
+import com.surprising.gateway.provider.telegram.bot.repository.TelegramBotSecurityRepository;
+import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class TelegramBotSecurityServiceTest {
 
@@ -31,9 +29,14 @@ class TelegramBotSecurityServiceTest {
 
     @Test
     void confirmOnlyModeAlwaysPassesActionSecurity() {
-        when(repository.findSettings(1001L)).thenReturn(Optional.of(
-                new TelegramSecuritySettings(1001L, TelegramSecurityMode.CONFIRM_ONLY, false, Instant.now())
-        ));
+        when(repository.findSettings(1001L))
+                .thenReturn(
+                        Optional.of(
+                                new TelegramSecuritySettings(
+                                        1001L,
+                                        TelegramSecurityMode.CONFIRM_ONLY,
+                                        false,
+                                        Instant.now())));
 
         boolean ok = service.verifyActionSecurity(1001L, "WITHDRAWAL", null);
         assertThat(ok).isTrue();
@@ -41,9 +44,14 @@ class TelegramBotSecurityServiceTest {
 
     @Test
     void tradePasswordModeRequiresValidPin() {
-        when(repository.findSettings(1001L)).thenReturn(Optional.of(
-                new TelegramSecuritySettings(1001L, TelegramSecurityMode.TRADE_PASSWORD, true, Instant.now())
-        ));
+        when(repository.findSettings(1001L))
+                .thenReturn(
+                        Optional.of(
+                                new TelegramSecuritySettings(
+                                        1001L,
+                                        TelegramSecurityMode.TRADE_PASSWORD,
+                                        true,
+                                        Instant.now())));
 
         service.setTradePin(1001L, "123456");
         verify(repository).upsertTradePin(eq(1001L), anyString(), any());
@@ -64,10 +72,16 @@ class TelegramBotSecurityServiceTest {
 
     @Test
     void otpVerifyDelegatesToSensitiveActionVerification() {
-        when(repository.findSettings(1001L)).thenReturn(Optional.of(
-                new TelegramSecuritySettings(1001L, TelegramSecurityMode.OTP_VERIFY, false, Instant.now())
-        ));
-        when(verificationService.verify(eq(1001L), eq("WITHDRAWAL"), eq("123456"), isNull(), any())).thenReturn(true);
+        when(repository.findSettings(1001L))
+                .thenReturn(
+                        Optional.of(
+                                new TelegramSecuritySettings(
+                                        1001L,
+                                        TelegramSecurityMode.OTP_VERIFY,
+                                        false,
+                                        Instant.now())));
+        when(verificationService.verify(eq(1001L), eq("WITHDRAWAL"), eq("123456"), isNull(), any()))
+                .thenReturn(true);
 
         boolean ok = service.verifyActionSecurity(1001L, "WITHDRAWAL", "123456");
         assertThat(ok).isTrue();

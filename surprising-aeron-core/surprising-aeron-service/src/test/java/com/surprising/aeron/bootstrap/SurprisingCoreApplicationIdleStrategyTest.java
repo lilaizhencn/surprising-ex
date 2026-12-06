@@ -1,12 +1,13 @@
 package com.surprising.aeron.bootstrap;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.surprising.aeron.config.CoreTransportConfiguration.ServiceIdleStrategy;
 import io.aeron.cluster.ConsensusModule;
 import io.aeron.cluster.service.ClusteredServiceContainer;
 import org.agrona.concurrent.BackoffIdleStrategy;
 import org.agrona.concurrent.YieldingIdleStrategy;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** 检查服务专用空闲策略的默认行为、实例隔离，以及它不会改动共识模块的全局策略。 */
 class SurprisingCoreApplicationIdleStrategyTest {
@@ -34,14 +35,23 @@ class SurprisingCoreApplicationIdleStrategyTest {
         String globalBefore = System.getProperty(global);
         try {
             System.setProperty(global, "org.agrona.concurrent.BackoffIdleStrategy");
-            assertThat(AeronCoreLifecycle.serviceIdleStrategySupplier(ServiceIdleStrategy.YIELDING).get())
+            assertThat(
+                            AeronCoreLifecycle.serviceIdleStrategySupplier(
+                                            ServiceIdleStrategy.YIELDING)
+                                    .get())
                     .isInstanceOf(YieldingIdleStrategy.class);
-            assertThat(new ConsensusModule.Context().idleStrategySupplier(
-                    ClusteredServiceContainer.Configuration.idleStrategySupplier(null)).idleStrategy())
+            assertThat(
+                            new ConsensusModule.Context()
+                                    .idleStrategySupplier(
+                                            ClusteredServiceContainer.Configuration
+                                                    .idleStrategySupplier(null))
+                                    .idleStrategy())
                     .isInstanceOf(BackoffIdleStrategy.class);
-            assertThat(System.getProperty(global)).isEqualTo("org.agrona.concurrent.BackoffIdleStrategy");
+            assertThat(System.getProperty(global))
+                    .isEqualTo("org.agrona.concurrent.BackoffIdleStrategy");
         } finally {
-            if (globalBefore == null) System.clearProperty(global); else System.setProperty(global, globalBefore);
+            if (globalBefore == null) System.clearProperty(global);
+            else System.setProperty(global, globalBefore);
         }
     }
 }

@@ -4,14 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class UserDepositAddressRepositoryTest {
 
@@ -31,7 +31,12 @@ class UserDepositAddressRepositoryTest {
         when(rs.getTimestamp("created_at")).thenReturn(Timestamp.from(Instant.EPOCH));
         when(rs.getTimestamp("updated_at")).thenReturn(Timestamp.from(Instant.EPOCH));
 
-        when(jdbc.query(contains("FROM gateway_user_deposit_addresses"), any(RowMapper.class), eq(42L), eq("ETH"), eq(1L)))
+        when(jdbc.query(
+                        contains("FROM gateway_user_deposit_addresses"),
+                        any(RowMapper.class),
+                        eq(42L),
+                        eq("ETH"),
+                        eq(1L)))
                 .thenAnswer(invocation -> {
                     RowMapper<UserDepositAddressRecord> mapper = invocation.getArgument(1);
                     return List.of(mapper.mapRow(rs, 0));
@@ -57,9 +62,17 @@ class UserDepositAddressRepositoryTest {
         when(rs.getString("memo")).thenReturn("");
         when(rs.getLong("address_version")).thenReturn(1L);
 
-        when(jdbc.queryForObject(contains("INSERT INTO gateway_user_deposit_addresses"),
-                any(RowMapper.class),
-                eq(42L), eq("BASE"), eq("evm"), eq("0x123abc"), eq(""), eq(1L), any(), any()))
+        when(jdbc.queryForObject(
+                        contains("INSERT INTO gateway_user_deposit_addresses"),
+                        any(RowMapper.class),
+                        eq(42L),
+                        eq("BASE"),
+                        eq("evm"),
+                        eq("0x123abc"),
+                        eq(""),
+                        eq(1L),
+                        any(),
+                        any()))
                 .thenAnswer(invocation -> {
                     RowMapper<UserDepositAddressRecord> mapper = invocation.getArgument(1);
                     return mapper.mapRow(rs, 0);

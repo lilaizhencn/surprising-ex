@@ -1,9 +1,8 @@
 package com.surprising.trading.api.model;
 
-
-import com.surprising.trading.api.model.TradingApiModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.trading.api.model.TradingApiModels.*;
 import org.junit.jupiter.api.Test;
 
 class MarketPriceProtectionTest {

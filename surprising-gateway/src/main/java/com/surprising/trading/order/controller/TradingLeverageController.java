@@ -6,20 +6,24 @@ import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import com.surprising.trading.order.service.LeverageService;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * User-facing trading leverage settings endpoints.
- */
+/** User-facing trading leverage settings endpoints. */
 @RestController
 public class TradingLeverageController {
     private final LeverageService leverageService;
-    public TradingLeverageController(LeverageService leverageService) { this.leverageService = leverageService; }
+
+    public TradingLeverageController(LeverageService leverageService) {
+        this.leverageService = leverageService;
+    }
+
     @PostMapping("/api/v1/trading/leverage/settings")
     public LeverageSettingResponse setLeverage(
             @RequestBody LeverageSettingRequest request,
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
-        return TradingControllerSupport.setLeverage(leverageService, request, headerProductLine, queryProductLine);
+        return TradingControllerSupport.setLeverage(
+                leverageService, request, headerProductLine, queryProductLine);
     }
+
     @GetMapping("/api/v1/trading/leverage/settings")
     public LeverageSettingResponse getLeverage(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -30,6 +34,12 @@ public class TradingLeverageController {
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.getLeverage(leverageService, userId, instrumentId, marginMode, headerProductLine, queryProductLine);
+        return TradingControllerSupport.getLeverage(
+                leverageService,
+                userId,
+                instrumentId,
+                marginMode,
+                headerProductLine,
+                queryProductLine);
     }
 }

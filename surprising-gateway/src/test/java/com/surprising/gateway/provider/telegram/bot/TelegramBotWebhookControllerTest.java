@@ -1,5 +1,11 @@
 package com.surprising.gateway.provider.telegram.bot;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import com.surprising.gateway.provider.telegram.bot.controller.TelegramBotWebhookController;
@@ -11,12 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class TelegramBotWebhookControllerTest {
 
@@ -31,7 +31,8 @@ class TelegramBotWebhookControllerTest {
         properties.setWebhookSecret("my-secret-token");
         botClient = mock(TelegramBotClient.class);
         dispatcher = mock(TelegramUpdateDispatcher.class);
-        TelegramBotWebhookController controller = new TelegramBotWebhookController(properties, botClient, dispatcher);
+        TelegramBotWebhookController controller =
+                new TelegramBotWebhookController(properties, botClient, dispatcher);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -39,10 +40,11 @@ class TelegramBotWebhookControllerTest {
     void rejectsWebhookWithInvalidSecret() throws Exception {
         String json = "{\"update_id\": 1}";
 
-        mockMvc.perform(post("/api/v1/telegram/bot/webhook")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Telegram-Bot-Api-Secret-Token", "wrong-secret")
-                        .content(json))
+        mockMvc.perform(
+                        post("/api/v1/telegram/bot/webhook")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header("X-Telegram-Bot-Api-Secret-Token", "wrong-secret")
+                                .content(json))
                 .andExpect(status().isForbidden());
 
         verify(dispatcher, never()).dispatch(any());
@@ -50,7 +52,8 @@ class TelegramBotWebhookControllerTest {
 
     @Test
     void acceptsWebhookWithValidSecretAndDispatches() throws Exception {
-        String json = """
+        String json =
+                """
                 {
                     "update_id": 1,
                     "message": {
@@ -69,14 +72,14 @@ class TelegramBotWebhookControllerTest {
                 }
                 """;
 
-        mockMvc.perform(post("/api/v1/telegram/bot/webhook")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Telegram-Bot-Api-Secret-Token", "my-secret-token")
-                        .content(json))
+        mockMvc.perform(
+                        post("/api/v1/telegram/bot/webhook")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .header("X-Telegram-Bot-Api-Secret-Token", "my-secret-token")
+                                .content(json))
                 .andExpect(status().isOk())
                 .andExpect(content().string("OK"));
 
         verify(dispatcher).dispatch(any());
     }
 }
-

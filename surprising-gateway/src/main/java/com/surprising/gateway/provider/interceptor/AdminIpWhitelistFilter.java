@@ -15,17 +15,37 @@ public class AdminIpWhitelistFilter extends OncePerRequestFilter {
     private static final String ADMIN_PREFIX = "/api/v1/admin/";
     private final GatewayProperties properties;
     private final ClientIpResolver clientIpResolver;
-    public AdminIpWhitelistFilter(GatewayProperties properties) { this.properties = properties; this.clientIpResolver = new ClientIpResolver(properties); }
+
+    public AdminIpWhitelistFilter(GatewayProperties properties) {
+        this.properties = properties;
+        this.clientIpResolver = new ClientIpResolver(properties);
+    }
+
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-        if (!isAdminRequest(request)) { filterChain.doFilter(request, response); return; }
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+        if (!isAdminRequest(request)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         List<String> allowlist = properties.getSecurity().getAdminIpAllowlist();
-        if (Guards.isEmpty(allowlist)) { filterChain.doFilter(request, response); return; }
+        if (Guards.isEmpty(allowlist)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         String clientIp = clientIpResolver.resolve(request);
-        if (isAllowed(clientIp, allowlist)) { filterChain.doFilter(request, response); return; }
+        if (isAllowed(clientIp, allowlist)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
         GatewaySecurityErrors.write(response, 403, "ADMIN_IP_DENIED");
     }
-    boolean isAllowed(String clientIp, List<String> allowlist) { return clientIpResolver.isAllowed(clientIp, allowlist); }
+
+    boolean isAllowed(String clientIp, List<String> allowlist) {
+        return clientIpResolver.isAllowed(clientIp, allowlist);
+    }
+
     private boolean isAdminRequest(HttpServletRequest request) {
         String uri = request.getRequestURI();
         return uri != null && (uri.equals("/api/v1/admin") || uri.startsWith(ADMIN_PREFIX));

@@ -10,6 +10,13 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "surprising.candlestick.kafka.product-line", havingValue = "OPTION")
 public final class OptionQuotePruneTask {
     private final OptionQuoteService service;
-    public OptionQuotePruneTask(OptionQuoteService service) { this.service = service; }
-    @Scheduled(fixedDelay = 5000) public void prune() { service.prune(); }
+
+    public OptionQuotePruneTask(OptionQuoteService service) {
+        this.service = service;
+    }
+
+    @Scheduled(fixedDelay = 5000)
+    public void prune() {
+        service.prune();
+    }
 }

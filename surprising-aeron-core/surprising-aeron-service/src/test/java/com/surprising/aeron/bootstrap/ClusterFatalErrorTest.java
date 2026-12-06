@@ -1,11 +1,12 @@
 package com.surprising.aeron.bootstrap;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import io.aeron.exceptions.AeronException;
 import io.aeron.exceptions.DriverTimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.agrona.concurrent.AgentTerminationException;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.assertThat;
 
 /** 检查节点错误处理是否正确区分致命故障和可恢复警告，测试中用记录退出码代替真正退出 JVM。 */
 class ClusterFatalErrorTest {
@@ -29,7 +30,9 @@ class ClusterFatalErrorTest {
         // 保持初始值 0，借此检查警告处理没有请求终止进程。
         AtomicInteger exit = new AtomicInteger();
         AeronCoreLifecycle.errorHandler("test", exit::set)
-                .onError(new AeronException("leader heartbeat timeout", AeronException.Category.WARN));
+                .onError(
+                        new AeronException(
+                                "leader heartbeat timeout", AeronException.Category.WARN));
         assertThat(exit).hasValue(0);
     }
 }

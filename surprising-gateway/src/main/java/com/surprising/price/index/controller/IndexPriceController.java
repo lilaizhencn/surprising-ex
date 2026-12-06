@@ -13,33 +13,50 @@ import org.springframework.web.server.ResponseStatusException;
 public class IndexPriceController {
     private final IndexPriceQueryService indexPriceQueryService;
     private final LatestIndexPriceCache latestIndexPriceCache;
-    public IndexPriceController(IndexPriceQueryService indexPriceQueryService, LatestIndexPriceCache latestIndexPriceCache) {
+
+    public IndexPriceController(
+            IndexPriceQueryService indexPriceQueryService,
+            LatestIndexPriceCache latestIndexPriceCache) {
         this.indexPriceQueryService = indexPriceQueryService;
         this.latestIndexPriceCache = latestIndexPriceCache;
     }
+
     @GetMapping(PriceApiPaths.INDEX_BASE_PATH + "/latest")
     public IndexPriceResponse latestIndexPrice(@RequestParam("instrumentId") String instrumentId) {
         try {
             return latestIndexPriceCache.requireFresh(normalizeSymbol(instrumentId));
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping(PriceApiPaths.INDEX_BASE_PATH + "/history")
-    public IndexPriceQueryResponse history(@RequestParam("instrumentId") String instrumentId,
-                                           @RequestParam("startTime")
-                                           @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startTime,
-                                           @RequestParam("endTime")
-                                           @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endTime,
-                                           @RequestParam(value = "limit", defaultValue = "500") int limit) {
+    public IndexPriceQueryResponse history(
+            @RequestParam("instrumentId") String instrumentId,
+            @RequestParam("startTime") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                    Instant startTime,
+            @RequestParam("endTime") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
+                    Instant endTime,
+            @RequestParam(value = "limit", defaultValue = "500") int limit) {
         validateRange(startTime, endTime);
         String normalized = normalizeSymbol(instrumentId);
         int safeLimit = Math.min(limit, 5000);
-        return new IndexPriceQueryResponse(normalized, safeLimit, indexPriceQueryService.history(normalized, startTime, endTime, safeLimit));
+        return new IndexPriceQueryResponse(
+                normalized,
+                safeLimit,
+                indexPriceQueryService.history(normalized, startTime, endTime, safeLimit));
     }
+
     private String normalizeSymbol(String instrumentId) {
-        if (instrumentId == null || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId"); }
+        if (instrumentId == null
+                || !com.surprising.product.api.utils.InstrumentIds.valid(instrumentId)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid instrumentId");
+        }
         return instrumentId;
     }
+
     private void validateRange(Instant startTime, Instant endTime) {
-        if (startTime == null || endTime == null || !startTime.isBefore(endTime)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid time range");
+        if (startTime == null || endTime == null || !startTime.isBefore(endTime))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid time range");
     }
 }

@@ -20,124 +20,227 @@ import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 /** Lane 作用域调度、读写栅栏、对象池、准入派发与撮合结算交接协作器。 */
 final class AccountLaneCoordinator {
     private final AccountBook book;
-    AccountLaneCoordinator(AccountBook book) { this.book = book; }
+
+    AccountLaneCoordinator(AccountBook book) {
+        this.book = book;
+    }
+
     void readFence(long userId, long committedCoreSequence) {
         book.assertOwner();
-        book.onLane(book.topology.accountLaneId(userId), lane -> {
-            lane.readFence(committedCoreSequence);
-            return null;
-        });
+        book.onLane(
+                book.topology.accountLaneId(userId),
+                lane -> {
+                    lane.readFence(committedCoreSequence);
+                    return null;
+                });
     }
+
     void readFenceAll(long committedCoreSequence) {
         book.assertOwner();
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-            book.onLane(laneId, lane -> {
-                lane.requireReadFence(committedCoreSequence);
-                return null;
-            });
+            book.onLane(
+                    laneId,
+                    lane -> {
+                        lane.requireReadFence(committedCoreSequence);
+                        return null;
+                    });
         }
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-            book.onLane(laneId, lane -> {
-                lane.advanceReadFence(committedCoreSequence);
-                return null;
-            });
+            book.onLane(
+                    laneId,
+                    lane -> {
+                        lane.advanceReadFence(committedCoreSequence);
+                        return null;
+                    });
         }
     }
+
     <T> T readAccountLane(AccountPartition lane, Function<AccountPartition, T> query) {
-        CoreGuards.rejectIf(lane == null || query == null || lane.laneId() >= book.accountLanes.length || book.accountLanes[lane.laneId()] != lane, "invalid account lane read scope");
+        CoreGuards.rejectIf(
+                lane == null
+                        || query == null
+                        || lane.laneId() >= book.accountLanes.length
+                        || book.accountLanes[lane.laneId()] != lane,
+                "invalid account lane read scope");
         enterLaneCommandScope(lane);
         lane.queryScopeActive(true);
-        try { return query.apply(lane); }
-        finally { lane.queryScopeActive(false); exitLaneCommandScope(lane, false); }
+        try {
+            return query.apply(lane);
+        } finally {
+            lane.queryScopeActive(false);
+            exitLaneCommandScope(lane, false);
+        }
     }
+
     boolean dispatchAccountQuery(long laneMask, AccountLaneCommand query) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(Thread.currentThread() != book.owner, "account query producer must be Owner");
-        long validMask = book.accountLanes.length == Long.SIZE ? -1L : (1L << book.accountLanes.length) - 1;
-        CoreGuards.rejectIf(query == null || laneMask == 0 || (laneMask & ~validMask) != 0, "invalid account query dispatch");
+        CoreGuards.rejectStateIf(
+                Thread.currentThread() != book.owner, "account query producer must be Owner");
+        long validMask =
+                book.accountLanes.length == Long.SIZE ? -1L : (1L << book.accountLanes.length) - 1;
+        CoreGuards.rejectIf(
+                query == null || laneMask == 0 || (laneMask & ~validMask) != 0,
+                "invalid account query dispatch");
         long lanes = laneMask;
         while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes); lanes &= lanes - 1;
+            int laneId = Long.numberOfTrailingZeros(lanes);
+            lanes &= lanes - 1;
             query.execute(book.accountLanes[laneId]);
         }
         return true;
     }
+
     void enterLaneCommandScope(AccountPartition lane) {
-        CoreGuards.rejectStateIf(lane == null || lane.laneId() >= book.accountLanes.length || book.accountLanes[lane.laneId()] != lane, "invalid account lane command scope");
+        CoreGuards.rejectStateIf(
+                lane == null
+                        || lane.laneId() >= book.accountLanes.length
+                        || book.accountLanes[lane.laneId()] != lane,
+                "invalid account lane command scope");
         Thread current = Thread.currentThread();
         if (book.owner == null) book.bindOwner();
-        CoreGuards.rejectStateIf(current != book.owner || book.ownerLaneScope != null, "invalid account lane command scope");
+        CoreGuards.rejectStateIf(
+                current != book.owner || book.ownerLaneScope != null,
+                "invalid account lane command scope");
         lane.assertOwner();
         book.ownerLaneScope = lane;
         lane.commandScopeActive(true);
     }
+
     void enterMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) {
-        CoreGuards.rejectStateIf(changes == null || lane == null || lane.matcherSettlementChanges() != null || book.ownerMatcherSettlementChangesScope != null || (changes.activeLaneMask() & (1L << lane.laneId())) == 0, "invalid matcher settlement scope");
+        CoreGuards.rejectStateIf(
+                changes == null
+                        || lane == null
+                        || lane.matcherSettlementChanges() != null
+                        || book.ownerMatcherSettlementChangesScope != null
+                        || (changes.activeLaneMask() & (1L << lane.laneId())) == 0,
+                "invalid matcher settlement scope");
         enterLaneCommandScope(lane);
         book.ownerMatcherSettlementChangesScope = changes;
         lane.matcherSettlementChanges(changes);
     }
-    void exitLaneCommandScope(AccountPartition lane) { exitLaneCommandScope(lane, true); }
+
+    void exitLaneCommandScope(AccountPartition lane) {
+        exitLaneCommandScope(lane, true);
+    }
+
     void exitLaneCommandScope(AccountPartition lane, boolean captureRetirementProof) {
-        CoreGuards.rejectStateIf(lane == null || book.ownerLaneScope != lane, "account lane command scope is not active");
+        CoreGuards.rejectStateIf(
+                lane == null || book.ownerLaneScope != lane,
+                "account lane command scope is not active");
         lane.assertOwner();
         if (captureRetirementProof) book.laneDeltas[lane.laneId()].preparePositionRetirement(lane);
         book.ownerLaneScope = null;
         lane.commandScopeActive(false);
         book.flushPublishedChanges(lane.laneId());
     }
+
     void exitMatcherSettlementScope(AccountPartition lane, TradeSettlementChanges changes) {
-        CoreGuards.rejectStateIf(changes == null || lane == null || book.ownerMatcherSettlementChangesScope != changes, "matcher settlement scope is not active");
+        CoreGuards.rejectStateIf(
+                changes == null
+                        || lane == null
+                        || book.ownerMatcherSettlementChangesScope != changes,
+                "matcher settlement scope is not active");
         book.ownerMatcherSettlementChangesScope = null;
         lane.matcherSettlementChanges(null);
         exitLaneCommandScope(lane, false);
     }
+
     void applyLaneUsers(AccountPartition lane, LongArrayList users, long coreSequence) {
         LongIterator iterator = users.longIterator();
-        while (iterator.hasNext()) { long userId = iterator.next(); if (!lane.owns(userId)) lane.registerUser(userId); }
+        while (iterator.hasNext()) {
+            long userId = iterator.next();
+            if (!lane.owns(userId)) lane.registerUser(userId);
+        }
         lane.applied(coreSequence);
         lane.committed(coreSequence);
         publishLaneCommittedSequence(lane);
     }
+
     void publishLaneCommittedSequence(AccountPartition lane) {
         book.publishedLaneCommitted[lane.laneId()] = lane.committedSequence();
     }
+
     TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) {
         book.assertOwner();
-        if (book.freeMatcherSettlementChangeCount == 0) throw new IllegalStateException("AccountPartitionCommit.Delta ring is full");
-        TradeSettlementChanges changes = book.matcherSettlementChangesRing[
-                book.freeMatcherSettlementChangeSlots[--book.freeMatcherSettlementChangeCount]];
-        if (changes.inUse()) throw new IllegalStateException("AccountPartitionCommit.Delta ring slot is already active");
+        if (book.freeMatcherSettlementChangeCount == 0)
+            throw new IllegalStateException("AccountPartitionCommit.Delta ring is full");
+        TradeSettlementChanges changes =
+                book.matcherSettlementChangesRing[
+                        book.freeMatcherSettlementChangeSlots[
+                                --book.freeMatcherSettlementChangeCount]];
+        if (changes.inUse())
+            throw new IllegalStateException(
+                    "AccountPartitionCommit.Delta ring slot is already active");
         changes.inUse(true);
         changes.activeLaneMask(laneMask);
         changes.ensureActiveLanes(laneMask);
         return changes;
     }
+
     void releaseMatcherSettlementChanges(TradeSettlementChanges changes) {
-        if (changes == null || !changes.inUse()) throw new IllegalStateException("AccountPartitionCommit.Delta slot is not active");
+        if (changes == null || !changes.inUse())
+            throw new IllegalStateException("AccountPartitionCommit.Delta slot is not active");
         changes.returnRetiredOrders(book);
         changes.clear();
         changes.inUse(false);
-        book.freeMatcherSettlementChangeSlots[book.freeMatcherSettlementChangeCount++] = changes.ringIndex();
+        book.freeMatcherSettlementChangeSlots[book.freeMatcherSettlementChangeCount++] =
+                changes.ringIndex();
     }
-    AccountPartitionCommit dispatchLaneMutation(long coreSequence, Iterable<Long> userIds, LongLongMap orderUsers, Iterable<Long> triggerIds, long timestamp, long position) {
+
+    AccountPartitionCommit dispatchLaneMutation(
+            long coreSequence,
+            Iterable<Long> userIds,
+            LongLongMap orderUsers,
+            Iterable<Long> triggerIds,
+            long timestamp,
+            long position) {
         book.assertOwner();
-        CoreGuards.rejectIf(coreSequence <= 0 || userIds == null || timestamp < 0 || position < 0, "invalid account metadata commit");
+        CoreGuards.rejectIf(
+                coreSequence <= 0 || userIds == null || timestamp < 0 || position < 0,
+                "invalid account metadata commit");
         clearLaneUserScratch();
         addLaneUsers(userIds);
-        return dispatchLaneMutationFromScratch(coreSequence, orderUsers, triggerIds, timestamp, position, null, null, -1);
+        return dispatchLaneMutationFromScratch(
+                coreSequence, orderUsers, triggerIds, timestamp, position, null, null, -1);
     }
-    AccountPartitionCommit dispatchBatchCommit(long coreSequence, Iterable<Long> userIds,
-            LongLongMap orderUsers, long timestamp, long position, long responseUserId, OrderResultTarget target, IdIndex identities) {
+
+    AccountPartitionCommit dispatchBatchCommit(
+            long coreSequence,
+            Iterable<Long> userIds,
+            LongLongMap orderUsers,
+            long timestamp,
+            long position,
+            long responseUserId,
+            OrderResultTarget target,
+            IdIndex identities) {
         book.assertOwner();
-        CoreGuards.rejectIf(coreSequence <= 0 || userIds == null || timestamp < 0 || position < 0 || responseUserId <= 0 || target == null || identities == null, "invalid final batch account task");
+        CoreGuards.rejectIf(
+                coreSequence <= 0
+                        || userIds == null
+                        || timestamp < 0
+                        || position < 0
+                        || responseUserId <= 0
+                        || target == null
+                        || identities == null,
+                "invalid final batch account task");
         clearLaneUserScratch();
         addLaneUsers(userIds);
-        return dispatchLaneMutationFromScratch(coreSequence, orderUsers, null, timestamp, position, target, identities, book.topology.accountLaneId(responseUserId));
+        return dispatchLaneMutationFromScratch(
+                coreSequence,
+                orderUsers,
+                null,
+                timestamp,
+                position,
+                target,
+                identities,
+                book.topology.accountLaneId(responseUserId));
     }
+
     private void addLaneUsers(Iterable<Long> userIds) {
         if (userIds instanceof ImmutableLongArrayList primitive) {
-            primitive.forEachLong(userId -> { if (userId > 0) addLaneUser(userId); });
+            primitive.forEachLong(userId -> {
+                if (userId > 0) addLaneUser(userId);
+            });
             return;
         }
         if (userIds instanceof PrimitiveLongView view) {
@@ -149,15 +252,35 @@ final class AccountLaneCoordinator {
         }
         for (Long userId : userIds) if (userId != null && userId > 0) addLaneUser(userId);
     }
-    void clearLaneUserScratch() { for (LongArrayList users : book.laneUserScratch) users.clear(); }
-    void addLaneUser(long userId) { int laneId = book.topology.accountLaneId(userId); book.laneUserScratch[laneId].add(userId); }
-    private AccountPartitionCommit dispatchLaneMutationFromScratch(long coreSequence,
-            LongLongMap orderUsers, Iterable<Long> triggerIds, long timestamp, long position, OrderResultTarget target, IdIndex identities, int responseLaneId) {
+
+    void clearLaneUserScratch() {
+        for (LongArrayList users : book.laneUserScratch) users.clear();
+    }
+
+    void addLaneUser(long userId) {
+        int laneId = book.topology.accountLaneId(userId);
+        book.laneUserScratch[laneId].add(userId);
+    }
+
+    private AccountPartitionCommit dispatchLaneMutationFromScratch(
+            long coreSequence,
+            LongLongMap orderUsers,
+            Iterable<Long> triggerIds,
+            long timestamp,
+            long position,
+            OrderResultTarget target,
+            IdIndex identities,
+            int responseLaneId) {
         long laneMask = 0;
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
             LongArrayList users = book.laneUserScratch[laneId];
             if (users.isEmpty()) continue;
-            CoreGuards.rejectStateIf(coreSequence <= Math.max(book.publishedLaneCommitted[laneId], book.dispatchedLaneCommitSequences[laneId]), "account lane apply is out of order");
+            CoreGuards.rejectStateIf(
+                    coreSequence
+                            <= Math.max(
+                                    book.publishedLaneCommitted[laneId],
+                                    book.dispatchedLaneCommitSequences[laneId]),
+                    "account lane apply is out of order");
             laneMask |= 1L << laneId;
         }
         long commitMask = laneMask;
@@ -167,7 +290,8 @@ final class AccountLaneCoordinator {
         if (event == null) event = new AccountPartitionCommit(book.accountLanes.length);
         event.prepare(coreSequence, laneMask, book.laneUserScratch, book);
         try {
-            if (target != null) event.prepareResponse(target, identities, responseLaneId, commitMask);
+            if (target != null)
+                event.prepareResponse(target, identities, responseLaneId, commitMask);
             event.prepareMetadata(orderUsers, timestamp, position);
             event.prepareTriggerCancellations(triggerIds);
         } catch (RuntimeException failure) {
@@ -180,36 +304,62 @@ final class AccountLaneCoordinator {
             int laneId = Long.numberOfTrailingZeros(lanes);
             lanes &= lanes - 1;
             event.execute(book.accountLanes[laneId]);
-            if ((commitMask & (1L << laneId)) != 0) book.dispatchedLaneCommitSequences[laneId] = coreSequence;
+            if ((commitMask & (1L << laneId)) != 0)
+                book.dispatchedLaneCommitSequences[laneId] = coreSequence;
         }
         return event;
     }
+
     boolean laneCommitComplete(AccountPartitionCommit event) {
         book.assertOwner();
         CoreGuards.rejectIf(event == null, "Account Lane commit event is required");
         book.assertAccountLanesHealthy();
         return event.complete();
     }
+
     void releaseLaneCommit(AccountPartitionCommit event) {
         CoreGuards.rejectIf(event == null, "Account Lane commit event is required");
         event.publishAndClear();
         book.laneCommitEventPool.addFirst(event);
     }
+
     PlaceOrderCheckEvent acquirePlaceOrderCheck() {
         PlaceOrderCheckEvent event = book.placeOrderCheckEventPool.pollFirst();
         return event == null ? new PlaceOrderCheckEvent() : event;
     }
+
     void discardPlaceOrderCheck(PlaceOrderCheckEvent event) {
         if (event == null) return;
         event.discard();
         book.placeOrderCheckEventPool.addFirst(event);
     }
-    PlaceOrderCheckEvent dispatchPlaceOrderCheck(long coreSequence, long userId, PlaceOrderCheckEvent event, UUID commandId,
-            SystemFunds.SettlementStatus settlementStatus, int assetId, IdIndex identities, long timestamp, long position) {
+
+    PlaceOrderCheckEvent dispatchPlaceOrderCheck(
+            long coreSequence,
+            long userId,
+            PlaceOrderCheckEvent event,
+            UUID commandId,
+            SystemFunds.SettlementStatus settlementStatus,
+            int assetId,
+            IdIndex identities,
+            long timestamp,
+            long position) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
-        event.prepare(coreSequence, userId, commandId, settlementStatus, assetId, laneId, book, identities, timestamp, position);
-        if (event.instrument().usesOpenInterestForUserLimit() && !event.reduceOnly()) { event.bindOpenInterest(book.ledgerOrderCheckOpenInterest(event.instrumentId())); }
+        event.prepare(
+                coreSequence,
+                userId,
+                commandId,
+                settlementStatus,
+                assetId,
+                laneId,
+                book,
+                identities,
+                timestamp,
+                position);
+        if (event.instrument().usesOpenInterestForUserLimit() && !event.reduceOnly()) {
+            event.bindOpenInterest(book.ledgerOrderCheckOpenInterest(event.instrumentId()));
+        }
         try {
             event.execute(book.accountLanes[laneId]);
         } catch (RuntimeException | Error failure) {
@@ -219,20 +369,42 @@ final class AccountLaneCoordinator {
         }
         return event;
     }
+
     void releasePlaceOrderCheck(PlaceOrderCheckEvent event) {
         if (event == null) return;
         event.clear();
         book.placeOrderCheckEventPool.addFirst(event);
     }
-    ReplaceOrderCheckEvent dispatchReplaceOrderCheck(long sequence, long userId, long originalOrderId, AmendOrderCommand amend, ReplaceOrderCommand replace,
-            OrderCheckService.Context decision, int matcherShard, IdIndex identities) {
+
+    ReplaceOrderCheckEvent dispatchReplaceOrderCheck(
+            long sequence,
+            long userId,
+            long originalOrderId,
+            AmendOrderCommand amend,
+            ReplaceOrderCommand replace,
+            OrderCheckService.Context decision,
+            int matcherShard,
+            IdIndex identities) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
         ReplaceOrderCheckEvent event = book.replacementOrderCheckEventPool.pollFirst();
         if (event == null) event = new ReplaceOrderCheckEvent();
-        event.prepare(sequence, userId, originalOrderId, amend, replace, decision, matcherShard, book, identities);
-        if (decision.instrument().usesOpenInterestForUserLimit() && (replace == null || replace.replacement() == null || !replace.replacement().reduceOnly())) {
-            event.bindOpenInterest(book.ledgerOrderCheckOpenInterest(decision.instrument().instrumentId()));
+        event.prepare(
+                sequence,
+                userId,
+                originalOrderId,
+                amend,
+                replace,
+                decision,
+                matcherShard,
+                book,
+                identities);
+        if (decision.instrument().usesOpenInterestForUserLimit()
+                && (replace == null
+                        || replace.replacement() == null
+                        || !replace.replacement().reduceOnly())) {
+            event.bindOpenInterest(
+                    book.ledgerOrderCheckOpenInterest(decision.instrument().instrumentId()));
         }
         try {
             event.execute(book.accountLanes[laneId]);
@@ -243,21 +415,49 @@ final class AccountLaneCoordinator {
         }
         return event;
     }
+
     void releaseReplaceOrderCheck(ReplaceOrderCheckEvent event) {
         book.assertOwner();
         if (event == null) return;
         event.clear();
         book.replacementOrderCheckEventPool.addFirst(event);
     }
-    PlaceBatchCheckEvent dispatchPlaceBatchOrderCheck(long coreSequence, long userId, UUID commandId, ResolvedPlaceOrder[] orders, long[] clientKeys,
-            Order[] admittedOrders, int itemCount, int matcherShard, IdIndex identities, PendingOrderBatch source, long timestamp, long position) {
+
+    PlaceBatchCheckEvent dispatchPlaceBatchOrderCheck(
+            long coreSequence,
+            long userId,
+            UUID commandId,
+            ResolvedPlaceOrder[] orders,
+            long[] clientKeys,
+            Order[] admittedOrders,
+            int itemCount,
+            int matcherShard,
+            IdIndex identities,
+            PendingOrderBatch source,
+            long timestamp,
+            long position) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
         TradeSettlementChanges changes = acquireMatcherSettlementChanges(1L << laneId);
         changes.ensureOrderCheckCapacity(laneId, itemCount);
         PlaceBatchCheckEvent event = book.placeBatchOrderCheckEventPool.pollFirst();
         if (event == null) event = new PlaceBatchCheckEvent();
-        event.prepare(coreSequence, userId, commandId, orders, clientKeys, admittedOrders, itemCount, laneId, matcherShard, book, changes, identities, source, timestamp, position);
+        event.prepare(
+                coreSequence,
+                userId,
+                commandId,
+                orders,
+                clientKeys,
+                admittedOrders,
+                itemCount,
+                laneId,
+                matcherShard,
+                book,
+                changes,
+                identities,
+                source,
+                timestamp,
+                position);
         try {
             event.execute(book.accountLanes[laneId]);
         } catch (RuntimeException | Error failure) {
@@ -268,18 +468,30 @@ final class AccountLaneCoordinator {
         }
         return event;
     }
+
     void registerPlaceBatchOrderCheck(PlaceBatchCheckEvent event) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(event == null || !event.complete() || event.rejection() != null, "place batch admission is not collectable");
+        CoreGuards.rejectStateIf(
+                event == null || !event.complete() || event.rejection() != null,
+                "place batch admission is not collectable");
         long userId = event.userId();
-        book.pendingReservations.registerBatch(event.coreSequence(), userId, event.admittedOrders(), event.itemCount());
+        book.pendingReservations.registerBatch(
+                event.coreSequence(), userId, event.admittedOrders(), event.itemCount());
         book.revision = Math.addExact(book.revision, event.itemCount());
     }
+
     void collectPlaceBatchOrderCheck(PlaceBatchCheckEvent event) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(event == null || !event.complete() || event.rejection() != null, "place batch admission is not collectable");
+        CoreGuards.rejectStateIf(
+                event == null || !event.complete() || event.rejection() != null,
+                "place batch admission is not collectable");
         int laneId = book.topology.accountLaneId(event.userId());
-        book.accountRollback.captureBatchOrderCheckBefore(event.userId(), event.userBefore(), event.admittedOrders(), event.itemCount(), laneId);
+        book.accountRollback.captureBatchOrderCheckBefore(
+                event.userId(),
+                event.userBefore(),
+                event.admittedOrders(),
+                event.itemCount(),
+                laneId);
         event.copyBalanceBeforeTo(book.accountRollback.balancePatch(laneId));
         TradeSettlementChanges changes = event.takeChanges();
         try {
@@ -290,70 +502,105 @@ final class AccountLaneCoordinator {
                 if (book.changedUsers != null) book.changedUsers.add(balances.userId(index));
                 book.markBalancesChanged();
             }
-        } finally { releaseMatcherSettlementChanges(changes); }
+        } finally {
+            releaseMatcherSettlementChanges(changes);
+        }
     }
+
     void discardPlaceBatchOrderCheck(PlaceBatchCheckEvent event) {
         book.assertOwner();
         if (event == null) return;
         releaseMatcherSettlementChanges(event.takeChanges());
     }
+
     void releasePlaceBatchOrderCheck(PlaceBatchCheckEvent event) {
         book.assertOwner();
         if (event == null) return;
         event.clear();
         book.placeBatchOrderCheckEventPool.addFirst(event);
     }
-    void rollbackPlaceBatchOrderCheckInLane(AccountPartition lane, long userId, long coreSequence, ResolvedPlaceOrder[] orders, long[] clientKeys, int admittedCount, UserAccount userBefore) {
+
+    void rollbackPlaceBatchOrderCheckInLane(
+            AccountPartition lane,
+            long userId,
+            long coreSequence,
+            ResolvedPlaceOrder[] orders,
+            long[] clientKeys,
+            int admittedCount,
+            UserAccount userBefore) {
         lane.assertOwner();
         for (int index = admittedCount - 1; index >= 0; index--) {
             long orderId = orders[index].orderId();
             OrderFundsReservation reservation = lane.reservation(orderId);
-            CoreGuards.rejectStateIf(reservation == null, "batch admission rollback reservation is missing");
+            CoreGuards.rejectStateIf(
+                    reservation == null, "batch admission rollback reservation is missing");
             lane.completePendingReservation(orderId, coreSequence);
-            if (clientKeys[index] != 0) AccountBook.removeClientOrderIndex(lane, userId, clientKeys[index]);
+            if (clientKeys[index] != 0)
+                AccountBook.removeClientOrderIndex(lane, userId, clientKeys[index]);
             lane.removeReservationValue(orderId);
             lane.removeReservationId(userId, orderId);
             lane.removeOrder(orderId);
             IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
             AccountBalance balance = balances == null ? null : balances.get(reservation.assetId());
-            CoreGuards.rejectStateIf(balance == null, "batch admission rollback balance is missing");
+            CoreGuards.rejectStateIf(
+                    balance == null, "batch admission rollback balance is missing");
             balance.release(reservation.reservedUnits());
         }
         if (userBefore != null) {
             UserAccount current = lane.user(userId);
-            lane.storeUser(userId, current.withState(userBefore.revision(), userBefore.positionMode()));
+            lane.storeUser(
+                    userId, current.withState(userBefore.revision(), userBefore.positionMode()));
         }
     }
+
     ResolvedPlaceOrder collectPlaceOrderCheck(PlaceOrderCheckEvent event) {
         book.assertOwner();
         if (event == null || !event.complete()) return null;
         if (event.rejection() != null) return null;
         long orderId = event.orderId();
         long userId = event.userId();
-        CoreGuards.rejectStateIf(book.pendingReservations.hasPendingUser(orderId), "place admission was collected twice");
-        book.pendingReservations.indexPendingReservation(userId, orderId, event.coreSequence(), Math.incrementExact(book.pendingReservations.totalPendingReservations()));
+        CoreGuards.rejectStateIf(
+                book.pendingReservations.hasPendingUser(orderId),
+                "place admission was collected twice");
+        book.pendingReservations.indexPendingReservation(
+                userId,
+                orderId,
+                event.coreSequence(),
+                Math.incrementExact(book.pendingReservations.totalPendingReservations()));
         book.revision = Math.incrementExact(book.revision);
         return event.resolvedOrder();
     }
+
     void dispatchMatcherFinancialSettlement(TradeSettlement event) {
         book.assertOwner();
         if (event == null) return;
-        CoreGuards.rejectStateIf(book.ledgerControl != null, "Matcher money cannot enter an unfinished control scope");
+        CoreGuards.rejectStateIf(
+                book.ledgerControl != null,
+                "Matcher money cannot enter an unfinished control scope");
         if (!event.hasLedgerSettlement()) event.submitSystemFundsSettlement();
     }
+
     boolean pollMatcherFinancialSettlement(TradeSettlement event) {
         if (event == null) return true;
         dispatchMatcherFinancialSettlement(event);
         return event.complete();
     }
-    boolean collectMatcherSettlement(TradeSettlement event, AccountBook.TerminalOrderSink terminalOrderSink, PrimitiveLongChangeSet changedUsers, PrimitiveLongChangeSet changedOrders) {
+
+    boolean collectMatcherSettlement(
+            TradeSettlement event,
+            AccountBook.TerminalOrderSink terminalOrderSink,
+            PrimitiveLongChangeSet changedUsers,
+            PrimitiveLongChangeSet changedOrders) {
         book.assertOwner();
         if (event == null || !event.complete()) return false;
         event.markCollected();
-        boolean ownerPending = book.pendingReservations.containsSequence(event.plan().coreSequence());
+        boolean ownerPending =
+                book.pendingReservations.containsSequence(event.plan().coreSequence());
         for (int index = 0; index < event.planCount(); index++) {
-            if (ownerPending) book.pendingReservations.unindexMatcherPendingReservations(event.plan(index));
-            if (event.plan(index).completedTrigger() != null) book.revision = Math.incrementExact(book.revision);
+            if (ownerPending)
+                book.pendingReservations.unindexMatcherPendingReservations(event.plan(index));
+            if (event.plan(index).completedTrigger() != null)
+                book.revision = Math.incrementExact(book.revision);
         }
         long laneMask = event.requiredLaneMask();
         TradeSettlementChanges changes = event.takeChanges();
@@ -369,7 +616,9 @@ final class AccountLaneCoordinator {
                     for (int index = 0; index < positions.size(); index++)
                         event.identities().releasePublishedPosition(positions.keyAt(index));
                 }
-                changes.laneDelta(laneId).commitTerminalToOwner(book, laneId, terminalOrderSink, changedUsers, changedOrders);
+                changes.laneDelta(laneId)
+                        .commitTerminalToOwner(
+                                book, laneId, terminalOrderSink, changedUsers, changedOrders);
                 AccountTransactionRollback.BalancePatches balances = changes.balancePatch(laneId);
                 for (int index = 0; index < balances.size(); index++) {
                     balances.publishAvailableAt(book, index);
@@ -380,46 +629,121 @@ final class AccountLaneCoordinator {
             if (terminalOrderSink != null) terminalOrderSink.completeSequence();
             book.pendingReservations.completedBatchItems(event.plan().coreSequence(), completed);
             return true;
-        } finally { releaseMatcherSettlementChanges(changes); }
+        } finally {
+            releaseMatcherSettlementChanges(changes);
+        }
     }
-    void completeMatcherPendingReservations(AccountPartition lane, TradeSettlementPlan plan, Order orderCheckVersion) {
+
+    void completeMatcherPendingReservations(
+            AccountPartition lane, TradeSettlementPlan plan, Order orderCheckVersion) {
         for (int index = 0; index < plan.orderCount(); index++) {
             long orderId = plan.orderId(index);
             if (lane.pendingReservationSequence(orderId) != plan.coreSequence()) continue;
             OrderFundsReservation reservation = lane.reservation(orderId);
-            CoreGuards.rejectStateIf(reservation == null || book.topology.accountLaneId(reservation.userId()) != lane.laneId(), "matcher pending reservation is missing from its owner lane");
+            CoreGuards.rejectStateIf(
+                    reservation == null
+                            || book.topology.accountLaneId(reservation.userId()) != lane.laneId(),
+                    "matcher pending reservation is missing from its owner lane");
             TradeSettlementChanges changes = lane.matcherSettlementChanges();
             if (changes == null) {
                 book.accountRollback.captureUserBefore(reservation.userId());
                 book.accountRollback.captureOrderBefore(orderId);
                 book.accountRollback.captureReservationBefore(orderId);
-                lane.clientKeysByOrderId().forEach(orderId, clientKey -> book.accountRollback.captureClientOrderBefore(reservation.userId(), clientKey));
+                lane.clientKeysByOrderId()
+                        .forEach(
+                                orderId,
+                                clientKey ->
+                                        book.accountRollback.captureClientOrderBefore(
+                                                reservation.userId(), clientKey));
             }
-            book.accountRollback.captureBalanceBefore(lane, reservation.userId(), reservation.assetId());
+            book.accountRollback.captureBalanceBefore(
+                    lane, reservation.userId(), reservation.assetId());
             lane.completePendingReservation(orderId, plan.coreSequence());
-            if (changes != null) changes.laneDelta(lane.laneId()).completedPending(changes.laneDelta(lane.laneId()).completedPending() + 1);
-            if (changes == null || !changes.laneDelta(lane.laneId()).orders().containsKey(orderId)) {
+            if (changes != null)
+                changes.laneDelta(lane.laneId())
+                        .completedPending(changes.laneDelta(lane.laneId()).completedPending() + 1);
+            if (changes == null
+                    || !changes.laneDelta(lane.laneId()).orders().containsKey(orderId)) {
                 Order admitted = lane.order(orderId);
-                book.publishOrder(lane, orderId, orderCheckVersion != null && orderCheckVersion.equals(admitted) ? orderCheckVersion : admitted);
-                if (changes == null) { book.changedOrder(orderId, admitted); book.markUserChanged(reservation.userId()); }
+                book.publishOrder(
+                        lane,
+                        orderId,
+                        orderCheckVersion != null && orderCheckVersion.equals(admitted)
+                                ? orderCheckVersion
+                                : admitted);
+                if (changes == null) {
+                    book.changedOrder(orderId, admitted);
+                    book.markUserChanged(reservation.userId());
+                }
             }
-            book.accountRollback.captureBalanceAfter(lane, reservation.userId(), reservation.assetId());
+            book.accountRollback.captureBalanceAfter(
+                    lane, reservation.userId(), reservation.assetId());
         }
     }
-    void stampMatcherOrders(AccountPartition lane, TradeSettlementPlan plan, long timestamp, long clusterPosition) {
+
+    void stampMatcherOrders(
+            AccountPartition lane, TradeSettlementPlan plan, long timestamp, long clusterPosition) {
         for (int index = 0; index < plan.orderCount(); index++) {
             Order order = lane.order(plan.orderId(index));
-            if (order == null || order.updatedAtEpochMillis() == timestamp && order.clusterPosition() == clusterPosition) { continue; }
-            if (lane.matcherSettlementChanges() == null) book.replaceOrder(order.withCommitMetadata(timestamp, clusterPosition));
-            else book.updateOrderStatusInLane(lane, order.orderId(), order.status(), order.revision(), timestamp, clusterPosition);
+            if (order == null
+                    || order.updatedAtEpochMillis() == timestamp
+                            && order.clusterPosition() == clusterPosition) {
+                continue;
+            }
+            if (lane.matcherSettlementChanges() == null)
+                book.replaceOrder(order.withCommitMetadata(timestamp, clusterPosition));
+            else
+                book.updateOrderStatusInLane(
+                        lane,
+                        order.orderId(),
+                        order.status(),
+                        order.revision(),
+                        timestamp,
+                        clusterPosition);
         }
     }
-    TradeSettlement prepareDirectMatcherSettlement(long sequence, long laneMask, Order single, Order[] orders, int count, UUID commandId, int shard,
-            IdIndex identities, long timestamp, long position, List<Long> cancellations, OrderResultTarget target) {
-        return prepareDirectMatcherSettlement(sequence, sequence, laneMask, single, orders, count, commandId, shard, identities, timestamp, position, cancellations, target, null);
+
+    TradeSettlement prepareDirectMatcherSettlement(
+            long sequence,
+            long laneMask,
+            Order single,
+            Order[] orders,
+            int count,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            List<Long> cancellations,
+            OrderResultTarget target) {
+        return prepareDirectMatcherSettlement(
+                sequence,
+                sequence,
+                laneMask,
+                single,
+                orders,
+                count,
+                commandId,
+                shard,
+                identities,
+                timestamp,
+                position,
+                cancellations,
+                target,
+                null);
     }
-    TradeSettlement prepareDirectMatcherSettlement(long sequence, long laneMask, PlaceOrderCheckEvent orderCheck, UUID commandId, int shard, IdIndex identities,
-            long timestamp, long position, List<Long> cancellations, OrderResultTarget target) {
+
+    TradeSettlement prepareDirectMatcherSettlement(
+            long sequence,
+            long laneMask,
+            PlaceOrderCheckEvent orderCheck,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            List<Long> cancellations,
+            OrderResultTarget target) {
         book.assertOwner();
         CoreGuards.rejectIf(orderCheck == null, "place admission is missing");
         ResolvedPlaceOrder resolved = orderCheck.matchingOrder();
@@ -427,33 +751,101 @@ final class AccountLaneCoordinator {
         if (event == null) event = new TradeSettlement();
         TradeSettlement.BatchStorage storage = event.batchStorage(1);
         CoreInstrument instrument = book.instrument(identities.instrumentId(resolved.symbolId()));
-        CoreGuards.rejectStateIf(instrument == null || instrument != resolved.instrument(), "direct settlement instrument changed");
+        CoreGuards.rejectStateIf(
+                instrument == null || instrument != resolved.instrument(),
+                "direct settlement instrument changed");
         storage.instruments[0] = instrument;
         storage.baseAssetIds[0] = identities.assetId(instrument.baseAsset());
         storage.quoteAssetIds[0] = identities.assetId(instrument.quoteAsset());
         storage.settleAssetIds[0] = identities.assetId(instrument.settleAsset());
         storage.metadataSlots.put(resolved.symbolId(), 0);
-        event.prepareDirect(sequence, laneMask, timestamp, position, commandId, shard, book, identities, 1, cancellations, target);
+        event.prepareDirect(
+                sequence,
+                laneMask,
+                timestamp,
+                position,
+                commandId,
+                shard,
+                book,
+                identities,
+                1,
+                cancellations,
+                target);
         event.orderCheckRoute(orderCheck.laneId());
         event.orderCheckOrder(resolved, orderCheck.userId());
         return event;
     }
-    TradeSettlement prepareDirectMatcherSettlement(long coreSequence, long commitSequence, long laneMask, Order single, Order[] orders, int count, UUID commandId,
-            int shard, IdIndex identities, long timestamp, long position, List<Long> cancellations, OrderResultTarget target) {
-        return prepareDirectMatcherSettlement(coreSequence, commitSequence, laneMask, single, orders, count, commandId, shard, identities, timestamp, position, cancellations, target, null);
+
+    TradeSettlement prepareDirectMatcherSettlement(
+            long coreSequence,
+            long commitSequence,
+            long laneMask,
+            Order single,
+            Order[] orders,
+            int count,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            List<Long> cancellations,
+            OrderResultTarget target) {
+        return prepareDirectMatcherSettlement(
+                coreSequence,
+                commitSequence,
+                laneMask,
+                single,
+                orders,
+                count,
+                commandId,
+                shard,
+                identities,
+                timestamp,
+                position,
+                cancellations,
+                target,
+                null);
     }
-    private TradeSettlement prepareDirectMatcherSettlement(long coreSequence, long commitSequence,
-            long laneMask, Order single, Order[] orders, int count, UUID commandId, int shard, IdIndex identities, long timestamp, long position,
-            List<Long> cancellations, OrderResultTarget target, ReplaceOrderCheck replacement) {
+
+    private TradeSettlement prepareDirectMatcherSettlement(
+            long coreSequence,
+            long commitSequence,
+            long laneMask,
+            Order single,
+            Order[] orders,
+            int count,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            List<Long> cancellations,
+            OrderResultTarget target,
+            ReplaceOrderCheck replacement) {
         book.assertOwner();
-        CoreGuards.rejectIf(count <= 0 || replacement == null && single == null && (orders == null || count > orders.length), "direct settlement admission is missing");
+        CoreGuards.rejectIf(
+                count <= 0
+                        || replacement == null
+                                && single == null
+                                && (orders == null || count > orders.length),
+                "direct settlement admission is missing");
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         TradeSettlement.BatchStorage storage = event.batchStorage(count);
         if (replacement != null) {
             CoreGuards.rejectStateIf(count != 1, "replacement must have one admission slot");
             var resolved = replacement.resolved();
-            single = storage.replacementOrder = Order.prepareCommandOrder(storage.replacementOrder, book.productLine, replacement.userId(), resolved, commandId, resolved.symbolId(), timestamp, position);
+            single =
+                    storage.replacementOrder =
+                            Order.prepareCommandOrder(
+                                    storage.replacementOrder,
+                                    book.productLine,
+                                    replacement.userId(),
+                                    resolved,
+                                    commandId,
+                                    resolved.symbolId(),
+                                    timestamp,
+                                    position);
         }
         for (int index = 0; index < count; index++) {
             Order order = single == null ? orders[index] : single;
@@ -461,8 +853,11 @@ final class AccountLaneCoordinator {
             storage.admittedOrders[index] = order;
             int prior = storage.metadataSlots.get(order.symbolId());
             if (prior < 0) {
-                CoreInstrument instrument = book.instrument(identities.instrumentId(order.symbolId()));
-                CoreGuards.rejectStateIf(instrument == null || instrument != order.instrument(), "direct settlement instrument changed");
+                CoreInstrument instrument =
+                        book.instrument(identities.instrumentId(order.symbolId()));
+                CoreGuards.rejectStateIf(
+                        instrument == null || instrument != order.instrument(),
+                        "direct settlement instrument changed");
                 storage.instruments[index] = instrument;
                 storage.baseAssetIds[index] = identities.assetId(instrument.baseAsset());
                 storage.quoteAssetIds[index] = identities.assetId(instrument.quoteAsset());
@@ -475,49 +870,143 @@ final class AccountLaneCoordinator {
                 storage.settleAssetIds[index] = storage.settleAssetIds[prior];
             }
         }
-        event.prepareDirect(coreSequence, commitSequence, laneMask, timestamp, position, commandId, shard, book, identities, count, cancellations, target);
+        event.prepareDirect(
+                coreSequence,
+                commitSequence,
+                laneMask,
+                timestamp,
+                position,
+                commandId,
+                shard,
+                book,
+                identities,
+                count,
+                cancellations,
+                target);
         return event;
     }
-    TradeSettlement prepareDirectReplacement(long sequence, long commitSequence, long laneMask, ReplaceOrderCheck orderCheck, UUID commandId, int shard, IdIndex identities,
-            long timestamp, long position, List<Long> cancellations, OrderResultTarget resultTarget) {
+
+    TradeSettlement prepareDirectReplacement(
+            long sequence,
+            long commitSequence,
+            long laneMask,
+            ReplaceOrderCheck orderCheck,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            List<Long> cancellations,
+            OrderResultTarget resultTarget) {
         book.assertOwner();
         var resolved = orderCheck.resolved();
-        TradeSettlement event = prepareDirectMatcherSettlement(sequence, commitSequence, laneMask, null, null, 1, commandId, shard, identities, timestamp, position, cancellations, resultTarget, orderCheck);
+        TradeSettlement event =
+                prepareDirectMatcherSettlement(
+                        sequence,
+                        commitSequence,
+                        laneMask,
+                        null,
+                        null,
+                        1,
+                        commandId,
+                        shard,
+                        identities,
+                        timestamp,
+                        position,
+                        cancellations,
+                        resultTarget,
+                        orderCheck);
         event.replacement(orderCheck, identities.assetId(resolved.reservationAsset()));
         return event;
     }
-    TradeSettlement prepareDirectCancellation(long sequence, long userId, long orderId, UUID commandId, int shard, IdIndex identities, long timestamp, long position) {
-        return prepareDirectCancellation(sequence, userId, orderId, commandId, shard, identities, timestamp, position, null);
+
+    TradeSettlement prepareDirectCancellation(
+            long sequence,
+            long userId,
+            long orderId,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position) {
+        return prepareDirectCancellation(
+                sequence, userId, orderId, commandId, shard, identities, timestamp, position, null);
     }
-    TradeSettlement prepareDirectCancellation(long sequence, long userId, long orderId, UUID commandId, int shard, IdIndex identities, long timestamp, long position, OrderResultTarget resultTarget) {
+
+    TradeSettlement prepareDirectCancellation(
+            long sequence,
+            long userId,
+            long orderId,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            OrderResultTarget resultTarget) {
         book.assertOwner();
         CoreGuards.rejectIf(userId <= 0 || orderId <= 0, "cancel order is missing");
         long laneMask = book.topology.accountLaneMask(userId);
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         event.batchStorage(1).cancellationOrderIds[0] = orderId;
-        event.prepareDirect(sequence, laneMask, timestamp, position, commandId, shard, book, identities, 1, List.of(), resultTarget);
+        event.prepareDirect(
+                sequence,
+                laneMask,
+                timestamp,
+                position,
+                commandId,
+                shard,
+                book,
+                identities,
+                1,
+                List.of(),
+                resultTarget);
         event.cancellation(userId);
         return event;
     }
-    TradeSettlement prepareDirectCancelBatch(long sequence, boolean finalChunk, long userId, long[] orders,
-            int count, UUID commandId, int shard, IdIndex identities, long timestamp, long position, OrderResultTarget resultTarget) {
+
+    TradeSettlement prepareDirectCancelBatch(
+            long sequence,
+            boolean finalChunk,
+            long userId,
+            long[] orders,
+            int count,
+            UUID commandId,
+            int shard,
+            IdIndex identities,
+            long timestamp,
+            long position,
+            OrderResultTarget resultTarget) {
         book.assertOwner();
         CoreGuards.rejectIf(count <= 0 || count > orders.length, "invalid cancel chunk");
         long mask = book.topology.accountLaneMask(userId);
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         System.arraycopy(orders, 0, event.batchStorage(count).cancellationOrderIds, 0, count);
-        event.prepareDirect(sequence, finalChunk ? sequence : 0, mask, timestamp, position, commandId, shard, book, identities, count, List.of(), resultTarget);
+        event.prepareDirect(
+                sequence,
+                finalChunk ? sequence : 0,
+                mask,
+                timestamp,
+                position,
+                commandId,
+                shard,
+                book,
+                identities,
+                count,
+                List.of(),
+                resultTarget);
         event.cancellation(userId);
         return event;
     }
+
     void releaseMatcherSettlement(TradeSettlement event) {
         book.assertOwner();
         if (event == null) return;
         event.clear();
         book.matcherSettlementEventPool.addFirst(event);
     }
+
     void discardMatcherSettlement(TradeSettlement event) {
         book.assertOwner();
         if (event == null) return;
@@ -526,15 +1015,21 @@ final class AccountLaneCoordinator {
         event.clear();
         book.matcherSettlementEventPool.addFirst(event);
     }
-    void collectOrderBatchMatcherSettlement(TradeSettlement event, AccountBook.TerminalOrderSink terminalOrderSink) {
+
+    void collectOrderBatchMatcherSettlement(
+            TradeSettlement event, AccountBook.TerminalOrderSink terminalOrderSink) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(!book.orderBatchMutationScope() || !event.complete(), "batch item settlement is not ready to collect");
+        CoreGuards.rejectStateIf(
+                !book.orderBatchMutationScope() || !event.complete(),
+                "batch item settlement is not ready to collect");
         book.assertAccountLanesHealthy();
         long lanes = event.requiredLaneMask();
         while (lanes != 0) {
             int laneId = Long.numberOfTrailingZeros(lanes);
             lanes &= lanes - 1;
-            book.accountRollback.balancePatch(laneId).mergeSequential(event.changes().balancePatches[laneId]);
+            book.accountRollback
+                    .balancePatch(laneId)
+                    .mergeSequential(event.changes().balancePatches[laneId]);
         }
         collectMatcherSettlement(event, terminalOrderSink, null, null);
     }

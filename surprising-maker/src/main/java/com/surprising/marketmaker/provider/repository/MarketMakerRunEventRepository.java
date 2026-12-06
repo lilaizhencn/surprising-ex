@@ -5,18 +5,49 @@ import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * 当前进程的有界运行诊断记录，不持久化。
- */
+/** 当前进程的有界运行诊断记录，不持久化。 */
 public interface MarketMakerRunEventRepository {
     void record(MarketMakerRunEventWrite event);
-    CursorPage<MarketMakerRunEventRecord> findPage(ProductLine productLine, String strategyId, String instrumentId, Long accountId, String eventType, MarketMakerRunEventPageQuery query);
-    record MarketMakerRunEventWrite(String strategyId, ProductLine productLine, String instrumentId, Long accountId, String nodeId,
-            long cycleSequence, String eventType, long submittedOrders, long canceledOrders, long rejectedOrders, String skippedReason, String errorMessage, Instant createdAt) {
-    }
-    record MarketMakerRunEventRecord(long eventId, String strategyId, ProductLine productLine, String instrumentId, Long accountId,
-            String nodeId, long cycleSequence, String eventType, long submittedOrders, long canceledOrders, long rejectedOrders, String skippedReason, String errorMessage, Instant createdAt) {
-    }
-    record CursorPage<T>(List<T> items, String nextCursor, boolean hasMore, String sort, int limit) {
-    }
+
+    CursorPage<MarketMakerRunEventRecord> findPage(
+            ProductLine productLine,
+            String strategyId,
+            String instrumentId,
+            Long accountId,
+            String eventType,
+            MarketMakerRunEventPageQuery query);
+
+    record MarketMakerRunEventWrite(
+            String strategyId,
+            ProductLine productLine,
+            String instrumentId,
+            Long accountId,
+            String nodeId,
+            long cycleSequence,
+            String eventType,
+            long submittedOrders,
+            long canceledOrders,
+            long rejectedOrders,
+            String skippedReason,
+            String errorMessage,
+            Instant createdAt) {}
+
+    record MarketMakerRunEventRecord(
+            long eventId,
+            String strategyId,
+            ProductLine productLine,
+            String instrumentId,
+            Long accountId,
+            String nodeId,
+            long cycleSequence,
+            String eventType,
+            long submittedOrders,
+            long canceledOrders,
+            long rejectedOrders,
+            String skippedReason,
+            String errorMessage,
+            Instant createdAt) {}
+
+    record CursorPage<T>(
+            List<T> items, String nextCursor, boolean hasMore, String sort, int limit) {}
 }

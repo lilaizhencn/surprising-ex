@@ -16,32 +16,70 @@ public class CoreConfiguration {
     @Setter private int matcherWindowSize = LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE;
     @Setter private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
     @Setter private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
-    public LaneTopology laneTopology() { return createLaneTopology(); }
-    private LaneTopology createLaneTopology() { return new LaneTopology(matchingEngines, accountLanes, accountLaneSeed, matcherWindowSize, matchingCompletionCapacity, accountLaneQueueCapacity); }
+
+    public LaneTopology laneTopology() {
+        return createLaneTopology();
+    }
+
+    private LaneTopology createLaneTopology() {
+        return new LaneTopology(
+                matchingEngines,
+                accountLanes,
+                accountLaneSeed,
+                matcherWindowSize,
+                matchingCompletionCapacity,
+                accountLaneQueueCapacity);
+    }
+
     public static LaneTopology standaloneLaneTopology() {
         return CoreConfigLoader.fromSystemProperties().coreConfiguration().createLaneTopology();
     }
+
     private final CpuAffinity cpuAffinity = new CpuAffinity();
+
     @Setter
-    @Getter public static final class CpuAffinity {
+    @Getter
+    public static final class CpuAffinity {
         private boolean enabled;
         private int ownerCpu = -1;
         private int matcherCpu = -1;
         private int lane0Cpu = -1;
         private int lane1Cpu = -1;
     }
+
     public TradingCpuAffinity tradingCpuAffinity() {
-        return new TradingCpuAffinity(cpuAffinity.enabled, cpuAffinity.ownerCpu, cpuAffinity.matcherCpu, cpuAffinity.lane0Cpu, cpuAffinity.lane1Cpu);
+        return new TradingCpuAffinity(
+                cpuAffinity.enabled,
+                cpuAffinity.ownerCpu,
+                cpuAffinity.matcherCpu,
+                cpuAffinity.lane0Cpu,
+                cpuAffinity.lane1Cpu);
     }
+
     private String productLine;
     @Setter private int nodeId;
     private String hostnames = "localhost,localhost,localhost";
     private Path dataDir = Path.of("data/aeron");
-    public void setProductLine(String productLine) { this.productLine = productLine == null ? null : productLine.trim(); }
-    public void setHostnames(String hostnames) { if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim(); }
-    public void setDataDir(Path dataDir) { if (dataDir != null) this.dataDir = dataDir; }
+
+    public void setProductLine(String productLine) {
+        this.productLine = productLine == null ? null : productLine.trim();
+    }
+
+    public void setHostnames(String hostnames) {
+        if (CoreGuards.hasText(hostnames)) this.hostnames = hostnames.trim();
+    }
+
+    public void setDataDir(Path dataDir) {
+        if (dataDir != null) this.dataDir = dataDir;
+    }
+
     public ClusterTopology clusterTopology() {
-        if (CoreGuards.isBlank(productLine)) throw new IllegalStateException("surprising.aeron.product-line is required");
-        return new ClusterTopology(ProductLine.requireExternalCode(productLine), nodeId, Arrays.stream(hostnames.split(",")).map(String::trim).toList(), dataDir);
+        if (CoreGuards.isBlank(productLine))
+            throw new IllegalStateException("surprising.aeron.product-line is required");
+        return new ClusterTopology(
+                ProductLine.requireExternalCode(productLine),
+                nodeId,
+                Arrays.stream(hostnames.split(",")).map(String::trim).toList(),
+                dataDir);
     }
 }

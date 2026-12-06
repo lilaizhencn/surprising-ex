@@ -1,10 +1,13 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.product.api.ProductLine;
-import com.surprising.trading.api.model.TradingApiModels.*;
-import com.surprising.trading.api.model.OrderResponse;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
+import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.PlaceOrderRequest;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.model.GridStrategyModels.CreateGridStrategyRequest;
 import com.surprising.trading.order.model.GridStrategyModels.GridStrategyRecord;
 import java.time.Instant;
@@ -12,10 +15,6 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
 
 class GridStrategyServiceTest {
 
@@ -48,21 +47,36 @@ class GridStrategyServiceTest {
     @Test
     @DisplayName("成功启动网格并根据市价自动铺设买卖单")
     void shouldCreateAndStartGridStrategy() {
-        when(orderService.place(any())).thenAnswer(invocation -> {
-            PlaceOrderRequest req = invocation.getArgument(0);
-            return new OrderResponse(
-                    99901L, req.userId(), req.clientOrderId(), req.instrumentId(),
-                    req.side(), req.orderType(), req.timeInForce(), req.priceTicks(),
-                    req.quantitySteps(), 0L, req.quantitySteps(), req.marginMode(),
-                    req.positionSide(), 0L, 0L, false, true, OrderStatus.ACCEPTED,
-                    null, Instant.now(), Instant.now()
-            );
-        });
+        when(orderService.place(any()))
+                .thenAnswer(invocation -> {
+                    PlaceOrderRequest req = invocation.getArgument(0);
+                    return new OrderResponse(
+                            99901L,
+                            req.userId(),
+                            req.clientOrderId(),
+                            req.instrumentId(),
+                            req.side(),
+                            req.orderType(),
+                            req.timeInForce(),
+                            req.priceTicks(),
+                            req.quantitySteps(),
+                            0L,
+                            req.quantitySteps(),
+                            req.marginMode(),
+                            req.positionSide(),
+                            0L,
+                            0L,
+                            false,
+                            true,
+                            OrderStatus.ACCEPTED,
+                            null,
+                            Instant.now(),
+                            Instant.now());
+                });
 
-        CreateGridStrategyRequest request = new CreateGridStrategyRequest(
-                "BTC-USDT", ProductLine.LINEAR_PERPETUAL,
-                40000L, 60000L, 4, 10000L, true
-        );
+        CreateGridStrategyRequest request =
+                new CreateGridStrategyRequest(
+                        "BTC-USDT", ProductLine.LINEAR_PERPETUAL, 40000L, 60000L, 4, 10000L, true);
 
         GridStrategyRecord record = service.createAndStartGrid(1001L, request, 50000L);
         assertNotNull(record);
@@ -77,28 +91,55 @@ class GridStrategyServiceTest {
         assertEquals(4, placed.size());
 
         // 验证价格低于 50000 的是 BUY，高于 50000 的是 SELL
-        assertTrue(placed.stream().anyMatch(o -> o.priceTicks() < 50000L && o.side() == com.surprising.trading.api.model.TradingApiModels.OrderSide.BUY));
-        assertTrue(placed.stream().anyMatch(o -> o.priceTicks() > 50000L && o.side() == com.surprising.trading.api.model.TradingApiModels.OrderSide.SELL));
+        assertTrue(
+                placed.stream()
+                        .anyMatch(o ->
+                                o.priceTicks() < 50000L
+                                        && o.side()
+                                                == com.surprising.trading.api.model.TradingApiModels
+                                                        .OrderSide.BUY));
+        assertTrue(
+                placed.stream()
+                        .anyMatch(o ->
+                                o.priceTicks() > 50000L
+                                        && o.side()
+                                                == com.surprising.trading.api.model.TradingApiModels
+                                                        .OrderSide.SELL));
     }
 
     @Test
     @DisplayName("停止网格策略时自动撤销所有网格活动挂单")
     void shouldStopGridAndCancelOrders() {
-        when(orderService.place(any())).thenAnswer(invocation -> {
-            PlaceOrderRequest req = invocation.getArgument(0);
-            return new OrderResponse(
-                    99902L, req.userId(), req.clientOrderId(), req.instrumentId(),
-                    req.side(), req.orderType(), req.timeInForce(), req.priceTicks(),
-                    req.quantitySteps(), 0L, req.quantitySteps(), req.marginMode(),
-                    req.positionSide(), 0L, 0L, false, true, OrderStatus.ACCEPTED,
-                    null, Instant.now(), Instant.now()
-            );
-        });
+        when(orderService.place(any()))
+                .thenAnswer(invocation -> {
+                    PlaceOrderRequest req = invocation.getArgument(0);
+                    return new OrderResponse(
+                            99902L,
+                            req.userId(),
+                            req.clientOrderId(),
+                            req.instrumentId(),
+                            req.side(),
+                            req.orderType(),
+                            req.timeInForce(),
+                            req.priceTicks(),
+                            req.quantitySteps(),
+                            0L,
+                            req.quantitySteps(),
+                            req.marginMode(),
+                            req.positionSide(),
+                            0L,
+                            0L,
+                            false,
+                            true,
+                            OrderStatus.ACCEPTED,
+                            null,
+                            Instant.now(),
+                            Instant.now());
+                });
 
-        CreateGridStrategyRequest request = new CreateGridStrategyRequest(
-                "BTC-USDT", ProductLine.LINEAR_PERPETUAL,
-                40000L, 60000L, 2, 1000L, true
-        );
+        CreateGridStrategyRequest request =
+                new CreateGridStrategyRequest(
+                        "BTC-USDT", ProductLine.LINEAR_PERPETUAL, 40000L, 60000L, 2, 1000L, true);
 
         GridStrategyRecord record = service.createAndStartGrid(1001L, request, 50000L);
         GridStrategyRecord stopped = service.stopGrid(1001L, record.strategyId());
@@ -111,47 +152,91 @@ class GridStrategyServiceTest {
     @DisplayName("网格买单成交后自动在上一档位补挂卖单并累计成交次数")
     void shouldReconcileFilledBuyAndPlaceCounterSell() {
         var placedOrders = new java.util.ArrayList<PlaceOrderRequest>();
-        when(orderService.place(any())).thenAnswer(invocation -> {
-            PlaceOrderRequest req = invocation.getArgument(0);
-            placedOrders.add(req);
-            return new OrderResponse(
-                    99910L + placedOrders.size(), req.userId(), req.clientOrderId(), req.instrumentId(),
-                    req.side(), req.orderType(), req.timeInForce(), req.priceTicks(),
-                    req.quantitySteps(), 0L, req.quantitySteps(), req.marginMode(),
-                    req.positionSide(), 0L, 0L, false, true, OrderStatus.ACCEPTED,
-                    null, Instant.now(), Instant.now()
-            );
-        });
+        when(orderService.place(any()))
+                .thenAnswer(invocation -> {
+                    PlaceOrderRequest req = invocation.getArgument(0);
+                    placedOrders.add(req);
+                    return new OrderResponse(
+                            99910L + placedOrders.size(),
+                            req.userId(),
+                            req.clientOrderId(),
+                            req.instrumentId(),
+                            req.side(),
+                            req.orderType(),
+                            req.timeInForce(),
+                            req.priceTicks(),
+                            req.quantitySteps(),
+                            0L,
+                            req.quantitySteps(),
+                            req.marginMode(),
+                            req.positionSide(),
+                            0L,
+                            0L,
+                            false,
+                            true,
+                            OrderStatus.ACCEPTED,
+                            null,
+                            Instant.now(),
+                            Instant.now());
+                });
 
-        CreateGridStrategyRequest request = new CreateGridStrategyRequest(
-                "604", ProductLine.LINEAR_PERPETUAL,
-                40000L, 60000L, 2, 10000L, true
-        );
-        // 40000 (BUY, idx 0), 50000 (SELL, idx 1) -> mark idx 1 as canceled so counter sell can be placed there
+        CreateGridStrategyRequest request =
+                new CreateGridStrategyRequest(
+                        "604", ProductLine.LINEAR_PERPETUAL, 40000L, 60000L, 2, 10000L, true);
+        // 40000 (BUY, idx 0), 50000 (SELL, idx 1) -> mark idx 1 as canceled so counter sell can be
+        // placed there
         GridStrategyRecord record = service.createAndStartGrid(1001L, request, 45000L);
         String buyClientId = placedOrders.get(0).clientOrderId();
         String sellClientId = placedOrders.get(1).clientOrderId();
 
-        when(orderService.getByClientOrderId(1001L, buyClientId, null)).thenReturn(new OrderResponse(
-                99911L, 1001L, buyClientId, "604",
-                com.surprising.trading.api.model.TradingApiModels.OrderSide.BUY,
-                com.surprising.trading.api.model.TradingApiModels.OrderType.LIMIT,
-                com.surprising.trading.api.model.TradingApiModels.TimeInForce.GTC,
-                40000L, 1L, 1L, 0L,
-                com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS,
-                com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
-                0L, 0L, false, true, OrderStatus.FILLED, null, Instant.now(), Instant.now()
-        ));
-        when(orderService.getByClientOrderId(1001L, sellClientId, null)).thenReturn(new OrderResponse(
-                99912L, 1001L, sellClientId, "604",
-                com.surprising.trading.api.model.TradingApiModels.OrderSide.SELL,
-                com.surprising.trading.api.model.TradingApiModels.OrderType.LIMIT,
-                com.surprising.trading.api.model.TradingApiModels.TimeInForce.GTC,
-                50000L, 1L, 0L, 1L,
-                com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS,
-                com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
-                0L, 0L, false, true, OrderStatus.CANCELED, null, Instant.now(), Instant.now()
-        ));
+        when(orderService.getByClientOrderId(1001L, buyClientId, null))
+                .thenReturn(
+                        new OrderResponse(
+                                99911L,
+                                1001L,
+                                buyClientId,
+                                "604",
+                                com.surprising.trading.api.model.TradingApiModels.OrderSide.BUY,
+                                com.surprising.trading.api.model.TradingApiModels.OrderType.LIMIT,
+                                com.surprising.trading.api.model.TradingApiModels.TimeInForce.GTC,
+                                40000L,
+                                1L,
+                                1L,
+                                0L,
+                                com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS,
+                                com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
+                                0L,
+                                0L,
+                                false,
+                                true,
+                                OrderStatus.FILLED,
+                                null,
+                                Instant.now(),
+                                Instant.now()));
+        when(orderService.getByClientOrderId(1001L, sellClientId, null))
+                .thenReturn(
+                        new OrderResponse(
+                                99912L,
+                                1001L,
+                                sellClientId,
+                                "604",
+                                com.surprising.trading.api.model.TradingApiModels.OrderSide.SELL,
+                                com.surprising.trading.api.model.TradingApiModels.OrderType.LIMIT,
+                                com.surprising.trading.api.model.TradingApiModels.TimeInForce.GTC,
+                                50000L,
+                                1L,
+                                0L,
+                                1L,
+                                com.surprising.trading.api.model.TradingApiModels.MarginMode.CROSS,
+                                com.surprising.trading.api.model.TradingApiModels.PositionSide.NET,
+                                0L,
+                                0L,
+                                false,
+                                true,
+                                OrderStatus.CANCELED,
+                                null,
+                                Instant.now(),
+                                Instant.now()));
 
         service.reconcileActiveGrids();
 

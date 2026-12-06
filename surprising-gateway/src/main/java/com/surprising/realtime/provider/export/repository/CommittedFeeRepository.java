@@ -9,32 +9,81 @@ import java.time.Instant;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Repository;
 
-/** Persist exact differences of committed order fees; never recompute a fee from notional or rate. */
+/**
+ * Persist exact differences of committed order fees; never recompute a fee from notional or rate.
+ */
 @Repository
-@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(
+        prefix = "surprising.trade-export",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class CommittedFeeRepository {
     private final JpaSqlOperations jdbc;
-    public CommittedFeeRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public void baseline(ProductLine product, CoreTradeFeeObservation value) {
-        jdbc.update("INSERT INTO trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
-                product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
+
+    public CommittedFeeRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
     }
-    public void observe(ProductLine product, CoreTradeFeeObservation value, CoreOrderStateView baseline) {
-        var previous = jdbc.queryForList("SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE product_line=? AND order_id=? FOR UPDATE", product, value.orderId());
-        long priorPosition = previous.isEmpty() ? (baseline == null ? 0 : baseline.clusterPosition()) : ((Number) previous.getFirst().get("cluster_position")).longValue();
-        long priorFee = previous.isEmpty() ? (baseline == null ? 0 : baseline.cumulativeFeeUnits()) : ((Number) previous.getFirst().get("cumulative_fee_units")).longValue();
+
+    public void baseline(ProductLine product, CoreTradeFeeObservation value) {
+        jdbc.update(
+                "INSERT INTO"
+                    + " trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units)"
+                    + " VALUES(?,?,?,?) ON CONFLICT DO NOTHING",
+                product,
+                value.orderId(),
+                value.clusterPosition(),
+                value.cumulativeFeeUnits());
+    }
+
+    public void observe(
+            ProductLine product, CoreTradeFeeObservation value, CoreOrderStateView baseline) {
+        var previous =
+                jdbc.queryForList(
+                        "SELECT cluster_position,cumulative_fee_units FROM trade_fee_progress WHERE"
+                                + " product_line=? AND order_id=? FOR UPDATE",
+                        product,
+                        value.orderId());
+        long priorPosition =
+                previous.isEmpty()
+                        ? (baseline == null ? 0 : baseline.clusterPosition())
+                        : ((Number) previous.getFirst().get("cluster_position")).longValue();
+        long priorFee =
+                previous.isEmpty()
+                        ? (baseline == null ? 0 : baseline.cumulativeFeeUnits())
+                        : ((Number) previous.getFirst().get("cumulative_fee_units")).longValue();
         if (priorPosition >= value.clusterPosition()) {
-            Guards.rejectStateIf(priorPosition == value.clusterPosition() && priorFee != value.cumulativeFeeUnits(), "conflicting committed fee observation");
+            Guards.rejectStateIf(
+                    priorPosition == value.clusterPosition()
+                            && priorFee != value.cumulativeFeeUnits(),
+                    "conflicting committed fee observation");
             return;
         }
         long delta = Math.subtractExact(value.cumulativeFeeUnits(), priorFee);
         if (delta != 0) {
-            jdbc.update("""
+            jdbc.update(
+                    """
                     INSERT INTO trade_fee_facts(product_line,order_id,user_id,instrument_id,asset,fee_units,cumulative_fee_units,cluster_position,occurred_at)
-                    VALUES(?,?,?,?,?,?,?,?,?)""", product, value.orderId(), value.userId(), value.instrumentId(), value.asset(), delta, value.cumulativeFeeUnits(), value.clusterPosition(), Instant.ofEpochMilli(value.occurredAt()));
+                    VALUES(?,?,?,?,?,?,?,?,?)\
+                    """,
+                    product,
+                    value.orderId(),
+                    value.userId(),
+                    value.instrumentId(),
+                    value.asset(),
+                    delta,
+                    value.cumulativeFeeUnits(),
+                    value.clusterPosition(),
+                    Instant.ofEpochMilli(value.occurredAt()));
         }
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO trade_fee_progress(product_line,order_id,cluster_position,cumulative_fee_units) VALUES(?,?,?,?)
-                ON CONFLICT(product_line,order_id) DO UPDATE SET cluster_position=EXCLUDED.cluster_position,cumulative_fee_units=EXCLUDED.cumulative_fee_units""", product, value.orderId(), value.clusterPosition(), value.cumulativeFeeUnits());
+                ON CONFLICT(product_line,order_id) DO UPDATE SET cluster_position=EXCLUDED.cluster_position,cumulative_fee_units=EXCLUDED.cumulative_fee_units\
+                """,
+                product,
+                value.orderId(),
+                value.clusterPosition(),
+                value.cumulativeFeeUnits());
     }
 }

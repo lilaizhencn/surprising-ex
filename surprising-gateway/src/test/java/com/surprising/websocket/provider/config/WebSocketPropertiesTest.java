@@ -13,8 +13,10 @@ class WebSocketPropertiesTest {
         properties.getKafka().setProductLine(ProductLine.LINEAR_PERPETUAL);
         properties.getKafka().setGroupId("node-a");
 
-        assertThat(properties.getKafka().getGroupId()).isEqualTo("surprising-linear-perp-websocket-v1-node-a");
-        assertThat(properties.getKafka().getCandleTopic()).isEqualTo("surprising.linear-perp.candle.events.v1");
+        assertThat(properties.getKafka().getGroupId())
+                .isEqualTo("surprising-linear-perp-websocket-v1-node-a");
+        assertThat(properties.getKafka().getCandleTopic())
+                .isEqualTo("surprising.linear-perp.candle.events.v1");
     }
 
     @Test
@@ -43,5 +45,4 @@ class WebSocketPropertiesTest {
         assertThat(properties.getKafka().getFundingRateTopic())
                 .isEqualTo("surprising.inverse-perp.funding.rate.v1");
     }
-
 }

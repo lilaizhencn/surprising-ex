@@ -13,10 +13,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminCustodyWithdrawalController {
     private final AuthService authService;
     private final CustodyWithdrawalService withdrawalService;
-    public AdminCustodyWithdrawalController(AuthService authService, CustodyWithdrawalService withdrawalService) {
+
+    public AdminCustodyWithdrawalController(
+            AuthService authService, CustodyWithdrawalService withdrawalService) {
         this.authService = authService;
         this.withdrawalService = withdrawalService;
     }
+
     @GetMapping
     public List<Map<String, Object>> list(
             @RequestHeader("Authorization") String authorization,
@@ -25,6 +28,7 @@ public class AdminCustodyWithdrawalController {
         authService.requireAdminPermission(authorization, "admin.wallet.read");
         return withdrawalService.adminList(status, limit);
     }
+
     @PostMapping("/{withdrawalId}/approve")
     public CustodyWithdrawalService.WithdrawalResponse approve(
             @RequestHeader("Authorization") String authorization,
@@ -32,6 +36,7 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.APPROVE);
     }
+
     @PostMapping("/{withdrawalId}/reject")
     public CustodyWithdrawalService.WithdrawalResponse reject(
             @RequestHeader("Authorization") String authorization,
@@ -39,6 +44,7 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.REJECT);
     }
+
     @PostMapping("/{withdrawalId}/retry")
     public CustodyWithdrawalService.WithdrawalResponse retry(
             @RequestHeader("Authorization") String authorization,
@@ -46,25 +52,43 @@ public class AdminCustodyWithdrawalController {
             @RequestBody(required = false) ActionRequest request) {
         return execute(authorization, withdrawalId, request, Action.RETRY);
     }
-    private CustodyWithdrawalService.WithdrawalResponse execute(String authorization, UUID withdrawalId, ActionRequest request, Action action) {
-        JwtPrincipal principal = authService.requireAdminPermission(authorization, "admin.wallet.write");
+
+    private CustodyWithdrawalService.WithdrawalResponse execute(
+            String authorization, UUID withdrawalId, ActionRequest request, Action action) {
+        JwtPrincipal principal =
+                authService.requireAdminPermission(authorization, "admin.wallet.write");
         String reason = request == null || request.reason() == null ? "" : request.reason().trim();
-        if (reason.isBlank() || reason.length() > 500) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "a non-blank reason up to 500 characters is required"); }
+        if (reason.isBlank() || reason.length() > 500) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "a non-blank reason up to 500 characters is required");
+        }
         try {
             return switch (action) {
-                case APPROVE -> withdrawalService.approve(withdrawalId, principal.userId(), principal.username(), reason);
-                case REJECT -> withdrawalService.reject(withdrawalId, principal.userId(), principal.username(), reason);
-                case RETRY -> withdrawalService.retry(withdrawalId, principal.userId(), principal.username(), reason);
+                case APPROVE ->
+                        withdrawalService.approve(
+                                withdrawalId, principal.userId(), principal.username(), reason);
+                case REJECT ->
+                        withdrawalService.reject(
+                                withdrawalId, principal.userId(), principal.username(), reason);
+                case RETRY ->
+                        withdrawalService.retry(
+                                withdrawalId, principal.userId(), principal.username(), reason);
             };
-        } catch (CustodyWithdrawalService.WithdrawalRejectedException | IllegalArgumentException ex) {
+        } catch (CustodyWithdrawalService.WithdrawalRejectedException
+                | IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (CustodyWithdrawalService.WithdrawalUnknownException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
+        }
     }
+
     private enum Action {
-        APPROVE, REJECT, RETRY
+        APPROVE,
+        REJECT,
+        RETRY
     }
-    public record ActionRequest(String reason) {
-    }
+
+    public record ActionRequest(String reason) {}
 }

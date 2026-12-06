@@ -25,23 +25,28 @@ class OkxInstrumentSeedContractTest {
                 .contains("'wss://ws.okx.com:8443/ws/v5/public'")
                 .contains("'wss://stream.binance.com:443/ws'")
                 .contains("'wss://stream.bybit.com/v5/public/spot'")
-                .contains("'{\"op\":\"subscribe\",\"args\":[{\"channel\":\"index-tickers\",\"instId\":\"BTC-USDT\"}]}'")
+                .contains(
+                        "'{\"op\":\"subscribe\",\"args\":[{\"channel\":\"index-tickers\",\"instId\":\"BTC-USDT\"}]}'")
                 .contains("'{\"method\":\"SUBSCRIBE\",\"params\":[\"btcusdt@ticker\"],\"id\":1}'")
                 .contains("'{\"op\":\"subscribe\",\"args\":[\"tickers.BTCUSDT\"]}'")
                 .contains("'OKX_INDEX_TICKER'", "'BINANCE_BOOK_TICKER'", "'BYBIT_TICKER'");
-        assertThat(matrix).doesNotContain("INVERSE_PERPETUAL", "LINEAR_DELIVERY", "INVERSE_DELIVERY", "OPTION");
+        assertThat(matrix)
+                .doesNotContain(
+                        "INVERSE_PERPETUAL", "LINEAR_DELIVERY", "INVERSE_DELIVERY", "OPTION");
     }
 
     @Test
     void linearPerpetualBtcSwapUsesOneTenthUsdtPriceTicks() throws IOException {
         String sql = Files.readString(repositoryFile("init.sql"));
 
-        assertThat(sql).contains("""
-                UPDATE surprising_okx_instruments
-                   SET price_tick_units = 10000000
-                 WHERE product_line = 'LINEAR_PERPETUAL'
-                   AND symbol = 'BTC-USDT';
-                """);
+        assertThat(sql)
+                .contains(
+                        """
+                        UPDATE surprising_okx_instruments
+                           SET price_tick_units = 10000000
+                         WHERE product_line = 'LINEAR_PERPETUAL'
+                           AND symbol = 'BTC-USDT';
+                        """);
     }
 
     private Path repositoryFile(String fileName) {

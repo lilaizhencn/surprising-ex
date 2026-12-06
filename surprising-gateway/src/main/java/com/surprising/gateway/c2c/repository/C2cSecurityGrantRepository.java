@@ -8,20 +8,42 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cSecurityGrantRepository {
     private final JpaSqlOperations jdbc;
-    public C2cSecurityGrantRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public C2cSecurityGrantRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public int deleteExpired(int limit) {
-        return jdbc.update("""
+        return jdbc.update(
+                """
                 DELETE FROM c2c_security_grants WHERE (user_id, token_hash) IN (
                     SELECT user_id, token_hash FROM c2c_security_grants WHERE expires_at<now()
                     ORDER BY expires_at LIMIT ? FOR UPDATE SKIP LOCKED)
-                """, limit);
+                """,
+                limit);
     }
+
     public boolean active(long userId, String tokenHash) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_security_grants WHERE user_id=? AND token_hash=? AND expires_at>now())", Boolean.class, userId, tokenHash));
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM c2c_security_grants WHERE user_id=? AND"
+                                + " token_hash=? AND expires_at>now())",
+                        Boolean.class,
+                        userId,
+                        tokenHash));
     }
+
     public void save(long userId, String tokenHash, Instant expiresAt) {
-        jdbc.update("INSERT INTO c2c_security_grants(user_id, token_hash, expires_at) VALUES (?, ?, ?) ON CONFLICT(user_id, token_hash) DO UPDATE SET expires_at=EXCLUDED.expires_at",
-                userId, tokenHash, expiresAt);
+        jdbc.update(
+                "INSERT INTO c2c_security_grants(user_id, token_hash, expires_at) VALUES (?, ?, ?)"
+                        + " ON CONFLICT(user_id, token_hash) DO UPDATE SET"
+                        + " expires_at=EXCLUDED.expires_at",
+                userId,
+                tokenHash,
+                expiresAt);
     }
-    public void deleteByUser(long userId) { jdbc.update("DELETE FROM c2c_security_grants WHERE user_id=?", userId); }
+
+    public void deleteByUser(long userId) {
+        jdbc.update("DELETE FROM c2c_security_grants WHERE user_id=?", userId);
+    }
 }

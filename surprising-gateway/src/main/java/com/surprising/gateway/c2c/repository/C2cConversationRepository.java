@@ -14,23 +14,67 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cConversationRepository {
     private final JpaSqlOperations jdbc;
-    public C2cConversationRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public C2cConversationRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public UUID ensure(UUID id, long low, long high, UUID order) {
-        jdbc.update("INSERT INTO c2c_conversations(conversation_id, low_user_id, high_user_id, order_id) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING", id, low, high, order);
-        return jdbc.queryForObject("SELECT conversation_id FROM c2c_conversations WHERE low_user_id=? AND high_user_id=? AND order_id IS NOT DISTINCT FROM CAST(? AS uuid)", UUID.class, low, high, order);
+        jdbc.update(
+                "INSERT INTO c2c_conversations(conversation_id, low_user_id, high_user_id,"
+                        + " order_id) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING",
+                id,
+                low,
+                high,
+                order);
+        return jdbc.queryForObject(
+                "SELECT conversation_id FROM c2c_conversations WHERE low_user_id=? AND"
+                        + " high_user_id=? AND order_id IS NOT DISTINCT FROM CAST(? AS uuid)",
+                UUID.class,
+                low,
+                high,
+                order);
     }
+
     public Optional<C2cConversation> find(UUID id, boolean lock) {
-        return jdbc.queryOptional("SELECT conversation_id AS id, low_user_id AS low, high_user_id AS high, order_id FROM c2c_conversations WHERE conversation_id=?" + (lock ? " FOR UPDATE" : ""),
-                C2cConversation.class, id);
+        return jdbc.queryOptional(
+                "SELECT conversation_id AS id, low_user_id AS low, high_user_id AS high, order_id"
+                        + " FROM c2c_conversations WHERE conversation_id=?"
+                        + (lock ? " FOR UPDATE" : ""),
+                C2cConversation.class,
+                id);
     }
-    public Optional<UUID> forOrder(UUID order) { return jdbc.queryOptional("SELECT conversation_id FROM c2c_conversations WHERE order_id=?", UUID.class, order); }
-    public void touch(UUID id) { jdbc.update("UPDATE c2c_conversations SET updated_at=now() WHERE conversation_id=?", id); }
-    public List<Inbox> page(long user, String search, int count, int offset) { return inbox(user, null, search, count, offset); }
-    public Optional<Inbox> inbox(long user, UUID id) { return inbox(user, id, "", 1, 0).stream().findFirst(); }
+
+    public Optional<UUID> forOrder(UUID order) {
+        return jdbc.queryOptional(
+                "SELECT conversation_id FROM c2c_conversations WHERE order_id=?",
+                UUID.class,
+                order);
+    }
+
+    public void touch(UUID id) {
+        jdbc.update("UPDATE c2c_conversations SET updated_at=now() WHERE conversation_id=?", id);
+    }
+
+    public List<Inbox> page(long user, String search, int count, int offset) {
+        return inbox(user, null, search, count, offset);
+    }
+
+    public Optional<Inbox> inbox(long user, UUID id) {
+        return inbox(user, id, "", 1, 0).stream().findFirst();
+    }
+
     /** 本人会话为稳定分页根，CTE先限定有界页；唯一档案/订单提供脱敏摘要，LATERAL只取最后消息及聚合未读数。 */
     private List<Inbox> inbox(long user, UUID id, String search, int count, int offset) {
-        String pattern = "%" + search.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        return jdbc.query("""
+        String pattern =
+                "%"
+                        + search.trim()
+                                .replace("\\", "\\\\")
+                                .replace("%", "\\%")
+                                .replace("_", "\\_")
+                        + "%";
+        return jdbc.query(
+                """
                 WITH page AS (
                     SELECT c.*, COALESCE(p.nickname,'用户') AS peer_nickname,
                         GREATEST(c.updated_at, COALESCE((SELECT max(e.created_at) FROM c2c_order_events e WHERE e.order_id=c.order_id), c.updated_at)) AS inbox_updated
@@ -51,24 +95,67 @@ public class C2cConversationRepository {
                 LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_messages m WHERE m.conversation_id=page.conversation_id AND m.sender_user_id IS DISTINCT FROM ? AND m.message_id>COALESCE(r.last_message_id,0)) message_unread ON true
                 LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_order_events e WHERE e.order_id=page.order_id AND e.actor_user_id IS DISTINCT FROM ? AND e.event_id>COALESCE(r.last_event_id,0)) event_unread ON true
                 ORDER BY page.inbox_updated DESC, page.conversation_id DESC
-                """, this::readInbox, user, user, user, id, id, pattern, pattern, count, offset, user, user, user);
+                """,
+                this::readInbox,
+                user,
+                user,
+                user,
+                id,
+                id,
+                pattern,
+                pattern,
+                count,
+                offset,
+                user,
+                user,
+                user);
     }
+
     /** 本人持久会话为消息关联根，只生成一次只读通知水位，仅用于唤醒补拉。 */
     public String signal(long user) {
-        return jdbc.queryForObject("""
+        return jdbc.queryForObject(
+                """
                 SELECT concat_ws(':',
                     (SELECT COALESCE(max(m.message_id),0) FROM c2c_messages m JOIN c2c_conversations c ON c.conversation_id=m.conversation_id WHERE c.low_user_id=? OR c.high_user_id=?),
                     (SELECT COALESCE(max(e.event_id),0) FROM c2c_order_events e JOIN c2c_orders o ON o.order_id=e.order_id WHERE o.buyer_user_id=? OR o.seller_user_id=?),
                     (SELECT COALESCE(sum(r.revision),0) FROM c2c_message_reads r WHERE r.user_id=?),
                     (SELECT COALESCE(max(c.updated_at)::text,'') FROM c2c_conversations c WHERE c.low_user_id=? OR c.high_user_id=?))
-                """, String.class, user, user, user, user, user, user, user);
+                """,
+                String.class,
+                user,
+                user,
+                user,
+                user,
+                user,
+                user,
+                user);
     }
+
     private Inbox readInbox(ResultSet r, int n) throws SQLException {
-        var conv = new C2cConversation(r.getObject("conversation_id", UUID.class), r.getLong("low_user_id"), r.getLong("high_user_id"), r.getObject("order_id", UUID.class));
-        var last = r.getObject("last_message_id") == null ? null : new LastMessage(r.getLong("last_message_id"), r.getString("last_text"),
-                r.getString("last_kind"), r.getBoolean("last_attachment"), JpaSqlOperations.toInstant(r, "last_created_at"));
-        var order = r.getObject("summary_order_id") == null ? null : new OrderSummary(r.getObject("summary_order_id", UUID.class),
-                C2cOrderStatus.valueOf(r.getString("order_status")), r.getBigDecimal("fiat_amount"), r.getBigDecimal("price"));
-        return new Inbox(conv, r.getString("peer_nickname"), last, r.getLong("unread_count"), order);
+        var conv =
+                new C2cConversation(
+                        r.getObject("conversation_id", UUID.class),
+                        r.getLong("low_user_id"),
+                        r.getLong("high_user_id"),
+                        r.getObject("order_id", UUID.class));
+        var last =
+                r.getObject("last_message_id") == null
+                        ? null
+                        : new LastMessage(
+                                r.getLong("last_message_id"),
+                                r.getString("last_text"),
+                                r.getString("last_kind"),
+                                r.getBoolean("last_attachment"),
+                                JpaSqlOperations.toInstant(r, "last_created_at"));
+        var order =
+                r.getObject("summary_order_id") == null
+                        ? null
+                        : new OrderSummary(
+                                r.getObject("summary_order_id", UUID.class),
+                                C2cOrderStatus.valueOf(r.getString("order_status")),
+                                r.getBigDecimal("fiat_amount"),
+                                r.getBigDecimal("price"));
+        return new Inbox(
+                conv, r.getString("peer_nickname"), last, r.getLong("unread_count"), order);
     }
 }

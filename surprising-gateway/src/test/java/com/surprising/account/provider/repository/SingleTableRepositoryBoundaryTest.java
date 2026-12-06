@@ -6,12 +6,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
-import org.junit.jupiter.api.Test;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
-import org.mockito.ArgumentCaptor;
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.jpa.JpaSqlOperations.RowMapper;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class SingleTableRepositoryBoundaryTest {
 
@@ -20,7 +20,7 @@ class SingleTableRepositoryBoundaryTest {
         JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         AccountLedgerRepository repository = new AccountLedgerRepository(jdbcTemplate);
 
-        repository.page(null, null, null, new AccountHistoryPageQuery(100,null,true));
+        repository.page(null, null, null, new AccountHistoryPageQuery(100, null, true));
 
         String sql = capturedQuery(jdbcTemplate);
         assertThat(sql)
@@ -33,7 +33,7 @@ class SingleTableRepositoryBoundaryTest {
         JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         ProductLedgerRepository repository = new ProductLedgerRepository(jdbcTemplate);
 
-        repository.page(null, null, null, null, new AccountHistoryPageQuery(100,null,true));
+        repository.page(null, null, null, null, new AccountHistoryPageQuery(100, null, true));
 
         String sql = capturedQuery(jdbcTemplate);
         assertThat(sql)
@@ -46,7 +46,15 @@ class SingleTableRepositoryBoundaryTest {
         JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         BalanceAdjustmentRepository repository = new BalanceAdjustmentRepository(jdbcTemplate);
 
-        repository.page(com.surprising.product.api.ProductLine.SPOT, null, null, null, null, null, null, new AccountHistoryPageQuery(100,null,true));
+        repository.page(
+                com.surprising.product.api.ProductLine.SPOT,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                new AccountHistoryPageQuery(100, null, true));
 
         String sql = capturedQuery(jdbcTemplate);
         assertThat(sql)
@@ -59,7 +67,7 @@ class SingleTableRepositoryBoundaryTest {
         JpaSqlOperations jdbcTemplate = emptyQueryJdbcTemplate();
         ProductTransferRepository repository = new ProductTransferRepository(jdbcTemplate);
 
-        repository.page(null, null, null, new AccountHistoryPageQuery(100,null,true));
+        repository.page(null, null, null, new AccountHistoryPageQuery(100, null, true));
 
         String sql = capturedQuery(jdbcTemplate);
         assertThat(sql)
@@ -81,5 +89,4 @@ class SingleTableRepositoryBoundaryTest {
         verify(jdbcTemplate).query(sql.capture(), any(RowMapper.class), any(Object[].class));
         return sql.getValue();
     }
-
 }

@@ -5,5 +5,4 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(ContentMediaProperties.class)
-public class ContentMediaConfiguration {
-}
+public class ContentMediaConfiguration {}

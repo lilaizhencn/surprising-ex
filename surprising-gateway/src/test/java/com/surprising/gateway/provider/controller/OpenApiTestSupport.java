@@ -20,28 +20,39 @@ import tools.jackson.databind.ObjectMapper;
 /** 测试用 OpenApiController 装配辅助。 */
 public final class OpenApiTestSupport {
 
-    private OpenApiTestSupport() {
-    }
+    private OpenApiTestSupport() {}
 
-    public static OpenApiController controller(GatewayProperties properties,
-                                               InstrumentService instrumentService,
-                                               OrderService orderService,
-                                               AccountService accountService,
-                                               MatchingMarketDataService marketDataService,
-                                               GatewayApiKeyService apiKeyService,
-                                               SensitiveActionVerificationService verificationService,
-                                               AuthService authService,
-                                               ComplianceService complianceService,
-                                               CustodyWalletClient custodyWalletClient,
-                                               CustodyWithdrawalService withdrawalService,
-                                               ObjectMapper objectMapper) {
-        OpenApiSupport support = new OpenApiSupport(properties, apiKeyService, authService, objectMapper);
+    public static OpenApiController controller(
+            GatewayProperties properties,
+            InstrumentService instrumentService,
+            OrderService orderService,
+            AccountService accountService,
+            MatchingMarketDataService marketDataService,
+            GatewayApiKeyService apiKeyService,
+            SensitiveActionVerificationService verificationService,
+            AuthService authService,
+            ComplianceService complianceService,
+            CustodyWalletClient custodyWalletClient,
+            CustodyWithdrawalService withdrawalService,
+            ObjectMapper objectMapper) {
+        OpenApiSupport support =
+                new OpenApiSupport(properties, apiKeyService, authService, objectMapper);
         return new OpenApiController(
                 properties,
                 support,
                 new OpenMarketApiService(properties, instrumentService, marketDataService, support),
-                new OpenTradingApiService(properties, orderService, accountService, complianceService, support),
-                new OpenCapitalApiService(properties, accountService, verificationService, complianceService,
-                        custodyWalletClient, withdrawalService, null, null, null, support));
+                new OpenTradingApiService(
+                        properties, orderService, accountService, complianceService, support),
+                new OpenCapitalApiService(
+                        properties,
+                        accountService,
+                        verificationService,
+                        complianceService,
+                        custodyWalletClient,
+                        withdrawalService,
+                        null,
+                        null,
+                        null,
+                        support));
     }
 }

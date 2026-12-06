@@ -20,7 +20,10 @@ class NettyWebSocketHandshakeHandlerTest {
 
     @Test
     void configuredOriginsAreEnforcedOnHandshake() {
-        var allowed = handshake(List.of("https://app.example.com", "https://m.example.com"), "https://app.example.com");
+        var allowed =
+                handshake(
+                        List.of("https://app.example.com", "https://m.example.com"),
+                        "https://app.example.com");
         assertThat((Object) allowed.readInbound()).isNotNull();
         assertThat(allowed.isActive()).isTrue();
         allowed.finishAndReleaseAll();
@@ -47,13 +50,16 @@ class NettyWebSocketHandshakeHandlerTest {
         var gateway = new GatewayProperties();
         gateway.getSecurity().setTrustedProxyIpAllowlist(List.of());
         var resolver = new ClientIpResolver(gateway);
-        var channel = new EmbeddedChannel(new NettyWebSocketHandshakeHandler(properties, resolver)) {
-            @Override
-            public java.net.SocketAddress remoteAddress() {
-                return new java.net.InetSocketAddress("198.51.100.1", 12345);
-            }
-        };
-        var request = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.GET, WebSocketApiPaths.WS_V1);
+        var channel =
+                new EmbeddedChannel(new NettyWebSocketHandshakeHandler(properties, resolver)) {
+                    @Override
+                    public java.net.SocketAddress remoteAddress() {
+                        return new java.net.InetSocketAddress("198.51.100.1", 12345);
+                    }
+                };
+        var request =
+                new DefaultFullHttpRequest(
+                        HttpVersion.HTTP_1_1, HttpMethod.GET, WebSocketApiPaths.WS_V1);
         request.headers().set(HttpHeaderNames.ORIGIN, originHeader);
         request.headers().set("X-Forwarded-For", "198.51.100.1");
         channel.writeInbound(request);

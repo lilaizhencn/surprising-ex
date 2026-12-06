@@ -16,46 +16,131 @@ import org.springframework.transaction.annotation.*;
 @Repository
 public class BalanceAdjustmentRepository {
     private final JpaSqlOperations jdbcTemplate;
-    public BalanceAdjustmentRepository(JpaSqlOperations jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void prepare(ProductLine product, UUID commandId, String adjustmentKind, Long adminUserId, String adminUsername, long userId, String asset, long amountUnits, String referenceId, String reason) {
-        Guards.rejectIf(product == null || commandId == null || userId <= 0 || (adminUserId != null && adminUserId <= 0) || (!"BASIC".equals(adjustmentKind) && !"PRODUCT".equals(adjustmentKind)), "invalid balance adjustment identity");
-        List<Long> rows = jdbcTemplate.query("""
-                INSERT INTO account_balance_adjustments (product_line, command_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, reference_id, reason)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (product_line, command_id) DO UPDATE SET command_id = EXCLUDED.command_id
-                WHERE account_balance_adjustments.adjustment_kind = EXCLUDED.adjustment_kind AND account_balance_adjustments.user_id = EXCLUDED.user_id
-                  AND account_balance_adjustments.asset = EXCLUDED.asset AND account_balance_adjustments.amount_units = EXCLUDED.amount_units
-                  AND account_balance_adjustments.reference_id = EXCLUDED.reference_id RETURNING adjustment_id""", Long.class, product, commandId, adjustmentKind, adminUserId, Guards.isBlank(adminUsername) ? null : adminUsername.trim(), userId, asset, amountUnits, referenceId, adminUserId == null ? null : reason);
-        if (rows.size() != 1) throw new AccountCommandRejectedException(CoreResultCode.IDEMPOTENCY_CONFLICT.name(), "conflicting balance adjustment reference");
+
+    public BalanceAdjustmentRepository(JpaSqlOperations jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
-    public AdminCursorPage.CursorPage<AdminBalanceAdjustmentRecord> page(ProductLine product, Long adminUserId, Long userId, String adjustmentKind,
-            AccountType accountType, String asset, String referenceId, AccountHistoryPageQuery pageQuery) {
-        Guards.rejectIf(product == null || (accountType != null && accountType.productLine().orElse(null) != product), "adjustment account does not belong to product");
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void prepare(
+            ProductLine product,
+            UUID commandId,
+            String adjustmentKind,
+            Long adminUserId,
+            String adminUsername,
+            long userId,
+            String asset,
+            long amountUnits,
+            String referenceId,
+            String reason) {
+        Guards.rejectIf(
+                product == null
+                        || commandId == null
+                        || userId <= 0
+                        || (adminUserId != null && adminUserId <= 0)
+                        || (!"BASIC".equals(adjustmentKind) && !"PRODUCT".equals(adjustmentKind)),
+                "invalid balance adjustment identity");
+        List<Long> rows =
+                jdbcTemplate.query(
+                        """
+                        INSERT INTO account_balance_adjustments (product_line, command_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, reference_id, reason)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (product_line, command_id) DO UPDATE SET command_id = EXCLUDED.command_id
+                        WHERE account_balance_adjustments.adjustment_kind = EXCLUDED.adjustment_kind AND account_balance_adjustments.user_id = EXCLUDED.user_id
+                          AND account_balance_adjustments.asset = EXCLUDED.asset AND account_balance_adjustments.amount_units = EXCLUDED.amount_units
+                          AND account_balance_adjustments.reference_id = EXCLUDED.reference_id RETURNING adjustment_id\
+                        """,
+                        Long.class,
+                        product,
+                        commandId,
+                        adjustmentKind,
+                        adminUserId,
+                        Guards.isBlank(adminUsername) ? null : adminUsername.trim(),
+                        userId,
+                        asset,
+                        amountUnits,
+                        referenceId,
+                        adminUserId == null ? null : reason);
+        if (rows.size() != 1)
+            throw new AccountCommandRejectedException(
+                    CoreResultCode.IDEMPOTENCY_CONFLICT.name(),
+                    "conflicting balance adjustment reference");
+    }
+
+    public AdminCursorPage.CursorPage<AdminBalanceAdjustmentRecord> page(
+            ProductLine product,
+            Long adminUserId,
+            Long userId,
+            String adjustmentKind,
+            AccountType accountType,
+            String asset,
+            String referenceId,
+            AccountHistoryPageQuery pageQuery) {
+        Guards.rejectIf(
+                product == null
+                        || (accountType != null
+                                && accountType.productLine().orElse(null) != product),
+                "adjustment account does not belong to product");
         int limit = pageQuery.limit();
-        var sortSpec = new AdminCursorPage.SortSpec("createdAt", "created_at", "adjustment_id", pageQuery.descending());
+        var sortSpec =
+                new AdminCursorPage.SortSpec(
+                        "createdAt", "created_at", "adjustment_id", pageQuery.descending());
         var cursor = pageQuery.after();
         List<Object> args = new ArrayList<>();
         args.add(product.name());
-        args.add(adminUserId); args.add(adminUserId); args.add(userId); args.add(userId);
-        args.add(adjustmentKind); args.add(adjustmentKind); args.add(accountType != null);
-        args.add(asset); args.add(asset); args.add(referenceId); args.add(referenceId);
+        args.add(adminUserId);
+        args.add(adminUserId);
+        args.add(userId);
+        args.add(userId);
+        args.add(adjustmentKind);
+        args.add(adjustmentKind);
+        args.add(accountType != null);
+        args.add(asset);
+        args.add(asset);
+        args.add(referenceId);
+        args.add(referenceId);
         AdminCursorPage.addCursorArgs(args, cursor);
         args.add(limit + 1);
-        List<AdminBalanceAdjustmentRecord> rows = jdbcTemplate.query("""
-                SELECT adjustment_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, balance_after_units, reference_id, reason, created_at
-                  FROM account_balance_adjustments
-                 WHERE product_line = ? AND admin_user_id IS NOT NULL AND created_at IS NOT NULL
-                   AND (CAST(? AS text) IS NULL OR admin_user_id = ?) AND (CAST(? AS text) IS NULL OR user_id = ?)
-                   AND (CAST(? AS text) IS NULL OR adjustment_kind = ?) AND (? = false OR adjustment_kind = 'PRODUCT')
-                   AND (CAST(? AS text) IS NULL OR asset = ?) AND (CAST(? AS text) IS NULL OR reference_id = ?) %s
-                 ORDER BY %s %s, %s %s LIMIT ?""".formatted(AdminCursorPage.seekCondition(sortSpec, cursor), sortSpec.column(), sortSpec.directionSql(), sortSpec.idColumn(), sortSpec.directionSql()), (rs, n) -> {
-            String kind = rs.getString("adjustment_kind");
-            return new AdminBalanceAdjustmentRecord(rs.getLong("adjustment_id"), kind, rs.getLong("admin_user_id"),
-                    rs.getString("admin_username"), rs.getLong("user_id"), "PRODUCT".equals(kind) ? AccountType.valueOf(product.accountTypeCode()) : null,
-                    rs.getString("asset"), rs.getLong("amount_units"), rs.getBigDecimal("balance_after_units").longValueExact(),
-                    rs.getString("reference_id"), rs.getString("reason"), rs.getTimestamp("created_at").toInstant());
-        }, args.toArray());
-        return AdminCursorPage.page(rows, limit, sortSpec, AdminBalanceAdjustmentRecord::createdAt, AdminBalanceAdjustmentRecord::adjustmentId);
+        List<AdminBalanceAdjustmentRecord> rows =
+                jdbcTemplate.query(
+                        """
+                        SELECT adjustment_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, balance_after_units, reference_id, reason, created_at
+                          FROM account_balance_adjustments
+                         WHERE product_line = ? AND admin_user_id IS NOT NULL AND created_at IS NOT NULL
+                           AND (CAST(? AS text) IS NULL OR admin_user_id = ?) AND (CAST(? AS text) IS NULL OR user_id = ?)
+                           AND (CAST(? AS text) IS NULL OR adjustment_kind = ?) AND (? = false OR adjustment_kind = 'PRODUCT')
+                           AND (CAST(? AS text) IS NULL OR asset = ?) AND (CAST(? AS text) IS NULL OR reference_id = ?) %s
+                         ORDER BY %s %s, %s %s LIMIT ?\
+                        """
+                                .formatted(
+                                        AdminCursorPage.seekCondition(sortSpec, cursor),
+                                        sortSpec.column(),
+                                        sortSpec.directionSql(),
+                                        sortSpec.idColumn(),
+                                        sortSpec.directionSql()),
+                        (rs, n) -> {
+                            String kind = rs.getString("adjustment_kind");
+                            return new AdminBalanceAdjustmentRecord(
+                                    rs.getLong("adjustment_id"),
+                                    kind,
+                                    rs.getLong("admin_user_id"),
+                                    rs.getString("admin_username"),
+                                    rs.getLong("user_id"),
+                                    "PRODUCT".equals(kind)
+                                            ? AccountType.valueOf(product.accountTypeCode())
+                                            : null,
+                                    rs.getString("asset"),
+                                    rs.getLong("amount_units"),
+                                    rs.getBigDecimal("balance_after_units").longValueExact(),
+                                    rs.getString("reference_id"),
+                                    rs.getString("reason"),
+                                    rs.getTimestamp("created_at").toInstant());
+                        },
+                        args.toArray());
+        return AdminCursorPage.page(
+                rows,
+                limit,
+                sortSpec,
+                AdminBalanceAdjustmentRecord::createdAt,
+                AdminBalanceAdjustmentRecord::adjustmentId);
     }
 }

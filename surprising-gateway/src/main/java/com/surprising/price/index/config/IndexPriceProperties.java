@@ -21,41 +21,75 @@ public class IndexPriceProperties {
     @Setter private Http http = new Http();
     @Setter private volatile WebSocket webSocket = new WebSocket();
     @Setter private volatile Fiat fiat = new Fiat();
-    @Setter private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
+
+    @Setter
+    private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
+
     @Setter private PriceAuditProperties audit = new PriceAuditProperties();
     private List<String> requiredInstrumentIds = List.of();
-    public ProductLine getProductLine() { return kafka.getProductLine(); }
-    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-    public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
-        this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream().filter(value -> Guards.hasText(value))
-                .map(value -> value.trim().toUpperCase(Locale.ROOT)).distinct().toList();
+
+    public ProductLine getProductLine() {
+        return kafka.getProductLine();
     }
-    @Getter public static class Kafka {
+
+    public void setProductLine(ProductLine productLine) {
+        kafka.setProductLine(productLine);
+    }
+
+    public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
+        this.requiredInstrumentIds =
+                requiredInstrumentIds == null
+                        ? List.of()
+                        : requiredInstrumentIds.stream()
+                                .filter(value -> Guards.hasText(value))
+                                .map(value -> value.trim().toUpperCase(Locale.ROOT))
+                                .distinct()
+                                .toList();
+    }
+
+    @Getter
+    public static class Kafka {
         @Setter private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
         @Setter private String groupId = "surprising-index-price-v1";
         @Setter private int concurrency = 2;
         @Setter private int maxPollRecords = 500;
-        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
-        public String getPriceEventsTopic() { return productTopics().priceEventsTopic(); }
-        private ProductTopicNames productTopics() { return ProductTopicNames.of(productLine); }
+
+        public void setProductLine(ProductLine productLine) {
+            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
+        }
+
+        public String getPriceEventsTopic() {
+            return productTopics().priceEventsTopic();
+        }
+
+        private ProductTopicNames productTopics() {
+            return ProductTopicNames.of(productLine);
+        }
     }
+
     @Getter
-    @Setter public static class Calculation {
+    @Setter
+    public static class Calculation {
         @Min(50)
         @Max(1000)
         private long pollDelayMs = 1000L;
+
         private Duration pollInterval = Duration.ofSeconds(1);
         private Duration maxSourceAge = Duration.ofSeconds(5);
         private BigDecimal outlierThreshold = new BigDecimal("0.01");
+
         @Min(3)
         @Max(20)
         private int minValidSources = 3;
+
         private int scale = 18;
         private Duration conversionCacheTtl = Duration.ofSeconds(30);
     }
+
     @Getter
-    @Setter public static class Http {
+    @Setter
+    public static class Http {
         private Duration connectTimeout = Duration.ofSeconds(2);
         private Duration requestTimeout = Duration.ofSeconds(3);
         private int maxConcurrentRequests = 32;
@@ -63,14 +97,21 @@ public class IndexPriceProperties {
         private boolean proxyEnabled;
         private String proxyHost = "127.0.0.1";
         private int proxyPort = 7897;
+
         public ProxySelector proxySelector() {
-            if (!proxyEnabled) { return ProxySelector.getDefault(); }
-            Guards.rejectStateIf(Guards.isBlank(proxyHost) || proxyPort < 1 || proxyPort > 65535, "invalid external HTTP proxy configuration");
+            if (!proxyEnabled) {
+                return ProxySelector.getDefault();
+            }
+            Guards.rejectStateIf(
+                    Guards.isBlank(proxyHost) || proxyPort < 1 || proxyPort > 65535,
+                    "invalid external HTTP proxy configuration");
             return ProxySelector.of(new InetSocketAddress(proxyHost, proxyPort));
         }
     }
+
     @Getter
-    @Setter public static class WebSocket {
+    @Setter
+    public static class WebSocket {
         private boolean enabled = true;
         private boolean restFallbackEnabled;
         private long refreshDelayMs = 30000L;
@@ -79,8 +120,10 @@ public class IndexPriceProperties {
         private Duration reconnectMaxDelay = Duration.ofSeconds(30);
         private Duration healthCheckInterval = Duration.ofSeconds(5);
     }
+
     @Getter
-    @Setter public static class Fiat {
+    @Setter
+    public static class Fiat {
         private boolean enabled = true;
         private long refreshDelayMs = 3600000L;
         private Duration staleAfter = Duration.ofHours(30);
@@ -88,11 +131,17 @@ public class IndexPriceProperties {
         private String baseUrl = "https://open.er-api.com";
         private String path = "/v6/latest/{base}";
         private String baseCurrency = "USD";
-        private List<String> quoteCurrencies = new ArrayList<>(List.of("CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD", "SGD", "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
+        private List<String> quoteCurrencies =
+                new ArrayList<>(
+                        List.of(
+                                "CNY", "EUR", "JPY", "KRW", "GBP", "AUD", "CAD", "HKD", "TWD",
+                                "SGD", "INR", "BRL", "TRY", "VND", "THB", "PHP", "IDR", "MYR"));
         private StableCoin stableCoin = new StableCoin();
     }
+
     @Getter
-    @Setter public static class StableCoin {
+    @Setter
+    public static class StableCoin {
         private boolean enabled = true;
         private long refreshDelayMs = 10000L;
         private Duration staleAfter = Duration.ofMinutes(5);
@@ -103,14 +152,18 @@ public class IndexPriceProperties {
         private String parser = "COINBASE_TICKER";
         private BigDecimal fallbackRate = BigDecimal.ONE;
     }
+
     @Getter
-    @Setter public static class SymbolConfig {
+    @Setter
+    public static class SymbolConfig {
         private String instrumentId;
         private int minValidSources = 0;
         private List<SourceConfig> sources = new ArrayList<>();
     }
+
     @Getter
-    @Setter public static class SourceConfig {
+    @Setter
+    public static class SourceConfig {
         private String name;
         private boolean enabled = true;
         private String baseUrl;

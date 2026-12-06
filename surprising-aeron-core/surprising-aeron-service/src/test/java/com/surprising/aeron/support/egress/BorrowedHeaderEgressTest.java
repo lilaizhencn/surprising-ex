@@ -43,17 +43,19 @@ class BorrowedHeaderEgressTest {
             var target = fixture.session(1);
             var decoder = new CoreMessageFlyweightDecoder();
             var message = decode(decoder, 1);
-            fixture.publish(target, message, response(message, 1, new byte[]{1, 2, 3}));
+            fixture.publish(target, message, response(message, 1, new byte[] {1, 2, 3}));
             assertThat(target.received).hasSize(1);
             byte[] stable = target.received.getFirst();
-            assertThat(CoreMessageCodec.decode(stable).header().kind()).isEqualTo(WireMessageKind.RESPONSE);
+            assertThat(CoreMessageCodec.decode(stable).header().kind())
+                    .isEqualTo(WireMessageKind.RESPONSE);
             message.releaseDecoderSlot();
             assertThat(reuse(decoder, message)).isTrue();
             for (int index = 0; index < 8_300; index++) {
                 var next = decode(decoder, index + 2);
                 fixture.publish(target, next, response(next, index + 2, new byte[0]));
                 next.releaseDecoderSlot();
-                assertThat(decodedResponse(target.received.getLast()).appliedCommandCount()).isEqualTo(index + 2);
+                assertThat(decodedResponse(target.received.getLast()).appliedCommandCount())
+                        .isEqualTo(index + 2);
             }
             assertThat(decodedResponse(stable).data()).containsExactly(1, 2, 3);
         }
@@ -67,14 +69,15 @@ class BorrowedHeaderEgressTest {
             var decoder = new CoreMessageFlyweightDecoder();
             var message = decode(decoder, 1);
             var detached = new CoreMessage(message.header(), message.payloadUnsafe());
-            fixture.publish(target, message, response(message, 1, new byte[]{1, 2, 3}));
+            fixture.publish(target, message, response(message, 1, new byte[] {1, 2, 3}));
             message.releaseDecoderSlot();
             assertThat(reuse(decoder, message)).isTrue();
             assertThat(target.received).isEmpty();
             target.backpressured = false;
             assertThat(fixture.egress.drainResponses()).isOne();
             assertThat(target.received).hasSize(1);
-            assertThat(CoreMessageCodec.decode(target.received.getFirst()).header().commandId()).isEqualTo(new UUID(1, 1));
+            assertThat(CoreMessageCodec.decode(target.received.getFirst()).header().commandId())
+                    .isEqualTo(new UUID(1, 1));
             assertThat(decodedResponse(target.received.getFirst()).data()).containsExactly(1, 2, 3);
             assertThat(detached.header().commandId()).isEqualTo(new UUID(1, 1));
         }
@@ -132,7 +135,8 @@ class BorrowedHeaderEgressTest {
             fixture.epoch = epoch;
             fixture.publish(target, request, new CoreResponse(ResponseStatus.APPLIED, 4));
             assertThat(target.received).hasSize(1);
-            assertThat(decodedResponse(target.received.getFirst()).appliedCommandCount()).isEqualTo(4);
+            assertThat(decodedResponse(target.received.getFirst()).appliedCommandCount())
+                    .isEqualTo(4);
         }
     }
 
@@ -152,13 +156,23 @@ class BorrowedHeaderEgressTest {
     }
 
     private static CoreResponse response(CoreMessage message, long count, byte[] data) {
-        return message.ownedResponse(ResponseStatus.APPLIED, ResponseStatus.APPLIED, CoreResultCode.NONE,
-                count, data, 0, data.length);
+        return message.ownedResponse(
+                ResponseStatus.APPLIED,
+                ResponseStatus.APPLIED,
+                CoreResultCode.NONE,
+                count,
+                data,
+                0,
+                data.length);
     }
 
     private static CoreResponse oversizedResponse() {
-        return CoreResponse.owned(ResponseStatus.APPLIED, ResponseStatus.APPLIED,
-                CoreResultCode.NONE, 1, new byte[17 * 1024 * 1024]);
+        return CoreResponse.owned(
+                ResponseStatus.APPLIED,
+                ResponseStatus.APPLIED,
+                CoreResultCode.NONE,
+                1,
+                new byte[17 * 1024 * 1024]);
     }
 
     private static CoreResponse decodedResponse(byte[] frame) {
@@ -166,35 +180,61 @@ class BorrowedHeaderEgressTest {
     }
 
     private static byte[] frame(long id) {
-        return CoreMessageCodec.encode(new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE,
-                new UUID(1, id), ProductLine.SPOT, CommandSource.GATEWAY, 1, id, 7, 1, id),
-                TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 1))));
+        return CoreMessageCodec.encode(
+                new CoreMessage(
+                        CoreMessageHeader.command(
+                                CoreMessageType.ADJUST_BALANCE,
+                                new UUID(1, id),
+                                ProductLine.SPOT,
+                                CommandSource.GATEWAY,
+                                1,
+                                id,
+                                7,
+                                1,
+                                id),
+                        TradingCommandCodec.encodeBalanceAdjustment(
+                                new BalanceAdjustmentCommand("USDT", 1))));
     }
 
     private static final class Fixture implements AutoCloseable {
         final Map<Long, Session> sessions = new HashMap<>();
-        final TradingCoreOwner owner = new TradingCoreOwner(ProductLine.SPOT, (id, header, response, sequence) -> { });
+        final TradingCoreOwner owner =
+                new TradingCoreOwner(ProductLine.SPOT, (id, header, response, sequence) -> {});
         Cluster.Role role = Cluster.Role.LEADER;
         long epoch;
-        final ClusterServiceEgress egress = new ClusterServiceEgress((cluster, target) -> new ClusterServiceEgress.SessionEgress() {
-            public long offer(long term, long timestamp, DirectBuffer source, int offset, int length) {
-                var session = sessions.get(target.id());
-                if (session.backpressured) return Publication.BACK_PRESSURED;
-                byte[] bytes = new byte[length];
-                source.getBytes(offset, bytes);
-                session.received.add(bytes);
-                return 1;
-            }
-            public void close() { }
-        });
+        final ClusterServiceEgress egress =
+                new ClusterServiceEgress((cluster, target) ->
+                        new ClusterServiceEgress.SessionEgress() {
+                            public long offer(
+                                    long term,
+                                    long timestamp,
+                                    DirectBuffer source,
+                                    int offset,
+                                    int length) {
+                                var session = sessions.get(target.id());
+                                if (session.backpressured) return Publication.BACK_PRESSURED;
+                                byte[] bytes = new byte[length];
+                                source.getBytes(offset, bytes);
+                                session.received.add(bytes);
+                                return 1;
+                            }
+
+                            public void close() {}
+                        });
 
         Fixture() {
-            var cluster = (Cluster) Proxy.newProxyInstance(Cluster.class.getClassLoader(), new Class<?>[]{Cluster.class},
-                    (proxy, method, args) -> switch (method.getName()) {
-                        case "role" -> role;
-                        case "time" -> 1L;
-                        default -> throw new AssertionError(method.getName());
-                    });
+            var cluster =
+                    (Cluster)
+                            Proxy.newProxyInstance(
+                                    Cluster.class.getClassLoader(),
+                                    new Class<?>[] {Cluster.class},
+                                    (proxy, method, args) ->
+                                            switch (method.getName()) {
+                                                case "role" -> role;
+                                                case "time" -> 1L;
+                                                default ->
+                                                        throw new AssertionError(method.getName());
+                                            });
             egress.start(cluster);
         }
 
@@ -206,14 +246,21 @@ class BorrowedHeaderEgressTest {
         }
 
         void publish(Session target, CoreMessage message, CoreResponse response) {
-            TradingCoreOwner.publishResponse((id, header, result, sequence) ->
-                    egress.publishResponse(owner, id, header, result, sequence, epoch),
-                    target.transport.id(), message, response, response.committedCoreSequence());
+            TradingCoreOwner.publishResponse(
+                    (id, header, result, sequence) ->
+                            egress.publishResponse(owner, id, header, result, sequence, epoch),
+                    target.transport.id(),
+                    message,
+                    response,
+                    response.committedCoreSequence());
         }
 
         public void close() {
-            try { egress.clear(); }
-            finally { owner.terminate(); }
+            try {
+                egress.clear();
+            } finally {
+                owner.terminate();
+            }
         }
     }
 
@@ -224,13 +271,22 @@ class BorrowedHeaderEgressTest {
         boolean backpressured, closed;
 
         Session(long id) {
-            actual = (ClientSession) Proxy.newProxyInstance(ClientSession.class.getClassLoader(), new Class<?>[]{ClientSession.class},
-                    (proxy, method, args) -> switch (method.getName()) {
-                        case "id" -> id;
-                        case "isClosing" -> closed;
-                        case "close" -> { closed = true; yield null; }
-                        default -> throw new AssertionError(method.getName());
-                    });
+            actual =
+                    (ClientSession)
+                            Proxy.newProxyInstance(
+                                    ClientSession.class.getClassLoader(),
+                                    new Class<?>[] {ClientSession.class},
+                                    (proxy, method, args) ->
+                                            switch (method.getName()) {
+                                                case "id" -> id;
+                                                case "isClosing" -> closed;
+                                                case "close" -> {
+                                                    closed = true;
+                                                    yield null;
+                                                }
+                                                default ->
+                                                        throw new AssertionError(method.getName());
+                                            });
         }
     }
 }

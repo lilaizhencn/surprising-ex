@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.config;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
@@ -20,11 +20,14 @@ class GatewayProductionSecurityConfigurationTest {
 
     @Test
     void productionRejectsInsecureBrowserCookiesAndExcessiveAccessLifetime() {
-        var properties = new GatewayProperties(); properties.setDeploymentProfile("production");
+        var properties = new GatewayProperties();
+        properties.setDeploymentProfile("production");
         properties.getSecurity().setBrowserCookieSecure(false);
         properties.getSecurity().setSessionTtl(java.time.Duration.ofDays(60));
-        assertThatThrownBy(properties::validateProductionSecurityConfiguration).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("browser-cookie-secure").hasMessageContaining("session-ttl");
+        assertThatThrownBy(properties::validateProductionSecurityConfiguration)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("browser-cookie-secure")
+                .hasMessageContaining("session-ttl");
     }
 
     @Test
@@ -58,8 +61,10 @@ class GatewayProductionSecurityConfigurationTest {
         security.setAdminIpAllowlist(List.of("10.0.0.0/8"));
         security.setTrustedProxyIpAllowlist(List.of("10.0.0.0/8"));
         security.setJwtSecret("jwt-secret-with-at-least-thirty-two-characters");
-        security.setVerificationCodePepper("verification-pepper-with-at-least-thirty-two-characters");
-        security.setMfaSecretEncryptionKey("mfa-encryption-key-with-at-least-thirty-two-characters");
+        security.setVerificationCodePepper(
+                "verification-pepper-with-at-least-thirty-two-characters");
+        security.setMfaSecretEncryptionKey(
+                "mfa-encryption-key-with-at-least-thirty-two-characters");
         security.setResendApiKey("re_test_api_key");
         security.setResendFrom("security@example.com");
 
@@ -79,9 +84,18 @@ class GatewayProductionSecurityConfigurationTest {
         documents.setSecretKey("s3-secret-key");
 
         properties.getKyc().getSumsub().setAppToken("sumsub-app-token");
-        properties.getKyc().getSumsub().setSecretKey("sumsub-secret-key-with-at-least-32-characters");
-        properties.getKyc().getSumsub().setWebhookSecret("sumsub-webhook-secret-with-at-least-32-chars");
-        properties.getKyc().getSumsub().setLevelNames(java.util.Map.of("INDIVIDUAL_BASIC", "basic-kyc-level"));
+        properties
+                .getKyc()
+                .getSumsub()
+                .setSecretKey("sumsub-secret-key-with-at-least-32-characters");
+        properties
+                .getKyc()
+                .getSumsub()
+                .setWebhookSecret("sumsub-webhook-secret-with-at-least-32-chars");
+        properties
+                .getKyc()
+                .getSumsub()
+                .setLevelNames(java.util.Map.of("INDIVIDUAL_BASIC", "basic-kyc-level"));
         properties.getKyc().setSimulationEnabled(false);
 
         assertThatCode(properties::validateProductionSecurityConfiguration)
@@ -122,7 +136,8 @@ class GatewayProductionSecurityConfigurationTest {
 
         assertThatThrownBy(properties::validateProductionSecurityConfiguration)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("security.trusted-proxy-ip-allowlist must not allow all addresses");
+                .hasMessageContaining(
+                        "security.trusted-proxy-ip-allowlist must not allow all addresses");
     }
 
     @Test
@@ -145,16 +160,21 @@ class GatewayProductionSecurityConfigurationTest {
         testEnvironment.put("GATEWAY_ADMIN_IP_ALLOWLIST", "10.0.0.0/8");
         testEnvironment.put("GATEWAY_ADMIN_TRUSTED_PROXY_IP_ALLOWLIST", "192.0.2.0/24");
         testEnvironment.put("GATEWAY_JWT_SECRET", "jwt-secret-with-at-least-thirty-two-characters");
-        testEnvironment.put("GATEWAY_VERIFICATION_CODE_PEPPER",
+        testEnvironment.put(
+                "GATEWAY_VERIFICATION_CODE_PEPPER",
                 "verification-pepper-with-at-least-thirty-two-characters");
-        testEnvironment.put("GATEWAY_MFA_SECRET_ENCRYPTION_KEY",
+        testEnvironment.put(
+                "GATEWAY_MFA_SECRET_ENCRYPTION_KEY",
                 "mfa-encryption-key-with-at-least-thirty-two-characters");
         testEnvironment.put("RESEND_API_KEY", "re_test_api_key");
         testEnvironment.put("RESEND_FROM", "security@example.com");
         testEnvironment.put("GATEWAY_CUSTODY_WALLET_BASE_URL", "https://wallet.example.com");
         testEnvironment.put("GATEWAY_KYC_SUMSUB_APP_TOKEN", "sumsub-app-token");
-        testEnvironment.put("GATEWAY_KYC_SUMSUB_SECRET_KEY", "sumsub-secret-key-with-at-least-32-characters");
-        testEnvironment.put("GATEWAY_KYC_SUMSUB_WEBHOOK_SECRET", "sumsub-webhook-secret-with-at-least-32-chars");
+        testEnvironment.put(
+                "GATEWAY_KYC_SUMSUB_SECRET_KEY", "sumsub-secret-key-with-at-least-32-characters");
+        testEnvironment.put(
+                "GATEWAY_KYC_SUMSUB_WEBHOOK_SECRET",
+                "sumsub-webhook-secret-with-at-least-32-chars");
         testEnvironment.put("GATEWAY_KYC_SUMSUB_LEVEL_NAME", "basic-kyc-level");
         testEnvironment.put("GATEWAY_CUSTODY_WALLET_API_KEY", "wallet-key");
         testEnvironment.put("GATEWAY_CUSTODY_WALLET_API_SECRET", "wallet-secret");
@@ -166,21 +186,28 @@ class GatewayProductionSecurityConfigurationTest {
         testEnvironment.put("GATEWAY_KYC_DOCUMENTS_REGION", "ap-southeast-1");
         testEnvironment.put("GATEWAY_KYC_DOCUMENTS_ACCESS_KEY", "s3-access-key");
         testEnvironment.put("GATEWAY_KYC_DOCUMENTS_SECRET_KEY", "s3-secret-key");
-        environment.getPropertySources().addFirst(new MapPropertySource("test-env", testEnvironment));
+        environment
+                .getPropertySources()
+                .addFirst(new MapPropertySource("test-env", testEnvironment));
         YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
-        for (var source : loader.load("production", new ClassPathResource("application-production.yml"))) {
+        for (var source :
+                loader.load("production", new ClassPathResource("application-production.yml"))) {
             environment.getPropertySources().addLast(source);
         }
 
-        GatewayProperties properties = Binder.get(environment)
-                .bind("surprising.gateway", Bindable.of(GatewayProperties.class))
-                .orElseThrow(() -> new IllegalStateException("surprising.gateway properties not bound"));
+        GatewayProperties properties =
+                Binder.get(environment)
+                        .bind("surprising.gateway", Bindable.of(GatewayProperties.class))
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        "surprising.gateway properties not bound"));
 
         assertThat(properties.getDeploymentProfile()).isEqualTo("production");
         assertThat(properties.getSecurity().isRequireIdentityForPrivateRoutes()).isTrue();
         assertThat(properties.getSecurity().isRequireAdminMfa()).isTrue();
         assertThat(properties.getSecurity().getAdminIpAllowlist()).containsExactly("10.0.0.0/8");
-        assertThat(properties.getSecurity().getTrustedProxyIpAllowlist()).containsExactly("192.0.2.0/24");
+        assertThat(properties.getSecurity().getTrustedProxyIpAllowlist())
+                .containsExactly("192.0.2.0/24");
         assertThat(properties.getCustodyWallet().isEnabled()).isTrue();
         assertThat(properties.getKycDocuments().isEnabled()).isTrue();
         assertThat(properties.getKycDocuments().getType()).isEqualTo("s3");

@@ -14,7 +14,8 @@ class WebSocketApplicationYamlTest {
     @Test
     void defaultConsumerGroupUsesStableNodeName() throws IOException {
         YamlPropertySourceLoader loader = new YamlPropertySourceLoader();
-        List<PropertySource<?>> sources = loader.load("application", new ClassPathResource("application.yml"));
+        List<PropertySource<?>> sources =
+                loader.load("application", new ClassPathResource("application.yml"));
 
         assertThat(sources)
                 .extracting(source -> source.getProperty("surprising.websocket.kafka.group-id"))

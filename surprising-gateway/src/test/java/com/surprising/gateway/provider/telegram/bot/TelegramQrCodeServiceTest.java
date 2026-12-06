@@ -14,12 +14,12 @@ class TelegramQrCodeServiceTest {
     void generates900x1360InvitationPosterPng() throws Exception {
         TelegramQrCodeService service = new TelegramQrCodeService();
 
-        byte[] png = service.generateInvitationPosterPng(
-                "ABCD2345",
-                "https://app.surprising.exchange/auth/register?invite=ABCD2345",
-                30.0,
-                10086L
-        );
+        byte[] png =
+                service.generateInvitationPosterPng(
+                        "ABCD2345",
+                        "https://app.surprising.exchange/auth/register?invite=ABCD2345",
+                        30.0,
+                        10086L);
 
         assertThat(png).isNotEmpty();
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));

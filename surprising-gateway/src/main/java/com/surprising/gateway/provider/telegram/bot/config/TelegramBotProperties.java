@@ -18,5 +18,8 @@ public class TelegramBotProperties {
     private String webappUrl = "https://app.surprising.exchange";
     private boolean pollingEnabled = false;
     private Long alertChatId = null;
-    public boolean isConfigured() { return Guards.hasText(token); }
+
+    public boolean isConfigured() {
+        return Guards.hasText(token);
+    }
 }

@@ -24,11 +24,12 @@ class ClusterCapacityMetricsTest {
         assertThat(snapshot.p50Micros()).isBetween(49_000L, 51_000L);
         assertThat(snapshot.p999Micros()).isBetween(99_000L, 101_000L);
     }
+
     @Test
     void excludesWarmupAndDrainFromFixedWindowWithoutDroppingTerminalAudit() {
         var metrics = new ClusterCapacityMain.CapacityMetrics(0);
         metrics.measureBetween(1_000, 2_000);
-        for (long terminal : new long[]{999, 1_000, 1_999, 2_000, 2_001}) {
+        for (long terminal : new long[] {999, 1_000, 1_999, 2_000, 2_001}) {
             metrics.recordOffered();
             metrics.recordAccepted();
             metrics.recordFinalizedAt(terminal < 2_000 ? 10_000 : 1_000_000, terminal);
@@ -64,16 +65,20 @@ class ClusterCapacityMetricsTest {
         assertThatThrownBy(() -> metrics.steadySnapshot(0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
     @Test
     void requiresActualTopologyAndAllQueuesToBeDrained() {
         var drained = laneMetrics(0);
         ClusterCapacityMain.requireDrainedTopology(drained, 1, 2);
         assertThatThrownBy(() -> ClusterCapacityMain.requireDrainedTopology(drained, 1, 1))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("topology");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("topology");
         assertThatThrownBy(() -> ClusterCapacityMain.requireDrainedTopology(drained, 2, 2))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("topology");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("topology");
         assertThatThrownBy(() -> ClusterCapacityMain.requireDrainedTopology(laneMetrics(1), 1, 2))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("not drained");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not drained");
     }
 
     @Test
@@ -81,26 +86,54 @@ class ClusterCapacityMetricsTest {
     void waitsForWorkerQueuePublicationAfterTerminalReplies() {
         var queries = new java.util.concurrent.atomic.AtomicInteger();
         var drained = laneMetrics(0);
-        var actual = ClusterCapacityMain.awaitDrainedTopology(
-                () -> queries.incrementAndGet() == 1 ? laneMetrics(1) : drained,
-                1, 2, java.util.concurrent.TimeUnit.SECONDS.toNanos(1));
+        var actual =
+                ClusterCapacityMain.awaitDrainedTopology(
+                        () -> queries.incrementAndGet() == 1 ? laneMetrics(1) : drained,
+                        1,
+                        2,
+                        java.util.concurrent.TimeUnit.SECONDS.toNanos(1));
         assertThat(actual).isSameAs(drained);
         assertThat(queries.get()).isEqualTo(2);
     }
 
     @Test
     void rejectsStalledQueuesAndWrongTopologyAtTheBoundary() {
-        assertThatThrownBy(() -> ClusterCapacityMain.awaitDrainedTopology(() -> laneMetrics(1), 1, 2, 0))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("boundary timeout");
-        assertThatThrownBy(() -> ClusterCapacityMain.awaitDrainedTopology(() -> laneMetrics(0), 2, 2, 0))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("topology");
+        assertThatThrownBy(() ->
+                        ClusterCapacityMain.awaitDrainedTopology(() -> laneMetrics(1), 1, 2, 0))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("boundary timeout");
+        assertThatThrownBy(() ->
+                        ClusterCapacityMain.awaitDrainedTopology(() -> laneMetrics(0), 2, 2, 0))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("topology");
     }
 
-    private static com.surprising.aeron.protocol.CoreLaneMetricsView laneMetrics(int dispatchDepth) {
-        return new com.surprising.aeron.protocol.CoreLaneMetricsView(1, 2,
-                dispatchDepth, 64, dispatchDepth, 0, 64, 0, 0, 64, 0, 0,
-                new long[2], new long[2], new long[2], new int[2], new int[]{64, 64}, new int[2],
-                new long[2], new long[2], new long[8], new long[8], new long[8], new long[8]);
+    private static com.surprising.aeron.protocol.CoreLaneMetricsView laneMetrics(
+            int dispatchDepth) {
+        return new com.surprising.aeron.protocol.CoreLaneMetricsView(
+                1,
+                2,
+                dispatchDepth,
+                64,
+                dispatchDepth,
+                0,
+                64,
+                0,
+                0,
+                64,
+                0,
+                0,
+                new long[2],
+                new long[2],
+                new long[2],
+                new int[2],
+                new int[] {64, 64},
+                new int[2],
+                new long[2],
+                new long[2],
+                new long[8],
+                new long[8],
+                new long[8],
+                new long[8]);
     }
-
 }

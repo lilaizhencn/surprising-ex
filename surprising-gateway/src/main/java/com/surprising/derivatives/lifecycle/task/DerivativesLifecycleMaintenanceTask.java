@@ -11,12 +11,23 @@ public final class DerivativesLifecycleMaintenanceTask {
     private final LiquidationService liquidation;
     private final InsuranceService insurance;
     private final AdlService adl;
-    public DerivativesLifecycleMaintenanceTask(LiquidationService liquidation, InsuranceService insurance, AdlService adl) {
+
+    public DerivativesLifecycleMaintenanceTask(
+            LiquidationService liquidation, InsuranceService insurance, AdlService adl) {
         this.liquidation = liquidation;
         this.insurance = insurance;
         this.adl = adl;
     }
-    public void processLiquidationWork() { liquidation.processWork(); }
-    public void coverInsuranceDeficits() { insurance.coverDeficits(); }
-    public void processAdlDeficits() { adl.processResidualDeficits(); }
+
+    public void processLiquidationWork() {
+        liquidation.processWork();
+    }
+
+    public void coverInsuranceDeficits() {
+        insurance.coverDeficits();
+    }
+
+    public void processAdlDeficits() {
+        adl.processResidualDeficits();
+    }
 }

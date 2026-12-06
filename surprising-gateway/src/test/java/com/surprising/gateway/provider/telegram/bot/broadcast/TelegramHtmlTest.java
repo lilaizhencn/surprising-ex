@@ -9,9 +9,13 @@ class TelegramHtmlTest {
 
     @Test
     void keepsTelegramFormatting() {
-        assertEquals("Hello <b>world</b>", TelegramHtml.toTelegram("<p>Hello <strong>world</strong></p>"));
-        assertEquals("<a href=\"https://example.com\">site</a>",
-                TelegramHtml.toTelegram("<a href=\"https://example.com\" onclick=\"x()\">site</a>"));
+        assertEquals(
+                "Hello <b>world</b>",
+                TelegramHtml.toTelegram("<p>Hello <strong>world</strong></p>"));
+        assertEquals(
+                "<a href=\"https://example.com\">site</a>",
+                TelegramHtml.toTelegram(
+                        "<a href=\"https://example.com\" onclick=\"x()\">site</a>"));
         assertEquals("a\nb", TelegramHtml.toTelegram("<p>a</p><p>b</p>"));
     }
 

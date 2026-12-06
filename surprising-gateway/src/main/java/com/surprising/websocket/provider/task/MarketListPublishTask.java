@@ -8,6 +8,13 @@ import org.springframework.stereotype.Component;
 @Component
 public final class MarketListPublishTask {
     private final MarketListAggregator aggregator;
-    public MarketListPublishTask(MarketListAggregator aggregator) { this.aggregator = aggregator; }
-    @Scheduled(fixedDelay = 1000) public void publish() { aggregator.publish(); }
+
+    public MarketListPublishTask(MarketListAggregator aggregator) {
+        this.aggregator = aggregator;
+    }
+
+    @Scheduled(fixedDelay = 1000)
+    public void publish() {
+        aggregator.publish();
+    }
 }

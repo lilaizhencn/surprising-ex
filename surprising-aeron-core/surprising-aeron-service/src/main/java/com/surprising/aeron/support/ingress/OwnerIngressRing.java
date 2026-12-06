@@ -1,6 +1,7 @@
 package com.surprising.aeron.support.ingress;
 
 import static com.surprising.aeron.support.egress.ClusterServiceEgress.NO_SESSION_ID;
+
 import com.surprising.aeron.protocol.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -14,10 +15,17 @@ public final class OwnerIngressRing {
     private final Entry[] entries = new Entry[CAPACITY];
     private volatile long producedEntries;
     private volatile long consumedEntries;
+
     public OwnerIngressRing() {
         for (int i = 0; i < entries.length; i++) entries[i] = new Entry();
     }
-    public boolean offer(CoreMessage command, long sessionId, long timestamp, long position, CommandFingerprint fingerprint) {
+
+    public boolean offer(
+            CoreMessage command,
+            long sessionId,
+            long timestamp,
+            long position,
+            CommandFingerprint fingerprint) {
         if (producedEntries - consumedEntries >= CAPACITY) return false;
         Entry entry = entries[(int) producedEntries & MASK];
         entry.command = command;
@@ -29,14 +37,23 @@ public final class OwnerIngressRing {
         producedEntries++;
         return true;
     }
-    public Entry first() { if (consumedEntries >= producedEntries) return null; return entries[(int) consumedEntries & MASK]; }
-    public int size() { return (int) Math.max(0L, producedEntries - consumedEntries); }
+
+    public Entry first() {
+        if (consumedEntries >= producedEntries) return null;
+        return entries[(int) consumedEntries & MASK];
+    }
+
+    public int size() {
+        return (int) Math.max(0L, producedEntries - consumedEntries);
+    }
+
     public void remove() {
         CoreGuards.rejectStateIf(consumedEntries >= producedEntries, "empty owner ingress");
         Entry entry = entries[(int) consumedEntries & MASK];
         entry.clear();
         consumedEntries++;
     }
+
     public void discard() {
         Entry entry;
         while ((entry = first()) != null) {
@@ -51,9 +68,9 @@ public final class OwnerIngressRing {
         @Getter CoreMessage command;
         @Getter long sessionId = NO_SESSION_ID;
         long timestamp, position;
-        @Getter @Setter
-        boolean ownerObserved;
+        @Getter @Setter boolean ownerObserved;
         @Getter CommandFingerprint fingerprint;
+
         private void clear() {
             command = null;
             fingerprint = null;
@@ -61,7 +78,13 @@ public final class OwnerIngressRing {
             sessionId = NO_SESSION_ID;
             timestamp = position = 0;
         }
-        public long timestamp() { return timestamp; }
-        public long position() { return position; }
+
+        public long timestamp() {
+            return timestamp;
+        }
+
+        public long position() {
+            return position;
+        }
     }
 }

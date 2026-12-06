@@ -24,28 +24,44 @@ public final class AccountExposureIndex {
     final LongObjectHashMap<org.agrona.collections.LongHashSet> activeOrderIdsByUser;
     final LongObjectHashMap<org.agrona.collections.LongHashSet> reservationIdsByUser;
     final LongObjectHashMap<LongHashSet> positionKeysByUser;
-    final IntObjectHashMap<LongObjectHashMap<LongArrayList>> positionKeysBySymbolAndUser = new IntObjectHashMap<>();
+    final IntObjectHashMap<LongObjectHashMap<LongArrayList>> positionKeysBySymbolAndUser =
+            new IntObjectHashMap<>();
     final Long2LongHashMap pendingReservationSequences;
     final LongIntHashMap pendingReservationCountsByUser;
     final IntObjectHashMap<LongLongHashMap> pendingReservedUnitsByAsset = new IntObjectHashMap<>();
     int totalPendingReservations;
-    private final Long2ObjectHashMap<Int2ObjectHashMap<OrderCheckAggregate>> summariesByUser = new Long2ObjectHashMap<>();
-    private final java.util.ArrayDeque<OrderCheckAggregate> emptyAggregates = new java.util.ArrayDeque<>();
+    private final Long2ObjectHashMap<Int2ObjectHashMap<OrderCheckAggregate>> summariesByUser =
+            new Long2ObjectHashMap<>();
+    private final java.util.ArrayDeque<OrderCheckAggregate> emptyAggregates =
+            new java.util.ArrayDeque<>();
     private final OrderCheckSummary summary = new OrderCheckSummary();
     int symbolId;
+
     AccountExposureIndex(AccountPartition lane, int initialEntityCapacity) {
         this.lane = lane;
         this.activeOrderIdsByUser = new LongObjectHashMap<>(initialEntityCapacity);
         this.reservationIdsByUser = new LongObjectHashMap<>(initialEntityCapacity);
         this.positionKeysByUser = new LongObjectHashMap<>(initialEntityCapacity);
-        this.pendingReservationSequences = new Long2LongHashMap(initialEntityCapacity, 0.65f, 0, false);
+        this.pendingReservationSequences =
+                new Long2LongHashMap(initialEntityCapacity, 0.65f, 0, false);
         this.pendingReservationCountsByUser = new LongIntHashMap(initialEntityCapacity);
     }
-    public OrderCheckSummary inspect(long userId, CorePositionSide positionSide, CoreOrderSide side, CoreMarginMode conflictingMarginMode) {
+
+    public OrderCheckSummary inspect(
+            long userId,
+            CorePositionSide positionSide,
+            CoreOrderSide side,
+            CoreMarginMode conflictingMarginMode) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(userId);
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(symbolId);
-        return aggregate == null ? summary.set(0, 0, 0) : summary.set(aggregate.pending(positionSide, side), aggregate.reduceOnly(side), aggregate.marginMode(positionSide, conflictingMarginMode));
+        return aggregate == null
+                ? summary.set(0, 0, 0)
+                : summary.set(
+                        aggregate.pending(positionSide, side),
+                        aggregate.reduceOnly(side),
+                        aggregate.marginMode(positionSide, conflictingMarginMode));
     }
+
     void updateInPlace(Order order, boolean previousActive, long previousRemaining) {
         boolean nextActive = active(order);
         if (previousActive && nextActive) {
@@ -58,10 +74,16 @@ public final class AccountExposureIndex {
         if (previousActive) update(order, -1, previousRemaining);
         if (nextActive) update(order, 1, order.remainingQuantitySteps());
     }
+
     void replace(Order previous, Order replacement) {
-        if (active(previous) && active(replacement) && previous.userId() == replacement.userId() && previous.symbolId() == replacement.symbolId()
-                && previous.side() == replacement.side() && previous.positionSide() == replacement.positionSide()
-                && previous.marginMode() == replacement.marginMode() && previous.reduceOnly() == replacement.reduceOnly()) {
+        if (active(previous)
+                && active(replacement)
+                && previous.userId() == replacement.userId()
+                && previous.symbolId() == replacement.symbolId()
+                && previous.side() == replacement.side()
+                && previous.positionSide() == replacement.positionSide()
+                && previous.marginMode() == replacement.marginMode()
+                && previous.reduceOnly() == replacement.reduceOnly()) {
             var bySymbol = summariesByUser.get(previous.userId());
             var aggregate = bySymbol == null ? null : bySymbol.get(previous.symbolId());
             CoreGuards.rejectStateIf(aggregate == null, "admission order index is missing");
@@ -71,7 +93,11 @@ public final class AccountExposureIndex {
         if (active(previous)) update(previous, -1);
         if (active(replacement)) update(replacement, 1);
     }
-    private void update(Order order, int direction) { update(order, direction, order.remainingQuantitySteps()); }
+
+    private void update(Order order, int direction) {
+        update(order, direction, order.remainingQuantitySteps());
+    }
+
     private void update(Order order, int direction, long remainingQuantity) {
         Int2ObjectHashMap<OrderCheckAggregate> bySymbol = summariesByUser.get(order.userId());
         OrderCheckAggregate aggregate = bySymbol == null ? null : bySymbol.get(order.symbolId());
@@ -92,15 +118,20 @@ public final class AccountExposureIndex {
             removeUnusedUser(order.userId());
         }
     }
+
     void removeUnusedUser(long userId) {
         var bySymbol = summariesByUser.get(userId);
-        if (bySymbol != null && bySymbol.isEmpty() && !lane.hasUserId(userId)) summariesByUser.remove(userId);
+        if (bySymbol != null && bySymbol.isEmpty() && !lane.hasUserId(userId))
+            summariesByUser.remove(userId);
     }
+
     void replaceActiveOrder(Order previous, Order replacement) {
-        if (active(previous) && active(replacement) && previous.userId() == replacement.userId()) return;
+        if (active(previous) && active(replacement) && previous.userId() == replacement.userId())
+            return;
         if (active(previous)) removeActiveOrder(previous.userId(), previous.orderId());
         if (active(replacement)) addActiveOrder(replacement.userId(), replacement.orderId());
     }
+
     void addActiveOrder(long userId, long orderId) {
         var orderIds = activeOrderIdsByUser.get(userId);
         if (orderIds == null) {
@@ -109,32 +140,50 @@ public final class AccountExposureIndex {
         }
         orderIds.add(orderId);
     }
+
     void removeActiveOrder(long userId, long orderId) {
         var orderIds = activeOrderIdsByUser.get(userId);
-        CoreGuards.rejectStateIf(orderIds == null || !orderIds.remove(orderId), "active order index is missing");
+        CoreGuards.rejectStateIf(
+                orderIds == null || !orderIds.remove(orderId), "active order index is missing");
     }
+
     void addReservationId(long userId, long orderId) {
         var ids = reservationIdsByUser.get(userId);
-        if (ids == null) { ids = new org.agrona.collections.LongHashSet(orderCheckIndexCapacity, 0.65f, true); reservationIdsByUser.put(userId, ids); }
+        if (ids == null) {
+            ids = new org.agrona.collections.LongHashSet(orderCheckIndexCapacity, 0.65f, true);
+            reservationIdsByUser.put(userId, ids);
+        }
         ids.add(orderId);
     }
-    void removeReservationId(long userId, long orderId) { var ids = reservationIdsByUser.get(userId); if (ids != null) ids.remove(orderId); }
+
+    void removeReservationId(long userId, long orderId) {
+        var ids = reservationIdsByUser.get(userId);
+        if (ids != null) ids.remove(orderId);
+    }
+
     void setPendingReservedUnits(long userId, int assetId, long units) {
         LongLongHashMap users = pendingReservedUnitsByAsset.get(assetId);
         if (units == 0) {
             if (users != null) users.removeKey(userId);
         } else {
-            if (users == null) { users = new LongLongHashMap(); pendingReservedUnitsByAsset.put(assetId, users); }
+            if (users == null) {
+                users = new LongLongHashMap();
+                pendingReservedUnitsByAsset.put(assetId, users);
+            }
             users.put(userId, units);
         }
     }
+
     void clearPendingReservations() {
         pendingReservationSequences.clear();
         pendingReservationCountsByUser.clear();
         pendingReservedUnitsByAsset.clear();
         totalPendingReservations = 0;
     }
-    static boolean active(Order order) { return order != null && !order.status().terminal(); }
+
+    static boolean active(Order order) {
+        return order != null && !order.status().terminal();
+    }
 
     /** 单个用户、单个合约的活跃订单统计。 */
     static final class OrderCheckAggregate {
@@ -153,7 +202,14 @@ public final class AccountExposureIndex {
         private int shortCross;
         private int shortIsolated;
         private int orders;
-        void replaceQuantity(Order previous, Order replacement) { replaceQuantity(previous.remainingQuantitySteps(), replacement.remainingQuantitySteps(), previous); }
+
+        void replaceQuantity(Order previous, Order replacement) {
+            replaceQuantity(
+                    previous.remainingQuantitySteps(),
+                    replacement.remainingQuantitySteps(),
+                    previous);
+        }
+
         private void replaceQuantity(long previousRemaining, long nextRemaining, Order grouping) {
             CoreOrderSide side = grouping == null ? null : grouping.side();
             CorePositionSide positionSide = grouping == null ? null : grouping.positionSide();
@@ -166,18 +222,27 @@ public final class AccountExposureIndex {
             if (reduce) assignReduceOnly(side, next);
             else assignPending(positionSide, side, next);
         }
+
         private void update(Order order, int direction, long remainingQuantity) {
-            long quantityDelta = direction > 0 ? remainingQuantity : Math.negateExact(remainingQuantity);
-            long currentQuantity = order.reduceOnly() ? reduceOnly(order.side()) : pending(order.positionSide(), order.side());
+            long quantityDelta =
+                    direction > 0 ? remainingQuantity : Math.negateExact(remainingQuantity);
+            long currentQuantity =
+                    order.reduceOnly()
+                            ? reduceOnly(order.side())
+                            : pending(order.positionSide(), order.side());
             long nextQuantity = Math.addExact(currentQuantity, quantityDelta);
-            int nextMargin = Math.addExact(marginMode(order.positionSide(), order.marginMode()), direction);
+            int nextMargin =
+                    Math.addExact(marginMode(order.positionSide(), order.marginMode()), direction);
             int nextOrders = Math.addExact(orders, direction);
-            CoreGuards.rejectStateIf(nextQuantity < 0 || nextMargin < 0 || nextOrders < 0, "admission order index underflow");
+            CoreGuards.rejectStateIf(
+                    nextQuantity < 0 || nextMargin < 0 || nextOrders < 0,
+                    "admission order index underflow");
             if (order.reduceOnly()) assignReduceOnly(order.side(), nextQuantity);
             else assignPending(order.positionSide(), order.side(), nextQuantity);
             assignMarginMode(order.positionSide(), order.marginMode(), nextMargin);
             orders = nextOrders;
         }
+
         long pending(CorePositionSide positionSide, CoreOrderSide side) {
             return switch (positionSide) {
                 case NET -> side == CoreOrderSide.BUY ? netBuy : netSell;
@@ -185,7 +250,11 @@ public final class AccountExposureIndex {
                 case SHORT -> side == CoreOrderSide.BUY ? shortBuy : shortSell;
             };
         }
-        long reduceOnly(CoreOrderSide side) { return side == CoreOrderSide.BUY ? reduceBuy : reduceSell; }
+
+        long reduceOnly(CoreOrderSide side) {
+            return side == CoreOrderSide.BUY ? reduceBuy : reduceSell;
+        }
+
         int marginMode(CorePositionSide positionSide, CoreMarginMode marginMode) {
             return switch (positionSide) {
                 case NET -> marginMode == CoreMarginMode.CROSS ? netCross : netIsolated;
@@ -193,46 +262,79 @@ public final class AccountExposureIndex {
                 case SHORT -> marginMode == CoreMarginMode.CROSS ? shortCross : shortIsolated;
             };
         }
-        boolean empty() { return orders == 0; }
-        private void assignPending(CorePositionSide positionSide, CoreOrderSide side, long quantity) {
+
+        boolean empty() {
+            return orders == 0;
+        }
+
+        private void assignPending(
+                CorePositionSide positionSide, CoreOrderSide side, long quantity) {
             switch (positionSide) {
-                case NET -> { if (side == CoreOrderSide.BUY) netBuy = quantity; else netSell = quantity; }
-                case LONG -> { if (side == CoreOrderSide.BUY) longBuy = quantity; else longSell = quantity; }
-                case SHORT -> { if (side == CoreOrderSide.BUY) shortBuy = quantity; else shortSell = quantity; }
+                case NET -> {
+                    if (side == CoreOrderSide.BUY) netBuy = quantity;
+                    else netSell = quantity;
+                }
+                case LONG -> {
+                    if (side == CoreOrderSide.BUY) longBuy = quantity;
+                    else longSell = quantity;
+                }
+                case SHORT -> {
+                    if (side == CoreOrderSide.BUY) shortBuy = quantity;
+                    else shortSell = quantity;
+                }
             }
         }
+
         private void assignReduceOnly(CoreOrderSide side, long quantity) {
             if (side == CoreOrderSide.BUY) reduceBuy = quantity;
             else reduceSell = quantity;
         }
-        private void assignMarginMode(CorePositionSide positionSide, CoreMarginMode marginMode, int count) {
+
+        private void assignMarginMode(
+                CorePositionSide positionSide, CoreMarginMode marginMode, int count) {
             switch (positionSide) {
-                case NET -> { if (marginMode == CoreMarginMode.CROSS) netCross = count; else netIsolated = count; }
-                case LONG -> { if (marginMode == CoreMarginMode.CROSS) longCross = count; else longIsolated = count; }
-                case SHORT -> { if (marginMode == CoreMarginMode.CROSS) shortCross = count; else shortIsolated = count; }
+                case NET -> {
+                    if (marginMode == CoreMarginMode.CROSS) netCross = count;
+                    else netIsolated = count;
+                }
+                case LONG -> {
+                    if (marginMode == CoreMarginMode.CROSS) longCross = count;
+                    else longIsolated = count;
+                }
+                case SHORT -> {
+                    if (marginMode == CoreMarginMode.CROSS) shortCross = count;
+                    else shortIsolated = count;
+                }
             }
         }
     }
 
     /** 资金费和到期结算共用的账户索引页。 */
     public record Page(ImmutableLongArrayList userIds, long nextCursorUserId, boolean complete) {
-        public static Page select(Iterable<Long> indexedUserIds, long startCursorUserId, int limit) {
+        public static Page select(
+                Iterable<Long> indexedUserIds, long startCursorUserId, int limit) {
             if (limit <= 0) return new Page(ImmutableLongArrayList.empty(), 0, true);
-            ImmutableLongArrayList.Builder selected = new ImmutableLongArrayArrayBuilder(limit).builder();
+            ImmutableLongArrayList.Builder selected =
+                    new ImmutableLongArrayArrayBuilder(limit).builder();
             Iterable<Long> usersAfterCursor = indexedUserIds;
             if (indexedUserIds instanceof NavigableSet<?> indexedSet) {
-                @SuppressWarnings("unchecked") NavigableSet<Long> userIds = (NavigableSet<Long>) indexedSet;
+                @SuppressWarnings("unchecked")
+                NavigableSet<Long> userIds = (NavigableSet<Long>) indexedSet;
                 usersAfterCursor = userIds.tailSet(startCursorUserId, false);
             }
             for (Long userId : usersAfterCursor) {
                 if (userId == null || userId <= startCursorUserId) continue;
-                if (selected.size() == limit) return new Page(selected.freeze(), selected.last(), false);
+                if (selected.size() == limit)
+                    return new Page(selected.freeze(), selected.last(), false);
                 selected.add(userId.longValue());
             }
             return new Page(selected.freeze(), 0, true);
         }
+
         private record ImmutableLongArrayArrayBuilder(int limit) {
-            ImmutableLongArrayList.Builder builder() { return new ImmutableLongArrayList.Builder(Math.min(limit, 64)); }
+            ImmutableLongArrayList.Builder builder() {
+                return new ImmutableLongArrayList.Builder(Math.min(limit, 64));
+            }
         }
     }
 }
@@ -243,36 +345,62 @@ final class LaneColdState {
     static final java.lang.invoke.VarHandle METRIC_APPLIED = metricField("appliedSequence");
     static final java.lang.invoke.VarHandle METRIC_COMMITTED = metricField("committedSequence");
     static final java.lang.invoke.VarHandle METRIC_COMMANDS = metricField("commandOperations");
-    static final java.lang.invoke.VarHandle METRIC_SETTLEMENTS = metricField("matcherSettlementOperations");
+    static final java.lang.invoke.VarHandle METRIC_SETTLEMENTS =
+            metricField("matcherSettlementOperations");
     static final java.lang.invoke.VarHandle OWNER;
-    static final long[] EMPTY_METRIC_OPERATIONS = new long[com.surprising.aeron.protocol.CoreLaneMetricsView.OPERATION_TYPE_COUNT];
+    static final long[] EMPTY_METRIC_OPERATIONS =
+            new long[com.surprising.aeron.protocol.CoreLaneMetricsView.OPERATION_TYPE_COUNT];
+
     static {
-        try { OWNER = java.lang.invoke.MethodHandles.lookup().findVarHandle(AccountPartition.class, "owner", Thread.class); }
-        catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
+        try {
+            OWNER =
+                    java.lang.invoke.MethodHandles.lookup()
+                            .findVarHandle(AccountPartition.class, "owner", Thread.class);
+        } catch (ReflectiveOperationException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
     }
+
     private static java.lang.invoke.VarHandle metricField(String name) {
-        try { return java.lang.invoke.MethodHandles.lookup().findVarHandle(AccountPartition.class, name, long.class); }
-        catch (ReflectiveOperationException failure) { throw new ExceptionInInitializerError(failure); }
+        try {
+            return java.lang.invoke.MethodHandles.lookup()
+                    .findVarHandle(AccountPartition.class, name, long.class);
+        } catch (ReflectiveOperationException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
     }
+
     private final AccountPartition lane;
     final LongObjectHashMap<RiskScanner.LiquidationOrder> liquidations = new LongObjectHashMap<>();
-    final LongObjectHashMap<IntObjectHashMap<LongObjectHashMap<Long>>> activeLiquidationIndex = new LongObjectHashMap<>();
-    final LongObjectHashMap<com.surprising.aeron.service.risk.RiskMarginCalculator.Snapshot> riskSnapshots = new LongObjectHashMap<>();
+    final LongObjectHashMap<IntObjectHashMap<LongObjectHashMap<Long>>> activeLiquidationIndex =
+            new LongObjectHashMap<>();
+    final LongObjectHashMap<com.surprising.aeron.service.risk.RiskMarginCalculator.Snapshot>
+            riskSnapshots = new LongObjectHashMap<>();
     final java.util.Map<CoreLeverageKey, Long> leverages = new java.util.HashMap<>();
-    final LongObjectHashMap<java.util.HashSet<CoreLeverageKey>> leverageKeysByUser = new LongObjectHashMap<>();
-    final LongObjectHashMap<com.surprising.aeron.model.CoreAlgoOrderState> algoOrders = new LongObjectHashMap<>();
-    final LongObjectHashMap<com.surprising.aeron.model.CoreTriggerOrderState> triggerOrders = new LongObjectHashMap<>();
+    final LongObjectHashMap<java.util.HashSet<CoreLeverageKey>> leverageKeysByUser =
+            new LongObjectHashMap<>();
+    final LongObjectHashMap<com.surprising.aeron.model.CoreAlgoOrderState> algoOrders =
+            new LongObjectHashMap<>();
+    final LongObjectHashMap<com.surprising.aeron.model.CoreTriggerOrderState> triggerOrders =
+            new LongObjectHashMap<>();
     final LongObjectHashMap<LongHashSet> triggerIdsByUser = new LongObjectHashMap<>();
-    final LongObjectHashMap<com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers = new LongObjectHashMap<>();
+    final LongObjectHashMap<com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand>
+            pendingTransfers = new LongObjectHashMap<>();
     RiskScanner.LiquidationBatch riskLiquidationBatch;
     final LeverageLookup leverageLookup = new LeverageLookup();
     final IdIndex.LookupScratch identityLookupScratch = new IdIndex.LookupScratch();
     AccountPartitionCommit.Delta userRevisionChanges;
-    final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure advanceUserRevision;
-    final DerivativeTradeSettlementService.DerivativeSettlementAccumulator derivativeSettlementAccumulator = new DerivativeTradeSettlementService.DerivativeSettlementAccumulator();
-    final SpotTradeSettlementService.SpotSettlementAccumulator spotSettlementAccumulator = new SpotTradeSettlementService.SpotSettlementAccumulator();
-    final RiskScanner.PositionRiskScratch positionRiskScratch = new RiskScanner.PositionRiskScratch();
-    final DerivativeTradeSettlementService.FillCursor singleFillCursor = new DerivativeTradeSettlementService.FillCursor();
+    final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure
+            advanceUserRevision;
+    final DerivativeTradeSettlementService.DerivativeSettlementAccumulator
+            derivativeSettlementAccumulator =
+                    new DerivativeTradeSettlementService.DerivativeSettlementAccumulator();
+    final SpotTradeSettlementService.SpotSettlementAccumulator spotSettlementAccumulator =
+            new SpotTradeSettlementService.SpotSettlementAccumulator();
+    final RiskScanner.PositionRiskScratch positionRiskScratch =
+            new RiskScanner.PositionRiskScratch();
+    final DerivativeTradeSettlementService.FillCursor singleFillCursor =
+            new DerivativeTradeSettlementService.FillCursor();
     volatile int queueHighWaterMark;
     final long[] appliedSequencesByShard = new long[Long.SIZE];
     final long[] committedSequencesByShard = new long[Long.SIZE];
@@ -280,9 +408,15 @@ final class LaneColdState {
     long localFundsHash = 0xcbf29ce484222325L;
     boolean commandScopeActive;
     boolean queryScopeActive;
-    final org.agrona.concurrent.OneToOneConcurrentArrayQueue<Order> retiredOrders = new org.agrona.concurrent.OneToOneConcurrentArrayQueue<>(4_096);
+    final org.agrona.concurrent.OneToOneConcurrentArrayQueue<Order> retiredOrders =
+            new org.agrona.concurrent.OneToOneConcurrentArrayQueue<>(4_096);
     final java.util.ArrayDeque<Order> reusableOrders = new java.util.ArrayDeque<>();
-    LaneColdState(AccountPartition lane) { this.lane = lane; this.advanceUserRevision = this.lane::advanceUserRevision; }
+
+    LaneColdState(AccountPartition lane) {
+        this.lane = lane;
+        this.advanceUserRevision = this.lane::advanceUserRevision;
+    }
+
     void clear() {
         liquidations.clear();
         activeLiquidationIndex.clear();

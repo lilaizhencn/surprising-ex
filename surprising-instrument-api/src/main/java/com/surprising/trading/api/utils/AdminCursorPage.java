@@ -7,22 +7,32 @@ import java.util.Base64;
 import java.util.List;
 import java.util.function.*;
 
-/**
- * 统一管理端基于时间戳与主键 ID 的 Base64 URL 安全游标分页工具。
- */
+/** 统一管理端基于时间戳与主键 ID 的 Base64 URL 安全游标分页工具。 */
 public final class AdminCursorPage {
-    private AdminCursorPage() {
+    private AdminCursorPage() {}
+
+    public static int limit(int value, int maxLimit) {
+        return Math.max(1, Math.min(value, maxLimit));
     }
-    public static int limit(int value, int maxLimit) { return Math.max(1, Math.min(value, maxLimit)); }
+
     public static SortSpec parseSort(String value, SortSpec defaultSort, List<SortSpec> allowed) {
-        if (value == null || value.isBlank()) { return defaultSort; }
+        if (value == null || value.isBlank()) {
+            return defaultSort;
+        }
         String normalized = value.trim();
-        return allowed.stream().filter(spec -> spec.token().equals(normalized)).findFirst().orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + value));
+        return allowed.stream()
+                .filter(spec -> spec.token().equals(normalized))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("unsupported sort: " + value));
     }
+
     public static Cursor decodeCursor(String value) {
-        if (value == null || value.isBlank()) { return null; }
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         try {
-            String decoded = new String(Base64.getUrlDecoder().decode(value.trim()), StandardCharsets.UTF_8);
+            String decoded =
+                    new String(Base64.getUrlDecoder().decode(value.trim()), StandardCharsets.UTF_8);
             int splitPipe = decoded.lastIndexOf('|');
             if (splitPipe > 0 && splitPipe < decoded.length() - 1) {
                 Instant timestamp = Instant.parse(decoded.substring(0, splitPipe));
@@ -36,60 +46,111 @@ public final class AdminCursorPage {
                 return new Cursor(Instant.ofEpochMilli(epochMillis), id);
             }
             throw new IllegalArgumentException("invalid cursor");
-        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid cursor", ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("invalid cursor", ex);
+        }
     }
+
     public static String seekCondition(SortSpec sort) {
         String operator = sort.descending() ? "<" : ">";
-        return " AND (" + sort.column() + " " + operator + " ? OR (" + sort.column() + " = ? AND " + sort.idColumn() + " " + operator + " ?))";
+        return " AND ("
+                + sort.column()
+                + " "
+                + operator
+                + " ? OR ("
+                + sort.column()
+                + " = ? AND "
+                + sort.idColumn()
+                + " "
+                + operator
+                + " ?))";
     }
-    public static String seekCondition(SortSpec sort, Cursor cursor) { return cursor == null ? "" : seekCondition(sort); }
+
+    public static String seekCondition(SortSpec sort, Cursor cursor) {
+        return cursor == null ? "" : seekCondition(sort);
+    }
+
     public static void addCursorArgs(List<Object> args, Cursor cursor) {
-        if (cursor == null) { return; }
+        if (cursor == null) {
+            return;
+        }
         Timestamp time = Timestamp.from(cursor.timestamp());
         args.add(time);
         args.add(time);
         args.add(cursor.id());
     }
-    public static <T> CursorPage<T> page(List<T> fetchedRows, int limit, SortSpec sort, Function<T, Instant> timestampExtractor, ToLongFunction<T> idExtractor) {
+
+    public static <T> CursorPage<T> page(
+            List<T> fetchedRows,
+            int limit,
+            SortSpec sort,
+            Function<T, Instant> timestampExtractor,
+            ToLongFunction<T> idExtractor) {
         boolean hasMore = fetchedRows.size() > limit;
-        List<T> rows = hasMore ? List.copyOf(fetchedRows.subList(0, limit)) : List.copyOf(fetchedRows);
+        List<T> rows =
+                hasMore ? List.copyOf(fetchedRows.subList(0, limit)) : List.copyOf(fetchedRows);
         String nextCursor = null;
         if (hasMore && !rows.isEmpty()) {
             T last = rows.get(rows.size() - 1);
-            nextCursor = encodeCursor(timestampExtractor.apply(last), idExtractor.applyAsLong(last));
+            nextCursor =
+                    encodeCursor(timestampExtractor.apply(last), idExtractor.applyAsLong(last));
         }
         return new CursorPage<>(rows, nextCursor, hasMore, sort.token(), limit);
     }
+
     public static String encodeCursor(Instant timestamp, long id) {
         Guards.rejectIf(timestamp == null, "cursor timestamp is required");
         String raw = timestamp + "|" + id;
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
+
     public static String encodeIdCursor(String prefix, long id) {
         Guards.rejectIf(id <= 0, "cursor id must be positive");
-        return Base64.getUrlEncoder().withoutPadding().encodeToString((prefix + id).getBytes(StandardCharsets.UTF_8));
+        return Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString((prefix + id).getBytes(StandardCharsets.UTF_8));
     }
+
     public static long decodeIdCursor(String prefix, String cursor) {
-        if (cursor == null || cursor.isBlank()) { return 0L; }
+        if (cursor == null || cursor.isBlank()) {
+            return 0L;
+        }
         try {
-            String decoded = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+            String decoded =
+                    new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
             Guards.rejectIf(!decoded.startsWith(prefix), "invalid cursor");
             long id = Long.parseLong(decoded.substring(prefix.length()));
             Guards.rejectIf(id <= 0, "invalid cursor");
             return id;
-        } catch (RuntimeException ex) { throw new IllegalArgumentException("invalid cursor", ex); }
+        } catch (RuntimeException ex) {
+            throw new IllegalArgumentException("invalid cursor", ex);
+        }
     }
+
     public record SortSpec(String field, String column, String idColumn, boolean descending) {
-        public SortSpec(String field, boolean descending) { this(field, field, "id", descending); }
-        public String token() { return field + "." + (descending ? "desc" : "asc"); }
-        public String directionSql() { return descending ? "DESC" : "ASC"; }
+        public SortSpec(String field, boolean descending) {
+            this(field, field, "id", descending);
+        }
+
+        public String token() {
+            return field + "." + (descending ? "desc" : "asc");
+        }
+
+        public String directionSql() {
+            return descending ? "DESC" : "ASC";
+        }
     }
+
     public record Cursor(Instant timestamp, long id) {
         public Cursor {
             Guards.rejectIf(timestamp == null, "cursor timestamp is required");
         }
     }
-    public record CursorPage<T>(List<T> items, String nextCursor, boolean hasMore, String sort, int limit) {
+
+    public record CursorPage<T>(
+            List<T> items, String nextCursor, boolean hasMore, String sort, int limit) {
         public CursorPage {
             items = items == null ? List.of() : List.copyOf(items);
         }

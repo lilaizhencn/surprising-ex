@@ -29,25 +29,35 @@ class AuthStateTest {
 
     @Test
     void 残缺会话或用户记录不能误放行() {
-        fixture.backend.hashPut("auth:session:999",java.util.Map.of("uid","7"),Duration.ofDays(7));
-        assertThatThrownBy(()->fixture.state.session(999)).isInstanceOf(IllegalArgumentException.class);
-        fixture.backend.hashPut("auth:session:998",java.util.Map.of("uid","7","ttlSeconds","604800","renewedAt","1"),Duration.ofDays(7));
-        assertThatThrownBy(()->fixture.state.session(998)).as("旧格式没有新索引对应的创建资料，不能继续作为登录态").isInstanceOf(IllegalArgumentException.class);
-        fixture.backend.hashPut("auth:user:999",java.util.Map.of("roles","SUPER_ADMIN"),Duration.ofDays(7));
-        assertThatThrownBy(()->fixture.state.user(999)).isInstanceOf(IllegalArgumentException.class);
+        fixture.backend.hashPut(
+                "auth:session:999", java.util.Map.of("uid", "7"), Duration.ofDays(7));
+        assertThatThrownBy(() -> fixture.state.session(999))
+                .isInstanceOf(IllegalArgumentException.class);
+        fixture.backend.hashPut(
+                "auth:session:998",
+                java.util.Map.of("uid", "7", "ttlSeconds", "604800", "renewedAt", "1"),
+                Duration.ofDays(7));
+        assertThatThrownBy(() -> fixture.state.session(998))
+                .as("旧格式没有新索引对应的创建资料，不能继续作为登录态")
+                .isInstanceOf(IllegalArgumentException.class);
+        fixture.backend.hashPut(
+                "auth:user:999", java.util.Map.of("roles", "SUPER_ADMIN"), Duration.ofDays(7));
+        assertThatThrownBy(() -> fixture.state.user(999))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void Valkey故障短暂退避不延长六十秒宽限() {
-        var backend=org.mockito.Mockito.spy(fixture.backend);
-        var state=new AuthState(backend,fixture.properties,fixture.backend.clock::get);
+        var backend = org.mockito.Mockito.spy(fixture.backend);
+        var state = new AuthState(backend, fixture.properties, fixture.backend.clock::get);
         state.user(用户);
         org.mockito.Mockito.clearInvocations(backend);
-        过去(Duration.ofSeconds(5));backend.down=true;
-        for(int i=0;i<100;i++) assertThat(state.user(用户)).isNotNull();
-        org.mockito.Mockito.verify(backend,org.mockito.Mockito.times(1)).hashGet(用户键);
+        过去(Duration.ofSeconds(5));
+        backend.down = true;
+        for (int i = 0; i < 100; i++) assertThat(state.user(用户)).isNotNull();
+        org.mockito.Mockito.verify(backend, org.mockito.Mockito.times(1)).hashGet(用户键);
         过去(Duration.ofSeconds(56));
-        assertThatThrownBy(()->state.user(用户)).isInstanceOf(AuthStateUnavailableException.class);
+        assertThatThrownBy(() -> state.user(用户)).isInstanceOf(AuthStateUnavailableException.class);
     }
 
     @Test
@@ -81,8 +91,19 @@ class AuthStateTest {
 
     @Test
     void 常驻用户状态不会随会话过期() {
-        fixture.state.putUser(new UserState(2, "maker", null, null, java.time.Instant.EPOCH, "NORMAL",
-                List.of("USER"), List.of(), new java.util.LinkedHashSet<>(), new java.util.LinkedHashSet<>(), true));
+        fixture.state.putUser(
+                new UserState(
+                        2,
+                        "maker",
+                        null,
+                        null,
+                        java.time.Instant.EPOCH,
+                        "NORMAL",
+                        List.of("USER"),
+                        List.of(),
+                        new java.util.LinkedHashSet<>(),
+                        new java.util.LinkedHashSet<>(),
+                        true));
         assertThat(fixture.backend.ttlMillis("auth:user:2")).isEqualTo(-1);
         过去(Duration.ofDays(30));
         assertThat(fixture.state.user(2)).isNotNull();
@@ -111,7 +132,8 @@ class AuthStateTest {
     void 用户改动广播给其他节点_封禁和权限变化立即生效() {
         var other = new AuthState(fixture.backend, fixture.properties, fixture.backend.clock::get);
         assertThat(other.user(用户).status()).isEqualTo("NORMAL");
-        fixture.state.putUser(AuthStateFixture.user(用户, "FROZEN", List.of("USER"), List.of("admin.users.read")));
+        fixture.state.putUser(
+                AuthStateFixture.user(用户, "FROZEN", List.of("USER"), List.of("admin.users.read")));
         assertThat(other.user(用户).status()).isEqualTo("FROZEN");
         assertThat(other.user(用户).permissions()).containsExactly("admin.users.read");
     }
@@ -145,7 +167,8 @@ class AuthStateTest {
     @Test
     void Valkey宕机时未知Telegram身份拒绝而不是回源() {
         fixture.backend.down = true;
-        assertThatThrownBy(()->fixture.state.telegramUserId("123")).isInstanceOf(AuthStateUnavailableException.class);
+        assertThatThrownBy(() -> fixture.state.telegramUserId("123"))
+                .isInstanceOf(AuthStateUnavailableException.class);
     }
 
     @Test
@@ -154,7 +177,10 @@ class AuthStateTest {
         state.session(会话);
         state.user(用户);
         int reads = fixture.backend.reads;
-        for (int i = 0; i < 100; i++) { state.session(会话); state.user(用户); }
+        for (int i = 0; i < 100; i++) {
+            state.session(会话);
+            state.user(用户);
+        }
         assertThat(fixture.backend.reads).isEqualTo(reads);
     }
 
@@ -162,10 +188,12 @@ class AuthStateTest {
     void Valkey宕机_没有本地缓存的会话一律401() {
         var cold = new AuthState(fixture.backend, fixture.properties, fixture.backend.clock::get);
         fixture.backend.down = true;
-        assertThatThrownBy(() -> cold.session(会话)).isInstanceOf(AuthStateUnavailableException.class)
+        assertThatThrownBy(() -> cold.session(会话))
+                .isInstanceOf(AuthStateUnavailableException.class)
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> cold.user(用户)).isInstanceOf(AuthStateUnavailableException.class);
-        assertThatThrownBy(() -> cold.apiKey("sx_key")).isInstanceOf(AuthStateUnavailableException.class);
+        assertThatThrownBy(() -> cold.apiKey("sx_key"))
+                .isInstanceOf(AuthStateUnavailableException.class);
     }
 
     @Test
@@ -178,7 +206,8 @@ class AuthStateTest {
         assertThat(state.session(会话)).isNotNull();
         assertThat(state.user(用户)).isNotNull();
         过去(Duration.ofSeconds(31));
-        assertThatThrownBy(() -> state.session(会话)).isInstanceOf(AuthStateUnavailableException.class);
+        assertThatThrownBy(() -> state.session(会话))
+                .isInstanceOf(AuthStateUnavailableException.class);
     }
 
     @Test
@@ -210,15 +239,34 @@ class AuthStateTest {
     void 子账号关系字段写入后可以从Valkey读回且旧记录兼容() {
         var sub = AuthStateFixture.subUser(8L, "NORMAL", "FROZEN", "READONLY");
         fixture.state.putUser(sub);
-        var loaded = new AuthState(fixture.backend, fixture.properties, fixture.backend.clock::get).user(8L);
+        var loaded =
+                new AuthState(fixture.backend, fixture.properties, fixture.backend.clock::get)
+                        .user(8L);
         assertThat(loaded.subAccountStatus()).isEqualTo("FROZEN");
         assertThat(loaded.subAccountPermissions()).isEqualTo("READONLY");
         assertThat(loaded.subAccountFrozen()).isTrue();
         assertThat(loaded.subAccountReadOnly()).isTrue();
-        fixture.backend.hashPut("auth:user:11", java.util.Map.of("status", "NORMAL", "roles", "USER",
-                "permissions", "", "blockedIps", "", "blockedDevices", "", "hasApiKey", "0", "telegramBound", "0"),
+        fixture.backend.hashPut(
+                "auth:user:11",
+                java.util.Map.of(
+                        "status",
+                        "NORMAL",
+                        "roles",
+                        "USER",
+                        "permissions",
+                        "",
+                        "blockedIps",
+                        "",
+                        "blockedDevices",
+                        "",
+                        "hasApiKey",
+                        "0",
+                        "telegramBound",
+                        "0"),
                 Duration.ofDays(7));
-        var legacy = new AuthState(fixture.backend, fixture.properties, fixture.backend.clock::get).user(11L);
+        var legacy =
+                new AuthState(fixture.backend, fixture.properties, fixture.backend.clock::get)
+                        .user(11L);
         assertThat(legacy.status()).isEqualTo("NORMAL");
         assertThat(legacy.subAccountStatus()).isNull();
         assertThat(legacy.subAccountFrozen()).isFalse();

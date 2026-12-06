@@ -1,4 +1,5 @@
 package com.surprising.aeron.benchmarks.workload;
+
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassTransform;
 import java.lang.classfile.instruction.InvokeInstruction;
@@ -19,23 +20,41 @@ public final class FaultSnapshotAgent {
     public static void premain(String path, Instrumentation instrumentation) {
         arm = Path.of(path + ".arm");
         marker = Path.of(path + ".paused");
-        instrumentation.addTransformer(new ClassFileTransformer() {
-            @Override
-            public byte[] transform(ClassLoader loader, String name, Class<?> cls,
-                                    ProtectionDomain domain, byte[] bytes) {
-                if (!name.equals("com/surprising/aeron/controller/AeronTradingClusterService")) return null;
-                return ClassFile.of().transformClass(ClassFile.of().parse(bytes),
-                        ClassTransform.transformingMethodBodies(method -> method.methodName().equalsString("onTakeSnapshot"),
-                                (builder, element) -> {
-                                    builder.with(element);
-                                    if (element instanceof InvokeInstruction invoke
-                                            && invoke.name().equalsString("offer")) {
-                                        builder.invokestatic(ClassDesc.of(FaultSnapshotAgent.class.getName()), "afterOffer",
-                                                MethodTypeDesc.ofDescriptor("(J)J"));
-                                    }
-                                }));
-            }
-        });
+        instrumentation.addTransformer(
+                new ClassFileTransformer() {
+                    @Override
+                    public byte[] transform(
+                            ClassLoader loader,
+                            String name,
+                            Class<?> cls,
+                            ProtectionDomain domain,
+                            byte[] bytes) {
+                        if (!name.equals(
+                                "com/surprising/aeron/controller/AeronTradingClusterService"))
+                            return null;
+                        return ClassFile.of()
+                                .transformClass(
+                                        ClassFile.of().parse(bytes),
+                                        ClassTransform.transformingMethodBodies(
+                                                method ->
+                                                        method.methodName()
+                                                                .equalsString("onTakeSnapshot"),
+                                                (builder, element) -> {
+                                                    builder.with(element);
+                                                    if (element instanceof InvokeInstruction invoke
+                                                            && invoke.name()
+                                                                    .equalsString("offer")) {
+                                                        builder.invokestatic(
+                                                                ClassDesc.of(
+                                                                        FaultSnapshotAgent.class
+                                                                                .getName()),
+                                                                "afterOffer",
+                                                                MethodTypeDesc.ofDescriptor(
+                                                                        "(J)J"));
+                                                    }
+                                                }));
+                    }
+                });
     }
 
     public static long afterOffer(long position) {

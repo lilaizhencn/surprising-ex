@@ -8,29 +8,56 @@ import org.springframework.stereotype.Repository;
 
 /** 仅访问core_funding_payment_projection；按提交页写明细，并以NUMERIC精度汇总同一结算。 */
 @Repository
-@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(
+        prefix = "surprising.trade-export",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class CommittedFundingPaymentRepository {
     private final JpaSqlOperations jdbc;
-    public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public CommittedFundingPaymentRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public void persist(CommittedFundingPage page) {
         if (page.payments().isEmpty()) return;
-        jdbc.batchUpdate("""
+        jdbc.batchUpdate(
+                """
                 INSERT INTO funding_payments(product_line,export_sequence,payment_index,settlement_id,user_id,instrument_id,
                   margin_mode,position_side,asset,signed_quantity_steps,notional_units,funding_rate_ppm,amount_units,occurred_at_epoch_ms)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", page.payments().size(), (s, i) -> {
-            var p = page.payments().get(i);
-            s.setString(1, page.product().name()); s.setLong(2, page.clusterPosition()); s.setInt(3, i);
-            s.setLong(4, p.settlementId()); s.setLong(5, p.userId()); s.setString(6, p.instrumentId());
-            s.setString(7, p.marginMode().name()); s.setString(8, p.positionSide().name());
-            s.setString(9, p.asset()); s.setLong(10, p.signedQuantitySteps());
-            s.setLong(11, p.notionalUnits()); s.setLong(12, p.fundingRatePpm());
-            s.setLong(13, p.amountUnits()); s.setLong(14, page.occurredAt());
-        });
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)\
+                """,
+                page.payments().size(),
+                (s, i) -> {
+                    var p = page.payments().get(i);
+                    s.setString(1, page.product().name());
+                    s.setLong(2, page.clusterPosition());
+                    s.setInt(3, i);
+                    s.setLong(4, p.settlementId());
+                    s.setLong(5, p.userId());
+                    s.setString(6, p.instrumentId());
+                    s.setString(7, p.marginMode().name());
+                    s.setString(8, p.positionSide().name());
+                    s.setString(9, p.asset());
+                    s.setLong(10, p.signedQuantitySteps());
+                    s.setLong(11, p.notionalUnits());
+                    s.setLong(12, p.fundingRatePpm());
+                    s.setLong(13, p.amountUnits());
+                    s.setLong(14, page.occurredAt());
+                });
     }
+
     public FundingTotals totals(CommittedFundingPage page) {
-        return jdbc.queryForObject("""
+        return jdbc.queryForObject(
+                """
                 SELECT COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps>0),0),
                        COALESCE(sum(amount_units) FILTER (WHERE signed_quantity_steps<0),0), count(*)::integer
-                  FROM funding_payments WHERE product_line=? AND instrument_id=? AND settlement_id=?""", FundingTotals.class, page.product(), page.command().instrumentId(), page.command().settlementId());
+                  FROM funding_payments WHERE product_line=? AND instrument_id=? AND settlement_id=?\
+                """,
+                FundingTotals.class,
+                page.product(),
+                page.command().instrumentId(),
+                page.command().settlementId());
     }
 }

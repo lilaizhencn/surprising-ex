@@ -1,10 +1,9 @@
 package com.surprising.aeron.protocol;
 
-
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +19,9 @@ class CoreOpenInterestCodecTest {
     @Test
     void rejectsTrailingBytes() {
         byte[] encoded = CoreOpenInterestCodec.encode(List.of());
-        assertThatThrownBy(() -> CoreOpenInterestCodec.decode(java.util.Arrays.copyOf(encoded, encoded.length + 1)))
+        assertThatThrownBy(() ->
+                        CoreOpenInterestCodec.decode(
+                                java.util.Arrays.copyOf(encoded, encoded.length + 1)))
                 .isInstanceOf(ProtocolException.class);
     }
 }

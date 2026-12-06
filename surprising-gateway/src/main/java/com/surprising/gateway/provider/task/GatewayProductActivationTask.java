@@ -8,6 +8,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class GatewayProductActivationTask {
     private final GatewayProductServices products;
-    public GatewayProductActivationTask(GatewayProductServices products) { this.products = products; }
-    @Scheduled(fixedDelay = 5000, scheduler = "gatewayProductActivationScheduler") public void activate() { products.reload(); }
+
+    public GatewayProductActivationTask(GatewayProductServices products) {
+        this.products = products;
+    }
+
+    @Scheduled(fixedDelay = 5000, scheduler = "gatewayProductActivationScheduler")
+    public void activate() {
+        products.reload();
+    }
 }

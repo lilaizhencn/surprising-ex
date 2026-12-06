@@ -10,11 +10,25 @@ public final class TradeSettlementPosting {
 
     /** 本条资金变化归谁：普通用户、做市账户、系统财库或系统外部。 */
     public enum OwnerKind {
-        USER, MAKER, TREASURY, EXTERNAL;
+        USER,
+        MAKER,
+        TREASURY,
+        EXTERNAL;
     }
 
     /** 按用途区分资金变化的子账类别。 */
     public enum Subledger {
-        AVAILABLE, LOCKED, RESERVATION, POSITION_MARGIN, FEE, INSURANCE, LIQUIDATION_FEE, FUNDING_RESIDUAL, ROUNDING_RESIDUAL, CLEARING_PNL, DEFICIT, EXTERNAL_ADJUSTMENT;
+        AVAILABLE,
+        LOCKED,
+        RESERVATION,
+        POSITION_MARGIN,
+        FEE,
+        INSURANCE,
+        LIQUIDATION_FEE,
+        FUNDING_RESIDUAL,
+        ROUNDING_RESIDUAL,
+        CLEARING_PNL,
+        DEFICIT,
+        EXTERNAL_ADJUSTMENT;
     }
 }

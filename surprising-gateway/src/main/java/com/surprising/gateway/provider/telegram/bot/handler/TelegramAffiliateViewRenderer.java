@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.telegram.bot.handler;
 
 import static com.surprising.gateway.provider.telegram.bot.handler.TelegramHandlerSupport.*;
+
 import com.surprising.affiliate.service.AffiliateService;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
@@ -18,16 +19,28 @@ final class TelegramAffiliateViewRenderer {
     private final TelegramAuthHandler authHandler;
     private final TelegramQrCodeService qrCodeService;
     private final TelegramBotClient botClient;
-    TelegramAffiliateViewRenderer(AffiliateService affiliateService, TelegramAuthHandler authHandler, TelegramQrCodeService qrCodeService, TelegramBotClient botClient) {
+
+    TelegramAffiliateViewRenderer(
+            AffiliateService affiliateService,
+            TelegramAuthHandler authHandler,
+            TelegramQrCodeService qrCodeService,
+            TelegramBotClient botClient) {
         this.affiliateService = affiliateService;
         this.authHandler = authHandler;
         this.qrCodeService = qrCodeService;
         this.botClient = botClient;
     }
-    void renderKolDashboard(long chatId, Long messageId, TelegramUser tgUser, String inviteCode, String tgDeepLink) {
+
+    void renderKolDashboard(
+            long chatId,
+            Long messageId,
+            TelegramUser tgUser,
+            String inviteCode,
+            String tgDeepLink) {
         long userId = authHandler.resolveUserId(tgUser);
         OverviewSummary s = loadOverview(userId, true);
-        String text = """
+        String text =
+                """
                 🤝 <b>KOL / 社区合伙人推广主控台</b>
                 %s
                 👤 <b>合伙人 UID:</b> <code>%d</code>
@@ -44,18 +57,37 @@ final class TelegramAffiliateViewRenderer {
                 • <b>待结算佣金:</b> <code>%s USDT</code>
                 %s
                 💡 <i>提示: 您可在此管理团队层级、查看单个成员业绩，以及调整下级分成比例。</i>
-                """.formatted(DIV_LONG, userId, s.ratePpm() / 10000.0, inviteCode, tgDeepLink, s.directCount(), s.teamCount(), s.totalCommission(), s.pendingCommission(), DIV_LONG);
+                """
+                        .formatted(
+                                DIV_LONG,
+                                userId,
+                                s.ratePpm() / 10000.0,
+                                inviteCode,
+                                tgDeepLink,
+                                s.directCount(),
+                                s.teamCount(),
+                                s.totalCommission(),
+                                s.pendingCommission(),
+                                DIV_LONG);
         String shareUrl = shareUrl(tgDeepLink, "🚀 加入 Surprising 顶级交易平台！点击专属通道，享永久交易手续费优惠返现！");
-        render(botClient, chatId, messageId, text, kb(row(url("🚀 一键转发到 TG 群组 / 好友", shareUrl)),
-                row(cb("👥 下级成员与分成管理", "kol:members"), cb("🌳 团队层级架构树", "kol:hierarchy")), row(cb("🖼 生成专属二维码海报", "kol:poster"), cb("➕ 创建分比例邀请码", "kol:create_code")),
-                row(cb("🔄 刷新推广数据", "kol:dashboard"), backMain())));
+        render(
+                botClient,
+                chatId,
+                messageId,
+                text,
+                kb(
+                        row(url("🚀 一键转发到 TG 群组 / 好友", shareUrl)),
+                        row(cb("👥 下级成员与分成管理", "kol:members"), cb("🌳 团队层级架构树", "kol:hierarchy")),
+                        row(cb("🖼 生成专属二维码海报", "kol:poster"), cb("➕ 创建分比例邀请码", "kol:create_code")),
+                        row(cb("🔄 刷新推广数据", "kol:dashboard"), backMain())));
     }
 
     void renderHierarchy(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);
         OverviewSummary s = loadOverview(userId, false);
         long indirectCount = Math.max(0, s.teamCount() - s.directCount());
-        String text = """
+        String text =
+                """
                 🌳 <b>合伙人团队层级架构树</b>
                 %s
                 👑 <b>顶层节点:</b> UID <code>%d</code> (基准返佣 %.1f%%)
@@ -69,9 +101,24 @@ final class TelegramAffiliateViewRenderer {
                     • 团队网络总计: <code>%d 人</code>
                 %s
                 💡 <i>提示: 点击【下级成员与分成管理】可对任意直属下级调整收益分成比例。</i>
-                """.formatted(DIV_LONG, userId, s.ratePpm() / 10000.0, s.directCount(), indirectCount, s.teamCount(), DIV_LONG);
+                """
+                        .formatted(
+                                DIV_LONG,
+                                userId,
+                                s.ratePpm() / 10000.0,
+                                s.directCount(),
+                                indirectCount,
+                                s.teamCount(),
+                                DIV_LONG);
 
-        render(botClient, chatId, messageId, text, kb(row(cb("👥 下级成员与分成管理", "kol:members"), cb("➕ 创建分比例邀请码", "kol:create_code")), row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
+        render(
+                botClient,
+                chatId,
+                messageId,
+                text,
+                kb(
+                        row(cb("👥 下级成员与分成管理", "kol:members"), cb("➕ 创建分比例邀请码", "kol:create_code")),
+                        row(cb("📊 返回推广看板", "kol:dashboard"), backMain())));
     }
 
     void renderTeamMembers(long chatId, Long messageId, TelegramUser tgUser) {
@@ -88,19 +135,39 @@ final class TelegramAffiliateViewRenderer {
             for (Map<String, Object> m : members) {
                 long mId = Long.parseLong(m.get("userId").toString());
                 String joinDate = extractJoinDate(m);
-                double sharePct = (m.get("sharePpm") instanceof Number n ? n.intValue() : 0) / 10000.0;
+                double sharePct =
+                        (m.get("sharePpm") instanceof Number n ? n.intValue() : 0) / 10000.0;
                 String inviteCount = m.getOrDefault("directInviteCount", "0").toString();
-                sb.append("<b>#").append(i++).append(" UID:</b> <code>").append(mId).append("</code>\n").append("  • 绑定日期: <code>").append(joinDate).append("</code>\n")
-                        .append("  • 当前分成: <code>").append(String.format(Locale.ROOT, "%.1f%%", sharePct)).append("</code>");
-                if (!"0".equals(inviteCount)) sb.append(" | 裂变二级: <code>").append(inviteCount).append("人</code>");
+                sb.append("<b>#")
+                        .append(i++)
+                        .append(" UID:</b> <code>")
+                        .append(mId)
+                        .append("</code>\n")
+                        .append("  • 绑定日期: <code>")
+                        .append(joinDate)
+                        .append("</code>\n")
+                        .append("  • 当前分成: <code>")
+                        .append(String.format(Locale.ROOT, "%.1f%%", sharePct))
+                        .append("</code>");
+                if (!"0".equals(inviteCount))
+                    sb.append(" | 裂变二级: <code>").append(inviteCount).append("人</code>");
                 sb.append("\n\n");
-                markup.addRow(cb("⚙️ 管理 UID " + mId + " (" + String.format(Locale.ROOT, "%.1f%%", sharePct) + ")", "kol:member:" + mId));
+                markup.addRow(
+                        cb(
+                                "⚙️ 管理 UID "
+                                        + mId
+                                        + " ("
+                                        + String.format(Locale.ROOT, "%.1f%%", sharePct)
+                                        + ")",
+                                "kol:member:" + mId));
             }
         }
         sb.append(DIV_LONG).append("\n⏱ <i>更新时间: ").append(nowTime()).append("</i>");
-        markup.addRow(cb("🌳 查看层级架构", "kol:hierarchy"), cb("➕ 创建分比例邀请码", "kol:create_code")).addRow(cb("📊 返回推广看板", "kol:dashboard"), backMain());
+        markup.addRow(cb("🌳 查看层级架构", "kol:hierarchy"), cb("➕ 创建分比例邀请码", "kol:create_code"))
+                .addRow(cb("📊 返回推广看板", "kol:dashboard"), backMain());
         render(botClient, chatId, messageId, sb.toString(), markup.build());
     }
+
     void renderMemberDetail(long chatId, Long messageId, TelegramUser tgUser, long memberUserId) {
         long userId = authHandler.resolveUserId(tgUser);
         int currentSharePpm = 100000;
@@ -109,12 +176,15 @@ final class TelegramAffiliateViewRenderer {
             if (memberUserId != Long.parseLong(m.get("userId").toString())) continue;
             if (m.get("sharePpm") instanceof Number n) currentSharePpm = n.intValue();
             joinDate = extractJoinDate(m);
-            if (m.get("directInviteCount") != null) inviteCount = m.get("directInviteCount").toString();
+            if (m.get("directInviteCount") != null)
+                inviteCount = m.get("directInviteCount").toString();
             long sumUnits = sumUnits(m.get("contributions"), "retainedUnits", userId);
-            if (sumUnits > 0) contributionStr = String.format(Locale.ROOT, "%.2f USDT", sumUnits / 1000000.0);
+            if (sumUnits > 0)
+                contributionStr = String.format(Locale.ROOT, "%.2f USDT", sumUnits / 1000000.0);
             break;
         }
-        String text = """
+        String text =
+                """
                 👤 <b>下级成员专属管理面板</b>
                 %s
                 🆔 <b>成员 UID:</b> <code>%d</code>
@@ -124,16 +194,39 @@ final class TelegramAffiliateViewRenderer {
                 💰 <b>累计为我贡献返佣:</b> <code>%s</code>
                 ⚖️ <b>当前分配给他的佣金分成:</b> <code>%.1f%%</code>
 
-                <i>您可以在下方一键调整分配给该成员的佣金比例（从您的佣金中直接切分给他作为扶持激励）：</i>""".formatted(DIV_LONG, memberUserId, joinDate, inviteCount, contributionStr, currentSharePpm / 10000.0);
+                <i>您可以在下方一键调整分配给该成员的佣金比例（从您的佣金中直接切分给他作为扶持激励）：</i>\
+                """
+                        .formatted(
+                                DIV_LONG,
+                                memberUserId,
+                                joinDate,
+                                inviteCount,
+                                contributionStr,
+                                currentSharePpm / 10000.0);
         String pfx = "kol:do_share:" + memberUserId + ":";
-        render(botClient, chatId, messageId, text, kb(row(cb("设为 5%", pfx + "50000"), cb("设为 10%", pfx + "100000"), cb("设为 20%", pfx + "200000")),
-                row(cb("设为 30%", pfx + "300000"), cb("设为 50%", pfx + "500000")), row(cb("✏️ 自定义输入比例", "kol:custom_share:" + memberUserId)), row(cb("👥 返回成员列表", "kol:members"), cb("📊 推广看板", "kol:dashboard"))));
+        render(
+                botClient,
+                chatId,
+                messageId,
+                text,
+                kb(
+                        row(
+                                cb("设为 5%", pfx + "50000"),
+                                cb("设为 10%", pfx + "100000"),
+                                cb("设为 20%", pfx + "200000")),
+                        row(cb("设为 30%", pfx + "300000"), cb("设为 50%", pfx + "500000")),
+                        row(cb("✏️ 自定义输入比例", "kol:custom_share:" + memberUserId)),
+                        row(cb("👥 返回成员列表", "kol:members"), cb("📊 推广看板", "kol:dashboard"))));
     }
 
-    void renderReferralPoster(long chatId, long userId, String inviteCode, String registrationLink, String deepLink) {
+    void renderReferralPoster(
+            long chatId, long userId, String inviteCode, String registrationLink, String deepLink) {
         double ratePct = loadOverview(userId, true).ratePpm() / 10000.0;
-        String rateLabel = String.format(Locale.ROOT, ratePct == Math.floor(ratePct) ? "%.0f" : "%.1f", ratePct);
-        String caption = """
+        String rateLabel =
+                String.format(
+                        Locale.ROOT, ratePct == Math.floor(ratePct) ? "%.0f" : "%.1f", ratePct);
+        String caption =
+                """
                 🌟 <b>AETERN 专属邀请函海报</b>
                 %s
                 🔑 <b>专属短邀请码:</b> <code>%s</code>
@@ -141,26 +234,39 @@ final class TelegramAffiliateViewRenderer {
                 🌐 <b>专属注册链接:</b> <code>%s</code>
                 📲 <b>TG 直达链接:</b> <code>%s</code>
 
-                💡 <i>保存海报并分享给好友，扫码即可直达专属邀请注册页并自动绑定您的短邀请码！</i>""".formatted(DIV_LONG, inviteCode, rateLabel, registrationLink, deepLink);
+                💡 <i>保存海报并分享给好友，扫码即可直达专属邀请注册页并自动绑定您的短邀请码！</i>\
+                """
+                        .formatted(DIV_LONG, inviteCode, rateLabel, registrationLink, deepLink);
         String shareText = "🚀 受邀开启 AETERN 机构级数字资产交易体验！点击专属通道，最高享 " + rateLabel + "% 手续费返佣！";
-        TelegramInlineKeyboardMarkup markup = kb(row(url("🚀 立即转发到 TG", shareUrl(deepLink, shareText))), row(cb("👥 下级成员与分成管理", "kol:members"), cb("📊 推广看板", "kol:dashboard")));
+        TelegramInlineKeyboardMarkup markup =
+                kb(
+                        row(url("🚀 立即转发到 TG", shareUrl(deepLink, shareText))),
+                        row(cb("👥 下级成员与分成管理", "kol:members"), cb("📊 推广看板", "kol:dashboard")));
         try {
-            byte[] posterBytes = qrCodeService.generateInvitationPosterPng(inviteCode, registrationLink, ratePct, userId);
-            botClient.sendPhoto(chatId, posterBytes, "aetern-invite-" + inviteCode + ".png", caption, markup);
+            byte[] posterBytes =
+                    qrCodeService.generateInvitationPosterPng(
+                            inviteCode, registrationLink, ratePct, userId);
+            botClient.sendPhoto(
+                    chatId, posterBytes, "aetern-invite-" + inviteCode + ".png", caption, markup);
         } catch (Exception ex) {
             log.error("Failed to generate KOL invitation poster: {}", ex.getMessage());
             botClient.sendMessage(chatId, caption, markup);
         }
     }
+
     static String shareUrl(String deepLink, String shareText) {
-        return "https://t.me/share/url?url=" + URLEncoder.encode(deepLink, StandardCharsets.UTF_8)
-                + "&text=" + URLEncoder.encode(shareText, StandardCharsets.UTF_8);
+        return "https://t.me/share/url?url="
+                + URLEncoder.encode(deepLink, StandardCharsets.UTF_8)
+                + "&text="
+                + URLEncoder.encode(shareText, StandardCharsets.UTF_8);
     }
+
     private OverviewSummary loadOverview(long userId, boolean registerFirst) {
         long direct = 0, team = 0;
         int ratePpm = 300000;
         String paid = "0.00", pending = "0.00";
-        if (affiliateService == null) return new OverviewSummary(direct, team, ratePpm, paid, pending);
+        if (affiliateService == null)
+            return new OverviewSummary(direct, team, ratePpm, paid, pending);
         try {
             if (registerFirst) affiliateService.register(userId, null);
             Map<String, Object> ov = affiliateService.overview(userId, "");
@@ -173,13 +279,15 @@ final class TelegramAffiliateViewRenderer {
                 long paidUnits = sumUnits(ov.get("balances"), "paidUnits", userId);
                 long pendingUnits = sumUnits(ov.get("balances"), "pendingUnits", userId);
                 if (paidUnits > 0) paid = String.format(Locale.ROOT, "%.2f", paidUnits / 1000000.0);
-                if (pendingUnits > 0) pending = String.format(Locale.ROOT, "%.2f", pendingUnits / 1000000.0);
+                if (pendingUnits > 0)
+                    pending = String.format(Locale.ROOT, "%.2f", pendingUnits / 1000000.0);
             }
         } catch (Exception ex) {
             log.debug("Affiliate overview query notice for user {}: {}", userId, ex.getMessage());
         }
         return new OverviewSummary(direct, team, ratePpm, paid, pending);
     }
+
     private List<Map<String, Object>> loadMembers(long userId) {
         if (affiliateService == null) return List.of();
         try {
@@ -190,25 +298,41 @@ final class TelegramAffiliateViewRenderer {
             return List.of();
         }
     }
+
     private long sumUnits(Object listObj, String field, long userId) {
         if (!(listObj instanceof List<?> list)) return 0L;
         long sum = 0L;
-        for (Object item : list) { if (item instanceof Map<?, ?> m) sum += parseUnits(m.get(field), field, userId); }
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> m) sum += parseUnits(m.get(field), field, userId);
+        }
         return sum;
     }
+
     private long parseUnits(Object raw, String field, long userId) {
         if (raw == null) return 0L;
         if (raw instanceof Number n) return n.longValue();
         try {
             return Long.parseLong(raw.toString().trim());
         } catch (NumberFormatException ex) {
-            log.warn("Invalid affiliate {} value '{}' for user {}: {}", field, raw, userId, ex.getMessage());
+            log.warn(
+                    "Invalid affiliate {} value '{}' for user {}: {}",
+                    field,
+                    raw,
+                    userId,
+                    ex.getMessage());
             return 0L;
         }
     }
+
     private static String extractJoinDate(Map<String, Object> m) {
         String raw = m.getOrDefault("acceptedAt", m.getOrDefault("createdAt", "近期")).toString();
         return raw.length() > 10 ? raw.substring(0, 10) : raw;
     }
-    private record OverviewSummary(long directCount, long teamCount, int ratePpm, String totalCommission, String pendingCommission) {}
+
+    private record OverviewSummary(
+            long directCount,
+            long teamCount,
+            int ratePpm,
+            String totalCommission,
+            String pendingCommission) {}
 }

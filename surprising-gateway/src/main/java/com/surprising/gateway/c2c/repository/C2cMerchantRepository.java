@@ -11,10 +11,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cMerchantRepository {
     private final JpaSqlOperations jdbc;
-    public C2cMerchantRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public C2cMerchantRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     /** 单个商家为根，关联唯一档案和订单统计只用于公开资料展示；不读取付款或KYC原件。 */
     public Optional<C2cMerchantStats> stats(long userId) {
-        return jdbc.queryOptional("""
+        return jdbc.queryOptional(
+                """
                 SELECT c.user_id, COALESCE(p.nickname,'商家'||right(c.user_id::text,6)) AS nickname, c.status, c.tier,
                     c.premium_verified, c.freeze_compensation,
                     count(o.order_id) FILTER(WHERE o.status='COMPLETED' AND o.completed_at>=now()-interval '30 days') AS completed,
@@ -25,23 +30,54 @@ public class C2cMerchantRepository {
                 FROM c2c_merchants c LEFT JOIN c2c_profiles p USING(user_id)
                 LEFT JOIN c2c_orders o ON o.buyer_user_id=c.user_id OR o.seller_user_id=c.user_id
                 WHERE c.user_id=? GROUP BY c.user_id, p.nickname, c.status, c.tier, c.premium_verified, c.freeze_compensation
-                """, C2cMerchantStats.class, userId);
+                """,
+                C2cMerchantStats.class,
+                userId);
     }
-    public boolean approved(long userId) { return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM c2c_merchants WHERE user_id=? AND status='APPROVED')", Boolean.class, userId)); }
+
+    public boolean approved(long userId) {
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM c2c_merchants WHERE user_id=? AND"
+                                + " status='APPROVED')",
+                        Boolean.class,
+                        userId));
+    }
+
     public Optional<C2cMerchant> find(long userId, boolean lock) {
-        return jdbc.queryOptional("SELECT *, application_text AS application FROM c2c_merchants WHERE user_id=?" + (lock ? " FOR UPDATE" : ""), C2cMerchant.class, userId);
+        return jdbc.queryOptional(
+                "SELECT *, application_text AS application FROM c2c_merchants WHERE user_id=?"
+                        + (lock ? " FOR UPDATE" : ""),
+                C2cMerchant.class,
+                userId);
     }
+
     public void review(long userId, String status, String tier, String reason, long reviewer) {
-        jdbc.update("UPDATE c2c_merchants SET status=?, tier=?, review_reason=?, reviewed_by=?, reviewed_at=now(), revision=revision+1, updated_at=now() WHERE user_id=?",
-                status, tier, reason, reviewer, userId);
+        jdbc.update(
+                "UPDATE c2c_merchants SET status=?, tier=?, review_reason=?, reviewed_by=?,"
+                    + " reviewed_at=now(), revision=revision+1, updated_at=now() WHERE user_id=?",
+                status,
+                tier,
+                reason,
+                reviewer,
+                userId);
     }
-    public void updateAttributes(long userId, boolean premiumVerified, boolean freezeCompensation, String bdContact) {
-        jdbc.update("UPDATE c2c_merchants SET premium_verified=?, freeze_compensation=?, bd_contact=?, revision=revision+1, updated_at=now() WHERE user_id=?",
-                premiumVerified, freezeCompensation, bdContact, userId);
+
+    public void updateAttributes(
+            long userId, boolean premiumVerified, boolean freezeCompensation, String bdContact) {
+        jdbc.update(
+                "UPDATE c2c_merchants SET premium_verified=?, freeze_compensation=?, bd_contact=?,"
+                        + " revision=revision+1, updated_at=now() WHERE user_id=?",
+                premiumVerified,
+                freezeCompensation,
+                bdContact,
+                userId);
     }
+
     /** 以商家为分页根，一次读取昵称、KYC状态、最新质押及其资产精度用于审核列表。 */
     public List<Merchant> adminPage(String status, Long userId, int count, int offset) {
-        return jdbc.query("""
+        return jdbc.query(
+                """
                 SELECT c.*, c.application_text AS application, COALESCE(p.nickname,'用户'||right(c.user_id::text,6)) AS nickname,
                     k.status AS kyc_status, k.expires_at AS kyc_expires_at, b.status AS bond_status,
                     b.asset AS bond_asset, b.amount_units AS bond_units, ba.scale_units AS bond_scale
@@ -51,18 +87,50 @@ public class C2cMerchantRepository {
                 LEFT JOIN assets ba ON ba.asset=b.asset
                 WHERE (CAST(? AS text) IS NULL OR c.status=?) AND (CAST(? AS bigint) IS NULL OR c.user_id=?)
                 ORDER BY c.updated_at DESC, c.user_id DESC LIMIT ? OFFSET ?
-                """, Merchant.class, status, status, userId, userId, count, offset);
+                """,
+                Merchant.class,
+                status,
+                status,
+                userId,
+                userId,
+                count,
+                offset);
     }
-    public void apply(long userId, String application) { apply(userId, application, null, null); }
+
+    public void apply(long userId, String application) {
+        apply(userId, application, null, null);
+    }
+
     public void apply(long userId, String application, String targetFiat, String targetAsset) {
-        jdbc.update("INSERT INTO c2c_merchants(user_id, application_text, target_fiat, target_asset) VALUES(?, ?, ?, ?)", userId, application, targetFiat, targetAsset);
+        jdbc.update(
+                "INSERT INTO c2c_merchants(user_id, application_text, target_fiat, target_asset)"
+                        + " VALUES(?, ?, ?, ?)",
+                userId,
+                application,
+                targetFiat,
+                targetAsset);
     }
-    public void reapply(long userId, String application) { reapply(userId, application, null, null); }
+
+    public void reapply(long userId, String application) {
+        reapply(userId, application, null, null);
+    }
+
     public void reapply(long userId, String application, String targetFiat, String targetAsset) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 UPDATE c2c_merchants SET status='PENDING', application_text=?, target_fiat=?, target_asset=?,
                     review_reason=NULL, reviewed_by=NULL, reviewed_at=NULL, revision=revision+1, updated_at=now() WHERE user_id=?
-                """, application, targetFiat, targetAsset, userId);
+                """,
+                application,
+                targetFiat,
+                targetAsset,
+                userId);
     }
-    public void withdraw(long userId) { jdbc.update("UPDATE c2c_merchants SET status='WITHDRAWN', revision=revision+1, updated_at=now() WHERE user_id=?", userId); }
+
+    public void withdraw(long userId) {
+        jdbc.update(
+                "UPDATE c2c_merchants SET status='WITHDRAWN', revision=revision+1, updated_at=now()"
+                        + " WHERE user_id=?",
+                userId);
+    }
 }

@@ -3,6 +3,17 @@ package com.surprising.liquidation.provider.model;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import java.time.Instant;
 
-public record CoreLiquidationProjection(long liquidationId, long userId, String instrumentId, String asset, CoreMarginMode marginMode,
-        CorePositionSide positionSide, long signedQuantitySteps, long closeQuantitySteps, long executionPriceTicks, long liquidationFeeRatePpm, long liquidationFeeUnits, String status, Instant updatedAt) {
-}
+public record CoreLiquidationProjection(
+        long liquidationId,
+        long userId,
+        String instrumentId,
+        String asset,
+        CoreMarginMode marginMode,
+        CorePositionSide positionSide,
+        long signedQuantitySteps,
+        long closeQuantitySteps,
+        long executionPriceTicks,
+        long liquidationFeeRatePpm,
+        long liquidationFeeUnits,
+        String status,
+        Instant updatedAt) {}

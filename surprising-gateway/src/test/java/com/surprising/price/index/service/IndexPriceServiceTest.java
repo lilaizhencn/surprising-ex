@@ -1,7 +1,5 @@
 package com.surprising.price.index.service;
 
-import com.surprising.realtime.api.RealtimeJsonPublisher;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,14 +9,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.surprising.price.api.model.PriceApiModels.*;
-
+import com.surprising.price.common.PriceLeaseRepository;
+import com.surprising.price.common.PriceSequenceRepository;
 import com.surprising.price.index.client.ExternalSpotPriceClient;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.model.SourceQuote;
-import com.surprising.price.common.PriceLeaseRepository;
-import com.surprising.price.common.PriceSequenceRepository;
 import com.surprising.price.mark.service.MarkPriceService;
 import com.surprising.product.api.ProductLine;
+import com.surprising.realtime.api.RealtimeJsonPublisher;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -31,7 +29,8 @@ import org.springframework.kafka.core.KafkaTemplate;
 class IndexPriceServiceTest {
 
     @Test
-    void publishesCompleteIndexSnapshotToTheProductSpecificTopicWithoutSynchronouslyWritingAuditTables() {
+    void
+            publishesCompleteIndexSnapshotToTheProductSpecificTopicWithoutSynchronouslyWritingAuditTables() {
         IndexPriceProperties properties = properties();
         properties.getKafka().setProductLine(ProductLine.OPTION);
         IndexPriceProperties.SymbolConfig instrumentId = instrumentId("45");
@@ -50,22 +49,45 @@ class IndexPriceServiceTest {
         when(sequenceRepository.next("price-index", "45")).thenReturn(77L);
         for (IndexPriceProperties.SourceConfig source : instrumentId.getSources()) {
             when(latestQuoteStore.latest("45", source)).thenReturn(Optional.empty());
-            when(spotPriceClient.fetch(source)).thenReturn(CompletableFuture.completedFuture(
-                    quote(source.getName(), source.getSourceSymbol(), now)));
+            when(spotPriceClient.fetch(source))
+                    .thenReturn(
+                            CompletableFuture.completedFuture(
+                                    quote(source.getName(), source.getSourceSymbol(), now)));
         }
 
-        IndexPriceService service = new IndexPriceService(properties, configService, spotPriceClient,
-                latestQuoteStore, new IndexPriceCalculator(properties), leaseRepository, sequenceRepository,
-                latestIndexPriceCache,
-                kafkaTemplate, markPriceService, realtime);
+        IndexPriceService service =
+                new IndexPriceService(
+                        properties,
+                        configService,
+                        spotPriceClient,
+                        latestQuoteStore,
+                        new IndexPriceCalculator(properties),
+                        leaseRepository,
+                        sequenceRepository,
+                        latestIndexPriceCache,
+                        kafkaTemplate,
+                        markPriceService,
+                        realtime);
 
         service.pollAndPublish();
 
-        verify(kafkaTemplate).send(eq("surprising.option.price.events.v1"),
-                eq("45"), any(PricePublishedEvent.class));
+        verify(kafkaTemplate)
+                .send(
+                        eq("surprising.option.price.events.v1"),
+                        eq("45"),
+                        any(PricePublishedEvent.class));
         verify(markPriceService).acceptIndexPrice(any(IndexPriceEvent.class));
-        verify(realtime).publish(eq(ProductLine.OPTION), eq(com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.INDEX),
-                eq("45"), eq("45"), eq(77L), any(Instant.class), any(IndexPriceEvent.class));
+        verify(realtime)
+                .publish(
+                        eq(ProductLine.OPTION),
+                        eq(
+                                com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind
+                                        .INDEX),
+                        eq("45"),
+                        eq("45"),
+                        eq(77L),
+                        any(Instant.class),
+                        any(IndexPriceEvent.class));
     }
 
     @Test
@@ -88,10 +110,19 @@ class IndexPriceServiceTest {
             when(latestQuoteStore.latest("1", source)).thenReturn(Optional.empty());
         }
 
-        new IndexPriceService(properties, configService, spotPriceClient, latestQuoteStore,
-                new IndexPriceCalculator(properties), leaseRepository, sequenceRepository, latestIndexPriceCache,
-                kafkaTemplate, markPriceService,
-                (RealtimeJsonPublisher) null).pollAndPublish();
+        new IndexPriceService(
+                        properties,
+                        configService,
+                        spotPriceClient,
+                        latestQuoteStore,
+                        new IndexPriceCalculator(properties),
+                        leaseRepository,
+                        sequenceRepository,
+                        latestIndexPriceCache,
+                        kafkaTemplate,
+                        markPriceService,
+                        (RealtimeJsonPublisher) null)
+                .pollAndPublish();
 
         verifyNoInteractions(spotPriceClient);
     }
@@ -116,17 +147,29 @@ class IndexPriceServiceTest {
         when(sequenceRepository.next("price-index", "1")).thenReturn(1L);
         for (IndexPriceProperties.SourceConfig source : instrumentId.getSources()) {
             when(latestQuoteStore.latest("1", source)).thenReturn(Optional.empty());
-            when(spotPriceClient.fetch(source)).thenReturn(CompletableFuture.completedFuture(
-                    quote(source.getName(), source.getSourceSymbol(), now)));
+            when(spotPriceClient.fetch(source))
+                    .thenReturn(
+                            CompletableFuture.completedFuture(
+                                    quote(source.getName(), source.getSourceSymbol(), now)));
         }
 
-        new IndexPriceService(properties, configService, spotPriceClient, latestQuoteStore,
-                new IndexPriceCalculator(properties), leaseRepository, sequenceRepository, latestIndexPriceCache,
-                kafkaTemplate, markPriceService,
-                (RealtimeJsonPublisher) null).pollAndPublish();
+        new IndexPriceService(
+                        properties,
+                        configService,
+                        spotPriceClient,
+                        latestQuoteStore,
+                        new IndexPriceCalculator(properties),
+                        leaseRepository,
+                        sequenceRepository,
+                        latestIndexPriceCache,
+                        kafkaTemplate,
+                        markPriceService,
+                        (RealtimeJsonPublisher) null)
+                .pollAndPublish();
 
         verify(spotPriceClient).fetch(instrumentId.getSources().getFirst());
-        ArgumentCaptor<IndexPriceEvent> eventCaptor = ArgumentCaptor.forClass(IndexPriceEvent.class);
+        ArgumentCaptor<IndexPriceEvent> eventCaptor =
+                ArgumentCaptor.forClass(IndexPriceEvent.class);
         verify(latestIndexPriceCache).update(eventCaptor.capture());
         assertThat(eventCaptor.getValue().components())
                 .allMatch(component -> component.transport() == QuoteTransport.REST);
@@ -157,8 +200,18 @@ class IndexPriceServiceTest {
     }
 
     private SourceQuote quote(String source, String sourceSymbol, Instant now) {
-        return new SourceQuote(source, sourceSymbol, new BigDecimal("100.00"),
-                new BigDecimal("99.90"), new BigDecimal("100.10"), BigDecimal.ONE,
-                SourceStatus.HEALTHY, null, now, now, 1L, QuoteTransport.REST);
+        return new SourceQuote(
+                source,
+                sourceSymbol,
+                new BigDecimal("100.00"),
+                new BigDecimal("99.90"),
+                new BigDecimal("100.10"),
+                BigDecimal.ONE,
+                SourceStatus.HEALTHY,
+                null,
+                now,
+                now,
+                1L,
+                QuoteTransport.REST);
     }
 }

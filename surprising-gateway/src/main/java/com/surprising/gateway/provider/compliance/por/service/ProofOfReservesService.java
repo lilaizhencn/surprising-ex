@@ -23,30 +23,40 @@ public class ProofOfReservesService {
     private final ReentrantLock snapshotLock = new ReentrantLock();
     private final AtomicLong snapshotSequence = new AtomicLong(0);
     private volatile String latestSnapshotId;
-    public ProofOfReservesService() { this(null); }
+
+    public ProofOfReservesService() {
+        this(null);
+    }
+
     @org.springframework.beans.factory.annotation.Autowired
-    public ProofOfReservesService(@org.springframework.beans.factory.annotation.Autowired(required = false) @Nullable JpaSqlOperations jdbcTemplate) {
+    public ProofOfReservesService(
+            @org.springframework.beans.factory.annotation.Autowired(required = false) @Nullable
+                    JpaSqlOperations jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
         recordEmptySnapshot();
     }
 
-    /**
-     * 根据全站用户权益和链上储备余额生成最新 Merkle 储备证明快照。
-     */
-    public PorSnapshotSummary generateSnapshot(Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
+    /** 根据全站用户权益和链上储备余额生成最新 Merkle 储备证明快照。 */
+    public PorSnapshotSummary generateSnapshot(
+            Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
         Guards.rejectIf(Guards.isEmpty(userBalancesUsd), "user balances cannot be empty");
         snapshotLock.lock();
         try {
             return generateSnapshotLocked(userBalancesUsd, totalReserveUsd);
-        } finally { snapshotLock.unlock(); }
+        } finally {
+            snapshotLock.unlock();
+        }
     }
-    private PorSnapshotSummary generateSnapshotLocked(Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
+
+    private PorSnapshotSummary generateSnapshotLocked(
+            Map<Long, Long> userBalancesUsd, long totalReserveUsd) {
         String snapshotId = nextSnapshotId();
         Instant now = Instant.now();
         List<Long> userIds = new ArrayList<>(userBalancesUsd.keySet());
         Collections.sort(userIds);
         long totalLiability = userBalancesUsd.values().stream().mapToLong(Long::longValue).sum();
-        long ratioPpm = totalLiability > 0 ? (totalReserveUsd * 1_000_000L) / totalLiability : 1_000_000L;
+        long ratioPpm =
+                totalLiability > 0 ? (totalReserveUsd * 1_000_000L) / totalLiability : 1_000_000L;
         // 构建叶子哈希和私有盐值
         Map<Long, String> userNonces = new HashMap<>();
         List<String> leafHashes = new ArrayList<>();
@@ -82,40 +92,61 @@ public class ProofOfReservesService {
                 List<String> layer = treeLayers.get(layerIdx);
                 boolean isRight = (index % 2 == 1);
                 int siblingIndex = isRight ? index - 1 : index + 1;
-                String siblingHash = siblingIndex < layer.size() ? layer.get(siblingIndex) : layer.get(index);
+                String siblingHash =
+                        siblingIndex < layer.size() ? layer.get(siblingIndex) : layer.get(index);
                 path.add(new MerkleProofStep(siblingHash, !isRight));
                 index /= 2;
             }
-            userProofs.put(uid, new UserPorProofResponse(uid, snapshotId, rootHash, balance, nonce, path, now));
+            userProofs.put(
+                    uid,
+                    new UserPorProofResponse(uid, snapshotId, rootHash, balance, nonce, path, now));
         }
-        PorSnapshotSummary summary = new PorSnapshotSummary(snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm, userIds.size(), now
-        );
+        PorSnapshotSummary summary =
+                new PorSnapshotSummary(
+                        snapshotId,
+                        rootHash,
+                        totalLiability,
+                        totalReserveUsd,
+                        ratioPpm,
+                        userIds.size(),
+                        now);
         snapshots.put(snapshotId, summary);
         latestSnapshotId = snapshotId;
-        log.info("PoR snapshot created: id={}, root={}, liability={}, reserve={}, ratio={}%", snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm / 10000.0);
+        log.info(
+                "PoR snapshot created: id={}, root={}, liability={}, reserve={}, ratio={}%",
+                snapshotId, rootHash, totalLiability, totalReserveUsd, ratioPpm / 10000.0);
         return summary;
     }
-    public PorSnapshotSummary getLatestSummary() { return snapshots.get(latestSnapshotId); }
-    public List<PorSnapshotSummary> listSnapshots() {
-        return snapshots.values().stream().sorted(Comparator.comparing(PorSnapshotSummary::snapshotTime).reversed().thenComparing(Comparator.comparing(PorSnapshotSummary::snapshotId).reversed())).toList();
+
+    public PorSnapshotSummary getLatestSummary() {
+        return snapshots.get(latestSnapshotId);
     }
 
-    /**
-     * 基于数据库当前资金投影触发一次全新的 PoR 默克尔树快照。
-     * 无真实正余额记录时诚实展示 0 值空快照，禁止编造假用户余额或虚假储备率。
-     */
-    public PorSnapshotSummary triggerSnapshotFromDatabase() { return triggerSnapshotFromDatabase(this.jdbcTemplate); }
+    public List<PorSnapshotSummary> listSnapshots() {
+        return snapshots.values().stream()
+                .sorted(
+                        Comparator.comparing(PorSnapshotSummary::snapshotTime)
+                                .reversed()
+                                .thenComparing(
+                                        Comparator.comparing(PorSnapshotSummary::snapshotId)
+                                                .reversed()))
+                .toList();
+    }
 
-    /**
-     * 基于指定 JpaSqlOperations 的资金投影触发 PoR 默克尔树快照。
-     */
+    /** 基于数据库当前资金投影触发一次全新的 PoR 默克尔树快照。 无真实正余额记录时诚实展示 0 值空快照，禁止编造假用户余额或虚假储备率。 */
+    public PorSnapshotSummary triggerSnapshotFromDatabase() {
+        return triggerSnapshotFromDatabase(this.jdbcTemplate);
+    }
+
+    /** 基于指定 JpaSqlOperations 的资金投影触发 PoR 默克尔树快照。 */
     public PorSnapshotSummary triggerSnapshotFromDatabase(@Nullable JpaSqlOperations jdbc) {
         snapshotLock.lock();
         try {
             Map<Long, Long> userBalancesUsd = new LinkedHashMap<>();
             if (jdbc != null) {
                 try {
-                    String sql = """
+                    String sql =
+                            """
                             WITH latest_prod AS (
                                 SELECT DISTINCT ON (user_id, account_type, asset) user_id, asset, balance_after_units
                                 FROM account_product_ledger_entries
@@ -137,41 +168,60 @@ public class ProofOfReservesService {
                             JOIN assets a ON a.asset = c.asset
                             GROUP BY c.user_id
                             """;
-                    jdbc.query(sql, rs -> {
-                        long uid = rs.getLong("user_id");
-                        long bal = rs.getLong("total_usd");
-                        if (uid > 0 && bal > 0) { userBalancesUsd.put(uid, bal); }
-                    });
-                } catch (RuntimeException ex) { throw new IllegalStateException("PoR database ledger query failed: " + ex.getMessage(), ex); }
+                    jdbc.query(
+                            sql,
+                            rs -> {
+                                long uid = rs.getLong("user_id");
+                                long bal = rs.getLong("total_usd");
+                                if (uid > 0 && bal > 0) {
+                                    userBalancesUsd.put(uid, bal);
+                                }
+                            });
+                } catch (RuntimeException ex) {
+                    throw new IllegalStateException(
+                            "PoR database ledger query failed: " + ex.getMessage(), ex);
+                }
             }
-            if (userBalancesUsd.isEmpty()) { return recordEmptySnapshot(); }
+            if (userBalancesUsd.isEmpty()) {
+                return recordEmptySnapshot();
+            }
             // 未接入真实链上储备对账前不伪造超额储备，储备金额诚实记为 0
             return generateSnapshotLocked(userBalancesUsd, 0L);
-        } finally { snapshotLock.unlock(); }
+        } finally {
+            snapshotLock.unlock();
+        }
     }
+
     private PorSnapshotSummary recordEmptySnapshot() {
         String snapshotId = nextSnapshotId();
         Instant now = Instant.now();
-        PorSnapshotSummary summary = new PorSnapshotSummary(snapshotId, sha256("empty"), 0L, 0L, 0L, 0, now
-        );
+        PorSnapshotSummary summary =
+                new PorSnapshotSummary(snapshotId, sha256("empty"), 0L, 0L, 0L, 0, now);
         userProofs.clear();
         snapshots.put(snapshotId, summary);
         latestSnapshotId = snapshotId;
         return summary;
     }
-    private String nextSnapshotId() { return "por-" + System.currentTimeMillis() + "-" + snapshotSequence.incrementAndGet(); }
+
+    private String nextSnapshotId() {
+        return "por-" + System.currentTimeMillis() + "-" + snapshotSequence.incrementAndGet();
+    }
+
     public UserPorProofResponse getUserProof(long userId) {
         UserPorProofResponse proof = userProofs.get(userId);
-        if (proof == null) { throw new NoSuchElementException("PoR proof not found for user: " + userId); }
+        if (proof == null) {
+            throw new NoSuchElementException("PoR proof not found for user: " + userId);
+        }
         return proof;
     }
 
-    /**
-     * 独立校验指定叶子和路径是否可还原根哈希。
-     */
+    /** 独立校验指定叶子和路径是否可还原根哈希。 */
     public VerifyPorProofResponse verifyProof(VerifyPorProofRequest request) {
-        if (request == null || request.proofPath() == null || request.rootHash() == null) { return new VerifyPorProofResponse(false, "", ""); }
-        String currentHash = hashLeaf(request.userId(), request.userNonce(), request.userLiabilityUsd());
+        if (request == null || request.proofPath() == null || request.rootHash() == null) {
+            return new VerifyPorProofResponse(false, "", "");
+        }
+        String currentHash =
+                hashLeaf(request.userId(), request.userNonce(), request.userLiabilityUsd());
         for (MerkleProofStep step : request.proofPath()) {
             if (step.isRightSibling()) {
                 currentHash = hashPair(currentHash, step.siblingHash());
@@ -182,8 +232,15 @@ public class ProofOfReservesService {
         boolean valid = request.rootHash().equalsIgnoreCase(currentHash);
         return new VerifyPorProofResponse(valid, currentHash, request.rootHash());
     }
-    public static String hashLeaf(long userId, String nonce, long balanceUsd) { return sha256("leaf:" + userId + ":" + nonce + ":" + balanceUsd); }
-    public static String hashPair(String left, String right) { return sha256(left + right); }
+
+    public static String hashLeaf(long userId, String nonce, long balanceUsd) {
+        return sha256("leaf:" + userId + ":" + nonce + ":" + balanceUsd);
+    }
+
+    public static String hashPair(String left, String right) {
+        return sha256(left + right);
+    }
+
     private static String sha256(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -195,6 +252,8 @@ public class ProofOfReservesService {
                 hexString.append(hex);
             }
             return hexString.toString();
-        } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException("SHA-256 unavailable", ex); }
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
     }
 }

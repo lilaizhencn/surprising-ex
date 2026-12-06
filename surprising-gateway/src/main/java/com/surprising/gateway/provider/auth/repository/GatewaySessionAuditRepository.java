@@ -9,8 +9,18 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class GatewaySessionAuditRepository {
     private final JpaSqlOperations jdbc;
-    public GatewaySessionAuditRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public GatewaySessionAuditRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public void append(long userId, String operation, List<Long> sessionIds, Instant now) {
-        jdbc.update("INSERT INTO gateway_session_operation_logs (user_id, operation, session_ids, created_at) VALUES (?, ?, ?, ?)", userId, operation, sessionIds.toString(), now);
+        jdbc.update(
+                "INSERT INTO gateway_session_operation_logs (user_id, operation, session_ids,"
+                        + " created_at) VALUES (?, ?, ?, ?)",
+                userId,
+                operation,
+                sessionIds.toString(),
+                now);
     }
 }

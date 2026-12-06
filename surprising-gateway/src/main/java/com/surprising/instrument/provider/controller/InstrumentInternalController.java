@@ -1,8 +1,8 @@
 package com.surprising.instrument.provider.controller;
 
 import com.surprising.instrument.api.InstrumentApiPaths;
-import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
+import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
@@ -16,54 +16,74 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping(InstrumentApiPaths.INTERNAL_BASE_PATH)
 public class InstrumentInternalController {
     private final InstrumentService instrumentService;
-    public InstrumentInternalController(InstrumentService instrumentService) { this.instrumentService = instrumentService; }
+
+    public InstrumentInternalController(InstrumentService instrumentService) {
+        this.instrumentService = instrumentService;
+    }
+
     @GetMapping("/latest")
-    public InstrumentResponse latest(@RequestParam("instrumentId") int instrumentId,
-                                     @RequestParam(value = "productLine", required = false)
-                                     String productLineValue,
-                                     @RequestHeader(value = "X-Product-Line", required = false)
-                                     String productLineHeader) {
+    public InstrumentResponse latest(
+            @RequestParam("instrumentId") int instrumentId,
+            @RequestParam(value = "productLine", required = false) String productLineValue,
+            @RequestHeader(value = "X-Product-Line", required = false) String productLineHeader) {
         try {
-            return instrumentService.latest(instrumentId, productLine(productLineValue, productLineHeader));
+            return instrumentService.latest(
+                    instrumentId, productLine(productLineValue, productLineHeader));
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/trade-encoding")
-    public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding tradeEncoding(@RequestParam ProductLine productLine,
-            @RequestParam int instrumentId, @RequestParam long changeId) {
-        return instrumentService.tradeEncoding(productLine,instrumentId,changeId);
+    public com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding
+            tradeEncoding(
+                    @RequestParam ProductLine productLine,
+                    @RequestParam int instrumentId,
+                    @RequestParam long changeId) {
+        return instrumentService.tradeEncoding(productLine, instrumentId, changeId);
     }
+
     @GetMapping("/list")
-    public InstrumentQueryResponse list(@RequestParam(value = "type", required = false) InstrumentType type,
-                                        @RequestParam(value = "status", required = false) InstrumentStatus status,
-                                        @RequestParam(value = "productLine", required = false)
-                                        String productLineValue,
-                                        @RequestHeader(value = "X-Product-Line", required = false)
-                                        String productLineHeader) {
+    public InstrumentQueryResponse list(
+            @RequestParam(value = "type", required = false) InstrumentType type,
+            @RequestParam(value = "status", required = false) InstrumentStatus status,
+            @RequestParam(value = "productLine", required = false) String productLineValue,
+            @RequestHeader(value = "X-Product-Line", required = false) String productLineHeader) {
         try {
-            return instrumentService.list(productLine(productLineValue, productLineHeader), type, status);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+            return instrumentService.list(
+                    productLine(productLineValue, productLineHeader), type, status);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/snapshot")
-    public InstrumentSnapshotResponse snapshot(@RequestParam(value = "productLine", required = false)
-                                               String productLineValue,
-                                               @RequestHeader(value = "X-Product-Line", required = false)
-                                               String productLineHeader) {
+    public InstrumentSnapshotResponse snapshot(
+            @RequestParam(value = "productLine", required = false) String productLineValue,
+            @RequestHeader(value = "X-Product-Line", required = false) String productLineHeader) {
         try {
             ProductLine productLine = productLine(productLineValue, productLineHeader);
             Guards.requireNonNull(productLine, "productLine is required");
             return instrumentService.snapshot(productLine);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     private ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.hasText(queryValue) ? queryValue : headerValue;
-        if (Guards.isBlank(value)) { return null; }
+        if (Guards.isBlank(value)) {
+            return null;
+        }
         String normalized = value.trim();
         String enumName = normalized.toUpperCase(Locale.ROOT).replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {
-            if (productLine.name().equals(enumName) || productLine.topicSegment().equalsIgnoreCase(normalized)
-                    || productLine.accountTypeCode().equalsIgnoreCase(normalized) || productLine.contractTypeCode().equalsIgnoreCase(normalized)) {
+            if (productLine.name().equals(enumName)
+                    || productLine.topicSegment().equalsIgnoreCase(normalized)
+                    || productLine.accountTypeCode().equalsIgnoreCase(normalized)
+                    || productLine.contractTypeCode().equalsIgnoreCase(normalized)) {
                 return productLine;
             }
         }

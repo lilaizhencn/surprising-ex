@@ -22,9 +22,14 @@ public final class CoreMessageFlyweightDecoder {
     private final int[] lengths;
     private int replacementCursor;
     private final DirectMessageReader messageReader = new DirectMessageReader();
-    public CoreMessageFlyweightDecoder() { this(DEFAULT_CACHE_SLOTS); }
+
+    public CoreMessageFlyweightDecoder() {
+        this(DEFAULT_CACHE_SLOTS);
+    }
+
     public CoreMessageFlyweightDecoder(int cacheSlots) {
-        if (cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0) throw new IllegalArgumentException("cacheSlots must be a power of two: " + cacheSlots);
+        if (cacheSlots < 2 || (cacheSlots & (cacheSlots - 1)) != 0)
+            throw new IllegalArgumentException("cacheSlots must be a power of two: " + cacheSlots);
         this.cacheSlots = cacheSlots;
         this.cacheSlotsMask = cacheSlots - 1;
         this.commandSlots = new CoreMessage[cacheSlots];
@@ -33,34 +38,56 @@ public final class CoreMessageFlyweightDecoder {
         this.lengths = new int[cacheSlots];
         reset();
     }
+
     public void reset() {
         java.util.Arrays.fill(commandSlots, null);
         java.util.Arrays.fill(lengthHeads, -1);
         java.util.Arrays.fill(lengths, -1);
         replacementCursor = 0;
     }
-    public DirectMessageReader reader(DirectBuffer buffer, int offset, int length) { return messageReader.wrap(buffer, offset, length); }
+
+    public DirectMessageReader reader(DirectBuffer buffer, int offset, int length) {
+        return messageReader.wrap(buffer, offset, length);
+    }
+
     public CoreMessage decodeBorrowed(DirectBuffer buffer, int offset, int length) {
         DirectMessageReader reader = reader(buffer, offset, length);
         int capacity = payloadCapacity(reader.messageType(), reader.payloadLength());
         CoreMessage slot = length > MAX_CACHED_FRAME_BYTES ? null : acquire(capacity);
         if (slot == null) return decodeInto(buffer, reader, null);
-        try { return decodeInto(buffer, reader, slot); }
-        catch (RuntimeException invalid) { slot.releaseDecoderSlot(); throw invalid; }
+        try {
+            return decodeInto(buffer, reader, slot);
+        } catch (RuntimeException invalid) {
+            slot.releaseDecoderSlot();
+            throw invalid;
+        }
     }
+
     private static int payloadCapacity(CoreMessageType type, int length) {
         return switch (type) {
-            case PLACE_ORDER, PLACE_ORDER_BATCH, CANCEL_ORDER, CANCEL_ORDER_BATCH, AMEND_ORDER, AMEND_ORDER_BATCH, REPLACE_ORDER ->
-                    length == 0 || length > MAX_CACHED_FRAME_BYTES ? length : Math.max(8, Integer.highestOneBit(length - 1) << 1);
+            case PLACE_ORDER,
+                    PLACE_ORDER_BATCH,
+                    CANCEL_ORDER,
+                    CANCEL_ORDER_BATCH,
+                    AMEND_ORDER,
+                    AMEND_ORDER_BATCH,
+                    REPLACE_ORDER ->
+                    length == 0 || length > MAX_CACHED_FRAME_BYTES
+                            ? length
+                            : Math.max(8, Integer.highestOneBit(length - 1) << 1);
             default -> length;
         };
     }
+
     private CoreMessage acquire(int payloadLength) {
         int head = lengthHeads[payloadLength];
         if (head >= 0) {
             int index = head;
             do {
-                if (commandSlots[index].acquireDecoderSlot()) { lengthHeads[payloadLength] = next[index]; return commandSlots[index]; }
+                if (commandSlots[index].acquireDecoderSlot()) {
+                    lengthHeads[payloadLength] = next[index];
+                    return commandSlots[index];
+                }
                 index = next[index];
             } while (index != head);
         }
@@ -86,6 +113,7 @@ public final class CoreMessageFlyweightDecoder {
         }
         return null;
     }
+
     private void unlink(int index) {
         int oldLength = lengths[index];
         if (oldLength < 0) return;
@@ -96,20 +124,52 @@ public final class CoreMessageFlyweightDecoder {
             if (lengthHeads[oldLength] == index) lengthHeads[oldLength] = next[index];
         }
     }
-    public CoreMessage decode(DirectBuffer buffer, int offset, int length) { return decodeInto(buffer, reader(buffer, offset, length), null); }
-    private CoreMessage decodeInto(DirectBuffer buffer, DirectMessageReader reader, CoreMessage slot) {
+
+    public CoreMessage decode(DirectBuffer buffer, int offset, int length) {
+        return decodeInto(buffer, reader(buffer, offset, length), null);
+    }
+
+    private CoreMessage decodeInto(
+            DirectBuffer buffer, DirectMessageReader reader, CoreMessage slot) {
         long commandIdMsb = reader.commandIdMsb();
         long commandIdLsb = reader.commandIdLsb();
         int payloadLen = reader.payloadLength();
-        byte[] payload = slot != null ? slot.decoderPayloadBuffer(payloadLen, payloadCapacity(reader.messageType(), payloadLen)) : payloadLen == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLen];
+        byte[] payload =
+                slot != null
+                        ? slot.decoderPayloadBuffer(
+                                payloadLen, payloadCapacity(reader.messageType(), payloadLen))
+                        : payloadLen == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLen];
         if (payloadLen > 0) buffer.getBytes(reader.payloadOffset(), payload, 0, payloadLen);
-        if (slot == null) return CoreMessage.owned(new CoreMessageHeader(reader.schemaVersion(), reader.messageType(),
-                commandIdMsb, commandIdLsb, reader.productLine(), reader.source(), reader.sourceId(), reader.sourceSequence(),
-                reader.userId(), reader.submittedAtEpochMillis(), reader.correlationId()), payload);
-        slot.decoderHeader(reader.schemaVersion(), reader.messageType(), commandIdMsb, commandIdLsb, reader.productLine(),
-                reader.source(), reader.sourceId(), reader.sourceSequence(), reader.userId(), reader.submittedAtEpochMillis(), reader.correlationId());
+        if (slot == null)
+            return CoreMessage.owned(
+                    new CoreMessageHeader(
+                            reader.schemaVersion(),
+                            reader.messageType(),
+                            commandIdMsb,
+                            commandIdLsb,
+                            reader.productLine(),
+                            reader.source(),
+                            reader.sourceId(),
+                            reader.sourceSequence(),
+                            reader.userId(),
+                            reader.submittedAtEpochMillis(),
+                            reader.correlationId()),
+                    payload);
+        slot.decoderHeader(
+                reader.schemaVersion(),
+                reader.messageType(),
+                commandIdMsb,
+                commandIdLsb,
+                reader.productLine(),
+                reader.source(),
+                reader.sourceId(),
+                reader.sourceSequence(),
+                reader.userId(),
+                reader.submittedAtEpochMillis(),
+                reader.correlationId());
         return slot;
     }
+
     @NoArgsConstructor
     public static final class DirectMessageReader {
         @Getter private int headerLength;
@@ -126,24 +186,43 @@ public final class CoreMessageFlyweightDecoder {
         @Getter private long userId;
         @Getter private long submittedAtEpochMillis;
         @Getter private long correlationId;
-        public WireMessageKind kind() { return messageType.kind(); }
+
+        public WireMessageKind kind() {
+            return messageType.kind();
+        }
+
         public DirectMessageReader wrap(DirectBuffer buffer, int offset, int length) {
-            if (buffer == null || offset < 0 || length < CoreProtocol.HEADER_LENGTH || offset > buffer.capacity() - length) { throw new ProtocolException("message shorter than fixed header"); }
+            if (buffer == null
+                    || offset < 0
+                    || length < CoreProtocol.HEADER_LENGTH
+                    || offset > buffer.capacity() - length) {
+                throw new ProtocolException("message shorter than fixed header");
+            }
             int cursor = offset;
-            if (buffer.getInt(cursor, ByteOrder.LITTLE_ENDIAN) != CoreProtocol.MAGIC) { throw new ProtocolException("invalid protocol magic"); }
+            if (buffer.getInt(cursor, ByteOrder.LITTLE_ENDIAN) != CoreProtocol.MAGIC) {
+                throw new ProtocolException("invalid protocol magic");
+            }
             cursor += Integer.BYTES;
-            this.schemaVersion = Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN));
-            if (schemaVersion != CoreProtocol.SCHEMA_VERSION) { throw new ProtocolException("unsupported schema version: " + schemaVersion); }
+            this.schemaVersion =
+                    Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN));
+            if (schemaVersion != CoreProtocol.SCHEMA_VERSION) {
+                throw new ProtocolException("unsupported schema version: " + schemaVersion);
+            }
             cursor += Short.BYTES;
             this.productLine = ProductLineWireCode.decode(buffer.getByte(cursor));
             cursor += Byte.BYTES;
-            this.messageType = CoreMessageType.fromWireCode(Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN)));
+            this.messageType =
+                    CoreMessageType.fromWireCode(
+                            Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN)));
             cursor += Short.BYTES;
             this.source = CommandSource.fromWireCode(buffer.getByte(cursor));
             cursor += Byte.BYTES;
-            this.headerLength = Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN));
+            this.headerLength =
+                    Short.toUnsignedInt(buffer.getShort(cursor, ByteOrder.LITTLE_ENDIAN));
             cursor += Short.BYTES;
-            if (headerLength != CoreProtocol.HEADER_LENGTH) { throw new ProtocolException("invalid header length: " + headerLength); }
+            if (headerLength != CoreProtocol.HEADER_LENGTH) {
+                throw new ProtocolException("invalid header length: " + headerLength);
+            }
             this.commandIdMsb = buffer.getLong(cursor, ByteOrder.LITTLE_ENDIAN);
             cursor += Long.BYTES;
             this.commandIdLsb = buffer.getLong(cursor, ByteOrder.LITTLE_ENDIAN);
@@ -159,7 +238,9 @@ public final class CoreMessageFlyweightDecoder {
             this.correlationId = buffer.getLong(cursor, ByteOrder.LITTLE_ENDIAN);
             cursor += Long.BYTES;
             this.payloadLength = buffer.getInt(cursor, ByteOrder.LITTLE_ENDIAN);
-            if (payloadLength < 0 || payloadLength > CoreMessageCodec.MAX_PAYLOAD_LENGTH || headerLength + payloadLength != length) {
+            if (payloadLength < 0
+                    || payloadLength > CoreMessageCodec.MAX_PAYLOAD_LENGTH
+                    || headerLength + payloadLength != length) {
                 throw new ProtocolException("invalid payload length: " + payloadLength);
             }
             this.payloadOffset = offset + headerLength;

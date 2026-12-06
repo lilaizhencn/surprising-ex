@@ -1,16 +1,13 @@
 package com.surprising.instrument.provider.service;
 
-import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.surprising.instrument.api.InstrumentEventKeys;
+import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-
 import com.surprising.instrument.api.model.InstrumentResponse;
-
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
@@ -39,15 +36,45 @@ class InstrumentIdentityCacheTest {
 
         assertThat(cache.apply(event(line, row(line, 42, "BEFORE", 1)))).isFalse();
         assertThat(cache.current(line, 42).orElseThrow().symbol()).isEqualTo("AFTER");
-        assertThat(cache.apply(new InstrumentEvent(43, renamed.symbol(), 2, InstrumentStatus.TRADING,
-                InstrumentEventType.UPSERTED, Instant.EPOCH, renamed, line, 2))).isFalse();
-        assertThat(cache.apply(new InstrumentEvent(42, renamed.symbol(), 2, InstrumentStatus.TRADING,
-                InstrumentEventType.UPSERTED, Instant.EPOCH, renamed, other, 2))).isFalse();
+        assertThat(
+                        cache.apply(
+                                new InstrumentEvent(
+                                        43,
+                                        renamed.symbol(),
+                                        2,
+                                        InstrumentStatus.TRADING,
+                                        InstrumentEventType.UPSERTED,
+                                        Instant.EPOCH,
+                                        renamed,
+                                        line,
+                                        2)))
+                .isFalse();
+        assertThat(
+                        cache.apply(
+                                new InstrumentEvent(
+                                        42,
+                                        renamed.symbol(),
+                                        2,
+                                        InstrumentStatus.TRADING,
+                                        InstrumentEventType.UPSERTED,
+                                        Instant.EPOCH,
+                                        renamed,
+                                        other,
+                                        2)))
+                .isFalse();
     }
 
     private InstrumentEvent event(ProductLine line, InstrumentResponse row) {
-        return new InstrumentEvent(row.instrumentId(), row.symbol(), row.lastChangeId(), row.status(),
-                InstrumentEventType.UPSERTED, Instant.EPOCH, row, line, row.lastChangeId());
+        return new InstrumentEvent(
+                row.instrumentId(),
+                row.symbol(),
+                row.lastChangeId(),
+                row.status(),
+                InstrumentEventType.UPSERTED,
+                Instant.EPOCH,
+                row,
+                line,
+                row.lastChangeId());
     }
 
     private InstrumentResponse row(ProductLine line, int id, String symbol, long change) {

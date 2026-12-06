@@ -18,12 +18,18 @@ import tools.jackson.databind.ObjectMapper;
 /** L2 深度订阅的基线追踪、增量编码与零拷贝扇出分发器。 */
 final class DepthSubscriptionFanout {
     private record DepthBookKey(ProductLine productLine, String instrumentId) {}
+
     private static final class EncodedDepth {
         static final EncodedDepth EMPTY = new EncodedDepth(null, null);
         final String message;
         final ByteBuf frame;
-        EncodedDepth(String message, ByteBuf frame) { this.message = message; this.frame = frame; }
+
+        EncodedDepth(String message, ByteBuf frame) {
+            this.message = message;
+            this.frame = frame;
+        }
     }
+
     private final ObjectMapper objectMapper;
     private final Map<SubscriptionTopic, Set<ClientConnection>> subscribers;
     private final LongAdder fanoutBatches;
@@ -31,10 +37,17 @@ final class DepthSubscriptionFanout {
     private final LongAdder backpressureRejections;
     private final Consumer<ClientConnection> disconnectHandler;
     // Last book accepted by each connection queue; immutable Core views are shared, never copied.
-    private final Map<SubscriptionTopic, Map<String, CoreOrderBookView>> depthBaselines = new ConcurrentHashMap<>();
+    private final Map<SubscriptionTopic, Map<String, CoreOrderBookView>> depthBaselines =
+            new ConcurrentHashMap<>();
     private final Map<DepthBookKey, Set<SubscriptionTopic>> depthTopics = new ConcurrentHashMap<>();
-    DepthSubscriptionFanout(ObjectMapper objectMapper, Map<SubscriptionTopic, Set<ClientConnection>> subscribers, LongAdder fanoutBatches,
-                            LongAdder fanoutMessages, LongAdder backpressureRejections, Consumer<ClientConnection> disconnectHandler) {
+
+    DepthSubscriptionFanout(
+            ObjectMapper objectMapper,
+            Map<SubscriptionTopic, Set<ClientConnection>> subscribers,
+            LongAdder fanoutBatches,
+            LongAdder fanoutMessages,
+            LongAdder backpressureRejections,
+            Consumer<ClientConnection> disconnectHandler) {
         this.objectMapper = objectMapper;
         this.subscribers = subscribers;
         this.fanoutBatches = fanoutBatches;
@@ -42,40 +55,72 @@ final class DepthSubscriptionFanout {
         this.backpressureRejections = backpressureRejections;
         this.disconnectHandler = disconnectHandler;
     }
+
     void registerTopic(SubscriptionTopic topic) {
         if (topic.channel() == WsChannel.DEPTH && topic.productLine() != null) {
-            depthTopics.computeIfAbsent(new DepthBookKey(topic.productLine(), topic.instrumentId()), ignored -> ConcurrentHashMap.newKeySet()).add(topic);
+            depthTopics
+                    .computeIfAbsent(
+                            new DepthBookKey(topic.productLine(), topic.instrumentId()),
+                            ignored -> ConcurrentHashMap.newKeySet())
+                    .add(topic);
         }
     }
+
     void removeBaseline(SubscriptionTopic topic, String sessionId) {
         var baselines = depthBaselines.get(topic);
         if (baselines == null) return;
         baselines.remove(sessionId);
         if (baselines.isEmpty()) depthBaselines.remove(topic);
     }
+
     void unregisterTopic(SubscriptionTopic topic) {
         if (topic.channel() == WsChannel.DEPTH && topic.productLine() != null) {
             var key = new DepthBookKey(topic.productLine(), topic.instrumentId());
             Set<SubscriptionTopic> activeDepthTopics = depthTopics.get(key);
             if (activeDepthTopics != null) {
                 activeDepthTopics.remove(topic);
-                if (activeDepthTopics.isEmpty()) { depthTopics.remove(key, activeDepthTopics); }
+                if (activeDepthTopics.isEmpty()) {
+                    depthTopics.remove(key, activeDepthTopics);
+                }
             }
         }
     }
-    void clear() { depthBaselines.clear(); depthTopics.clear(); }
+
+    void clear() {
+        depthBaselines.clear();
+        depthTopics.clear();
+    }
+
     boolean hasSubscribers(ProductLine productLine, String instrumentId) {
         if (productLine == null || instrumentId == null) return false;
-        Set<SubscriptionTopic> active = depthTopics.get(new DepthBookKey(productLine, instrumentId));
+        Set<SubscriptionTopic> active =
+                depthTopics.get(new DepthBookKey(productLine, instrumentId));
         return active != null && !active.isEmpty();
     }
-    void publishDepth(SubscriptionTopic topic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
-        Guards.rejectIf(topic.channel() != WsChannel.DEPTH || topic.productLine() == null, "depth requires an explicit product line");
-        Set<SubscriptionTopic> active = depthTopics.get(new DepthBookKey(topic.productLine(), topic.instrumentId()));
+
+    void publishDepth(
+            SubscriptionTopic topic,
+            CoreOrderBookView book,
+            String version,
+            String entityId,
+            Instant eventTime) {
+        Guards.rejectIf(
+                topic.channel() != WsChannel.DEPTH || topic.productLine() == null,
+                "depth requires an explicit product line");
+        Set<SubscriptionTopic> active =
+                depthTopics.get(new DepthBookKey(topic.productLine(), topic.instrumentId()));
         if (Guards.isEmpty(active)) return;
-        for (SubscriptionTopic subscribedTopic : active) { publishDepthForTopic(subscribedTopic, book, version, entityId, eventTime); }
+        for (SubscriptionTopic subscribedTopic : active) {
+            publishDepthForTopic(subscribedTopic, book, version, entityId, eventTime);
+        }
     }
-    private void publishDepthForTopic(SubscriptionTopic topic, CoreOrderBookView book, String version, String entityId, Instant eventTime) {
+
+    private void publishDepthForTopic(
+            SubscriptionTopic topic,
+            CoreOrderBookView book,
+            String version,
+            String entityId,
+            Instant eventTime) {
         var connections = subscribers.get(topic);
         if (Guards.isEmpty(connections)) return;
         int maxDepth = topic.effectiveDepth();
@@ -86,15 +131,29 @@ final class DepthSubscriptionFanout {
             synchronized (baselines) {
                 for (ClientConnection connection : connections) {
                     var previous = baselines.get(connection.id());
-                    if (previous != null && book.exportSequence() <= previous.exportSequence()) continue;
+                    if (previous != null && book.exportSequence() <= previous.exportSequence())
+                        continue;
                     EncodedDepth encoded = encodedByBaseline.get(previous);
                     if (encoded == null) {
                         var update = DepthUpdate.between(previous, book, maxDepth);
-                        if (topic.depth() != null && previous != null && update.bids().isEmpty() && update.asks().isEmpty()) {
+                        if (topic.depth() != null
+                                && previous != null
+                                && update.bids().isEmpty()
+                                && update.asks().isEmpty()) {
                             encoded = EncodedDepth.EMPTY;
                         } else {
-                            String message = objectMapper.writeValueAsString(WsServerMessage.event(topic, new RealtimeWebSocketDispatcher.VersionedEvent(version, entityId, update), eventTime));
-                            ByteBuf frame = connection.supportsZeroCopyFrames() ? ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, message) : null;
+                            String message =
+                                    objectMapper.writeValueAsString(
+                                            WsServerMessage.event(
+                                                    topic,
+                                                    new RealtimeWebSocketDispatcher.VersionedEvent(
+                                                            version, entityId, update),
+                                                    eventTime));
+                            ByteBuf frame =
+                                    connection.supportsZeroCopyFrames()
+                                            ? ByteBufUtil.writeUtf8(
+                                                    ByteBufAllocator.DEFAULT, message)
+                                            : null;
                             encoded = new EncodedDepth(message, frame);
                         }
                         encodedByBaseline.put(previous, encoded);
@@ -104,8 +163,15 @@ final class DepthSubscriptionFanout {
                     fanoutMessages.increment();
                     boolean accepted;
                     if (connection.supportsZeroCopyFrames()) {
-                        ByteBuf frame = encoded.frame != null ? encoded.frame : ByteBufUtil.writeUtf8(ByteBufAllocator.DEFAULT, encoded.message);
-                        if (encoded.frame == null) { encoded = new EncodedDepth(encoded.message, frame); encodedByBaseline.put(previous, encoded); }
+                        ByteBuf frame =
+                                encoded.frame != null
+                                        ? encoded.frame
+                                        : ByteBufUtil.writeUtf8(
+                                                ByteBufAllocator.DEFAULT, encoded.message);
+                        if (encoded.frame == null) {
+                            encoded = new EncodedDepth(encoded.message, frame);
+                            encodedByBaseline.put(previous, encoded);
+                        }
                         accepted = connection.sendFrames(List.of(frame), List.of(encoded.message));
                     } else {
                         accepted = connection.send(encoded.message);
@@ -120,10 +186,14 @@ final class DepthSubscriptionFanout {
             }
         } finally {
             for (EncodedDepth encoded : encodedByBaseline.values()) {
-                if (encoded.frame != null) { encoded.frame.release(); }
+                if (encoded.frame != null) {
+                    encoded.frame.release();
+                }
             }
         }
-        // Disconnect and lease cleanup may perform external I/O; never under the topic baseline lock.
-        if (failed != null) for (ClientConnection connection : failed) disconnectHandler.accept(connection);
+        // Disconnect and lease cleanup may perform external I/O; never under the topic baseline
+        // lock.
+        if (failed != null)
+            for (ClientConnection connection : failed) disconnectHandler.accept(connection);
     }
 }

@@ -3,6 +3,7 @@ package com.surprising.gateway.provider.auth.state;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.jpa.JpaSqlOperations;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,17 +15,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.Test;
-import com.surprising.jpa.JpaSqlOperations;
-import org.springframework.jdbc.core.RowCallbackHandler;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 
-/**
- * 验证用户状态发布在锁内重读：并发同步不会把已冻结用户发成 ACTIVE。
- */
+/** 验证用户状态发布在锁内重读：并发同步不会把已冻结用户发成 ACTIVE。 */
 class AuthStateSyncPublishLockTest {
 
     @Test
@@ -32,24 +28,27 @@ class AuthStateSyncPublishLockTest {
         var db = new LockedUserDatabase();
         db.upsert(7, "NORMAL");
         var fixture = new AuthStateFixture();
-        var sync = new AuthStateSync(db.jdbc(), fixture.state, new GatewayProperties(), db.transactions());
+        var sync =
+                new AuthStateSync(
+                        db.jdbc(), fixture.state, new GatewayProperties(), db.transactions());
 
         CountDownLatch firstLocked = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
         db.afterLock = () -> {};
-        db.afterRead = () -> {
-            if (firstLocked.getCount() == 1) {
-                firstLocked.countDown();
-                try {
-                    if (!releaseFirst.await(3, TimeUnit.SECONDS)) {
-                        throw new IllegalStateException("first publisher was not released");
+        db.afterRead =
+                () -> {
+                    if (firstLocked.getCount() == 1) {
+                        firstLocked.countDown();
+                        try {
+                            if (!releaseFirst.await(3, TimeUnit.SECONDS)) {
+                                throw new IllegalStateException("first publisher was not released");
+                            }
+                        } catch (InterruptedException ex) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException(ex);
+                        }
                     }
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(ex);
-                }
-            }
-        };
+                };
         Thread stale = new Thread(() -> sync.reloadUser(7), "stale-active-publisher");
         stale.start();
         assertThat(firstLocked.await(3, TimeUnit.SECONDS)).isTrue();
@@ -71,9 +70,11 @@ class AuthStateSyncPublishLockTest {
     void publishedStateIncludesFrozenSubAccountRelation() {
         var db = new LockedUserDatabase();
         db.upsert(9, "NORMAL");
-        db.relations.put(9L, new String[]{"FROZEN", "TRADE_SPOT"});
+        db.relations.put(9L, new String[] {"FROZEN", "TRADE_SPOT"});
         var fixture = new AuthStateFixture();
-        var sync = new AuthStateSync(db.jdbc(), fixture.state, new GatewayProperties(), db.transactions());
+        var sync =
+                new AuthStateSync(
+                        db.jdbc(), fixture.state, new GatewayProperties(), db.transactions());
         assertThat(sync.reloadUser(9)).isPresent();
         UserState published = fixture.state.user(9);
         assertThat(published.status()).isEqualTo("NORMAL");
@@ -85,7 +86,8 @@ class AuthStateSyncPublishLockTest {
         private final Map<Long, String> users = new ConcurrentHashMap<>();
         final Map<Long, String[]> relations = new ConcurrentHashMap<>();
         private final ReentrantLock userLock = new ReentrantLock();
-        private final ThreadLocal<List<ReentrantLock>> held = ThreadLocal.withInitial(ArrayList::new);
+        private final ThreadLocal<List<ReentrantLock>> held =
+                ThreadLocal.withInitial(ArrayList::new);
         final AtomicInteger lockWaiters = new AtomicInteger();
         volatile Runnable afterLock = () -> {};
         volatile Runnable afterRead = () -> {};
@@ -100,10 +102,16 @@ class AuthStateSyncPublishLockTest {
                 public TransactionStatus getTransaction(TransactionDefinition definition) {
                     return new SimpleTransactionStatus();
                 }
+
                 @Override
-                public void commit(TransactionStatus status) { unlockHeld(); }
+                public void commit(TransactionStatus status) {
+                    unlockHeld();
+                }
+
                 @Override
-                public void rollback(TransactionStatus status) { unlockHeld(); }
+                public void rollback(TransactionStatus status) {
+                    unlockHeld();
+                }
             };
         }
 
@@ -127,7 +135,8 @@ class AuthStateSyncPublishLockTest {
         JpaSqlOperations jdbc() {
             return new JpaSqlOperations() {
                 @Override
-                public void query(String sql, JpaSqlOperations.RowCallbackHandler rch, Object... args) {
+                public void query(
+                        String sql, JpaSqlOperations.RowCallbackHandler rch, Object... args) {
                     if (sql.contains("FOR UPDATE") && sql.contains("gateway_users")) {
                         if (sql.contains("IN (")) {
                             for (Object arg : args) lockUser((Long) arg);
@@ -138,7 +147,8 @@ class AuthStateSyncPublishLockTest {
                 }
 
                 @Override
-                public <T> List<T> query(String sql, JpaSqlOperations.RowMapper<T> rowMapper, Object... args) {
+                public <T> List<T> query(
+                        String sql, JpaSqlOperations.RowMapper<T> rowMapper, Object... args) {
                     try {
                         if (sql.contains("gateway_sub_account_relations")) {
                             long userId = (Long) args[0];
@@ -151,7 +161,13 @@ class AuthStateSyncPublishLockTest {
                             long userId = (Long) args[0];
                             String status = users.get(userId);
                             if (status == null) return List.of();
-                            ResultSet rs = result("user" + userId, "u" + userId + "@example.test", "User", Instant.EPOCH, status);
+                            ResultSet rs =
+                                    result(
+                                            "user" + userId,
+                                            "u" + userId + "@example.test",
+                                            "User",
+                                            Instant.EPOCH,
+                                            status);
                             List<T> mapped = List.of(rowMapper.mapRow(rs, 0));
                             afterRead.run();
                             return mapped;
@@ -180,10 +196,13 @@ class AuthStateSyncPublishLockTest {
             for (int i = 0; i < values.length; i++) {
                 int idx = i + 1;
                 Object value = values[i];
-                if (value instanceof String s) org.mockito.Mockito.when(rs.getString(idx)).thenReturn(s);
+                if (value instanceof String s)
+                    org.mockito.Mockito.when(rs.getString(idx)).thenReturn(s);
                 else if (value instanceof Instant instant)
-                    org.mockito.Mockito.when(rs.getTimestamp(idx)).thenReturn(java.sql.Timestamp.from(instant));
-                else if (value instanceof Long l) org.mockito.Mockito.when(rs.getLong(idx)).thenReturn(l);
+                    org.mockito.Mockito.when(rs.getTimestamp(idx))
+                            .thenReturn(java.sql.Timestamp.from(instant));
+                else if (value instanceof Long l)
+                    org.mockito.Mockito.when(rs.getLong(idx)).thenReturn(l);
             }
             return rs;
         }

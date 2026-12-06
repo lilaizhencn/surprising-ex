@@ -13,29 +13,44 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/trading/grid")
 public class GridStrategyController {
     private final GridStrategyService gridStrategyService;
-    public GridStrategyController(GridStrategyService gridStrategyService) { this.gridStrategyService = gridStrategyService; }
+
+    public GridStrategyController(GridStrategyService gridStrategyService) {
+        this.gridStrategyService = gridStrategyService;
+    }
+
     @PostMapping("/create")
-    public GridStrategyRecord create(@OperatingUser long userId,
-                                     @Valid @RequestBody CreateGridStrategyRequest request,
-                                     @RequestParam(defaultValue = "0") long currentPriceTicks) {
+    public GridStrategyRecord create(
+            @OperatingUser long userId,
+            @Valid @RequestBody CreateGridStrategyRequest request,
+            @RequestParam(defaultValue = "0") long currentPriceTicks) {
         try {
             return gridStrategyService.createAndStartGrid(userId, request, currentPriceTicks);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/list")
-    public List<GridStrategyRecord> list(@OperatingUser long userId) { return gridStrategyService.listStrategies(userId); }
+    public List<GridStrategyRecord> list(@OperatingUser long userId) {
+        return gridStrategyService.listStrategies(userId);
+    }
+
     @GetMapping("/{strategyId}")
-    public GridStrategyDetailResponse detail(@OperatingUser long userId,
-                                             @PathVariable long strategyId) {
+    public GridStrategyDetailResponse detail(
+            @OperatingUser long userId, @PathVariable long strategyId) {
         try {
             return gridStrategyService.getDetail(userId, strategyId);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/{strategyId}/stop")
-    public GridStrategyRecord stop(@OperatingUser long userId,
-                                   @PathVariable long strategyId) {
+    public GridStrategyRecord stop(@OperatingUser long userId, @PathVariable long strategyId) {
         try {
             return gridStrategyService.stopGrid(userId, strategyId);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
 }

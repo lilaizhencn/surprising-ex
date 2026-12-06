@@ -24,31 +24,58 @@ public class LiquidityOperationsService {
     private final GatewayProductServices products;
     private final InstrumentService instruments;
     private final AdminAuditRepository audit;
-    public LiquidityOperationsService(GatewayProductServices products, InstrumentService instruments, AdminAuditRepository audit) {
+
+    public LiquidityOperationsService(
+            GatewayProductServices products,
+            InstrumentService instruments,
+            AdminAuditRepository audit) {
         this.products = products;
         this.instruments = instruments;
         this.audit = audit;
     }
-    public ProductBalanceResponse adjust(ProductBalanceAdjustmentRequest body, LiquidityOperationMetadata metadata) {
+
+    public ProductBalanceResponse adjust(
+            ProductBalanceAdjustmentRequest body, LiquidityOperationMetadata metadata) {
         ProductLine product = body.accountType().productLine().orElseThrow();
         products.requireEnabled(product);
-        return execute(product, metadata, () -> products.service(product, AccountCommandGateway.class).adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS"));
+        return execute(
+                product,
+                metadata,
+                () ->
+                        products.service(product, AccountCommandGateway.class)
+                                .adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS"));
     }
-    public LeverageSettingResponse leverage(LeverageSettingRequest body, LiquidityOperationMetadata metadata) {
+
+    public LeverageSettingResponse leverage(
+            LeverageSettingRequest body, LiquidityOperationMetadata metadata) {
         products.requireEnabled(body.productLine());
-        return execute(body.productLine(), metadata, () -> products.service(body.productLine(), LeverageService.class).set(body));
+        return execute(
+                body.productLine(),
+                metadata,
+                () -> products.service(body.productLine(), LeverageService.class).set(body));
     }
-    public LeverageSettingResponse leverage(long userId, String instrumentId, ProductLine product, MarginMode marginMode) {
+
+    public LeverageSettingResponse leverage(
+            long userId, String instrumentId, ProductLine product, MarginMode marginMode) {
         products.requireEnabled(product);
-        return products.service(product, LeverageService.class).get(userId, instrumentId, marginMode, product);
+        return products.service(product, LeverageService.class)
+                .get(userId, instrumentId, marginMode, product);
     }
-    public InstrumentResponse instrument(InstrumentUpsertRequest body, LiquidityOperationMetadata metadata) {
+
+    public InstrumentResponse instrument(
+            InstrumentUpsertRequest body, LiquidityOperationMetadata metadata) {
         ProductLine product = body.contractType().productLine();
         products.requireEnabled(product);
-        return execute(product, metadata, () -> instruments.upsert(body, "SYSTEM:LIQUIDITY_OPERATIONS", metadata.reason()));
+        return execute(
+                product,
+                metadata,
+                () -> instruments.upsert(body, "SYSTEM:LIQUIDITY_OPERATIONS", metadata.reason()));
     }
-    private <T> T execute(ProductLine product, LiquidityOperationMetadata metadata, Supplier<T> action) {
-        // Durable intent comes first. Funds retries retain the business reference and Core command identity.
+
+    private <T> T execute(
+            ProductLine product, LiquidityOperationMetadata metadata, Supplier<T> action) {
+        // Durable intent comes first. Funds retries retain the business reference and Core command
+        // identity.
         audit.recordRequired(record(product, metadata, 202, false, "INTENT"));
         try {
             T result = action.get();
@@ -59,10 +86,34 @@ public class LiquidityOperationsService {
             throw ex;
         }
     }
-    private AdminOperationRecord record(ProductLine product, LiquidityOperationMetadata metadata, int status, boolean success, String error) {
-        return new AdminOperationRecord(null, "SYSTEM:LIQUIDITY_OPERATIONS", List.of("OPERATIONS"), "liquidity-operations", "POST", metadata.requestPath(),
-                "referenceId=" + java.net.URLEncoder.encode(metadata.reference(), java.nio.charset.StandardCharsets.UTF_8)
-                        + "&reason=" + java.net.URLEncoder.encode(metadata.reason(), java.nio.charset.StandardCharsets.UTF_8), product.name(),
-                null, status, 0L, success, error, "host-local-operations", metadata.clientIp(), Instant.now());
+
+    private AdminOperationRecord record(
+            ProductLine product,
+            LiquidityOperationMetadata metadata,
+            int status,
+            boolean success,
+            String error) {
+        return new AdminOperationRecord(
+                null,
+                "SYSTEM:LIQUIDITY_OPERATIONS",
+                List.of("OPERATIONS"),
+                "liquidity-operations",
+                "POST",
+                metadata.requestPath(),
+                "referenceId="
+                        + java.net.URLEncoder.encode(
+                                metadata.reference(), java.nio.charset.StandardCharsets.UTF_8)
+                        + "&reason="
+                        + java.net.URLEncoder.encode(
+                                metadata.reason(), java.nio.charset.StandardCharsets.UTF_8),
+                product.name(),
+                null,
+                status,
+                0L,
+                success,
+                error,
+                "host-local-operations",
+                metadata.clientIp(),
+                Instant.now());
     }
 }

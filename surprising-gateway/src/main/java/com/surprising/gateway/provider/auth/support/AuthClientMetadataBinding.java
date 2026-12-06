@@ -18,46 +18,79 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class AuthClientMetadataBinding {
     private static final String CHARGED = AuthClientMetadataBinding.class.getName() + ".charged";
     private static final String BEARER = AuthClientMetadataBinding.class.getName() + ".bearer";
+
     private record VerifiedBearer(String authorization, JwtPrincipal principal) {}
+
     private final ClientIpResolver clientIpResolver;
     private final GatewayRequestLimits limits;
     private final GatewayLimitRequestBinding limitRequests;
-    public AuthClientMetadataBinding(GatewayProperties properties, GatewayRequestLimits limits, GatewayLimitRequestBinding limitRequests) {
+
+    public AuthClientMetadataBinding(
+            GatewayProperties properties,
+            GatewayRequestLimits limits,
+            GatewayLimitRequestBinding limitRequests) {
         this.clientIpResolver = new ClientIpResolver(properties);
         this.limits = limits;
         this.limitRequests = limitRequests;
     }
-    private static HttpServletRequest currentRequest() { return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes s ? s.getRequest() : null; }
+
+    private static HttpServletRequest currentRequest() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes s
+                ? s.getRequest()
+                : null;
+    }
+
     public JwtPrincipal cachedBearer(String authorization) {
         HttpServletRequest req = currentRequest();
-        return req != null && req.getAttribute(BEARER) instanceof VerifiedBearer c && c.authorization().equals(authorization) ? c.principal() : null;
+        return req != null
+                        && req.getAttribute(BEARER) instanceof VerifiedBearer c
+                        && c.authorization().equals(authorization)
+                ? c.principal()
+                : null;
     }
+
     public void cacheBearer(String authorization, JwtPrincipal principal) {
         HttpServletRequest req = currentRequest();
         if (req != null) req.setAttribute(BEARER, new VerifiedBearer(authorization, principal));
     }
+
     public AuthClientMetadata bind(HttpServletRequest request) {
-        return new AuthClientMetadata(request == null ? null : truncate(request.getHeader("User-Agent"), 300),
-                truncate(clientIpResolver.resolve(request), 80), deviceId(request), LegalAcceptanceHeader.parse(request.getHeader(LegalAcceptanceHeader.NAME)),
+        return new AuthClientMetadata(
+                request == null ? null : truncate(request.getHeader("User-Agent"), 300),
+                truncate(clientIpResolver.resolve(request), 80),
+                deviceId(request),
+                LegalAcceptanceHeader.parse(request.getHeader(LegalAcceptanceHeader.NAME)),
                 "admin".equals(request.getHeader("X-Auth-Client")));
     }
+
     public AuthClientMetadata current() {
         HttpServletRequest req = currentRequest();
-        return req == null ? null : new AuthClientMetadata(null, truncate(clientIpResolver.resolve(req), 80), null, List.of(), false);
+        return req == null
+                ? null
+                : new AuthClientMetadata(
+                        null, truncate(clientIpResolver.resolve(req), 80), null, List.of(), false);
     }
+
     public void authenticated(long userId, String apiKey) {
         HttpServletRequest req = currentRequest();
         if (req == null || req.getAttribute(GatewayLimitRequestBinding.ACTIVE) == null) return;
         Object charged = req.getAttribute(CHARGED);
-        if (charged != null) { Guards.rejectStateIf(!charged.equals(userId), "request authentication identity changed"); return; }
+        if (charged != null) {
+            Guards.rejectStateIf(
+                    !charged.equals(userId), "request authentication identity changed");
+            return;
+        }
         var policy = limitRequests.bind(req);
         limits.checkUser(userId, apiKey, policy.group(), policy.product(), policy.cost());
         req.setAttribute(CHARGED, userId);
     }
+
     public void loginAttempt(String identifier) {
         HttpServletRequest req = currentRequest();
-        if (req != null && req.getAttribute(GatewayLimitRequestBinding.ACTIVE) != null) limits.checkLoginAccount(identifier);
+        if (req != null && req.getAttribute(GatewayLimitRequestBinding.ACTIVE) != null)
+            limits.checkLoginAccount(identifier);
     }
+
     private static String deviceId(HttpServletRequest request) {
         String raw = request == null ? null : request.getHeader("X-Device-Id");
         if (raw == null) return null;
@@ -66,7 +99,12 @@ public class AuthClientMetadataBinding {
             String canonical = UUID.fromString(value).toString();
             Guards.rejectIf(!canonical.equalsIgnoreCase(value), "invalid device ID");
             return canonical;
-        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid device ID", ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("invalid device ID", ex);
+        }
     }
-    private static String truncate(String value, int max) { return value == null || value.length() <= max ? value : value.substring(0, max); }
+
+    private static String truncate(String value, int max) {
+        return value == null || value.length() <= max ? value : value.substring(0, max);
+    }
 }

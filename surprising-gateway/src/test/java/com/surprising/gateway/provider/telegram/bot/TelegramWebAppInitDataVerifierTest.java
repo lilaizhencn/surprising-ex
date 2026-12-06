@@ -1,31 +1,34 @@
 package com.surprising.gateway.provider.telegram.bot;
 
-import com.surprising.gateway.provider.telegram.bot.service.TelegramWebAppInitDataVerifier;
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
+import com.surprising.gateway.provider.telegram.bot.service.TelegramWebAppInitDataVerifier;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-
-import static org.assertj.core.api.Assertions.assertThat;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.Test;
 
 class TelegramWebAppInitDataVerifierTest {
 
-    private final TelegramWebAppInitDataVerifier verifier = new TelegramWebAppInitDataVerifier(com.surprising.gateway.provider.support.JsonMappers.DEFAULT);
+    private final TelegramWebAppInitDataVerifier verifier =
+            new TelegramWebAppInitDataVerifier(
+                    com.surprising.gateway.provider.support.JsonMappers.DEFAULT);
     private static final String BOT_TOKEN = "123456789:ABCdefGHIjklMNOpqrsTUVwxyz";
 
     @Test
     void verifiesValidInitDataSuccessfully() throws Exception {
         long authDate = Instant.now().getEpochSecond();
-        String userJson = "{\"id\":99887766,\"first_name\":\"Telegram\",\"last_name\":\"Tester\",\"username\":\"t_tester\",\"language_code\":\"zh-hans\"}";
+        String userJson =
+                "{\"id\":99887766,\"first_name\":\"Telegram\",\"last_name\":\"Tester\",\"username\":\"t_tester\",\"language_code\":\"zh-hans\"}";
 
         String dataCheckString = "auth_date=" + authDate + "\nquery_id=AAH1234\nuser=" + userJson;
 
         // secret_key = HMAC_SHA256(key="WebAppData", data=botToken)
         Mac hmacSha256 = Mac.getInstance("HmacSHA256");
-        SecretKeySpec secretKeySpec = new SecretKeySpec("WebAppData".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        SecretKeySpec secretKeySpec =
+                new SecretKeySpec("WebAppData".getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         hmacSha256.init(secretKeySpec);
         byte[] secretKey = hmacSha256.doFinal(BOT_TOKEN.getBytes(StandardCharsets.UTF_8));
 
@@ -39,9 +42,13 @@ class TelegramWebAppInitDataVerifierTest {
             hashHex.append(String.format("%02x", b));
         }
 
-        String initData = "query_id=AAH1234&user=" + URLEncoder.encode(userJson, StandardCharsets.UTF_8)
-                + "&auth_date=" + authDate
-                + "&hash=" + hashHex;
+        String initData =
+                "query_id=AAH1234&user="
+                        + URLEncoder.encode(userJson, StandardCharsets.UTF_8)
+                        + "&auth_date="
+                        + authDate
+                        + "&hash="
+                        + hashHex;
 
         var result = verifier.verify(initData, BOT_TOKEN);
         assertThat(result).isPresent();
@@ -56,9 +63,12 @@ class TelegramWebAppInitDataVerifierTest {
     void rejectsTamperedInitData() {
         long authDate = Instant.now().getEpochSecond();
         String userJson = "{\"id\":99887766,\"first_name\":\"Telegram\"}";
-        String initData = "query_id=AAH1234&user=" + URLEncoder.encode(userJson, StandardCharsets.UTF_8)
-                + "&auth_date=" + authDate
-                + "&hash=0000000000000000000000000000000000000000000000000000000000000000";
+        String initData =
+                "query_id=AAH1234&user="
+                        + URLEncoder.encode(userJson, StandardCharsets.UTF_8)
+                        + "&auth_date="
+                        + authDate
+                        + "&hash=0000000000000000000000000000000000000000000000000000000000000000";
 
         var result = verifier.verify(initData, BOT_TOKEN);
         assertThat(result).isEmpty();

@@ -12,20 +12,45 @@ public class WebSocketAuthenticator {
     private static final Pattern HEX_64_PATTERN = Pattern.compile("[a-fA-F0-9]{64}");
     private final AuthService auth;
     private final com.surprising.gateway.provider.auth.service.GatewayApiKeyService keys;
-    public WebSocketAuthenticator(AuthService auth, com.surprising.gateway.provider.auth.service.GatewayApiKeyService keys) {
-        this.auth=auth;
-        this.keys=keys;
+
+    public WebSocketAuthenticator(
+            AuthService auth,
+            com.surprising.gateway.provider.auth.service.GatewayApiKeyService keys) {
+        this.auth = auth;
+        this.keys = keys;
     }
-    public com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal principal(String token, String ip) {
-        Guards.rejectIf(Guards.isBlank(token) || token.length()>4096, "missing websocket token");
-        var principal = auth.authenticateBearer("Bearer "+token);
+
+    public com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal principal(
+            String token, String ip) {
+        Guards.rejectIf(Guards.isBlank(token) || token.length() > 4096, "missing websocket token");
+        var principal = auth.authenticateBearer("Bearer " + token);
         auth.requireIpAccessAllowed(principal.userId(), ip);
         return principal;
     }
-    public long authenticateApiKey(String apiKey, String ip, long timestamp, String signature, String challenge) {
-        Guards.rejectIf(apiKey == null || !API_KEY_PATTERN.matcher(apiKey).matches() || signature == null || !HEX_64_PATTERN.matcher(signature).matches() || Guards.isBlank(ip), "invalid websocket API key proof");
-        return keys.authenticate(new com.surprising.gateway.provider.auth.model.AuthModels.ApiKeyAuthenticationRequest(apiKey, ip, timestamp, 5000, signature,
-                com.surprising.gateway.provider.auth.utils.ApiSignatureFormats.websocketRequest(challenge, apiKey, timestamp)), "READ");
+
+    public long authenticateApiKey(
+            String apiKey, String ip, long timestamp, String signature, String challenge) {
+        Guards.rejectIf(
+                apiKey == null
+                        || !API_KEY_PATTERN.matcher(apiKey).matches()
+                        || signature == null
+                        || !HEX_64_PATTERN.matcher(signature).matches()
+                        || Guards.isBlank(ip),
+                "invalid websocket API key proof");
+        return keys.authenticate(
+                new com.surprising.gateway.provider.auth.model.AuthModels
+                        .ApiKeyAuthenticationRequest(
+                        apiKey,
+                        ip,
+                        timestamp,
+                        5000,
+                        signature,
+                        com.surprising.gateway.provider.auth.utils.ApiSignatureFormats
+                                .websocketRequest(challenge, apiKey, timestamp)),
+                "READ");
     }
-    public long apiKeyUser(String apiKey, String ip) { return keys.requireWebSocketAccess(apiKey, ip); }
+
+    public long apiKeyUser(String apiKey, String ip) {
+        return keys.requireWebSocketAccess(apiKey, ip);
+    }
 }

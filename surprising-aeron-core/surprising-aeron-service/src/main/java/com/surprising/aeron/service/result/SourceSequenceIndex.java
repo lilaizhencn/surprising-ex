@@ -22,6 +22,7 @@ public final class SourceSequenceIndex {
     @Getter private int size;
     private int insertionCount;
     @Getter private TradingCore.SourceKey lastLookupKey;
+
     public SourceSequenceIndex(Map<TradingCore.SourceKey, Long> initial) {
         int expected = initial == null ? 0 : initial.size();
         int capacity = 16;
@@ -34,16 +35,24 @@ public final class SourceSequenceIndex {
             }
         }
     }
+
     public long lookupOrDefault(CommandSource source, long sourceId, long defaultValue) {
         int slot = find(source, sourceId);
         lastLookupKey = slot < 0 ? null : keys[slot];
         return slot < 0 ? defaultValue : sequences[slot];
     }
+
     public void put(CommandSource source, long sourceId, long sequence) {
         CoreGuards.rejectIf(source == null || sequence < 0, "invalid source sequence");
         int slot = find(source, sourceId);
-        if (slot >= 0) { sequences[slot] = sequence; return; }
-        if ((size + 1) > sourceCodes.length * LOAD_FACTOR) { resize(); slot = find(source, sourceId); }
+        if (slot >= 0) {
+            sequences[slot] = sequence;
+            return;
+        }
+        if ((size + 1) > sourceCodes.length * LOAD_FACTOR) {
+            resize();
+            slot = find(source, sourceId);
+        }
         slot = insertionSlot(source, sourceId);
         occupied[slot] = true;
         sourceCodes[slot] = source.wireCode();
@@ -55,11 +64,15 @@ public final class SourceSequenceIndex {
         insertionSourceCodes[insertionCount] = source.wireCode();
         insertionSourceIds[insertionCount++] = sourceId;
     }
+
     public void put(TradingCore.SourceKey key, long sequence) {
         CoreGuards.rejectIf(key == null, "source key is required");
         CoreGuards.rejectIf(sequence < 0, "invalid source sequence");
         int slot = find(key.source(), key.sourceId());
-        if (slot >= 0) { sequences[slot] = sequence; return; }
+        if (slot >= 0) {
+            sequences[slot] = sequence;
+            return;
+        }
         if ((size + 1) > sourceCodes.length * LOAD_FACTOR) resize();
         slot = insertionSlot(key.source(), key.sourceId());
         occupied[slot] = true;
@@ -72,6 +85,7 @@ public final class SourceSequenceIndex {
         insertionSourceCodes[insertionCount] = key.source().wireCode();
         insertionSourceIds[insertionCount++] = key.sourceId();
     }
+
     public Map<TradingCore.SourceKey, Long> snapshot() {
         LinkedHashMap<TradingCore.SourceKey, Long> result = new LinkedHashMap<>(Math.max(1, size));
         for (int index = 0; index < insertionCount; index++) {
@@ -81,28 +95,40 @@ public final class SourceSequenceIndex {
         }
         return result;
     }
+
     public long digest() {
         long digest = 0;
         for (int index = 0; index < insertionCount; index++) {
             CommandSource source = CommandSource.fromWireCode(insertionSourceCodes[index]);
             long sourceId = insertionSourceIds[index];
-            digest ^= TradingCore.sourceSequenceDigest(keys[find(source, sourceId)], sequenceAt(source, sourceId));
+            digest ^=
+                    TradingCore.sourceSequenceDigest(
+                            keys[find(source, sourceId)], sequenceAt(source, sourceId));
         }
         return digest;
     }
+
     private int find(CommandSource source, long sourceId) {
         int mask = occupied.length - 1;
         int slot = hash(source.wireCode(), sourceId) & mask;
-        while (occupied[slot]) { if (sourceCodes[slot] == source.wireCode() && sourceIds[slot] == sourceId) return slot; slot = (slot + 1) & mask; }
+        while (occupied[slot]) {
+            if (sourceCodes[slot] == source.wireCode() && sourceIds[slot] == sourceId) return slot;
+            slot = (slot + 1) & mask;
+        }
         return -1;
     }
-    private long sequenceAt(CommandSource source, long sourceId) { return sequences[find(source, sourceId)]; }
+
+    private long sequenceAt(CommandSource source, long sourceId) {
+        return sequences[find(source, sourceId)];
+    }
+
     private int insertionSlot(CommandSource source, long sourceId) {
         int mask = occupied.length - 1;
         int slot = hash(source.wireCode(), sourceId) & mask;
         while (occupied[slot]) slot = (slot + 1) & mask;
         return slot;
     }
+
     private void resize() {
         int[] oldSources = sourceCodes;
         long[] oldIds = sourceIds;
@@ -121,6 +147,7 @@ public final class SourceSequenceIndex {
             keys[slot] = oldKeys[index];
         }
     }
+
     private void allocate(int capacity) {
         sourceCodes = new int[capacity];
         sourceIds = new long[capacity];
@@ -132,12 +159,14 @@ public final class SourceSequenceIndex {
             insertionSourceIds = new long[insertionSourceCodes.length];
         }
     }
+
     private void ensureInsertionCapacity(int required) {
         if (required <= insertionSourceCodes.length) return;
         int next = insertionSourceCodes.length << 1;
         insertionSourceCodes = java.util.Arrays.copyOf(insertionSourceCodes, next);
         insertionSourceIds = java.util.Arrays.copyOf(insertionSourceIds, next);
     }
+
     private static int hash(int sourceCode, long sourceId) {
         long value = sourceId ^ (sourceCode * 0x9E3779B97F4A7C15L);
         value ^= value >>> 33;

@@ -1,20 +1,17 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.KycSubmissionRequest;
-import java.sql.Timestamp;
+import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
+import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import tools.jackson.databind.ObjectMapper;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class KycProviderDatabaseTest {
@@ -31,10 +28,15 @@ class KycProviderDatabaseTest {
         admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "kyc_provider_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        jdbc = JpaSqlOperations.forDataSource(new DriverManagerDataSource(
-                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+        jdbc =
+                JpaSqlOperations.forDataSource(
+                        new DriverManagerDataSource(
+                                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
+                                user,
+                                password));
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
-        jdbc.execute("""
+        jdbc.execute(
+                """
                 CREATE TABLE gateway_user_kyc_profiles (
                     user_id BIGINT PRIMARY KEY REFERENCES gateway_users(user_id), kyc_level TEXT NOT NULL,
                     status TEXT NOT NULL, country TEXT, document_type TEXT, provider TEXT, provider_reference TEXT,
@@ -44,7 +46,8 @@ class KycProviderDatabaseTest {
                     face_verification_status TEXT NOT NULL DEFAULT 'NOT_REQUIRED',
                     provider_event_at TIMESTAMPTZ, provider_redirect_url TEXT)
                 """);
-        jdbc.execute("""
+        jdbc.execute(
+                """
                 CREATE TABLE gateway_kyc_provider_events (
                     provider TEXT NOT NULL, event_key TEXT NOT NULL, received_at TIMESTAMPTZ NOT NULL,
                     PRIMARY KEY(provider, event_key))
@@ -54,19 +57,50 @@ class KycProviderDatabaseTest {
     }
 
     @AfterEach
-    void cleanUp() { if (admin != null && schema != null) admin.execute("DROP SCHEMA " + schema + " CASCADE"); }
+    void cleanUp() {
+        if (admin != null && schema != null) admin.execute("DROP SCHEMA " + schema + " CASCADE");
+    }
 
     @Test
     void persistsProviderSessionDeduplicatesWebhookAndAppliesVerifiedDecision() {
         Instant now = Instant.now();
-        var submitted = repository.submit(1L,
-                new KycSubmissionRequest("INDIVIDUAL", "STANDARD", "SG", "PASSPORT", "SUMSUB",
-                        "applicant-1", null, "PENDING", java.util.List.of()), "[]", now);
+        var submitted =
+                repository.submit(
+                        1L,
+                        new KycSubmissionRequest(
+                                "INDIVIDUAL",
+                                "STANDARD",
+                                "SG",
+                                "PASSPORT",
+                                "SUMSUB",
+                                "applicant-1",
+                                null,
+                                "PENDING",
+                                java.util.List.of()),
+                        "[]",
+                        now);
         assertThat(submitted.status()).isEqualTo("PENDING");
         assertThat(submitted.provider()).isEqualTo("SUMSUB");
-        assertThat(new com.surprising.gateway.provider.auth.repository.KycProviderEventRepository(jdbc).record("SUMSUB", "event-1", now)).isTrue();
-        assertThat(new com.surprising.gateway.provider.auth.repository.KycProviderEventRepository(jdbc).record("SUMSUB", "event-1", now)).isFalse();
-        var verified = repository.applyProviderResult(1L, "SUMSUB", "VERIFIED", null, now.plusSeconds(1), "VERIFIED", now.plusSeconds(1), now.plusSeconds(3600));
+        assertThat(
+                        new com.surprising.gateway.provider.auth.repository
+                                        .KycProviderEventRepository(jdbc)
+                                .record("SUMSUB", "event-1", now))
+                .isTrue();
+        assertThat(
+                        new com.surprising.gateway.provider.auth.repository
+                                        .KycProviderEventRepository(jdbc)
+                                .record("SUMSUB", "event-1", now))
+                .isFalse();
+        var verified =
+                repository.applyProviderResult(
+                        1L,
+                        "SUMSUB",
+                        "VERIFIED",
+                        null,
+                        now.plusSeconds(1),
+                        "VERIFIED",
+                        now.plusSeconds(1),
+                        now.plusSeconds(3600));
         assertThat(verified.status()).isEqualTo("VERIFIED");
         assertThat(verified.faceVerificationStatus()).isEqualTo("VERIFIED");
     }

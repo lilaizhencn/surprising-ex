@@ -11,12 +11,28 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 public class ContentMediaController {
     private final ContentMediaService service;
-    public ContentMediaController(ContentMediaService service) { this.service=service; }
-    @PostMapping(path="/api/v1/admin/content/media",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ContentMedia.Upload upload(@RequestHeader("Authorization") String authorization,
-                                     @RequestParam("file") MultipartFile file) throws IOException {
-        try (var input=file.getInputStream()) { return service.upload(authorization,file.getContentType(),file.getSize(),input); }
+
+    public ContentMediaController(ContentMediaService service) {
+        this.service = service;
     }
+
+    @PostMapping(
+            path = "/api/v1/admin/content/media",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ContentMedia.Upload upload(
+            @RequestHeader("Authorization") String authorization,
+            @RequestParam("file") MultipartFile file)
+            throws IOException {
+        try (var input = file.getInputStream()) {
+            return service.upload(authorization, file.getContentType(), file.getSize(), input);
+        }
+    }
+
     @GetMapping("/api/v1/content/media/{mediaId}")
-    public ResponseEntity<Void> media(@PathVariable UUID mediaId) { return ResponseEntity.status(HttpStatus.FOUND).location(service.publicUrl(mediaId)).cacheControl(CacheControl.noCache()).build(); }
+    public ResponseEntity<Void> media(@PathVariable UUID mediaId) {
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(service.publicUrl(mediaId))
+                .cacheControl(CacheControl.noCache())
+                .build();
+    }
 }

@@ -10,25 +10,52 @@ import org.springframework.stereotype.Repository;
 
 /** 仅访问core_funding_page_projection；在原资金费结算身份锁内记录页并校验重放身份。 */
 @Repository
-@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(
+        prefix = "surprising.trade-export",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class CommittedFundingPageRepository {
     private final JpaSqlOperations jdbc;
-    public CommittedFundingPageRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public CommittedFundingPageRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public boolean insertOrVerify(CommittedFundingPage page) {
         var c = page.command();
         jdbc.advisoryLock(page.product().name() + ':' + c.instrumentId() + ':' + c.settlementId());
-        Object[] args = {page.product().name(), page.clusterPosition(), c.instrumentId(), c.settlementId(),
-                c.cursorUserId(), page.progress().nextCursorUserId(), c.fundingRatePpm(), page.progress().complete(), page.occurredAt()};
-        int inserted = jdbc.update("""
-                INSERT INTO funding_settlement_pages(product_line,cluster_position,instrument_id,
-                  settlement_id,cursor_user_id,next_cursor_user_id,funding_rate_ppm,complete,occurred_at_epoch_ms)
-                VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING""", args);
+        Object[] args = {
+            page.product().name(),
+            page.clusterPosition(),
+            c.instrumentId(),
+            c.settlementId(),
+            c.cursorUserId(),
+            page.progress().nextCursorUserId(),
+            c.fundingRatePpm(),
+            page.progress().complete(),
+            page.occurredAt()
+        };
+        int inserted =
+                jdbc.update(
+                        """
+                        INSERT INTO funding_settlement_pages(product_line,cluster_position,instrument_id,
+                          settlement_id,cursor_user_id,next_cursor_user_id,funding_rate_ppm,complete,occurred_at_epoch_ms)
+                        VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING\
+                        """,
+                        args);
         if (inserted == 0) {
-            Integer matches = jdbc.queryForObject("""
-                    SELECT count(*) FROM funding_settlement_pages WHERE product_line=? AND cluster_position=?
-                      AND instrument_id=? AND settlement_id=? AND cursor_user_id=? AND next_cursor_user_id=?
-                      AND funding_rate_ppm=? AND complete=? AND occurred_at_epoch_ms=?""", Integer.class, args);
-            Guards.rejectStateIf(matches == null || matches != 1, "conflicting committed funding page identity");
+            Integer matches =
+                    jdbc.queryForObject(
+                            """
+                            SELECT count(*) FROM funding_settlement_pages WHERE product_line=? AND cluster_position=?
+                              AND instrument_id=? AND settlement_id=? AND cursor_user_id=? AND next_cursor_user_id=?
+                              AND funding_rate_ppm=? AND complete=? AND occurred_at_epoch_ms=?\
+                            """,
+                            Integer.class,
+                            args);
+            Guards.rejectStateIf(
+                    matches == null || matches != 1, "conflicting committed funding page identity");
             return false;
         }
         return true;
@@ -37,7 +64,12 @@ public class CommittedFundingPageRepository {
     public List<FundingCursor> cursors(CommittedFundingPage page) {
         var c = page.command();
         return jdbc.query(
-                "SELECT cursor_user_id,next_cursor_user_id,funding_rate_ppm,complete FROM funding_settlement_pages WHERE product_line=? AND instrument_id=? AND settlement_id=? ORDER BY cluster_position",
-                FundingCursor.class, page.product(), c.instrumentId(), c.settlementId());
+                "SELECT cursor_user_id,next_cursor_user_id,funding_rate_ppm,complete FROM"
+                        + " funding_settlement_pages WHERE product_line=? AND instrument_id=? AND"
+                        + " settlement_id=? ORDER BY cluster_position",
+                FundingCursor.class,
+                page.product(),
+                c.instrumentId(),
+                c.settlementId());
     }
 }

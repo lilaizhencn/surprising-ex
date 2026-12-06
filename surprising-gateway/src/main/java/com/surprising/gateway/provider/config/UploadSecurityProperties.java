@@ -11,10 +11,20 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("surprising.gateway.upload-security")
 @Validated
 @Getter
-@Setter public class UploadSecurityProperties {
+@Setter
+public class UploadSecurityProperties {
     private boolean scanEnabled;
     @NotBlank private String scannerHost = "127.0.0.1";
-    @Min(1) @Max(65535) private int scannerPort = 3310;
-    @Min(100) @Max(30000) private int timeoutMillis = 5000;
-    @Min(1) @Max(32) private int concurrentScans = 2;
+
+    @Min(1)
+    @Max(65535)
+    private int scannerPort = 3310;
+
+    @Min(100)
+    @Max(30000)
+    private int timeoutMillis = 5000;
+
+    @Min(1)
+    @Max(32)
+    private int concurrentScans = 2;
 }

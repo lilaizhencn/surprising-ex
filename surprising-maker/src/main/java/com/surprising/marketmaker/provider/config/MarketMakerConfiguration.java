@@ -13,18 +13,29 @@ import org.springframework.core.env.Environment;
 public class MarketMakerConfiguration {
     @Bean
     @ConfigurationProperties(prefix = "surprising.market-maker")
-    MarketMakerProperties marketMakerProperties(MarketMakerInfrastructureProperties infrastructure) {
+    MarketMakerProperties marketMakerProperties(
+            MarketMakerInfrastructureProperties infrastructure) {
         var properties = new MarketMakerProperties();
         properties.setProductLine(infrastructure.getProductLine());
         properties.getEngine().setNodeId(infrastructure.getNodeId());
         return properties;
     }
+
     @Bean(name = "makerMediaDriver", destroyMethod = "close")
     MediaDriver makerMediaDriver(Environment env) {
-        boolean aeronEnabled = env.getProperty("surprising.market-maker.aeron.enabled", Boolean.class, true);
-        boolean realtimeEnabled = env.getProperty("surprising.realtime.enabled", Boolean.class, true);
-        if (!aeronEnabled && !realtimeEnabled) { return null; }
-        String directory = env.getProperty("AERON_DIR", env.getProperty("surprising.realtime.directory", CommonContext.getAeronDirectoryName()));
+        boolean aeronEnabled =
+                env.getProperty("surprising.market-maker.aeron.enabled", Boolean.class, true);
+        boolean realtimeEnabled =
+                env.getProperty("surprising.realtime.enabled", Boolean.class, true);
+        if (!aeronEnabled && !realtimeEnabled) {
+            return null;
+        }
+        String directory =
+                env.getProperty(
+                        "AERON_DIR",
+                        env.getProperty(
+                                "surprising.realtime.directory",
+                                CommonContext.getAeronDirectoryName()));
         try {
             MediaDriver driver = SurprisingAeronClient.newMediaDriver(directory);
             log.info("做市商共享 Aeron MediaDriver 启动成功: dir={}", driver.aeronDirectoryName());

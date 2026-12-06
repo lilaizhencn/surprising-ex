@@ -10,15 +10,32 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LoginFactorRepository {
     private final JpaSqlOperations jdbc;
-    public LoginFactorRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public List<Factor> factors(long userId) {
-        return jdbc.query("SELECT method, destination, enabled, verified_at, updated_at FROM gateway_login_factors WHERE user_id = ? ORDER BY method", Factor.class, userId);
+
+    public LoginFactorRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
     }
-    public void saveFactor(long userId, String method, String destination, boolean enabled, Instant now) {
-        jdbc.update("""
+
+    public List<Factor> factors(long userId) {
+        return jdbc.query(
+                "SELECT method, destination, enabled, verified_at, updated_at FROM"
+                        + " gateway_login_factors WHERE user_id = ? ORDER BY method",
+                Factor.class,
+                userId);
+    }
+
+    public void saveFactor(
+            long userId, String method, String destination, boolean enabled, Instant now) {
+        jdbc.update(
+                """
                 INSERT INTO gateway_login_factors(user_id, method, destination, enabled, verified_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, method) DO UPDATE
                 SET destination = EXCLUDED.destination, enabled = EXCLUDED.enabled, verified_at = EXCLUDED.verified_at, updated_at = EXCLUDED.updated_at
-                """, userId, method, destination, enabled, now, now);
+                """,
+                userId,
+                method,
+                destination,
+                enabled,
+                now,
+                now);
     }
 }

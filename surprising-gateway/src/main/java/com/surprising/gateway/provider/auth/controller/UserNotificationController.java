@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.controller;
 
-import com.surprising.gateway.provider.auth.model.CurrentUser;
 import com.surprising.gateway.provider.auth.model.AuthModels.NotificationView;
+import com.surprising.gateway.provider.auth.model.CurrentUser;
 import com.surprising.gateway.provider.auth.service.UserNotificationService;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +13,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/notifications")
 public class UserNotificationController {
     private final UserNotificationService notifications;
-    public UserNotificationController(UserNotificationService notifications) { this.notifications = notifications; }
+
+    public UserNotificationController(UserNotificationService notifications) {
+        this.notifications = notifications;
+    }
+
     @GetMapping
     public List<NotificationView> list(
             @CurrentUser long userId,
@@ -21,20 +25,31 @@ public class UserNotificationController {
             @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "limit", defaultValue = "50") int limit) {
         try {
-            return notifications.list(userId, unreadOnly, category, Math.max(1, Math.min(limit, 100)));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+            return notifications.list(
+                    userId, unreadOnly, category, Math.max(1, Math.min(limit, 100)));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/unread-count")
-    public Map<String, Object> unreadCount(@CurrentUser long userId) { return Map.of("unreadCount", notifications.countUnread(userId)); }
-    @PostMapping("/{notificationId}/read")
-    public NotificationView markRead(
-            @CurrentUser long userId,
-            @PathVariable long notificationId) {
-        try {
-            if (notificationId <= 0) throw new java.util.NoSuchElementException("notification not found");
-            return notifications.markRead(userId, notificationId);
-        } catch (java.util.NoSuchElementException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+    public Map<String, Object> unreadCount(@CurrentUser long userId) {
+        return Map.of("unreadCount", notifications.countUnread(userId));
     }
+
+    @PostMapping("/{notificationId}/read")
+    public NotificationView markRead(@CurrentUser long userId, @PathVariable long notificationId) {
+        try {
+            if (notificationId <= 0)
+                throw new java.util.NoSuchElementException("notification not found");
+            return notifications.markRead(userId, notificationId);
+        } catch (java.util.NoSuchElementException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
+    }
+
     @PostMapping("/read-all")
-    public int markAllRead(@CurrentUser long userId) { return notifications.markAllRead(userId); }
+    public int markAllRead(@CurrentUser long userId) {
+        return notifications.markAllRead(userId);
+    }
 }

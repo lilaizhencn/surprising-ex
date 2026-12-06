@@ -9,13 +9,43 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class TelegramIdentityRepository {
     private final JpaSqlOperations jdbc;
-    public TelegramIdentityRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public Optional<Long> find(String subject) { return jdbc.queryOptional("SELECT user_id FROM gateway_telegram_identities WHERE subject = ? AND revoked_at IS NULL", Long.class, subject); }
+
+    public TelegramIdentityRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Optional<Long> find(String subject) {
+        return jdbc.queryOptional(
+                "SELECT user_id FROM gateway_telegram_identities WHERE subject = ? AND revoked_at"
+                        + " IS NULL",
+                Long.class,
+                subject);
+    }
+
     public boolean revoked(String subject) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM gateway_telegram_identities WHERE subject = ? AND revoked_at IS NOT NULL)", Boolean.class, subject));
+        return Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                        "SELECT EXISTS(SELECT 1 FROM gateway_telegram_identities WHERE subject = ?"
+                                + " AND revoked_at IS NOT NULL)",
+                        Boolean.class,
+                        subject));
     }
+
     public Optional<Long> revoke(String subject, Instant now) {
-        return jdbc.queryOptional("UPDATE gateway_telegram_identities SET revoked_at = ? WHERE subject = ? AND revoked_at IS NULL RETURNING user_id", Long.class, now, subject);
+        return jdbc.queryOptional(
+                "UPDATE gateway_telegram_identities SET revoked_at = ? WHERE subject = ? AND"
+                        + " revoked_at IS NULL RETURNING user_id",
+                Long.class,
+                now,
+                subject);
     }
-    public void bind(String subject, long userId, Instant now) { jdbc.update("INSERT INTO gateway_telegram_identities(subject, user_id, created_at) VALUES (?, ?, ?)", subject, userId, now); }
+
+    public void bind(String subject, long userId, Instant now) {
+        jdbc.update(
+                "INSERT INTO gateway_telegram_identities(subject, user_id, created_at) VALUES (?,"
+                        + " ?, ?)",
+                subject,
+                userId,
+                now);
+    }
 }

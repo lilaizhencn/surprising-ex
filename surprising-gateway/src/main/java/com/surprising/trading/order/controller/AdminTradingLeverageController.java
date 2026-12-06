@@ -6,13 +6,15 @@ import com.surprising.trading.api.model.TradingApiModels.MarginMode;
 import com.surprising.trading.order.service.LeverageService;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Administrative trading leverage settings endpoints.
- */
+/** Administrative trading leverage settings endpoints. */
 @RestController
 public class AdminTradingLeverageController {
     private final LeverageService leverageService;
-    public AdminTradingLeverageController(LeverageService leverageService) { this.leverageService = leverageService; }
+
+    public AdminTradingLeverageController(LeverageService leverageService) {
+        this.leverageService = leverageService;
+    }
+
     @PostMapping("/api/v1/admin/trading/leverage/settings")
     public LeverageSettingResponse adminSetLeverage(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -20,8 +22,10 @@ public class AdminTradingLeverageController {
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.setLeverage(leverageService, request, headerProductLine, queryProductLine);
+        return TradingControllerSupport.setLeverage(
+                leverageService, request, headerProductLine, queryProductLine);
     }
+
     @GetMapping("/api/v1/admin/trading/leverage/settings")
     public LeverageSettingResponse adminGetLeverage(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -31,6 +35,12 @@ public class AdminTradingLeverageController {
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
         GatewayUserIdentity.requireAdminUserId(adminUserId);
-        return TradingControllerSupport.getLeverage(leverageService, userId, instrumentId, marginMode, headerProductLine, queryProductLine);
+        return TradingControllerSupport.getLeverage(
+                leverageService,
+                userId,
+                instrumentId,
+                marginMode,
+                headerProductLine,
+                queryProductLine);
     }
 }

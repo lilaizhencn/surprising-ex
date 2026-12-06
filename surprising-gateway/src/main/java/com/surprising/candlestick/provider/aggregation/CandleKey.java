@@ -8,24 +8,26 @@ import java.util.Locale;
 /**
  * Canonical key for one candle row/state entry.
  *
- * <p>The same key format is used across RocksDB stores so a candle can be updated in memory,
- * marked dirty for PostgreSQL flushing, and emitted as a realtime update without dynamic table
- * names.</p>
+ * <p>The same key format is used across RocksDB stores so a candle can be updated in memory, marked
+ * dirty for PostgreSQL flushing, and emitted as a realtime update without dynamic table names.
  */
 public record CandleKey(String instrumentId, CandlePeriod period, Instant openTime) {
-    /**
-     * Compact string key for Kafka Streams key-value state stores.
-     */
-    public String value() { return normalizeSymbol(instrumentId) + "|" + period.code() + "|" + openTime.toEpochMilli(); }
-    public static CandleKey of(String instrumentId, CandlePeriod period, Instant openTime) { return new CandleKey(normalizeSymbol(instrumentId), period, openTime); }
+    /** Compact string key for Kafka Streams key-value state stores. */
+    public String value() {
+        return normalizeSymbol(instrumentId) + "|" + period.code() + "|" + openTime.toEpochMilli();
+    }
 
-    /**
-     * Normalizes and validates symbols before they are used in Kafka state keys or SQL filters.
-     */
+    public static CandleKey of(String instrumentId, CandlePeriod period, Instant openTime) {
+        return new CandleKey(normalizeSymbol(instrumentId), period, openTime);
+    }
+
+    /** Normalizes and validates symbols before they are used in Kafka state keys or SQL filters. */
     public static String normalizeSymbol(String instrumentId) {
         Guards.requireNonNull(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "Invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(
+                !com.surprising.product.api.utils.InstrumentIds.valid(normalized),
+                () -> "Invalid instrumentId: " + instrumentId);
         return normalized;
     }
 }

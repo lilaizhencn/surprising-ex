@@ -1,21 +1,22 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.trading.order.model.VipTierModels;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
 import com.surprising.trading.order.model.VipTierModels.UserVipStatusResponse;
 import com.surprising.trading.order.model.VipTierModels.VipTierDefinition;
 import com.surprising.trading.order.repository.TradeProjectionRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
-
 class VipTierServiceTest {
 
-    private final TradeProjectionRepository tradeProjectionRepository = mock(TradeProjectionRepository.class);
+    private final TradeProjectionRepository tradeProjectionRepository =
+            mock(TradeProjectionRepository.class);
     private final TradingFeeService tradingFeeService = mock(TradingFeeService.class);
-    private final VipTierService service = new VipTierService(tradeProjectionRepository, tradingFeeService);
+    private final VipTierService service =
+            new VipTierService(tradeProjectionRepository, tradingFeeService);
 
     @Test
     @DisplayName("测试不同交易量正确匹配 VIP 梯级与费率标准")

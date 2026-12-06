@@ -10,7 +10,9 @@ import org.springframework.validation.annotation.Validated;
 @Getter
 @Setter
 @Validated
-@ConfigurationProperties(prefix = "surprising.market-maker.infrastructure", ignoreUnknownFields = false)
+@ConfigurationProperties(
+        prefix = "surprising.market-maker.infrastructure",
+        ignoreUnknownFields = false)
 public class MarketMakerInfrastructureProperties {
     @NotNull private ProductLine productLine;
     private String nodeId;

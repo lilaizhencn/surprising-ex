@@ -17,55 +17,109 @@ import org.springframework.validation.annotation.Validated;
 public class MarkPriceProperties {
     @Setter private Kafka kafka = new Kafka();
     @Setter private volatile Calculation calculation = new Calculation();
-    @Setter private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
+
+    @Setter
+    private volatile PriceCoordinationProperties coordination = new PriceCoordinationProperties();
+
     @Setter private PriceAuditProperties audit = new PriceAuditProperties();
     private Aeron aeron = new Aeron();
-    public void setAeron(Aeron aeron) { this.aeron = aeron == null ? new Aeron() : aeron; }
-    public ProductLine getProductLine() { return kafka.getProductLine(); }
-    public void setProductLine(ProductLine productLine) { kafka.setProductLine(productLine); }
-    @Getter public static class Aeron {
+
+    public void setAeron(Aeron aeron) {
+        this.aeron = aeron == null ? new Aeron() : aeron;
+    }
+
+    public ProductLine getProductLine() {
+        return kafka.getProductLine();
+    }
+
+    public void setProductLine(ProductLine productLine) {
+        kafka.setProductLine(productLine);
+    }
+
+    @Getter
+    public static class Aeron {
         private List<String> hostnames = List.of("localhost", "localhost", "localhost");
         private String egressHostname = "localhost";
         private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 1;
+
         public void setHostnames(List<String> hostnames) {
-            if (hostnames == null || (hostnames.size() != 1 && hostnames.size() != 3) || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
-                throw new IllegalArgumentException("aeron hostnames must contain one or three non-blank members");
+            if (hostnames == null
+                    || (hostnames.size() != 1 && hostnames.size() != 3)
+                    || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
+                throw new IllegalArgumentException(
+                        "aeron hostnames must contain one or three non-blank members");
             }
             this.hostnames = List.copyOf(hostnames);
         }
+
         public void setEgressHostname(String egressHostname) {
             Guards.requireNonBlank(egressHostname, "aeron egress hostname is required");
             this.egressHostname = egressHostname.trim();
         }
+
         public void setResponseTimeout(Duration responseTimeout) {
-            Guards.rejectIf(responseTimeout == null || responseTimeout.isZero() || responseTimeout.isNegative(), "aeron response timeout must be positive");
+            Guards.rejectIf(
+                    responseTimeout == null
+                            || responseTimeout.isZero()
+                            || responseTimeout.isNegative(),
+                    "aeron response timeout must be positive");
             this.responseTimeout = responseTimeout;
         }
+
         public void setClientConnections(int clientConnections) {
             Guards.rejectIf(clientConnections != 1, "price Aeron requires one client connection");
             this.clientConnections = clientConnections;
         }
     }
-    public String bookTickerTopic() { return productTopics().bookTickerTopic(); }
-    public String matchTradesTopic() { return productTopics().matchTradesTopic(); }
-    public String fundingRateTopic() { return productTopics().fundingRateTopic(); }
-    public boolean isFundingRateExpected() { return kafka.productLine.isFundingProduct(); }
-    public String priceEventsTopic() { return productTopics().priceEventsTopic(); }
-    private ProductTopicNames productTopics() { return ProductTopicNames.of(kafka.productLine); }
-    @Getter public static class Kafka {
+
+    public String bookTickerTopic() {
+        return productTopics().bookTickerTopic();
+    }
+
+    public String matchTradesTopic() {
+        return productTopics().matchTradesTopic();
+    }
+
+    public String fundingRateTopic() {
+        return productTopics().fundingRateTopic();
+    }
+
+    public boolean isFundingRateExpected() {
+        return kafka.productLine.isFundingProduct();
+    }
+
+    public String priceEventsTopic() {
+        return productTopics().priceEventsTopic();
+    }
+
+    private ProductTopicNames productTopics() {
+        return ProductTopicNames.of(kafka.productLine);
+    }
+
+    @Getter
+    public static class Kafka {
         @Setter private String bootstrapServers;
         private ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
         @Setter private int concurrency = 2;
         @Setter private int maxPollRecords = 500;
-        public void setProductLine(ProductLine productLine) { this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine; }
-        public String getGroupId() { return ProductTopicNames.of(productLine).consumerGroup("mark-price"); }
+
+        public void setProductLine(ProductLine productLine) {
+            this.productLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
+        }
+
+        public String getGroupId() {
+            return ProductTopicNames.of(productLine).consumerGroup("mark-price");
+        }
     }
+
     @Getter
-    @Setter public static class Calculation {
+    @Setter
+    public static class Calculation {
         @Min(100)
         @Max(1000)
         private long publishIntervalMs = 1000L;
+
         private Duration basisWindow = Duration.ofSeconds(60);
         private Duration maxInputAge = Duration.ofSeconds(5);
         private BigDecimal clampRatio = new BigDecimal("0.03");

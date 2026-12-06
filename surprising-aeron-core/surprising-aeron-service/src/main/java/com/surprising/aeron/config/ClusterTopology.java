@@ -16,30 +16,77 @@ public final class ClusterTopology {
     @Getter private final int nodeId;
     private final List<String> hostnames;
     private final Path dataDirectory;
-    public ClusterTopology(ProductLine productLine, int nodeId, List<String> hostnames, Path dataDirectory) {
+
+    public ClusterTopology(
+            ProductLine productLine, int nodeId, List<String> hostnames, Path dataDirectory) {
         this.productLine = Objects.requireNonNull(productLine, "productLine");
         ProductLineClusterLayout.requireHostnames(hostnames);
-        CoreGuards.rejectIf(nodeId < 0 || nodeId >= hostnames.size(), "nodeId must identify a configured cluster member");
+        CoreGuards.rejectIf(
+                nodeId < 0 || nodeId >= hostnames.size(),
+                "nodeId must identify a configured cluster member");
         this.nodeId = nodeId;
         this.hostnames = List.copyOf(hostnames);
         this.dataDirectory = Objects.requireNonNull(dataDirectory, "dataDirectory");
     }
+
     public static ClusterTopology fromSystemProperties() {
-        ProductLine productLine = ProductLine.requireExternalCode(System.getProperty("surprising.aeron.product-line", "SPOT"));
+        ProductLine productLine =
+                ProductLine.requireExternalCode(
+                        System.getProperty("surprising.aeron.product-line", "SPOT"));
         int nodeId = Integer.parseInt(System.getProperty("surprising.aeron.node-id", "0"));
-        List<String> hostnames = Arrays.stream(System.getProperty("surprising.aeron.hostnames", "localhost,localhost,localhost").split(",")).map(String::trim).toList();
+        List<String> hostnames =
+                Arrays.stream(
+                                System.getProperty(
+                                                "surprising.aeron.hostnames",
+                                                "localhost,localhost,localhost")
+                                        .split(","))
+                        .map(String::trim)
+                        .toList();
         Path dataDirectory = Path.of(System.getProperty("surprising.aeron.data-dir", "data/aeron"));
         return new ClusterTopology(productLine, nodeId, hostnames, dataDirectory);
     }
-    public int clusterId() { return ProductLineClusterLayout.clusterId(productLine); }
-    public String hostname() { return hostnames.get(nodeId); }
-    public Path nodeDirectory() { return dataDirectory.resolve(productLine.name().toLowerCase()).resolve("node" + nodeId); }
-    public String aeronDirectoryName() { return CommonContext.getAeronDirectoryName() + "-surprising-" + productLine.name().toLowerCase() + "-" + nodeId; }
-    public String archiveControlChannel() { return udpChannel(nodeId, hostname(), ProductLineClusterLayout.ARCHIVE_CONTROL_OFFSET); }
-    public String clusterMembers() { return ProductLineClusterLayout.clusterMembers(productLine, hostnames); }
-    public String ingressEndpoints() { return ProductLineClusterLayout.ingressEndpoints(productLine, hostnames); }
-    public String replicationChannel() { return new ChannelUriStringBuilder().media("udp").endpoint(hostname() + ":0").build(); }
+
+    public int clusterId() {
+        return ProductLineClusterLayout.clusterId(productLine);
+    }
+
+    public String hostname() {
+        return hostnames.get(nodeId);
+    }
+
+    public Path nodeDirectory() {
+        return dataDirectory.resolve(productLine.name().toLowerCase()).resolve("node" + nodeId);
+    }
+
+    public String aeronDirectoryName() {
+        return CommonContext.getAeronDirectoryName()
+                + "-surprising-"
+                + productLine.name().toLowerCase()
+                + "-"
+                + nodeId;
+    }
+
+    public String archiveControlChannel() {
+        return udpChannel(nodeId, hostname(), ProductLineClusterLayout.ARCHIVE_CONTROL_OFFSET);
+    }
+
+    public String clusterMembers() {
+        return ProductLineClusterLayout.clusterMembers(productLine, hostnames);
+    }
+
+    public String ingressEndpoints() {
+        return ProductLineClusterLayout.ingressEndpoints(productLine, hostnames);
+    }
+
+    public String replicationChannel() {
+        return new ChannelUriStringBuilder().media("udp").endpoint(hostname() + ":0").build();
+    }
+
     private String udpChannel(int memberId, String host, int offset) {
-        return new ChannelUriStringBuilder().media("udp").termLength(TERM_LENGTH).endpoint(host + ":" + ProductLineClusterLayout.port(productLine, memberId, offset)).build();
+        return new ChannelUriStringBuilder()
+                .media("udp")
+                .termLength(TERM_LENGTH)
+                .endpoint(host + ":" + ProductLineClusterLayout.port(productLine, memberId, offset))
+                .build();
     }
 }

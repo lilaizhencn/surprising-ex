@@ -17,12 +17,18 @@ class OrderMarginMathTest {
 
     @Test
     void preservesRoundingClampingAndLimitPrices() {
-        assertThat(OrderMarginMath.lowerBoundPriceTicks(OrderType.MARKET, 0, 101L, 1)).isEqualTo(100);
-        assertThat(OrderMarginMath.upperBoundPriceTicks(OrderType.MARKET, 0, 101L, 1)).isEqualTo(102);
-        assertThat(OrderMarginMath.lowerBoundPriceTicks(OrderType.MARKET, 0, 1L, Long.MAX_VALUE)).isEqualTo(1);
-        assertThat(OrderMarginMath.upperBoundPriceTicks(OrderType.MARKET, 0, 100L, -1)).isEqualTo(100);
-        assertThat(OrderMarginMath.lowerBoundPriceTicks(OrderType.LIMIT, 73, null, 0)).isEqualTo(73);
-        assertThat(OrderMarginMath.upperBoundPriceTicks(OrderType.LIMIT, 73, null, 0)).isEqualTo(73);
+        assertThat(OrderMarginMath.lowerBoundPriceTicks(OrderType.MARKET, 0, 101L, 1))
+                .isEqualTo(100);
+        assertThat(OrderMarginMath.upperBoundPriceTicks(OrderType.MARKET, 0, 101L, 1))
+                .isEqualTo(102);
+        assertThat(OrderMarginMath.lowerBoundPriceTicks(OrderType.MARKET, 0, 1L, Long.MAX_VALUE))
+                .isEqualTo(1);
+        assertThat(OrderMarginMath.upperBoundPriceTicks(OrderType.MARKET, 0, 100L, -1))
+                .isEqualTo(100);
+        assertThat(OrderMarginMath.lowerBoundPriceTicks(OrderType.LIMIT, 73, null, 0))
+                .isEqualTo(73);
+        assertThat(OrderMarginMath.upperBoundPriceTicks(OrderType.LIMIT, 73, null, 0))
+                .isEqualTo(73);
     }
 
     @Test
@@ -31,7 +37,9 @@ class OrderMarginMathTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> OrderMarginMath.lowerBoundPriceTicks(OrderType.LIMIT, 0, null, 0))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> OrderMarginMath.upperBoundPriceTicks(OrderType.MARKET, 0, Long.MAX_VALUE, 1))
+        assertThatThrownBy(() ->
+                        OrderMarginMath.upperBoundPriceTicks(
+                                OrderType.MARKET, 0, Long.MAX_VALUE, 1))
                 .isInstanceOf(ArithmeticException.class);
     }
 }

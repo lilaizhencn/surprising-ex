@@ -3,8 +3,8 @@ package com.surprising.risk.provider.controller;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.risk.api.model.RiskApiModels.LiquidationCandidateQueryResponse;
 import com.surprising.risk.provider.model.RiskRuleModels.*;
-import com.surprising.risk.provider.service.RiskService;
 import com.surprising.risk.provider.service.RiskAeronGateway.RiskScanControlConflictException;
+import com.surprising.risk.provider.service.RiskService;
 import com.surprising.trading.api.utils.Guards;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -14,24 +14,35 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/admin/risk")
 public class AdminRiskController {
     private final RiskService riskService;
-    public AdminRiskController(RiskService riskService) { this.riskService = riskService; }
+
+    public AdminRiskController(RiskService riskService) {
+        this.riskService = riskService;
+    }
+
     @GetMapping("/rules")
     public RiskRulesResponse rules(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
         requireAdmin(adminUserId);
         return riskService.riskRules();
     }
+
     @PostMapping("/rules/{ruleCode}")
     public RiskRuleResponse updateRule(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
             @PathVariable String ruleCode,
             @RequestBody RiskRuleUpdateCommand request) {
         try {
-            return riskService.updateRiskRule(RiskRequestBinding.ruleCode(ruleCode), requireAdmin(adminUserId), RiskRequestBinding.command(request));
+            return riskService.updateRiskRule(
+                    RiskRequestBinding.ruleCode(ruleCode),
+                    requireAdmin(adminUserId),
+                    RiskRequestBinding.command(request));
         } catch (RiskScanControlConflictException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/liquidation-candidates")
     public LiquidationCandidateQueryResponse liquidationCandidates(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -41,13 +52,20 @@ public class AdminRiskController {
             @RequestParam(value = "sort", required = false) String sort) {
         requireAdmin(adminUserId);
         try {
-            return riskService.liquidationCandidates(RiskRequestBinding.candidates(status, limit, cursor, sort));
+            return riskService.liquidationCandidates(
+                    RiskRequestBinding.candidates(status, limit, cursor, sort));
         } catch (ReadViewUnavailableException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     private String requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin user header is required"); }
+        if (Guards.isBlank(adminUserId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "admin user header is required");
+        }
         return adminUserId.trim();
     }
 }

@@ -16,16 +16,36 @@ public final class ValkeyMarketData {
     private static final long MAX_AGE_MILLIS = 5_000;
     private final StringRedisTemplate redis;
     private final ValkeySnapshotRequests requests;
-    public ValkeyMarketData(StringRedisTemplate redis) { this.redis = redis; requests = new ValkeySnapshotRequests(redis); }
+
+    public ValkeyMarketData(StringRedisTemplate redis) {
+        this.redis = redis;
+        requests = new ValkeySnapshotRequests(redis);
+    }
 
     /** Called only by the router after it has assembled the complete BOOK commit. */
     public void install(RealtimeFrame frame, String epoch, long now) {
-        Guards.rejectIf(frame.kind() != RealtimeFrame.Kind.BOOK || frame.userId() != 0 || !InstrumentIds.valid(frame.instrumentId()) || epoch == null, "invalid public book");
-        String value = epoch + "\n" + now + "\n" + Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame));
-        redis.opsForValue().set(key(frame.productLine(), frame.instrumentId()), value, Duration.ofMillis(MAX_AGE_MILLIS));
+        Guards.rejectIf(
+                frame.kind() != RealtimeFrame.Kind.BOOK
+                        || frame.userId() != 0
+                        || !InstrumentIds.valid(frame.instrumentId())
+                        || epoch == null,
+                "invalid public book");
+        String value =
+                epoch
+                        + "\n"
+                        + now
+                        + "\n"
+                        + Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame));
+        redis.opsForValue()
+                .set(
+                        key(frame.productLine(), frame.instrumentId()),
+                        value,
+                        Duration.ofMillis(MAX_AGE_MILLIS));
     }
+
     public Book requireBook(ProductLine product, String instrumentId) {
-        Guards.rejectIf(product == null || !InstrumentIds.valid(instrumentId), "invalid book identity");
+        Guards.rejectIf(
+                product == null || !InstrumentIds.valid(instrumentId), "invalid book identity");
         long now = System.currentTimeMillis();
         try {
             // REST-only consumers also renew demand; the router coalesces it with WS demand.
@@ -48,15 +68,29 @@ public final class ValkeyMarketData {
             if (receivedAt > readAt || readAt - receivedAt >= MAX_AGE_MILLIS) throw unavailable();
             String payloadBase64 = value.substring(secondNewline + 1);
             var frame = RealtimeFrameCodec.decode(Base64.getDecoder().decode(payloadBase64));
-            if (frame.productLine() != product || frame.kind() != RealtimeFrame.Kind.BOOK || frame.userId() != 0 || !frame.instrumentId().equals(instrumentId)) throw unavailable();
+            if (frame.productLine() != product
+                    || frame.kind() != RealtimeFrame.Kind.BOOK
+                    || frame.userId() != 0
+                    || !frame.instrumentId().equals(instrumentId)) throw unavailable();
             var book = CoreStateQueryCodec.decodeOrderBookView(frame.payload());
-            if (book.levels().stream().anyMatch(level -> !instrumentId.equals(level.instrumentId()))) throw unavailable();
+            if (book.levels().stream()
+                    .anyMatch(level -> !instrumentId.equals(level.instrumentId())))
+                throw unavailable();
             return new Book(book, receivedAt);
-        } catch (org.springframework.dao.DataAccessException | IllegalArgumentException | java.nio.BufferUnderflowException invalid) { throw unavailable(); }
+        } catch (org.springframework.dao.DataAccessException
+                | IllegalArgumentException
+                | java.nio.BufferUnderflowException invalid) {
+            throw unavailable();
+        }
     }
-    private static ReadViewUnavailableException unavailable() { return new ReadViewUnavailableException("MARKET_BOOK_UNAVAILABLE"); }
+
+    private static ReadViewUnavailableException unavailable() {
+        return new ReadViewUnavailableException("MARKET_BOOK_UNAVAILABLE");
+    }
+
     private static String key(ProductLine product, String instrumentId) {
         return "rt:book:{" + product.name() + ":" + instrumentId + "}";
     }
+
     public record Book(CoreOrderBookView view, long refreshedAt) {}
 }

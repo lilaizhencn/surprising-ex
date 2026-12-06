@@ -18,28 +18,41 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class TradingAlgoController {
     private final AlgoOrderService algoOrderService;
+
     @Autowired
-    public TradingAlgoController(AlgoOrderService algoOrderService) { this.algoOrderService = algoOrderService; }
+    public TradingAlgoController(AlgoOrderService algoOrderService) {
+        this.algoOrderService = algoOrderService;
+    }
+
     @PostMapping("/api/v1/trading/orders/algo")
     public AlgoOrderResponse placeAlgo(@RequestBody PlaceAlgoOrderRequest request) {
         try {
             return algoOrderService.place(request);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/api/v1/trading/orders/algo/cancel")
     public AlgoOrderResponse cancelAlgo(@RequestBody CancelAlgoOrderRequest request) {
         try {
             return algoOrderService.cancel(request);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/api/v1/trading/orders/algo/cancel-open")
     public AlgoOrderBatchResponse cancelOpenAlgo(@RequestBody CancelOpenAlgoOrdersRequest request) {
         try {
             return algoOrderService.cancelOpen(request);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/api/v1/trading/orders/algo/open")
     public AlgoOrderQueryResponse openAlgoOrders(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -54,8 +67,11 @@ public class TradingAlgoController {
             instrumentId = Guards.isBlank(instrumentId) ? null : instrumentId;
             if (instrumentId != null) InstrumentIds.parse(instrumentId);
             return algoOrderService.openOrders(userId, instrumentId, limit);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/api/v1/trading/orders/algo/submission")
     public ResponseEntity<AlgoOrderSubmissionResponse> algoSubmission(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -65,15 +81,26 @@ public class TradingAlgoController {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
         try {
             Guards.rejectIf(userId <= 0, "userId must be positive");
-            Guards.rejectIf(Guards.isBlank(clientAlgoOrderId) || clientAlgoOrderId.trim().length() > 64, "clientAlgoOrderId is required and must be at most 64 characters");
+            Guards.rejectIf(
+                    Guards.isBlank(clientAlgoOrderId) || clientAlgoOrderId.trim().length() > 64,
+                    "clientAlgoOrderId is required and must be at most 64 characters");
             var result = algoOrderService.submission(userId, clientAlgoOrderId.trim());
-            return ResponseEntity.status("TERMINAL".equals(result.outcome()) ? HttpStatus.OK : HttpStatus.ACCEPTED).cacheControl(CacheControl.noStore()).body(result);
+            return ResponseEntity.status(
+                            "TERMINAL".equals(result.outcome())
+                                    ? HttpStatus.OK
+                                    : HttpStatus.ACCEPTED)
+                    .cacheControl(CacheControl.noStore())
+                    .body(result);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (DataAccessException | IllegalStateException ex) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "committed algo creation result is unavailable", ex);
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "committed algo creation result is unavailable",
+                    ex);
         }
     }
+
     @GetMapping("/api/v1/trading/orders/algo/{algoOrderId}")
     public AlgoOrderResponse getAlgo(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -89,6 +116,8 @@ public class TradingAlgoController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, missing.getMessage(), missing);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
+        }
     }
 }

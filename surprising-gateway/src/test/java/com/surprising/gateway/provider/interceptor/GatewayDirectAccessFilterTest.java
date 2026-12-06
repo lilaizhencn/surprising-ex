@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.GatewayApiKeyService;
@@ -38,14 +37,18 @@ class GatewayDirectAccessFilterTest {
         return p;
     }
 
-    private GatewayDirectAccessFilter filter(AuthService authService,
-                                             GatewayApiKeyService apiKeys,
-                                             AdminApprovalService adminApproval) {
+    private GatewayDirectAccessFilter filter(
+            AuthService authService,
+            GatewayApiKeyService apiKeys,
+            AdminApprovalService adminApproval) {
         GatewayProductServices products = mock(GatewayProductServices.class);
-        when(products.enabled()).thenReturn(List.of(ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL));
+        when(products.enabled())
+                .thenReturn(List.of(ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL));
         doThrow(new ProductUnavailableException(ProductLine.OPTION))
-                .when(products).requireEnabled(ProductLine.OPTION);
-        var selection = new GatewayProductSelection(products, new tools.jackson.databind.ObjectMapper());
+                .when(products)
+                .requireEnabled(ProductLine.OPTION);
+        var selection =
+                new GatewayProductSelection(products, new tools.jackson.databind.ObjectMapper());
         return new GatewayDirectAccessFilter(
                 new GatewayProperties(),
                 authService,
@@ -55,17 +58,19 @@ class GatewayDirectAccessFilterTest {
     }
 
     private GatewayDirectAccessFilter filter(AuthService authService) {
-        return filter(authService, mock(GatewayApiKeyService.class), mock(AdminApprovalService.class));
+        return filter(
+                authService, mock(GatewayApiKeyService.class), mock(AdminApprovalService.class));
     }
 
     @Test
     void publicDirectRouteInjectsProductLineAndStripsSpoofedIdentityHeaders() throws Exception {
         var f = filter(mock(AuthService.class));
-        for (String path : List.of(
-                "/api/v1/price/index/latest",
-                "/api/v1/price/mark/latest",
-                "/api/v1/candlestick/trades/recent",
-                "/api/v1/funding/rates/latest")) {
+        for (String path :
+                List.of(
+                        "/api/v1/price/index/latest",
+                        "/api/v1/price/mark/latest",
+                        "/api/v1/candlestick/trades/recent",
+                        "/api/v1/funding/rates/latest")) {
             var req = new MockHttpServletRequest("GET", path);
             req.setParameter("instrumentId", "604");
             req.setParameter("productLine", "LINEAR_PERPETUAL");
@@ -77,13 +82,14 @@ class GatewayDirectAccessFilterTest {
             var seenUser = new AtomicReference<String>("sentinel");
             var seenAdmin = new AtomicReference<String>("sentinel");
             var seenRoles = new AtomicReference<String>("sentinel");
-            FilterChain chain = (r, s) -> {
-                var http = (HttpServletRequest) r;
-                seenProduct.set(http.getHeader("X-Product-Line"));
-                seenUser.set(http.getHeader("X-User-Id"));
-                seenAdmin.set(http.getHeader("X-Admin-User-Id"));
-                seenRoles.set(http.getHeader("X-Admin-Roles"));
-            };
+            FilterChain chain =
+                    (r, s) -> {
+                        var http = (HttpServletRequest) r;
+                        seenProduct.set(http.getHeader("X-Product-Line"));
+                        seenUser.set(http.getHeader("X-User-Id"));
+                        seenAdmin.set(http.getHeader("X-Admin-User-Id"));
+                        seenRoles.set(http.getHeader("X-Admin-Roles"));
+                    };
 
             f.doFilter(req, res, chain);
             assertThat(res.getStatus()).isEqualTo(200);
@@ -136,15 +142,23 @@ class GatewayDirectAccessFilterTest {
     @Test
     void privateRoutesRequireAuthAndEnforceUserOwnership() throws Exception {
         AuthService auth = mock(AuthService.class);
-        when(auth.authenticateBearer("Bearer tok4")).thenReturn(new JwtPrincipal(
-                4L, "u4", "NORMAL", List.of("USER"), Instant.now().plusSeconds(60), 1L));
+        when(auth.authenticateBearer("Bearer tok4"))
+                .thenReturn(
+                        new JwtPrincipal(
+                                4L,
+                                "u4",
+                                "NORMAL",
+                                List.of("USER"),
+                                Instant.now().plusSeconds(60),
+                                1L));
         var f = filter(auth);
 
-        for (String path : List.of(
-                "/api/v1/risk/account/latest",
-                "/api/v1/liquidations/orders",
-                "/api/v1/insurance/fund",
-                "/api/v1/adl/events")) {
+        for (String path :
+                List.of(
+                        "/api/v1/risk/account/latest",
+                        "/api/v1/liquidations/orders",
+                        "/api/v1/insurance/fund",
+                        "/api/v1/adl/events")) {
             var unauthReq = new MockHttpServletRequest("GET", path);
             unauthReq.setParameter("productLine", "LINEAR_PERPETUAL");
             var unauthRes = new MockHttpServletResponse();
@@ -170,11 +184,14 @@ class GatewayDirectAccessFilterTest {
         var okRes = new MockHttpServletResponse();
         var seenUser = new AtomicReference<String>();
         var seenAdmin = new AtomicReference<String>("sentinel");
-        f.doFilter(okReq, okRes, (r, s) -> {
-            var http = (HttpServletRequest) r;
-            seenUser.set(http.getHeader("X-User-Id"));
-            seenAdmin.set(http.getHeader("X-Admin-User-Id"));
-        });
+        f.doFilter(
+                okReq,
+                okRes,
+                (r, s) -> {
+                    var http = (HttpServletRequest) r;
+                    seenUser.set(http.getHeader("X-User-Id"));
+                    seenAdmin.set(http.getHeader("X-Admin-User-Id"));
+                });
         assertThat(okRes.getStatus()).isEqualTo(200);
         assertThat(seenUser.get()).isEqualTo("4");
         assertThat(seenAdmin.get()).isNull();
@@ -202,13 +219,19 @@ class GatewayDirectAccessFilterTest {
         assertThat(writeRes.getStatus()).isEqualTo(403);
 
         var readReq = new MockHttpServletRequest("GET", "/api/v1/risk/account/latest");
-        readReq.setQueryString("productLine=LINEAR_PERPETUAL&userId=77&timestamp=" + System.currentTimeMillis() + "&signature=sig");
+        readReq.setQueryString(
+                "productLine=LINEAR_PERPETUAL&userId=77&timestamp="
+                        + System.currentTimeMillis()
+                        + "&signature=sig");
         readReq.setParameter("productLine", "LINEAR_PERPETUAL");
         readReq.setParameter("userId", "77");
         readReq.addHeader("X-API-Key", "sx_test_key_1234567890123456");
         var readRes = new MockHttpServletResponse();
         var seenUser = new AtomicReference<String>();
-        f.doFilter(readReq, readRes, (r, s) -> seenUser.set(((HttpServletRequest) r).getHeader("X-User-Id")));
+        f.doFilter(
+                readReq,
+                readRes,
+                (r, s) -> seenUser.set(((HttpServletRequest) r).getHeader("X-User-Id")));
         assertThat(readRes.getStatus()).isEqualTo(200);
         assertThat(seenUser.get()).isEqualTo("77");
     }
@@ -216,12 +239,27 @@ class GatewayDirectAccessFilterTest {
     @Test
     void adminDirectRoutesEnforceRolePermissionApprovalAndAudit() throws Exception {
         AuthService auth = mock(AuthService.class);
-        when(auth.authenticateBearer("Bearer userTok")).thenReturn(new JwtPrincipal(
-                4L, "u4", "NORMAL", List.of("USER"), Instant.now().plusSeconds(60), 1L));
-        when(auth.authenticateBearer("Bearer adminTok")).thenReturn(new JwtPrincipal(
-                3L, "admin3", "NORMAL", List.of("ADMIN"), Instant.now().plusSeconds(60), 2L));
+        when(auth.authenticateBearer("Bearer userTok"))
+                .thenReturn(
+                        new JwtPrincipal(
+                                4L,
+                                "u4",
+                                "NORMAL",
+                                List.of("USER"),
+                                Instant.now().plusSeconds(60),
+                                1L));
+        when(auth.authenticateBearer("Bearer adminTok"))
+                .thenReturn(
+                        new JwtPrincipal(
+                                3L,
+                                "admin3",
+                                "NORMAL",
+                                List.of("ADMIN"),
+                                Instant.now().plusSeconds(60),
+                                2L));
         AdminApprovalService approval = mock(AdminApprovalService.class);
-        when(approval.requiresGatewayApproval("risk-admin", "POST", "/api/v1/admin/risk/limits", true))
+        when(approval.requiresGatewayApproval(
+                        "risk-admin", "POST", "/api/v1/admin/risk/limits", true))
                 .thenReturn(true);
 
         var f = filter(auth, mock(GatewayApiKeyService.class), approval);
@@ -247,22 +285,37 @@ class GatewayDirectAccessFilterTest {
         var okRes = new MockHttpServletResponse();
         var seenAdmin = new AtomicReference<String>();
         var seenRoles = new AtomicReference<String>();
-        f.doFilter(okReq, okRes, (r, s) -> {
-            var http = (HttpServletRequest) r;
-            seenAdmin.set(http.getHeader("X-Admin-User-Id"));
-            seenRoles.set(http.getHeader("X-Admin-Roles"));
-        });
+        f.doFilter(
+                okReq,
+                okRes,
+                (r, s) -> {
+                    var http = (HttpServletRequest) r;
+                    seenAdmin.set(http.getHeader("X-Admin-User-Id"));
+                    seenRoles.set(http.getHeader("X-Admin-Roles"));
+                });
         assertThat(okRes.getStatus()).isEqualTo(200);
         assertThat(seenAdmin.get()).isEqualTo("3");
         assertThat(seenRoles.get()).isEqualTo("ADMIN");
-        verify(auth, times(2)).requireAdminPermission(3L, List.of("ADMIN"), "admin.gateway.risk-admin.write");
-        verify(approval).consumeGatewayApproval(eq(88L), eq(3L), eq("risk-admin"), eq("POST"),
-                eq("/api/v1/admin/risk/limits"), any(), any(), any());
+        verify(auth, times(2))
+                .requireAdminPermission(3L, List.of("ADMIN"), "admin.gateway.risk-admin.write");
+        verify(approval)
+                .consumeGatewayApproval(
+                        eq(88L),
+                        eq(3L),
+                        eq("risk-admin"),
+                        eq("POST"),
+                        eq("/api/v1/admin/risk/limits"),
+                        any(),
+                        any(),
+                        any());
         verify(approval, times(2)).recordGatewayOperation(any(AdminOperationRecord.class));
 
         doThrow(new IllegalStateException("missing permission"))
-                .when(auth).requireAdminPermission(3L, List.of("ADMIN"), "admin.gateway.liquidation-admin.read");
-        var forbiddenAdminReq = new MockHttpServletRequest("GET", "/api/v1/admin/liquidations/jobs");
+                .when(auth)
+                .requireAdminPermission(
+                        3L, List.of("ADMIN"), "admin.gateway.liquidation-admin.read");
+        var forbiddenAdminReq =
+                new MockHttpServletRequest("GET", "/api/v1/admin/liquidations/jobs");
         forbiddenAdminReq.setParameter("productLine", "LINEAR_PERPETUAL");
         forbiddenAdminReq.addHeader("Authorization", "Bearer adminTok");
         var forbiddenAdminRes = new MockHttpServletResponse();
@@ -273,18 +326,31 @@ class GatewayDirectAccessFilterTest {
         wsAdminReq.addHeader("Authorization", "Bearer adminTok");
         var wsAdminRes = new MockHttpServletResponse();
         var seenWsAdmin = new AtomicReference<String>();
-        f.doFilter(wsAdminReq, wsAdminRes, (r, s) -> seenWsAdmin.set(((HttpServletRequest) r).getHeader("X-Admin-User-Id")));
+        f.doFilter(
+                wsAdminReq,
+                wsAdminRes,
+                (r, s) -> seenWsAdmin.set(((HttpServletRequest) r).getHeader("X-Admin-User-Id")));
         assertThat(wsAdminRes.getStatus()).isEqualTo(200);
         assertThat(seenWsAdmin.get()).isEqualTo("3");
-        verify(auth).requireAdminPermission(3L, List.of("ADMIN"), "admin.gateway.websocket-admin.read");
+        verify(auth)
+                .requireAdminPermission(3L, List.of("ADMIN"), "admin.gateway.websocket-admin.read");
     }
 
     @Test
     void frozenSubAccountBearerCannotTrade() throws Exception {
         AuthService auth = mock(AuthService.class);
-        when(auth.authenticateBearer("Bearer subTok")).thenReturn(new JwtPrincipal(
-                2001L, "sub_1001_trader1", "NORMAL", List.of("USER"), Instant.now().plusSeconds(60), 9L));
-        doThrow(new IllegalStateException("sub-account is not active")).when(auth).requireSubAccountWrite(2001L);
+        when(auth.authenticateBearer("Bearer subTok"))
+                .thenReturn(
+                        new JwtPrincipal(
+                                2001L,
+                                "sub_1001_trader1",
+                                "NORMAL",
+                                List.of("USER"),
+                                Instant.now().plusSeconds(60),
+                                9L));
+        doThrow(new IllegalStateException("sub-account is not active"))
+                .when(auth)
+                .requireSubAccountWrite(2001L);
         var f = filter(auth);
         var req = new MockHttpServletRequest("POST", "/api/v1/trading/orders");
         req.setParameter("productLine", "SPOT");
@@ -299,8 +365,16 @@ class GatewayDirectAccessFilterTest {
     @Test
     void switchedOperatingAccountIsInjectedAndFrozenWritesAreRejected() throws Exception {
         AuthService auth = mock(AuthService.class);
-        when(auth.authenticateBearer("Bearer parentTok")).thenReturn(new JwtPrincipal(
-                1001L, "parent", "NORMAL", List.of("USER"), Instant.now().plusSeconds(60), 9L, 2001L));
+        when(auth.authenticateBearer("Bearer parentTok"))
+                .thenReturn(
+                        new JwtPrincipal(
+                                1001L,
+                                "parent",
+                                "NORMAL",
+                                List.of("USER"),
+                                Instant.now().plusSeconds(60),
+                                9L,
+                                2001L));
         var f = filter(auth);
 
         var readReq = new MockHttpServletRequest("GET", "/api/v1/trading/orders");
@@ -309,11 +383,16 @@ class GatewayDirectAccessFilterTest {
         readReq.addHeader("Authorization", "Bearer parentTok");
         var readRes = new MockHttpServletResponse();
         var seenUser = new java.util.concurrent.atomic.AtomicReference<String>();
-        f.doFilter(readReq, readRes, (r, s) -> seenUser.set(((HttpServletRequest) r).getHeader("X-User-Id")));
+        f.doFilter(
+                readReq,
+                readRes,
+                (r, s) -> seenUser.set(((HttpServletRequest) r).getHeader("X-User-Id")));
         assertThat(readRes.getStatus()).isEqualTo(200);
         assertThat(seenUser.get()).isEqualTo("2001");
 
-        doThrow(new IllegalStateException("sub-account is not active")).when(auth).requireSubAccountWrite(2001L);
+        doThrow(new IllegalStateException("sub-account is not active"))
+                .when(auth)
+                .requireSubAccountWrite(2001L);
         var writeReq = new MockHttpServletRequest("POST", "/api/v1/trading/orders");
         writeReq.setParameter("productLine", "SPOT");
         writeReq.addHeader("Authorization", "Bearer parentTok");

@@ -20,14 +20,22 @@ public class TelegramIdentityBinder {
     private final GatewayUserRepository userRows;
     private final AuthState authState;
     private final AuthStateSync sync;
-    public TelegramIdentityBinder(TelegramIdentityRepository identities, AuthPersistenceService users, GatewayUserRepository userRows, AuthState authState, AuthStateSync sync) {
+
+    public TelegramIdentityBinder(
+            TelegramIdentityRepository identities,
+            AuthPersistenceService users,
+            GatewayUserRepository userRows,
+            AuthState authState,
+            AuthStateSync sync) {
         this.identities = identities;
         this.users = users;
         this.userRows = userRows;
         this.authState = authState;
         this.sync = sync;
     }
-    @Transactional public long bind(String subject, String nicknameIfNew) {
+
+    @Transactional
+    public long bind(String subject, String nicknameIfNew) {
         Guards.rejectStateIf(identities.revoked(subject), "telegram identity was unbound");
         var existing = identities.find(subject);
         if (existing.isPresent()) {
@@ -56,33 +64,52 @@ public class TelegramIdentityBinder {
     }
 
     /** 明确解绑会保留持久撤销记录；/start 不会把已解绑关系自动复活。 */
-    @Transactional public void unbind(String subject) {
+    @Transactional
+    public void unbind(String subject) {
         authState.deleteTelegramIdentity(subject); // 存储故障则不提交解绑
         var userId = identities.revoke(subject, Instant.now());
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { authState.deleteTelegramIdentity(subject); userId.ifPresent(sync::reloadCommittedUser); }
-            });
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            authState.deleteTelegramIdentity(subject);
+                            userId.ifPresent(sync::reloadCommittedUser);
+                        }
+                    });
         } else userId.ifPresent(sync::reloadCommittedUser);
     }
+
     private void requireActiveUser(long userId) {
-        var user=userRows.find(userId).orElseThrow(()->new IllegalArgumentException("telegram user is unavailable"));
+        var user =
+                userRows.find(userId)
+                        .orElseThrow(
+                                () -> new IllegalArgumentException("telegram user is unavailable"));
         Guards.rejectStateIf("FROZEN".equals(user.status()), "user is not active");
     }
+
     private long register(String subject, String nicknameIfNew) {
         Instant now = Instant.now();
         log.info("New Telegram user auto-registration: subject={}", subject);
         var user = users.createUser(null, null, null, now);
         users.ensureDefaultRole(user.userId(), now);
         identities.bind(subject, user.userId(), now);
-        if (Guards.hasText(nicknameIfNew)) { userRows.updateNickname(user.userId(), nicknameIfNew, now); }
+        if (Guards.hasText(nicknameIfNew)) {
+            userRows.updateNickname(user.userId(), nicknameIfNew, now);
+        }
         return user.userId();
     }
+
     private void rememberAfterCommit(String subject, long userId) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCommit() { sync.reloadCommittedUser(userId); authState.putTelegramIdentity(subject, userId); }
-            });
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            sync.reloadCommittedUser(userId);
+                            authState.putTelegramIdentity(subject, userId);
+                        }
+                    });
             return;
         }
         sync.reloadCommittedUser(userId);

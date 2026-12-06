@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.aeron.protocol.CoreMessage;
 import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
+import com.surprising.aeron.protocol.CoreResponse;
 import com.surprising.product.api.ProductLine;
 import io.aeron.Publication;
 import java.time.Duration;
@@ -86,15 +86,23 @@ class AeronClientPollingIdleTest {
     }
 
     private static AeronClientPool pool(WaitingSession session) {
-        return new AeronClientPool("poll-idle", ProductLine.SPOT,
-                List.of("localhost", "localhost", "localhost"), "localhost", Duration.ofSeconds(10),
-                "poll-idle", "epoch", new AeronClientCapacity(1, 1, 8, 8, 1, 1, 32),
-                () -> session, true);
+        return new AeronClientPool(
+                "poll-idle",
+                ProductLine.SPOT,
+                List.of("localhost", "localhost", "localhost"),
+                "localhost",
+                Duration.ofSeconds(10),
+                "poll-idle",
+                "epoch",
+                new AeronClientCapacity(1, 1, 8, 8, 1, 1, 32),
+                () -> session,
+                true);
     }
 
     private static void awaitParked(WaitingSession session) throws Exception {
         // Observe the real dispatcher park, rather than relying on a CPU-speed threshold.
-        await(() -> session.thread != null && session.thread.getState() == Thread.State.TIMED_WAITING);
+        await(() ->
+                session.thread != null && session.thread.getState() == Thread.State.TIMED_WAITING);
     }
 
     private static void await(BooleanSupplier condition) throws Exception {
@@ -132,19 +140,30 @@ class AeronClientPollingIdleTest {
         }
 
         public void drainResponses(BiConsumer<Long, CoreResponse> consumer) {
-            if (previousConsumer != null && previousConsumer != consumer) consumerChanges.incrementAndGet();
+            if (previousConsumer != null && previousConsumer != consumer)
+                consumerChanges.incrementAndGet();
             previousConsumer = consumer;
             drains.incrementAndGet();
             if (release.get() && admitted != null) {
                 var message = admitted;
                 admitted = null;
-                consumer.accept(message.header().correlationId(), new CoreResponse(ResponseStatus.OK, 1));
+                consumer.accept(
+                        message.header().correlationId(), new CoreResponse(ResponseStatus.OK, 1));
             }
         }
 
-        public RuntimeException sessionFailure() { return null; }
-        public boolean connected() { return connected.get(); }
-        public boolean keepAlive() { return true; }
+        public RuntimeException sessionFailure() {
+            return null;
+        }
+
+        public boolean connected() {
+            return connected.get();
+        }
+
+        public boolean keepAlive() {
+            return true;
+        }
+
         public void close() {}
     }
 }

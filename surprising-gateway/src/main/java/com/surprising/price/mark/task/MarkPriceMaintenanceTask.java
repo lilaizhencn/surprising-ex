@@ -4,13 +4,17 @@ import com.surprising.price.mark.service.MarkPriceService;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.stereotype.Component;
 
-/**
- * 标记价格模块定时任务入口，只负责调用服务层。
- */
+/** 标记价格模块定时任务入口，只负责调用服务层。 */
 @Component
 @DependsOn("priceBusinessSettingsService")
 public class MarkPriceMaintenanceTask {
     private final MarkPriceService markPriceService;
-    public MarkPriceMaintenanceTask(MarkPriceService markPriceService) { this.markPriceService = markPriceService; }
-    public void publishMarkPrices() { markPriceService.publishMarkPrices(); }
+
+    public MarkPriceMaintenanceTask(MarkPriceService markPriceService) {
+        this.markPriceService = markPriceService;
+    }
+
+    public void publishMarkPrices() {
+        markPriceService.publishMarkPrices();
+    }
 }

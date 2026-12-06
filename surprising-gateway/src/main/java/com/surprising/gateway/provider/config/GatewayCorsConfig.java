@@ -8,9 +8,11 @@ import org.springframework.web.cors.*;
 @Configuration(proxyBeanMethods = false)
 public class GatewayCorsConfig {
     @Bean("gatewayCorsSource")
-    public CorsConfigurationSource gatewayCorsSource(GatewayProperties properties, WebSocketProperties websocket) {
+    public CorsConfigurationSource gatewayCorsSource(
+            GatewayProperties properties, WebSocketProperties websocket) {
         var rest = new CorsConfiguration();
-        var origins = new java.util.LinkedHashSet<>(properties.getSecurity().getCorsAllowedOrigins());
+        var origins =
+                new java.util.LinkedHashSet<>(properties.getSecurity().getCorsAllowedOrigins());
         origins.addAll(properties.getSecurity().getAdminBrowserAllowedOrigins());
         rest.setAllowedOrigins(List.copyOf(origins));
         rest.setAllowedMethods(List.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
@@ -23,7 +25,8 @@ public class GatewayCorsConfig {
             source.registerCorsConfiguration(path, rest);
         var ws = new CorsConfiguration();
         ws.setAllowedOriginPatterns(websocket.getSecurity().getAllowedOrigins());
-        ws.setAllowedMethods(List.of("GET")); ws.setAllowedHeaders(List.of("*"));
+        ws.setAllowedMethods(List.of("GET"));
+        ws.setAllowedHeaders(List.of("*"));
         source.registerCorsConfiguration("/ws/v1", ws);
         return source;
     }

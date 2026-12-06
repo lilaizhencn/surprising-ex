@@ -6,13 +6,42 @@ import java.net.URI;
 import java.util.*;
 
 /** 完整价格业务规则；构造时验证领域不变量，因此数据库损坏也不能安装到运行状态。 */
-public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAgeMs, BigDecimal indexOutlierThreshold,
-        int indexMinValidSources, int indexScale, long conversionCacheTtlMs, long markPublishIntervalMs, long markBasisWindowMs,
-        long markMaxInputAgeMs, BigDecimal markClampRatio, int defaultFundingIntervalHours, int markScale, boolean websocketEnabled,
-        boolean restFallbackEnabled, long connectionRefreshDelayMs, boolean indexCoordinationEnabled, long indexLeaseDurationMs,
-        boolean markCoordinationEnabled, long markLeaseDurationMs, boolean fiatEnabled, long fiatRefreshDelayMs, long fiatStaleAfterMs,
-        String fiatBaseUrl, String fiatPath, String fiatBaseCurrency, List<String> fiatQuoteCurrencies, boolean stableEnabled,
-        long stableRefreshDelayMs, long stableStaleAfterMs, String stableCurrency, String stableFiatCurrency, String stableBaseUrl, String stablePath, String stableParser, BigDecimal stableFallbackRate) {
+public record PriceBusinessSettings(
+        long indexPollDelayMs,
+        long indexMaxSourceAgeMs,
+        BigDecimal indexOutlierThreshold,
+        int indexMinValidSources,
+        int indexScale,
+        long conversionCacheTtlMs,
+        long markPublishIntervalMs,
+        long markBasisWindowMs,
+        long markMaxInputAgeMs,
+        BigDecimal markClampRatio,
+        int defaultFundingIntervalHours,
+        int markScale,
+        boolean websocketEnabled,
+        boolean restFallbackEnabled,
+        long connectionRefreshDelayMs,
+        boolean indexCoordinationEnabled,
+        long indexLeaseDurationMs,
+        boolean markCoordinationEnabled,
+        long markLeaseDurationMs,
+        boolean fiatEnabled,
+        long fiatRefreshDelayMs,
+        long fiatStaleAfterMs,
+        String fiatBaseUrl,
+        String fiatPath,
+        String fiatBaseCurrency,
+        List<String> fiatQuoteCurrencies,
+        boolean stableEnabled,
+        long stableRefreshDelayMs,
+        long stableStaleAfterMs,
+        String stableCurrency,
+        String stableFiatCurrency,
+        String stableBaseUrl,
+        String stablePath,
+        String stableParser,
+        BigDecimal stableFallbackRate) {
     public PriceBusinessSettings {
         range("indexPollDelayMs", indexPollDelayMs, 50, 1000);
         range("indexMaxSourceAgeMs", indexMaxSourceAgeMs, 100, 600000);
@@ -42,36 +71,101 @@ public record PriceBusinessSettings(long indexPollDelayMs, long indexMaxSourceAg
         text("stablePath", stablePath, 0, 1024);
         text("stableParser", stableParser, 1, 64);
         decimal("stableFallbackRate", stableFallbackRate, 1000000);
-        Guards.rejectIf(fiatQuoteCurrencies == null || fiatQuoteCurrencies.size() > 100, "fiatQuoteCurrencies must contain at most 100 currency codes");
+        Guards.rejectIf(
+                fiatQuoteCurrencies == null || fiatQuoteCurrencies.size() > 100,
+                "fiatQuoteCurrencies must contain at most 100 currency codes");
         fiatQuoteCurrencies = List.copyOf(fiatQuoteCurrencies);
-        currency(fiatBaseCurrency); currency(stableCurrency); currency(stableFiatCurrency);
+        currency(fiatBaseCurrency);
+        currency(stableCurrency);
+        currency(stableFiatCurrency);
         var seen = new HashSet<String>();
-        for (var value : fiatQuoteCurrencies) { currency(value); Guards.rejectIf(!seen.add(value), "duplicate fiat currency"); }
-        if (fiatEnabled) { endpoint(fiatBaseUrl, fiatPath, "fiat"); Guards.rejectIf(seen.isEmpty(), "fiatQuoteCurrencies required when enabled"); }
+        for (var value : fiatQuoteCurrencies) {
+            currency(value);
+            Guards.rejectIf(!seen.add(value), "duplicate fiat currency");
+        }
+        if (fiatEnabled) {
+            endpoint(fiatBaseUrl, fiatPath, "fiat");
+            Guards.rejectIf(seen.isEmpty(), "fiatQuoteCurrencies required when enabled");
+        }
         if (stableEnabled) {
             Guards.rejectIf(!fiatEnabled, "stable feed requires fiat conversion enabled");
             endpoint(stableBaseUrl, stablePath, "stable");
         }
-        Guards.rejectIf(!Set.of("COINBASE_TICKER", "BINANCE_BOOK_TICKER", "OKX_TICKER", "BYBIT_TICKER").contains(stableParser), "unsupported stableParser");
+        Guards.rejectIf(
+                !Set.of("COINBASE_TICKER", "BINANCE_BOOK_TICKER", "OKX_TICKER", "BYBIT_TICKER")
+                        .contains(stableParser),
+                "unsupported stableParser");
     }
+
     public static PriceBusinessSettings initial() {
-        return new PriceBusinessSettings(1000L, 5000L, new BigDecimal("0.01"), 3, 18, 30000L, 1000L, 60000L, 15000L, new BigDecimal("0.03"),
-                8, 18, true, false, 1000L, true, 15000L, true, 15000L, false, 3600000L, 108000000L, "", "", "USD", List.of(), false, 10000L,
-                300000L, "USDT", "USD", "", "", "COINBASE_TICKER", new BigDecimal("0"));
+        return new PriceBusinessSettings(
+                1000L,
+                5000L,
+                new BigDecimal("0.01"),
+                3,
+                18,
+                30000L,
+                1000L,
+                60000L,
+                15000L,
+                new BigDecimal("0.03"),
+                8,
+                18,
+                true,
+                false,
+                1000L,
+                true,
+                15000L,
+                true,
+                15000L,
+                false,
+                3600000L,
+                108000000L,
+                "",
+                "",
+                "USD",
+                List.of(),
+                false,
+                10000L,
+                300000L,
+                "USDT",
+                "USD",
+                "",
+                "",
+                "COINBASE_TICKER",
+                new BigDecimal("0"));
     }
-    private static void range(String name, long value, long min, long max) { Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]"); }
+
+    private static void range(String name, long value, long min, long max) {
+        Guards.rejectIf(value < min || value > max, name + " outside [" + min + "," + max + "]");
+    }
+
     private static void decimal(String name, BigDecimal value, long max) {
-        Guards.rejectIf(value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0, () -> name + " outside [0," + max + "]");
+        Guards.rejectIf(
+                value == null || value.signum() < 0 || value.compareTo(BigDecimal.valueOf(max)) > 0,
+                () -> name + " outside [0," + max + "]");
     }
+
     private static void text(String name, String value, int min, int max) {
-        Guards.rejectIf(value == null || value.length() < min || value.length() > max, () -> name + " length outside [" + min + "," + max + "]");
+        Guards.rejectIf(
+                value == null || value.length() < min || value.length() > max,
+                () -> name + " length outside [" + min + "," + max + "]");
     }
+
     private static void currency(String value) {
         if (value == null || !value.matches("[A-Z][A-Z0-9]{1,15}"))
             throw new IllegalArgumentException("invalid currency: " + value);
     }
+
     private static void endpoint(String baseUrl, String path, String prefix) {
         var uri = URI.create(baseUrl);
-        Guards.rejectIf(!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) || uri.getHost() == null || uri.getUserInfo() != null || uri.getQuery() != null || uri.getFragment() != null || !path.startsWith("/"), () -> "invalid " + prefix + " feed endpoint");
+        Guards.rejectIf(
+                !("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
+                        || uri.getHost() == null
+                        || uri.getUserInfo() != null
+                        || uri.getQuery() != null
+                        || uri.getFragment() != null
+                        || !path.startsWith("/"),
+                () -> "invalid " + prefix + " feed endpoint");
     }
 }

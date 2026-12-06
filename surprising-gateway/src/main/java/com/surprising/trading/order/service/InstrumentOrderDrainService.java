@@ -19,28 +19,51 @@ public class InstrumentOrderDrainService {
     private final AlgoOrderService algoOrderService;
     private final TriggerOrderService triggerOrderService;
     private final ApplicationEventPublisher eventPublisher;
+
     @Autowired
-    public InstrumentOrderDrainService(TradingOrderProperties properties, OrderAdminService orderAdminService,
-                                       AlgoOrderService algoOrderService, TriggerOrderService triggerOrderService, ApplicationEventPublisher eventPublisher) {
+    public InstrumentOrderDrainService(
+            TradingOrderProperties properties,
+            OrderAdminService orderAdminService,
+            AlgoOrderService algoOrderService,
+            TriggerOrderService triggerOrderService,
+            ApplicationEventPublisher eventPublisher) {
         this.properties = properties;
         this.orderAdminService = orderAdminService;
         this.algoOrderService = algoOrderService;
         this.triggerOrderService = triggerOrderService;
         this.eventPublisher = eventPublisher;
     }
-    @EventListener public void onInstrumentEvent(InstrumentEvent event) {
-        if (event != null) { drain(event); }
+
+    @EventListener
+    public void onInstrumentEvent(InstrumentEvent event) {
+        if (event != null) {
+            drain(event);
+        }
     }
+
     public void drain(InstrumentEvent event) {
-        if (event.status() != InstrumentStatus.SETTLING || event.productLine() != properties.getProductLine()) { return; }
+        if (event.status() != InstrumentStatus.SETTLING
+                || event.productLine() != properties.getProductLine()) {
+            return;
+        }
         String instrumentId = Integer.toString(event.instrumentId());
         algoOrderService.cancelLifecycleOrders(instrumentId, BATCH_SIZE);
         triggerOrderService.cancelLifecycleOrders(instrumentId, BATCH_SIZE);
         orderAdminService.requestLifecycleCancellation(instrumentId, BATCH_SIZE);
-        Guards.rejectStateIf(algoOrderService.hasLifecycleActiveOrders(instrumentId) || triggerOrderService.hasLifecycleActiveOrders(instrumentId) || orderAdminService.hasLifecycleActiveOrders(instrumentId), () -> "订单尚未完成到期清理: " + instrumentId);
+        Guards.rejectStateIf(
+                algoOrderService.hasLifecycleActiveOrders(instrumentId)
+                        || triggerOrderService.hasLifecycleActiveOrders(instrumentId)
+                        || orderAdminService.hasLifecycleActiveOrders(instrumentId),
+                () -> "订单尚未完成到期清理: " + instrumentId);
         if (eventPublisher != null) {
-            eventPublisher.publishEvent(new InstrumentLifecycleDrainEvent(InstrumentLifecycleDrainEvent.CURRENT_SCHEMA_VERSION,
-                    instrumentId, event.changeId(), properties.getProductLine(), InstrumentLifecycleDrainComponent.ORDER, Instant.now()));
+            eventPublisher.publishEvent(
+                    new InstrumentLifecycleDrainEvent(
+                            InstrumentLifecycleDrainEvent.CURRENT_SCHEMA_VERSION,
+                            instrumentId,
+                            event.changeId(),
+                            properties.getProductLine(),
+                            InstrumentLifecycleDrainComponent.ORDER,
+                            Instant.now()));
         }
     }
 }

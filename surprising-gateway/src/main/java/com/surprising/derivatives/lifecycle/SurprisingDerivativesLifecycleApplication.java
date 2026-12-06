@@ -6,5 +6,4 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration("derivativesLifecycleConfiguration")
 @EnableConfigurationProperties(RiskProperties.class)
-public class SurprisingDerivativesLifecycleApplication {
-}
+public class SurprisingDerivativesLifecycleApplication {}

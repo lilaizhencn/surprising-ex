@@ -2,9 +2,8 @@ package com.surprising.trading.api.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.api.model.PlaceOrderRequest;
+import com.surprising.trading.api.model.TradingApiModels.*;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +19,8 @@ class OrderRpcApiContractTest {
         assertReceipt("cancelBatch", BatchCancelOrdersRequest.class);
     }
 
-    private void assertReceipt(String methodName, Class<?> requestType) throws NoSuchMethodException {
+    private void assertReceipt(String methodName, Class<?> requestType)
+            throws NoSuchMethodException {
         Method method = OrderRpcApi.class.getMethod(methodName, requestType);
         assertThat(method.getReturnType()).as(methodName).isEqualTo(OrderCommandReceipt.class);
     }

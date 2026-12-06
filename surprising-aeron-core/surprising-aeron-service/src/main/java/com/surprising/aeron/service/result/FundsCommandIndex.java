@@ -7,7 +7,12 @@ import java.util.UUID;
 
 /** 已提交资金命令的 Owner 独占内存身份表。Cluster 日志和 Core 快照是恢复来源， 活动命令不访问本地数据库。 */
 public final class FundsCommandIndex implements AutoCloseable {
-    public enum Match { ABSENT, SAME, CONFLICT }
+    public enum Match {
+        ABSENT,
+        SAME,
+        CONFLICT
+    }
+
     private static final int INITIAL_CAPACITY = 1024;
     private long[] high = new long[INITIAL_CAPACITY];
     private long[] low = new long[INITIAL_CAPACITY];
@@ -19,13 +24,24 @@ public final class FundsCommandIndex implements AutoCloseable {
     private int count;
     private Thread owner;
     private boolean closed;
+
     public void bindOwner() {
         Thread current = Thread.currentThread();
         if (owner == null) owner = current;
-        else if (owner != current) throw new IllegalStateException("funds index belongs to bound owner thread");
+        else if (owner != current)
+            throw new IllegalStateException("funds index belongs to bound owner thread");
     }
-    private void assertOwner() { CoreGuards.rejectStateIf(owner != null && owner != Thread.currentThread(), "funds index belongs to bound owner thread"); }
-    public void assertHealthy() { if (closed) throw new IllegalStateException("funds command index is closed"); }
+
+    private void assertOwner() {
+        CoreGuards.rejectStateIf(
+                owner != null && owner != Thread.currentThread(),
+                "funds index belongs to bound owner thread");
+    }
+
+    public void assertHealthy() {
+        if (closed) throw new IllegalStateException("funds command index is closed");
+    }
+
     public CommandFingerprint get(long msb, long lsb) {
         assertHealthy();
         assertOwner();
@@ -38,7 +54,11 @@ public final class FundsCommandIndex implements AutoCloseable {
         writeWord(bytes, 24, fingerprint3[slot]);
         return CommandFingerprint.fromBytes(bytes);
     }
-    public CommandFingerprint get(UUID id) { return id == null ? null : get(id.getMostSignificantBits(), id.getLeastSignificantBits()); }
+
+    public CommandFingerprint get(UUID id) {
+        return id == null ? null : get(id.getMostSignificantBits(), id.getLeastSignificantBits());
+    }
+
     public Match match(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
@@ -47,13 +67,21 @@ public final class FundsCommandIndex implements AutoCloseable {
         if (occupied[slot] == 0) return Match.ABSENT;
         return sameFingerprint(slot, fingerprint) ? Match.SAME : Match.CONFLICT;
     }
+
     public void put(long msb, long lsb, CommandFingerprint fingerprint) {
         assertHealthy();
         assertOwner();
         CoreGuards.rejectIf(fingerprint == null, "funds identity is required");
         int slot = locate(msb, lsb, high, low, occupied);
-        if (occupied[slot] != 0) { CoreGuards.rejectStateIf(!sameFingerprint(slot, fingerprint), "funds command fingerprint conflict"); return; }
-        if (count >= occupied.length * 2 / 3) { reserveNext(); slot = locate(msb, lsb, high, low, occupied); }
+        if (occupied[slot] != 0) {
+            CoreGuards.rejectStateIf(
+                    !sameFingerprint(slot, fingerprint), "funds command fingerprint conflict");
+            return;
+        }
+        if (count >= occupied.length * 2 / 3) {
+            reserveNext();
+            slot = locate(msb, lsb, high, low, occupied);
+        }
         high[slot] = msb;
         low[slot] = lsb;
         fingerprint0[slot] = readWord(fingerprint, 0);
@@ -63,15 +91,18 @@ public final class FundsCommandIndex implements AutoCloseable {
         occupied[slot] = 1;
         count++;
     }
+
     public void put(UUID id, CommandFingerprint fingerprint) {
         CoreGuards.rejectIf(id == null, "funds identity is required");
         put(id.getMostSignificantBits(), id.getLeastSignificantBits(), fingerprint);
     }
+
     public void reserveNext() {
         assertHealthy();
         assertOwner();
         if (count >= occupied.length * 2 / 3) grow();
     }
+
     public void write(DataOutput output) throws IOException {
         assertHealthy();
         output.writeInt(count);
@@ -108,22 +139,33 @@ public final class FundsCommandIndex implements AutoCloseable {
             output.writeLong(fingerprint3[slot]);
         }
     }
-    private int uuidByte(int slot, int pass) { long word = pass < 8 ? low[slot] : high[slot]; return (int) (word >>> ((pass & 7) * 8)) & 0xff; }
+
+    private int uuidByte(int slot, int pass) {
+        long word = pass < 8 ? low[slot] : high[slot];
+        return (int) (word >>> ((pass & 7) * 8)) & 0xff;
+    }
+
     private static long readWord(CommandFingerprint fingerprint, int offset) {
         long word = 0;
-        for (int i = 0; i < Long.BYTES; i++) word = (word << 8) | (fingerprint.byteAt(offset + i) & 0xffL);
+        for (int i = 0; i < Long.BYTES; i++)
+            word = (word << 8) | (fingerprint.byteAt(offset + i) & 0xffL);
         return word;
     }
+
     private static void writeWord(byte[] bytes, int offset, long word) {
         for (int i = Long.BYTES - 1; i >= 0; i--) {
             bytes[offset + i] = (byte) word;
             word >>>= 8;
         }
     }
+
     private boolean sameFingerprint(int slot, CommandFingerprint fingerprint) {
-        return fingerprint0[slot] == readWord(fingerprint, 0) && fingerprint1[slot] == readWord(fingerprint, 8) && fingerprint2[slot] == readWord(fingerprint, 16)
+        return fingerprint0[slot] == readWord(fingerprint, 0)
+                && fingerprint1[slot] == readWord(fingerprint, 8)
+                && fingerprint2[slot] == readWord(fingerprint, 16)
                 && fingerprint3[slot] == readWord(fingerprint, 24);
     }
+
     private static int locate(long msb, long lsb, long[] highs, long[] lows, byte[] entries) {
         int mask = entries.length - 1;
         long mixed = msb * 0x9E3779B97F4A7C15L ^ Long.rotateLeft(lsb, 29);
@@ -131,11 +173,14 @@ public final class FundsCommandIndex implements AutoCloseable {
         mixed *= 0xff51afd7ed558ccdL;
         mixed ^= mixed >>> 33;
         int slot = (int) mixed & mask;
-        while (entries[slot] != 0 && (highs[slot] != msb || lows[slot] != lsb)) slot = (slot + 1) & mask;
+        while (entries[slot] != 0 && (highs[slot] != msb || lows[slot] != lsb))
+            slot = (slot + 1) & mask;
         return slot;
     }
+
     private void grow() {
-        CoreGuards.rejectStateIf(occupied.length >= 1 << 28, "funds command index capacity exhausted");
+        CoreGuards.rejectStateIf(
+                occupied.length >= 1 << 28, "funds command index capacity exhausted");
         int capacity = occupied.length << 1;
         long[] nextHigh = new long[capacity], nextLow = new long[capacity];
         long[] next0 = new long[capacity], next1 = new long[capacity];
@@ -160,7 +205,9 @@ public final class FundsCommandIndex implements AutoCloseable {
         fingerprint3 = next3;
         occupied = nextOccupied;
     }
-    @Override public void close() {
+
+    @Override
+    public void close() {
         if (closed) return;
         closed = true;
         high = low = fingerprint0 = fingerprint1 = fingerprint2 = fingerprint3 = null;

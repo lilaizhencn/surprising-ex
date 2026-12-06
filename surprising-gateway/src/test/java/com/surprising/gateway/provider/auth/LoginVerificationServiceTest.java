@@ -1,34 +1,28 @@
 package com.surprising.gateway.provider.auth;
 
-
-import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
-import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
-
-import com.surprising.gateway.provider.auth.client.EmailMessageSender;
-import com.surprising.gateway.provider.auth.client.SmsMessageSender;
-import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
-import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
-import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
-import com.surprising.gateway.provider.auth.service.LoginVerificationService;
-import com.surprising.gateway.provider.auth.service.PasswordHasher;
-import com.surprising.gateway.provider.auth.service.TotpService;
-
-import com.surprising.gateway.provider.auth.repository.LoginFactorRepository;
-
-import com.surprising.gateway.provider.auth.model.LoginVerificationRows;
-import com.surprising.gateway.provider.auth.repository.LoginChallengeRepository;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.surprising.gateway.provider.auth.client.EmailMessageSender;
+import com.surprising.gateway.provider.auth.client.SmsMessageSender;
+import com.surprising.gateway.provider.auth.model.AuthModels.AuthenticatedUser;
+import com.surprising.gateway.provider.auth.model.LoginVerificationModels;
+import com.surprising.gateway.provider.auth.model.LoginVerificationRows;
+import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
+import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.repository.LoginChallengeRepository;
+import com.surprising.gateway.provider.auth.repository.LoginFactorRepository;
+import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
+import com.surprising.gateway.provider.auth.service.LoginVerificationService;
+import com.surprising.gateway.provider.auth.service.PasswordHasher;
+import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.config.GatewayProperties;
-
+import java.time.Instant;
+import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
-
-import java.time.Instant;
-import java.util.*;
 
 class LoginVerificationServiceTest {
     final LoginChallengeRepository db = mock(LoginChallengeRepository.class);
@@ -45,7 +39,17 @@ class LoginVerificationServiceTest {
 
     final PasswordHasher passwordHasher = mock(PasswordHasher.class);
     final LoginVerificationService service =
-            new LoginVerificationService(db, factorRows, userRows, mfaRows, users, properties, totp, email, sms, passwordHasher);
+            new LoginVerificationService(
+                    db,
+                    factorRows,
+                    userRows,
+                    mfaRows,
+                    users,
+                    properties,
+                    totp,
+                    email,
+                    sms,
+                    passwordHasher);
     final Instant now = Instant.now();
     final String secret = totp.newSecret();
 
@@ -97,8 +101,11 @@ class LoginVerificationServiceTest {
     }
 
     void passwordless() {
-        when(users.credential(1)).thenReturn(Optional.of(new GatewayUserRepository.UserCredential(
-                1, null, null, null, null, "NORMAL", now)));
+        when(users.credential(1))
+                .thenReturn(
+                        Optional.of(
+                                new GatewayUserRepository.UserCredential(
+                                        1, null, null, null, null, "NORMAL", now)));
     }
 
     @Test
@@ -106,7 +113,8 @@ class LoginVerificationServiceTest {
         passwordless();
         assertThatThrownBy(() -> service.verifySettingPassword(1, "EMAIL", null))
                 .hasMessage("LOGIN_RECENT_AUTHENTICATION_REQUIRED");
-        for (Instant invalid : List.of(now.minusSeconds(300), now.minusSeconds(3600), now.plusSeconds(1))) {
+        for (Instant invalid :
+                List.of(now.minusSeconds(300), now.minusSeconds(3600), now.plusSeconds(1))) {
             assertThatThrownBy(() -> service.verifySettingPassword(1, "EMAIL", null, now, invalid))
                     .hasMessage("LOGIN_RECENT_AUTHENTICATION_REQUIRED");
         }
@@ -125,30 +133,67 @@ class LoginVerificationServiceTest {
     void passwordlessBindingStillVerifiesTheNewContactCodeAndRechecksPrimaryExpiry() {
         passwordless();
         properties.getSecurity().setSimulatedVerificationCodesEnabled(true);
-        var stored = new java.util.concurrent.atomic.AtomicReference<LoginVerificationRows.Challenge>();
-        when(db.issue(anyLong(), anyString(), anyString(), anyString(), anyString(),
-                nullable(String.class), nullable(String.class), nullable(String.class), anyBoolean(), any()))
+        var stored =
+                new java.util.concurrent.atomic.AtomicReference<LoginVerificationRows.Challenge>();
+        when(db.issue(
+                        anyLong(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        nullable(String.class),
+                        nullable(String.class),
+                        nullable(String.class),
+                        anyBoolean(),
+                        any()))
                 .thenAnswer(inv -> {
-                    stored.set(new LoginVerificationRows.Challenge(1, inv.getArgument(1), inv.getArgument(2),
-                            inv.getArgument(3), inv.getArgument(4), inv.getArgument(5), inv.getArgument(6),
-                            inv.getArgument(7), now.plusSeconds(300), false, 0, true));
+                    stored.set(
+                            new LoginVerificationRows.Challenge(
+                                    1,
+                                    inv.getArgument(1),
+                                    inv.getArgument(2),
+                                    inv.getArgument(3),
+                                    inv.getArgument(4),
+                                    inv.getArgument(5),
+                                    inv.getArgument(6),
+                                    inv.getArgument(7),
+                                    now.plusSeconds(300),
+                                    false,
+                                    0,
+                                    true));
                     return true;
                 });
         when(db.find(anyString())).thenAnswer(inv -> Optional.of(stored.get()));
-        var binding = service.beginBinding(1, "EMAIL",
-                new LoginVerificationModels.SettingRequest(null, "new@example.test", true), now, now);
-        assertThat(binding.challenge().methods()).extracting(LoginVerificationModels.Method::type).containsExactly("EMAIL");
-        var wrong = new LoginVerificationModels.SettingConfirmation(null,
-                new LoginVerificationModels.VerifyRequest(binding.challenge().challengeToken(), "000000", null, null));
+        var binding =
+                service.beginBinding(
+                        1,
+                        "EMAIL",
+                        new LoginVerificationModels.SettingRequest(null, "new@example.test", true),
+                        now,
+                        now);
+        assertThat(binding.challenge().methods())
+                .extracting(LoginVerificationModels.Method::type)
+                .containsExactly("EMAIL");
+        var wrong =
+                new LoginVerificationModels.SettingConfirmation(
+                        null,
+                        new LoginVerificationModels.VerifyRequest(
+                                binding.challenge().challengeToken(), "000000", null, null));
         assertThatThrownBy(() -> service.confirmBinding(1, "EMAIL", wrong, now, now))
                 .hasMessage("LOGIN_VERIFICATION_INVALID");
-        var correct = new LoginVerificationModels.SettingConfirmation(null,
-                new LoginVerificationModels.VerifyRequest(binding.challenge().challengeToken(), "123456", null, null));
-        assertThatThrownBy(() -> service.confirmBinding(1, "EMAIL", correct, now.plusSeconds(300), now))
+        var correct =
+                new LoginVerificationModels.SettingConfirmation(
+                        null,
+                        new LoginVerificationModels.VerifyRequest(
+                                binding.challenge().challengeToken(), "123456", null, null));
+        assertThatThrownBy(() ->
+                        service.confirmBinding(1, "EMAIL", correct, now.plusSeconds(300), now))
                 .hasMessage("LOGIN_CHALLENGE_EXPIRED");
-        assertThatThrownBy(() -> service.confirmBinding(1, "EMAIL", correct, now, now.minusSeconds(300)))
+        assertThatThrownBy(() ->
+                        service.confirmBinding(1, "EMAIL", correct, now, now.minusSeconds(300)))
                 .hasMessage("LOGIN_RECENT_AUTHENTICATION_REQUIRED");
-        verify(factorRows, never()).saveFactor(anyLong(), anyString(), anyString(), anyBoolean(), any());
+        verify(factorRows, never())
+                .saveFactor(anyLong(), anyString(), anyString(), anyBoolean(), any());
         service.confirmBinding(1, "EMAIL", correct, now, now);
         verify(factorRows).saveFactor(1, "EMAIL", "new@example.test", true, now);
         verify(db).consume(stored.get().tokenHash());
@@ -158,23 +203,54 @@ class LoginVerificationServiceTest {
     void expiredPrimaryProofCannotIssueContactOrTotpChallenges() {
         passwordless();
         for (String method : List.of("EMAIL", "PHONE", "TOTP")) {
-            assertThatThrownBy(() -> service.beginBinding(1, method,
-                    new LoginVerificationModels.SettingRequest(null, "new@example.test", true),
-                    now, now.minusSeconds(300))).hasMessage("LOGIN_RECENT_AUTHENTICATION_REQUIRED");
+            assertThatThrownBy(() ->
+                            service.beginBinding(
+                                    1,
+                                    method,
+                                    new LoginVerificationModels.SettingRequest(
+                                            null, "new@example.test", true),
+                                    now,
+                                    now.minusSeconds(300)))
+                    .hasMessage("LOGIN_RECENT_AUTHENTICATION_REQUIRED");
         }
-        verify(db, never()).issue(anyLong(), anyString(), anyString(), anyString(), anyString(),
-                any(), any(), any(), anyBoolean(), any());
+        verify(db, never())
+                .issue(
+                        anyLong(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any());
         verify(users, never()).upsertMfaSecret(anyLong(), anyString(), any());
     }
 
     @Test
     void passwordlessTotpStillRequiresAnExistingVerifiedContact() {
         passwordless();
-        assertThatThrownBy(() -> service.beginBinding(1, "TOTP",
-                new LoginVerificationModels.SettingRequest(null, null, true), now, now))
+        assertThatThrownBy(() ->
+                        service.beginBinding(
+                                1,
+                                "TOTP",
+                                new LoginVerificationModels.SettingRequest(null, null, true),
+                                now,
+                                now))
                 .hasMessage("LOGIN_CONTACT_MISSING");
-        verify(db, never()).issue(anyLong(), anyString(), anyString(), anyString(), anyString(),
-                any(), any(), any(), anyBoolean(), any());
+        verify(db, never())
+                .issue(
+                        anyLong(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        any(),
+                        any(),
+                        any(),
+                        anyBoolean(),
+                        any());
         verify(users, never()).upsertMfaSecret(anyLong(), anyString(), any());
     }
 
@@ -197,14 +273,29 @@ class LoginVerificationServiceTest {
     void testSimulationUsesFixedCodeAndDoesNotRequireDeliveryProviders() {
         properties.getSecurity().setSimulatedVerificationCodesEnabled(true);
 
-        var response = service.beginBinding(1, "EMAIL",
-                new LoginVerificationModels.SettingRequest("password", null, true), now);
+        var response =
+                service.beginBinding(
+                        1,
+                        "EMAIL",
+                        new LoginVerificationModels.SettingRequest("password", null, true),
+                        now);
 
         assertThat(response.challenge().simulated()).isTrue();
-        assertThat(response.challenge().methods()).extracting(LoginVerificationModels.Method::type)
+        assertThat(response.challenge().methods())
+                .extracting(LoginVerificationModels.Method::type)
                 .containsExactly("EMAIL", "PHONE");
-        verify(db).issue(eq(1L), eq("EMAIL"), anyString(), anyString(), eq("EMAIL,PHONE"),
-                anyString(), anyString(), eq("u@example.test"), eq(true), eq(now));
+        verify(db)
+                .issue(
+                        eq(1L),
+                        eq("EMAIL"),
+                        anyString(),
+                        anyString(),
+                        eq("EMAIL,PHONE"),
+                        anyString(),
+                        anyString(),
+                        eq("u@example.test"),
+                        eq(true),
+                        eq(now));
         verifyNoInteractions(email, sms);
     }
 
@@ -213,18 +304,45 @@ class LoginVerificationServiceTest {
         properties.getSecurity().setSimulatedVerificationCodesEnabled(true);
         var token = "a".repeat(43);
         when(db.find(anyString()))
-                .thenReturn(Optional.of(new LoginVerificationRows.Challenge(
-                        1, "TOTP", "old-hash", "fingerprint", "EMAIL,TOTP", "email-hash", null,
-                        null, now.plusSeconds(300), false, 0, true)));
+                .thenReturn(
+                        Optional.of(
+                                new LoginVerificationRows.Challenge(
+                                        1,
+                                        "TOTP",
+                                        "old-hash",
+                                        "fingerprint",
+                                        "EMAIL,TOTP",
+                                        "email-hash",
+                                        null,
+                                        null,
+                                        now.plusSeconds(300),
+                                        false,
+                                        0,
+                                        true)));
 
-        var result = service.resendBindingCode(
-                1, "TOTP", new LoginVerificationModels.ResendRequest(token), now.plusSeconds(60));
+        var result =
+                service.resendBindingCode(
+                        1,
+                        "TOTP",
+                        new LoginVerificationModels.ResendRequest(token),
+                        now.plusSeconds(60));
 
         assertThat(result.simulated()).isTrue();
-        assertThat(result.methods()).extracting(LoginVerificationModels.Method::type)
+        assertThat(result.methods())
+                .extracting(LoginVerificationModels.Method::type)
                 .containsExactly("EMAIL", "TOTP");
-        verify(db).issue(eq(1L), eq("TOTP"), anyString(), anyString(), eq("EMAIL,TOTP"),
-                anyString(), isNull(), isNull(), eq(true), eq(now.plusSeconds(60)));
+        verify(db)
+                .issue(
+                        eq(1L),
+                        eq("TOTP"),
+                        anyString(),
+                        anyString(),
+                        eq("EMAIL,TOTP"),
+                        anyString(),
+                        isNull(),
+                        isNull(),
+                        eq(true),
+                        eq(now.plusSeconds(60)));
         verify(users, never()).upsertMfaSecret(anyLong(), anyString(), any());
         verifyNoInteractions(email, sms);
     }
@@ -233,15 +351,38 @@ class LoginVerificationServiceTest {
     void resendTotpEnrollmentCodeRejectsAnotherUsersChallenge() {
         var token = "a".repeat(43);
         when(db.find(anyString()))
-                .thenReturn(Optional.of(new LoginVerificationRows.Challenge(
-                        2, "TOTP", "old-hash", "fingerprint", "EMAIL,TOTP", "email-hash", null,
-                        null, now.plusSeconds(300), false, 0, true)));
+                .thenReturn(
+                        Optional.of(
+                                new LoginVerificationRows.Challenge(
+                                        2,
+                                        "TOTP",
+                                        "old-hash",
+                                        "fingerprint",
+                                        "EMAIL,TOTP",
+                                        "email-hash",
+                                        null,
+                                        null,
+                                        now.plusSeconds(300),
+                                        false,
+                                        0,
+                                        true)));
 
-        assertThatThrownBy(() -> service.resendBindingCode(
-                        1, "TOTP", new LoginVerificationModels.ResendRequest(token), now))
+        assertThatThrownBy(() ->
+                        service.resendBindingCode(
+                                1, "TOTP", new LoginVerificationModels.ResendRequest(token), now))
                 .hasMessage("LOGIN_CHALLENGE_EXPIRED");
-        verify(db, never()).issue(anyLong(), anyString(), anyString(), anyString(), anyString(),
-                nullable(String.class), nullable(String.class), nullable(String.class), anyBoolean(), any());
+        verify(db, never())
+                .issue(
+                        anyLong(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        anyString(),
+                        nullable(String.class),
+                        nullable(String.class),
+                        nullable(String.class),
+                        anyBoolean(),
+                        any());
     }
 
     void enableTotp(boolean enabled, Instant verified) {
@@ -328,12 +469,11 @@ class LoginVerificationServiceTest {
     void missingCodeCountsFailureAndDoesNotConsume() {
         enableTotp(true, now);
         var c = begin();
-        assertThatThrownBy(
-                        () ->
-                                service.verify(
-                                        new LoginVerificationModels.VerifyRequest(
-                                                c.challengeToken(), null, null, null),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.verify(
+                                new LoginVerificationModels.VerifyRequest(
+                                        c.challengeToken(), null, null, null),
+                                now))
                 .hasMessage("LOGIN_VERIFICATION_INVALID");
         verify(db).failed(anyString());
         verify(db, never()).consume(anyString());
@@ -351,15 +491,11 @@ class LoginVerificationServiceTest {
         assertThat(c.methods())
                 .extracting(LoginVerificationModels.Method::type)
                 .containsExactly("EMAIL", "TOTP");
-        assertThatThrownBy(
-                        () ->
-                                service.verify(
-                                        new LoginVerificationModels.VerifyRequest(
-                                                c.challengeToken(),
-                                                null,
-                                                null,
-                                                totp.code(secret, now)),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.verify(
+                                new LoginVerificationModels.VerifyRequest(
+                                        c.challengeToken(), null, null, totp.code(secret, now)),
+                                now))
                 .hasMessage("LOGIN_VERIFICATION_INVALID");
         verify(mfaRows, never()).consumeVerifiedLoginCode(anyLong(), anyLong());
         var text = ArgumentCaptor.forClass(String.class);
@@ -382,15 +518,11 @@ class LoginVerificationServiceTest {
         enableTotp(true, now);
         var c = begin();
         when(mfaRows.consumeVerifiedLoginCode(eq(1L), anyLong())).thenReturn(false);
-        assertThatThrownBy(
-                        () ->
-                                service.verify(
-                                        new LoginVerificationModels.VerifyRequest(
-                                                c.challengeToken(),
-                                                null,
-                                                null,
-                                                totp.code(secret, now)),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.verify(
+                                new LoginVerificationModels.VerifyRequest(
+                                        c.challengeToken(), null, null, totp.code(secret, now)),
+                                now))
                 .hasMessage("LOGIN_VERIFICATION_INVALID");
         verify(db, never()).consume(anyString());
     }
@@ -410,15 +542,11 @@ class LoginVerificationServiceTest {
                                         "new-hash",
                                         "NORMAL",
                                         now)));
-        assertThatThrownBy(
-                        () ->
-                                service.verify(
-                                        new LoginVerificationModels.VerifyRequest(
-                                                c.challengeToken(),
-                                                null,
-                                                null,
-                                                totp.code(secret, now)),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.verify(
+                                new LoginVerificationModels.VerifyRequest(
+                                        c.challengeToken(), null, null, totp.code(secret, now)),
+                                now))
                 .hasMessage("LOGIN_CHALLENGE_EXPIRED");
         verify(db).consume(anyString());
     }
@@ -433,15 +561,11 @@ class LoginVerificationServiceTest {
     void expiredOrExhaustedChallengeCannotVerify() {
         enableTotp(true, now);
         var c = begin();
-        assertThatThrownBy(
-                        () ->
-                                service.verify(
-                                        new LoginVerificationModels.VerifyRequest(
-                                                c.challengeToken(),
-                                                null,
-                                                null,
-                                                totp.code(secret, now)),
-                                        now.plusSeconds(301)))
+        assertThatThrownBy(() ->
+                        service.verify(
+                                new LoginVerificationModels.VerifyRequest(
+                                        c.challengeToken(), null, null, totp.code(secret, now)),
+                                now.plusSeconds(301)))
                 .hasMessage("LOGIN_CHALLENGE_EXPIRED");
         verify(mfaRows, never()).consumeVerifiedLoginCode(anyLong(), anyLong());
     }
@@ -551,14 +675,13 @@ class LoginVerificationServiceTest {
 
     @Test
     void wrongPasswordCannotIssueBindingCodes() {
-        assertThatThrownBy(
-                        () ->
-                                service.beginBinding(
-                                        1,
-                                        "EMAIL",
-                                        new LoginVerificationModels.SettingRequest(
-                                                "bad", "new@example.test", true),
-                                        now))
+        assertThatThrownBy(() ->
+                        service.beginBinding(
+                                1,
+                                "EMAIL",
+                                new LoginVerificationModels.SettingRequest(
+                                        "bad", "new@example.test", true),
+                                now))
                 .hasMessage("LOGIN_PASSWORD_INVALID");
         verifyNoInteractions(email);
     }

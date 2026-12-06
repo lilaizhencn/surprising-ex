@@ -18,8 +18,15 @@ public class MarkPriceConsumerProperties {
     @Setter private Duration maxAge = Duration.ofSeconds(3);
     @Setter private Duration allowedFutureSkew = Duration.ofSeconds(1);
     private List<String> requiredInstrumentIds = List.of();
+
     public void setRequiredInstrumentIds(List<String> requiredInstrumentIds) {
-        this.requiredInstrumentIds = requiredInstrumentIds == null ? List.of() : requiredInstrumentIds.stream().filter(value -> Guards.hasText(value))
-                .map(value -> value.trim().toUpperCase(Locale.ROOT)).distinct().toList();
+        this.requiredInstrumentIds =
+                requiredInstrumentIds == null
+                        ? List.of()
+                        : requiredInstrumentIds.stream()
+                                .filter(value -> Guards.hasText(value))
+                                .map(value -> value.trim().toUpperCase(Locale.ROOT))
+                                .distinct()
+                                .toList();
     }
 }

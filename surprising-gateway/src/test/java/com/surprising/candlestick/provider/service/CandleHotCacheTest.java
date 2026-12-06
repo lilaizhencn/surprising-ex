@@ -3,7 +3,6 @@ package com.surprising.candlestick.provider.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -31,7 +30,8 @@ class CandleHotCacheTest {
         cache.put(event("1", "1m", first));
         cache.put(event("1", "1m", first.plusSeconds(60)));
 
-        assertThat(cache.latest("1", "1m")).get()
+        assertThat(cache.latest("1", "1m"))
+                .get()
                 .extracting(value -> value.openTime())
                 .isEqualTo(first.plusSeconds(60));
     }
@@ -41,22 +41,61 @@ class CandleHotCacheTest {
         var cache = new CandleHotCache();
         var time = Instant.parse("2026-07-01T00:00:00Z");
         var original = event("1", "1m", time);
-        var revised = new CandleUpdatedEvent("1", "1m", time, time.plusSeconds(60), BigDecimal.ONE,
-                BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.TEN, BigDecimal.TEN, 2L,
-                "trade-1", "trade-2", 1L, 2L, CandleStatus.CLOSED, time, time, 0, 2L);
+        var revised =
+                new CandleUpdatedEvent(
+                        "1",
+                        "1m",
+                        time,
+                        time.plusSeconds(60),
+                        BigDecimal.ONE,
+                        BigDecimal.TEN,
+                        BigDecimal.ONE,
+                        BigDecimal.TEN,
+                        BigDecimal.TEN,
+                        BigDecimal.TEN,
+                        2L,
+                        "trade-1",
+                        "trade-2",
+                        1L,
+                        2L,
+                        CandleStatus.CLOSED,
+                        time,
+                        time,
+                        0,
+                        2L);
         cache.put(original);
         cache.put(revised);
         cache.put(original);
-        assertThat(cache.latest("1", "1m")).get().satisfies(candle -> {
-            assertThat(candle.tradeCount()).isEqualTo(2);
-            assertThat(candle.closePrice()).isEqualByComparingTo("10");
-        });
+        assertThat(cache.latest("1", "1m"))
+                .get()
+                .satisfies(candle -> {
+                    assertThat(candle.tradeCount()).isEqualTo(2);
+                    assertThat(candle.closePrice()).isEqualByComparingTo("10");
+                });
         assertThat(cache.size()).isEqualTo(1);
     }
 
     private CandleUpdatedEvent event(String instrumentId, String period, Instant openTime) {
-        return new CandleUpdatedEvent(instrumentId, period, openTime, openTime.plusSeconds(60), BigDecimal.ONE,
-                BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, 1L,
-                "trade-1", "trade-1", 1L, 1L, CandleStatus.PARTIAL, openTime, openTime, 0, 1L);
+        return new CandleUpdatedEvent(
+                instrumentId,
+                period,
+                openTime,
+                openTime.plusSeconds(60),
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                BigDecimal.ONE,
+                1L,
+                "trade-1",
+                "trade-1",
+                1L,
+                1L,
+                CandleStatus.PARTIAL,
+                openTime,
+                openTime,
+                0,
+                1L);
     }
 }

@@ -7,6 +7,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class PriceBusinessSettingsTask {
     private final PriceBusinessSettingsService settings;
-    public PriceBusinessSettingsTask(PriceBusinessSettingsService settings) { this.settings = settings; }
-    @Scheduled(fixedDelayString = "${surprising.price.settings-refresh-ms:5000}") public void reload() { settings.reload(); }
+
+    public PriceBusinessSettingsTask(PriceBusinessSettingsService settings) {
+        this.settings = settings;
+    }
+
+    @Scheduled(fixedDelayString = "${surprising.price.settings-refresh-ms:5000}")
+    public void reload() {
+        settings.reload();
+    }
 }

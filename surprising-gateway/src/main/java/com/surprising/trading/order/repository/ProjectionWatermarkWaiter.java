@@ -16,35 +16,60 @@ public class ProjectionWatermarkWaiter {
     private static final long INITIAL_POLL_MS = 10L;
     private static final long MAX_POLL_MS = 100L;
     private static final int DEFAULT_MAX_ATTEMPTS = 2_048;
-    private static final String WATERMARK_SQL = "SELECT last_export_sequence FROM projection_watermarks WHERE product_line = ?";
+    private static final String WATERMARK_SQL =
+            "SELECT last_export_sequence FROM projection_watermarks WHERE product_line = ?";
+
     @FunctionalInterface
     public interface WaitStrategy {
         void await(long millis);
     }
+
     private final JpaSqlOperations jdbcTemplate;
     private final Clock clock;
     private final WaitStrategy waitStrategy;
     private final int maxAttempts;
+
     @Autowired
-    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) { this(jdbcTemplate, Clock.systemUTC(), millis -> LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()), DEFAULT_MAX_ATTEMPTS); }
-    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) { this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS); }
-    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy, int maxAttempts) {
+    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) {
+        this(
+                jdbcTemplate,
+                Clock.systemUTC(),
+                millis -> LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()),
+                DEFAULT_MAX_ATTEMPTS);
+    }
+
+    ProjectionWatermarkWaiter(
+            JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) {
+        this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS);
+    }
+
+    ProjectionWatermarkWaiter(
+            JpaSqlOperations jdbcTemplate,
+            Clock clock,
+            WaitStrategy waitStrategy,
+            int maxAttempts) {
         this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.waitStrategy = Objects.requireNonNull(waitStrategy, "waitStrategy");
-        Guards.rejectIf(maxAttempts < 1 || maxAttempts > 100_000, "maxAttempts must be in [1,100000]");
+        Guards.rejectIf(
+                maxAttempts < 1 || maxAttempts > 100_000, "maxAttempts must be in [1,100000]");
         this.maxAttempts = maxAttempts;
     }
-    ProjectionReadResult await(ProductLine productLine, long requiredExportSequence, int maxWaitMs) {
+
+    ProjectionReadResult await(
+            ProductLine productLine, long requiredExportSequence, int maxWaitMs) {
         Guards.requireNonNull(productLine, "productLine is required");
         Guards.rejectIf(requiredExportSequence < 0, "requiredExportSequence must not be negative");
-        Guards.rejectIf(maxWaitMs < 0 || maxWaitMs > DEFAULT_MAX_WAIT_MS, "maxWaitMs must be in [0, 2000]");
+        Guards.rejectIf(
+                maxWaitMs < 0 || maxWaitMs > DEFAULT_MAX_WAIT_MS, "maxWaitMs must be in [0, 2000]");
         long observed = observed(productLine);
         if (observed < requiredExportSequence && maxWaitMs > 0) {
             long deadline = Math.addExact(clock.millis(), maxWaitMs);
             int attempts = 0;
             long pollMs = INITIAL_POLL_MS;
-            while (observed < requiredExportSequence && attempts < maxAttempts && clock.millis() < deadline) {
+            while (observed < requiredExportSequence
+                    && attempts < maxAttempts
+                    && clock.millis() < deadline) {
                 long remaining = deadline - clock.millis();
                 if (remaining <= 0 || Thread.currentThread().isInterrupted()) break;
                 waitStrategy.await(Math.min(pollMs, remaining));
@@ -54,8 +79,11 @@ public class ProjectionWatermarkWaiter {
                 observed = observed(productLine);
             }
         }
-        return observed >= requiredExportSequence ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence) : ProjectionReadResult.lag(observed, requiredExportSequence);
+        return observed >= requiredExportSequence
+                ? ProjectionReadResult.ok(List.of(), null, false, observed, requiredExportSequence)
+                : ProjectionReadResult.lag(observed, requiredExportSequence);
     }
+
     long observed(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
         Long value = jdbcTemplate.queryForObject(WATERMARK_SQL, Long.class, productLine.name());

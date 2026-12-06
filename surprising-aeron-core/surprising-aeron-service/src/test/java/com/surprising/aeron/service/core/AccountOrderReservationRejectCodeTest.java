@@ -1,8 +1,10 @@
 package com.surprising.aeron.service.core;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
 import com.surprising.aeron.protocol.PlaceOrderCommand;
 import com.surprising.aeron.service.order.state.RuntimeTestStateTransitions;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
@@ -10,13 +12,7 @@ import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-
-/**
- * 核对下单预留把账户不存在、币种余额不存在和可用不足拆成三个业务码；
- * 真正可用不足时仍按 availableUnits 与所需预留比较，且不改写原账户状态。
- */
+/** 核对下单预留把账户不存在、币种余额不存在和可用不足拆成三个业务码； 真正可用不足时仍按 availableUnits 与所需预留比较，且不改写原账户状态。 */
 class AccountOrderReservationRejectCodeTest {
 
     private final RuntimeTestStateTransitions reducer = new RuntimeTestStateTransitions();
@@ -70,11 +66,13 @@ class AccountOrderReservationRejectCodeTest {
 
     private void assertRejected(TradingCoreState state, long userId, String code) {
         assertThatThrownBy(() -> reducer.placeOrder(state, userId, buyOrder(1)))
-                .isInstanceOfSatisfying(CoreStateRejectedException.class,
+                .isInstanceOfSatisfying(
+                        CoreStateRejectedException.class,
                         exception -> {
                             assertThat(exception.code()).isEqualTo(code);
                             if (!"INSUFFICIENT_AVAILABLE_BALANCE".equals(code)) {
-                                assertThat(exception.getMessage()).doesNotContain("available balance is insufficient");
+                                assertThat(exception.getMessage())
+                                        .doesNotContain("available balance is insufficient");
                             }
                         });
     }
@@ -88,11 +86,17 @@ class AccountOrderReservationRejectCodeTest {
 
     private static PlaceOrderCommand buyOrder(long orderId) {
         return new PlaceOrderCommand(
-                orderId, "1", CoreOrderSide.BUY, 10, 10, false,
+                orderId,
+                "1",
+                CoreOrderSide.BUY,
+                10,
+                10,
+                false,
                 com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS,
                 com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide.NET,
                 com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderType.LIMIT,
                 com.surprising.aeron.protocol.CoreProtocolModels.CoreTimeInForce.GTC,
-                false, "");
+                false,
+                "");
     }
 }

@@ -1,14 +1,13 @@
 package com.surprising.aeron.service.treasury;
 
 import com.surprising.aeron.service.settlement.TradeSettlementPosting;
-import com.surprising.aeron.service.settlement.TradeSettlement;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
 /** 测试从资金缓冲读取独立分录对照值；生产路径不为断言物化第二份资金模型。 */
 public final class RuntimeFundsTestSupport {
-    private RuntimeFundsTestSupport() { }
+    private RuntimeFundsTestSupport() {}
 
     public static List<Posting> postings(FundsTotal funds) {
         try {
@@ -22,8 +21,13 @@ public final class RuntimeFundsTestSupport {
             var subledgers = TradeSettlementPosting.Subledger.values();
             var result = new ArrayList<Posting>(size);
             for (int index = 0; index < size; index++) {
-                result.add(new Posting(assets[index], ownerKinds[owners[index]], ids[index],
-                        subledgers[ledgers[index]], amounts[index]));
+                result.add(
+                        new Posting(
+                                assets[index],
+                                ownerKinds[owners[index]],
+                                ids[index],
+                                subledgers[ledgers[index]],
+                                amounts[index]));
             }
             return List.copyOf(result);
         } catch (ReflectiveOperationException failure) {
@@ -31,13 +35,16 @@ public final class RuntimeFundsTestSupport {
         }
     }
 
-    private static Object value(FundsTotal funds, String name)
-            throws ReflectiveOperationException {
+    private static Object value(FundsTotal funds, String name) throws ReflectiveOperationException {
         Field field = FundsTotal.class.getDeclaredField(name);
         field.setAccessible(true);
         return field.get(funds);
     }
 
-    public record Posting(int assetId, TradeSettlementPosting.OwnerKind ownerKind, long ownerId,
-                          TradeSettlementPosting.Subledger subledger, long units) { }
+    public record Posting(
+            int assetId,
+            TradeSettlementPosting.OwnerKind ownerKind,
+            long ownerId,
+            TradeSettlementPosting.Subledger subledger,
+            long units) {}
 }

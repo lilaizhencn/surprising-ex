@@ -29,28 +29,42 @@ public final class ResponseSlotPool {
     /** 一次响应编码可使用的数组描述符，保存池归属和槽号。 */
     public static final class Slot {
         @Accessors(fluent = true, chain = false)
-        @Getter byte[] storage;
+        @Getter
+        byte[] storage;
+
         final boolean 槽池Backed;
         final int slotIndex;
         private java.nio.ByteBuffer writer;
+
         private Slot(byte[] storage, boolean 槽池Backed, int slotIndex) {
             this.storage = storage;
             this.槽池Backed = 槽池Backed;
             this.slotIndex = slotIndex;
         }
+
         public java.nio.ByteBuffer writer() {
-            if (writer == null || writer.array() != storage) writer = java.nio.ByteBuffer.wrap(storage);
+            if (writer == null || writer.array() != storage)
+                writer = java.nio.ByteBuffer.wrap(storage);
             return writer.clear();
         }
-}
-    public ResponseSlotPool() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()); }
-    public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) { this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES); }
+    }
+
+    public ResponseSlotPool() {
+        this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone());
+    }
+
+    public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) {
+        this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES);
+    }
+
     private static int defaultSlotCount(int configuredWindow) {
-        int required = Math.max(DEFAULT_SLOT_COUNT, Math.min(512, Math.max(64, configuredWindow) + 128));
+        int required =
+                Math.max(DEFAULT_SLOT_COUNT, Math.min(512, Math.max(64, configuredWindow) + 128));
         int slots = DEFAULT_SLOT_COUNT;
         while (slots < required) slots <<= 1;
         return slots;
     }
+
     public ResponseSlotPool(int slotCount, int slotBytes) {
         CoreGuards.rejectIf(slotCount <= 0 || slotBytes <= 0, "invalid response slot pool");
         this.slotCount = slotCount;
@@ -72,22 +86,27 @@ public final class ResponseSlotPool {
             this.slotDescriptors[index] = new Slot(storage, true, index);
             int h = System.identityHashCode(storage);
             int probe = h & identityMask;
-            while (identityKeys[probe] != null) { probe = (probe + 1) & identityMask; }
+            while (identityKeys[probe] != null) {
+                probe = (probe + 1) & identityMask;
+            }
             identityKeys[probe] = storage;
             identityTable[probe] = index;
         }
     }
+
     byte[] acquire(int requiredLength) {
         if (requiredLength == 0) return TradingCore.EMPTY_RESPONSE_DATA;
         int index = claimPooledSlot(requiredLength);
         return index < 0 ? new byte[requiredLength] : slots[index];
     }
+
     public Slot acquireSlot(int requiredLength) {
         if (requiredLength == 0) return EMPTY_SLOT;
         int index = claimPooledSlot(requiredLength);
         if (index < 0) return new Slot(new byte[requiredLength], false, -1);
         return slotDescriptors[index];
     }
+
     private int claimPooledSlot(int requiredLength) {
         CoreGuards.rejectIf(requiredLength < 0, "negative response length");
         if (requiredLength > slotBytes) return -1;
@@ -97,10 +116,12 @@ public final class ResponseSlotPool {
         int count = this.slotCount;
         for (int i = 0; i < count; i++) {
             int index = powerOfTwo ? ((start + i) & mask) : ((start + i) % count);
-            if (slotStates.get(index) == 0L && slotStates.compareAndSet(index, 0L, TRANSPORT_UNIT)) return index;
+            if (slotStates.get(index) == 0L && slotStates.compareAndSet(index, 0L, TRANSPORT_UNIT))
+                return index;
         }
         return -1;
     }
+
     private int findSlotIndex(byte[] storage) {
         if (storage == null) return -1;
         int mask = identityMask;
@@ -113,28 +134,38 @@ public final class ResponseSlotPool {
             probe = (probe + 1) & mask;
         }
     }
-    public void release(Slot slot) { if (slot == null || !slot.槽池Backed || slot.slotIndex < 0) return; releaseSlot(slot.slotIndex); }
+
+    public void release(Slot slot) {
+        if (slot == null || !slot.槽池Backed || slot.slotIndex < 0) return;
+        releaseSlot(slot.slotIndex);
+    }
+
     public void release(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         releaseSlot(index);
     }
+
     private void releaseSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
             long transport = state >>> TRANSPORT_SHIFT;
-            CoreGuards.rejectStateIf(state == 0L || transport <= 0, "response slot pool transport slot released more than once");
+            CoreGuards.rejectStateIf(
+                    state == 0L || transport <= 0,
+                    "response slot pool transport slot released more than once");
             long next = state - TRANSPORT_UNIT;
             if (slotStates.compareAndSet(index, state, next)) return;
         }
     }
+
     public void retain(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         retainSlot(index);
     }
+
     private void retainSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
@@ -142,12 +173,14 @@ public final class ResponseSlotPool {
             if (slotStates.compareAndSet(index, state, state + TRANSPORT_UNIT)) return;
         }
     }
+
     void retainLedger(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         retainLedgerSlot(index);
     }
+
     private void retainLedgerSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
@@ -155,21 +188,26 @@ public final class ResponseSlotPool {
             if (slotStates.compareAndSet(index, state, state + 1L)) return;
         }
     }
+
     void releaseLedger(byte[] storage) {
         if (storage == null) return;
         int index = findSlotIndex(storage);
         if (index < 0) return;
         releaseLedgerSlot(index);
     }
+
     private void releaseLedgerSlot(int index) {
         while (true) {
             long state = slotStates.get(index);
             int ledger = (int) (state & LEDGER_MASK);
-            CoreGuards.rejectStateIf(state == 0L || ledger <= 0, "response slot pool ledger slot released more than once");
+            CoreGuards.rejectStateIf(
+                    state == 0L || ledger <= 0,
+                    "response slot pool ledger slot released more than once");
             long next = state - 1L;
             if (slotStates.compareAndSet(index, state, next)) return;
         }
     }
+
     void clear() {
         for (int index = 0; index < slotCount; index++) slotStates.set(index, 0L);
     }

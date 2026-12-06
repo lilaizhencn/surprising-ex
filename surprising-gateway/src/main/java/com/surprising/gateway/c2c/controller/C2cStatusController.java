@@ -15,14 +15,34 @@ public class C2cStatusController {
     private final boolean runtimeEnabled;
     private final C2cMarketService markets;
     private final GatewayProductServices products;
-    public C2cStatusController(@Value("${surprising.c2c.enabled:false}") boolean runtimeEnabled,C2cMarketService markets,GatewayProductServices products) {
-        this.runtimeEnabled=runtimeEnabled;this.markets=markets;this.products=products;
+
+    public C2cStatusController(
+            @Value("${surprising.c2c.enabled:false}") boolean runtimeEnabled,
+            C2cMarketService markets,
+            GatewayProductServices products) {
+        this.runtimeEnabled = runtimeEnabled;
+        this.markets = markets;
+        this.products = products;
     }
+
     @GetMapping("/status")
-    public Map<String,Object> status() {
-        boolean business=runtimeEnabled && markets.configuration().enabled();
-        boolean spot=runtimeEnabled && products.enabled().contains(ProductLine.SPOT);
-        String reason=!runtimeEnabled?"C2C 尚未启用":!business?"C2C 市场暂未开放":!spot?"现货资金服务暂不可用":"";
-        return Map.of("runtimeEnabled",runtimeEnabled,"businessEnabled",business,"spotReady",spot, "available",business && spot,"reason",reason,"serverTime",Instant.now().toString());
+    public Map<String, Object> status() {
+        boolean business = runtimeEnabled && markets.configuration().enabled();
+        boolean spot = runtimeEnabled && products.enabled().contains(ProductLine.SPOT);
+        String reason =
+                !runtimeEnabled ? "C2C 尚未启用" : !business ? "C2C 市场暂未开放" : !spot ? "现货资金服务暂不可用" : "";
+        return Map.of(
+                "runtimeEnabled",
+                runtimeEnabled,
+                "businessEnabled",
+                business,
+                "spotReady",
+                spot,
+                "available",
+                business && spot,
+                "reason",
+                reason,
+                "serverTime",
+                Instant.now().toString());
     }
 }

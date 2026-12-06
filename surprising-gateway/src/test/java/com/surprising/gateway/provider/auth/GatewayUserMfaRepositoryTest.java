@@ -1,14 +1,13 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
-
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
+import com.surprising.jpa.JpaSqlOperations;
 import java.sql.Timestamp;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
-import com.surprising.jpa.JpaSqlOperations;
 
 class GatewayUserMfaRepositoryTest {
     @Test

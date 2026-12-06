@@ -17,15 +17,20 @@ class W4LifecycleQaMainTest {
         assertThat(W4LifecycleQaMain.requiredRows(ProductLine.SPOT))
                 .isEqualTo("SPOT:CONSERVATION,SPOT:CONTROL_GUARD,SPOT:TRADES_FEES");
         assertThat(W4LifecycleQaMain.requiredRows(ProductLine.LINEAR_PERPETUAL))
-                .isEqualTo("LINEAR_PERPETUAL:CROSS,LINEAR_PERPETUAL:ISOLATED,FUNDING_POSITIVE,FUNDING_NEGATIVE,MARK,RISK_SCAN,LIQUIDATION,INSURANCE,ADL,TRADES_FEES");
+                .isEqualTo(
+                        "LINEAR_PERPETUAL:CROSS,LINEAR_PERPETUAL:ISOLATED,FUNDING_POSITIVE,FUNDING_NEGATIVE,MARK,RISK_SCAN,LIQUIDATION,INSURANCE,ADL,TRADES_FEES");
         assertThat(W4LifecycleQaMain.requiredRows(ProductLine.INVERSE_PERPETUAL))
-                .isEqualTo("INVERSE_PERPETUAL:CROSS,INVERSE_PERPETUAL:ISOLATED,FUNDING_POSITIVE,FUNDING_NEGATIVE,MARK,RISK_SCAN,LIQUIDATION,INSURANCE,ADL,TRADES_FEES");
+                .isEqualTo(
+                        "INVERSE_PERPETUAL:CROSS,INVERSE_PERPETUAL:ISOLATED,FUNDING_POSITIVE,FUNDING_NEGATIVE,MARK,RISK_SCAN,LIQUIDATION,INSURANCE,ADL,TRADES_FEES");
         assertThat(W4LifecycleQaMain.requiredRows(ProductLine.LINEAR_DELIVERY))
-                .isEqualTo("LINEAR_DELIVERY:CROSS,LINEAR_DELIVERY:ISOLATED,SETTLEMENT,CURSOR,TRADES_FEES");
+                .isEqualTo(
+                        "LINEAR_DELIVERY:CROSS,LINEAR_DELIVERY:ISOLATED,SETTLEMENT,CURSOR,TRADES_FEES");
         assertThat(W4LifecycleQaMain.requiredRows(ProductLine.INVERSE_DELIVERY))
-                .isEqualTo("INVERSE_DELIVERY:CROSS,INVERSE_DELIVERY:ISOLATED,SETTLEMENT,CURSOR,TRADES_FEES");
+                .isEqualTo(
+                        "INVERSE_DELIVERY:CROSS,INVERSE_DELIVERY:ISOLATED,SETTLEMENT,CURSOR,TRADES_FEES");
         assertThat(W4LifecycleQaMain.requiredRows(ProductLine.OPTION))
-                .isEqualTo("OPTION:CALL:ITM,OPTION:CALL:ATM,OPTION:CALL:OTM,OPTION:PUT:ITM,OPTION:PUT:ATM,OPTION:PUT:OTM,OPTION:TRADES_FEES");
+                .isEqualTo(
+                        "OPTION:CALL:ITM,OPTION:CALL:ATM,OPTION:CALL:OTM,OPTION:PUT:ITM,OPTION:PUT:ATM,OPTION:PUT:OTM,OPTION:TRADES_FEES");
     }
 
     @Test
@@ -53,9 +58,13 @@ class W4LifecycleQaMainTest {
     @Test
     void requiredProductLinesStayOrdered() {
         assertThat(W4LifecycleQaMain.REQUIRED_PRODUCT_LINES)
-                .containsExactly(ProductLine.SPOT, ProductLine.LINEAR_PERPETUAL,
-                        ProductLine.INVERSE_PERPETUAL, ProductLine.LINEAR_DELIVERY,
-                        ProductLine.INVERSE_DELIVERY, ProductLine.OPTION);
+                .containsExactly(
+                        ProductLine.SPOT,
+                        ProductLine.LINEAR_PERPETUAL,
+                        ProductLine.INVERSE_PERPETUAL,
+                        ProductLine.LINEAR_DELIVERY,
+                        ProductLine.INVERSE_DELIVERY,
+                        ProductLine.OPTION);
     }
 
     @Test

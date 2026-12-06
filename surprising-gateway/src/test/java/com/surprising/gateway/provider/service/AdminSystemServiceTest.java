@@ -30,8 +30,15 @@ class AdminSystemServiceTest {
     @Test
     void routesExposeAdminAndPublicRoutesWithoutSecrets() {
         GatewayProperties properties = properties();
-        AdminSystemService service = new AdminSystemService(
-                adminAuthService(), properties, new SystemHealthClient(RestClient.create(), mock(org.springframework.boot.health.actuate.endpoint.HealthEndpoint.class)));
+        AdminSystemService service =
+                new AdminSystemService(
+                        adminAuthService(),
+                        properties,
+                        new SystemHealthClient(
+                                RestClient.create(),
+                                mock(
+                                        org.springframework.boot.health.actuate.endpoint
+                                                .HealthEndpoint.class)));
 
         var response = service.routes("Bearer admin");
 
@@ -45,11 +52,19 @@ class AdminSystemServiceTest {
     void healthChecksActuatorHealthForConfiguredBackend() {
         GatewayProperties properties = properties();
         CapturingRequestFactory http = new CapturingRequestFactory();
-        AdminSystemService service = new AdminSystemService(
-                adminAuthService(), properties, new SystemHealthClient(
-                        RestClient.builder().requestFactory(http).defaultStatusHandler(status -> false, (request, response) -> {
-                        }).build(),
-                        mock(org.springframework.boot.health.actuate.endpoint.HealthEndpoint.class)));
+        AdminSystemService service =
+                new AdminSystemService(
+                        adminAuthService(),
+                        properties,
+                        new SystemHealthClient(
+                                RestClient.builder()
+                                        .requestFactory(http)
+                                        .defaultStatusHandler(
+                                                status -> false, (request, response) -> {})
+                                        .build(),
+                                mock(
+                                        org.springframework.boot.health.actuate.endpoint
+                                                .HealthEndpoint.class)));
 
         var response = service.health("Bearer admin", false);
 
@@ -58,25 +73,39 @@ class AdminSystemServiceTest {
         assertThat(response.services().get(0).healthUrl())
                 .isEqualTo("http://wallet:8002/actuator/health");
         assertThat(http.url.toString()).isEqualTo("http://wallet:8002/actuator/health");
-        assertThat(http.headers.getFirst("Authorization"))
-                .isEqualTo("Basic YWRtaW46c2VjcmV0");
+        assertThat(http.headers.getFirst("Authorization")).isEqualTo("Basic YWRtaW46c2VjcmV0");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"UP", "DOWN", "OUT_OF_SERVICE", "UNKNOWN"})
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"UP", "DOWN", "OUT_OF_SERVICE", "UNKNOWN"})
     void localRoutesShareActualApplicationHealthWithoutHttp(String status) {
         var properties = new GatewayProperties();
-        properties.setAdminRoutes(Map.of(
-                "account", new GatewayProperties.BackendRoute("local:", "/api/v1/admin/accounts", true),
-                "trading", new GatewayProperties.BackendRoute("local:", "/api/v1/admin/trading/orders", true)));
-        properties.setRoutes(Map.of("instrument", new GatewayProperties.BackendRoute(
-                "http://old-instrument:9080", "/api/v1/instruments", false)));
+        properties.setAdminRoutes(
+                Map.of(
+                        "account",
+                                new GatewayProperties.BackendRoute(
+                                        "local:", "/api/v1/admin/accounts", true),
+                        "trading",
+                                new GatewayProperties.BackendRoute(
+                                        "local:", "/api/v1/admin/trading/orders", true)));
+        properties.setRoutes(
+                Map.of(
+                        "instrument",
+                        new GatewayProperties.BackendRoute(
+                                "http://old-instrument:9080", "/api/v1/instruments", false)));
         var http = mock(RestClient.class);
         var endpoint = mock(org.springframework.boot.health.actuate.endpoint.HealthEndpoint.class);
-        var health = mock(org.springframework.boot.health.actuate.endpoint.IndicatedHealthDescriptor.class);
-        when(health.getStatus()).thenReturn(new org.springframework.boot.health.contributor.Status(status));
+        var health =
+                mock(
+                        org.springframework.boot.health.actuate.endpoint.IndicatedHealthDescriptor
+                                .class);
+        when(health.getStatus())
+                .thenReturn(new org.springframework.boot.health.contributor.Status(status));
         when(endpoint.health()).thenReturn(health);
-        var service = new AdminSystemService(adminAuthService(), properties, new SystemHealthClient(http, endpoint));
+        var service =
+                new AdminSystemService(
+                        adminAuthService(), properties, new SystemHealthClient(http, endpoint));
 
         var result = service.health("Bearer admin", true);
 
@@ -84,7 +113,8 @@ class AdminSystemServiceTest {
         assertThat(result.services().getFirst().status()).isEqualTo(status);
         assertThat(result.services().getFirst().healthUrl()).isEqualTo("local:/actuator/health");
         assertThat(result.services().getFirst().httpStatus()).isNull();
-        assertThat(service.routes("Bearer admin").publicRoutes().getFirst().baseUrl()).isEqualTo("local:");
+        assertThat(service.routes("Bearer admin").publicRoutes().getFirst().baseUrl())
+                .isEqualTo("local:");
         org.mockito.Mockito.verify(endpoint).health();
         org.mockito.Mockito.verifyNoInteractions(http);
     }
@@ -92,23 +122,37 @@ class AdminSystemServiceTest {
     @Test
     void localProbeUsesRealSpringHealthAggregation() {
         new org.springframework.boot.test.context.runner.ApplicationContextRunner()
-                .withConfiguration(org.springframework.boot.autoconfigure.AutoConfigurations.of(
-                        org.springframework.boot.health.autoconfigure.registry.HealthContributorRegistryAutoConfiguration.class,
-                        org.springframework.boot.health.autoconfigure.actuate.endpoint.HealthEndpointAutoConfiguration.class))
-                .withBean("testDependency", org.springframework.boot.health.contributor.HealthIndicator.class,
-                        () -> () -> org.springframework.boot.health.contributor.Health.down().build())
+                .withConfiguration(
+                        org.springframework.boot.autoconfigure.AutoConfigurations.of(
+                                org.springframework.boot.health.autoconfigure.registry
+                                        .HealthContributorRegistryAutoConfiguration.class,
+                                org.springframework.boot.health.autoconfigure.actuate.endpoint
+                                        .HealthEndpointAutoConfiguration.class))
+                .withBean(
+                        "testDependency",
+                        org.springframework.boot.health.contributor.HealthIndicator.class,
+                        () ->
+                                () ->
+                                        org.springframework.boot.health.contributor.Health.down()
+                                                .build())
                 .withBean(AuthService.class, this::adminAuthService)
                 .withBean(RestClient.class, () -> mock(RestClient.class))
-                .withBean(GatewayProperties.class, () -> {
-                    var properties = new GatewayProperties();
-                    properties.setAdminRoutes(Map.of("account", new GatewayProperties.BackendRoute(
-                            "local:", "/api/v1/admin/accounts", true)));
-                    return properties;
-                })
+                .withBean(
+                        GatewayProperties.class,
+                        () -> {
+                            var properties = new GatewayProperties();
+                            properties.setAdminRoutes(
+                                    Map.of(
+                                            "account",
+                                            new GatewayProperties.BackendRoute(
+                                                    "local:", "/api/v1/admin/accounts", true)));
+                            return properties;
+                        })
                 .withUserConfiguration(AdminSystemService.class, SystemHealthClient.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    var result = context.getBean(AdminSystemService.class).health("Bearer admin", false);
+                    var result =
+                            context.getBean(AdminSystemService.class).health("Bearer admin", false);
                     assertThat(result.down()).isEqualTo(1);
                     org.mockito.Mockito.verifyNoInteractions(context.getBean(RestClient.class));
                 });
@@ -117,12 +161,14 @@ class AdminSystemServiceTest {
     private GatewayProperties properties() {
         GatewayProperties properties = new GatewayProperties();
         Map<String, GatewayProperties.BackendRoute> routes = new LinkedHashMap<>();
-        routes.put("instrument", new GatewayProperties.BackendRoute(
-                "http://instrument:9080", "/api/v1/instruments", false));
+        routes.put(
+                "instrument",
+                new GatewayProperties.BackendRoute(
+                        "http://instrument:9080", "/api/v1/instruments", false));
         properties.setRoutes(routes);
 
-        GatewayProperties.BackendRoute walletAdmin = new GatewayProperties.BackendRoute(
-                "http://wallet:8002", "/wallet/v1/admin", true);
+        GatewayProperties.BackendRoute walletAdmin =
+                new GatewayProperties.BackendRoute("http://wallet:8002", "/wallet/v1/admin", true);
         walletAdmin.setBasicAuthUsername("admin");
         walletAdmin.setBasicAuthPassword("secret");
         Map<String, GatewayProperties.BackendRoute> adminRoutes = new LinkedHashMap<>();
@@ -134,8 +180,13 @@ class AdminSystemServiceTest {
     private AuthService adminAuthService() {
         AuthService authService = mock(AuthService.class);
         when(authService.authenticateAdminBearer("Bearer admin"))
-                .thenReturn(new JwtPrincipal(7L, "admin", "NORMAL", List.of("ADMIN"),
-                        Instant.now().plusSeconds(60)));
+                .thenReturn(
+                        new JwtPrincipal(
+                                7L,
+                                "admin",
+                                "NORMAL",
+                                List.of("ADMIN"),
+                                Instant.now().plusSeconds(60)));
         return authService;
     }
 
@@ -153,9 +204,11 @@ class AdminSystemServiceTest {
                 }
 
                 @Override
-                protected ClientHttpResponse executeInternal(HttpHeaders requestHeaders) throws IOException {
+                protected ClientHttpResponse executeInternal(HttpHeaders requestHeaders)
+                        throws IOException {
                     headers = requestHeaders;
-                    return new MockClientHttpResponse("{\"status\":\"UP\"}".getBytes(StandardCharsets.UTF_8), 200);
+                    return new MockClientHttpResponse(
+                            "{\"status\":\"UP\"}".getBytes(StandardCharsets.UTF_8), 200);
                 }
 
                 @Override

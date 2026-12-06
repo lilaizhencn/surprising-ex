@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.FeeScheduleStatus;
 import java.sql.ResultSet;
@@ -14,8 +16,6 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class OrderFeeRepositoryTest {
 
@@ -24,23 +24,37 @@ class OrderFeeRepositoryTest {
     void loadsAllSchedulesForStartupSnapshotOnly() throws Exception {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         OrderFeeRepository repository = new OrderFeeRepository(jdbcTemplate);
-        when(jdbcTemplate.query(contains("FROM trading_fee_schedules"), any(RowMapper.class),
-                eq(ProductLine.LINEAR_PERPETUAL.name()))).thenAnswer(invocation -> {
+        when(jdbcTemplate.query(
+                        contains("FROM trading_fee_schedules"),
+                        any(RowMapper.class),
+                        eq(ProductLine.LINEAR_PERPETUAL.name())))
+                .thenAnswer(invocation -> {
                     RowMapper mapper = invocation.getArgument(1);
-                    return List.of(mapper.mapRow(row(7L, ProductLine.LINEAR_PERPETUAL, 200L, "1",
-                            200L, 500L, "VIP"), 0));
+                    return List.of(
+                            mapper.mapRow(
+                                    row(
+                                            7L,
+                                            ProductLine.LINEAR_PERPETUAL,
+                                            200L,
+                                            "1",
+                                            200L,
+                                            500L,
+                                            "VIP"),
+                                    0));
                 });
 
         assertThat(repository.loadSnapshotSchedules(ProductLine.LINEAR_PERPETUAL)).hasSize(1);
     }
 
-    private ResultSet row(long id,
-                          ProductLine productLine,
-                          long userId,
-                          String instrumentId,
-                          long makerFeeRatePpm,
-                          long takerFeeRatePpm,
-                          String source) throws Exception {
+    private ResultSet row(
+            long id,
+            ProductLine productLine,
+            long userId,
+            String instrumentId,
+            long makerFeeRatePpm,
+            long takerFeeRatePpm,
+            String source)
+            throws Exception {
         ResultSet rs = mock(ResultSet.class);
         when(rs.getLong("fee_schedule_id")).thenReturn(id);
         when(rs.getString("product_line")).thenReturn(productLine.name());

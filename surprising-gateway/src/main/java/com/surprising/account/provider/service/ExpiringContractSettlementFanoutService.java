@@ -14,82 +14,168 @@ import org.springframework.stereotype.Service;
 public class ExpiringContractSettlementFanoutService {
     private final AccountAeronGateway aeron;
     private final AccountProperties properties;
-    public ExpiringContractSettlementFanoutService(AccountAeronGateway aeron, AccountProperties properties) {
+
+    public ExpiringContractSettlementFanoutService(
+            AccountAeronGateway aeron, AccountProperties properties) {
         this.aeron = aeron;
         this.properties = properties;
     }
+
     public int fanout(DeliverySettlementEvent event) {
-        submit(event.instrumentId(), event.settlementPriceTicks(), settlementTime(event.deliveryTime(), event.eventTime()));
+        submit(
+                event.instrumentId(),
+                event.settlementPriceTicks(),
+                settlementTime(event.deliveryTime(), event.eventTime()));
         return 1;
     }
+
     public int fanout(OptionExerciseEvent event) {
         var instrument = event.instrument();
-        Guards.rejectIf(instrument == null || instrument.priceTickUnits() <= 0, "option exercise snapshot with price precision is required");
+        Guards.rejectIf(
+                instrument == null || instrument.priceTickUnits() <= 0,
+                "option exercise snapshot with price precision is required");
         long units = event.underlyingSettlementPriceUnits();
-        Guards.rejectIf(units % instrument.priceTickUnits() != 0, "option settlement price is not aligned to its tick");
+        Guards.rejectIf(
+                units % instrument.priceTickUnits() != 0,
+                "option settlement price is not aligned to its tick");
         // Core 的 strike 与价格均使用期权档位，事件的标的价格则是报价资产整数单位。
         // 只在接入边界换算；收益仍由 Core 独立计算，不能用事件现金字段覆盖交易状态。
-        submit(event.instrumentId(), units / instrument.priceTickUnits(), settlementTime(event.deliveryTime(), event.eventTime()));
+        submit(
+                event.instrumentId(),
+                units / instrument.priceTickUnits(),
+                settlementTime(event.deliveryTime(), event.eventTime()));
         return 1;
     }
+
     private void submit(String instrumentId, long settlementPriceTicks, Instant settlementTime) {
         long settlementId = settlementTime.toEpochMilli();
-        String identity = properties.getProductLine() + ":lifecycle:" + instrumentId.toUpperCase() + ':' + settlementId + ':' + UUID.randomUUID();
+        String identity =
+                properties.getProductLine()
+                        + ":lifecycle:"
+                        + instrumentId.toUpperCase()
+                        + ':'
+                        + settlementId
+                        + ':'
+                        + UUID.randomUUID();
         long cursor = 0;
-        CoreSettlementProgressView persisted = decodeProgressOrQuery(instrumentId, settlementId, null);
+        CoreSettlementProgressView persisted =
+                decodeProgressOrQuery(instrumentId, settlementId, null);
         if (persisted != null && persisted.complete() && persisted.settlementId() != 0) return;
         long orderCursor = 0;
         if (persisted != null && !persisted.complete()) {
             orderCursor = persisted.ordersComplete() ? 0 : persisted.nextCursorOrderId();
             cursor = persisted.ordersComplete() ? persisted.nextCursorUserId() : 0;
         }
-        for (;;) {
-            UUID commandId = UUID.nameUUIDFromBytes((identity + ':' + orderCursor + ':' + cursor).getBytes(StandardCharsets.UTF_8));
-            CoreResponse response = aeron.command(CoreMessageType.SETTLE_INSTRUMENT, commandId, 0, TradingCommandCodec.encodeSettleInstrument(new SettleInstrumentCommand(settlementId, instrumentId,
-                            settlementPriceTicks, cursor, SettleInstrumentCommand.DEFAULT_MAX_USERS, orderCursor, SettleInstrumentCommand.DEFAULT_MAX_ORDERS)));
+        for (; ; ) {
+            UUID commandId =
+                    UUID.nameUUIDFromBytes(
+                            (identity + ':' + orderCursor + ':' + cursor)
+                                    .getBytes(StandardCharsets.UTF_8));
+            CoreResponse response =
+                    aeron.command(
+                            CoreMessageType.SETTLE_INSTRUMENT,
+                            commandId,
+                            0,
+                            TradingCommandCodec.encodeSettleInstrument(
+                                    new SettleInstrumentCommand(
+                                            settlementId,
+                                            instrumentId,
+                                            settlementPriceTicks,
+                                            cursor,
+                                            SettleInstrumentCommand.DEFAULT_MAX_USERS,
+                                            orderCursor,
+                                            SettleInstrumentCommand.DEFAULT_MAX_ORDERS)));
             Guards.rejectStateIf(response == null, "Aeron settlement response missing");
-            CoreSettlementProgressView progress = decodeProgressOrQuery(instrumentId, settlementId, response);
+            CoreSettlementProgressView progress =
+                    decodeProgressOrQuery(instrumentId, settlementId, response);
             if (progress.complete()) return;
-            Guards.rejectStateIf(progress.requiredInsuranceUnits() > 0, () -> "settlement awaits insurance: required=" + progress.requiredInsuranceUnits());
+            Guards.rejectStateIf(
+                    progress.requiredInsuranceUnits() > 0,
+                    () ->
+                            "settlement awaits insurance: required="
+                                    + progress.requiredInsuranceUnits());
             if (!progress.ordersComplete()) {
-                Guards.rejectStateIf(progress.nextCursorOrderId() <= 0 || orderCursor != 0 && progress.nextCursorOrderId() >= orderCursor, "Aeron settlement order cursor did not advance");
+                Guards.rejectStateIf(
+                        progress.nextCursorOrderId() <= 0
+                                || orderCursor != 0 && progress.nextCursorOrderId() >= orderCursor,
+                        "Aeron settlement order cursor did not advance");
                 orderCursor = progress.nextCursorOrderId();
                 cursor = 0;
             } else {
-                Guards.rejectStateIf(progress.nextCursorUserId() <= cursor, "Aeron settlement user cursor did not advance");
+                Guards.rejectStateIf(
+                        progress.nextCursorUserId() <= cursor,
+                        "Aeron settlement user cursor did not advance");
                 orderCursor = 0;
                 cursor = progress.nextCursorUserId();
             }
         }
     }
-    private CoreSettlementProgressView decodeProgressOrQuery(String instrumentId, long settlementId, CoreResponse response) {
+
+    private CoreSettlementProgressView decodeProgressOrQuery(
+            String instrumentId, long settlementId, CoreResponse response) {
         CoreResponse effective = response;
-        Guards.rejectStateIf(response != null && response.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED, () -> "Aeron settlement command rejected: " + response.resultCode());
+        Guards.rejectStateIf(
+                response != null
+                        && response.commandStatus()
+                                != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus
+                                        .APPLIED,
+                () -> "Aeron settlement command rejected: " + response.resultCode());
         if (effective == null || effective.data().length == 0) {
-            effective = aeron.query(CoreMessageType.SETTLEMENT_PROGRESS_QUERY, UUID.randomUUID(), CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId));
+            effective =
+                    aeron.query(
+                            CoreMessageType.SETTLEMENT_PROGRESS_QUERY,
+                            UUID.randomUUID(),
+                            CoreStateQueryCodec.encodeSettlementProgressQuery(instrumentId));
         }
-        if (effective == null || (effective.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK
-                && effective.commandStatus() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.APPLIED) || effective.data().length == 0) {
+        if (effective == null
+                || (effective.status()
+                                != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus
+                                        .OK
+                        && effective.commandStatus()
+                                != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus
+                                        .APPLIED)
+                || effective.data().length == 0) {
             throw new IllegalStateException("Aeron settlement progress unavailable or rejected");
         }
         CoreSettlementProgressView progress = CoreSettlementProgressCodec.decode(effective.data());
         if (progress.settlementId() != 0 && progress.settlementId() != settlementId) {
-            // An early administrative clearance replaces the later scheduled expiry, only after Core closes it.
+            // An early administrative clearance replaces the later scheduled expiry, only after
+            // Core closes it.
             if (response == null && progress.complete()) {
-                var gateResponse = aeron.query(CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY, UUID.randomUUID(), com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
-                                new com.surprising.aeron.protocol.CoreMaintenanceCodec.Query(instrumentId, 0, 1)));
-                Guards.rejectStateIf(gateResponse == null || gateResponse.status() != com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus.OK, "Aeron maintenance state unavailable");
-                var gate = com.surprising.aeron.protocol.CoreMaintenanceCodec.decodePage(gateResponse.data()).state();
-                if (gate.mode() == com.surprising.aeron.protocol.CoreProtocolModels.CoreInstrumentMaintenance.Mode.CLOSED && gate.taskId() == progress.settlementId()) return progress;
+                var gateResponse =
+                        aeron.query(
+                                CoreMessageType.INSTRUMENT_MAINTENANCE_QUERY,
+                                UUID.randomUUID(),
+                                com.surprising.aeron.protocol.CoreMaintenanceCodec.encodeQuery(
+                                        new com.surprising.aeron.protocol.CoreMaintenanceCodec
+                                                .Query(instrumentId, 0, 1)));
+                Guards.rejectStateIf(
+                        gateResponse == null
+                                || gateResponse.status()
+                                        != com.surprising.aeron.protocol.CoreProtocolModels
+                                                .ResponseStatus.OK,
+                        "Aeron maintenance state unavailable");
+                var gate =
+                        com.surprising.aeron.protocol.CoreMaintenanceCodec.decodePage(
+                                        gateResponse.data())
+                                .state();
+                if (gate.mode()
+                                == com.surprising.aeron.protocol.CoreProtocolModels
+                                        .CoreInstrumentMaintenance.Mode.CLOSED
+                        && gate.taskId() == progress.settlementId()) return progress;
             }
             throw new IllegalStateException("Aeron settlement progress mismatch");
         }
-        Guards.rejectStateIf(response != null && progress.settlementId() != settlementId, "Aeron settlement command has no persisted progress");
+        Guards.rejectStateIf(
+                response != null && progress.settlementId() != settlementId,
+                "Aeron settlement command has no persisted progress");
         return progress;
     }
+
     private static Instant settlementTime(Instant deliveryTime, Instant eventTime) {
         Instant value = deliveryTime == null ? eventTime : deliveryTime;
-        Guards.rejectIf(value == null || value.toEpochMilli() <= 0, "settlement time must be positive");
+        Guards.rejectIf(
+                value == null || value.toEpochMilli() <= 0, "settlement time must be positive");
         return value;
     }
 }

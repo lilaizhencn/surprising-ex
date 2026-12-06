@@ -11,15 +11,50 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LegalRevisionRepository {
     private final LegalRevisionJpaRepository jpa;
-    public LegalRevisionRepository(LegalRevisionJpaRepository jpa) { this.jpa = jpa; }
-    public void lockType(LegalDocumentType type) { jpa.lockAdvisory("surprising/legal/" + type.name()); }
-    public List<Long> currentAccountRevisionIds() { return jpa.currentAccountRevisionIds(); }
-    public long create(Content c, long actor, Instant now) { return jpa.insertDraft(c.type().name(), c.revisionLabel(), actor, now); }
-    public boolean update(long id, long version, Content c, long actor, Instant now) { return jpa.updateDraft(id, version, c.type().name(), c.revisionLabel(), actor, now) == 1; }
-    public void supersedeCurrent(LegalDocumentType type, long actor, Instant now) { jpa.supersedeCurrent(type.name(), actor, now); }
-    public boolean publish(long id, long version, long actor, Instant now) { return jpa.publish(id, version, actor, now) == 1; }
-    public boolean withdraw(long id, long version, long actor, Instant now) { return jpa.withdraw(id, version, actor, now) == 1; }
-    public Optional<RevisionRow> find(long id) { return jpa.findById(id).map(LegalRevisionEntity::toRow); }
-    public List<RevisionRow> current() { return jpa.findByStatusOrderByDocumentTypeAsc("PUBLISHED").stream().map(LegalRevisionEntity::toRow).toList(); }
-    public List<RevisionRow> list(int offset, int limit) { return jpa.listPage(limit, offset).stream().map(LegalRevisionEntity::toRow).toList(); }
+
+    public LegalRevisionRepository(LegalRevisionJpaRepository jpa) {
+        this.jpa = jpa;
+    }
+
+    public void lockType(LegalDocumentType type) {
+        jpa.lockAdvisory("surprising/legal/" + type.name());
+    }
+
+    public List<Long> currentAccountRevisionIds() {
+        return jpa.currentAccountRevisionIds();
+    }
+
+    public long create(Content c, long actor, Instant now) {
+        return jpa.insertDraft(c.type().name(), c.revisionLabel(), actor, now);
+    }
+
+    public boolean update(long id, long version, Content c, long actor, Instant now) {
+        return jpa.updateDraft(id, version, c.type().name(), c.revisionLabel(), actor, now) == 1;
+    }
+
+    public void supersedeCurrent(LegalDocumentType type, long actor, Instant now) {
+        jpa.supersedeCurrent(type.name(), actor, now);
+    }
+
+    public boolean publish(long id, long version, long actor, Instant now) {
+        return jpa.publish(id, version, actor, now) == 1;
+    }
+
+    public boolean withdraw(long id, long version, long actor, Instant now) {
+        return jpa.withdraw(id, version, actor, now) == 1;
+    }
+
+    public Optional<RevisionRow> find(long id) {
+        return jpa.findById(id).map(LegalRevisionEntity::toRow);
+    }
+
+    public List<RevisionRow> current() {
+        return jpa.findByStatusOrderByDocumentTypeAsc("PUBLISHED").stream()
+                .map(LegalRevisionEntity::toRow)
+                .toList();
+    }
+
+    public List<RevisionRow> list(int offset, int limit) {
+        return jpa.listPage(limit, offset).stream().map(LegalRevisionEntity::toRow).toList();
+    }
 }

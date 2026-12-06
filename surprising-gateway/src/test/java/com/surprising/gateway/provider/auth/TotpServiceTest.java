@@ -1,9 +1,8 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.service.TotpService;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -19,7 +18,8 @@ class TotpServiceTest {
 
         assertThat(code).matches("\\d{6}");
         assertThat(service.verify(secret, code, now)).isTrue();
-        assertThat(service.verify(secret, "000000".equals(code) ? "111111" : "000000", now)).isFalse();
+        assertThat(service.verify(secret, "000000".equals(code) ? "111111" : "000000", now))
+                .isFalse();
     }
 
     @Test

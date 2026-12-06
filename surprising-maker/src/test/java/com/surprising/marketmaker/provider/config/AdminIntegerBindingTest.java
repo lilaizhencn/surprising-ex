@@ -16,22 +16,29 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 class AdminIntegerBindingTest {
-    private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withInitializer(new ConfigDataApplicationContextInitializer())
-            .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class));
+    private final ApplicationContextRunner context =
+            new ApplicationContextRunner()
+                    .withInitializer(new ConfigDataApplicationContextInitializer())
+                    .withConfiguration(AutoConfigurations.of(JacksonAutoConfiguration.class));
 
     @Test
     void actualMakerStrategyAndSettingsDtosPreserveLongIdsAndAmounts() {
         context.run(application -> {
             var json = application.getBean(ObjectMapper.class);
-            var definition = json.readValue(strategy("\"9007199254740993\",\"9223372036854775807\""),
-                    MarketMakerStrategyDefinition.class);
-            assertThat(definition.accountIds()).containsExactly(9_007_199_254_740_993L, Long.MAX_VALUE);
+            var definition =
+                    json.readValue(
+                            strategy("\"9007199254740993\",\"9223372036854775807\""),
+                            MarketMakerStrategyDefinition.class);
+            assertThat(definition.accountIds())
+                    .containsExactly(9_007_199_254_740_993L, Long.MAX_VALUE);
             assertThat(definition.baseQuantitySteps()).isEqualTo(9_007_199_254_740_993L);
-            var update = json.readValue("""
-                    {"expectedVersion":"9007199254740993","reason":"precision",
-                     "settings":{"trade":{"accountIds":["9007199254740993","9223372036854775807"]}}}
-                    """, MarketMakerBusinessSettingsController.Update.class);
+            var update =
+                    json.readValue(
+                            """
+                            {"expectedVersion":"9007199254740993","reason":"precision",
+                             "settings":{"trade":{"accountIds":["9007199254740993","9223372036854775807"]}}}
+                            """,
+                            MarketMakerBusinessSettingsController.Update.class);
             assertThat(update.expectedVersion()).isEqualTo(9_007_199_254_740_993L);
             assertThat(update.settings().trade().getAccountIds())
                     .containsExactly(9_007_199_254_740_993L, Long.MAX_VALUE);
@@ -43,20 +50,25 @@ class AdminIntegerBindingTest {
     void malformedIdsCannotBeTruncatedOrOverflowThroughEitherActualDto(String invalid) {
         context.run(application -> {
             var json = application.getBean(ObjectMapper.class);
-            assertThatThrownBy(() -> json.readValue(strategy(invalid), MarketMakerStrategyDefinition.class))
+            assertThatThrownBy(() ->
+                            json.readValue(strategy(invalid), MarketMakerStrategyDefinition.class))
                     .isInstanceOf(JacksonException.class);
-            assertThatThrownBy(() -> json.readValue("{\"accountIds\":[" + invalid + "]}", MarketMakerProperties.Trade.class))
+            assertThatThrownBy(() ->
+                            json.readValue(
+                                    "{\"accountIds\":[" + invalid + "]}",
+                                    MarketMakerProperties.Trade.class))
                     .isInstanceOf(JacksonException.class);
         });
     }
 
     private String strategy(String accounts) {
         return """
-                {"strategyId":"exact-ids","productLine":"LINEAR_PERPETUAL","enabled":false,
-                 "accountIds":[%s],"instrumentIds":["604"],"baseQuantitySteps":"9007199254740993",
-                 "marginMode":"CROSS","spreadTicks":"1","levelSpacingTicks":"1",
-                 "maxInventorySteps":"0","maxInventorySkewPpm":0,"orderLevels":1,
-                 "initialAnchorPriceTicks":"0","version":"0"}
-                """.formatted(accounts);
+        {"strategyId":"exact-ids","productLine":"LINEAR_PERPETUAL","enabled":false,
+         "accountIds":[%s],"instrumentIds":["604"],"baseQuantitySteps":"9007199254740993",
+         "marginMode":"CROSS","spreadTicks":"1","levelSpacingTicks":"1",
+         "maxInventorySteps":"0","maxInventorySkewPpm":0,"orderLevels":1,
+         "initialAnchorPriceTicks":"0","version":"0"}
+        """
+                .formatted(accounts);
     }
 }

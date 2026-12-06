@@ -9,11 +9,14 @@ class CoreCommandOutcomeTest {
 
     @Test
     void mapsEveryAeronNegativeOfferWithoutCollapsingTheRawValue() {
-        assertReason(Publication.BACK_PRESSURED, CoreCommandOutcome.NotAcceptedReason.CLIENT_BACKPRESSURED);
+        assertReason(
+                Publication.BACK_PRESSURED,
+                CoreCommandOutcome.NotAcceptedReason.CLIENT_BACKPRESSURED);
         assertReason(Publication.NOT_CONNECTED, CoreCommandOutcome.NotAcceptedReason.NOT_CONNECTED);
         assertReason(Publication.ADMIN_ACTION, CoreCommandOutcome.NotAcceptedReason.ADMIN_ACTION);
         assertReason(Publication.CLOSED, CoreCommandOutcome.NotAcceptedReason.CLOSED);
-        assertReason(Publication.MAX_POSITION_EXCEEDED,
+        assertReason(
+                Publication.MAX_POSITION_EXCEEDED,
                 CoreCommandOutcome.NotAcceptedReason.MAX_POSITION_EXCEEDED);
         assertReason(-99, CoreCommandOutcome.NotAcceptedReason.UNKNOWN);
     }

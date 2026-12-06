@@ -9,20 +9,32 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 /** Only perpetual products create funding endpoints, consumers and settlement tasks. */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnExpression("'${surprising.risk.product-line:LINEAR_PERPETUAL}' == 'LINEAR_PERPETUAL' || "
-        + "'${surprising.risk.product-line:LINEAR_PERPETUAL}' == 'INVERSE_PERPETUAL'")
-@ComponentScan(basePackages = "com.surprising.funding.provider",
+@ConditionalOnExpression(
+        "'${surprising.risk.product-line:LINEAR_PERPETUAL}' == 'LINEAR_PERPETUAL' || "
+                + "'${surprising.risk.product-line:LINEAR_PERPETUAL}' == 'INVERSE_PERPETUAL'")
+@ComponentScan(
+        basePackages = "com.surprising.funding.provider",
         nameGenerator = FullyQualifiedAnnotationBeanNameGenerator.class)
 public class FundingConfiguration {
-    @Bean public FundingProperties fundingProperties(org.springframework.core.env.Environment environment, RiskProperties risk) {
+    @Bean
+    public FundingProperties fundingProperties(
+            org.springframework.core.env.Environment environment, RiskProperties risk) {
         var funding = new FundingProperties();
         funding.getKafka().setProductLine(risk.getProductLine());
-        org.springframework.boot.context.properties.bind.Binder.get(environment).bind("surprising.funding.kafka", org.springframework.boot.context.properties.bind.Bindable.ofInstance(funding.getKafka()));
+        org.springframework.boot.context.properties.bind.Binder.get(environment)
+                .bind(
+                        "surprising.funding.kafka",
+                        org.springframework.boot.context.properties.bind.Bindable.ofInstance(
+                                funding.getKafka()));
         funding.getCoordination().setNodeId(environment.getProperty("FUNDING_NODE_ID"));
-        Guards.rejectStateIf(funding.getProductLine() != risk.getProductLine(), "funding and lifecycle must use the same product line");
+        Guards.rejectStateIf(
+                funding.getProductLine() != risk.getProductLine(),
+                "funding and lifecycle must use the same product line");
         return funding;
     }
-    @Bean public ThreadPoolTaskScheduler fundingScheduler() {
+
+    @Bean
+    public ThreadPoolTaskScheduler fundingScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(2);
         scheduler.setThreadNamePrefix("funding-scheduler-");

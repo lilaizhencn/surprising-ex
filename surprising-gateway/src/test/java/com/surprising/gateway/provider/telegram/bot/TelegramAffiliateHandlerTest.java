@@ -1,5 +1,9 @@
 package com.surprising.gateway.provider.telegram.bot;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
 import com.surprising.affiliate.model.AffiliateModels;
 import com.surprising.affiliate.repository.AffiliateRepository;
 import com.surprising.affiliate.service.AffiliateService;
@@ -8,19 +12,14 @@ import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties
 import com.surprising.gateway.provider.telegram.bot.handler.TelegramAffiliateHandler;
 import com.surprising.gateway.provider.telegram.bot.handler.TelegramAuthHandler;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
+import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramQrCodeService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
-import com.surprising.gateway.provider.telegram.bot.model.TelegramSessionState;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class TelegramAffiliateHandlerTest {
 
@@ -33,7 +32,8 @@ class TelegramAffiliateHandlerTest {
     private TelegramBotProperties properties;
     private TelegramAffiliateHandler affiliateHandler;
 
-    private final TelegramUser testUser = new TelegramUser(66666L, false, "KOL_Bob", null, "kol_bob", "zh-hans");
+    private final TelegramUser testUser =
+            new TelegramUser(66666L, false, "KOL_Bob", null, "kol_bob", "zh-hans");
 
     @BeforeEach
     void setUp() {
@@ -48,10 +48,15 @@ class TelegramAffiliateHandlerTest {
 
         when(authHandler.resolveUserId(testUser)).thenReturn(10086L);
 
-        affiliateHandler = new TelegramAffiliateHandler(
-                affiliateService, affiliateRepository, authHandler,
-                sessionService, qrCodeService, botClient, properties
-        );
+        affiliateHandler =
+                new TelegramAffiliateHandler(
+                        affiliateService,
+                        affiliateRepository,
+                        authHandler,
+                        sessionService,
+                        qrCodeService,
+                        botClient,
+                        properties);
     }
 
     @Test
@@ -62,10 +67,9 @@ class TelegramAffiliateHandlerTest {
 
     @Test
     void rendersKolDashboardSuccessfully() {
-        when(affiliateService.overview(eq(10086L), anyString())).thenReturn(Map.of(
-                "counts", Map.of("direct", 15, "team", 48),
-                "rootRatePpm", 400000
-        ));
+        when(affiliateService.overview(eq(10086L), anyString()))
+                .thenReturn(
+                        Map.of("counts", Map.of("direct", 15, "team", 48), "rootRatePpm", 400000));
 
         affiliateHandler.renderKolDashboard(123456L, null, testUser);
 
@@ -74,30 +78,34 @@ class TelegramAffiliateHandlerTest {
 
     @Test
     void generatesReferralPosterWithSameLogicAsAffiliateWebPage() {
-        AffiliateModels.Profile profile = new AffiliateModels.Profile(
-                "10086", "ABCD2345", true, true, 400000, Instant.now());
+        AffiliateModels.Profile profile =
+                new AffiliateModels.Profile("10086", "ABCD2345", true, true, 400000, Instant.now());
         when(affiliateService.register(10086L, null)).thenReturn(profile);
-        when(affiliateService.overview(eq(10086L), anyString())).thenReturn(Map.of(
-                "counts", Map.of("direct", 15, "team", 48),
-                "rootRatePpm", 400000
-        ));
+        when(affiliateService.overview(eq(10086L), anyString()))
+                .thenReturn(
+                        Map.of("counts", Map.of("direct", 15, "team", 48), "rootRatePpm", 400000));
         when(qrCodeService.generateInvitationPosterPng(
-                eq("ABCD2345"),
-                eq("https://app.surprising.exchange/auth/register?invite=ABCD2345"),
-                eq(40.0),
-                eq(10086L)
-        )).thenReturn(new byte[]{1, 2, 3});
+                        eq("ABCD2345"),
+                        eq("https://app.surprising.exchange/auth/register?invite=ABCD2345"),
+                        eq(40.0),
+                        eq(10086L)))
+                .thenReturn(new byte[] {1, 2, 3});
 
         affiliateHandler.renderReferralPoster(123456L, testUser);
 
-        verify(qrCodeService).generateInvitationPosterPng(
-                eq("ABCD2345"),
-                eq("https://app.surprising.exchange/auth/register?invite=ABCD2345"),
-                eq(40.0),
-                eq(10086L)
-        );
-        verify(botClient).sendPhoto(eq(123456L), any(), eq("aetern-invite-ABCD2345.png"),
-                contains("AETERN 专属邀请函海报"), any());
+        verify(qrCodeService)
+                .generateInvitationPosterPng(
+                        eq("ABCD2345"),
+                        eq("https://app.surprising.exchange/auth/register?invite=ABCD2345"),
+                        eq(40.0),
+                        eq(10086L));
+        verify(botClient)
+                .sendPhoto(
+                        eq(123456L),
+                        any(),
+                        eq("aetern-invite-ABCD2345.png"),
+                        contains("AETERN 专属邀请函海报"),
+                        any());
     }
 
     @Test
@@ -112,10 +120,9 @@ class TelegramAffiliateHandlerTest {
 
     @Test
     void rendersHierarchySuccessfully() {
-        when(affiliateService.overview(eq(10086L), anyString())).thenReturn(Map.of(
-                "counts", Map.of("direct", 15, "team", 48),
-                "rootRatePpm", 400000
-        ));
+        when(affiliateService.overview(eq(10086L), anyString()))
+                .thenReturn(
+                        Map.of("counts", Map.of("direct", 15, "team", 48), "rootRatePpm", 400000));
 
         affiliateHandler.renderHierarchy(123456L, 99L, testUser);
 
@@ -124,11 +131,12 @@ class TelegramAffiliateHandlerTest {
 
     @Test
     void rendersTeamMembersSuccessfully() {
-        List<Map<String, Object>> items = List.of(
-                Map.of("userId", 20001L, "sharePpm", 100000, "createdAt", "2026-11-01"),
-                Map.of("userId", 20002L, "sharePpm", 200000, "createdAt", "2026-11-02")
-        );
-        when(affiliateService.members(10086L, 10086L, 0L)).thenReturn(new AffiliateModels.Page<>(items, null));
+        List<Map<String, Object>> items =
+                List.of(
+                        Map.of("userId", 20001L, "sharePpm", 100000, "createdAt", "2026-11-01"),
+                        Map.of("userId", 20002L, "sharePpm", 200000, "createdAt", "2026-11-02"));
+        when(affiliateService.members(10086L, 10086L, 0L))
+                .thenReturn(new AffiliateModels.Page<>(items, null));
 
         affiliateHandler.renderTeamMembers(123456L, 99L, testUser);
 
@@ -147,7 +155,8 @@ class TelegramAffiliateHandlerTest {
         affiliateHandler.executeSetShare(123456L, 99L, testUser, 20001L, 200000);
 
         verify(affiliateService).share(10086L, 20001L, 200000);
-        verify(botClient).answerCallbackQuery(isNull(), contains("已成功将 UID 20001 的分成比例设为 20.0%"), eq(true));
+        verify(botClient)
+                .answerCallbackQuery(isNull(), contains("已成功将 UID 20001 的分成比例设为 20.0%"), eq(true));
     }
 
     @Test
@@ -167,11 +176,11 @@ class TelegramAffiliateHandlerTest {
 
     @Test
     void handlesCustomShareInputCorrectly() {
-        TelegramSessionState state = new TelegramSessionState(
-                TelegramSessionState.Step.KOL_AWAITING_CUSTOM_SHARE,
-                Map.of("targetMemberId", 20001L),
-                Instant.now().plusSeconds(300)
-        );
+        TelegramSessionState state =
+                new TelegramSessionState(
+                        TelegramSessionState.Step.KOL_AWAITING_CUSTOM_SHARE,
+                        Map.of("targetMemberId", 20001L),
+                        Instant.now().plusSeconds(300));
 
         affiliateHandler.handleCustomShareInput(123456L, testUser, "15", state);
 

@@ -1,23 +1,23 @@
 package com.surprising.gateway.provider.service;
 
-import com.surprising.gateway.provider.auth.model.AuthModels.*;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
+import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.GatewayAuthChallengeRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayLoginLogRepository;
-import com.surprising.gateway.provider.auth.repository.LoginSessionRepository;
 import com.surprising.gateway.provider.auth.repository.GatewayUserAccessBlockRepository;
+import com.surprising.gateway.provider.auth.repository.LoginSessionRepository;
+import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.auth.service.SensitiveActionVerificationService;
 import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.auth.service.UserSecurityService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.SecurityVerificationRequiredException;
+import com.surprising.jpa.JpaSqlOperations;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -37,8 +37,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.dao.DataIntegrityViolationException;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -69,25 +67,34 @@ class UserAccessPostgresTest {
         admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
         schema = "user_access_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
-        var source = new CountingDataSource(new DriverManagerDataSource(
-                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, user, password));
+        var source =
+                new CountingDataSource(
+                        new DriverManagerDataSource(
+                                url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
+                                user,
+                                password));
         jdbc = JpaSqlOperations.forDataSource(source);
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.update("INSERT INTO gateway_users VALUES (42),(99)");
-        jdbc.execute("""
+        jdbc.execute(
+                """
                 CREATE TABLE gateway_login_logs (
                     login_id BIGSERIAL PRIMARY KEY,user_id BIGINT,result TEXT,reason TEXT,
                     user_agent TEXT,ip_address TEXT,created_at TIMESTAMPTZ)
                 """);
-        jdbc.execute("""
+        jdbc.execute(
+                """
                 CREATE TABLE gateway_user_access_blocks (
                     user_id BIGINT,block_type TEXT,block_value TEXT,created_at TIMESTAMPTZ,revoked_at TIMESTAMPTZ)
                 """);
-        jdbc.execute("CREATE UNIQUE INDEX active_access_block ON gateway_user_access_blocks(user_id,block_type,block_value) WHERE revoked_at IS NULL");
+        jdbc.execute(
+                "CREATE UNIQUE INDEX active_access_block ON"
+                    + " gateway_user_access_blocks(user_id,block_type,block_value) WHERE revoked_at"
+                    + " IS NULL");
         String init = Files.readString(Path.of("../init.sql"));
         int start = init.indexOf("CREATE TABLE IF NOT EXISTS gateway_auth_challenges (");
         jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
-        sessionFixture=new com.surprising.gateway.provider.auth.state.ValkeySessionFixture();
+        sessionFixture = new com.surprising.gateway.provider.auth.state.ValkeySessionFixture();
         Instant now = Instant.now();
         addSession(77, 42, CURRENT_DEVICE, "127.0.0.1", now);
         addSession(88, 42, OTHER_DEVICE, "127.0.0.2", now.minusSeconds(1));
@@ -95,7 +102,7 @@ class UserAccessPostgresTest {
         addSession(91, 42, null, "127.0.0.3", now.minusSeconds(3));
         addSession(90, 99, OTHER_DEVICE, "127.0.0.2", now);
         var sessions = org.mockito.Mockito.spy(sessionFixture.sessions);
-        sessionStore=sessions;
+        sessionStore = sessions;
         var logins = new GatewayLoginLogRepository(jdbc);
         blocks = new GatewayUserAccessBlockRepository(jdbc);
         logins.append(42, "SUCCESS", null, "browser", "127.0.0.1", now);
@@ -103,8 +110,16 @@ class UserAccessPostgresTest {
         logins.append(42, "SUCCESS", null, "phone", "127.0.0.2", now.minusSeconds(2));
         logins.append(99, "SUCCESS", null, "other user", "127.0.0.4", now);
         var users = mock(AuthPersistenceService.class);
-        when(users.user(42)).thenReturn(Optional.of(new AuthenticatedUser(
-                42, "user", "user@example.test", "NORMAL", List.of("USER"), now)));
+        when(users.user(42))
+                .thenReturn(
+                        Optional.of(
+                                new AuthenticatedUser(
+                                        42,
+                                        "user",
+                                        "user@example.test",
+                                        "NORMAL",
+                                        List.of("USER"),
+                                        now)));
         when(users.mfaCredential(42)).thenReturn(Optional.empty());
         var properties = new GatewayProperties();
         properties.getSecurity().setSimulatedVerificationCodesEnabled(true);
@@ -113,11 +128,27 @@ class UserAccessPostgresTest {
         when(security.isSceneEnabled(42, "CHANGE_PASSWORD")).thenReturn(true);
         context = new AnnotationConfigApplicationContext();
         context.register(Transactions.class);
-        context.registerBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source));
-        context.registerBean(SensitiveActionVerificationService.class, () -> new SensitiveActionVerificationService(
-                properties, users, security, new GatewayAuthChallengeRepository(jdbc), mock(EmailMessageSender.class), mock(TotpService.class)));
-        context.registerBean(UserAccessService.class, () -> new UserAccessService(
-                sessions, logins, blocks, context.getBean(SensitiveActionVerificationService.class), security));
+        context.registerBean(
+                PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source));
+        context.registerBean(
+                SensitiveActionVerificationService.class,
+                () ->
+                        new SensitiveActionVerificationService(
+                                properties,
+                                users,
+                                security,
+                                new GatewayAuthChallengeRepository(jdbc),
+                                mock(EmailMessageSender.class),
+                                mock(TotpService.class)));
+        context.registerBean(
+                UserAccessService.class,
+                () ->
+                        new UserAccessService(
+                                sessions,
+                                logins,
+                                blocks,
+                                context.getBean(SensitiveActionVerificationService.class),
+                                security));
         context.refresh();
         service = context.getBean(UserAccessService.class);
         verification = context.getBean(SensitiveActionVerificationService.class);
@@ -126,7 +157,7 @@ class UserAccessPostgresTest {
     @AfterEach
     void cleanUp() {
         if (context != null) context.close();
-        if(sessionFixture!=null) sessionFixture.close();
+        if (sessionFixture != null) sessionFixture.close();
         if (admin != null && schema != null) admin.execute("DROP SCHEMA " + schema + " CASCADE");
     }
 
@@ -181,16 +212,35 @@ class UserAccessPostgresTest {
 
     @Test
     void valkeyFailureRollsBackBlockAndChallengeConsumption() {
-        var challenge=verification.issue(42,"SECURITY_SETTINGS","127.0.0.1",Instant.now());
-        org.mockito.Mockito.doThrow(new com.surprising.gateway.provider.auth.state.AuthStateUnavailableException("offline",null))
-                .when(sessionStore).revokeActiveForDevice(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.any());
-        assertThatThrownBy(()->service.blockDevice(actor(),OTHER_DEVICE,"123456",""))
-                .isInstanceOf(com.surprising.gateway.provider.auth.state.AuthStateUnavailableException.class);
-        assertThat(blocks.blocked(42,"DEVICE",OTHER_DEVICE)).isFalse();
-        assertThat(jdbc.queryForObject("SELECT consumed_at FROM gateway_auth_challenges WHERE challenge_id=?",Timestamp.class,challenge.challengeId())).isNull();
-        org.mockito.Mockito.doCallRealMethod().when(sessionStore).revokeActiveForDevice(org.mockito.ArgumentMatchers.anyLong(),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.any());
-        service.blockDevice(actor(),OTHER_DEVICE,"123456","");
-        assertThat(blocks.blocked(42,"DEVICE",OTHER_DEVICE)).isTrue();
+        var challenge = verification.issue(42, "SECURITY_SETTINGS", "127.0.0.1", Instant.now());
+        org.mockito.Mockito.doThrow(
+                        new com.surprising.gateway.provider.auth.state
+                                .AuthStateUnavailableException("offline", null))
+                .when(sessionStore)
+                .revokeActiveForDevice(
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any());
+        assertThatThrownBy(() -> service.blockDevice(actor(), OTHER_DEVICE, "123456", ""))
+                .isInstanceOf(
+                        com.surprising.gateway.provider.auth.state.AuthStateUnavailableException
+                                .class);
+        assertThat(blocks.blocked(42, "DEVICE", OTHER_DEVICE)).isFalse();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT consumed_at FROM gateway_auth_challenges WHERE"
+                                        + " challenge_id=?",
+                                Timestamp.class,
+                                challenge.challengeId()))
+                .isNull();
+        org.mockito.Mockito.doCallRealMethod()
+                .when(sessionStore)
+                .revokeActiveForDevice(
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any());
+        service.blockDevice(actor(), OTHER_DEVICE, "123456", "");
+        assertThat(blocks.blocked(42, "DEVICE", OTHER_DEVICE)).isTrue();
     }
 
     @Test
@@ -199,7 +249,12 @@ class UserAccessPostgresTest {
         for (int attempt = 1; attempt <= 5; attempt++) {
             assertThatThrownBy(() -> service.blockDevice(actor(), OTHER_DEVICE, "654321", ""))
                     .isInstanceOf(SecurityVerificationRequiredException.class);
-            assertThat(jdbc.queryForObject("SELECT attempts FROM gateway_auth_challenges WHERE challenge_id=?", Integer.class, challenge.challengeId()))
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT attempts FROM gateway_auth_challenges WHERE"
+                                            + " challenge_id=?",
+                                    Integer.class,
+                                    challenge.challengeId()))
                     .isEqualTo(attempt);
         }
         assertThat(blocks.blocked(42, "DEVICE", OTHER_DEVICE)).isFalse();
@@ -225,14 +280,23 @@ class UserAccessPostgresTest {
     @Test
     void rejectedUnblockSceneAndPasswordActionsAlsoKeepTheirFailedVerificationAttempts() {
         var challenge = verification.issue(42, "SECURITY_SETTINGS", "127.0.0.1", Instant.now());
-        List<Runnable> actions = List.of(
-                () -> service.unblockDevice(42, OTHER_DEVICE, "654321", ""),
-                () -> service.unblockIp(42, "127.0.0.2", "654321", ""),
-                () -> service.updateScene(42, "LOGIN", false, "654321", ""),
-                () -> service.changePassword(42, "current-password", "new-password", "654321", ""));
+        List<Runnable> actions =
+                List.of(
+                        () -> service.unblockDevice(42, OTHER_DEVICE, "654321", ""),
+                        () -> service.unblockIp(42, "127.0.0.2", "654321", ""),
+                        () -> service.updateScene(42, "LOGIN", false, "654321", ""),
+                        () ->
+                                service.changePassword(
+                                        42, "current-password", "new-password", "654321", ""));
         for (int index = 0; index < actions.size(); index++) {
-            assertThatThrownBy(actions.get(index)::run).isInstanceOf(SecurityVerificationRequiredException.class);
-            assertThat(jdbc.queryForObject("SELECT attempts FROM gateway_auth_challenges WHERE challenge_id=?", Integer.class, challenge.challengeId()))
+            assertThatThrownBy(actions.get(index)::run)
+                    .isInstanceOf(SecurityVerificationRequiredException.class);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT attempts FROM gateway_auth_challenges WHERE"
+                                            + " challenge_id=?",
+                                    Integer.class,
+                                    challenge.challengeId()))
                     .isEqualTo(index + 1);
         }
     }
@@ -244,35 +308,54 @@ class UserAccessPostgresTest {
                 .hasMessage("cannot block the current device");
         assertThatThrownBy(() -> service.blockIp(42, "0:0:0:0:0:0:0:1", "::1", "123456", ""))
                 .hasMessage("cannot block the current IP");
-        assertThat(jdbc.queryForObject("SELECT consumed_at FROM gateway_auth_challenges WHERE challenge_id=?", Timestamp.class, challenge.challengeId()))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT consumed_at FROM gateway_auth_challenges WHERE"
+                                        + " challenge_id=?",
+                                Timestamp.class,
+                                challenge.challengeId()))
                 .isNull();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM gateway_user_access_blocks", Integer.class)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM gateway_user_access_blocks", Integer.class))
+                .isZero();
     }
 
     private JwtPrincipal actor() {
-        return new JwtPrincipal(42, "user", "NORMAL", List.of("USER"), Instant.now().plusSeconds(3600), 77);
+        return new JwtPrincipal(
+                42, "user", "NORMAL", List.of("USER"), Instant.now().plusSeconds(3600), 77);
     }
 
     private void addSession(long id, long user, String device, String ip, Instant created) {
-        sessionFixture.seed(id,user,device,ip,created);
+        sessionFixture.seed(id, user, device, ip, created);
     }
 
     @Configuration(proxyBeanMethods = false)
     @EnableTransactionManagement
-    static class Transactions { }
+    static class Transactions {}
 
     private final class CountingDataSource extends DelegatingDataSource {
-        CountingDataSource(DataSource target) { super(target); }
+        CountingDataSource(DataSource target) {
+            super(target);
+        }
 
         @Override
         public Connection getConnection() throws SQLException {
             Connection target = super.getConnection();
-            return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
-                    (proxy, method, args) -> {
-                        if (method.getName().equals("prepareStatement") || method.getName().equals("createStatement")) statements.incrementAndGet();
-                        try { return method.invoke(target, args); }
-                        catch (InvocationTargetException failure) { throw failure.getCause(); }
-                    });
+            return (Connection)
+                    Proxy.newProxyInstance(
+                            Connection.class.getClassLoader(),
+                            new Class<?>[] {Connection.class},
+                            (proxy, method, args) -> {
+                                if (method.getName().equals("prepareStatement")
+                                        || method.getName().equals("createStatement"))
+                                    statements.incrementAndGet();
+                                try {
+                                    return method.invoke(target, args);
+                                } catch (InvocationTargetException failure) {
+                                    throw failure.getCause();
+                                }
+                            });
         }
     }
 }

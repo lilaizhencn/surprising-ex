@@ -2,7 +2,6 @@ package com.surprising.aeron.service.snapshot.state;
 
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import java.util.Map;
 import lombok.AccessLevel;
@@ -12,6 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class FundsStateHash {
     private static final long HASH_TAG = 0xd6e8feb86659fd93L;
+
     public static long compute(TradingCoreState state) {
         CoreGuards.rejectIf(state == null, "funds state is required");
         Aggregate users = new Aggregate();
@@ -32,31 +32,53 @@ public final class FundsStateHash {
             users.add(entryHash(userId, mix(userHash, "balances", balances)));
         }
         CoreTreasuryState systemFunds = state.treasuryState();
-        long hash = CoreStateHash.mix(CoreStateHash.start(), com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(state.productLine()));
+        long hash =
+                CoreStateHash.mix(
+                        CoreStateHash.start(),
+                        com.surprising.aeron.service.snapshot.state.SnapshotEnumCodes.encode(
+                                state.productLine()));
         hash = mix(hash, "users", users);
         hash = mix(hash, "fee", aggregate(systemFunds.feeBalances(), balances));
         hash = mix(hash, "insurance", aggregate(systemFunds.insuranceBalances(), balances));
         hash = mix(hash, "deficit", aggregate(systemFunds.insuranceDeficits(), balances));
-        hash = mix(hash, "liquidationFee", aggregate(systemFunds.liquidationFeeBalances(), balances));
-        hash = mix(hash, "fundingResidual", aggregate(systemFunds.fundingResidualBalances(), balances));
-        hash = mix(hash, "roundingResidual", aggregate(systemFunds.roundingResidualBalances(), balances));
+        hash =
+                mix(
+                        hash,
+                        "liquidationFee",
+                        aggregate(systemFunds.liquidationFeeBalances(), balances));
+        hash =
+                mix(
+                        hash,
+                        "fundingResidual",
+                        aggregate(systemFunds.fundingResidualBalances(), balances));
+        hash =
+                mix(
+                        hash,
+                        "roundingResidual",
+                        aggregate(systemFunds.roundingResidualBalances(), balances));
         return mix(hash, "clearingPnl", aggregate(systemFunds.clearingPnlBalances(), balances));
     }
+
     private static Aggregate aggregate(Map<String, Long> values, Aggregate aggregate) {
         aggregate.clear();
-        for (Map.Entry<String, Long> entry : values.entrySet()) { aggregate.add(entryHash(entry.getKey(), entry.getValue())); }
+        for (Map.Entry<String, Long> entry : values.entrySet()) {
+            aggregate.add(entryHash(entry.getKey(), entry.getValue()));
+        }
         return aggregate;
     }
+
     private static long entryHash(String key, long value) {
         long hash = CoreStateHash.mix(CoreStateHash.start(), HASH_TAG);
         hash = CoreStateHash.mix(hash, key);
         return CoreStateHash.mix(hash, value);
     }
+
     private static long entryHash(long key, long value) {
         long hash = CoreStateHash.mix(CoreStateHash.start(), HASH_TAG);
         hash = CoreStateHash.mix(hash, key);
         return CoreStateHash.mix(hash, value);
     }
+
     private static long mix(long hash, String name, Aggregate aggregate) {
         hash = CoreStateHash.mix(hash, name);
         hash = CoreStateHash.mix(hash, aggregate.count);
@@ -69,11 +91,13 @@ public final class FundsStateHash {
         private long count;
         private long sum;
         private long xor;
+
         private void clear() {
             count = 0;
             sum = 0;
             xor = 0;
         }
+
         private void add(long value) {
             count++;
             sum += value;

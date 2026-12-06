@@ -8,26 +8,35 @@ import io.netty.handler.timeout.*;
 import io.netty.util.AttributeKey;
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * Bridges Netty WebSocket lifecycle and text frames to {@link ClientWebSocketHandler}.
- */
+/** Bridges Netty WebSocket lifecycle and text frames to {@link ClientWebSocketHandler}. */
 @Slf4j
 @ChannelHandler.Sharable
 final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<TextWebSocketFrame> {
-    private static final AttributeKey<NettyWsTransportSession> ATTR_SESSION = AttributeKey.valueOf("surprising.ws.session");
+    private static final AttributeKey<NettyWsTransportSession> ATTR_SESSION =
+            AttributeKey.valueOf("surprising.ws.session");
     private final ClientWebSocketHandler delegate;
-    NettyWebSocketChannelHandler(ClientWebSocketHandler delegate) { this.delegate = delegate; }
-    @Override public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
+
+    NettyWebSocketChannelHandler(ClientWebSocketHandler delegate) {
+        this.delegate = delegate;
+    }
+
+    @Override
+    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
         if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
-            String clientIp = ctx.channel().attr(NettyWebSocketHandshakeHandler.ATTR_CLIENT_IP).get();
-            String browserToken = ctx.channel().attr(NettyWebSocketHandshakeHandler.ATTR_BROWSER_TOKEN).get();
+            String clientIp =
+                    ctx.channel().attr(NettyWebSocketHandshakeHandler.ATTR_CLIENT_IP).get();
+            String browserToken =
+                    ctx.channel().attr(NettyWebSocketHandshakeHandler.ATTR_BROWSER_TOKEN).get();
             var session = new NettyWsTransportSession(ctx.channel(), clientIp, browserToken);
             ctx.channel().attr(ATTR_SESSION).set(session);
             session.executeInbound(() -> {
                 try {
                     delegate.afterConnectionEstablished(session);
                 } catch (Exception ex) {
-                    log.warn("ws.handshake.init_failed session={} error={}", session.id(), ex.getMessage());
+                    log.warn(
+                            "ws.handshake.init_failed session={} error={}",
+                            session.id(),
+                            ex.getMessage());
                     session.close(WsCloseStatus.SERVER_ERROR);
                 }
             });
@@ -44,18 +53,30 @@ final class NettyWebSocketChannelHandler extends SimpleChannelInboundHandler<Tex
         }
         super.userEventTriggered(ctx, evt);
     }
-    @Override protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame frame) {
+
+    @Override
+    protected void channelRead0(ChannelHandlerContext ctx, TextWebSocketFrame frame) {
         NettyWsTransportSession session = ctx.channel().attr(ATTR_SESSION).get();
-        if (session == null) { return; }
+        if (session == null) {
+            return;
+        }
         String payload = frame.text();
         session.executeInbound(() -> delegate.handleTextMessage(session, payload));
     }
-    @Override public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         NettyWsTransportSession session = ctx.channel().attr(ATTR_SESSION).getAndSet(null);
-        if (session != null) { session.markClosed(); session.executeInbound(() -> delegate.afterConnectionClosed(session, WsCloseStatus.NORMAL)); }
+        if (session != null) {
+            session.markClosed();
+            session.executeInbound(
+                    () -> delegate.afterConnectionClosed(session, WsCloseStatus.NORMAL));
+        }
         super.channelInactive(ctx);
     }
-    @Override public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+
+    @Override
+    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
         log.debug("netty websocket channel error: {}", cause.getMessage());
         ctx.close();
     }

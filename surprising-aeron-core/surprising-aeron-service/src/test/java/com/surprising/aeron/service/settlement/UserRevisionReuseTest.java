@@ -1,12 +1,11 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.service.settlement.TradeSettlementChanges;
-import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
+import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode;
-import com.surprising.aeron.service.account.AccountPartition;
-import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.account.AccountCommandService;
+import com.surprising.aeron.service.account.AccountLaneTestAccess;
+import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.change.AccountPartitionCommit;
@@ -17,17 +16,16 @@ import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import static org.assertj.core.api.Assertions.*;
 
-/**
- * 核对普通用户值、Lane 权威用户、命令缓冲槽和实时元数据各自的生命周期，覆盖独立发布、结算修订聚合、溢出、缓冲复用及实际 Lane 回滚。
- */
+/** 核对普通用户值、Lane 权威用户、命令缓冲槽和实时元数据各自的生命周期，覆盖独立发布、结算修订聚合、溢出、缓冲复用及实际 Lane 回滚。 */
 class UserRevisionReuseTest {
     /**
      * 按六产品线更新 Lane 权威用户，核对旧普通值、发布值及命令槽均保持原字段，普通值更新返回新对象且命令槽拒绝直接 withState。
+     *
      * @param product 当前枚举到的独立产品线
      */
-    @ParameterizedTest @EnumSource(ProductLine.class)
+    @ParameterizedTest
+    @EnumSource(ProductLine.class)
     void ownedValueAndPublishedReceiptStayIndependentFromLaneAdvances(ProductLine product) {
         // 原普通用户业务值，转换为 Lane 权威值后本对象应保持原字段。
         var original = new UserAccount(product, 7, 3, CorePositionMode.ONE_WAY);
@@ -51,10 +49,9 @@ class UserRevisionReuseTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
-    /**
-     * 让两个在途命令各有用户槽，反复清空及复用第一缓冲，不影响第二缓冲旧修订和已转为普通发布值的快照。
-     */
-    @Test void commandBuffersReuseCellsWithoutAliasingOtherInFlightCommands() {
+    /** 让两个在途命令各有用户槽，反复清空及复用第一缓冲，不影响第二缓冲旧修订和已转为普通发布值的快照。 */
+    @Test
+    void commandBuffersReuseCellsWithoutAliasingOtherInFlightCommands() {
         // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
         var authority = new UserAccount(7).laneValue();
         // 第一个在途命令独占的用户变化缓冲。
@@ -92,9 +89,11 @@ class UserRevisionReuseTest {
 
     /**
      * 直接用结算变化对象把同用户两次修订增量合计应用到所属 Lane，保留权威对象身份、当前回执值和更早命令值，消费后增量归零。
+     *
      * @param product 当前枚举到的独立产品线
      */
-    @ParameterizedTest @EnumSource(ProductLine.class)
+    @ParameterizedTest
+    @EnumSource(ProductLine.class)
     void coalescedSettlementKeepsAuthorityAndEarlierCommandReceipt(ProductLine product) {
         // 当前测试线程或控制回调受控持有的账户 Lane。
         var lane = new AccountPartition(0, 256);
@@ -120,10 +119,9 @@ class UserRevisionReuseTest {
         assertThat(LaneCommitTestAccess.user(changes.laneDeltas[0], 7).revision()).isEqualTo(8);
     }
 
-    /**
-     * 捕获四十用户前值促使缓冲扩容，更新权威用户后再次捕获不得覆盖最早前值或原权威引用，原本不存在的用户也要保留存在标记。
-     */
-    @Test void grownBeforeBufferRetainsFirstValueAndAuthorityAcrossUpdatesAndRemoval() {
+    /** 捕获四十用户前值促使缓冲扩容，更新权威用户后再次捕获不得覆盖最早前值或原权威引用，原本不存在的用户也要保留存在标记。 */
+    @Test
+    void grownBeforeBufferRetainsFirstValueAndAuthorityAcrossUpdatesAndRemoval() {
         // 测试批量捕获最早用户前值及原权威引用的专用缓冲。
         var before = new StateChangeBuffer.Users();
         // 四十个持有原位可变 Lane 用户的数组，前值缓冲必须另存独立命令值。
@@ -144,21 +142,27 @@ class UserRevisionReuseTest {
         assertThat(before.isEmpty()).isTrue();
     }
 
-    /**
-     * 制造用户修订溢出，检查没有写用户或失败收据；随后另一命令可正常借用收据并完成，失败命令原增量仍保留。
-     */
-    @Test void failedRevisionTraversalReleasesItsReceiptBeforeTheNextCommand() {
+    /** 制造用户修订溢出，检查没有写用户或失败收据；随后另一命令可正常借用收据并完成，失败命令原增量仍保留。 */
+    @Test
+    void failedRevisionTraversalReleasesItsReceiptBeforeTheNextCommand() {
         // 当前测试线程或控制回调受控持有的账户 Lane。
         var lane = new AccountPartition(0, 256);
         lane.assertOwner();
         // 修订已达到 long 上限的 Lane 用户权威值。
-        var overflowing = new UserAccount(ProductLine.LINEAR_PERPETUAL, 7,
-                Long.MAX_VALUE, CorePositionMode.ONE_WAY).laneValue();
+        var overflowing =
+                new UserAccount(
+                                ProductLine.LINEAR_PERPETUAL,
+                                7,
+                                Long.MAX_VALUE,
+                                CorePositionMode.ONE_WAY)
+                        .laneValue();
         AccountLaneTestAccess.users(lane).put(7, overflowing);
         // 将要因用户修订溢出而失败的结算变化对象。
         var failed = new TradeSettlementChanges(1);
-        failed.ensureActiveLanes(1); failed.addUserRevision(0, 7, 1);
-        assertThatThrownBy(() -> failed.applyUserRevisions(0, lane)).isInstanceOf(ArithmeticException.class);
+        failed.ensureActiveLanes(1);
+        failed.addUserRevision(0, 7, 1);
+        assertThatThrownBy(() -> failed.applyUserRevisions(0, lane))
+                .isInstanceOf(ArithmeticException.class);
         assertThat(lane.user(7)).isSameAs(overflowing);
         assertThat(overflowing.revision()).isEqualTo(Long.MAX_VALUE);
         assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDeltas[0])).isTrue();
@@ -167,7 +171,8 @@ class UserRevisionReuseTest {
         AccountLaneTestAccess.users(lane).put(8, new UserAccount(8).laneValue());
         // 用于确认失败没有泄漏借用收据的下一结算变化对象。
         var next = new TradeSettlementChanges(1);
-        next.ensureActiveLanes(1); next.addUserRevision(0, 8, 3);
+        next.ensureActiveLanes(1);
+        next.addUserRevision(0, 8, 3);
         next.applyUserRevisions(0, lane);
         assertThat(lane.user(8).revision()).isEqualTo(3);
         assertThat(LaneCommitTestAccess.user(next.laneDeltas[0], 8).revision()).isEqualTo(3);
@@ -175,30 +180,39 @@ class UserRevisionReuseTest {
         assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDeltas[0])).isTrue();
     }
 
-    /**
-     * 分别制造调用前修订算术溢出、负修订及空模式输入，要求原 Lane 权威用户修订与模式不变。
-     */
-    @Test void rejectedUserArithmeticAndModeLeaveTheAuthorityUnchanged() {
+    /** 分别制造调用前修订算术溢出、负修订及空模式输入，要求原 Lane 权威用户修订与模式不变。 */
+    @Test
+    void rejectedUserArithmeticAndModeLeaveTheAuthorityUnchanged() {
         // 修订达到上限、模式为双向的 Lane 权威用户。
-        var user = new UserAccount(ProductLine.LINEAR_PERPETUAL, 7, Long.MAX_VALUE, CorePositionMode.HEDGE).laneValue();
-        assertThatThrownBy(() -> user.withState(Math.incrementExact(user.revision()), CorePositionMode.ONE_WAY))
+        var user =
+                new UserAccount(
+                                ProductLine.LINEAR_PERPETUAL,
+                                7,
+                                Long.MAX_VALUE,
+                                CorePositionMode.HEDGE)
+                        .laneValue();
+        assertThatThrownBy(() ->
+                        user.withState(
+                                Math.incrementExact(user.revision()), CorePositionMode.ONE_WAY))
                 .isInstanceOf(ArithmeticException.class);
-        assertThatThrownBy(() -> user.withState(-1, CorePositionMode.ONE_WAY)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> user.withState(2, null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> user.withState(-1, CorePositionMode.ONE_WAY))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> user.withState(2, null))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(user.revision()).isEqualTo(Long.MAX_VALUE);
         assertThat(user.positionMode()).isEqualTo(CorePositionMode.HEDGE);
     }
 
-    /**
-     * 记录修订三的用户元数据后继续修改权威值并复用收据，最终从实时 outbox 解码到的帧仍必须保存修订三及原模式。
-     */
-    @Test void delayedMetadataOutputKeepsItsCommandRevisionAfterAuthorityAndCellReuse() {
+    /** 记录修订三的用户元数据后继续修改权威值并复用收据，最终从实时 outbox 解码到的帧仍必须保存修订三及原模式。 */
+    @Test
+    void delayedMetadataOutputKeepsItsCommandRevisionAfterAuthorityAndCellReuse() {
         try (/* 本场景独立交易运行时，作用域结束关闭工作资源。 */ var accountBook = new AccountBook()) {
             // 接收实时编码结果的有界帧输出缓冲。
             var outbox = new com.surprising.aeron.client.RealtimeOutbox(32, 65_536);
             // 负责捕获并编码当前命令实时变化的输出边界。
-            var capture = new com.surprising.aeron.service.realtime.TradingRealtimeBoundary.StateCapture(
-                    outbox, ProductLine.LINEAR_PERPETUAL, new IdIndex());
+            var capture =
+                    new com.surprising.aeron.service.realtime.TradingRealtimeBoundary.StateCapture(
+                            outbox, ProductLine.LINEAR_PERPETUAL, new IdIndex());
             accountBook.realtimeCapture(capture);
             capture.begin(1, 1, 0, 0);
             // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
@@ -220,9 +234,13 @@ class UserRevisionReuseTest {
             while ((bytes = outbox.poll()) != null) {
                 // 当前字节解码后的实时帧，测试仅检查 METADATA 类型。
                 var frame = com.surprising.aeron.protocol.RealtimeFrameCodec.decode(bytes);
-                if (frame.kind() != com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind.METADATA) continue;
+                if (frame.kind()
+                        != com.surprising.aeron.protocol.CoreProtocolModels.RealtimeFrame.Kind
+                                .METADATA) continue;
                 // 从延迟元数据帧解码出的用户值，应保留命令边界修订三及双向模式。
-                var user = com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(frame.payload());
+                var user =
+                        com.surprising.aeron.protocol.CoreStateQueryCodec.decodeUserState(
+                                frame.payload());
                 assertThat(user.userId()).isEqualTo(7);
                 assertThat(user.revision()).isEqualTo(3);
                 assertThat(user.positionMode()).isEqualTo(CorePositionMode.HEDGE);
@@ -234,52 +252,63 @@ class UserRevisionReuseTest {
         }
     }
 
-    /**
-     * 实际启动账户 Lane，连续更新并回滚已有用户，检查原权威身份及最早修订模式恢复；再核对模式重试不重复变更、命令中新建用户回滚后消失。
-     */
-    @Test void actualLaneRollbackRestoresRevisionModeAndAuthorityIdentity() {
+    /** 实际启动账户 Lane，连续更新并回滚已有用户，检查原权威身份及最早修订模式恢复；再核对模式重试不重复变更、命令中新建用户回滚后消失。 */
+    @Test
+    void actualLaneRollbackRestoresRevisionModeAndAuthorityIdentity() {
         try (/* 本场景独立交易运行时，作用域结束关闭工作资源。 */ var accountBook = new AccountBook()) {
             accountBook.putUser(new UserAccount(7));
             accountBook.clearChangedKeys();
 
             // 用户七所属账户 Lane 编号，只把实际回滚测试派发到此分区。
             int laneId = accountBook.topology().accountLaneId(7);
-            accountBook.dispatchControlLanes(1L << laneId, /* 控制回调提供的 Lane 编号，本测试用当前命令作用域访问，不读取此参数。 */ ignored -> {
-                // 当前测试线程或控制回调受控持有的账户 Lane。
-                var lane = accountBook.currentLaneCommandScope();
-                accountBook.setUserState(7, 3, CorePositionMode.ONE_WAY);
-                accountBook.accountRollback().clearNonBalanceImages();
-                // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
-                var authority = lane.user(7);
-                accountBook.setUserState(7, 4, CorePositionMode.HEDGE);
-                accountBook.setUserState(7, 5, CorePositionMode.HEDGE);
-                assertThat(lane.user(7)).isSameAs(authority);
-                accountBook.accountRollback().restoreLane(lane);
-                assertThat(lane.user(7)).isSameAs(authority);
-                assertThat(authority.revision()).isEqualTo(3);
-                assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
-                accountBook.accountRollback().clearNonBalanceImages();
-                // 把用户从单向切为双向的业务命令，第二次相同模式应返回未变化。
-                var switchMode = new com.surprising.aeron.protocol.CoreProtocolModels.UpdatePositionModeCommand(CorePositionMode.HEDGE);
-                assertThat(AccountCommandService.updateAccountPositionMode(accountBook, 7, switchMode)).isTrue();
-                assertThat(AccountCommandService.updateAccountPositionMode(accountBook, 7, switchMode)).isFalse();
-                assertThat(authority.revision()).isEqualTo(4);
-                accountBook.accountRollback().restoreLane(lane);
-                assertThat(authority.revision()).isEqualTo(3);
-                assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
-                accountBook.accountRollback().clearNonBalanceImages();
-                // 逐步寻找与用户七同 Lane、且原本不存在的新用户编号。
-                long absentUser = 8;
-                while (accountBook.topology().accountLaneId(absentUser) != laneId) absentUser++;
-                accountBook.setUserState(absentUser, 1, CorePositionMode.HEDGE);
-                accountBook.accountRollback().restoreLane(lane);
-                assertThat(lane.user(absentUser)).isNull();
-                return null;
-            });
+            accountBook.dispatchControlLanes(
+                    1L << laneId, /* 控制回调提供的 Lane 编号，本测试用当前命令作用域访问，不读取此参数。 */
+                    ignored -> {
+                        // 当前测试线程或控制回调受控持有的账户 Lane。
+                        var lane = accountBook.currentLaneCommandScope();
+                        accountBook.setUserState(7, 3, CorePositionMode.ONE_WAY);
+                        accountBook.accountRollback().clearNonBalanceImages();
+                        // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
+                        var authority = lane.user(7);
+                        accountBook.setUserState(7, 4, CorePositionMode.HEDGE);
+                        accountBook.setUserState(7, 5, CorePositionMode.HEDGE);
+                        assertThat(lane.user(7)).isSameAs(authority);
+                        accountBook.accountRollback().restoreLane(lane);
+                        assertThat(lane.user(7)).isSameAs(authority);
+                        assertThat(authority.revision()).isEqualTo(3);
+                        assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
+                        accountBook.accountRollback().clearNonBalanceImages();
+                        // 把用户从单向切为双向的业务命令，第二次相同模式应返回未变化。
+                        var switchMode =
+                                new com.surprising.aeron.protocol.CoreProtocolModels
+                                        .UpdatePositionModeCommand(CorePositionMode.HEDGE);
+                        assertThat(
+                                        AccountCommandService.updateAccountPositionMode(
+                                                accountBook, 7, switchMode))
+                                .isTrue();
+                        assertThat(
+                                        AccountCommandService.updateAccountPositionMode(
+                                                accountBook, 7, switchMode))
+                                .isFalse();
+                        assertThat(authority.revision()).isEqualTo(4);
+                        accountBook.accountRollback().restoreLane(lane);
+                        assertThat(authority.revision()).isEqualTo(3);
+                        assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
+                        accountBook.accountRollback().clearNonBalanceImages();
+                        // 逐步寻找与用户七同 Lane、且原本不存在的新用户编号。
+                        long absentUser = 8;
+                        while (accountBook.topology().accountLaneId(absentUser) != laneId)
+                            absentUser++;
+                        accountBook.setUserState(absentUser, 1, CorePositionMode.HEDGE);
+                        accountBook.accountRollback().restoreLane(lane);
+                        assertThat(lane.user(absentUser)).isNull();
+                        return null;
+                    });
             // 等待真实 Lane 回滚及其断言完成的五秒单调时钟截止时间。
             long deadline = System.nanoTime() + 5_000_000_000L;
             while (!accountBook.pollControlLanes()) {
-                if (System.nanoTime() > deadline) throw new AssertionError("user rollback command timed out");
+                if (System.nanoTime() > deadline)
+                    throw new AssertionError("user rollback command timed out");
                 Thread.onSpinWait();
             }
         }

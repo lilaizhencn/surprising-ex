@@ -15,9 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * 后台主子账户关系查询与状态治理接口。
- */
+/** 后台主子账户关系查询与状态治理接口。 */
 @RestController
 @RequestMapping("/api/v1/admin/sub-accounts")
 public class AdminSubAccountController {
@@ -25,12 +23,18 @@ public class AdminSubAccountController {
     private final AdminApprovalService approvalService;
     private final SubAccountService subAccountService;
     private final ObjectMapper objectMapper;
-    public AdminSubAccountController(AuthService authService, AdminApprovalService approvalService, SubAccountService subAccountService, ObjectMapper objectMapper) {
+
+    public AdminSubAccountController(
+            AuthService authService,
+            AdminApprovalService approvalService,
+            SubAccountService subAccountService,
+            ObjectMapper objectMapper) {
         this.authService = authService;
         this.approvalService = approvalService;
         this.subAccountService = subAccountService;
         this.objectMapper = objectMapper;
     }
+
     @GetMapping
     public List<Map<String, Object>> list(
             @RequestHeader("Authorization") String authorization,
@@ -39,11 +43,16 @@ public class AdminSubAccountController {
             @RequestParam(value = "limit", defaultValue = "100") int limit) {
         try {
             authService.requireAdminPermission(authorization, "admin.users.read");
-            return subAccountService.adminListSubAccounts(masterUserId, status, limit).stream().map(AdminSubAccountController::mapRecord).toList();
+            return subAccountService.adminListSubAccounts(masterUserId, status, limit).stream()
+                    .map(AdminSubAccountController::mapRecord)
+                    .toList();
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/{subUserId}/status")
     public Map<String, Object> updateStatus(
             @RequestHeader("Authorization") String authorization,
@@ -51,19 +60,35 @@ public class AdminSubAccountController {
             @RequestBody byte[] body,
             HttpServletRequest request) {
         try {
-            approvalService.requireWrite(authorization, "admin.users.write", "gateway-admin", new AdminRequestMetadata(
-                            AdminApprovalRequestBinding.reference(request.getHeader(approvalService.approvalHeaderName())),
-                            request.getMethod(), request.getRequestURI(), request.getQueryString()), body == null ? new byte[0] : body);
-            StatusUpdateRequest payload = objectMapper.readValue(body == null ? new byte[0] : body, StatusUpdateRequest.class);
-            Guards.rejectIf(payload == null || Guards.isBlank(payload.status()), "status is required");
-            SubAccountRecord updated = subAccountService.adminUpdateStatus(subUserId, payload.status());
+            approvalService.requireWrite(
+                    authorization,
+                    "admin.users.write",
+                    "gateway-admin",
+                    new AdminRequestMetadata(
+                            AdminApprovalRequestBinding.reference(
+                                    request.getHeader(approvalService.approvalHeaderName())),
+                            request.getMethod(),
+                            request.getRequestURI(),
+                            request.getQueryString()),
+                    body == null ? new byte[0] : body);
+            StatusUpdateRequest payload =
+                    objectMapper.readValue(
+                            body == null ? new byte[0] : body, StatusUpdateRequest.class);
+            Guards.rejectIf(
+                    payload == null || Guards.isBlank(payload.status()), "status is required");
+            SubAccountRecord updated =
+                    subAccountService.adminUpdateStatus(subUserId, payload.status());
             return Map.of("ok", true, "subAccount", mapRecord(updated));
         } catch (AdminApprovalRequiredException ex) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
+            throw new ResponseStatusException(
+                    HttpStatus.PRECONDITION_REQUIRED, ex.getMessage(), ex);
         } catch (JacksonException | IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
+        }
     }
+
     private static Map<String, Object> mapRecord(SubAccountRecord r) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", r.id());
@@ -75,5 +100,6 @@ public class AdminSubAccountController {
         row.put("createdAt", r.createdAt());
         return row;
     }
+
     public record StatusUpdateRequest(String status) {}
 }

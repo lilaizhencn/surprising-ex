@@ -24,32 +24,61 @@ public class PriceBusinessSettingsService {
     private final MarkPriceProperties mark;
     private final ProductLine line;
     private final ApplicationEventPublisher events;
-    private final java.util.concurrent.atomic.AtomicReference<PriceSettingsSnapshot> current = new java.util.concurrent.atomic.AtomicReference<>();
-    public PriceBusinessSettingsService(PriceBusinessSettingsRepository settings, ObjectMapper json, IndexPriceProperties index, MarkPriceProperties mark, ApplicationEventPublisher events) {
-        this.settings = settings; this.json = json; this.index = index; this.mark = mark; this.events = events;
+    private final java.util.concurrent.atomic.AtomicReference<PriceSettingsSnapshot> current =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    public PriceBusinessSettingsService(
+            PriceBusinessSettingsRepository settings,
+            ObjectMapper json,
+            IndexPriceProperties index,
+            MarkPriceProperties mark,
+            ApplicationEventPublisher events) {
+        this.settings = settings;
+        this.json = json;
+        this.index = index;
+        this.mark = mark;
+        this.events = events;
         this.line = index.getProductLine();
-        Guards.rejectIf(line == null || line != mark.getProductLine(), "index and mark settings product line mismatch");
+        Guards.rejectIf(
+                line == null || line != mark.getProductLine(),
+                "index and mark settings product line mismatch");
     }
-    @PostConstruct public void initialize() { settings.initialize(line, PriceBusinessSettings.initial()); reload(); }
+
+    @PostConstruct
+    public void initialize() {
+        settings.initialize(line, PriceBusinessSettings.initial());
+        reload();
+    }
+
     public PriceSettingsSnapshot current() {
         var snapshot = current.get();
         Guards.rejectStateIf(snapshot == null, "price settings not initialized");
         return snapshot;
     }
+
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public PriceSettingsSnapshot save(PriceBusinessSettings value, long expectedVersion, String admin, String reason) {
-        var saved = settings.save(line, value, expectedVersion, admin, reason).orElseThrow(() -> new OptimisticLockingFailureException("price settings changed; reload before saving"));
+    public PriceSettingsSnapshot save(
+            PriceBusinessSettings value, long expectedVersion, String admin, String reason) {
+        var saved =
+                settings.save(line, value, expectedVersion, admin, reason)
+                        .orElseThrow(() ->
+                                new OptimisticLockingFailureException(
+                                        "price settings changed; reload before saving"));
         return installIfNewer(saved);
     }
+
     public void reload() {
         var value = settings.find(line);
         Guards.rejectStateIf(value == null, "price settings missing");
         installIfNewer(value);
     }
+
     private PriceSettingsSnapshot installIfNewer(PriceSettingsSnapshot snapshot) {
         while (true) {
             var previous = current.get();
-            if (previous != null && previous.version() >= snapshot.version()) { return previous; }
+            if (previous != null && previous.version() >= snapshot.version()) {
+                return previous;
+            }
             if (current.compareAndSet(previous, snapshot)) {
                 applyToProperties(snapshot);
                 events.publishEvent(snapshot);
@@ -57,11 +86,13 @@ public class PriceBusinessSettingsService {
             }
         }
     }
+
     private void applyToProperties(PriceSettingsSnapshot snapshot) {
         var values = snapshot.settings();
         var indexCalculation = new IndexPriceProperties.Calculation();
         var markCalculation = new MarkPriceProperties.Calculation();
-        var webSocket = json.convertValue(index.getWebSocket(), IndexPriceProperties.WebSocket.class);
+        var webSocket =
+                json.convertValue(index.getWebSocket(), IndexPriceProperties.WebSocket.class);
         var fiat = new IndexPriceProperties.Fiat();
         var stable = new IndexPriceProperties.StableCoin();
         var indexCoordination = new PriceCoordinationProperties();

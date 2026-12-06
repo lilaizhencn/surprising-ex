@@ -8,16 +8,30 @@ import tools.jackson.databind.ObjectMapper;
 
 /** 仅访问portfolio_equities；同一截止时刻的所有用户权益由Service事务统一发布。 */
 @Repository
-@ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(
+        prefix = "surprising.trade-export",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class PortfolioEquityRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json = new ObjectMapper();
-    public PortfolioEquityRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public PortfolioEquityRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public void persist(CommittedPortfolioSnapshot s) {
-        jdbc.batchUpdate("INSERT INTO portfolio_equities VALUES (?,?,?,?,?::jsonb)", s.users().entrySet(), 256, (ps, e) -> {
-            ps.setString(1, s.productLine().name()); ps.setLong(2, s.asOfEpochMillis());
-            ps.setLong(3, e.getKey()); ps.setBoolean(4, e.getValue().complete());
-            ps.setString(5, json.writeValueAsString(e.getValue().netAssetUnits()));
-        });
+        jdbc.batchUpdate(
+                "INSERT INTO portfolio_equities VALUES (?,?,?,?,?::jsonb)",
+                s.users().entrySet(),
+                256,
+                (ps, e) -> {
+                    ps.setString(1, s.productLine().name());
+                    ps.setLong(2, s.asOfEpochMillis());
+                    ps.setLong(3, e.getKey());
+                    ps.setBoolean(4, e.getValue().complete());
+                    ps.setString(5, json.writeValueAsString(e.getValue().netAssetUnits()));
+                });
     }
 }

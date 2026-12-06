@@ -11,16 +11,31 @@ public final class CommandFingerprint {
     private final byte[] value;
     private final boolean slotValue;
     private boolean initialized;
-    private CommandFingerprint(byte[] value) { this(value, false); }
-    private CommandFingerprint(byte[] value, boolean owned) { this(value, owned, false); }
+
+    private CommandFingerprint(byte[] value) {
+        this(value, false);
+    }
+
+    private CommandFingerprint(byte[] value, boolean owned) {
+        this(value, owned, false);
+    }
+
     private CommandFingerprint(byte[] value, boolean owned, boolean slotValue) {
-        if (value.length != LENGTH) throw new IllegalArgumentException("command fingerprint must be " + LENGTH + " bytes");
+        if (value.length != LENGTH)
+            throw new IllegalArgumentException("command fingerprint must be " + LENGTH + " bytes");
         this.value = owned ? value : value.clone();
         this.slotValue = slotValue;
         initialized = !slotValue;
     }
-    public static CommandFingerprint reusableSlot() { return new CommandFingerprint(new byte[LENGTH], true, true); }
-    public boolean isSlotValue() { return slotValue; }
+
+    public static CommandFingerprint reusableSlot() {
+        return new CommandFingerprint(new byte[LENGTH], true, true);
+    }
+
+    public boolean isSlotValue() {
+        return slotValue;
+    }
+
     public CommandFingerprint copyIntoSlot(CommandFingerprint target) {
         requireInitialized();
         if (target == null) target = reusableSlot();
@@ -29,20 +44,36 @@ public final class CommandFingerprint {
         target.initialized = true;
         return target;
     }
-    public CommandFingerprint immutableValue() { requireInitialized(); return slotValue ? new CommandFingerprint(value) : this; }
-    void clearSlot() { CoreGuards.rejectStateIf(!slotValue, "fingerprint is not a reusable slot"); initialized = false; }
-    private void requireInitialized() { CoreGuards.rejectStateIf(slotValue && !initialized, "fingerprint slot is not leased"); }
-    public static CommandFingerprint of(CoreMessage message) { return new Calculator().of(message); }
+
+    public CommandFingerprint immutableValue() {
+        requireInitialized();
+        return slotValue ? new CommandFingerprint(value) : this;
+    }
+
+    void clearSlot() {
+        CoreGuards.rejectStateIf(!slotValue, "fingerprint is not a reusable slot");
+        initialized = false;
+    }
+
+    private void requireInitialized() {
+        CoreGuards.rejectStateIf(slotValue && !initialized, "fingerprint slot is not leased");
+    }
+
+    public static CommandFingerprint of(CoreMessage message) {
+        return new Calculator().of(message);
+    }
 
     /** One serial producer owns the digest/header; only ofBorrowed opts into an input lease. */
     public static final class Calculator {
         private final MessageDigest digest = sha256();
         private final byte[] header = new byte[HEADER_LENGTH];
+
         public CommandFingerprint of(CoreMessage message) {
             byte[] value = new byte[LENGTH];
             computeDigest(message, value, 0);
             return new CommandFingerprint(value, true);
         }
+
         /**
          * Explicit input-lease API for the serial Aeron producer. The payload/header must remain
          * unchanged for the lease. Retainers copy into their own slot or request immutableValue().
@@ -56,6 +87,7 @@ public final class CommandFingerprint {
             target.initialized = true;
             return target;
         }
+
         private void computeDigest(CoreMessage message, byte[] target, int targetOffset) {
             Objects.requireNonNull(message, "message");
             CoreMessageHeader msgHeader = message.header();
@@ -65,7 +97,11 @@ public final class CommandFingerprint {
             offset = putInt(this.header, offset, CANONICAL_VERSION);
             offset = putInt(this.header, offset, msgHeader.schemaVersion());
             offset = putInt(this.header, offset, msgHeader.messageType().wireCode());
-            offset = putInt(this.header, offset, ProductLineWireCode.encode(msgHeader.productLine()));
+            offset =
+                    putInt(
+                            this.header,
+                            offset,
+                            ProductLineWireCode.encode(msgHeader.productLine()));
             offset = putInt(this.header, offset, msgHeader.source().wireCode());
             offset = putLong(this.header, offset, msgHeader.userId());
             offset = putInt(this.header, offset, payloadLength);
@@ -77,32 +113,59 @@ public final class CommandFingerprint {
             digest.update(payload, 0, payloadLength);
             try {
                 digest.digest(target, targetOffset, LENGTH);
-            } catch (DigestException impossible) { throw new IllegalStateException("invalid fingerprint destination", impossible); }
+            } catch (DigestException impossible) {
+                throw new IllegalStateException("invalid fingerprint destination", impossible);
+            }
         }
     }
+
     public static CommandFingerprint fromBytes(byte[] value) {
         if (value == null) throw new ProtocolException("command fingerprint is required");
         return new CommandFingerprint(value);
     }
-    public byte[] bytes() { requireInitialized(); return value.clone(); }
-    public byte byteAt(int index) { requireInitialized(); return value[index]; }
-    @Override public boolean equals(Object other) {
+
+    public byte[] bytes() {
+        requireInitialized();
+        return value.clone();
+    }
+
+    public byte byteAt(int index) {
+        requireInitialized();
+        return value[index];
+    }
+
+    @Override
+    public boolean equals(Object other) {
         requireInitialized();
         if (other instanceof CommandFingerprint fingerprint) fingerprint.requireInitialized();
-        return this == other || other instanceof CommandFingerprint fingerprint && Arrays.equals(value, fingerprint.value);
+        return this == other
+                || other instanceof CommandFingerprint fingerprint
+                        && Arrays.equals(value, fingerprint.value);
     }
-    @Override public int hashCode() { requireInitialized(); return Arrays.hashCode(value); }
-    @Override public String toString() {
+
+    @Override
+    public int hashCode() {
+        requireInitialized();
+        return Arrays.hashCode(value);
+    }
+
+    @Override
+    public String toString() {
         requireInitialized();
         StringBuilder result = new StringBuilder(value.length * 2);
-        for (byte byteValue : value) result.append(String.format("%02x", Byte.toUnsignedInt(byteValue)));
+        for (byte byteValue : value)
+            result.append(String.format("%02x", Byte.toUnsignedInt(byteValue)));
         return result.toString();
     }
+
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException impossible) { throw new ExceptionInInitializerError(impossible); }
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new ExceptionInInitializerError(impossible);
+        }
     }
+
     private static int putInt(byte[] target, int offset, int value) {
         target[offset] = (byte) value;
         target[offset + 1] = (byte) (value >>> 8);
@@ -110,6 +173,7 @@ public final class CommandFingerprint {
         target[offset + 3] = (byte) (value >>> 24);
         return offset + Integer.BYTES;
     }
+
     private static int putLong(byte[] target, int offset, long value) {
         target[offset] = (byte) value;
         target[offset + 1] = (byte) (value >>> 8);

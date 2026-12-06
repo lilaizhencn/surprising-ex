@@ -9,7 +9,11 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/admin/websocket")
 public class WebSocketAdminController {
     private final SubscriptionRegistry registry;
-    public WebSocketAdminController(SubscriptionRegistry registry) { this.registry = registry; }
+
+    public WebSocketAdminController(SubscriptionRegistry registry) {
+        this.registry = registry;
+    }
+
     @GetMapping("/metrics")
     public WebSocketAdminMetrics metrics(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,

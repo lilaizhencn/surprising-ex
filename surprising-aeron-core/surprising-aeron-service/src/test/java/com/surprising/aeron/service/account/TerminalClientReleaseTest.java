@@ -1,36 +1,42 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import static org.assertj.core.api.Assertions.*;
+
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.snapshot.state.SnapshotLoader;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import static org.assertj.core.api.Assertions.*;
 
-/**
- * 按六产品线核对终态订单释放共享及多个客户别名时的引用计数、跨字典保护和索引清理，保留仍被另一订单引用的客户号。
- */
+/** 按六产品线核对终态订单释放共享及多个客户别名时的引用计数、跨字典保护和索引清理，保留仍被另一订单引用的客户号。 */
 class TerminalClientReleaseTest {
     /**
      * 为两笔订单设置共享与额外别名，先尝试错误字典释放，再逐订单清理，检查共享引用、零别名与重建新身份的生命周期。
+     *
      * @param product 当前枚举到的独立产品线
      */
-    @ParameterizedTest @EnumSource(ProductLine.class)
+    @ParameterizedTest
+    @EnumSource(ProductLine.class)
     void sharedAndMultipleAliasesSurviveFailureThenReleaseExactlyOnce(ProductLine product) {
         // 本产品运行时真实绑定的客户身份字典。
         var identities = new IdIndex();
         // 故意来自另一个运行时的字典，传入本 Lane 释放时应被拒绝。
         var foreign = new IdIndex();
-        try (/* 当前产品由空状态投影的本运行时，字典在此绑定实际 Lane。 */ var accountBook = SnapshotLoader.loadSnapshot(TradingCoreState.empty(product), identities);
-             /* 绑定外部字典的另一个运行时，用于验证跨运行时字典拒绝边界。 */ var other = SnapshotLoader.loadSnapshot(TradingCoreState.empty(product), foreign)) {
+        try (
+                /* 当前产品由空状态投影的本运行时，字典在此绑定实际 Lane。 */ var accountBook =
+                        SnapshotLoader.loadSnapshot(TradingCoreState.empty(product), identities);
+                /* 绑定外部字典的另一个运行时，用于验证跨运行时字典拒绝边界。 */ var other =
+                        SnapshotLoader.loadSnapshot(TradingCoreState.empty(product), foreign)) {
             // 本运行时中用户七实际所属的账户 Lane。
             var lane = accountBook.accountLaneForUser(7);
             // 客户号 shared 的正数身份键，被两笔订单共同引用。
-            long first = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, 7, "shared"));
+            long first =
+                    IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, 7, "shared"));
             identities.prepareClientKeyInLane(lane, 7, "shared");
             // 客户号 other 的正数身份键，只由订单十二额外持有。
-            long second = IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, 7, "other"));
+            long second =
+                    IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, 7, "other"));
             lane.clientKeysByOrderId().add(11, first);
             lane.clientKeysByOrderId().add(12, first);
             lane.clientKeysByOrderId().add(12, second);

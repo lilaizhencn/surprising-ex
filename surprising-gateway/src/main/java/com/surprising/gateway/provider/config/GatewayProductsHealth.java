@@ -20,10 +20,17 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 @Configuration(proxyBeanMethods = false)
 public class GatewayProductsHealth {
     @Bean("taskScheduler")
-    ThreadPoolTaskScheduler gatewayScheduler() { return scheduler(4, "gateway-shared-scheduled-", true); }
+    ThreadPoolTaskScheduler gatewayScheduler() {
+        return scheduler(4, "gateway-shared-scheduled-", true);
+    }
+
     @Bean("gatewayProductActivationScheduler")
-    ThreadPoolTaskScheduler activationScheduler() { return scheduler(1, "gateway-product-activation-", false); }
-    private static ThreadPoolTaskScheduler scheduler(int poolSize, String prefix, boolean removeOnCancel) {
+    ThreadPoolTaskScheduler activationScheduler() {
+        return scheduler(1, "gateway-product-activation-", false);
+    }
+
+    private static ThreadPoolTaskScheduler scheduler(
+            int poolSize, String prefix, boolean removeOnCancel) {
         var s = new ThreadPoolTaskScheduler();
         s.setPoolSize(poolSize);
         s.setThreadNamePrefix(prefix);
@@ -31,29 +38,43 @@ public class GatewayProductsHealth {
         s.setAwaitTerminationSeconds(5);
         return s;
     }
+
     @Bean(name = "productCommandMediaDriver", destroyMethod = "close")
     public MediaDriver productCommandMediaDriver() {
-        String dir = Path.of(System.getProperty("java.io.tmpdir"), "surprising-gateway-command-" + ProcessHandle.current().pid() + "-" + UUID.randomUUID()).toString();
+        String dir =
+                Path.of(
+                                System.getProperty("java.io.tmpdir"),
+                                "surprising-gateway-command-"
+                                        + ProcessHandle.current().pid()
+                                        + "-"
+                                        + UUID.randomUUID())
+                        .toString();
         return SurprisingAeronClient.newMediaDriver(dir);
     }
+
     @Bean("gatewaySharedJsonProducerFactory")
     public DefaultKafkaProducerFactory<String, Object> gatewaySharedJsonProducerFactory(
-            @Value("${spring.kafka.bootstrap-servers:localhost:9092}") String defaultBootstrapServers) {
-        return new DefaultKafkaProducerFactory<>(KafkaBootstrapServers.jsonProducerConfig(defaultBootstrapServers));
+            @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
+                    String defaultBootstrapServers) {
+        return new DefaultKafkaProducerFactory<>(
+                KafkaBootstrapServers.jsonProducerConfig(defaultBootstrapServers));
     }
+
     @Bean("markPriceReadiness")
     HealthIndicator prices(GatewayProductServices products) {
         return () -> {
             var details = new LinkedHashMap<String, Object>();
             boolean ready = true;
             for (var product : products.enabled()) {
-                var health = products.service(product, MarkPriceReadinessHealthIndicator.class).health();
+                var health =
+                        products.service(product, MarkPriceReadinessHealthIndicator.class).health();
                 details.put(product.name(), health);
                 ready &= "UP".equals(health.getStatus().getCode());
             }
             return (ready ? Health.up() : Health.outOfService()).withDetails(details).build();
         };
     }
+
     @Bean("gatewayProducts")
     HealthIndicator cores(GatewayProductServices products, GatewayProductSettings settings) {
         return () -> {
@@ -63,12 +84,19 @@ public class GatewayProductsHealth {
                 if (!desired.enabled()) continue;
                 var product = desired.productLine();
                 if (!products.enabled().contains(product)) {
-                    details.put(product.name(), products.errors().getOrDefault(product, "INITIALIZING"));
+                    details.put(
+                            product.name(),
+                            products.errors().getOrDefault(product, "INITIALIZING"));
                     ready = false;
                     continue;
                 }
                 try {
-                    var res = products.service(product, AccountAeronGateway.class).query(CoreMessageType.LANE_METRICS_QUERY, UUID.randomUUID(), new byte[0]);
+                    var res =
+                            products.service(product, AccountAeronGateway.class)
+                                    .query(
+                                            CoreMessageType.LANE_METRICS_QUERY,
+                                            UUID.randomUUID(),
+                                            new byte[0]);
                     boolean up = res.status() == ResponseStatus.OK;
                     details.put(product.name(), up ? "UP" : res.resultCode().name());
                     ready &= up;

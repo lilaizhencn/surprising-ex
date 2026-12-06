@@ -38,7 +38,8 @@ class SurprisingAeronClientThreadingModeTest {
     void rejectsUnknownThreadingMode() {
         System.setProperty(PROPERTY, "invalid");
 
-        assertThatIllegalArgumentException().isThrownBy(SurprisingAeronClient::clientThreadingMode)
+        assertThatIllegalArgumentException()
+                .isThrownBy(SurprisingAeronClient::clientThreadingMode)
                 .withMessageContaining("valid Aeron ThreadingMode");
     }
 }

@@ -1,10 +1,9 @@
 package com.surprising.aeron.protocol;
 
-
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.Test;
 
@@ -18,20 +17,27 @@ class WireCodeLookupTest {
         for (var value : ResponseStatus.values())
             assertThat(ResponseStatus.fromWireCode(value.wireCode())).isSameAs(value);
         for (var value : ProductLine.values())
-            assertThat(ProductLineWireCode.decode(ProductLineWireCode.encode(value))).isSameAs(value);
-        for (int code : new int[]{Integer.MIN_VALUE, -1, 0, 301, Integer.MAX_VALUE}) {
-            assertThatThrownBy(() -> CoreMessageType.fromWireCode(code)).isInstanceOf(ProtocolException.class);
-            assertThatThrownBy(() -> CommandSource.fromWireCode(code)).isInstanceOf(ProtocolException.class);
-            assertThatThrownBy(() -> ResponseStatus.fromWireCode(code)).isInstanceOf(ProtocolException.class);
-            assertThatThrownBy(() -> ProductLineWireCode.decode(code)).isInstanceOf(ProtocolException.class);
+            assertThat(ProductLineWireCode.decode(ProductLineWireCode.encode(value)))
+                    .isSameAs(value);
+        for (int code : new int[] {Integer.MIN_VALUE, -1, 0, 301, Integer.MAX_VALUE}) {
+            assertThatThrownBy(() -> CoreMessageType.fromWireCode(code))
+                    .isInstanceOf(ProtocolException.class);
+            assertThatThrownBy(() -> CommandSource.fromWireCode(code))
+                    .isInstanceOf(ProtocolException.class);
+            assertThatThrownBy(() -> ResponseStatus.fromWireCode(code))
+                    .isInstanceOf(ProtocolException.class);
+            assertThatThrownBy(() -> ProductLineWireCode.decode(code))
+                    .isInstanceOf(ProtocolException.class);
         }
         for (int code = 1; code <= 300; code++) {
             int candidate = code;
-            boolean assigned = java.util.Arrays.stream(CoreMessageType.values())
-                    .anyMatch(value -> value.wireCode() == candidate);
-            if (!assigned) assertThatThrownBy(() -> CoreMessageType.fromWireCode(candidate))
-                    .isInstanceOf(ProtocolException.class)
-                    .hasMessage("unsupported message type: " + candidate);
+            boolean assigned =
+                    java.util.Arrays.stream(CoreMessageType.values())
+                            .anyMatch(value -> value.wireCode() == candidate);
+            if (!assigned)
+                assertThatThrownBy(() -> CoreMessageType.fromWireCode(candidate))
+                        .isInstanceOf(ProtocolException.class)
+                        .hasMessage("unsupported message type: " + candidate);
         }
     }
 }

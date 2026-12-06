@@ -1,24 +1,20 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.service.order.DecodedOrderCommand;
-import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
-import com.surprising.aeron.protocol.CoreMessage;
-import com.surprising.aeron.protocol.CoreMessageHeader;
-import com.surprising.aeron.protocol.CoreMessageType;
-import com.surprising.product.api.ProductLine;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 验证待撮合环的全局链接、独立资金派发游标、分片提交链、UUID 索引及槽位复用。辅助消息只作为容器身份载体，未执行合法余额业务或真实 Matcher 结算。
- */
+import com.surprising.aeron.protocol.CoreMessage;
+import com.surprising.aeron.protocol.CoreMessageHeader;
+import com.surprising.aeron.protocol.CoreMessageType;
+import com.surprising.aeron.protocol.CoreProtocolModels.CommandSource;
+import com.surprising.product.api.ProductLine;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** 验证待撮合环的全局链接、独立资金派发游标、分片提交链、UUID 索引及槽位复用。辅助消息只作为容器身份载体，未执行合法余额业务或真实 Matcher 结算。 */
 class PendingMatchingRingTest {
 
-    /**
-     * 推进资金游标时全局响应队首与 size 保持原值，全部旧项已派发后新尾项仍可见；移除旧项、清环并复用后，游标继续指向新项。
-     */
+    /** 推进资金游标时全局响应队首与 size 保持原值，全部旧项已派发后新尾项仍可见；移除旧项、清环并复用后，游标继续指向新项。 */
     @Test
     void ledgerDispatchAdvancesWithoutRetiringResponsesAndSurvivesSlotReuse() {
         // 当前测试创建的 Owner 待撮合环。
@@ -27,9 +23,11 @@ class PendingMatchingRingTest {
         var first = acquire(ring, 1, UUID.randomUUID(), 1001);
         // 第二个命令槽。
         var second = acquire(ring, 2, UUID.randomUUID(), 1002);
-        ring.put(first); ring.put(second);
+        ring.put(first);
+        ring.put(second);
         assertThat(ring.ledgerDispatchHead()).isSameAs(first);
-        assertThatThrownBy(() -> ring.completeLedgerDispatch(2)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ring.completeLedgerDispatch(2))
+                .isInstanceOf(IllegalStateException.class);
         ring.completeLedgerDispatch(1);
         assertThat(ring.ledgerDispatchHead()).isSameAs(second);
         assertThat(ring.head()).isSameAs(first);
@@ -41,7 +39,8 @@ class PendingMatchingRingTest {
         var third = acquire(ring, 3, UUID.randomUUID(), 1003);
         ring.put(third);
         assertThat(ring.ledgerDispatchHead()).isSameAs(third);
-        ring.remove(1); ring.remove(2);
+        ring.remove(1);
+        ring.remove(2);
         assertThat(ring.ledgerDispatchHead()).isSameAs(third);
         ring.clear();
         assertThat(ring.ledgerDispatchHead()).isNull();
@@ -53,9 +52,7 @@ class PendingMatchingRingTest {
         assertThat(ring.ledgerDispatchHead()).isNull();
     }
 
-    /**
-     * 直接移除首项和尾项，要求资金游标保持在中项，完成后重复派发拒绝；未设置真实拒绝原因或投递资金，只测容器移除语义。
-     */
+    /** 直接移除首项和尾项，要求资金游标保持在中项，完成后重复派发拒绝；未设置真实拒绝原因或投递资金，只测容器移除语义。 */
     @Test
     void removingUnfundedOrRejectedHeadKeepsTheLedgerCursorInOriginalOrder() {
         // 当前测试创建的 Owner 待撮合环。
@@ -66,7 +63,9 @@ class PendingMatchingRingTest {
         var second = acquire(ring, 2, UUID.randomUUID(), 1002);
         // 第三个命令槽。
         var third = acquire(ring, 3, UUID.randomUUID(), 1003);
-        ring.put(first); ring.put(second); ring.put(third);
+        ring.put(first);
+        ring.put(second);
+        ring.put(third);
         // 此处直接移除未产生资金事实的项，验证容器同步推进游标，不执行真实拒单业务。
         ring.remove(1);
         assertThat(ring.ledgerDispatchHead()).isSameAs(second);
@@ -74,12 +73,11 @@ class PendingMatchingRingTest {
         assertThat(ring.ledgerDispatchHead()).isSameAs(second);
         ring.completeLedgerDispatch(2);
         assertThat(ring.ledgerDispatchHead()).isNull();
-        assertThatThrownBy(() -> ring.completeLedgerDispatch(2)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> ring.completeLedgerDispatch(2))
+                .isInstanceOf(IllegalStateException.class);
     }
 
-    /**
-     * 请求容量三向上取四，重登记同一槽不重复链接，中间项移除不推进最老队首，物理冲突仍拒绝；释放最老项后新一代顺序快照和水位正确。
-     */
+    /** 请求容量三向上取四，重登记同一槽不重复链接，中间项移除不推进最老队首，物理冲突仍拒绝；释放最老项后新一代顺序快照和水位正确。 */
     @Test
     void keepsTheLowWatermarkWhileAllowingIndependentPartitionCompletion() {
         // 当前测试创建的 Owner 待撮合环。
@@ -128,9 +126,7 @@ class PendingMatchingRingTest {
         assertThat(ring.isEmpty()).isTrue();
     }
 
-    /**
-     * 登记两个分片的三个顺序项，完成零分片首项只推进该链，删除一分片唯一项后其头为空；没有在此创建实际分片线程。
-     */
+    /** 登记两个分片的三个顺序项，完成零分片首项只推进该链，删除一分片唯一项后其头为空；没有在此创建实际分片线程。 */
     @Test
     void advancesEachMatcherSubmissionShardWithoutScanningThePendingRing() {
         // 当前测试创建的 Owner 待撮合环。
@@ -158,9 +154,7 @@ class PendingMatchingRingTest {
         assertThat(ring.submissionHead(1)).isNull();
     }
 
-    /**
-     * 全局先入项移除后队首先后变为第二项和空。
-     */
+    /** 全局先入项移除后队首先后变为第二项和空。 */
     @Test
     void exposesOnlyTheDeterministicSubmissionHead() {
         // 当前测试创建的 Owner 待撮合环。
@@ -179,9 +173,7 @@ class PendingMatchingRingTest {
         assertThat(ring.head()).isNull();
     }
 
-    /**
-     * 移除序号一后预备序号五，要求返回同一物理槽但完整身份与用户已换新，最后丢弃未链接预备项。
-     */
+    /** 移除序号一后预备序号五，要求返回同一物理槽但完整身份与用户已换新，最后丢弃未链接预备项。 */
     @Test
     void reusesTheSequenceContextPendingCarrierAfterTheSlotIsReleased() {
         // 当前测试创建的 Owner 待撮合环。
@@ -202,27 +194,44 @@ class PendingMatchingRingTest {
 
     /**
      * 用本环 acquire 占槽并初始化人工身份与解码输入，调用方再决定 put 入队。
+     *
      * @param ring 当前测试待撮合环
      * @param sequence 本次预备的完整 Core 序号
      * @param commandId 本条人工载体命令 UUID
      * @param userId 用于用户计数索引的请求用户号
      */
-    private static OrderCommand acquire(OrderCommandQueue ring, long sequence, UUID commandId, long userId) {
+    private static OrderCommand acquire(
+            OrderCommandQueue ring, long sequence, UUID commandId, long userId) {
         // 只为容器测试提供头部身份的人工消息。
         CoreMessage command = command(commandId, userId);
-        return ring.acquire(sequence, OrderCommand.Operation.PLACE, command,
-                com.surprising.aeron.protocol.CommandFingerprint.of(command), java.util.List.of(),
-                DecodedOrderCommand.decode(command), null);
+        return ring.acquire(
+                sequence,
+                OrderCommand.Operation.PLACE,
+                command,
+                com.surprising.aeron.protocol.CommandFingerprint.of(command),
+                java.util.List.of(),
+                DecodedOrderCommand.decode(command),
+                null);
     }
 
     /**
      * 构造用于索引测试的 ADJUST_BALANCE 头和单字节占位负载；它不是合法完整余额调整输入，Operation.PLACE 也只是当前测试载体标签。
+     *
      * @param commandId 本条人工载体命令 UUID
      * @param userId 用于用户计数索引的请求用户号
      */
     private static CoreMessage command(UUID commandId, long userId) {
-        return new CoreMessage(CoreMessageHeader.command(
-                CoreMessageType.ADJUST_BALANCE, commandId, ProductLine.LINEAR_PERPETUAL,
-                CommandSource.GATEWAY, 1, 1, userId, 1_000, 1), new byte[]{1});
+        return new CoreMessage(
+                CoreMessageHeader.command(
+                        CoreMessageType.ADJUST_BALANCE,
+                        commandId,
+                        ProductLine.LINEAR_PERPETUAL,
+                        CommandSource.GATEWAY,
+                        1,
+                        1,
+                        userId,
+                        1_000,
+                        1),
+                new byte[] {1});
     }
 }

@@ -19,10 +19,9 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Core Leader 侧异步投影与公开成交导出器。
- * Owner 线程仅做非阻塞入队（never blocks Aeron Cluster），后台单线程批量写入 Kafka：
- * 1. 公开成交 -> {@code surprising-committed-trades-<PRODUCT_LINE>}（供 Candlestick K 线消费）
- * 2. 投影增量批次 -> {@code surprising-core-projection-<PRODUCT_LINE>}（供无状态 Gateway 消费落库）
+ * Core Leader 侧异步投影与公开成交导出器。 Owner 线程仅做非阻塞入队（never blocks Aeron Cluster），后台单线程批量写入 Kafka： 1. 公开成交
+ * -> {@code surprising-committed-trades-<PRODUCT_LINE>}（供 Candlestick K 线消费） 2. 投影增量批次 -> {@code
+ * surprising-core-projection-<PRODUCT_LINE>}（供无状态 Gateway 消费落库）
  */
 @Slf4j
 public final class CoreProjectionExporter implements AutoCloseable {
@@ -30,12 +29,29 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     /** 与 surprising-trading-api 中 PublicTradeEvent JSON 结构完全一致。 */
-    private record PublicTradePayload(String tradeId, long sequence, String instrumentId, String takerSide, long priceTicks, long quantitySteps, Instant eventTime
-    ) {}
-    public record ExportItem(long exportSequence, long clusterPosition, long occurredAt, List<RealtimeFrame> orderChanges,
-            CommittedCommandResult commandResult, List<CoreAlgoOrderView> algoChanges, CommittedBalanceFlow balanceFlow,
-            List<LiquidationChange> liquidationChanges, List<CoreTradeFeeObservation> feeObservations, CommittedFundingPage fundingPage, CommittedDeliveryPage deliveryPage, CommittedTradingActivity activity
-    ) {}
+    private record PublicTradePayload(
+            String tradeId,
+            long sequence,
+            String instrumentId,
+            String takerSide,
+            long priceTicks,
+            long quantitySteps,
+            Instant eventTime) {}
+
+    public record ExportItem(
+            long exportSequence,
+            long clusterPosition,
+            long occurredAt,
+            List<RealtimeFrame> orderChanges,
+            CommittedCommandResult commandResult,
+            List<CoreAlgoOrderView> algoChanges,
+            CommittedBalanceFlow balanceFlow,
+            List<LiquidationChange> liquidationChanges,
+            List<CoreTradeFeeObservation> feeObservations,
+            CommittedFundingPage fundingPage,
+            CommittedDeliveryPage deliveryPage,
+            CommittedTradingActivity activity) {}
+
     private final ProductLine productLine;
     private final boolean enabled;
     private final String bootstrapServers;
@@ -48,29 +64,55 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private volatile long tradeSequence = 0L;
     private volatile long lastDropLogNanos = 0L;
     private Thread worker;
-    public CoreProjectionExporter(ProductLine productLine, CoreProjectionExportConfiguration config) {
+
+    public CoreProjectionExporter(
+            ProductLine productLine, CoreProjectionExportConfiguration config) {
         this.productLine = java.util.Objects.requireNonNull(productLine, "productLine");
         this.enabled = config != null && config.isEnabled();
         String servers = config == null ? "" : config.getBootstrapServers();
         this.bootstrapServers = servers == null ? "" : servers.trim();
         int capacity = config == null ? 16384 : Math.max(256, config.getQueueCapacity());
         this.queue = new ArrayBlockingQueue<>(capacity);
-        this.batchMaxDelayNanos = TimeUnit.MILLISECONDS.toNanos(config == null ? 5 : Math.max(1, config.getBatchMaxDelayMillis()));
+        this.batchMaxDelayNanos =
+                TimeUnit.MILLISECONDS.toNanos(
+                        config == null ? 5 : Math.max(1, config.getBatchMaxDelayMillis()));
         this.batchMaxRecords = config == null ? 256 : Math.max(1, config.getBatchMaxRecords());
     }
-    public boolean enabled() { return enabled && !bootstrapServers.isEmpty(); }
-    public void setLeader(boolean isLeader) { leader.set(isLeader); }
-    public boolean isLeader() { return leader.get(); }
-    public long droppedCount() { return droppedCount.get(); }
+
+    public boolean enabled() {
+        return enabled && !bootstrapServers.isEmpty();
+    }
+
+    public void setLeader(boolean isLeader) {
+        leader.set(isLeader);
+    }
+
+    public boolean isLeader() {
+        return leader.get();
+    }
+
+    public long droppedCount() {
+        return droppedCount.get();
+    }
+
     public synchronized void start() {
         if (!enabled() || running.get()) return;
         running.set(true);
-        worker = new Thread(this::runLoop, "core-projection-exporter-" + productLine.name().toLowerCase());
+        worker =
+                new Thread(
+                        this::runLoop,
+                        "core-projection-exporter-" + productLine.name().toLowerCase());
         worker.setDaemon(true);
         worker.start();
-        log.info("CoreProjectionExporter started productLine={} bootstrapServers={} tradesTopic={} projectionTopic={}",
-                productLine, bootstrapServers, ProductTopicNames.of(productLine).matchTradesTopic(), CoreProjectionBatchEvent.projectionTopic(productLine));
+        log.info(
+                "CoreProjectionExporter started productLine={} bootstrapServers={} tradesTopic={}"
+                        + " projectionTopic={}",
+                productLine,
+                bootstrapServers,
+                ProductTopicNames.of(productLine).matchTradesTopic(),
+                CoreProjectionBatchEvent.projectionTopic(productLine));
     }
+
     public void offer(ExportItem item) {
         if (!enabled() || !leader.get() || item == null) return;
         if (!queue.offer(item)) {
@@ -78,10 +120,16 @@ public final class CoreProjectionExporter implements AutoCloseable {
             long now = System.nanoTime();
             if (now - lastDropLogNanos >= 5_000_000_000L) {
                 lastDropLogNanos = now;
-                log.warn("CoreProjectionExporter queue full; dropped={} productLine={} clusterPosition={}", dropped, productLine, item.clusterPosition());
+                log.warn(
+                        "CoreProjectionExporter queue full; dropped={} productLine={}"
+                                + " clusterPosition={}",
+                        dropped,
+                        productLine,
+                        item.clusterPosition());
             }
         }
     }
+
     private void runLoop() {
         String tradesTopic = ProductTopicNames.of(productLine).matchTradesTopic();
         String projectionTopic = CoreProjectionBatchEvent.projectionTopic(productLine);
@@ -90,12 +138,16 @@ public final class CoreProjectionExporter implements AutoCloseable {
                 drainLoop(producer, tradesTopic, projectionTopic);
             } catch (Exception ex) {
                 if (running.get()) {
-                    log.error("CoreProjectionExporter Kafka error productLine={}; retrying in 1s", productLine, ex);
+                    log.error(
+                            "CoreProjectionExporter Kafka error productLine={}; retrying in 1s",
+                            productLine,
+                            ex);
                     sleepQuietly(1000L);
                 }
             }
         }
     }
+
     private Producer<String, String> createProducer() {
         Properties props = new Properties();
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
@@ -109,7 +161,9 @@ public final class CoreProjectionExporter implements AutoCloseable {
         props.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, "30000");
         return new KafkaProducer<>(props);
     }
-    private void drainLoop(Producer<String, String> producer, String tradesTopic, String projectionTopic)
+
+    private void drainLoop(
+            Producer<String, String> producer, String tradesTopic, String projectionTopic)
             throws InterruptedException {
         var batch = new ArrayList<ExportItem>(batchMaxRecords);
         while (running.get()) {
@@ -136,7 +190,12 @@ public final class CoreProjectionExporter implements AutoCloseable {
             queue.drainTo(batch, batchMaxRecords);
         }
     }
-    private void flushBatch(Producer<String, String> producer, String tradesTopic, String projectionTopic, List<ExportItem> items) {
+
+    private void flushBatch(
+            Producer<String, String> producer,
+            String tradesTopic,
+            String projectionTopic,
+            List<ExportItem> items) {
         if (items.isEmpty()) return;
         var orderChanges = new ArrayList<RealtimeFrame>();
         var commandResults = new ArrayList<CommittedCommandResult>();
@@ -156,59 +215,112 @@ public final class CoreProjectionExporter implements AutoCloseable {
             maxOccurredAt = Math.max(maxOccurredAt, item.occurredAt());
             if (item.orderChanges() != null) {
                 for (var frame : item.orderChanges()) {
-                    if (frame.kind() == RealtimeFrame.Kind.TRADE && frame.payloadLength() == 25) { sendPublicTrade(producer, tradesTopic, frame); }
+                    if (frame.kind() == RealtimeFrame.Kind.TRADE && frame.payloadLength() == 25) {
+                        sendPublicTrade(producer, tradesTopic, frame);
+                    }
                     orderChanges.add(frame);
                 }
             }
             if (item.commandResult() != null) commandResults.add(item.commandResult());
             if (item.algoChanges() != null) algoChanges.addAll(item.algoChanges());
             if (item.balanceFlow() != null) balanceFlows.add(item.balanceFlow());
-            if (item.liquidationChanges() != null) liquidationChanges.addAll(item.liquidationChanges());
+            if (item.liquidationChanges() != null)
+                liquidationChanges.addAll(item.liquidationChanges());
             if (item.feeObservations() != null) feeObservations.addAll(item.feeObservations());
             if (item.fundingPage() != null) fundingPages.add(item.fundingPage());
             if (item.deliveryPage() != null) deliveryPages.add(item.deliveryPage());
             if (item.activity() != null) latestActivity = item.activity();
         }
-        CoreProjectionBatchEvent.StatisticsEvent statsEvent = latestActivity == null ? null : new CoreProjectionBatchEvent.StatisticsEvent(latestActivity, maxClusterPos, maxExportSeq, maxOccurredAt);
-        if (!orderChanges.isEmpty() || !commandResults.isEmpty() || !algoChanges.isEmpty() || !balanceFlows.isEmpty() || !liquidationChanges.isEmpty() || !feeObservations.isEmpty()
-                || !fundingPages.isEmpty() || !deliveryPages.isEmpty() || statsEvent != null) {
-            var event = new CoreProjectionBatchEvent(productLine, maxExportSeq, maxClusterPos, maxOccurredAt, orderChanges, commandResults,
-                    algoChanges, balanceFlows, liquidationChanges, feeObservations, fundingPages, deliveryPages, List.of(), statsEvent);
+        CoreProjectionBatchEvent.StatisticsEvent statsEvent =
+                latestActivity == null
+                        ? null
+                        : new CoreProjectionBatchEvent.StatisticsEvent(
+                                latestActivity, maxClusterPos, maxExportSeq, maxOccurredAt);
+        if (!orderChanges.isEmpty()
+                || !commandResults.isEmpty()
+                || !algoChanges.isEmpty()
+                || !balanceFlows.isEmpty()
+                || !liquidationChanges.isEmpty()
+                || !feeObservations.isEmpty()
+                || !fundingPages.isEmpty()
+                || !deliveryPages.isEmpty()
+                || statsEvent != null) {
+            var event =
+                    new CoreProjectionBatchEvent(
+                            productLine,
+                            maxExportSeq,
+                            maxClusterPos,
+                            maxOccurredAt,
+                            orderChanges,
+                            commandResults,
+                            algoChanges,
+                            balanceFlows,
+                            liquidationChanges,
+                            feeObservations,
+                            fundingPages,
+                            deliveryPages,
+                            List.of(),
+                            statsEvent);
             try {
                 String json = MAPPER.writeValueAsString(event);
                 producer.send(new ProducerRecord<>(projectionTopic, productLine.name(), json));
             } catch (Exception ex) {
-                log.error("Failed to serialize/send CoreProjectionBatchEvent productLine={} pos={}", productLine, maxClusterPos, ex);
+                log.error(
+                        "Failed to serialize/send CoreProjectionBatchEvent productLine={} pos={}",
+                        productLine,
+                        maxClusterPos,
+                        ex);
             }
         }
         producer.flush();
     }
-    private void sendPublicTrade(Producer<String, String> producer, String tradesTopic, RealtimeFrame frame) {
+
+    private void sendPublicTrade(
+            Producer<String, String> producer, String tradesTopic, RealtimeFrame frame) {
         var b = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
         long price = b.getLong();
         long quantity = b.getLong();
         b.getLong();
         int side = b.get();
-        var payload = new PublicTradePayload(frame.entityId(), ++tradeSequence, frame.instrumentId(), ORDER_SIDES[side].name(), price, quantity, Instant.ofEpochMilli(frame.timestamp()));
+        var payload =
+                new PublicTradePayload(
+                        frame.entityId(),
+                        ++tradeSequence,
+                        frame.instrumentId(),
+                        ORDER_SIDES[side].name(),
+                        price,
+                        quantity,
+                        Instant.ofEpochMilli(frame.timestamp()));
         try {
             String json = MAPPER.writeValueAsString(payload);
             producer.send(new ProducerRecord<>(tradesTopic, frame.instrumentId(), json));
         } catch (Exception ex) {
-            log.error("Failed to serialize/send PublicTradePayload productLine={} tradeId={}", productLine, frame.entityId(), ex);
+            log.error(
+                    "Failed to serialize/send PublicTradePayload productLine={} tradeId={}",
+                    productLine,
+                    frame.entityId(),
+                    ex);
         }
     }
+
     private static void sleepQuietly(long millis) {
         try {
             Thread.sleep(millis);
-        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
-    @Override public synchronized void close() {
+
+    @Override
+    public synchronized void close() {
         running.set(false);
         if (worker != null) {
             worker.interrupt();
             try {
                 worker.join(Duration.ofSeconds(5).toMillis());
-            } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
             worker = null;
         }
     }

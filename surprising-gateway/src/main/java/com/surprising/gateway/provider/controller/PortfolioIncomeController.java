@@ -11,13 +11,22 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/portfolio")
 public class PortfolioIncomeController {
     private final PortfolioIncomeService income;
-    public PortfolioIncomeController(PortfolioIncomeService income) { this.income = income; }
+
+    public PortfolioIncomeController(PortfolioIncomeService income) {
+        this.income = income;
+    }
+
     @GetMapping("/income")
     public ResponseEntity<PortfolioIncomeService.Summary> income(@OperatingUser long userId) {
         try {
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(income.income(userId));
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.noStore())
+                    .body(income.income(userId));
         } catch (DataAccessException unavailable) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "portfolio income is temporarily unavailable", unavailable);
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "portfolio income is temporarily unavailable",
+                    unavailable);
         }
     }
 }

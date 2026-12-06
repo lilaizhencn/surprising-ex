@@ -5,13 +5,15 @@ import com.surprising.trading.api.model.GatewayTradingModels.EffectiveTradingFee
 import com.surprising.trading.order.service.TradingFeeService;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * User-facing effective trading fee query endpoints.
- */
+/** User-facing effective trading fee query endpoints. */
 @RestController
 public class TradingFeeRateController {
     private final TradingFeeService tradingFeeService;
-    public TradingFeeRateController(TradingFeeService tradingFeeService) { this.tradingFeeService = tradingFeeService; }
+
+    public TradingFeeRateController(TradingFeeService tradingFeeService) {
+        this.tradingFeeService = tradingFeeService;
+    }
+
     @GetMapping("/api/v1/trading/fees/effective")
     public EffectiveTradingFeeResponse effectiveFee(
             @RequestParam(value = "userId", required = false) Long queryUserId,
@@ -22,6 +24,12 @@ public class TradingFeeRateController {
             @RequestHeader(value = "X-Product-Line", required = false) String headerProductLine,
             @RequestParam(value = "productLine", required = false) String queryProductLine) {
         long userId = GatewayUserIdentity.requireUserId(queryUserId, headerUserId, adminUserId);
-        return TradingControllerSupport.effectiveFee(tradingFeeService, userId, instrumentId, instrumentChangeId, headerProductLine, queryProductLine);
+        return TradingControllerSupport.effectiveFee(
+                tradingFeeService,
+                userId,
+                instrumentId,
+                instrumentChangeId,
+                headerProductLine,
+                queryProductLine);
     }
 }

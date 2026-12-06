@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.controller;
 
 import static com.surprising.gateway.provider.controller.GatewayControllerSupport.run;
+
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.client.CustodyWalletClient;
@@ -24,9 +25,15 @@ public class CustodyWalletController {
     private final ComplianceService complianceService;
     private final CustodyWithdrawalService withdrawalService;
     private final WalletFundingService fundingService;
+
     @Autowired
-    public CustodyWalletController(AuthService authService, CustodyWalletClient walletClient, SensitiveActionVerificationService verificationService, ComplianceService complianceService,
-                                   CustodyWithdrawalService withdrawalService, WalletFundingService fundingService) {
+    public CustodyWalletController(
+            AuthService authService,
+            CustodyWalletClient walletClient,
+            SensitiveActionVerificationService verificationService,
+            ComplianceService complianceService,
+            CustodyWithdrawalService withdrawalService,
+            WalletFundingService fundingService) {
         this.authService = authService;
         this.walletClient = walletClient;
         this.verificationService = verificationService;
@@ -34,61 +41,117 @@ public class CustodyWalletController {
         this.withdrawalService = withdrawalService;
         this.fundingService = fundingService;
     }
+
     @GetMapping("/assets")
-    public List<WalletFundingService.FundingAsset> assets(@RequestHeader("Authorization") String authorization,
-                                                          @RequestParam(defaultValue = "deposit") String operation) {
+    public List<WalletFundingService.FundingAsset> assets(
+            @RequestHeader("Authorization") String authorization,
+            @RequestParam(defaultValue = "deposit") String operation) {
         principal(authorization);
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> fundingService.catalog(operation));
+        return run(
+                HttpStatus.BAD_REQUEST,
+                HttpStatus.SERVICE_UNAVAILABLE,
+                () -> fundingService.catalog(operation));
     }
+
     @PostMapping("/deposit-address")
-    public WalletFundingService.DepositAddress depositAddress(@RequestHeader("Authorization") String authorization,
-                                                              @Valid @RequestBody DepositAddressRequest request) {
+    public WalletFundingService.DepositAddress depositAddress(
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody DepositAddressRequest request) {
         JwtPrincipal principal = principal(authorization);
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> fundingService.depositAddress(principal.userId(), request.asset(), request.network()));
+        return run(
+                HttpStatus.BAD_REQUEST,
+                HttpStatus.SERVICE_UNAVAILABLE,
+                () ->
+                        fundingService.depositAddress(
+                                principal.userId(), request.asset(), request.network()));
     }
+
     @PostMapping("/addresses")
-    public Map<String, Object> createAddress(@RequestHeader("Authorization") String authorization,
-                                             @Valid @RequestBody CreateAddressRequest request) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> fundingService.createChainAddress(principal(authorization).userId(), request.chain(), request.addressVersion()));
+    public Map<String, Object> createAddress(
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody CreateAddressRequest request) {
+        return run(
+                HttpStatus.BAD_REQUEST,
+                HttpStatus.SERVICE_UNAVAILABLE,
+                () ->
+                        fundingService.createChainAddress(
+                                principal(authorization).userId(),
+                                request.chain(),
+                                request.addressVersion()));
     }
+
     @GetMapping("/chains")
     public List<Map<String, Object>> chains(@RequestHeader("Authorization") String authorization) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> {
-            principal(authorization);
-            return walletClient.chains();
-        });
+        return run(
+                HttpStatus.BAD_REQUEST,
+                HttpStatus.SERVICE_UNAVAILABLE,
+                () -> {
+                    principal(authorization);
+                    return walletClient.chains();
+                });
     }
+
     @GetMapping("/deposits")
-    public List<Map<String, Object>> deposits(@RequestHeader("Authorization") String authorization,
-                                              @RequestParam(required = false) String chain,
-                                              @RequestParam(required = false) String asset,
-                                              @RequestParam(defaultValue = "50") int limit) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> walletClient.deposits(principal(authorization).userId(), chain, asset, limit));
+    public List<Map<String, Object>> deposits(
+            @RequestHeader("Authorization") String authorization,
+            @RequestParam(required = false) String chain,
+            @RequestParam(required = false) String asset,
+            @RequestParam(defaultValue = "50") int limit) {
+        return run(
+                HttpStatus.BAD_REQUEST,
+                HttpStatus.SERVICE_UNAVAILABLE,
+                () ->
+                        walletClient.deposits(
+                                principal(authorization).userId(), chain, asset, limit));
     }
+
     @GetMapping("/withdrawals")
-    public List<Map<String, Object>> withdrawals(@RequestHeader("Authorization") String authorization,
-                                                 @RequestParam(required = false) String chain,
-                                                 @RequestParam(required = false) String asset,
-                                                 @RequestParam(defaultValue = "50") int limit) {
-        return run(HttpStatus.BAD_REQUEST, HttpStatus.SERVICE_UNAVAILABLE, () -> withdrawalService.history(principal(authorization).userId(), chain, asset, limit));
+    public List<Map<String, Object>> withdrawals(
+            @RequestHeader("Authorization") String authorization,
+            @RequestParam(required = false) String chain,
+            @RequestParam(required = false) String asset,
+            @RequestParam(defaultValue = "50") int limit) {
+        return run(
+                HttpStatus.BAD_REQUEST,
+                HttpStatus.SERVICE_UNAVAILABLE,
+                () ->
+                        withdrawalService.history(
+                                principal(authorization).userId(), chain, asset, limit));
     }
+
     @GetMapping("/withdrawals/submission")
-    public Map<String, Object> submission(@RequestHeader("Authorization") String authorization, @RequestParam String reference) {
-        return run(HttpStatus.BAD_REQUEST, null, () -> {
-            var response = withdrawalService.submission(principal(authorization).userId(), reference);
-            if (response == null) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "withdrawal intent is not currently recorded; retry only the original reference");
-            }
-            return withdrawalReceipt(response);
-        });
+    public Map<String, Object> submission(
+            @RequestHeader("Authorization") String authorization, @RequestParam String reference) {
+        return run(
+                HttpStatus.BAD_REQUEST,
+                null,
+                () -> {
+                    var response =
+                            withdrawalService.submission(
+                                    principal(authorization).userId(), reference);
+                    if (response == null) {
+                        throw new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "withdrawal intent is not currently recorded; retry only the"
+                                        + " original reference");
+                    }
+                    return withdrawalReceipt(response);
+                });
     }
+
     @PostMapping("/withdrawals/quote")
     public com.surprising.asset.service.AssetConfigurationService.WithdrawalQuote quote(
             @RequestHeader("Authorization") String authorization,
             @Valid @RequestBody WithdrawalQuoteRequest request) {
         principal(authorization);
-        return run(HttpStatus.BAD_REQUEST, null, () -> withdrawalService.quote(request.assetSymbol(), request.chain(), request.amount()));
+        return run(
+                HttpStatus.BAD_REQUEST,
+                null,
+                () ->
+                        withdrawalService.quote(
+                                request.assetSymbol(), request.chain(), request.amount()));
     }
+
     @PostMapping("/withdrawals")
     public Map<String, Object> createWithdrawal(
             @RequestHeader("Authorization") String authorization,
@@ -99,63 +162,119 @@ public class CustodyWalletController {
         try {
             JwtPrincipal principal = principal(authorization);
             requireParentOperatingAccount(principal);
-            var intent = new CustodyWithdrawalService.WithdrawalRequest(request.custodyAddressId(), request.chain(),
-                    request.assetSymbol(), request.toAddress(), request.amount(), request.externalReference(), request.networkRevision());
+            var intent =
+                    new CustodyWithdrawalService.WithdrawalRequest(
+                            request.custodyAddressId(),
+                            request.chain(),
+                            request.assetSymbol(),
+                            request.toAddress(),
+                            request.amount(),
+                            request.externalReference(),
+                            request.networkRevision());
             var replay = withdrawalService.replay(principal.userId(), idempotencyKey, intent);
             if (replay != null) return withdrawalReceipt(replay);
             try {
                 authService.requireSubAccountWrite(principal.userId());
-            } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+            } catch (IllegalStateException ex) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
+            }
             requireSecurity(principal.userId(), "WITHDRAWAL", emailCode, totpCode);
             requireKyc(principal.userId());
             complianceService.requireWithdrawalEligibility(principal.userId());
-            return withdrawalReceipt(withdrawalService.submit(principal.userId(), idempotencyKey, intent));
+            return withdrawalReceipt(
+                    withdrawalService.submit(principal.userId(), idempotencyKey, intent));
         } catch (CustodyWithdrawalService.WithdrawalRejectedException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         } catch (CustodyWithdrawalService.WithdrawalUnknownException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
-        } catch (com.surprising.gateway.provider.auth.service.ComplianceService.WithdrawalSecurityHoldException ex) {
+        } catch (
+                com.surprising.gateway.provider.auth.service.ComplianceService
+                                .WithdrawalSecurityHoldException
+                        ex) {
             throw new ResponseStatusException(HttpStatus.LOCKED, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
             throw badRequest(ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), ex);
+        }
     }
-    private Map<String, Object> withdrawalReceipt(CustodyWithdrawalService.WithdrawalResponse response) {
-        return Map.of("id", response.walletWithdrawalId() == null ? response.withdrawalId().toString() : response.walletWithdrawalId(),
-                "withdrawalId", response.withdrawalId().toString(), "status", response.status(), "success", true,
-                "amount", response.amount(), "platformFee", response.fee(), "receivedAmount", response.receivedAmount(), "networkRevision", response.networkRevision());
+
+    private Map<String, Object> withdrawalReceipt(
+            CustodyWithdrawalService.WithdrawalResponse response) {
+        return Map.of(
+                "id",
+                response.walletWithdrawalId() == null
+                        ? response.withdrawalId().toString()
+                        : response.walletWithdrawalId(),
+                "withdrawalId",
+                response.withdrawalId().toString(),
+                "status",
+                response.status(),
+                "success",
+                true,
+                "amount",
+                response.amount(),
+                "platformFee",
+                response.fee(),
+                "receivedAmount",
+                response.receivedAmount(),
+                "networkRevision",
+                response.networkRevision());
     }
+
     private void requireKyc(long userId) {
         KycProfile profile = complianceService.kyc(userId);
-        if (profile == null || !"VERIFIED".equalsIgnoreCase(profile.status()) || (profile.expiresAt() != null && profile.expiresAt().isBefore(java.time.Instant.now()))) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "verified KYC is required for withdrawals");
+        if (profile == null
+                || !"VERIFIED".equalsIgnoreCase(profile.status())
+                || (profile.expiresAt() != null
+                        && profile.expiresAt().isBefore(java.time.Instant.now()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.PRECONDITION_REQUIRED, "verified KYC is required for withdrawals");
         }
     }
+
     private void requireSecurity(long userId, String scene, String emailCode, String totpCode) {
-        if (!verificationService.verify(userId, scene, emailCode, totpCode, java.time.Instant.now())) {
-            throw new ResponseStatusException(HttpStatus.PRECONDITION_REQUIRED, "security verification is required or invalid");
+        if (!verificationService.verify(
+                userId, scene, emailCode, totpCode, java.time.Instant.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.PRECONDITION_REQUIRED,
+                    "security verification is required or invalid");
         }
     }
-    private JwtPrincipal principal(String authorization) { return GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization); }
+
+    private JwtPrincipal principal(String authorization) {
+        return GatewayAccessSupport.authenticateBearerPrincipal(authService, authorization);
+    }
+
     private void requireParentOperatingAccount(JwtPrincipal principal) {
-        if (principal.operatingUserId() != principal.userId()) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, "sub-account cannot withdraw"); }
+        if (principal.operatingUserId() != principal.userId()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "sub-account cannot withdraw");
+        }
     }
-    private ResponseStatusException badRequest(IllegalArgumentException ex) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
-    public record DepositAddressRequest(@NotBlank @Pattern(regexp = "[A-Z0-9]{2,20}") String asset,
-                                        @NotBlank @Pattern(regexp = "[A-Z0-9][A-Z0-9_-]{0,31}") String network) {
+
+    private ResponseStatusException badRequest(IllegalArgumentException ex) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
     }
-    public record CreateAddressRequest(@NotBlank @Size(max = 32) String chain,
-                                       @Positive Long addressVersion) {
-    }
-    public record WithdrawalQuoteRequest(@NotBlank @Size(max = 32) String chain,
-                                         @NotBlank @Size(max = 32) String assetSymbol,
-                                         @NotBlank @Size(max = 120) String amount) { }
-    public record CreateWithdrawalRequest(java.util.UUID custodyAddressId,
-                                          @NotBlank @Size(max = 32) String chain,
-                                          @NotBlank @Size(max = 32) String assetSymbol,
-                                          @NotBlank @Size(max = 160) String toAddress,
-                                          @NotBlank @Size(max = 120) String amount,
-                                          @Size(max = 160) String externalReference,
-                                          @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.PositiveOrZero Long networkRevision) {
-    }
+
+    public record DepositAddressRequest(
+            @NotBlank @Pattern(regexp = "[A-Z0-9]{2,20}") String asset,
+            @NotBlank @Pattern(regexp = "[A-Z0-9][A-Z0-9_-]{0,31}") String network) {}
+
+    public record CreateAddressRequest(
+            @NotBlank @Size(max = 32) String chain, @Positive Long addressVersion) {}
+
+    public record WithdrawalQuoteRequest(
+            @NotBlank @Size(max = 32) String chain,
+            @NotBlank @Size(max = 32) String assetSymbol,
+            @NotBlank @Size(max = 120) String amount) {}
+
+    public record CreateWithdrawalRequest(
+            java.util.UUID custodyAddressId,
+            @NotBlank @Size(max = 32) String chain,
+            @NotBlank @Size(max = 32) String assetSymbol,
+            @NotBlank @Size(max = 160) String toAddress,
+            @NotBlank @Size(max = 120) String amount,
+            @Size(max = 160) String externalReference,
+            @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.PositiveOrZero
+                    Long networkRevision) {}
 }

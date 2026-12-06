@@ -19,32 +19,48 @@ class ArchiveHistoryRetentionTest {
     @Test
     void keepsOneWeekAndDoesNotPassTheExportCursorOrLatestSnapshot() {
         long cutoff = NOW - WEEK.toMillis();
-        var snapshots = history(
-                100, cutoff - 86_400_000L,
-                500, cutoff,
-                900, NOW - 60_000L);
+        var snapshots =
+                history(
+                        100, cutoff - 86_400_000L,
+                        500, cutoff,
+                        900, NOW - 60_000L);
 
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(snapshots, 800L, NOW, WEEK)).isEqualTo(500L);
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(snapshots, 450L, NOW, WEEK)).isEqualTo(450L);
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(snapshots, 2_000L, NOW, WEEK)).isEqualTo(500L);
+        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(snapshots, 800L, NOW, WEEK))
+                .isEqualTo(500L);
+        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(snapshots, 450L, NOW, WEEK))
+                .isEqualTo(450L);
+        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(snapshots, 2_000L, NOW, WEEK))
+                .isEqualTo(500L);
     }
 
     @Test
     void refusesToPurgeWithoutAnExportCursorOrACompleteSnapshot() {
         var complete = history(500, NOW - Duration.ofDays(8).toMillis());
 
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(complete, null, NOW, WEEK)).isEqualTo(-1L);
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(complete, 0L, NOW, WEEK)).isEqualTo(-1L);
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(List.of(
-                new ArchiveHistoryRetention.Snapshot(500, NOW - Duration.ofDays(8).toMillis(), -1, true)),
-                500L, NOW, WEEK)).isEqualTo(-1L);
+        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(complete, null, NOW, WEEK))
+                .isEqualTo(-1L);
+        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(complete, 0L, NOW, WEEK))
+                .isEqualTo(-1L);
+        assertThat(
+                        ArchiveHistoryRetention.commandLogPurgePosition(
+                                List.of(
+                                        new ArchiveHistoryRetention.Snapshot(
+                                                500,
+                                                NOW - Duration.ofDays(8).toMillis(),
+                                                -1,
+                                                true)),
+                                500L,
+                                NOW,
+                                WEEK))
+                .isEqualTo(-1L);
     }
 
     @Test
     void waitsUntilASnapshotIsOlderThanTheRetentionWindow() {
         var recent = history(700, NOW - Duration.ofHours(1).toMillis());
 
-        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(recent, 700L, NOW, WEEK)).isEqualTo(-1L);
+        assertThat(ArchiveHistoryRetention.commandLogPurgePosition(recent, 700L, NOW, WEEK))
+                .isEqualTo(-1L);
     }
 
     @Test

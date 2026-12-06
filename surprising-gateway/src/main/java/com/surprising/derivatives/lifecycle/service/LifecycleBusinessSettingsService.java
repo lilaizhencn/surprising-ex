@@ -27,44 +27,79 @@ public class LifecycleBusinessSettingsService {
     private final InsuranceProperties insurance;
     private final AdlProperties adl;
     private final ApplicationEventPublisher events;
-    private final java.util.concurrent.atomic.AtomicReference<LifecycleSettingsSnapshot> current = new java.util.concurrent.atomic.AtomicReference<>();
-    public LifecycleBusinessSettingsService(LifecycleBusinessSettingsRepository settings, RiskProperties risk,
-            @Autowired(required = false) FundingProperties funding, LiquidationProperties liquidation,
-            InsuranceProperties insurance, AdlProperties adl, ApplicationEventPublisher events) {
-        this.settings = settings; this.line = risk.getProductLine(); this.funding = funding;
-        this.liquidation = liquidation; this.insurance = insurance; this.adl = adl; this.events = events;
+    private final java.util.concurrent.atomic.AtomicReference<LifecycleSettingsSnapshot> current =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    public LifecycleBusinessSettingsService(
+            LifecycleBusinessSettingsRepository settings,
+            RiskProperties risk,
+            @Autowired(required = false) FundingProperties funding,
+            LiquidationProperties liquidation,
+            InsuranceProperties insurance,
+            AdlProperties adl,
+            ApplicationEventPublisher events) {
+        this.settings = settings;
+        this.line = risk.getProductLine();
+        this.funding = funding;
+        this.liquidation = liquidation;
+        this.insurance = insurance;
+        this.adl = adl;
+        this.events = events;
     }
-    @PostConstruct public void initialize() {
+
+    @PostConstruct
+    public void initialize() {
         if (!line.isDerivative()) {
-            installIfNewer(new LifecycleSettingsSnapshot(1L, LifecycleBusinessSettings.initial(), "SYSTEM", "spot non-derivative", Instant.now()));
+            installIfNewer(
+                    new LifecycleSettingsSnapshot(
+                            1L,
+                            LifecycleBusinessSettings.initial(),
+                            "SYSTEM",
+                            "spot non-derivative",
+                            Instant.now()));
             return;
         }
         settings.initialize(line, LifecycleBusinessSettings.initial());
         reload();
     }
+
     public LifecycleSettingsSnapshot current() {
         var value = current.get();
         Guards.rejectStateIf(value == null, "lifecycle business settings are not initialized");
         return value;
     }
+
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public LifecycleSettingsSnapshot save(LifecycleBusinessSettings value, long expectedVersion, String admin, String reason) {
-        Guards.rejectIf(!line.isDerivative(), "spot product line has no derivatives lifecycle settings");
+    public LifecycleSettingsSnapshot save(
+            LifecycleBusinessSettings value, long expectedVersion, String admin, String reason) {
+        Guards.rejectIf(
+                !line.isDerivative(), "spot product line has no derivatives lifecycle settings");
         if (current().version() != expectedVersion)
-            throw new OptimisticLockingFailureException("lifecycle settings changed; reload before saving");
-        var saved = settings.save(line, value, expectedVersion, admin, reason).orElseThrow(() -> new OptimisticLockingFailureException("lifecycle settings changed; reload before saving"));
+            throw new OptimisticLockingFailureException(
+                    "lifecycle settings changed; reload before saving");
+        var saved =
+                settings.save(line, value, expectedVersion, admin, reason)
+                        .orElseThrow(() ->
+                                new OptimisticLockingFailureException(
+                                        "lifecycle settings changed; reload before saving"));
         return installIfNewer(saved);
     }
+
     public void reload() {
-        if (!line.isDerivative()) { return; }
+        if (!line.isDerivative()) {
+            return;
+        }
         var value = settings.find(line);
         Guards.rejectStateIf(value == null, "lifecycle business settings are missing");
         installIfNewer(value);
     }
+
     private LifecycleSettingsSnapshot installIfNewer(LifecycleSettingsSnapshot value) {
         while (true) {
             var previous = current.get();
-            if (previous != null && previous.version() >= value.version()) { return previous; }
+            if (previous != null && previous.version() >= value.version()) {
+                return previous;
+            }
             if (current.compareAndSet(previous, value)) {
                 applyToProperties(value);
                 events.publishEvent(value);
@@ -72,6 +107,7 @@ public class LifecycleBusinessSettingsService {
             }
         }
     }
+
     private void applyToProperties(LifecycleSettingsSnapshot value) {
         var settings = value.settings();
         var calculation = new FundingProperties.Calculation();

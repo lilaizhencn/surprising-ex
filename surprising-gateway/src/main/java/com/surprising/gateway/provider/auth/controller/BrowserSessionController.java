@@ -15,19 +15,32 @@ import org.springframework.web.bind.annotation.*;
 public class BrowserSessionController {
     private final AuthService auth;
     private final GatewayProperties properties;
-    public BrowserSessionController(AuthService auth, GatewayProperties properties) { this.auth = auth; this.properties = properties; }
+
+    public BrowserSessionController(AuthService auth, GatewayProperties properties) {
+        this.auth = auth;
+        this.properties = properties;
+    }
+
     @GetMapping("/csrf")
-    public Map<String, String> csrf(CsrfToken token) { return Map.of("token", token.getToken()); }
+    public Map<String, String> csrf(CsrfToken token) {
+        return Map.of("token", token.getToken());
+    }
 
     /** 登出：作废当前会话（Cookie 或 Authorization 均可），浏览器客户端同时清除 Cookie。 */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@RequestHeader(value = "Authorization", required = false) String authorization, HttpServletRequest request) {
+    public ResponseEntity<Void> logout(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            HttpServletRequest request) {
         if (authorization != null) {
             com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal principal = null;
             try {
                 principal = auth.verifyBearer(authorization);
-            } catch (com.surprising.gateway.provider.auth.state.AuthStateUnavailableException unavailable) {
-                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "session revocation unavailable");
+            } catch (
+                    com.surprising.gateway.provider.auth.state.AuthStateUnavailableException
+                            unavailable) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+                        "session revocation unavailable");
             } catch (IllegalArgumentException | IllegalStateException invalid) {
                 // 令牌已无效，视为已登出；存储故障不能伪装成注销成功。
             }
@@ -35,7 +48,11 @@ public class BrowserSessionController {
         }
         var response = ResponseEntity.noContent();
         String client = BrowserSessionCookies.client(request);
-        if (client != null) { response.header(HttpHeaders.SET_COOKIE, BrowserSessionCookies.clearedSessionCookie(properties, client).toString()); }
+        if (client != null) {
+            response.header(
+                    HttpHeaders.SET_COOKIE,
+                    BrowserSessionCookies.clearedSessionCookie(properties, client).toString());
+        }
         return response.build();
     }
 }

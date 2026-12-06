@@ -1,5 +1,8 @@
 package com.surprising.gateway.provider.telegram.bot;
 
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
 import com.surprising.gateway.provider.telegram.bot.broadcast.TelegramBroadcastRepository;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.handler.*;
@@ -7,14 +10,10 @@ import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramUpdateDispatcher;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
 import java.time.Instant;
 import java.util.Map;
-
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 class TelegramUpdateDispatcherTest {
 
@@ -34,7 +33,8 @@ class TelegramUpdateDispatcherTest {
     private TelegramBroadcastRepository chats;
     private TelegramUpdateDispatcher dispatcher;
 
-    private final TelegramUser testUser = new TelegramUser(88888L, false, "Alice", null, "alice", "en");
+    private final TelegramUser testUser =
+            new TelegramUser(88888L, false, "Alice", null, "alice", "en");
     private final TelegramChat testChat = new TelegramChat(99999L, "private", null, "alice");
 
     @BeforeEach
@@ -54,27 +54,42 @@ class TelegramUpdateDispatcherTest {
         affiliateHandler = mock(TelegramAffiliateHandler.class);
         chats = mock(TelegramBroadcastRepository.class);
 
-        dispatcher = new TelegramUpdateDispatcher(
-                botClient, sessionService, authHandler, assetHandler, marketHandler,
-                positionHandler, orderHandler, tradeHandler, depositHandler, withdrawHandler,
-                transferHandler, settingsHandler, affiliateHandler, chats
-        );
+        dispatcher =
+                new TelegramUpdateDispatcher(
+                        botClient,
+                        sessionService,
+                        authHandler,
+                        assetHandler,
+                        marketHandler,
+                        positionHandler,
+                        orderHandler,
+                        tradeHandler,
+                        depositHandler,
+                        withdrawHandler,
+                        transferHandler,
+                        settingsHandler,
+                        affiliateHandler,
+                        chats);
     }
 
     @Test
     void frozenOrUnboundIdentityCannotReachTradingCallbacks() {
         when(authHandler.resolveUserId(testUser)).thenThrow(new IllegalStateException("frozen"));
-        var message=new TelegramMessage(12L,null,testChat,123456L,"original");
-        var query=new TelegramCallbackQuery("blocked",testUser,message,"orders:cancel_all");
-        dispatcher.dispatch(new TelegramUpdate(400L,null,query));
-        verifyNoInteractions(orderHandler,tradeHandler,withdrawHandler,transferHandler);
+        var message = new TelegramMessage(12L, null, testChat, 123456L, "original");
+        var query = new TelegramCallbackQuery("blocked", testUser, message, "orders:cancel_all");
+        dispatcher.dispatch(new TelegramUpdate(400L, null, query));
+        verifyNoInteractions(orderHandler, tradeHandler, withdrawHandler, transferHandler);
     }
 
     @Test
     void frozenIdentityCannotReachMultiStepWithdrawalState() {
         when(authHandler.resolveUserId(testUser)).thenThrow(new IllegalStateException("frozen"));
-        dispatcher.dispatch(new TelegramUpdate(401L,new TelegramMessage(1L,testUser,testChat,123456L,"confirm"),null));
-        verifyNoInteractions(orderHandler,tradeHandler,withdrawHandler,transferHandler);
+        dispatcher.dispatch(
+                new TelegramUpdate(
+                        401L,
+                        new TelegramMessage(1L, testUser, testChat, 123456L, "confirm"),
+                        null));
+        verifyNoInteractions(orderHandler, tradeHandler, withdrawHandler, transferHandler);
     }
 
     @Test
@@ -88,10 +103,12 @@ class TelegramUpdateDispatcherTest {
 
     @Test
     void dispatchesDeepLinkStartToAffiliateHandler() {
-        TelegramMessage msg = new TelegramMessage(100L, testUser, testChat, 123456L, "/start aff_SUPER_KOL");
+        TelegramMessage msg =
+                new TelegramMessage(100L, testUser, testChat, 123456L, "/start aff_SUPER_KOL");
         dispatcher.dispatch(new TelegramUpdate(100L, msg, null));
 
-        verify(affiliateHandler).handleDeepLinkInvitation(eq(testChat.id()), eq(testUser), eq("SUPER_KOL"));
+        verify(affiliateHandler)
+                .handleDeepLinkInvitation(eq(testChat.id()), eq(testUser), eq("SUPER_KOL"));
     }
 
     @Test
@@ -105,7 +122,8 @@ class TelegramUpdateDispatcherTest {
     @Test
     void dispatchesKolHierarchyCallback() {
         TelegramMessage origMsg = new TelegramMessage(12L, null, testChat, 123456L, "original");
-        TelegramCallbackQuery cq = new TelegramCallbackQuery("cq_hier", testUser, origMsg, "kol:hierarchy");
+        TelegramCallbackQuery cq =
+                new TelegramCallbackQuery("cq_hier", testUser, origMsg, "kol:hierarchy");
         dispatcher.dispatch(new TelegramUpdate(102L, null, cq));
 
         verify(affiliateHandler).renderHierarchy(eq(testChat.id()), eq(12L), eq(testUser));
@@ -114,28 +132,35 @@ class TelegramUpdateDispatcherTest {
     @Test
     void dispatchesKolMemberDetailCallback() {
         TelegramMessage origMsg = new TelegramMessage(13L, null, testChat, 123456L, "original");
-        TelegramCallbackQuery cq = new TelegramCallbackQuery("cq_mem", testUser, origMsg, "kol:member:20001");
+        TelegramCallbackQuery cq =
+                new TelegramCallbackQuery("cq_mem", testUser, origMsg, "kol:member:20001");
         dispatcher.dispatch(new TelegramUpdate(103L, null, cq));
 
-        verify(affiliateHandler).renderMemberDetail(eq(testChat.id()), eq(13L), eq(testUser), eq(20001L));
+        verify(affiliateHandler)
+                .renderMemberDetail(eq(testChat.id()), eq(13L), eq(testUser), eq(20001L));
     }
 
     @Test
     void dispatchesKolSetShareCallback() {
         TelegramMessage origMsg = new TelegramMessage(14L, null, testChat, 123456L, "original");
-        TelegramCallbackQuery cq = new TelegramCallbackQuery("cq_share", testUser, origMsg, "kol:do_share:20001:150000");
+        TelegramCallbackQuery cq =
+                new TelegramCallbackQuery(
+                        "cq_share", testUser, origMsg, "kol:do_share:20001:150000");
         dispatcher.dispatch(new TelegramUpdate(104L, null, cq));
 
-        verify(affiliateHandler).executeSetShare(eq(testChat.id()), eq(14L), eq(testUser), eq(20001L), eq(150000));
+        verify(affiliateHandler)
+                .executeSetShare(eq(testChat.id()), eq(14L), eq(testUser), eq(20001L), eq(150000));
     }
 
     @Test
     void dispatchesKolCreateCodeCallback() {
         TelegramMessage origMsg = new TelegramMessage(15L, null, testChat, 123456L, "original");
-        TelegramCallbackQuery cq = new TelegramCallbackQuery("cq_code", testUser, origMsg, "kol:create_code");
+        TelegramCallbackQuery cq =
+                new TelegramCallbackQuery("cq_code", testUser, origMsg, "kol:create_code");
         dispatcher.dispatch(new TelegramUpdate(105L, null, cq));
 
-        verify(affiliateHandler).renderCreateCustomInvitation(eq(testChat.id()), eq(15L), eq(testUser));
+        verify(affiliateHandler)
+                .renderCreateCustomInvitation(eq(testChat.id()), eq(15L), eq(testUser));
     }
 
     @Test
@@ -165,7 +190,8 @@ class TelegramUpdateDispatcherTest {
     @Test
     void dispatchesCancelAllOrdersCallback() {
         TelegramMessage origMsg = new TelegramMessage(11L, null, testChat, 123456L, "original");
-        TelegramCallbackQuery cq = new TelegramCallbackQuery("cq_cancel", testUser, origMsg, "orders:cancel_all");
+        TelegramCallbackQuery cq =
+                new TelegramCallbackQuery("cq_cancel", testUser, origMsg, "orders:cancel_all");
         dispatcher.dispatch(new TelegramUpdate(5L, null, cq));
 
         verify(orderHandler).executeCancelAll(eq(testChat.id()), eq(11L), eq(testUser));
@@ -174,7 +200,8 @@ class TelegramUpdateDispatcherTest {
     @Test
     void dispatchesMarketCallbackQuery() {
         TelegramMessage origMsg = new TelegramMessage(10L, null, testChat, 123456L, "original");
-        TelegramCallbackQuery cq = new TelegramCallbackQuery("cq_123", testUser, origMsg, "market:view:ETH-USDT");
+        TelegramCallbackQuery cq =
+                new TelegramCallbackQuery("cq_123", testUser, origMsg, "market:view:ETH-USDT");
         dispatcher.dispatch(new TelegramUpdate(4L, null, cq));
 
         verify(botClient).answerCallbackQuery(eq("cq_123"), isNull(), eq(false));
@@ -183,17 +210,25 @@ class TelegramUpdateDispatcherTest {
 
     @Test
     void routesSessionInputWhenAwaitingWithdrawAddress() {
-        TelegramSessionState state = new TelegramSessionState(
-                TelegramSessionState.Step.WITHDRAW_AWAITING_ADDRESS,
-                Map.of("chain", "TRON", "asset", "USDT"),
-                Instant.now().plusSeconds(300)
-        );
-        sessionService.setState(testUser.id(), TelegramSessionState.Step.WITHDRAW_AWAITING_ADDRESS, state);
+        TelegramSessionState state =
+                new TelegramSessionState(
+                        TelegramSessionState.Step.WITHDRAW_AWAITING_ADDRESS,
+                        Map.of("chain", "TRON", "asset", "USDT"),
+                        Instant.now().plusSeconds(300));
+        sessionService.setState(
+                testUser.id(), TelegramSessionState.Step.WITHDRAW_AWAITING_ADDRESS, state);
 
-        TelegramMessage msg = new TelegramMessage(5L, testUser, testChat, 123456L, "TYDzsxdczEfD17Q6yoRPAxmGgkPxT888888");
+        TelegramMessage msg =
+                new TelegramMessage(
+                        5L, testUser, testChat, 123456L, "TYDzsxdczEfD17Q6yoRPAxmGgkPxT888888");
         dispatcher.dispatch(new TelegramUpdate(5L, msg, null));
 
-        verify(withdrawHandler).handleAddressInput(eq(testChat.id()), eq(testUser), eq("TYDzsxdczEfD17Q6yoRPAxmGgkPxT888888"), any());
+        verify(withdrawHandler)
+                .handleAddressInput(
+                        eq(testChat.id()),
+                        eq(testUser),
+                        eq("TYDzsxdczEfD17Q6yoRPAxmGgkPxT888888"),
+                        any());
     }
 
     @Test
@@ -214,13 +249,16 @@ class TelegramUpdateDispatcherTest {
         TelegramMessage origMsg = new TelegramMessage(20L, null, testChat, 123456L, "settings");
 
         // 打开语言设置菜单
-        TelegramCallbackQuery cqMenu = new TelegramCallbackQuery("cq_lang_menu", testUser, origMsg, "settings:lang:menu");
+        TelegramCallbackQuery cqMenu =
+                new TelegramCallbackQuery("cq_lang_menu", testUser, origMsg, "settings:lang:menu");
         dispatcher.dispatch(new TelegramUpdate(20L, null, cqMenu));
         verify(settingsHandler).renderLanguageSettings(eq(testChat.id()), eq(20L), eq(testUser));
 
         // 切换语言为俄文
-        TelegramCallbackQuery cqSet = new TelegramCallbackQuery("cq_lang_set", testUser, origMsg, "settings:lang:set:ru");
+        TelegramCallbackQuery cqSet =
+                new TelegramCallbackQuery("cq_lang_set", testUser, origMsg, "settings:lang:set:ru");
         dispatcher.dispatch(new TelegramUpdate(21L, null, cqSet));
-        verify(settingsHandler).handleLanguageChange(eq(testChat.id()), eq(20L), eq(testUser), eq("ru"));
+        verify(settingsHandler)
+                .handleLanguageChange(eq(testChat.id()), eq(20L), eq(testUser), eq("ru"));
     }
 }

@@ -24,17 +24,31 @@ public class SurprisingCoreApplication {
         RealtimeConfiguration realtimeConfig = loader.realtimeConfiguration();
         CoreProjectionExportConfiguration exportConfig = loader.exportConfiguration();
         ClusterServiceEgress egress = new ClusterServiceEgress();
-        AeronTradingClusterService clusteredService = new AeronTradingClusterService(
-                clusterTopology, egress, cpuAffinity, laneTopology, runtimeConfig, realtimeConfig, java.util.List.of(), exportConfig);
-        AeronCoreLifecycle lifecycle = new AeronCoreLifecycle(clusterTopology, clusteredService, transportConfig);
+        AeronTradingClusterService clusteredService =
+                new AeronTradingClusterService(
+                        clusterTopology,
+                        egress,
+                        cpuAffinity,
+                        laneTopology,
+                        runtimeConfig,
+                        realtimeConfig,
+                        java.util.List.of(),
+                        exportConfig);
+        AeronCoreLifecycle lifecycle =
+                new AeronCoreLifecycle(clusterTopology, clusteredService, transportConfig);
         Thread shutdownHook = new Thread(lifecycle::stop, "core-shutdown-hook");
         Runtime.getRuntime().addShutdownHook(shutdownHook);
-        log.info("Started SurprisingCoreApplication in {} ms (pure Java, zero Spring/Nacos)", (System.nanoTime() - startedAt) / 1_000_000L);
+        log.info(
+                "Started SurprisingCoreApplication in {} ms (pure Java, zero Spring/Nacos)",
+                (System.nanoTime() - startedAt) / 1_000_000L);
         try {
             lifecycle.startAndAwaitShutdown();
         } finally {
             lifecycle.destroy();
-            try { Runtime.getRuntime().removeShutdownHook(shutdownHook); } catch (IllegalStateException ignored) {}
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException ignored) {
+            }
         }
     }
 }

@@ -9,15 +9,27 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cMerchantBondPolicyRepository {
     private final JpaSqlOperations jdbc;
-    public C2cMerchantBondPolicyRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
-    public Optional<C2cBondPolicy> find() {
-        return jdbc.queryOptional("SELECT p.asset, p.amount_units, a.scale_units AS asset_scale, p.revision FROM c2c_merchant_bond_policy p JOIN assets a USING(asset)", C2cBondPolicy.class);
+
+    public C2cMerchantBondPolicyRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
     }
+
+    public Optional<C2cBondPolicy> find() {
+        return jdbc.queryOptional(
+                "SELECT p.asset, p.amount_units, a.scale_units AS asset_scale, p.revision FROM"
+                        + " c2c_merchant_bond_policy p JOIN assets a USING(asset)",
+                C2cBondPolicy.class);
+    }
+
     public void save(String asset, long units, long actor) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO c2c_merchant_bond_policy(singleton, asset, amount_units, updated_by) VALUES(true, ?, ?, ?)
                 ON CONFLICT(singleton) DO UPDATE SET asset=EXCLUDED.asset, amount_units=EXCLUDED.amount_units,
                     revision=c2c_merchant_bond_policy.revision+1, updated_by=EXCLUDED.updated_by, updated_at=now()
-                """, asset, units, actor);
+                """,
+                asset,
+                units,
+                actor);
     }
 }

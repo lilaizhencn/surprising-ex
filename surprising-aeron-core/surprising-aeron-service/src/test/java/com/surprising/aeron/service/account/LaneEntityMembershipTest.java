@@ -1,22 +1,19 @@
 package com.surprising.aeron.service.account;
 
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
-
-import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.position.Position;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * 核对 Lane 的订单、预留、持仓和客户号成员索引随增删及回滚同步变化；反射检查只证明指定容器或底层数组身份保持，不代表完整交易链路零分配。
- */
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.core.AccountBook;
+import com.surprising.aeron.service.core.CoreStateTestFixtures;
+import com.surprising.aeron.service.position.Position;
+import org.junit.jupiter.api.Test;
+
+/** 核对 Lane 的订单、预留、持仓和客户号成员索引随增删及回滚同步变化；反射检查只证明指定容器或底层数组身份保持，不代表完整交易链路零分配。 */
 class LaneEntityMembershipTest {
-    /**
-     * 反复增加和移除大编号订单及预留，检查长期成员、原语数组与返回副本隔离，移除最后一项后仍保留空成员容器供复用。
-     */
+    /** 反复增加和移除大编号订单及预留，检查长期成员、原语数组与返回副本隔离，移除最后一项后仍保留空成员容器供复用。 */
     @Test
-    void liveOrderAndReservationMembershipSurvivesUniqueIdChurnWithoutReplacingArrays() throws Exception {
+    void liveOrderAndReservationMembershipSurvivesUniqueIdChurnWithoutReplacingArrays()
+            throws Exception {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
             state.putUser(new UserAccount(7));
             state.putUser(new UserAccount(8));
@@ -53,7 +50,8 @@ class LaneEntityMembershipTest {
                     CoreStateTestFixtures.deleteReservation(state, id, 7);
                 }
                 assertThat(lane.orderCheckOrderIndex.activeOrderIdsByUser.get(7)).isSameAs(orders);
-                assertThat(lane.orderCheckOrderIndex.reservationIdsByUser.get(7)).isSameAs(reservations);
+                assertThat(lane.orderCheckOrderIndex.reservationIdsByUser.get(7))
+                        .isSameAs(reservations);
                 assertThat(membershipStorage(orders)).isSameAs(orderStorage);
                 assertThat(membershipStorage(reservations)).isSameAs(reservationStorage);
                 assertThat(orders.size()).isOne();
@@ -74,28 +72,34 @@ class LaneEntityMembershipTest {
         }
     }
 
-    /**
-     * 捕获命令前状态后撤旧订单、删旧预留并新增一笔，再运行真实 Lane 回滚，核对原成员恢复且新增实体消失。
-     */
+    /** 捕获命令前状态后撤旧订单、删旧预留并新增一笔，再运行真实 Lane 回滚，核对原成员恢复且新增实体消失。 */
     @Test
     void rollbackRestoresRemovedMembershipAndDropsNewOrderAndReservation() {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
             state.putUser(new UserAccount(7));
-            for (long /* 当前加入、移除或构造待回滚成员的订单编号。 */ id : new long[]{1, 2}) {
+            for (long /* 当前加入、移除或构造待回滚成员的订单编号。 */ id : new long[] {1, 2}) {
                 state.putOrder(CoreStateTestFixtures.order(id, 7, 1, 2));
                 state.putReservation(CoreStateTestFixtures.reservation(id, 7, 3, 5));
             }
             // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
             var lane = state.onLane(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
             state.clearChangedKeys();
-            state.onLane(7L, /* 执行待回滚修改的 Lane 回调参数，本测试通过外层 state 发起操作，不读取此参数。 */ current -> {
-                state.replaceOrder(state.order(1).withStatus(
-                        com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.CANCELED, 3, -1, -1));
-                CoreStateTestFixtures.deleteReservation(state, 1, 7);
-                state.putOrder(CoreStateTestFixtures.order(3, 7, 1, 2));
-                state.putReservation(CoreStateTestFixtures.reservation(3, 7, 3, 5));
-                return null;
-            });
+            state.onLane(
+                    7L, /* 执行待回滚修改的 Lane 回调参数，本测试通过外层 state 发起操作，不读取此参数。 */
+                    current -> {
+                        state.replaceOrder(
+                                state.order(1)
+                                        .withStatus(
+                                                com.surprising.aeron.model.CoreStateModels
+                                                        .CoreOrderStatus.CANCELED,
+                                                3,
+                                                -1,
+                                                -1));
+                        CoreStateTestFixtures.deleteReservation(state, 1, 7);
+                        state.putOrder(CoreStateTestFixtures.order(3, 7, 1, 2));
+                        state.putReservation(CoreStateTestFixtures.reservation(3, 7, 3, 5));
+                        return null;
+                    });
             state.accountRollback().restoreLane(lane);
             // 用户七的活跃订单编号集合，核对原成员与回滚后的成员。
             var orders = lane.orderCheckOrderIndex.activeOrderIdsByUser.get(7);
@@ -113,11 +117,13 @@ class LaneEntityMembershipTest {
 
     /**
      * 通过反射取集合实例中的非静态 long 数组，用对象身份比较底层存储是否被替换。
+     *
      * @param set 要取得底层数组的成员集合对象
      */
     private static Object membershipStorage(Object set) throws Exception {
         for (var /* 反射遍历到的实例字段，只选择非静态 long 数组。 */ field : set.getClass().getDeclaredFields()) {
-            if (field.getType() == long[].class && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+            if (field.getType() == long[].class
+                    && !java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);
                 return field.get(set);
             }
@@ -125,9 +131,7 @@ class LaneEntityMembershipTest {
         throw new AssertionError("membership has no primitive backing array");
     }
 
-    /**
-     * 客户号映射删空后继续加入新映射，要求复用同一原语表。
-     */
+    /** 客户号映射删空后继续加入新映射，要求复用同一原语表。 */
     @Test
     void clientOrderIndexReusesItsPrimitiveTableAfterLastAliasRemoval() {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
@@ -147,11 +151,10 @@ class LaneEntityMembershipTest {
         }
     }
 
-    /**
-     * 反复周转待完成序号和客户号映射，检查底层数组、零客户键、长期存活条目及待完成金额不丢失。
-     */
+    /** 反复周转待完成序号和客户号映射，检查底层数组、零客户键、长期存活条目及待完成金额不丢失。 */
     @Test
-    void pendingSequenceAndClientTablesSurviveUniqueIdChurnWithoutLosingLiveEntries() throws Exception {
+    void pendingSequenceAndClientTablesSurviveUniqueIdChurnWithoutLosingLiveEntries()
+            throws Exception {
         // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
         var lane = new AccountPartition(0, 256);
         lane.assertOwner();
@@ -187,7 +190,8 @@ class LaneEntityMembershipTest {
                 assertThat(AccountBook.removeClientOrderIndex(lane, 7, id)).isEqualTo(id);
                 assertThat(lane.pendingReservationSequence(id)).isZero();
             }
-            assertThat(entries.get(lane.orderCheckOrderIndex.pendingReservationSequences)).isSameAs(pendingStorage);
+            assertThat(entries.get(lane.orderCheckOrderIndex.pendingReservationSequences))
+                    .isSameAs(pendingStorage);
             assertThat(entries.get(clients)).isSameAs(clientStorage);
             assertThat(clients.size()).isOne();
             assertThat(clients.get(0L)).isEqualTo(1);
@@ -201,9 +205,7 @@ class LaneEntityMembershipTest {
         assertThat(lane.pendingReservedUnits(7, 3)).isZero();
     }
 
-    /**
-     * 捕获三种客户映射前值后执行改指向、删除和新增，再回滚，核对正向映射及订单别名反向索引一起恢复。
-     */
+    /** 捕获三种客户映射前值后执行改指向、删除和新增，再回滚，核对正向映射及订单别名反向索引一起恢复。 */
     @Test
     void rollbackRestoresReassignedRemovedAndNewClientAliases() {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
@@ -236,9 +238,7 @@ class LaneEntityMembershipTest {
         }
     }
 
-    /**
-     * 更新有仓数量与方向、归零、重新开仓和切换合约，分别核对全部持仓成员及非零敞口索引的生命周期。
-     */
+    /** 更新有仓数量与方向、归零、重新开仓和切换合约，分别核对全部持仓成员及非零敞口索引的生命周期。 */
     @Test
     void positionUpdatesPreserveMembershipAndOnlyFlatTransitionsChangeExposureIndex() {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
@@ -252,10 +252,11 @@ class LaneEntityMembershipTest {
             var byUser = lane.orderCheckOrderIndex.positionKeysBySymbolAndUser.get(1);
             // 用户七在合约一有非零数量的持仓键数组。
             var open = byUser.get(7);
-            for (long /* 本轮替换的非零持仓数量，正负方向变化不应重建成员容器。 */ quantity : new long[]{9, 5, -5, -1}) {
+            for (long /* 本轮替换的非零持仓数量，正负方向变化不应重建成员容器。 */ quantity : new long[] {9, 5, -5, -1}) {
                 state.replacePosition(11, position(7, 1, quantity));
                 assertThat(lane.orderCheckOrderIndex.positionKeysByUser.get(7)).isSameAs(all);
-                assertThat(lane.orderCheckOrderIndex.positionKeysBySymbolAndUser.get(1)).isSameAs(byUser);
+                assertThat(lane.orderCheckOrderIndex.positionKeysBySymbolAndUser.get(1))
+                        .isSameAs(byUser);
                 assertThat(byUser.get(7)).isSameAs(open);
                 assertThat(open.toArray()).containsExactly(11);
             }
@@ -268,7 +269,13 @@ class LaneEntityMembershipTest {
             assertThat(open.toArray()).containsExactlyInAnyOrder(11, 12);
             state.replacePosition(11, position(7, 2, 3));
             assertThat(open.toArray()).containsExactly(12);
-            assertThat(lane.orderCheckOrderIndex.positionKeysBySymbolAndUser.get(2).get(7).toArray()).containsExactly(11);
+            assertThat(
+                            lane.orderCheckOrderIndex
+                                    .positionKeysBySymbolAndUser
+                                    .get(2)
+                                    .get(7)
+                                    .toArray())
+                    .containsExactly(11);
             com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(state, 12, 7);
             assertThat(lane.orderCheckOrderIndex.positionKeysBySymbolAndUser.get(1)).isNull();
             state.replacePosition(11, position(7, 2, 0));
@@ -282,13 +289,23 @@ class LaneEntityMembershipTest {
 
     /**
      * 创建带方向的测试净仓持仓；零数量时清空价格，保证金按绝对数量构造。
+     *
      * @param user 测试持仓所属用户编号
      * @param instrumentId 测试持仓使用的稠密合约编号
      * @param quantity 带方向的测试持仓数量步数
      */
     private static Position position(long user, int instrumentId, long quantity) {
-        return new Position(user, instrumentId, 1, CoreMarginMode.CROSS, CorePositionSide.NET,
-                CoreStateTestFixtures.runtimeInstrument(), quantity, quantity == 0 ? 0 : 100,
-                Math.abs(quantity) * 100, 0, Math.abs(quantity) * 10);
+        return new Position(
+                user,
+                instrumentId,
+                1,
+                CoreMarginMode.CROSS,
+                CorePositionSide.NET,
+                CoreStateTestFixtures.runtimeInstrument(),
+                quantity,
+                quantity == 0 ? 0 : 100,
+                Math.abs(quantity) * 100,
+                0,
+                Math.abs(quantity) * 10);
     }
 }

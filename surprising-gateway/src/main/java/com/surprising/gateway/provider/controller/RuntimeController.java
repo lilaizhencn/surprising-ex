@@ -5,15 +5,23 @@ import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * Exposes server time and product line runtime discovery.
- */
+/** Exposes server time and product line runtime discovery. */
 @RestController
 public class RuntimeController {
     private final GatewayProductServices products;
-    public RuntimeController(GatewayProductServices products) { this.products = Objects.requireNonNull(products, "products"); }
+
+    public RuntimeController(GatewayProductServices products) {
+        this.products = Objects.requireNonNull(products, "products");
+    }
+
     @GetMapping("/api/v1/runtime")
-    public Map<String, List<ProductLine>> runtime() { return Map.of("productLines", products.enabled(), "disabledProductLines", products.disabled()); }
+    public Map<String, List<ProductLine>> runtime() {
+        return Map.of(
+                "productLines", products.enabled(), "disabledProductLines", products.disabled());
+    }
+
     @GetMapping("/api/v1/time")
-    public Map<String, Long> time() { return Map.of("serverTime", System.currentTimeMillis()); }
+    public Map<String, Long> time() {
+        return Map.of("serverTime", System.currentTimeMillis());
+    }
 }

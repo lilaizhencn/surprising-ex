@@ -17,29 +17,53 @@ import org.springframework.web.server.ResponseStatusException;
 
 public final class CurrentUserArgumentResolver implements HandlerMethodArgumentResolver {
     private final Supplier<AuthService> authServiceSupplier;
-    public CurrentUserArgumentResolver(ObjectProvider<AuthService> provider) { this.authServiceSupplier = provider == null ? () -> null : provider::getIfAvailable; }
-    public CurrentUserArgumentResolver(AuthService authService) { this.authServiceSupplier = () -> authService; }
-    @Override public boolean supportsParameter(MethodParameter p) {
-        if (!p.hasParameterAnnotation(CurrentUser.class) && !p.hasParameterAnnotation(OperatingUser.class)) return false;
+
+    public CurrentUserArgumentResolver(ObjectProvider<AuthService> provider) {
+        this.authServiceSupplier = provider == null ? () -> null : provider::getIfAvailable;
+    }
+
+    public CurrentUserArgumentResolver(AuthService authService) {
+        this.authServiceSupplier = () -> authService;
+    }
+
+    @Override
+    public boolean supportsParameter(MethodParameter p) {
+        if (!p.hasParameterAnnotation(CurrentUser.class)
+                && !p.hasParameterAnnotation(OperatingUser.class)) return false;
         Class<?> type = p.getParameterType();
         return type == long.class || type == Long.class || type == JwtPrincipal.class;
     }
-    @Override public Object resolveArgument(MethodParameter p, ModelAndViewContainer mav, NativeWebRequest req, WebDataBinderFactory binder) {
+
+    @Override
+    public Object resolveArgument(
+            MethodParameter p,
+            ModelAndViewContainer mav,
+            NativeWebRequest req,
+            WebDataBinderFactory binder) {
         JwtPrincipal principal = resolvePrincipal(req.getNativeRequest(HttpServletRequest.class));
         if (p.getParameterType() == JwtPrincipal.class) return principal;
-        return p.hasParameterAnnotation(OperatingUser.class) ? principal.operatingUserId() : principal.userId();
+        return p.hasParameterAnnotation(OperatingUser.class)
+                ? principal.operatingUserId()
+                : principal.userId();
     }
+
     private JwtPrincipal resolvePrincipal(HttpServletRequest request) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof JwtPrincipal p) return p;
+        if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof JwtPrincipal p)
+            return p;
         AuthService authService = authServiceSupplier.get();
-        if (authService == null || request == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "unauthenticated");
+        if (authService == null || request == null)
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "unauthenticated");
         try {
-            JwtPrincipal principal = authService.authenticateBearer(request.getHeader(HttpHeaders.AUTHORIZATION));
-            if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "unauthenticated");
+            JwtPrincipal principal =
+                    authService.authenticateBearer(request.getHeader(HttpHeaders.AUTHORIZATION));
+            if (principal == null)
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "unauthenticated");
             return principal;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage());
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage()); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage());
+        }
     }
 }

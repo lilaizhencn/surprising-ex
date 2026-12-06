@@ -15,23 +15,41 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminTelegramBroadcastController {
     private final AuthService auth;
     private final TelegramBroadcastService broadcasts;
-    public AdminTelegramBroadcastController(AuthService auth, TelegramBroadcastService broadcasts) { this.auth = auth; this.broadcasts = broadcasts; }
+
+    public AdminTelegramBroadcastController(AuthService auth, TelegramBroadcastService broadcasts) {
+        this.auth = auth;
+        this.broadcasts = broadcasts;
+    }
+
     @GetMapping
     public BroadcastPage list(@RequestHeader("Authorization") String authorization) {
         authorize(authorization);
         return new BroadcastPage(broadcasts.list());
     }
+
     @PostMapping
-    public BroadcastView create(@RequestHeader("Authorization") String authorization, @Valid @RequestBody CreateRequest request) {
+    public BroadcastView create(
+            @RequestHeader("Authorization") String authorization,
+            @Valid @RequestBody CreateRequest request) {
         var principal = authorize(authorization);
-        try { return broadcasts.create(principal.userId(), request.html()); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        try {
+            return broadcasts.create(principal.userId(), request.html());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     private JwtPrincipal authorize(String authorization) {
-        try { return auth.requireAdminPermission(authorization, "admin.telegram.broadcast"); }
-        catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex); }
-        catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        try {
+            return auth.requireAdminPermission(authorization, "admin.telegram.broadcast");
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
+        }
     }
+
     public record CreateRequest(@NotBlank @Size(max = 60000) String html) {}
+
     public record BroadcastPage(List<BroadcastView> broadcasts) {}
 }

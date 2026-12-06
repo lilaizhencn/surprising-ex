@@ -10,12 +10,13 @@ import lombok.Setter;
 /**
  * Mutable hot-state object stored in Kafka Streams RocksDB.
  *
- * <p>It keeps the full OHLCV snapshot for one {@code instrumentId + period + openTime}. The processor
- * updates this object per accepted trade and later converts it to {@link CandleSnapshot} for
- * PostgreSQL upsert and realtime Kafka emission.</p>
+ * <p>It keeps the full OHLCV snapshot for one {@code instrumentId + period + openTime}. The
+ * processor updates this object per accepted trade and later converts it to {@link CandleSnapshot}
+ * for PostgreSQL upsert and realtime Kafka emission.
  */
 @Getter
-@Setter public class CandleAccumulator {
+@Setter
+public class CandleAccumulator {
     private String instrumentId;
     private String period;
     private Instant openTime;
@@ -34,7 +35,9 @@ import lombok.Setter;
     private Instant firstTradeTime;
     private Instant lastTradeTime;
     private Instant updatedAt;
-    public static CandleAccumulator create(String instrumentId, CandlePeriod period, Instant openTime) {
+
+    public static CandleAccumulator create(
+            String instrumentId, CandlePeriod period, Instant openTime) {
         CandleAccumulator accumulator = new CandleAccumulator();
         accumulator.instrumentId = instrumentId;
         accumulator.period = period.code();
@@ -42,9 +45,31 @@ import lombok.Setter;
         accumulator.closeTime = period.closeTime(openTime);
         return accumulator;
     }
+
     public CandleSnapshot snapshot(Instant now, Integer sourcePartition, Long sourceOffset) {
-        CandleStatus status = closeTime != null && !closeTime.isAfter(now) ? CandleStatus.CLOSED : CandleStatus.PARTIAL;
-        return new CandleSnapshot(instrumentId, period, openTime, closeTime, openPrice, highPrice, lowPrice, closePrice,
-                baseVolume, quoteVolume, tradeCount, firstTradeId, lastTradeId, firstSequence, lastSequence, status, updatedAt, sourcePartition, sourceOffset);
+        CandleStatus status =
+                closeTime != null && !closeTime.isAfter(now)
+                        ? CandleStatus.CLOSED
+                        : CandleStatus.PARTIAL;
+        return new CandleSnapshot(
+                instrumentId,
+                period,
+                openTime,
+                closeTime,
+                openPrice,
+                highPrice,
+                lowPrice,
+                closePrice,
+                baseVolume,
+                quoteVolume,
+                tradeCount,
+                firstTradeId,
+                lastTradeId,
+                firstSequence,
+                lastSequence,
+                status,
+                updatedAt,
+                sourcePartition,
+                sourceOffset);
     }
 }

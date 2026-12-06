@@ -1,12 +1,10 @@
 package com.surprising.price.consumer;
 
-import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surprising.price.api.model.PriceApiModels.*;
-
+import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -59,8 +57,10 @@ class LatestMarkPriceCacheTest {
     void rejectsWrongProductFutureTimestampAndUnusableStatus() {
         LatestMarkPriceCache cache = cache(Duration.ofSeconds(3));
 
-        assertThatThrownBy(() -> cache.update(event(ProductLine.LINEAR_DELIVERY, 1L, NOW,
-                PriceStatus.HEALTHY))).hasMessageContaining("product line");
+        assertThatThrownBy(() ->
+                        cache.update(
+                                event(ProductLine.LINEAR_DELIVERY, 1L, NOW, PriceStatus.HEALTHY)))
+                .hasMessageContaining("product line");
         assertThatThrownBy(() -> cache.update(event(1L, NOW.plusSeconds(2), PriceStatus.HEALTHY)))
                 .hasMessageContaining("future");
         assertThatThrownBy(() -> cache.update(event(1L, NOW, PriceStatus.STALE)))
@@ -79,11 +79,33 @@ class LatestMarkPriceCacheTest {
         return event(ProductLine.LINEAR_PERPETUAL, sequence, eventTime, status);
     }
 
-    private MarkPriceEvent event(ProductLine productLine, long sequence, Instant eventTime, PriceStatus status) {
+    private MarkPriceEvent event(
+            ProductLine productLine, long sequence, Instant eventTime, PriceStatus status) {
         BigDecimal price = new BigDecimal("59001.00");
-        return new MarkPriceEvent(productLine, "1", 7L, 5_900_100L, 59_001L,
-                price, price, null, price, price, price, price, price, BigDecimal.ZERO,
-                eventTime.plusSeconds(3600), 3600L, BigDecimal.ZERO, 60L, price, price,
-                sequence, status, eventTime, eventTime);
+        return new MarkPriceEvent(
+                productLine,
+                "1",
+                7L,
+                5_900_100L,
+                59_001L,
+                price,
+                price,
+                null,
+                price,
+                price,
+                price,
+                price,
+                price,
+                BigDecimal.ZERO,
+                eventTime.plusSeconds(3600),
+                3600L,
+                BigDecimal.ZERO,
+                60L,
+                price,
+                price,
+                sequence,
+                status,
+                eventTime,
+                eventTime);
     }
 }

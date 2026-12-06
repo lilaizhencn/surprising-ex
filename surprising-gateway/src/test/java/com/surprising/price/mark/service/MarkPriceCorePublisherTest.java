@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -25,15 +24,16 @@ class MarkPriceCorePublisherTest {
         AtomicReference<MarkPriceEvent> sent = new AtomicReference<>();
         CountDownLatch firstAttempt = new CountDownLatch(1);
         CountDownLatch secondAttempt = new CountDownLatch(1);
-        MarkPriceCorePublisher.Transport transport = event -> {
-            if (first.compareAndSet(true, false)) {
-                firstAttempt.countDown();
-                return false;
-            }
-            sent.set(event);
-            secondAttempt.countDown();
-            return true;
-        };
+        MarkPriceCorePublisher.Transport transport =
+                event -> {
+                    if (first.compareAndSet(true, false)) {
+                        firstAttempt.countDown();
+                        return false;
+                    }
+                    sent.set(event);
+                    secondAttempt.countDown();
+                    return true;
+                };
 
         try (MarkPriceCorePublisher publisher = new MarkPriceCorePublisher(transport)) {
             publisher.publish(event("1", 1));
@@ -49,11 +49,12 @@ class MarkPriceCorePublisherTest {
     void doesNotImmediatelyRetryAFailedSend() throws Exception {
         AtomicInteger attempts = new AtomicInteger();
         CountDownLatch firstAttempt = new CountDownLatch(1);
-        MarkPriceCorePublisher.Transport transport = event -> {
-            attempts.incrementAndGet();
-            firstAttempt.countDown();
-            return false;
-        };
+        MarkPriceCorePublisher.Transport transport =
+                event -> {
+                    attempts.incrementAndGet();
+                    firstAttempt.countDown();
+                    return false;
+                };
 
         try (MarkPriceCorePublisher publisher = new MarkPriceCorePublisher(transport)) {
             publisher.publish(event("1", 1));
@@ -70,18 +71,19 @@ class MarkPriceCorePublisherTest {
         CountDownLatch releaseSend = new CountDownLatch(1);
         AtomicReference<MarkPriceEvent> sent = new AtomicReference<>();
         CountDownLatch sendFinished = new CountDownLatch(1);
-        MarkPriceCorePublisher.Transport transport = event -> {
-            sendStarted.countDown();
-            try {
-                assertThat(releaseSend.await(1, TimeUnit.SECONDS)).isTrue();
-            } catch (InterruptedException exception) {
-                Thread.currentThread().interrupt();
-                return false;
-            }
-            sent.set(event);
-            sendFinished.countDown();
-            return true;
-        };
+        MarkPriceCorePublisher.Transport transport =
+                event -> {
+                    sendStarted.countDown();
+                    try {
+                        assertThat(releaseSend.await(1, TimeUnit.SECONDS)).isTrue();
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        return false;
+                    }
+                    sent.set(event);
+                    sendFinished.countDown();
+                    return true;
+                };
 
         try (MarkPriceCorePublisher publisher = new MarkPriceCorePublisher(transport)) {
             publisher.publish(event("1", 2));
@@ -97,18 +99,19 @@ class MarkPriceCorePublisherTest {
     void closesTransportAndRejectsPublicationAfterClose() {
         AtomicBoolean transportClosed = new AtomicBoolean();
         AtomicInteger attempts = new AtomicInteger();
-        MarkPriceCorePublisher.Transport transport = new MarkPriceCorePublisher.Transport() {
-            @Override
-            public boolean trySend(MarkPriceEvent event) {
-                attempts.incrementAndGet();
-                return true;
-            }
+        MarkPriceCorePublisher.Transport transport =
+                new MarkPriceCorePublisher.Transport() {
+                    @Override
+                    public boolean trySend(MarkPriceEvent event) {
+                        attempts.incrementAndGet();
+                        return true;
+                    }
 
-            @Override
-            public void close() {
-                transportClosed.set(true);
-            }
-        };
+                    @Override
+                    public void close() {
+                        transportClosed.set(true);
+                    }
+                };
 
         MarkPriceCorePublisher publisher = new MarkPriceCorePublisher(transport);
         publisher.close();
@@ -144,21 +147,65 @@ class MarkPriceCorePublisherTest {
         assertThatThrownBy(() -> MarkPriceCorePublisher.toCommand(optionEvent(null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("index and forward prices are required");
-        assertThat(MarkPriceCorePublisher.toCommand(event("1", 1)).indexPriceTicks()).isEqualTo(100);
+        assertThat(MarkPriceCorePublisher.toCommand(event("1", 1)).indexPriceTicks())
+                .isEqualTo(100);
     }
 
     private static MarkPriceEvent event(String instrumentId, long sequence) {
         Instant now = Instant.now();
-        return new MarkPriceEvent(ProductLine.LINEAR_PERPETUAL, instrumentId, 1L, 100_000_000L, 100L,
-                BigDecimal.valueOf(100), BigDecimal.valueOf(100), null, null, null, null, null, null, null,
-                null, 0L, null, 0L, null, null, sequence, PriceStatus.HEALTHY, now, now);
+        return new MarkPriceEvent(
+                ProductLine.LINEAR_PERPETUAL,
+                instrumentId,
+                1L,
+                100_000_000L,
+                100L,
+                BigDecimal.valueOf(100),
+                BigDecimal.valueOf(100),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0L,
+                null,
+                0L,
+                null,
+                null,
+                sequence,
+                PriceStatus.HEALTHY,
+                now,
+                now);
     }
 
     private static MarkPriceEvent optionEvent(BigDecimal forwardPrice) {
         Instant now = Instant.now();
-        return new MarkPriceEvent(ProductLine.OPTION, "BTC-OPTION", 1L, 10_000_000L, 10L,
-                BigDecimal.TEN, BigDecimal.valueOf(100), forwardPrice,
-                null, null, null, null, null, null, null, 0L, null, 0L, null, null,
-                1, PriceStatus.HEALTHY, now, now);
+        return new MarkPriceEvent(
+                ProductLine.OPTION,
+                "BTC-OPTION",
+                1L,
+                10_000_000L,
+                10L,
+                BigDecimal.TEN,
+                BigDecimal.valueOf(100),
+                forwardPrice,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0L,
+                null,
+                0L,
+                null,
+                null,
+                1,
+                PriceStatus.HEALTHY,
+                now,
+                now);
     }
 }

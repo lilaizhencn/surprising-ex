@@ -10,13 +10,19 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/admin/security")
 public class AdminSecurityController {
     private final AdminAuthService adminAuthService;
-    public AdminSecurityController(AdminAuthService adminAuthService) { this.adminAuthService = adminAuthService; }
+
+    public AdminSecurityController(AdminAuthService adminAuthService) {
+        this.adminAuthService = adminAuthService;
+    }
+
     @GetMapping("/mfa")
     public AdminMfaStatusResponse mfaStatus(@RequestHeader("Authorization") String authorization) {
         try {
             return adminAuthService.adminMfaStatus(authorization);
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
-        } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex); }
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
+        }
     }
 }

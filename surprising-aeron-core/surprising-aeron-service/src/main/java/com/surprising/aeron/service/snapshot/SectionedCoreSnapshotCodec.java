@@ -27,26 +27,55 @@ public final class SectionedCoreSnapshotCodec {
     public static final int DEFAULT_MAX_SNAPSHOT_BYTES = 1024 * 1024 * 1024;
     public static final int MIN_MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024;
     public static final int HARD_MAX_SNAPSHOT_BYTES = Integer.MAX_VALUE - 8;
-    public static final int HARD_MAX_SECTION_BYTES = HARD_MAX_SNAPSHOT_BYTES
-            - ENVELOPE_LENGTH - MAX_SECTION_COUNT * SECTION_HEADER_LENGTH;
+    public static final int HARD_MAX_SECTION_BYTES =
+            HARD_MAX_SNAPSHOT_BYTES - ENVELOPE_LENGTH - MAX_SECTION_COUNT * SECTION_HEADER_LENGTH;
+
     public static int sectionCount(int accountLaneCount) {
-        CoreGuards.rejectIf(accountLaneCount < 1 || accountLaneCount > Long.SIZE, "invalid account lane section count");
+        CoreGuards.rejectIf(
+                accountLaneCount < 1 || accountLaneCount > Long.SIZE,
+                "invalid account lane section count");
         return BASE_SECTION_COUNT + accountLaneCount;
     }
-    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine) { return recovery(snapshot).decode(expectedProductLine); }
-    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return recovery(snapshot, configuration.snapshot().maxBytes()).decode(expectedProductLine, configuration, deploymentTopology);
+
+    public static TradingCore decode(byte[] snapshot, ProductLine expectedProductLine) {
+        return recovery(snapshot).decode(expectedProductLine);
     }
-    public static TradingCore decodePassive(byte[] snapshot, ProductLine expectedProductLine, com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+
+    public static TradingCore decode(
+            byte[] snapshot,
+            ProductLine expectedProductLine,
+            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
             com.surprising.aeron.config.LaneTopology deploymentTopology) {
-        return recovery(snapshot, configuration.snapshot().maxBytes()).decodePassive(expectedProductLine, configuration, deploymentTopology);
+        return recovery(snapshot, configuration.snapshot().maxBytes())
+                .decode(expectedProductLine, configuration, deploymentTopology);
     }
-    public static CoreSnapshotManifest manifest(byte[] snapshot, ProductLine expectedProductLine) { return recovery(snapshot).manifest(expectedProductLine); }
-    private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot) { return recovery(snapshot, com.surprising.aeron.config.CoreRuntimeConfiguration.standalone().snapshot().maxBytes()); }
-    private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot, int maximumSnapshotBytes) {
+
+    public static TradingCore decodePassive(
+            byte[] snapshot,
+            ProductLine expectedProductLine,
+            com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
+            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+        return recovery(snapshot, configuration.snapshot().maxBytes())
+                .decodePassive(expectedProductLine, configuration, deploymentTopology);
+    }
+
+    public static CoreSnapshotManifest manifest(byte[] snapshot, ProductLine expectedProductLine) {
+        return recovery(snapshot).manifest(expectedProductLine);
+    }
+
+    private static SectionedCoreSnapshotRecovery recovery(byte[] snapshot) {
+        return recovery(
+                snapshot,
+                com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()
+                        .snapshot()
+                        .maxBytes());
+    }
+
+    private static SectionedCoreSnapshotRecovery recovery(
+            byte[] snapshot, int maximumSnapshotBytes) {
         if (snapshot == null) throw new ProtocolException("snapshot is null");
-        SectionedCoreSnapshotRecovery recovery = new SectionedCoreSnapshotRecovery(maximumSnapshotBytes);
+        SectionedCoreSnapshotRecovery recovery =
+                new SectionedCoreSnapshotRecovery(maximumSnapshotBytes);
         recovery.accept(new UnsafeBuffer(snapshot), 0, snapshot.length);
         return recovery;
     }
@@ -55,11 +84,19 @@ public final class SectionedCoreSnapshotCodec {
     public static final class SectionedSnapshot {
         @Getter private final List<byte[]> chunks;
         @Getter private final int length;
-        public SectionedSnapshot(List<byte[]> chunks, int length) { this.chunks = List.copyOf(chunks); this.length = length; }
+
+        public SectionedSnapshot(List<byte[]> chunks, int length) {
+            this.chunks = List.copyOf(chunks);
+            this.length = length;
+        }
+
         public byte[] toByteArray() {
             byte[] snapshot = new byte[length];
             int offset = 0;
-            for (byte[] chunk : chunks()) { System.arraycopy(chunk, 0, snapshot, offset, chunk.length); offset += chunk.length; }
+            for (byte[] chunk : chunks()) {
+                System.arraycopy(chunk, 0, snapshot, offset, chunk.length);
+                offset += chunk.length;
+            }
             return snapshot;
         }
     }

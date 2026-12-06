@@ -11,9 +11,12 @@ class CandlestickPropertiesTest {
     void defaultsToLinearPerpetualTopics() {
         CandlestickProperties properties = new CandlestickProperties();
 
-        assertThat(properties.getKafka().getTradeTopic()).isEqualTo("surprising.linear-perp.match.trades.v1");
-        assertThat(properties.getKafka().getCandleTopic()).isEqualTo("surprising.linear-perp.candle.events.v1");
-        assertThat(properties.getKafka().getApplicationId()).isEqualTo("surprising-linear-perp-candlestick-v1");
+        assertThat(properties.getKafka().getTradeTopic())
+                .isEqualTo("surprising.linear-perp.match.trades.v1");
+        assertThat(properties.getKafka().getCandleTopic())
+                .isEqualTo("surprising.linear-perp.candle.events.v1");
+        assertThat(properties.getKafka().getApplicationId())
+                .isEqualTo("surprising-linear-perp-candlestick-v1");
     }
 
     @Test

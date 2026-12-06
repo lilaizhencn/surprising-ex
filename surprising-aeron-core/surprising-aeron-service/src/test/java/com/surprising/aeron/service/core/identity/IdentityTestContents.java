@@ -28,8 +28,15 @@ public final class IdentityTestContents {
         Map<String, Integer> instruments = new HashMap<>();
         for (int id = 0; id < symbols.length; id++)
             if (symbols[id] != null) instruments.put(symbols[id], id);
-        return Map.of("assets", Map.copyOf(assets), "instruments", Map.copyOf(instruments),
-                "positions", Map.copyOf(positions), "clients", Map.copyOf(clients));
+        return Map.of(
+                "assets",
+                Map.copyOf(assets),
+                "instruments",
+                Map.copyOf(instruments),
+                "positions",
+                Map.copyOf(positions),
+                "clients",
+                Map.copyOf(clients));
     }
 
     private static void clients(ClientOrderIdRegistry table, Map<List<Object>, Long> target) {

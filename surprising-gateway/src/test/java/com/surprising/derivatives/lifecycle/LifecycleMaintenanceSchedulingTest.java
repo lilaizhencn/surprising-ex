@@ -1,10 +1,14 @@
 package com.surprising.derivatives.lifecycle;
 
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import com.surprising.derivatives.lifecycle.model.LifecycleBusinessSettings;
+import com.surprising.derivatives.lifecycle.model.LifecycleSettingsSnapshot;
+import com.surprising.derivatives.lifecycle.service.LifecycleBusinessSettingsService;
 import com.surprising.derivatives.lifecycle.task.DerivativesLifecycleMaintenanceTask;
 import com.surprising.derivatives.lifecycle.task.LifecycleMaintenanceScheduling;
-import com.surprising.derivatives.lifecycle.service.LifecycleBusinessSettingsService;
-import com.surprising.derivatives.lifecycle.model.LifecycleSettingsSnapshot;
-import com.surprising.derivatives.lifecycle.model.LifecycleBusinessSettings;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.task.FundingMaintenanceTask;
 import com.surprising.product.api.ProductLine;
@@ -18,9 +22,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.scheduling.TaskScheduler;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class LifecycleMaintenanceSchedulingTest {
     @ParameterizedTest
@@ -33,12 +34,25 @@ class LifecycleMaintenanceSchedulingTest {
         var initial = LifecycleBusinessSettings.initial();
         when(settings.current()).thenReturn(snapshot(initial));
         List<Scheduled> lifecycle = new ArrayList<>(), funding = new ArrayList<>();
-        var beans = new StaticListableBeanFactory(product.isFundingProduct()
-                ? Map.of("tasks", fundingTasks, "properties", fundingProperties, "scheduler", scheduler(funding))
-                : Map.of());
-        var owner = new LifecycleMaintenanceScheduling(scheduler(lifecycle), lifecycleTasks, settings,
-                beans.getBeanProvider(FundingMaintenanceTask.class), beans.getBeanProvider(FundingProperties.class),
-                beans.getBeanProvider(TaskScheduler.class));
+        var beans =
+                new StaticListableBeanFactory(
+                        product.isFundingProduct()
+                                ? Map.of(
+                                        "tasks",
+                                        fundingTasks,
+                                        "properties",
+                                        fundingProperties,
+                                        "scheduler",
+                                        scheduler(funding))
+                                : Map.of());
+        var owner =
+                new LifecycleMaintenanceScheduling(
+                        scheduler(lifecycle),
+                        lifecycleTasks,
+                        settings,
+                        beans.getBeanProvider(FundingMaintenanceTask.class),
+                        beans.getBeanProvider(FundingProperties.class),
+                        beans.getBeanProvider(TaskScheduler.class));
         owner.start();
         try {
             assertThat(lifecycle).hasSize(3);
@@ -47,8 +61,12 @@ class LifecycleMaintenanceSchedulingTest {
             verify(lifecycleTasks).processLiquidationWork();
             verify(lifecycleTasks).coverInsuranceDeficits();
             verify(lifecycleTasks).processAdlDeficits();
-            var changed = new LifecycleBusinessSettings(initial.funding(), initial.liquidation(),
-                    new LifecycleBusinessSettings.Insurance(true, 50, 100), initial.adl());
+            var changed =
+                    new LifecycleBusinessSettings(
+                            initial.funding(),
+                            initial.liquidation(),
+                            new LifecycleBusinessSettings.Insurance(true, 50, 100),
+                            initial.adl());
             when(settings.current()).thenReturn(snapshot(changed));
             owner.settingsInstalled(snapshot(changed));
             assertThat(lifecycle).hasSize(7);
@@ -66,7 +84,9 @@ class LifecycleMaintenanceSchedulingTest {
                 assertThat(funding).hasSize(5);
                 verify(funding.get(3).future()).cancel(false);
             }
-        } finally { owner.stop(); }
+        } finally {
+            owner.stop();
+        }
         int stopped = lifecycle.size();
         lifecycle.getLast().task().run();
         assertThat(lifecycle).hasSize(stopped);
@@ -75,15 +95,18 @@ class LifecycleMaintenanceSchedulingTest {
     private static LifecycleSettingsSnapshot snapshot(LifecycleBusinessSettings value) {
         return new LifecycleSettingsSnapshot(1, value, "SYSTEM", "schedule test", Instant.now());
     }
+
     private record Scheduled(Runnable task, ScheduledFuture<?> future) {}
+
     private static TaskScheduler scheduler(List<Scheduled> tasks) {
         var scheduler = mock(TaskScheduler.class);
         when(scheduler.getClock()).thenReturn(Clock.systemUTC());
-        when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
-            var future = mock(ScheduledFuture.class);
-            tasks.add(new Scheduled(call.getArgument(0), future));
-            return future;
-        });
+        when(scheduler.schedule(any(Runnable.class), any(Instant.class)))
+                .thenAnswer(call -> {
+                    var future = mock(ScheduledFuture.class);
+                    tasks.add(new Scheduled(call.getArgument(0), future));
+                    return future;
+                });
         return scheduler;
     }
 }

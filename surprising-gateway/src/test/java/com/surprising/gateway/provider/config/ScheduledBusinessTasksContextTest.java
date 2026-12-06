@@ -26,7 +26,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 class ScheduledBusinessTasksContextTest {
     @Configuration(proxyBeanMethods = false)
     @EnableScheduling
-    static class Scheduling { }
+    static class Scheduling {}
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
@@ -39,33 +39,79 @@ class ScheduledBusinessTasksContextTest {
         var interestTick = new CountDownLatch(1);
         var settlementTick = new CountDownLatch(1);
         var leaseTick = new CountDownLatch(1);
-        doAnswer(call -> { instrumentTick.countDown(); return null; }).when(instruments).reconcile();
-        doAnswer(call -> { interestTick.countDown(); return null; }).when(openInterest).publish();
-        doAnswer(call -> { settlementTick.countDown(); return null; }).when(settlement).settle();
-        doAnswer(call -> { leaseTick.countDown(); return null; }).when(bridge).heartbeat();
+        doAnswer(
+                        call -> {
+                            instrumentTick.countDown();
+                            return null;
+                        })
+                .when(instruments)
+                .reconcile();
+        doAnswer(
+                        call -> {
+                            interestTick.countDown();
+                            return null;
+                        })
+                .when(openInterest)
+                .publish();
+        doAnswer(
+                        call -> {
+                            settlementTick.countDown();
+                            return null;
+                        })
+                .when(settlement)
+                .settle();
+        doAnswer(
+                        call -> {
+                            leaseTick.countDown();
+                            return null;
+                        })
+                .when(bridge)
+                .heartbeat();
         try (var context = new AnnotationConfigApplicationContext()) {
-            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", Map.of(
-                    "surprising.c2c.enabled", enabled, "surprising.realtime.enabled", enabled)));
+            context.getEnvironment()
+                    .getPropertySources()
+                    .addFirst(
+                            new MapPropertySource(
+                                    "test",
+                                    Map.of(
+                                            "surprising.c2c.enabled",
+                                            enabled,
+                                            "surprising.realtime.enabled",
+                                            enabled)));
             context.registerBean("appMediaDriver", Object.class, Object::new);
-            context.registerBean(io.micrometer.core.instrument.MeterRegistry.class,
+            context.registerBean(
+                    io.micrometer.core.instrument.MeterRegistry.class,
                     io.micrometer.core.instrument.simple.SimpleMeterRegistry::new);
             context.registerBean(C2cSettlementService.class, () -> settlement);
             context.registerBean(InstrumentCoreSyncService.class, () -> instruments);
             context.registerBean(OpenInterestPublisher.class, () -> openInterest);
             context.registerBean(RealtimeWebSocketDispatcher.class, () -> bridge);
-            context.registerBean("taskScheduler", ThreadPoolTaskScheduler.class, () -> {
-                var scheduler = new ThreadPoolTaskScheduler();
-                scheduler.setPoolSize(1);
-                scheduler.setThreadNamePrefix("mvc-task-test-");
-                scheduler.setDaemon(true);
-                return scheduler;
-            });
-            context.register(Scheduling.class, C2cRuntime.class, C2cSettlementTask.class,
-                    InstrumentCoreSyncTask.class, OpenInterestPublishTask.class, RealtimeWebSocketLeaseTask.class);
+            context.registerBean(
+                    "taskScheduler",
+                    ThreadPoolTaskScheduler.class,
+                    () -> {
+                        var scheduler = new ThreadPoolTaskScheduler();
+                        scheduler.setPoolSize(1);
+                        scheduler.setThreadNamePrefix("mvc-task-test-");
+                        scheduler.setDaemon(true);
+                        return scheduler;
+                    });
+            context.register(
+                    Scheduling.class,
+                    C2cRuntime.class,
+                    C2cSettlementTask.class,
+                    InstrumentCoreSyncTask.class,
+                    OpenInterestPublishTask.class,
+                    RealtimeWebSocketLeaseTask.class);
             context.refresh();
-            assertThat(context.getBeanNamesForType(C2cSettlementTask.class)).hasSize(enabled ? 1 : 0);
-            assertThat(context.getBeanNamesForType(RealtimeWebSocketLeaseTask.class)).hasSize(enabled ? 1 : 0);
-            var scheduled = context.getBean(org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor.class);
+            assertThat(context.getBeanNamesForType(C2cSettlementTask.class))
+                    .hasSize(enabled ? 1 : 0);
+            assertThat(context.getBeanNamesForType(RealtimeWebSocketLeaseTask.class))
+                    .hasSize(enabled ? 1 : 0);
+            var scheduled =
+                    context.getBean(
+                            org.springframework.scheduling.annotation
+                                    .ScheduledAnnotationBeanPostProcessor.class);
             assertThat(scheduled.getScheduledTasks()).hasSize(enabled ? 4 : 2);
             // Waiting must not invoke a synchronized Mockito method: timeout verification
             // would hold the same monitor that the scheduler needs to call reconcile/heartbeat.

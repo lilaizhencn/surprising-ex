@@ -11,9 +11,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 聚合认证域的单表仓储，不直接执行 SQL。
- */
+/** 聚合认证域的单表仓储，不直接执行 SQL。 */
 @Service
 public class AuthPersistenceService {
     private final GatewayUserRepository userRepository;
@@ -24,17 +22,43 @@ public class AuthPersistenceService {
     private final GatewayLoginLogRepository loginLogRepository;
     private final GatewayUserMfaRepository mfaRepository;
     private final LoginSessionRepository sessions;
-    private final com.surprising.gateway.provider.notification.service.DeviceLoginAlertService deviceLoginAlertService;
-    public AuthPersistenceService(GatewayUserRepository userRepository, GatewayRoleRepository roleRepository, GatewayPermissionRepository permissionRepository, GatewayUserRoleRepository userRoleRepository,
-                                  GatewayRolePermissionRepository rolePermissionRepository, GatewayLoginLogRepository loginLogRepository,
-                                  GatewayUserMfaRepository mfaRepository, LoginSessionRepository sessions) {
-        this(userRepository, roleRepository, permissionRepository, userRoleRepository, rolePermissionRepository, loginLogRepository, mfaRepository, sessions, null);
+    private final com.surprising.gateway.provider.notification.service.DeviceLoginAlertService
+            deviceLoginAlertService;
+
+    public AuthPersistenceService(
+            GatewayUserRepository userRepository,
+            GatewayRoleRepository roleRepository,
+            GatewayPermissionRepository permissionRepository,
+            GatewayUserRoleRepository userRoleRepository,
+            GatewayRolePermissionRepository rolePermissionRepository,
+            GatewayLoginLogRepository loginLogRepository,
+            GatewayUserMfaRepository mfaRepository,
+            LoginSessionRepository sessions) {
+        this(
+                userRepository,
+                roleRepository,
+                permissionRepository,
+                userRoleRepository,
+                rolePermissionRepository,
+                loginLogRepository,
+                mfaRepository,
+                sessions,
+                null);
     }
+
     @org.springframework.beans.factory.annotation.Autowired
-    public AuthPersistenceService(GatewayUserRepository userRepository, GatewayRoleRepository roleRepository, GatewayPermissionRepository permissionRepository, GatewayUserRoleRepository userRoleRepository,
-                                  GatewayRolePermissionRepository rolePermissionRepository, GatewayLoginLogRepository loginLogRepository, GatewayUserMfaRepository mfaRepository, LoginSessionRepository sessions,
-                                  @org.springframework.beans.factory.annotation.Autowired(required = false)
-                                  com.surprising.gateway.provider.notification.service.DeviceLoginAlertService deviceLoginAlertService) {
+    public AuthPersistenceService(
+            GatewayUserRepository userRepository,
+            GatewayRoleRepository roleRepository,
+            GatewayPermissionRepository permissionRepository,
+            GatewayUserRoleRepository userRoleRepository,
+            GatewayRolePermissionRepository rolePermissionRepository,
+            GatewayLoginLogRepository loginLogRepository,
+            GatewayUserMfaRepository mfaRepository,
+            LoginSessionRepository sessions,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+                    com.surprising.gateway.provider.notification.service.DeviceLoginAlertService
+                            deviceLoginAlertService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.permissionRepository = permissionRepository;
@@ -45,33 +69,83 @@ public class AuthPersistenceService {
         this.sessions = sessions;
         this.deviceLoginAlertService = deviceLoginAlertService;
     }
-    public AuthenticatedUser createUser(String username, String email, String passwordHash, Instant now) {
-        return toAuthenticatedUser(userRepository.create(username, email, passwordHash, now), List.of("USER"));
+
+    public AuthenticatedUser createUser(
+            String username, String email, String passwordHash, Instant now) {
+        return toAuthenticatedUser(
+                userRepository.create(username, email, passwordHash, now), List.of("USER"));
     }
-    public AuthenticatedUser createUser(String username, String email, String phone, String passwordHash, Instant now) {
-        return toAuthenticatedUser(userRepository.create(username, email, phone, passwordHash, now), List.of("USER"));
+
+    public AuthenticatedUser createUser(
+            String username, String email, String phone, String passwordHash, Instant now) {
+        return toAuthenticatedUser(
+                userRepository.create(username, email, phone, passwordHash, now), List.of("USER"));
     }
-    public Optional<UserCredential> credentialByUsername(String username) { return userRepository.findCredentialByUsername(username); }
-    public Optional<UserCredential> credentialByEmail(String email) { return userRepository.findCredentialByEmail(email); }
-    public Optional<UserCredential> credentialByPhone(String phone) { return userRepository.findCredentialByPhone(phone); }
-    public Optional<UserCredential> credential(long userId) { return userRepository.findCredentialByUserId(userId); }
-    public Optional<AuthenticatedUser> user(long userId) { return userRepository.find(userId).map(user -> toAuthenticatedUser(user, roles(userId))); }
-    public void recordSecurityChange(long userId, Instant now) { userRepository.recordSecurityChange(userId, now.plus(java.time.Duration.ofHours(24)), now); }
-    public Optional<Instant> withdrawalRestrictedUntil(long userId) { return userRepository.withdrawalRestrictedUntil(userId); }
-    public List<String> roles(long userId) { List<Long> roleIds = userRoleRepository.findRoleIds(userId); return roleCodes(roleIds); }
+
+    public Optional<UserCredential> credentialByUsername(String username) {
+        return userRepository.findCredentialByUsername(username);
+    }
+
+    public Optional<UserCredential> credentialByEmail(String email) {
+        return userRepository.findCredentialByEmail(email);
+    }
+
+    public Optional<UserCredential> credentialByPhone(String phone) {
+        return userRepository.findCredentialByPhone(phone);
+    }
+
+    public Optional<UserCredential> credential(long userId) {
+        return userRepository.findCredentialByUserId(userId);
+    }
+
+    public Optional<AuthenticatedUser> user(long userId) {
+        return userRepository.find(userId).map(user -> toAuthenticatedUser(user, roles(userId)));
+    }
+
+    public void recordSecurityChange(long userId, Instant now) {
+        userRepository.recordSecurityChange(userId, now.plus(java.time.Duration.ofHours(24)), now);
+    }
+
+    public Optional<Instant> withdrawalRestrictedUntil(long userId) {
+        return userRepository.withdrawalRestrictedUntil(userId);
+    }
+
+    public List<String> roles(long userId) {
+        List<Long> roleIds = userRoleRepository.findRoleIds(userId);
+        return roleCodes(roleIds);
+    }
+
     public void ensureDefaultRole(long userId, Instant now) {
         roleRepository.ensure("USER", "Standard user", now);
         userRoleRepository.add(userId, roleRepository.requireByCode("USER").roleId(), now);
     }
-    public List<AuthenticatedUser> users(UserQueryFilter filter, int limit) { return attachRoles(userRepository.find(filter, limit)); }
-    public AdminCursorPage.CursorPage<AuthenticatedUser> usersPage(UserQueryFilter filter, AuthPageQuery pageQuery) {
+
+    public List<AuthenticatedUser> users(UserQueryFilter filter, int limit) {
+        return attachRoles(userRepository.find(filter, limit));
+    }
+
+    public AdminCursorPage.CursorPage<AuthenticatedUser> usersPage(
+            UserQueryFilter filter, AuthPageQuery pageQuery) {
         AdminCursorPage.CursorPage<UserRecord> page = userRepository.findPage(filter, pageQuery);
-        return new AdminCursorPage.CursorPage<>(attachRoles(page.items()), page.nextCursor(), page.hasMore(), page.sort(), page.limit());
+        return new AdminCursorPage.CursorPage<>(
+                attachRoles(page.items()),
+                page.nextCursor(),
+                page.hasMore(),
+                page.sort(),
+                page.limit());
     }
-    public Optional<AuthenticatedUser> updateStatus(long userId, String status, Instant now) { return updateStatus(userId, status, null, null, now); }
-    public Optional<AuthenticatedUser> updateStatus(long userId, String status, String reason, Instant frozenUntil, Instant now) {
-        return userRepository.updateStatus(userId, status, reason, frozenUntil, now).map(user -> toAuthenticatedUser(user, roles(userId)));
+
+    public Optional<AuthenticatedUser> updateStatus(long userId, String status, Instant now) {
+        return updateStatus(userId, status, null, null, now);
     }
+
+    public Optional<AuthenticatedUser> updateStatus(
+            long userId, String status, String reason, Instant frozenUntil, Instant now) {
+        return userRepository
+                .updateStatus(userId, status, reason, frozenUntil, now)
+                .map(user -> toAuthenticatedUser(user, roles(userId)));
+    }
+
     public void replaceRoles(long userId, List<String> roleCodes, Instant now) {
         List<String> normalizedRoles = roleCodes;
         List<Long> roleIds = new ArrayList<>();
@@ -81,73 +155,200 @@ public class AuthPersistenceService {
         }
         userRoleRepository.replace(userId, roleIds, now);
     }
-    public AdminCursorPage.CursorPage<LoginLogResponse> loginLogPage(Long userId, String result, CreatedAtPageQuery query) { return loginLogRepository.findPage(userId, result, query); }
+
+    public AdminCursorPage.CursorPage<LoginLogResponse> loginLogPage(
+            Long userId, String result, CreatedAtPageQuery query) {
+        return loginLogRepository.findPage(userId, result, query);
+    }
+
     public List<AdminRoleResponse> roleSummaries() {
         List<RoleRecord> roles = roleRepository.findAll();
-        Map<Long, Integer> counts = rolePermissionRepository.countByRoleIds(roles.stream().map(RoleRecord::roleId).toList());
-        return roles.stream().map(role -> new AdminRoleResponse(role.roleCode(), role.roleName(), counts.getOrDefault(role.roleId(), 0), role.createdAt())).toList();
+        Map<Long, Integer> counts =
+                rolePermissionRepository.countByRoleIds(
+                        roles.stream().map(RoleRecord::roleId).toList());
+        return roles.stream()
+                .map(role ->
+                        new AdminRoleResponse(
+                                role.roleCode(),
+                                role.roleName(),
+                                counts.getOrDefault(role.roleId(), 0),
+                                role.createdAt()))
+                .toList();
     }
-    public List<AdminPermissionResponse> permissions() { return permissionRepository.findAllResponses(); }
+
+    public List<AdminPermissionResponse> permissions() {
+        return permissionRepository.findAllResponses();
+    }
+
     public List<String> rolePermissions(String roleCode) {
         RoleRecord role = roleRepository.requireByCode(roleCode);
         return permissionCodes(rolePermissionRepository.findPermissionIds(role.roleId()));
     }
+
     public void replaceRolePermissions(String roleCode, List<String> permissionCodes, Instant now) {
         RoleRecord role = roleRepository.requireByCode(roleCode);
         List<String> normalizedPermissions = permissionCodes;
-        Map<String, PermissionRecord> permissions = permissionRepository.findByCodes(normalizedPermissions);
-        for (String permissionCode : normalizedPermissions) { Guards.rejectIf(!permissions.containsKey(permissionCode), "unknown permission: " + permissionCode); }
-        rolePermissionRepository.replace(role.roleId(), normalizedPermissions.stream().map(code -> permissions.get(code).permissionId()).toList(), now);
+        Map<String, PermissionRecord> permissions =
+                permissionRepository.findByCodes(normalizedPermissions);
+        for (String permissionCode : normalizedPermissions) {
+            Guards.rejectIf(
+                    !permissions.containsKey(permissionCode),
+                    "unknown permission: " + permissionCode);
+        }
+        rolePermissionRepository.replace(
+                role.roleId(),
+                normalizedPermissions.stream()
+                        .map(code -> permissions.get(code).permissionId())
+                        .toList(),
+                now);
     }
+
     public List<String> permissionsForUser(long userId) {
         List<Long> roleIds = userRoleRepository.findRoleIds(userId);
         return permissionCodes(rolePermissionRepository.findPermissionIdsByRoleIds(roleIds));
     }
-    public Optional<GatewayUserMfaRepository.MfaCredential> mfaCredential(long userId) { return mfaRepository.find(userId); }
+
+    public Optional<GatewayUserMfaRepository.MfaCredential> mfaCredential(long userId) {
+        return mfaRepository.find(userId);
+    }
 
     /** 用户行串行化账户安全变更，事务覆盖用户锁和MFA表写入。 */
-    @Transactional public void upsertMfaSecret(long userId, String secretCiphertext, Instant now) {
+    @Transactional
+    public void upsertMfaSecret(long userId, String secretCiphertext, Instant now) {
         userRepository.lockForUpdate(userId);
         mfaRepository.upsertSecret(userId, secretCiphertext, now);
     }
-    public boolean consumeMfaCode(long userId, long step) { return mfaRepository.consumeCode(userId, step); }
-    @Transactional public void enableMfa(long userId, Instant now) { userRepository.lockForUpdate(userId); mfaRepository.enable(userId, now); }
-    @Transactional public void disableMfa(long userId, Instant now) { userRepository.lockForUpdate(userId); mfaRepository.disable(userId, now); }
-    public long createSession(long userId, java.time.Duration ttl, String userAgent, String ipAddress, String deviceId, Instant now) {
-        return sessions.create(userId,ttl,userAgent,ipAddress,deviceId,now);
+
+    public boolean consumeMfaCode(long userId, long step) {
+        return mfaRepository.consumeCode(userId, step);
     }
-    public void revokeSession(long sessionId, Instant now) { sessions.revoke(sessionId, now); }
-    public AdminCursorPage.CursorPage<AdminSessionResponse> sessionsPage(Long userId, Boolean active, AuthPageQuery pageQuery) { return sessions.findPage(userId, active, pageQuery); }
-    public int revokeSessionForAdmin(long sessionId, Instant now) { return sessions.revokeActive(sessionId, now); }
-    public int revokeUserSessions(long userId, Instant now) { return sessions.revokeActiveForUser(userId, now); }
-    public int revokeActiveForUserExcept(long userId, long excludedSessionId, Instant now) { return sessions.revokeActiveForUserExcept(userId, excludedSessionId, now); }
-    public int revokeSessionForUser(long userId, long sessionId, Instant now) { return sessions.revokeActiveForUserSession(userId, sessionId, now); }
-    public Optional<String> deviceIdForSession(long userId, long sessionId) { return sessions.deviceIdForSession(userId, sessionId); }
-    public int updatePasswordHash(long userId, String passwordHash, Instant now) { return userRepository.updatePasswordHash(userId, passwordHash, now); }
-    public void loginLog(long userId, String result, String reason, String userAgent, String ipAddress, Instant now) {
+
+    @Transactional
+    public void enableMfa(long userId, Instant now) {
+        userRepository.lockForUpdate(userId);
+        mfaRepository.enable(userId, now);
+    }
+
+    @Transactional
+    public void disableMfa(long userId, Instant now) {
+        userRepository.lockForUpdate(userId);
+        mfaRepository.disable(userId, now);
+    }
+
+    public long createSession(
+            long userId,
+            java.time.Duration ttl,
+            String userAgent,
+            String ipAddress,
+            String deviceId,
+            Instant now) {
+        return sessions.create(userId, ttl, userAgent, ipAddress, deviceId, now);
+    }
+
+    public void revokeSession(long sessionId, Instant now) {
+        sessions.revoke(sessionId, now);
+    }
+
+    public AdminCursorPage.CursorPage<AdminSessionResponse> sessionsPage(
+            Long userId, Boolean active, AuthPageQuery pageQuery) {
+        return sessions.findPage(userId, active, pageQuery);
+    }
+
+    public int revokeSessionForAdmin(long sessionId, Instant now) {
+        return sessions.revokeActive(sessionId, now);
+    }
+
+    public int revokeUserSessions(long userId, Instant now) {
+        return sessions.revokeActiveForUser(userId, now);
+    }
+
+    public int revokeActiveForUserExcept(long userId, long excludedSessionId, Instant now) {
+        return sessions.revokeActiveForUserExcept(userId, excludedSessionId, now);
+    }
+
+    public int revokeSessionForUser(long userId, long sessionId, Instant now) {
+        return sessions.revokeActiveForUserSession(userId, sessionId, now);
+    }
+
+    public Optional<String> deviceIdForSession(long userId, long sessionId) {
+        return sessions.deviceIdForSession(userId, sessionId);
+    }
+
+    public int updatePasswordHash(long userId, String passwordHash, Instant now) {
+        return userRepository.updatePasswordHash(userId, passwordHash, now);
+    }
+
+    public void loginLog(
+            long userId,
+            String result,
+            String reason,
+            String userAgent,
+            String ipAddress,
+            Instant now) {
         loginLogRepository.append(userId, result, reason, userAgent, ipAddress, now);
-        if ("SUCCESS".equalsIgnoreCase(result) && deviceLoginAlertService != null) deviceLoginAlertService.checkAndAlertNewDeviceLogin(userId, ipAddress, userAgent);
+        if ("SUCCESS".equalsIgnoreCase(result) && deviceLoginAlertService != null)
+            deviceLoginAlertService.checkAndAlertNewDeviceLogin(userId, ipAddress, userAgent);
     }
+
     private List<AuthenticatedUser> attachRoles(List<UserRecord> users) {
-        if (users.isEmpty()) { return List.of(); }
+        if (users.isEmpty()) {
+            return List.of();
+        }
         List<Long> userIds = users.stream().map(UserRecord::userId).toList();
         Map<Long, List<Long>> roleIdsByUser = userRoleRepository.findRoleIdsByUserIds(userIds);
         LinkedHashSet<Long> allRoleIds = new LinkedHashSet<>();
         roleIdsByUser.values().forEach(allRoleIds::addAll);
         Map<Long, RoleRecord> rolesById = roleRepository.findByIds(allRoleIds);
-        return users.stream().map(user -> toAuthenticatedUser(user, roleCodes(roleIdsByUser.getOrDefault(user.userId(), List.of()), rolesById))).toList();
+        return users.stream()
+                .map(user ->
+                        toAuthenticatedUser(
+                                user,
+                                roleCodes(
+                                        roleIdsByUser.getOrDefault(user.userId(), List.of()),
+                                        rolesById)))
+                .toList();
     }
-    private List<String> roleCodes(Collection<Long> roleIds) { return roleCodes(roleIds, roleRepository.findByIds(roleIds)); }
+
+    private List<String> roleCodes(Collection<Long> roleIds) {
+        return roleCodes(roleIds, roleRepository.findByIds(roleIds));
+    }
+
     private List<String> roleCodes(Collection<Long> roleIds, Map<Long, RoleRecord> rolesById) {
-        List<String> roles = roleIds.stream().map(rolesById::get).filter(java.util.Objects::nonNull).map(RoleRecord::roleCode).sorted().toList();
+        List<String> roles =
+                roleIds.stream()
+                        .map(rolesById::get)
+                        .filter(java.util.Objects::nonNull)
+                        .map(RoleRecord::roleCode)
+                        .sorted()
+                        .toList();
         return roles.isEmpty() ? List.of("USER") : roles;
     }
+
     private List<String> permissionCodes(Collection<Long> permissionIds) {
         Map<Long, PermissionRecord> permissionsById = permissionRepository.findByIds(permissionIds);
-        return permissionIds.stream().map(permissionsById::get).filter(java.util.Objects::nonNull).map(PermissionRecord::permissionCode).distinct().sorted().toList();
+        return permissionIds.stream()
+                .map(permissionsById::get)
+                .filter(java.util.Objects::nonNull)
+                .map(PermissionRecord::permissionCode)
+                .distinct()
+                .sorted()
+                .toList();
     }
+
     private AuthenticatedUser toAuthenticatedUser(UserRecord user, List<String> roles) {
-        return new AuthenticatedUser(user.userId(), user.username(), user.email(), user.status(), roles, user.createdAt(), user.displayName(), user.statusReason(), user.frozenUntil());
+        return new AuthenticatedUser(
+                user.userId(),
+                user.username(),
+                user.email(),
+                user.status(),
+                roles,
+                user.createdAt(),
+                user.displayName(),
+                user.statusReason(),
+                user.frozenUntil());
     }
-    private String roleName(String roleCode) { return roleCode.replace('_', ' '); }
+
+    private String roleName(String roleCode) {
+        return roleCode.replace('_', ' ');
+    }
 }

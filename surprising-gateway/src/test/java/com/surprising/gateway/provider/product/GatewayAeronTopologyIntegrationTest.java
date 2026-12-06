@@ -1,5 +1,9 @@
 package com.surprising.gateway.provider.product;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import com.surprising.aeron.client.topology.AeronClusterTopologyProvider;
 import com.surprising.gateway.provider.config.GatewayProductsProperties;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
@@ -10,10 +14,6 @@ import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class GatewayAeronTopologyIntegrationTest {
 
@@ -36,7 +36,8 @@ class GatewayAeronTopologyIntegrationTest {
         when(dynamicProvider.lookupHostnames(ProductLine.SPOT))
                 .thenReturn(List.of("10.0.0.1", "10.0.0.2", "10.0.0.3"));
 
-        GatewayProductServices services = new GatewayProductServices(parent, configuration, settings, dynamicProvider);
+        GatewayProductServices services =
+                new GatewayProductServices(parent, configuration, settings, dynamicProvider);
 
         Map<String, Object> properties = services.productProperties(ProductLine.SPOT);
 

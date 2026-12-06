@@ -13,18 +13,33 @@ import org.springframework.stereotype.Service;
 public class FeeScheduleEventPublisher {
     private final FeeScheduleSnapshotCache snapshotCache;
     private final OrderFeeRepository projectionRepository;
+
     @Autowired
-    public FeeScheduleEventPublisher(FeeScheduleSnapshotCache snapshotCache, OrderFeeRepository projectionRepository) {
+    public FeeScheduleEventPublisher(
+            FeeScheduleSnapshotCache snapshotCache, OrderFeeRepository projectionRepository) {
         this.snapshotCache = snapshotCache;
         this.projectionRepository = projectionRepository;
     }
+
     public void publish(FeeScheduleResponse schedule) {
         Guards.requireNonNull(schedule, "fee schedule is required");
-        FeeScheduleEventType type = schedule.status() == FeeScheduleStatus.DISABLED ? FeeScheduleEventType.DISABLED : FeeScheduleEventType.UPSERTED;
-        FeeScheduleEvent event = new FeeScheduleEvent(FeeScheduleEvent.CURRENT_SCHEMA_VERSION, schedule.productLine(), schedule.feeScheduleId(), type, schedule,
-                schedule.updatedAt() == null ? Instant.now() : schedule.updatedAt());
+        FeeScheduleEventType type =
+                schedule.status() == FeeScheduleStatus.DISABLED
+                        ? FeeScheduleEventType.DISABLED
+                        : FeeScheduleEventType.UPSERTED;
+        FeeScheduleEvent event =
+                new FeeScheduleEvent(
+                        FeeScheduleEvent.CURRENT_SCHEMA_VERSION,
+                        schedule.productLine(),
+                        schedule.feeScheduleId(),
+                        type,
+                        schedule,
+                        schedule.updatedAt() == null ? Instant.now() : schedule.updatedAt());
         FeeScheduleSnapshotCache.ApplyResult result = snapshotCache.apply(event);
-        Guards.rejectStateIf(result == FeeScheduleSnapshotCache.ApplyResult.CONFLICT, "费率 JVM 快照同一修订号出现不同状态");
-        if (projectionRepository != null) { projectionRepository.project(event.schedule()); }
+        Guards.rejectStateIf(
+                result == FeeScheduleSnapshotCache.ApplyResult.CONFLICT, "费率 JVM 快照同一修订号出现不同状态");
+        if (projectionRepository != null) {
+            projectionRepository.project(event.schedule());
+        }
     }
 }

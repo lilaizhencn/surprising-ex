@@ -14,25 +14,43 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/user/devices")
 public class DeviceTokenController {
     private final DeviceRegistrationService deviceService;
-    public DeviceTokenController(DeviceRegistrationService deviceService) { this.deviceService = deviceService; }
-    public record RegisterDeviceRequest(String deviceToken, String platform, String deviceName, String locale) {}
+
+    public DeviceTokenController(DeviceRegistrationService deviceService) {
+        this.deviceService = deviceService;
+    }
+
+    public record RegisterDeviceRequest(
+            String deviceToken, String platform, String deviceName, String locale) {}
+
     public record UnregisterDeviceRequest(String deviceToken) {}
+
     @PostMapping("/register")
     public Map<String, Object> register(
-            @CurrentUser long userId,
-            @RequestBody RegisterDeviceRequest request) {
-        if (Guards.isBlank(request.deviceToken())) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required"); }
-        deviceService.registerDevice(userId, request.deviceToken(), request.platform(), request.deviceName(), request.locale());
+            @CurrentUser long userId, @RequestBody RegisterDeviceRequest request) {
+        if (Guards.isBlank(request.deviceToken())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required");
+        }
+        deviceService.registerDevice(
+                userId,
+                request.deviceToken(),
+                request.platform(),
+                request.deviceName(),
+                request.locale());
         return Map.of("success", true, "message", "device registered");
     }
+
     @PostMapping("/unregister")
     public Map<String, Object> unregister(
-            @CurrentUser long userId,
-            @RequestBody UnregisterDeviceRequest request) {
-        if (Guards.isBlank(request.deviceToken())) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required"); }
+            @CurrentUser long userId, @RequestBody UnregisterDeviceRequest request) {
+        if (Guards.isBlank(request.deviceToken())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "deviceToken is required");
+        }
         boolean unregistered = deviceService.unregisterDevice(userId, request.deviceToken());
         return Map.of("success", unregistered);
     }
+
     @GetMapping
-    public List<UserDeviceToken> listMyDevices(@CurrentUser long userId) { return deviceService.getUserDevices(userId); }
+    public List<UserDeviceToken> listMyDevices(@CurrentUser long userId) {
+        return deviceService.getUserDevices(userId);
+    }
 }

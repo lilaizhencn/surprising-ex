@@ -7,6 +7,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class LifecycleBusinessSettingsTask {
     private final LifecycleBusinessSettingsService settings;
-    public LifecycleBusinessSettingsTask(LifecycleBusinessSettingsService settings) { this.settings = settings; }
-    @Scheduled(fixedDelayString = "${surprising.lifecycle.settings-refresh-ms:5000}") public void reload() { settings.reload(); }
+
+    public LifecycleBusinessSettingsTask(LifecycleBusinessSettingsService settings) {
+        this.settings = settings;
+    }
+
+    @Scheduled(fixedDelayString = "${surprising.lifecycle.settings-refresh-ms:5000}")
+    public void reload() {
+        settings.reload();
+    }
 }

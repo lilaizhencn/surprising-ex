@@ -14,19 +14,42 @@ import org.springframework.stereotype.Component;
 /** Owns lifecycle deadlines; funding keeps its separate scheduler and perpetual-only activation. */
 @Component
 public final class LifecycleMaintenanceScheduling extends DynamicIntervalScheduling {
-    public LifecycleMaintenanceScheduling(@Qualifier("taskScheduler") TaskScheduler scheduler, DerivativesLifecycleMaintenanceTask tasks, LifecycleBusinessSettingsService settings,
-            ObjectProvider<FundingMaintenanceTask> fundingTasks, ObjectProvider<FundingProperties> fundingProperties,
+    public LifecycleMaintenanceScheduling(
+            @Qualifier("taskScheduler") TaskScheduler scheduler,
+            DerivativesLifecycleMaintenanceTask tasks,
+            LifecycleBusinessSettingsService settings,
+            ObjectProvider<FundingMaintenanceTask> fundingTasks,
+            ObjectProvider<FundingProperties> fundingProperties,
             @Qualifier("fundingScheduler") ObjectProvider<TaskScheduler> fundingScheduler) {
-        addJob(scheduler, tasks::processLiquidationWork, () -> settings.current().settings().liquidation().delayMs());
-        addJob(scheduler, tasks::coverInsuranceDeficits, () -> settings.current().settings().insurance().scanDelayMs());
-        addJob(scheduler, tasks::processAdlDeficits, () -> settings.current().settings().adl().scanDelayMs());
+        addJob(
+                scheduler,
+                tasks::processLiquidationWork,
+                () -> settings.current().settings().liquidation().delayMs());
+        addJob(
+                scheduler,
+                tasks::coverInsuranceDeficits,
+                () -> settings.current().settings().insurance().scanDelayMs());
+        addJob(
+                scheduler,
+                tasks::processAdlDeficits,
+                () -> settings.current().settings().adl().scanDelayMs());
         var funding = fundingTasks.getIfAvailable();
         if (funding != null) {
             var properties = fundingProperties.getObject();
             var separateScheduler = fundingScheduler.getObject();
-            addJob(separateScheduler, funding::publishRates, () -> properties.getCalculation().getPublishDelayMs());
-            addJob(separateScheduler, funding::settleDueRates, () -> properties.getSettlement().getSettleDelayMs());
+            addJob(
+                    separateScheduler,
+                    funding::publishRates,
+                    () -> properties.getCalculation().getPublishDelayMs());
+            addJob(
+                    separateScheduler,
+                    funding::settleDueRates,
+                    () -> properties.getSettlement().getSettleDelayMs());
         }
     }
-    @EventListener public void settingsInstalled(LifecycleSettingsSnapshot settings) { refreshJobs(); }
+
+    @EventListener
+    public void settingsInstalled(LifecycleSettingsSnapshot settings) {
+        refreshJobs();
+    }
 }

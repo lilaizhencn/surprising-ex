@@ -10,20 +10,41 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cMessageReadRepository {
     private final JpaSqlOperations jdbc;
-    public C2cMessageReadRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public C2cMessageReadRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     public void ensureParticipants(UUID id, long low, long high) {
-        jdbc.update("INSERT INTO c2c_message_reads(conversation_id, user_id) VALUES(?, ?), (?, ?) ON CONFLICT DO NOTHING", id, low, id, high);
+        jdbc.update(
+                "INSERT INTO c2c_message_reads(conversation_id, user_id) VALUES(?, ?), (?, ?) ON"
+                        + " CONFLICT DO NOTHING",
+                id,
+                low,
+                id,
+                high);
     }
+
     public List<C2cReadPosition> forConversation(UUID id) {
-        return jdbc.query("SELECT user_id, last_message_id AS message_id, last_event_id AS event_id, revision FROM c2c_message_reads WHERE conversation_id=? ORDER BY user_id", C2cReadPosition.class, id);
+        return jdbc.query(
+                "SELECT user_id, last_message_id AS message_id, last_event_id AS event_id, revision"
+                        + " FROM c2c_message_reads WHERE conversation_id=? ORDER BY user_id",
+                C2cReadPosition.class,
+                id);
     }
+
     public void advance(UUID id, long user, long message, long event) {
-        jdbc.update("""
+        jdbc.update(
+                """
                 INSERT INTO c2c_message_reads(conversation_id, user_id, last_message_id, last_event_id, revision)
                 VALUES(?, ?, ?, ?, 1) ON CONFLICT(conversation_id, user_id) DO UPDATE SET
                     last_message_id=GREATEST(c2c_message_reads.last_message_id, EXCLUDED.last_message_id),
                     last_event_id=GREATEST(c2c_message_reads.last_event_id, EXCLUDED.last_event_id), revision=c2c_message_reads.revision+1
                     WHERE c2c_message_reads.last_message_id<EXCLUDED.last_message_id OR c2c_message_reads.last_event_id<EXCLUDED.last_event_id
-                """, id, user, message, event);
+                """,
+                id,
+                user,
+                message,
+                event);
     }
 }

@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
 import com.surprising.trading.api.model.TradingApiModels.*;
-
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import java.time.Instant;
@@ -26,7 +25,8 @@ class FeeScheduleSnapshotInitializerTest {
         FeeScheduleSnapshotCache cache = new FeeScheduleSnapshotCache();
         FeePolicyCoreImporter importer = mock(FeePolicyCoreImporter.class);
         FeeScheduleResponse policy = policy();
-        when(repository.loadSnapshotSchedules(ProductLine.LINEAR_PERPETUAL)).thenReturn(List.of(policy));
+        when(repository.loadSnapshotSchedules(ProductLine.LINEAR_PERPETUAL))
+                .thenReturn(List.of(policy));
 
         new FeeScheduleSnapshotInitializer(properties, repository, cache, importer).initialize();
 
@@ -43,8 +43,9 @@ class FeeScheduleSnapshotInitializerTest {
         when(repository.loadSnapshotSchedules(ProductLine.LINEAR_PERPETUAL))
                 .thenThrow(new IllegalStateException("database unavailable"));
 
-        assertThatThrownBy(() -> new FeeScheduleSnapshotInitializer(
-                properties, repository, cache, importer).initialize())
+        assertThatThrownBy(() ->
+                        new FeeScheduleSnapshotInitializer(properties, repository, cache, importer)
+                                .initialize())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("database unavailable");
         assertThat(cache.initialized(ProductLine.LINEAR_PERPETUAL)).isFalse();
@@ -59,8 +60,20 @@ class FeeScheduleSnapshotInitializerTest {
 
     private static FeeScheduleResponse policy() {
         Instant now = Instant.parse("2026-08-25T00:00:00Z");
-        return new FeeScheduleResponse(71, ProductLine.LINEAR_PERPETUAL, 1001, "1", -25, 75,
-                FeeScheduleSourceType.VIP, "VIP3", "tier", FeeScheduleStatus.ACTIVE,
-                now.minusSeconds(60), null, now.minusSeconds(120), now);
+        return new FeeScheduleResponse(
+                71,
+                ProductLine.LINEAR_PERPETUAL,
+                1001,
+                "1",
+                -25,
+                75,
+                FeeScheduleSourceType.VIP,
+                "VIP3",
+                "tier",
+                FeeScheduleStatus.ACTIVE,
+                now.minusSeconds(60),
+                null,
+                now.minusSeconds(120),
+                now);
     }
 }

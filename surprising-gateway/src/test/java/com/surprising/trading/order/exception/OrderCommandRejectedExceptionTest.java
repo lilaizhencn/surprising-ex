@@ -1,10 +1,10 @@
 package com.surprising.trading.order.exception;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.surprising.aeron.protocol.CoreResultCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class OrderCommandRejectedExceptionTest {
 
@@ -17,7 +17,10 @@ class OrderCommandRejectedExceptionTest {
         assertThat(new OrderCommandRejectedException(CoreResultCode.BALANCE_NOT_FOUND).getMessage())
                 .isEqualTo("The requested asset balance does not exist.")
                 .doesNotContain("Insufficient available balance");
-        assertThat(new OrderCommandRejectedException(CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE).getMessage())
+        assertThat(
+                        new OrderCommandRejectedException(
+                                        CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE)
+                                .getMessage())
                 .isEqualTo("Insufficient available balance.");
     }
 }

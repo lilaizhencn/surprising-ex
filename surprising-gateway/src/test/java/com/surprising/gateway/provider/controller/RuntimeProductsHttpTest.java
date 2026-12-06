@@ -30,12 +30,14 @@ class RuntimeProductsHttpTest {
 
     @Test
     void publicAnonymousDiscoveryUsesTheCanonicalPathWithoutEnteringTheProxy() throws Exception {
-        var response = mvc.perform(get("/api/v1/runtime"))
-                .andExpect(status().isOk())
-                .andExpect(handler().methodName("runtime"))
-                .andExpect(jsonPath("$.productLines[0]").value("SPOT"))
-                .andExpect(jsonPath("$.disabledProductLines[0]").value("OPTION"))
-                .andReturn().getResponse();
+        var response =
+                mvc.perform(get("/api/v1/runtime"))
+                        .andExpect(status().isOk())
+                        .andExpect(handler().methodName("runtime"))
+                        .andExpect(jsonPath("$.productLines[0]").value("SPOT"))
+                        .andExpect(jsonPath("$.disabledProductLines[0]").value("OPTION"))
+                        .andReturn()
+                        .getResponse();
         assertThat(json.readTree(response.getContentAsByteArray()).propertyNames())
                 .containsExactlyInAnyOrder("productLines", "disabledProductLines");
     }

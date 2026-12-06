@@ -6,6 +6,7 @@ import com.surprising.gateway.provider.notification.model.NotificationModels.Pus
 public interface PushSender {
     /**
      * 发送系统通知至指定设备
+     *
      * @param item 出件箱待发送对象
      * @throws Exception 发送异常，触发重试
      */

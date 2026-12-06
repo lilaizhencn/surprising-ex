@@ -1,43 +1,42 @@
 package com.surprising.gateway.c2c;
 
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
+import com.surprising.gateway.c2c.repository.C2cAppealRepository;
+import com.surprising.gateway.c2c.repository.C2cAttachmentRepository;
+import com.surprising.gateway.c2c.repository.C2cConfigurationRepository;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
+import com.surprising.gateway.c2c.repository.C2cMarketRepository;
+import com.surprising.gateway.c2c.repository.C2cMerchantBondRepository;
+import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
+import com.surprising.gateway.c2c.repository.C2cOrderEventRepository;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
+import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
+import com.surprising.gateway.c2c.repository.C2cPaymentMethodRepository;
+import com.surprising.gateway.c2c.repository.C2cQuoteRepository;
+import com.surprising.gateway.c2c.repository.C2cRelationRepository;
 import com.surprising.gateway.c2c.repository.C2cSubmissions;
 import com.surprising.gateway.c2c.service.C2cAccessService;
+import com.surprising.gateway.c2c.service.C2cAdService;
 import com.surprising.gateway.c2c.service.C2cAdminAccessService;
 import com.surprising.gateway.c2c.service.C2cAdminMarketService;
-import com.surprising.gateway.c2c.service.C2cAdService;
 import com.surprising.gateway.c2c.service.C2cAttachmentService;
 import com.surprising.gateway.c2c.service.C2cConversationService;
+import com.surprising.gateway.c2c.service.C2cMarketService;
 import com.surprising.gateway.c2c.service.C2cMerchantBondService;
 import com.surprising.gateway.c2c.service.C2cMessageService;
 import com.surprising.gateway.c2c.service.C2cOrderService;
 import com.surprising.gateway.c2c.service.C2cPaymentAccountService;
 import com.surprising.gateway.c2c.service.C2cProfileService;
-import com.surprising.gateway.c2c.storage.C2cR2Storage;
-
-import com.surprising.gateway.c2c.repository.C2cAppealRepository;
-import com.surprising.gateway.c2c.repository.C2cAttachmentRepository;
-import com.surprising.gateway.c2c.repository.C2cConfigurationRepository;
-import com.surprising.gateway.c2c.repository.C2cMarketRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantBondRepository;
-import com.surprising.gateway.c2c.repository.C2cMerchantRepository;
-import com.surprising.gateway.c2c.repository.C2cOrderEventRepository;
-import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
-import com.surprising.gateway.c2c.repository.C2cPaymentMethodRepository;
-import com.surprising.gateway.c2c.repository.C2cQuoteRepository;
-import com.surprising.gateway.c2c.repository.C2cRelationRepository;
-import com.surprising.gateway.c2c.service.C2cMarketService;
 import com.surprising.gateway.c2c.service.C2cQueryService;
-import com.surprising.gateway.provider.auth.service.ComplianceService;
+import com.surprising.gateway.c2c.storage.C2cR2Storage;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.service.TotpService;
+import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.function.Supplier;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,108 +46,277 @@ import tools.jackson.databind.ObjectMapper;
 final class C2cDatabaseFixture implements AutoCloseable {
     final JpaSqlOperations jdbc;
     final TransactionTemplate transactions;
-    private final String schema="c2c_it_"+UUID.randomUUID().toString().replace("-","");
+    private final String schema = "c2c_it_" + UUID.randomUUID().toString().replace("-", "");
+
     C2cDatabaseFixture() throws Exception {
-        String url=System.getenv("INSTRUMENT_TEST_JDBC_URL");
-        String user=System.getenv("INSTRUMENT_TEST_DB_USER"),password=System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin=JpaSqlOperations.forDataSource(new DriverManagerDataSource(url,user,password));
-        admin.execute("CREATE SCHEMA "+schema);
-        var dataSource=new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password);
-        jdbc=JpaSqlOperations.forDataSource(dataSource);transactions=new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
+        String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
+                password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
+        var admin =
+                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin.execute("CREATE SCHEMA " + schema);
+        var dataSource =
+                new DriverManagerDataSource(
+                        url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
+                        user,
+                        password);
+        jdbc = JpaSqlOperations.forDataSource(dataSource);
+        transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         try {
-            jdbc.execute("""
+            jdbc.execute(
+                    """
                     CREATE TABLE gateway_users(user_id BIGSERIAL PRIMARY KEY,username TEXT,email TEXT,phone TEXT,
                         display_name TEXT NOT NULL DEFAULT '',
                         password_hash TEXT NOT NULL DEFAULT 'TEST_ONLY',status TEXT NOT NULL DEFAULT 'NORMAL',
                         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())
                     """);
             jdbc.execute("CREATE TABLE assets (LIKE public.assets INCLUDING ALL)");
-            jdbc.execute("CREATE TABLE gateway_user_kyc_profiles (LIKE public.gateway_user_kyc_profiles INCLUDING ALL)");
-            jdbc.execute("CREATE TABLE gateway_roles(role_id BIGSERIAL PRIMARY KEY,role_code TEXT UNIQUE NOT NULL)");
-            jdbc.update("INSERT INTO gateway_roles(role_code) VALUES('ADMIN'),('SUPPORT'),('SUPER_ADMIN')");
-            jdbc.execute("CREATE TABLE gateway_permissions(permission_id BIGSERIAL PRIMARY KEY,permission_code TEXT UNIQUE NOT NULL,permission_name TEXT,description TEXT)");
-            jdbc.execute("CREATE TABLE gateway_role_permissions(role_id BIGINT,permission_id BIGINT,PRIMARY KEY(role_id,permission_id))");
-            cloneSerialTable("gateway_admin_approval_requests","approval_id");
-            cloneSerialTable("gateway_admin_operation_logs","operation_id");
+            jdbc.execute(
+                    "CREATE TABLE gateway_user_kyc_profiles (LIKE public.gateway_user_kyc_profiles"
+                            + " INCLUDING ALL)");
+            jdbc.execute(
+                    "CREATE TABLE gateway_roles(role_id BIGSERIAL PRIMARY KEY,role_code TEXT UNIQUE"
+                            + " NOT NULL)");
+            jdbc.update(
+                    "INSERT INTO gateway_roles(role_code)"
+                            + " VALUES('ADMIN'),('SUPPORT'),('SUPER_ADMIN')");
+            jdbc.execute(
+                    "CREATE TABLE gateway_permissions(permission_id BIGSERIAL PRIMARY"
+                            + " KEY,permission_code TEXT UNIQUE NOT NULL,permission_name"
+                            + " TEXT,description TEXT)");
+            jdbc.execute(
+                    "CREATE TABLE gateway_role_permissions(role_id BIGINT,permission_id"
+                            + " BIGINT,PRIMARY KEY(role_id,permission_id))");
+            cloneSerialTable("gateway_admin_approval_requests", "approval_id");
+            cloneSerialTable("gateway_admin_operation_logs", "operation_id");
             jdbc.execute(Files.readString(Path.of("../deployment/migrations/20261020-c2c.sql")));
-            jdbc.execute(Files.readString(Path.of("../deployment/migrations/20261020-c2c-chat.sql")));
-            jdbc.execute(Files.readString(Path.of("../deployment/migrations/20261020-c2c-merchant-bond.sql")));
-            jdbc.execute(Files.readString(Path.of("../deployment/migrations/20261021-c2c-eligible-ads.sql")));
-        } catch(Exception failure) {close();throw failure;}
+            jdbc.execute(
+                    Files.readString(Path.of("../deployment/migrations/20261020-c2c-chat.sql")));
+            jdbc.execute(
+                    Files.readString(
+                            Path.of("../deployment/migrations/20261020-c2c-merchant-bond.sql")));
+            jdbc.execute(
+                    Files.readString(
+                            Path.of("../deployment/migrations/20261021-c2c-eligible-ads.sql")));
+        } catch (Exception failure) {
+            close();
+            throw failure;
+        }
     }
-    private void cloneSerialTable(String table,String column) {
-        jdbc.execute("CREATE TABLE "+table+" (LIKE public."+table+" INCLUDING ALL)");
+
+    private void cloneSerialTable(String table, String column) {
+        jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
         // LIKE 的 BIGSERIAL 默认会指向原序列，必须改用本用例 schema 自己的序列。
-        jdbc.execute("CREATE SEQUENCE "+table+"_qa_sequence");
-        jdbc.execute("ALTER TABLE "+table+" ALTER COLUMN "+column+" SET DEFAULT nextval('"+table+"_qa_sequence')");
-    }
-    static C2cAdService ads(JpaSqlOperations jdbc, C2cAdsRepository rows, C2cMarketService markets, C2cPaymentAccountService payments,
-                      C2cAccessService access, C2cFundsRepository funds, C2cSubmissions submissions) {
-        return new C2cAdService(rows,markets,payments,access,funds,submissions,new GatewayUserRepository(jdbc),
-                new C2cMerchantRepository(jdbc),new C2cPaymentMethodRepository(jdbc));
-    }
-
-    static C2cOrderService orders(JpaSqlOperations jdbc, C2cOrdersRepository rows, C2cAdsRepository ads, C2cMarketService markets,
-                            C2cPaymentAccountService payments, C2cAccessService access, C2cFundsRepository funds,
-                            C2cSubmissions submissions, ObjectMapper json) {
-        return new C2cOrderService(rows,ads,markets,payments,access,funds,submissions,new GatewayUserRepository(jdbc),
-                new C2cQuoteRepository(jdbc),new C2cOrderEventRepository(jdbc,json),new C2cAttachmentRepository(jdbc),
-                new C2cAppealRepository(jdbc),new C2cMerchantRepository(jdbc),new C2cRelationRepository(jdbc));
+        jdbc.execute("CREATE SEQUENCE " + table + "_qa_sequence");
+        jdbc.execute(
+                "ALTER TABLE "
+                        + table
+                        + " ALTER COLUMN "
+                        + column
+                        + " SET DEFAULT nextval('"
+                        + table
+                        + "_qa_sequence')");
     }
 
-    static C2cQueryService queries(JpaSqlOperations jdbc,C2cAdsRepository ads,C2cOrdersRepository orders,
-                                    C2cMarketService markets,C2cPaymentAccountService payments,ObjectMapper json,C2cSubmissions submissions) {
-        return new C2cQueryService(ads,orders,markets,new C2cMarketRepository(jdbc),payments,new C2cMerchantRepository(jdbc),
-                new C2cPaymentMethodRepository(jdbc),new C2cPaymentAccountRepository(jdbc),new C2cOrderEventRepository(jdbc,json),
-                new C2cAppealRepository(jdbc),submissions);
+    static C2cAdService ads(
+            JpaSqlOperations jdbc,
+            C2cAdsRepository rows,
+            C2cMarketService markets,
+            C2cPaymentAccountService payments,
+            C2cAccessService access,
+            C2cFundsRepository funds,
+            C2cSubmissions submissions) {
+        return new C2cAdService(
+                rows,
+                markets,
+                payments,
+                access,
+                funds,
+                submissions,
+                new GatewayUserRepository(jdbc),
+                new C2cMerchantRepository(jdbc),
+                new C2cPaymentMethodRepository(jdbc));
     }
 
-    static C2cConversationService conversations(JpaSqlOperations jdbc,C2cOrdersRepository orders) {
-        return new C2cConversationService(new com.surprising.gateway.c2c.repository.C2cConversationRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(jdbc),orders,
-                new com.surprising.gateway.c2c.repository.C2cProfileRepository(jdbc),new C2cRelationRepository(jdbc),new GatewayUserRepository(jdbc));
-    }
-    static C2cAttachmentService attachments(JpaSqlOperations jdbc,C2cConversationService conversations,C2cOrdersRepository orders,
-                                      C2cPaymentAccountService payments,C2cR2Storage storage,org.springframework.transaction.PlatformTransactionManager transactions) {
-        return new C2cAttachmentService(new C2cAttachmentRepository(jdbc),new com.surprising.gateway.c2c.repository.C2cMessageRepository(jdbc),
-                new GatewayUserRepository(jdbc),conversations,orders,payments,storage,transactions, org.mockito.Mockito.mock(com.surprising.gateway.provider.service.GatewayRequestLimits.class), org.mockito.Mockito.mock(com.surprising.gateway.provider.service.UploadContentScanner.class));
-    }
-    static C2cMessageService messages(JpaSqlOperations jdbc,C2cConversationService conversations,C2cAttachmentService attachments,ObjectMapper json) {
-        return new C2cMessageService(new com.surprising.gateway.c2c.repository.C2cMessageRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(jdbc),new com.surprising.gateway.c2c.repository.C2cConversationRepository(jdbc),
-                new C2cOrderEventRepository(jdbc,json),new GatewayUserRepository(jdbc),conversations,attachments);
-    }
-
-    static C2cAdminMarketService adminMarkets(JpaSqlOperations jdbc,C2cMarketService markets,C2cQueryService queries,C2cAdminAccessService access,
-                                       com.surprising.gateway.provider.product.GatewayProductServices products) {
-        return new C2cAdminMarketService(markets,queries,access,products,new C2cConfigurationRepository(jdbc),new C2cMarketRepository(jdbc),
-                new com.surprising.asset.repository.AssetRepository(jdbc),new C2cAdsRepository(jdbc),new C2cPaymentMethodRepository(jdbc),
-                new C2cPaymentAccountRepository(jdbc),new C2cFundsRepository(jdbc));
-    }
-
-    static C2cMerchantBondService bonds(JpaSqlOperations jdbc,C2cFundsRepository funds,C2cMarketService markets,C2cAccessService access,
-                                 C2cAdminAccessService admin,com.surprising.gateway.provider.product.GatewayProductServices products) {
-        return new C2cMerchantBondService(funds,markets,access,admin,products,new GatewayUserRepository(jdbc),
-                new com.surprising.asset.repository.AssetRepository(jdbc),new C2cConfigurationRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMerchantBondPolicyRepository(jdbc),new C2cMerchantBondRepository(jdbc),
-                new C2cMerchantRepository(jdbc),new C2cAdsRepository(jdbc),new C2cOrdersRepository(jdbc));
+    static C2cOrderService orders(
+            JpaSqlOperations jdbc,
+            C2cOrdersRepository rows,
+            C2cAdsRepository ads,
+            C2cMarketService markets,
+            C2cPaymentAccountService payments,
+            C2cAccessService access,
+            C2cFundsRepository funds,
+            C2cSubmissions submissions,
+            ObjectMapper json) {
+        return new C2cOrderService(
+                rows,
+                ads,
+                markets,
+                payments,
+                access,
+                funds,
+                submissions,
+                new GatewayUserRepository(jdbc),
+                new C2cQuoteRepository(jdbc),
+                new C2cOrderEventRepository(jdbc, json),
+                new C2cAttachmentRepository(jdbc),
+                new C2cAppealRepository(jdbc),
+                new C2cMerchantRepository(jdbc),
+                new C2cRelationRepository(jdbc));
     }
 
-    static C2cProfileService profiles(JpaSqlOperations jdbc,C2cAccessService access,ComplianceService compliance,GatewayUserRepository users,
-                                C2cOrdersRepository orders,C2cMarketService markets,ObjectMapper json) {
-        return new C2cProfileService(access,compliance,users,orders,markets,new com.surprising.gateway.c2c.repository.C2cProfileRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository(jdbc),new C2cMerchantRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cQuickReplyRepository(jdbc),new C2cRelationRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cReportRepository(jdbc),new com.surprising.gateway.c2c.repository.C2cPriceAlertRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cNotificationRepository(jdbc,json),new C2cFundsRepository(jdbc));
+    static C2cQueryService queries(
+            JpaSqlOperations jdbc,
+            C2cAdsRepository ads,
+            C2cOrdersRepository orders,
+            C2cMarketService markets,
+            C2cPaymentAccountService payments,
+            ObjectMapper json,
+            C2cSubmissions submissions) {
+        return new C2cQueryService(
+                ads,
+                orders,
+                markets,
+                new C2cMarketRepository(jdbc),
+                payments,
+                new C2cMerchantRepository(jdbc),
+                new C2cPaymentMethodRepository(jdbc),
+                new C2cPaymentAccountRepository(jdbc),
+                new C2cOrderEventRepository(jdbc, json),
+                new C2cAppealRepository(jdbc),
+                submissions);
     }
 
-    static C2cPaymentAccountService payments(JpaSqlOperations jdbc, TotpService secrets,
-                                       ObjectMapper json,
-                                       ComplianceService compliance,C2cAccessService access) {
-        return new C2cPaymentAccountService(new C2cPaymentAccountRepository(jdbc),
-                new C2cPaymentMethodRepository(jdbc),new C2cAdsRepository(jdbc),
-                new C2cAttachmentRepository(jdbc),secrets,json,compliance,access);
+    static C2cConversationService conversations(JpaSqlOperations jdbc, C2cOrdersRepository orders) {
+        return new C2cConversationService(
+                new com.surprising.gateway.c2c.repository.C2cConversationRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(jdbc),
+                orders,
+                new com.surprising.gateway.c2c.repository.C2cProfileRepository(jdbc),
+                new C2cRelationRepository(jdbc),
+                new GatewayUserRepository(jdbc));
+    }
+
+    static C2cAttachmentService attachments(
+            JpaSqlOperations jdbc,
+            C2cConversationService conversations,
+            C2cOrdersRepository orders,
+            C2cPaymentAccountService payments,
+            C2cR2Storage storage,
+            org.springframework.transaction.PlatformTransactionManager transactions) {
+        return new C2cAttachmentService(
+                new C2cAttachmentRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cMessageRepository(jdbc),
+                new GatewayUserRepository(jdbc),
+                conversations,
+                orders,
+                payments,
+                storage,
+                transactions,
+                org.mockito.Mockito.mock(
+                        com.surprising.gateway.provider.service.GatewayRequestLimits.class),
+                org.mockito.Mockito.mock(
+                        com.surprising.gateway.provider.service.UploadContentScanner.class));
+    }
+
+    static C2cMessageService messages(
+            JpaSqlOperations jdbc,
+            C2cConversationService conversations,
+            C2cAttachmentService attachments,
+            ObjectMapper json) {
+        return new C2cMessageService(
+                new com.surprising.gateway.c2c.repository.C2cMessageRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cConversationRepository(jdbc),
+                new C2cOrderEventRepository(jdbc, json),
+                new GatewayUserRepository(jdbc),
+                conversations,
+                attachments);
+    }
+
+    static C2cAdminMarketService adminMarkets(
+            JpaSqlOperations jdbc,
+            C2cMarketService markets,
+            C2cQueryService queries,
+            C2cAdminAccessService access,
+            com.surprising.gateway.provider.product.GatewayProductServices products) {
+        return new C2cAdminMarketService(
+                markets,
+                queries,
+                access,
+                products,
+                new C2cConfigurationRepository(jdbc),
+                new C2cMarketRepository(jdbc),
+                new com.surprising.asset.repository.AssetRepository(jdbc),
+                new C2cAdsRepository(jdbc),
+                new C2cPaymentMethodRepository(jdbc),
+                new C2cPaymentAccountRepository(jdbc),
+                new C2cFundsRepository(jdbc));
+    }
+
+    static C2cMerchantBondService bonds(
+            JpaSqlOperations jdbc,
+            C2cFundsRepository funds,
+            C2cMarketService markets,
+            C2cAccessService access,
+            C2cAdminAccessService admin,
+            com.surprising.gateway.provider.product.GatewayProductServices products) {
+        return new C2cMerchantBondService(
+                funds,
+                markets,
+                access,
+                admin,
+                products,
+                new GatewayUserRepository(jdbc),
+                new com.surprising.asset.repository.AssetRepository(jdbc),
+                new C2cConfigurationRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cMerchantBondPolicyRepository(jdbc),
+                new C2cMerchantBondRepository(jdbc),
+                new C2cMerchantRepository(jdbc),
+                new C2cAdsRepository(jdbc),
+                new C2cOrdersRepository(jdbc));
+    }
+
+    static C2cProfileService profiles(
+            JpaSqlOperations jdbc,
+            C2cAccessService access,
+            ComplianceService compliance,
+            GatewayUserRepository users,
+            C2cOrdersRepository orders,
+            C2cMarketService markets,
+            ObjectMapper json) {
+        return new C2cProfileService(
+                access,
+                compliance,
+                users,
+                orders,
+                markets,
+                new com.surprising.gateway.c2c.repository.C2cProfileRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository(jdbc),
+                new C2cMerchantRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cQuickReplyRepository(jdbc),
+                new C2cRelationRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cReportRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cPriceAlertRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cNotificationRepository(jdbc, json),
+                new C2cFundsRepository(jdbc));
+    }
+
+    static C2cPaymentAccountService payments(
+            JpaSqlOperations jdbc,
+            TotpService secrets,
+            ObjectMapper json,
+            ComplianceService compliance,
+            C2cAccessService access) {
+        return new C2cPaymentAccountService(
+                new C2cPaymentAccountRepository(jdbc),
+                new C2cPaymentMethodRepository(jdbc),
+                new C2cAdsRepository(jdbc),
+                new C2cAttachmentRepository(jdbc),
+                secrets,
+                json,
+                compliance,
+                access);
     }
 
     static C2cMarketService markets(JpaSqlOperations jdbc) {
@@ -157,15 +325,29 @@ final class C2cDatabaseFixture implements AutoCloseable {
                 new C2cMarketRepository(jdbc),
                 new C2cMerchantBondRepository(jdbc));
     }
+
     // Controlled Core fixture: a pre-existing approved merchant has already committed its bond.
     void seedMerchantBond(long userId) {
-        jdbc.update("INSERT INTO c2c_merchant_bond_policy(singleton,asset,amount_units,updated_by) VALUES(true,'USDT',100000000,9) ON CONFLICT DO NOTHING");
-        jdbc.update("INSERT INTO c2c_merchant_bonds(bond_id,user_id,request_id,asset,amount_units,status) VALUES(?,?,?,'USDT',100000000,'LOCKED')",
-                UUID.randomUUID(),userId,UUID.randomUUID());
+        jdbc.update(
+                "INSERT INTO c2c_merchant_bond_policy(singleton,asset,amount_units,updated_by)"
+                        + " VALUES(true,'USDT',100000000,9) ON CONFLICT DO NOTHING");
+        jdbc.update(
+                "INSERT INTO"
+                    + " c2c_merchant_bonds(bond_id,user_id,request_id,asset,amount_units,status)"
+                    + " VALUES(?,?,?,'USDT',100000000,'LOCKED')",
+                UUID.randomUUID(),
+                userId,
+                UUID.randomUUID());
     }
-    <T> T transaction(Supplier<T> work) {return transactions.execute(status->work.get());}
-    @Override public void close() {
-        if(!schema.matches("c2c_it_[a-f0-9]{32}")) throw new IllegalStateException("fixture owner mismatch");
-        jdbc.execute("DROP SCHEMA IF EXISTS "+schema+" CASCADE");
+
+    <T> T transaction(Supplier<T> work) {
+        return transactions.execute(status -> work.get());
+    }
+
+    @Override
+    public void close() {
+        if (!schema.matches("c2c_it_[a-f0-9]{32}"))
+            throw new IllegalStateException("fixture owner mismatch");
+        jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
     }
 }

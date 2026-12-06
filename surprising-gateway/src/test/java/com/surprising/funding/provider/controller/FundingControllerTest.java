@@ -17,10 +17,12 @@ class FundingControllerTest {
     @Test
     void userPaymentsPassCursorToProductLineService() {
         FundingService service = mock(FundingService.class);
-        FundingController controller = new FundingController(service, mock(FundingRuntimeConfigService.class));
-        FundingPaymentQueryResponse expected = new FundingPaymentQueryResponse(
-                0, List.of(), "next", true, "createdAt.desc", 100);
-        when(service.payments(42L, null, new FundingPageQuery(100, true, null))).thenReturn(expected);
+        FundingController controller =
+                new FundingController(service, mock(FundingRuntimeConfigService.class));
+        FundingPaymentQueryResponse expected =
+                new FundingPaymentQueryResponse(0, List.of(), "next", true, "createdAt.desc", 100);
+        when(service.payments(42L, null, new FundingPageQuery(100, true, null)))
+                .thenReturn(expected);
 
         assertThat(controller.payments(42L, null, 100, null, "createdAt.desc")).isSameAs(expected);
         verify(service).payments(42L, null, new FundingPageQuery(100, true, null));

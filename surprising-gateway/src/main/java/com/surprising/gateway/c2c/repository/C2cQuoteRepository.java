@@ -10,25 +10,61 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class C2cQuoteRepository {
     private final JpaSqlOperations jdbc;
-    public C2cQuoteRepository(JpaSqlOperations jdbc) { this.jdbc = jdbc; }
+
+    public C2cQuoteRepository(JpaSqlOperations jdbc) {
+        this.jdbc = jdbc;
+    }
+
     /** 关联订单仅为保留所有已引用报价及审计事实；只删除本表中过期超过一天且未引用的有界批次。 */
     public int deleteExpiredUnreferenced(int limit) {
-        return jdbc.update("""
+        return jdbc.update(
+                """
                 DELETE FROM c2c_quotes WHERE quote_id IN (
                     SELECT q.quote_id FROM c2c_quotes q WHERE q.expires_at<now()-interval '1 day'
                         AND NOT EXISTS(SELECT 1 FROM c2c_orders o WHERE o.quote_id=q.quote_id)
                     ORDER BY q.expires_at LIMIT ? FOR UPDATE OF q SKIP LOCKED)
-                """, limit);
+                """,
+                limit);
     }
+
     public C2cQuote get(UUID id, boolean lock) {
-        return jdbc.queryOptional("SELECT *, quote_id AS id, buyer_fee_units AS fee_units, payment_account_revision AS account_revision FROM c2c_quotes WHERE quote_id=?" + (lock ? " FOR UPDATE" : ""),
-                C2cQuote.class, id).orElseThrow(() -> new IllegalArgumentException("报价不存在或已过期"));
+        return jdbc.queryOptional(
+                        "SELECT *, quote_id AS id, buyer_fee_units AS fee_units,"
+                            + " payment_account_revision AS account_revision FROM c2c_quotes WHERE"
+                            + " quote_id=?"
+                                + (lock ? " FOR UPDATE" : ""),
+                        C2cQuote.class,
+                        id)
+                .orElseThrow(() -> new IllegalArgumentException("报价不存在或已过期"));
     }
-    public void insert(UUID id, long userId, C2cAd ad, C2cMarket market, long units, long fee, BigDecimal fiat, C2cPaymentAccount account, int validSeconds) {
-        jdbc.update("""
+
+    public void insert(
+            UUID id,
+            long userId,
+            C2cAd ad,
+            C2cMarket market,
+            long units,
+            long fee,
+            BigDecimal fiat,
+            C2cPaymentAccount account,
+            int validSeconds) {
+        jdbc.update(
+                """
                 INSERT INTO c2c_quotes(quote_id, user_id, ad_id, ad_revision, market_revision, quantity_units, buyer_fee_units,
                     fiat_amount, price, payment_account_id, payment_account_revision, expires_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now()+?*interval '1 second')
-                """, id, userId, ad.id(), ad.revision(), market.revision(), units, fee, fiat, ad.price(), account.id(), account.revision(), validSeconds);
+                """,
+                id,
+                userId,
+                ad.id(),
+                ad.revision(),
+                market.revision(),
+                units,
+                fee,
+                fiat,
+                ad.price(),
+                account.id(),
+                account.revision(),
+                validSeconds);
     }
 }

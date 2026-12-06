@@ -1,17 +1,14 @@
 package com.surprising.aeron.service.settlement;
 
-import com.surprising.aeron.service.core.AccountBook;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 完成回执等待与复用边界测试。用直接构造和反射隔离完成位及 Owner 缓存契约，不在这些用例中执行真实成交资金计算。
- */
+import com.surprising.aeron.service.core.AccountBook;
+import org.junit.jupiter.api.Test;
+
+/** 完成回执等待与复用边界测试。用直接构造和反射隔离完成位及 Owner 缓存契约，不在这些用例中执行真实成交资金计算。 */
 class OrderBatchSettlementWaitTest {
-    /**
-     * 在批量账户作用域中尝试收集及回收未完成事件，检查两者均拒绝且事件仍未完成。
-     */
+    /** 在批量账户作用域中尝试收集及回收未完成事件，检查两者均拒绝且事件仍未完成。 */
     @Test
     void incompleteItemCannotBeCollectedOrRecycled() throws Exception {
         try (/* 用例独占并自动关闭的运行时，用于批量作用域或等待入口。 */ var accountBook = new AccountBook()) {
@@ -19,7 +16,8 @@ class OrderBatchSettlementWaitTest {
             // 尚未完成的结算或 Lane 变更事件，具体用例观察其完成契约。
             var event = incompleteEvent();
             assertThatThrownBy(() -> accountBook.collectOrderBatchMatcherSettlement(event, null))
-                    .isInstanceOf(IllegalStateException.class).hasMessageContaining("not ready");
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("not ready");
             assertThat(event.complete()).isFalse();
             assertThatThrownBy(() -> accountBook.releaseMatcherSettlement(event))
                     .hasMessageContaining("cannot recycle an incomplete");
@@ -27,23 +25,25 @@ class OrderBatchSettlementWaitTest {
         }
     }
 
-    /**
-     * 按不同先后顺序发布两个完成位，检查全部到齐才完成；重置后旧完成位及观察缓存均不能泄漏到新代。
-     */
+    /** 按不同先后顺序发布两个完成位，检查全部到齐才完成；重置后旧完成位及观察缓存均不能泄漏到新代。 */
     @Test
     void completionCacheWaitsForEveryLaneAndResetsBeforeReuse() throws Exception {
         // 尚未完成的结算或 Lane 变更事件，具体用例观察其完成契约。
         var event = incompleteEvent();
         // 反射取得的 requiredLaneMask 字段，用来设置必需业务 Lane。
-        var mask = TradeSettlement.class.getDeclaredField("requiredLaneMask"); mask.setAccessible(true);
+        var mask = TradeSettlement.class.getDeclaredField("requiredLaneMask");
+        mask.setAccessible(true);
         mask.setLong(event, 3);
         // 反射取得的 routedLaneMask 字段，用来设置必须消费票据的实际路由。
-        var route = TradeSettlement.class.getDeclaredField("routedLaneMask"); route.setAccessible(true);
+        var route = TradeSettlement.class.getDeclaredField("routedLaneMask");
+        route.setAccessible(true);
         route.setLong(event, 3);
         // 反射取得的每 Lane 完成标记数组字段。
-        var slotsField = TradeSettlement.class.getDeclaredField("completedLanes"); slotsField.setAccessible(true);
+        var slotsField = TradeSettlement.class.getDeclaredField("completedLanes");
+        slotsField.setAccessible(true);
         // 反射取得的完成数组及 Owner 缓存重置方法。
-        var reset = TradeSettlement.class.getDeclaredMethod("resetCompletions", int.class); reset.setAccessible(true);
+        var reset = TradeSettlement.class.getDeclaredMethod("resetCompletions", int.class);
+        reset.setAccessible(true);
         reset.invoke(event, 2);
         // 实际完成标记数组，两个 Lane 的有效标记下标分别为零和十六。
         long[] slots = (long[]) slotsField.get(event);
@@ -63,9 +63,7 @@ class OrderBatchSettlementWaitTest {
         assertThat(event.complete()).isTrue();
     }
 
-    /**
-     * 通过反射只设置直达事件已发布、一路由及空完成数组，隔离完成标记测试；不准备真实撮合计划、账户变化或财务事实。
-     */
+    /** 通过反射只设置直达事件已发布、一路由及空完成数组，隔离完成标记测试；不准备真实撮合计划、账户变化或财务事实。 */
     private static TradeSettlement incompleteEvent() throws Exception {
         // 这里只隔离直达完成位与观察缓存契约；真实成交及账本交接
         // 由 MatcherTreasurySettlementTest 中的原生成交事实用例覆盖。

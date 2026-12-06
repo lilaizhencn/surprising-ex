@@ -18,8 +18,9 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 public final class FaultClientMain {
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final ProductLine PRODUCT = ProductLine.requireExternalCode(
-            System.getProperty("surprising.aeron.product-line", "SPOT"));
+    private static final ProductLine PRODUCT =
+            ProductLine.requireExternalCode(
+                    System.getProperty("surprising.aeron.product-line", "SPOT"));
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0) {
@@ -39,10 +40,15 @@ public final class FaultClientMain {
             } else if (args[0].equals("snapshot-state")) {
                 try (RecordingLog recordingLog = new RecordingLog(directory, false)) {
                     var snapshot = recordingLog.getLatestSnapshot(0);
-                    if (snapshot == null) throw new IllegalStateException("no complete service snapshot");
+                    if (snapshot == null)
+                        throw new IllegalStateException("no complete service snapshot");
                     File archive = new File(directory.getParentFile(), "archive");
-                    File[] segments = archive.listFiles((dir, name) -> name.startsWith(snapshot.recordingId + "-") && name.endsWith(".rec"));
-                    if (segments == null || segments.length != 1) throw new IllegalStateException("small fixture expects one segment");
+                    File[] segments =
+                            archive.listFiles((dir, name) ->
+                                    name.startsWith(snapshot.recordingId + "-")
+                                            && name.endsWith(".rec"));
+                    if (segments == null || segments.length != 1)
+                        throw new IllegalStateException("small fixture expects one segment");
                     ByteArrayOutputStream payload = new ByteArrayOutputStream();
                     try (RandomAccessFile input = new RandomAccessFile(segments[0], "r")) {
                         long offset = 0;
@@ -50,25 +56,44 @@ public final class FaultClientMain {
                             input.seek(offset);
                             byte[] header = new byte[32];
                             input.readFully(header);
-                            var frame = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                            var frame =
+                                    java.nio.ByteBuffer.wrap(header)
+                                            .order(java.nio.ByteOrder.LITTLE_ENDIAN);
                             int length = frame.getInt(0);
                             if (length == 0) break;
-                            if (length < 32 || length > 1_048_576 || payload.size() > 64 * 1024 * 1024)
-                                throw new IllegalStateException("invalid or excessive snapshot frame");
+                            if (length < 32
+                                    || length > 1_048_576
+                                    || payload.size() > 64 * 1024 * 1024)
+                                throw new IllegalStateException(
+                                        "invalid or excessive snapshot frame");
                             if (frame.getShort(6) == 1) {
                                 byte[] data = new byte[length - 32];
                                 input.readFully(data);
-                                // ClusteredServiceContainer writes its own SBE metadata before application bytes.
-                                if (payload.size() > 0 || data.length >= 4
-                                        && java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt() == 0x5358534e)
-                                    payload.write(data);
+                                // ClusteredServiceContainer writes its own SBE metadata before
+                                // application bytes.
+                                if (payload.size() > 0
+                                        || data.length >= 4
+                                                && java.nio.ByteBuffer.wrap(data)
+                                                                .order(
+                                                                        java.nio.ByteOrder
+                                                                                .LITTLE_ENDIAN)
+                                                                .getInt()
+                                                        == 0x5358534e) payload.write(data);
                             }
                             offset += (length + 31) & ~31;
                         }
                     }
-                    try (var state = com.surprising.aeron.service.core.TradingCore.fromSnapshot(PRODUCT, payload.toByteArray())) {
-                        emit(Map.of("logPosition", snapshot.logPosition, "businessHash", state.tradingState().businessStateHash(),
-                                "coreSequence", state.committedCoreSequence()));
+                    try (var state =
+                            com.surprising.aeron.service.core.TradingCore.fromSnapshot(
+                                    PRODUCT, payload.toByteArray())) {
+                        emit(
+                                Map.of(
+                                        "logPosition",
+                                        snapshot.logPosition,
+                                        "businessHash",
+                                        state.tradingState().businessStateHash(),
+                                        "coreSequence",
+                                        state.committedCoreSequence()));
                     }
                 }
             } else {
@@ -83,7 +108,8 @@ public final class FaultClientMain {
         SurprisingAeronClient client = null;
         Map<String, CoreMessage> commands = new HashMap<>();
         long correlation = 0;
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
+        try (BufferedReader reader =
+                new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 try {
@@ -95,9 +121,15 @@ public final class FaultClientMain {
                         emit(Map.of("ok", true));
                         continue;
                     }
-                    if (client == null) client = SurprisingAeronClient.connect(PRODUCT,
-                            Arrays.asList(System.getProperty("surprising.aeron.hostnames").split(",")),
-                            System.getProperty("surprising.aeron.egress-hostname"), Duration.ofSeconds(6));
+                    if (client == null)
+                        client =
+                                SurprisingAeronClient.connect(
+                                        PRODUCT,
+                                        Arrays.asList(
+                                                System.getProperty("surprising.aeron.hostnames")
+                                                        .split(",")),
+                                        System.getProperty("surprising.aeron.egress-hostname"),
+                                        Duration.ofSeconds(6));
                     long user = input.path("user").asLong(1001);
                     CoreMessageType type;
                     byte[] payload;
@@ -105,28 +137,50 @@ public final class FaultClientMain {
                     switch (op) {
                         case "init" -> {
                             type = CoreMessageType.REGISTER_INSTRUMENT;
-                            payload = TradingCommandCodec.encodeRegisterInstrument(new RegisterInstrumentCommand(
-                                    "14", "BTC", "USDT", "USDT", 1, 1, 1, null, 0, 0, 0, -1, 0), PRODUCT);
+                            payload =
+                                    TradingCommandCodec.encodeRegisterInstrument(
+                                            new RegisterInstrumentCommand(
+                                                    "14", "BTC", "USDT", "USDT", 1, 1, 1, null, 0,
+                                                    0, 0, -1, 0),
+                                            PRODUCT);
                         }
                         case "adjust" -> {
                             type = CoreMessageType.ADJUST_BALANCE;
-                            payload = TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand(
-                                    input.path("asset").asText("USDT"), input.path("units").asLong()));
+                            payload =
+                                    TradingCommandCodec.encodeBalanceAdjustment(
+                                            new BalanceAdjustmentCommand(
+                                                    input.path("asset").asText("USDT"),
+                                                    input.path("units").asLong()));
                         }
                         case "place" -> {
                             type = CoreMessageType.PLACE_ORDER;
-                            payload = TradingCommandCodec.encodePlaceOrder(new PlaceOrderCommand(
-                                    input.path("order").asLong(), "14",
-                                    CoreOrderSide.valueOf(input.path("side").asText()), input.path("price").asLong(100),
-                                    input.path("qty").asLong(), false, CoreMarginMode.CROSS, CorePositionSide.NET,
-                                    CoreOrderType.LIMIT, CoreTimeInForce.GTC, false, "qa-" + input.path("order").asLong()));
+                            payload =
+                                    TradingCommandCodec.encodePlaceOrder(
+                                            new PlaceOrderCommand(
+                                                    input.path("order").asLong(),
+                                                    "14",
+                                                    CoreOrderSide.valueOf(
+                                                            input.path("side").asText()),
+                                                    input.path("price").asLong(100),
+                                                    input.path("qty").asLong(),
+                                                    false,
+                                                    CoreMarginMode.CROSS,
+                                                    CorePositionSide.NET,
+                                                    CoreOrderType.LIMIT,
+                                                    CoreTimeInForce.GTC,
+                                                    false,
+                                                    "qa-" + input.path("order").asLong()));
                         }
                         case "cancel" -> {
                             type = CoreMessageType.CANCEL_ORDER;
-                            payload = TradingCommandCodec.encodeCancelOrder(new CancelOrderCommand(input.path("order").asLong()));
+                            payload =
+                                    TradingCommandCodec.encodeCancelOrder(
+                                            new CancelOrderCommand(input.path("order").asLong()));
                         }
                         default -> {
-                            type = CoreMessageType.valueOf(input.path("type").asText("USER_STATE_QUERY"));
+                            type =
+                                    CoreMessageType.valueOf(
+                                            input.path("type").asText("USER_STATE_QUERY"));
                             payload = Base64.getDecoder().decode(input.path("payload").asText(""));
                             query = type.kind() == WireMessageKind.QUERY;
                         }
@@ -134,9 +188,30 @@ public final class FaultClientMain {
                     long id = ++correlation;
                     String key = input.path("key").asText("query-" + id);
                     UUID uuid = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
-                    CoreMessage request = new CoreMessage(query
-                            ? CoreMessageHeader.query(type, uuid, PRODUCT, CommandSource.OPERATIONS, 777, 0, user, id, id)
-                            : CoreMessageHeader.command(type, uuid, PRODUCT, CommandSource.OPERATIONS, 777, id, user, id, id), payload);
+                    CoreMessage request =
+                            new CoreMessage(
+                                    query
+                                            ? CoreMessageHeader.query(
+                                                    type,
+                                                    uuid,
+                                                    PRODUCT,
+                                                    CommandSource.OPERATIONS,
+                                                    777,
+                                                    0,
+                                                    user,
+                                                    id,
+                                                    id)
+                                            : CoreMessageHeader.command(
+                                                    type,
+                                                    uuid,
+                                                    PRODUCT,
+                                                    CommandSource.OPERATIONS,
+                                                    777,
+                                                    id,
+                                                    user,
+                                                    id,
+                                                    id),
+                                    payload);
                     if (!query) {
                         CoreMessage previous = commands.putIfAbsent(key, request);
                         if (previous != null) request = previous;
@@ -147,14 +222,18 @@ public final class FaultClientMain {
                     }
                     CoreResponse response = client.submit(request);
                     Map<String, Object> output = new LinkedHashMap<>();
-                    output.put("ok", response.status() == ResponseStatus.OK || response.commandStatus() == ResponseStatus.APPLIED);
+                    output.put(
+                            "ok",
+                            response.status() == ResponseStatus.OK
+                                    || response.commandStatus() == ResponseStatus.APPLIED);
                     output.put("status", response.status());
                     output.put("commandStatus", response.commandStatus());
                     output.put("resultCode", response.resultCode());
                     output.put("position", response.committedCoreSequence());
                     output.put("hash", CoreStateQueryCodec.decodeStateHash(response.data()));
                     output.put("data", Base64.getEncoder().encodeToString(response.data()));
-                    if (type == CoreMessageType.USER_STATE_QUERY && response.status() == ResponseStatus.OK)
+                    if (type == CoreMessageType.USER_STATE_QUERY
+                            && response.status() == ResponseStatus.OK)
                         output.put("user", CoreStateQueryCodec.decodeUserState(response.data()));
                     emit(output);
                 } catch (Exception failure) {

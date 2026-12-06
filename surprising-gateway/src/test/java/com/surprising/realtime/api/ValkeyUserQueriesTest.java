@@ -28,19 +28,37 @@ class ValkeyUserQueriesTest {
         when(redis.opsForZSet()).thenReturn(requests);
         when(values.get("rt:source:SPOT")).thenReturn("source");
         when(hashes.entries("rt:view:{SPOT:42}")).thenAnswer(ignored -> new HashMap<>(fields));
-        when(hashes.multiGet(eq("rt:view:{SPOT:42}"), anyCollection())).thenAnswer(call -> {
-            Collection<?> selected = call.getArgument(1);
-            return selected.stream().map(fields::get).toList();
-        });
+        when(hashes.multiGet(eq("rt:view:{SPOT:42}"), anyCollection()))
+                .thenAnswer(call -> {
+                    Collection<?> selected = call.getArgument(1);
+                    return selected.stream().map(fields::get).toList();
+                });
         fields.put("@fence", RealtimeVersion.fence(100));
         fields.put("@epoch", "source");
         fields.put("@snapshotAt", "1");
         fields.put("@exportSequence", RealtimeVersion.of(7, 0));
-        var user = new CoreUserStateView(ProductLine.SPOT, 42, 1,
-                List.of(new CoreBalanceView("USDT", 7, 0)), List.of(), List.of());
-        var frame = new RealtimeFrame(ProductLine.SPOT, RealtimeFrame.Kind.USER,
-                42, 100, 1, 1, 9, "", "user", CoreStateQueryCodec.encodeUserState(user));
-        fields.put("USER:user", Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame)));
+        var user =
+                new CoreUserStateView(
+                        ProductLine.SPOT,
+                        42,
+                        1,
+                        List.of(new CoreBalanceView("USDT", 7, 0)),
+                        List.of(),
+                        List.of());
+        var frame =
+                new RealtimeFrame(
+                        ProductLine.SPOT,
+                        RealtimeFrame.Kind.USER,
+                        42,
+                        100,
+                        1,
+                        1,
+                        9,
+                        "",
+                        "user",
+                        CoreStateQueryCodec.encodeUserState(user));
+        fields.put(
+                "USER:user", Base64.getEncoder().encodeToString(RealtimeFrameCodec.encode(frame)));
         queries = new ValkeyUserQueries(redis);
     }
 
@@ -52,7 +70,9 @@ class ValkeyUserQueriesTest {
         assertThat(full.snapshotAt()).isEqualTo(1);
         assertThat(full.account().balances().getFirst().availableUnits()).isEqualTo(7);
         assertThat(queries.balance(ProductLine.SPOT, 42, "USDT", 7L))
-                .get().extracting(CoreBalanceView::availableUnits).isEqualTo(7L);
+                .get()
+                .extracting(CoreBalanceView::availableUnits)
+                .isEqualTo(7L);
     }
 
     @Test
@@ -81,8 +101,10 @@ class ValkeyUserQueriesTest {
 
     private void rejectsBoth(String error, Long minimum) {
         assertThatThrownBy(() -> queries.require(ProductLine.SPOT, 42, minimum))
-                .isInstanceOf(ReadViewUnavailableException.class).hasMessage(error);
+                .isInstanceOf(ReadViewUnavailableException.class)
+                .hasMessage(error);
         assertThatThrownBy(() -> queries.balance(ProductLine.SPOT, 42, "USDT", minimum))
-                .isInstanceOf(ReadViewUnavailableException.class).hasMessage(error);
+                .isInstanceOf(ReadViewUnavailableException.class)
+                .hasMessage(error);
     }
 }

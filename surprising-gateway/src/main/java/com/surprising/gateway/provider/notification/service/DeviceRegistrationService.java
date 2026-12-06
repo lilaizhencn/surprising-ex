@@ -12,17 +12,34 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DeviceRegistrationService {
     private final UserDeviceTokenRepository repository;
-    public DeviceRegistrationService(UserDeviceTokenRepository repository) { this.repository = repository; }
-    @Transactional public void registerDevice(long userId, String deviceToken, String platform, String deviceName, String locale) {
-        Guards.requireNonBlank(deviceToken, "deviceToken cannot be empty");
-        repository.upsertToken(userId, deviceToken.trim(), platform, deviceName, locale, Instant.now());
+
+    public DeviceRegistrationService(UserDeviceTokenRepository repository) {
+        this.repository = repository;
     }
-    @Transactional public boolean unregisterDevice(long userId, String deviceToken) {
-        if (Guards.isBlank(deviceToken)) { return false; }
+
+    @Transactional
+    public void registerDevice(
+            long userId, String deviceToken, String platform, String deviceName, String locale) {
+        Guards.requireNonBlank(deviceToken, "deviceToken cannot be empty");
+        repository.upsertToken(
+                userId, deviceToken.trim(), platform, deviceName, locale, Instant.now());
+    }
+
+    @Transactional
+    public boolean unregisterDevice(long userId, String deviceToken) {
+        if (Guards.isBlank(deviceToken)) {
+            return false;
+        }
         return repository.unregisterToken(userId, deviceToken.trim(), Instant.now());
     }
+
     @Transactional(readOnly = true)
-    public List<UserDeviceToken> getActiveDeviceTokens(long userId) { return repository.findActiveTokens(userId); }
+    public List<UserDeviceToken> getActiveDeviceTokens(long userId) {
+        return repository.findActiveTokens(userId);
+    }
+
     @Transactional(readOnly = true)
-    public List<UserDeviceToken> getUserDevices(long userId) { return repository.findUserDevices(userId); }
+    public List<UserDeviceToken> getUserDevices(long userId) {
+        return repository.findUserDevices(userId);
+    }
 }

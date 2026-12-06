@@ -6,6 +6,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class TelegramBroadcastWorker {
     private final TelegramBroadcastService broadcasts;
-    public TelegramBroadcastWorker(TelegramBroadcastService broadcasts) { this.broadcasts = broadcasts; }
-    @Scheduled(fixedDelay = 2000, initialDelay = 5000) public void drain() { broadcasts.drain(); }
+
+    public TelegramBroadcastWorker(TelegramBroadcastService broadcasts) {
+        this.broadcasts = broadcasts;
+    }
+
+    @Scheduled(fixedDelay = 2000, initialDelay = 5000)
+    public void drain() {
+        broadcasts.drain();
+    }
 }

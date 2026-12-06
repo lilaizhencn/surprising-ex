@@ -1,21 +1,24 @@
 package com.surprising.instrument.api.model;
 
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.Test;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 class ContractTypeProductLineTest {
 
     @Test
     void mapsContractTypesToProductLines() {
         assertThat(ContractType.SPOT.productLine()).isEqualTo(ProductLine.SPOT);
-        assertThat(ContractType.LINEAR_PERPETUAL.productLine()).isEqualTo(ProductLine.LINEAR_PERPETUAL);
-        assertThat(ContractType.INVERSE_PERPETUAL.productLine()).isEqualTo(ProductLine.INVERSE_PERPETUAL);
-        assertThat(ContractType.LINEAR_DELIVERY.productLine()).isEqualTo(ProductLine.LINEAR_DELIVERY);
-        assertThat(ContractType.INVERSE_DELIVERY.productLine()).isEqualTo(ProductLine.INVERSE_DELIVERY);
+        assertThat(ContractType.LINEAR_PERPETUAL.productLine())
+                .isEqualTo(ProductLine.LINEAR_PERPETUAL);
+        assertThat(ContractType.INVERSE_PERPETUAL.productLine())
+                .isEqualTo(ProductLine.INVERSE_PERPETUAL);
+        assertThat(ContractType.LINEAR_DELIVERY.productLine())
+                .isEqualTo(ProductLine.LINEAR_DELIVERY);
+        assertThat(ContractType.INVERSE_DELIVERY.productLine())
+                .isEqualTo(ProductLine.INVERSE_DELIVERY);
         assertThat(ContractType.VANILLA_OPTION.productLine()).isEqualTo(ProductLine.OPTION);
     }
 

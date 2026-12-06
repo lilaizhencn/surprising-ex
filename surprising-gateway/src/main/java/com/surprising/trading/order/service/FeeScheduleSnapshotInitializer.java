@@ -14,13 +14,20 @@ public class FeeScheduleSnapshotInitializer {
     private final OrderFeeRepository repository;
     private final FeeScheduleSnapshotCache cache;
     private final FeePolicyCoreImporter coreImporter;
-    public FeeScheduleSnapshotInitializer(TradingOrderProperties properties, OrderFeeRepository repository, FeeScheduleSnapshotCache cache, FeePolicyCoreImporter coreImporter) {
+
+    public FeeScheduleSnapshotInitializer(
+            TradingOrderProperties properties,
+            OrderFeeRepository repository,
+            FeeScheduleSnapshotCache cache,
+            FeePolicyCoreImporter coreImporter) {
         this.properties = properties;
         this.repository = repository;
         this.cache = cache;
         this.coreImporter = coreImporter;
     }
-    @PostConstruct public void initialize() {
+
+    @PostConstruct
+    public void initialize() {
         ProductLine productLine = properties.getProductLine();
         var schedules = repository.loadSnapshotSchedules(productLine);
         schedules.forEach(coreImporter::importPolicy);

@@ -7,20 +7,26 @@ import java.util.List;
 
 public final class CorePendingTransferCodec {
     public static final int MAX_RESULTS = 256;
+
     private CorePendingTransferCodec() {}
+
     public static byte[] encodeQuery(int limit) {
         CoreGuards.rejectIf(limit <= 0 || limit > MAX_RESULTS, "invalid pending transfer limit");
         return new Writer(Integer.BYTES).intValue(limit).toByteArray();
     }
+
     public static int decodeQuery(byte[] payload) {
         Reader r = new Reader(payload);
         int limit = r.intValue();
         r.requireConsumed();
-        if (limit <= 0 || limit > MAX_RESULTS) throw new ProtocolException("invalid pending transfer limit");
+        if (limit <= 0 || limit > MAX_RESULTS)
+            throw new ProtocolException("invalid pending transfer limit");
         return limit;
     }
+
     public static byte[] encode(List<TransferFundsCommand> transfers) {
-        CoreGuards.rejectIf(transfers == null || transfers.size() > MAX_RESULTS, "too many pending transfers");
+        CoreGuards.rejectIf(
+                transfers == null || transfers.size() > MAX_RESULTS, "too many pending transfers");
         Writer w = new Writer(4 + transfers.size() * 96).intValue(transfers.size());
         for (TransferFundsCommand t : transfers) {
             byte[] encoded = TradingCommandCodec.encodeTransferFunds(t);
@@ -28,6 +34,7 @@ public final class CorePendingTransferCodec {
         }
         return w.toByteArray();
     }
+
     public static List<TransferFundsCommand> decode(byte[] payload) {
         Reader r = new Reader(payload);
         int count = r.count("pending transfer", MAX_RESULTS);

@@ -17,38 +17,61 @@ import org.springframework.util.backoff.FixedBackOff;
 public class IndexKafkaProducerConfiguration {
     @Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String defaultBootstrapServers = "localhost:9092";
-    @Bean public ProducerFactory<String, Object> indexProducerFactory(
+
+    @Bean
+    public ProducerFactory<String, Object> indexProducerFactory(
             @Qualifier("gatewaySharedJsonProducerFactory") ProducerFactory<String, Object> shared) {
         return KafkaBootstrapServers.nonDisposableDelegate(shared);
     }
-    @Bean public KafkaTemplate<String, Object> indexKafkaTemplate(
-            @Qualifier("indexProducerFactory") ProducerFactory<String, Object> indexProducerFactory) {
+
+    @Bean
+    public KafkaTemplate<String, Object> indexKafkaTemplate(
+            @Qualifier("indexProducerFactory")
+                    ProducerFactory<String, Object> indexProducerFactory) {
         return new KafkaTemplate<>(indexProducerFactory);
     }
-    @Bean public ConsumerFactory<String, String> indexAuditConsumerFactory(IndexPriceProperties properties) {
-        return consumerFactory(properties, properties.getKafka().getGroupId() + "-audit-writer", "earliest");
-    }
-    @Bean public ConcurrentKafkaListenerContainerFactory<String, String> indexAuditKafkaListenerContainerFactory(
-            @Qualifier("indexAuditConsumerFactory") ConsumerFactory<String, String> consumerFactory,
+
+    @Bean
+    public ConsumerFactory<String, String> indexAuditConsumerFactory(
             IndexPriceProperties properties) {
-        ConcurrentKafkaListenerContainerFactory<String, String> factory = new ConcurrentKafkaListenerContainerFactory<>();
+        return consumerFactory(
+                properties, properties.getKafka().getGroupId() + "-audit-writer", "earliest");
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String>
+            indexAuditKafkaListenerContainerFactory(
+                    @Qualifier("indexAuditConsumerFactory")
+                            ConsumerFactory<String, String> consumerFactory,
+                    IndexPriceProperties properties) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory);
         factory.setConcurrency(Math.max(1, properties.getKafka().getConcurrency()));
         factory.setBatchListener(true);
         factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.BATCH);
-        factory.setCommonErrorHandler(new DefaultErrorHandler(new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS)));
+        factory.setCommonErrorHandler(
+                new DefaultErrorHandler(new FixedBackOff(1_000L, FixedBackOff.UNLIMITED_ATTEMPTS)));
         return factory;
     }
-    private ConsumerFactory<String, String> consumerFactory(IndexPriceProperties properties, String groupId, String autoOffsetReset) {
+
+    private ConsumerFactory<String, String> consumerFactory(
+            IndexPriceProperties properties, String groupId, String autoOffsetReset) {
         Map<String, Object> config = new HashMap<>();
-        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KafkaBootstrapServers.resolve(properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
+        config.put(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                KafkaBootstrapServers.resolve(
+                        properties.getKafka().getBootstrapServers(), defaultBootstrapServers));
         config.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, autoOffsetReset);
         config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
-        config.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, properties.getKafka().getMaxPollRecords());
-        config.put(ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG, CooperativeStickyAssignor.class.getName());
+        config.put(
+                ConsumerConfig.MAX_POLL_RECORDS_CONFIG, properties.getKafka().getMaxPollRecords());
+        config.put(
+                ConsumerConfig.PARTITION_ASSIGNMENT_STRATEGY_CONFIG,
+                CooperativeStickyAssignor.class.getName());
         return new DefaultKafkaConsumerFactory<>(config);
     }
 }

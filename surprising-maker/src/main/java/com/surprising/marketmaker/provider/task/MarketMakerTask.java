@@ -21,14 +21,24 @@ public class MarketMakerTask {
     // 只持有本服务工作线程；报价和资金状态仍由原服务及交易核心拥有。
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicBoolean running = new AtomicBoolean();
-    private final java.util.Map<String, java.util.List<java.util.concurrent.Future<?>>> startedStrategies = new java.util.concurrent.ConcurrentHashMap<>();
-    public MarketMakerTask(MarketMakerService service, MarketMakerProperties properties, MakerQuoteWakeups wakeups) {
+    private final java.util.Map<String, java.util.List<java.util.concurrent.Future<?>>>
+            startedStrategies = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public MarketMakerTask(
+            MarketMakerService service,
+            MarketMakerProperties properties,
+            MakerQuoteWakeups wakeups) {
         this.service = service;
         this.properties = properties;
         this.wakeups = wakeups;
     }
+
     @EventListener(ApplicationReadyEvent.class)
-    public void start() { if (!running.compareAndSet(false, true)) return; refreshStrategies(); }
+    public void start() {
+        if (!running.compareAndSet(false, true)) return;
+        refreshStrategies();
+    }
+
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1000)
     public void refreshStrategies() {
         if (!running.get()) return;
@@ -37,44 +47,76 @@ public class MarketMakerTask {
         for (MarketMakerProperties.Strategy strategy : configured) {
             String key = strategy.getProductLine() + ":" + strategy.getStrategyId();
             activeKeys.add(key);
-            startedStrategies.computeIfAbsent(key, ignored -> {
-                wakeups.register(strategy);
-                return java.util.List.of(startWorker(strategy, false), startWorker(strategy, true));
-            });
+            startedStrategies.computeIfAbsent(
+                    key,
+                    ignored -> {
+                        wakeups.register(strategy);
+                        return java.util.List.of(
+                                startWorker(strategy, false), startWorker(strategy, true));
+                    });
         }
-        startedStrategies.entrySet().removeIf(entry -> {
-            if (activeKeys.contains(entry.getKey())) return false;
-            entry.getValue().forEach(future -> future.cancel(true));
-            wakeups.unregister(entry.getKey());
-            return true;
-        });
+        startedStrategies
+                .entrySet()
+                .removeIf(entry -> {
+                    if (activeKeys.contains(entry.getKey())) return false;
+                    entry.getValue().forEach(future -> future.cancel(true));
+                    wakeups.unregister(entry.getKey());
+                    return true;
+                });
     }
-    private java.util.concurrent.Future<?> startWorker(MarketMakerProperties.Strategy strategy, boolean taking) {
+
+    private java.util.concurrent.Future<?> startWorker(
+            MarketMakerProperties.Strategy strategy, boolean taking) {
         return workers.submit(() -> {
             while (running.get() && !Thread.currentThread().isInterrupted()) {
                 boolean completed = false;
                 try {
-                    if (!taking) wakeups.await(strategy, properties.getEngine().getQuoteWatchdogInterval());
+                    if (!taking)
+                        wakeups.await(strategy, properties.getEngine().getQuoteWatchdogInterval());
                     if (!running.get()) break;
-                    completed = taking ? service.runScheduledTrades(strategy.getStrategyId(), strategy.getProductLine()) : service.runScheduledStrategy(strategy.getStrategyId(), strategy.getProductLine());
+                    completed =
+                            taking
+                                    ? service.runScheduledTrades(
+                                            strategy.getStrategyId(), strategy.getProductLine())
+                                    : service.runScheduledStrategy(
+                                            strategy.getStrategyId(), strategy.getProductLine());
                 } catch (InterruptedException ex) {
                     Thread.currentThread().interrupt();
                     break;
                 } catch (RuntimeException ex) {
-                    log.warn("Market-maker worker failed strategyId={} taking={}", strategy.getStrategyId(), taking, ex);
+                    log.warn(
+                            "Market-maker worker failed strategyId={} taking={}",
+                            strategy.getStrategyId(),
+                            taking,
+                            ex);
                 }
-                // Quotes follow events; minQuoteInterval coalesces bursty WS updates, and watchdog recovers missed notifications.
-                long delayMillis = taking ? (properties.getTrade().isEnabled() ? properties.getEngine().getTradeInterval().toMillis()
-                                : Math.max(500L, properties.getEngine().getTradeInterval().toMillis())) : properties.getEngine().getMinQuoteInterval().toMillis();
+                // Quotes follow events; minQuoteInterval coalesces bursty WS updates, and watchdog
+                // recovers missed notifications.
+                long delayMillis =
+                        taking
+                                ? (properties.getTrade().isEnabled()
+                                        ? properties.getEngine().getTradeInterval().toMillis()
+                                        : Math.max(
+                                                500L,
+                                                properties
+                                                        .getEngine()
+                                                        .getTradeInterval()
+                                                        .toMillis()))
+                                : properties.getEngine().getMinQuoteInterval().toMillis();
                 if (!completed) delayMillis = Math.max(100, delayMillis);
                 if (delayMillis > 0) {
-                    try { Thread.sleep(delayMillis); }
-                    catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+                    try {
+                        Thread.sleep(delayMillis);
+                    } catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
             }
         });
     }
-    @PreDestroy public void stop() {
+
+    @PreDestroy
+    public void stop() {
         running.set(false);
         startedStrategies.clear();
         workers.shutdownNow();

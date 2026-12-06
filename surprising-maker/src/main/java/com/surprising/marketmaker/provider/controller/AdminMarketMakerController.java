@@ -17,7 +17,11 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/admin/market-maker")
 public class AdminMarketMakerController {
     private final MarketMakerService marketMakerService;
-    public AdminMarketMakerController(MarketMakerService marketMakerService) { this.marketMakerService = marketMakerService; }
+
+    public AdminMarketMakerController(MarketMakerService marketMakerService) {
+        this.marketMakerService = marketMakerService;
+    }
+
     @GetMapping("/strategies")
     public MarketMakerStrategyQueryResponse strategies(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -26,6 +30,7 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         return marketMakerService.strategies(productLine(productLineValue, productLineHeader));
     }
+
     @GetMapping("/strategies/{strategyId}")
     public MarketMakerStrategyResponse strategy(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -34,9 +39,13 @@ public class AdminMarketMakerController {
             @PathVariable("strategyId") String strategyId) {
         requireAdmin(adminUserId);
         try {
-            return marketMakerService.strategy(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+            return marketMakerService.strategy(
+                    strategyId, productLine(productLineValue, productLineHeader));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/metrics")
     public MarketMakerAdminMetricsResponse metrics(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -44,8 +53,10 @@ public class AdminMarketMakerController {
             @RequestParam(value = "productLine", required = false) String productLineValue,
             @RequestParam(value = "limit", defaultValue = "200") int limit) {
         requireAdmin(adminUserId);
-        return marketMakerService.adminMetrics(limit, productLine(productLineValue, productLineHeader));
+        return marketMakerService.adminMetrics(
+                limit, productLine(productLineValue, productLineHeader));
     }
+
     @GetMapping("/strategy-logs")
     public MarketMakerRunLogQueryResponse strategyLogs(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -59,29 +70,48 @@ public class AdminMarketMakerController {
             @RequestParam(value = "cursor", required = false) String cursor,
             @RequestParam(value = "sort", required = false) String sort) {
         requireAdmin(adminUserId);
-        return marketMakerService.runLogs(productLine(productLineValue, productLineHeader),
-                optional(strategyId), optionalInstrument(instrumentId), accountId, optional(eventType), eventPage(limit, cursor, sort));
+        return marketMakerService.runLogs(
+                productLine(productLineValue, productLineHeader),
+                optional(strategyId),
+                optionalInstrument(instrumentId),
+                accountId,
+                optional(eventType),
+                eventPage(limit, cursor, sort));
     }
+
     @GetMapping("/strategy-definitions")
-    public java.util.List<com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition> definitions(
-            @RequestHeader("X-Admin-User-Id") String adminUserId,
-            @RequestParam("productLine") String line) {
+    public java.util.List<
+                    com.surprising.marketmaker.provider.model.MakerModels
+                            .MarketMakerStrategyDefinition>
+            definitions(
+                    @RequestHeader("X-Admin-User-Id") String adminUserId,
+                    @RequestParam("productLine") String line) {
         requireAdmin(adminUserId);
         return marketMakerService.strategyDefinitions(productLine(line, null));
     }
+
     @PostMapping("/strategy-definitions")
-    public com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition saveDefinition(
-            @RequestHeader("X-Admin-User-Id") String adminUserId,
-            @RequestParam("reason") String reason,
-            @RequestBody com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition definition) {
+    public com.surprising.marketmaker.provider.model.MakerModels.MarketMakerStrategyDefinition
+            saveDefinition(
+                    @RequestHeader("X-Admin-User-Id") String adminUserId,
+                    @RequestParam("reason") String reason,
+                    @RequestBody
+                            com.surprising.marketmaker.provider.model.MakerModels
+                                            .MarketMakerStrategyDefinition
+                                    definition) {
         requireAdmin(adminUserId);
         try {
-            Guards.rejectIf(Guards.isBlank(reason) || reason.length() > 1000, "admin identity and reason (1-1000 characters) are required");
+            Guards.rejectIf(
+                    Guards.isBlank(reason) || reason.length() > 1000,
+                    "admin identity and reason (1-1000 characters) are required");
             return marketMakerService.saveStrategyDefinition(definition);
         } catch (MarketMakerSettingsConflictException conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, conflict.getMessage(), conflict);
-        } catch (IllegalArgumentException error) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error); }
+        } catch (IllegalArgumentException error) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error);
+        }
     }
+
     @GetMapping("/strategies/{strategyId}/config")
     public MarketMakerStrategyConfigResponse strategyConfig(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -90,9 +120,13 @@ public class AdminMarketMakerController {
             @PathVariable("strategyId") String strategyId) {
         requireAdmin(adminUserId);
         try {
-            return marketMakerService.strategyConfig(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+            return marketMakerService.strategyConfig(
+                    strategyId, productLine(productLineValue, productLineHeader));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/strategies/{strategyId}/config")
     public MarketMakerStrategyConfigResponse updateStrategyConfig(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -102,9 +136,16 @@ public class AdminMarketMakerController {
             @RequestBody(required = false) MarketMakerStrategyConfigUpdateRequest request) {
         requireAdmin(adminUserId);
         try {
-            return marketMakerService.updateStrategyConfig(strategyId, productLine(productLineValue, productLineHeader), request, adminUserId);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+            return marketMakerService.updateStrategyConfig(
+                    strategyId,
+                    productLine(productLineValue, productLineHeader),
+                    request,
+                    adminUserId);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/strategies/{strategyId}/pause")
     public MarketMakerStrategyResponse pause(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -113,9 +154,13 @@ public class AdminMarketMakerController {
             @PathVariable("strategyId") String strategyId) {
         requireAdmin(adminUserId);
         try {
-            return marketMakerService.pause(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+            return marketMakerService.pause(
+                    strategyId, productLine(productLineValue, productLineHeader));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/strategies/{strategyId}/resume")
     public MarketMakerStrategyResponse resume(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -124,9 +169,13 @@ public class AdminMarketMakerController {
             @PathVariable("strategyId") String strategyId) {
         requireAdmin(adminUserId);
         try {
-            return marketMakerService.resume(strategyId, productLine(productLineValue, productLineHeader));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex); }
+            return marketMakerService.resume(
+                    strategyId, productLine(productLineValue, productLineHeader));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        }
     }
+
     @PostMapping("/run-once")
     public MarketMakerStrategyQueryResponse runOnce(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId,
@@ -136,46 +185,86 @@ public class AdminMarketMakerController {
         requireAdmin(adminUserId);
         try {
             ProductLine productLine = productLine(productLineValue, productLineHeader);
-            MarketMakerRunRequest safeRequest = request == null ? new MarketMakerRunRequest(null, null, productLine)
-                    : new MarketMakerRunRequest(request.strategyId(), request.instrumentId(), request.productLine() == null ? productLine : request.productLine());
+            MarketMakerRunRequest safeRequest =
+                    request == null
+                            ? new MarketMakerRunRequest(null, null, productLine)
+                            : new MarketMakerRunRequest(
+                                    request.strategyId(),
+                                    request.instrumentId(),
+                                    request.productLine() == null
+                                            ? productLine
+                                            : request.productLine());
             return marketMakerService.runOnce(safeRequest);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     private void requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required"); }
+        if (Guards.isBlank(adminUserId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "admin identity header is required");
+        }
     }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ProblemDetail> handleBadRequest(IllegalArgumentException ex) {
-        return ResponseEntity.badRequest().body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()));
+        return ResponseEntity.badRequest()
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage()));
     }
+
     private ProductLine productLine(String queryValue, String headerValue) {
         String value = Guards.isBlank(queryValue) ? headerValue : queryValue;
-        if (Guards.isBlank(value)) { return null; }
+        if (Guards.isBlank(value)) {
+            return null;
+        }
         String normalized = value.trim().toUpperCase(Locale.ROOT);
         ProductLine byAccountType = ProductLine.fromAccountTypeCode(normalized).orElse(null);
-        if (byAccountType != null) { return byAccountType; }
+        if (byAccountType != null) {
+            return byAccountType;
+        }
         ProductLine byContractType = ProductLine.fromContractTypeCode(normalized).orElse(null);
-        if (byContractType != null) { return byContractType; }
+        if (byContractType != null) {
+            return byContractType;
+        }
         String enumName = normalized.replace('-', '_');
         for (ProductLine productLine : ProductLine.values()) {
-            if (productLine.name().equals(enumName) || productLine.topicSegment().equalsIgnoreCase(value.trim())) { return productLine; }
+            if (productLine.name().equals(enumName)
+                    || productLine.topicSegment().equalsIgnoreCase(value.trim())) {
+                return productLine;
+            }
         }
         throw new IllegalArgumentException("unsupported productLine: " + value);
     }
+
     public static MarketMakerRunEventPageQuery eventPage(int limit, String cursor, String sort) {
-        String order=Guards.isBlank(sort)?"createdAt.desc":sort.trim();
-        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), () -> "unsupported sort: "+sort);
+        String order = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
+        Guards.rejectIf(
+                !order.equals("createdAt.desc") && !order.equals("createdAt.asc"),
+                () -> "unsupported sort: " + sort);
         try {
-            var after=AdminCursorPage.decodeCursor(cursor);
-            return new MarketMakerRunEventPageQuery(AdminCursorPage.limit(limit,1000),after==null?null:after.timestamp(),after==null?0L:after.id(),order.equals("createdAt.desc"));
-        } catch(DateTimeException invalid) {throw new IllegalArgumentException("invalid cursor",invalid);}
+            var after = AdminCursorPage.decodeCursor(cursor);
+            return new MarketMakerRunEventPageQuery(
+                    AdminCursorPage.limit(limit, 1000),
+                    after == null ? null : after.timestamp(),
+                    after == null ? 0L : after.id(),
+                    order.equals("createdAt.desc"));
+        } catch (DateTimeException invalid) {
+            throw new IllegalArgumentException("invalid cursor", invalid);
+        }
     }
-    private static String optional(String value) {return Guards.isBlank(value)?null:value.trim().toUpperCase(Locale.ROOT);}
+
+    private static String optional(String value) {
+        return Guards.isBlank(value) ? null : value.trim().toUpperCase(Locale.ROOT);
+    }
+
     private static String optionalInstrument(String value) {
-        String normalized=optional(value);
-        if(normalized==null)return null;
-        normalized=normalized.toUpperCase();
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), () -> "invalid instrumentId: "+value);
+        String normalized = optional(value);
+        if (normalized == null) return null;
+        normalized = normalized.toUpperCase();
+        Guards.rejectIf(
+                !com.surprising.product.api.utils.InstrumentIds.valid(normalized),
+                () -> "invalid instrumentId: " + value);
         return normalized;
     }
 }

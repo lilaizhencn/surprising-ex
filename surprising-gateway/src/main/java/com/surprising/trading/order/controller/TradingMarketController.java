@@ -7,13 +7,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Public trading market-data snapshot endpoints.
- */
+/** Public trading market-data snapshot endpoints. */
 @RestController
 public class TradingMarketController {
     private final MatchingMarketDataService marketDataService;
-    public TradingMarketController(MatchingMarketDataService marketDataService) { this.marketDataService = marketDataService; }
+
+    public TradingMarketController(MatchingMarketDataService marketDataService) {
+        this.marketDataService = marketDataService;
+    }
+
     @GetMapping("/api/v1/trading/market/orderbook")
     public OrderBookSnapshotResponse orderBook(
             @RequestParam("instrumentId") String instrumentId,
@@ -21,7 +23,10 @@ public class TradingMarketController {
         try {
             return marketDataService.orderBookSnapshot(instrumentId, depth);
         } catch (ReadViewUnavailableException unavailable) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, unavailable.getMessage(), unavailable);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE, unavailable.getMessage(), unavailable);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
 }

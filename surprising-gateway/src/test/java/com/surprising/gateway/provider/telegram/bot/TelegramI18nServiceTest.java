@@ -1,15 +1,14 @@
 package com.surprising.gateway.provider.telegram.bot;
 
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
 import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUser;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramBotSecurityService;
 import com.surprising.gateway.provider.telegram.bot.service.TelegramI18nService;
+import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import java.util.Locale;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class TelegramI18nServiceTest {
 

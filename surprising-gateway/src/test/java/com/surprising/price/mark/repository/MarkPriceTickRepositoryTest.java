@@ -6,8 +6,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceAuditRecord;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
@@ -20,25 +21,46 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
-import com.surprising.jpa.JpaSqlOperations;
 
 @ExtendWith(MockitoExtension.class)
 class MarkPriceTickRepositoryTest {
 
-    @Mock
-    private JpaSqlOperations jdbcTemplate;
+    @Mock private JpaSqlOperations jdbcTemplate;
 
     @Test
     void optionAuditDoesNotInventFundingTime() throws Exception {
         var reference = event();
-        var option = new MarkPriceEvent(ProductLine.OPTION, reference.instrumentId(), 7L,
-                reference.markPriceUnits(), reference.markPriceTicks(), reference.markPrice(), reference.indexPrice(),
-                reference.indexPrice(), reference.price1(), null, null, null, null, BigDecimal.ZERO, null, 0,
-                BigDecimal.ZERO, 0, reference.clampLow(), reference.clampHigh(), 9902L,
-                PriceStatus.HEALTHY, reference.eventTime(), reference.publishedAt());
-        var audit = new MarkPricePublishedEvent(option, null, null, null, null, BigDecimal.ZERO, 0, option.eventTime());
-        new MarkPriceTickRepository(jdbcTemplate).saveBatch(List.of(new MarkPriceAuditRecord(audit, "{}")));
+        var option =
+                new MarkPriceEvent(
+                        ProductLine.OPTION,
+                        reference.instrumentId(),
+                        7L,
+                        reference.markPriceUnits(),
+                        reference.markPriceTicks(),
+                        reference.markPrice(),
+                        reference.indexPrice(),
+                        reference.indexPrice(),
+                        reference.price1(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        BigDecimal.ZERO,
+                        null,
+                        0,
+                        BigDecimal.ZERO,
+                        0,
+                        reference.clampLow(),
+                        reference.clampHigh(),
+                        9902L,
+                        PriceStatus.HEALTHY,
+                        reference.eventTime(),
+                        reference.publishedAt());
+        var audit =
+                new MarkPricePublishedEvent(
+                        option, null, null, null, null, BigDecimal.ZERO, 0, option.eventTime());
+        new MarkPriceTickRepository(jdbcTemplate)
+                .saveBatch(List.of(new MarkPriceAuditRecord(audit, "{}")));
         var setter = ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate).batchUpdate(any(String.class), setter.capture());
         var statement = mock(PreparedStatement.class);
@@ -55,8 +77,7 @@ class MarkPriceTickRepositoryTest {
         repository.saveBatch(List.of(new MarkPriceAuditRecord(auditEvent(), "{\"result\":{}}")));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<BatchSetter> setter =
-                ArgumentCaptor.forClass(BatchSetter.class);
+        ArgumentCaptor<BatchSetter> setter = ArgumentCaptor.forClass(BatchSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), setter.capture());
         assertThat(sql.getValue())
                 .contains("mark_price_units")
@@ -94,19 +115,43 @@ class MarkPriceTickRepositoryTest {
 
     private static MarkPricePublishedEvent auditEvent() {
         MarkPriceEvent event = event();
-        return new MarkPricePublishedEvent(event, null, null, null, null,
-                event.basisAverage(), event.basisWindowSeconds(), event.eventTime());
+        return new MarkPricePublishedEvent(
+                event,
+                null,
+                null,
+                null,
+                null,
+                event.basisAverage(),
+                event.basisWindowSeconds(),
+                event.eventTime());
     }
 
     private static MarkPriceEvent event() {
         Instant now = Instant.parse("2026-07-17T00:00:00Z");
-        return new MarkPriceEvent(ProductLine.LINEAR_PERPETUAL, "1", 7L,
-                5_900_000_000_000L, 5_900_000L, new BigDecimal("59000.00"),
-                new BigDecimal("59000.00"), null, new BigDecimal("59000.00"),
-                new BigDecimal("59000.00"), new BigDecimal("59000.00"),
-                new BigDecimal("58999.00"), new BigDecimal("59001.00"), BigDecimal.ZERO,
-                now.plusSeconds(3600), 3600L, BigDecimal.ZERO, 60L,
-                new BigDecimal("58000.00"), new BigDecimal("60000.00"), 9901L,
-                PriceStatus.HEALTHY, now, now);
+        return new MarkPriceEvent(
+                ProductLine.LINEAR_PERPETUAL,
+                "1",
+                7L,
+                5_900_000_000_000L,
+                5_900_000L,
+                new BigDecimal("59000.00"),
+                new BigDecimal("59000.00"),
+                null,
+                new BigDecimal("59000.00"),
+                new BigDecimal("59000.00"),
+                new BigDecimal("59000.00"),
+                new BigDecimal("58999.00"),
+                new BigDecimal("59001.00"),
+                BigDecimal.ZERO,
+                now.plusSeconds(3600),
+                3600L,
+                BigDecimal.ZERO,
+                60L,
+                new BigDecimal("58000.00"),
+                new BigDecimal("60000.00"),
+                9901L,
+                PriceStatus.HEALTHY,
+                now,
+                now);
     }
 }

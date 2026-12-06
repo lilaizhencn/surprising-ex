@@ -1,5 +1,7 @@
 package com.surprising.gateway.provider.product;
 
+import static org.assertj.core.api.Assertions.*;
+
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.account.provider.service.AccountAeronGateway;
 import com.surprising.adl.provider.config.AdlProperties;
@@ -21,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
-import static org.assertj.core.api.Assertions.*;
 
 class ProductCommandMediaDriverTest {
     @Test
@@ -30,7 +31,9 @@ class ProductCommandMediaDriverTest {
         System.setProperty("surprising.aeron.client.connect-timeout-ms", "50");
         String directory;
         try (var parent = new AnnotationConfigApplicationContext()) {
-            parent.registerBean("productCommandMediaDriver", MediaDriver.class,
+            parent.registerBean(
+                    "productCommandMediaDriver",
+                    MediaDriver.class,
                     () -> new GatewayProductsHealth().productCommandMediaDriver(),
                     bean -> bean.setDestroyMethodName("close"));
             parent.refresh();
@@ -68,31 +71,46 @@ class ProductCommandMediaDriverTest {
                     child.registerBean(InsuranceProperties.class, () -> insurance);
                     child.registerBean(AdlProperties.class, () -> adl);
                     child.registerBean(MarkPriceProperties.class, () -> markPrice);
-                    child.register(AccountAeronGateway.class, OrderAeronGateway.class,
-                            TriggerOrderAeronGateway.class, MaintenanceAeronGateway.class,
+                    child.register(
+                            AccountAeronGateway.class,
+                            OrderAeronGateway.class,
+                            TriggerOrderAeronGateway.class,
+                            MaintenanceAeronGateway.class,
                             MarkPriceCorePublisher.class);
                     child.refresh();
 
                     var pools = new java.util.HashSet<>();
                     var sources = new java.util.HashSet<>();
-                    for (Class<?> type : new Class<?>[]{AccountAeronGateway.class, OrderAeronGateway.class,
-                            TriggerOrderAeronGateway.class, MaintenanceAeronGateway.class,
-                            MarkPriceCorePublisher.class}) {
+                    for (Class<?> type :
+                            new Class<?>[] {
+                                AccountAeronGateway.class,
+                                OrderAeronGateway.class,
+                                TriggerOrderAeronGateway.class,
+                                MaintenanceAeronGateway.class,
+                                MarkPriceCorePublisher.class
+                            }) {
                         Object pool = ReflectionTestUtils.getField(child.getBean(type), "clients");
                         pools.add(pool);
                         sources.add(ReflectionTestUtils.getField(pool, "sourceIdentity"));
-                        assertThat(ReflectionTestUtils.getField(pool, "productLine")).isEqualTo(product);
-                        assertThat(((AtomicReference<?>) ReflectionTestUtils.getField(pool, "mediaDriver")).get())
+                        assertThat(ReflectionTestUtils.getField(pool, "productLine"))
+                                .isEqualTo(product);
+                        assertThat(
+                                        ((AtomicReference<?>)
+                                                        ReflectionTestUtils.getField(
+                                                                pool, "mediaDriver"))
+                                                .get())
                                 .isSameAs(driver);
                     }
                     assertThat(pools).hasSize(5);
                     assertThat(sources).hasSize(5);
                 }
-                // Closing a product child context must not shut down the shared Gateway MediaDriver.
+                // Closing a product child context must not shut down the shared Gateway
+                // MediaDriver.
                 assertThat(Path.of(directory)).exists();
             }
         } finally {
-            if (previous == null) System.clearProperty("surprising.aeron.client.connect-timeout-ms");
+            if (previous == null)
+                System.clearProperty("surprising.aeron.client.connect-timeout-ms");
             else System.setProperty("surprising.aeron.client.connect-timeout-ms", previous);
         }
         assertThat(Path.of(directory)).doesNotExist();

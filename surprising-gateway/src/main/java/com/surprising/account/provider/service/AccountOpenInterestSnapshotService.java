@@ -11,16 +11,31 @@ import org.springframework.stereotype.Service;
 public class AccountOpenInterestSnapshotService {
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
-    public AccountOpenInterestSnapshotService(AccountProperties properties, AccountAeronGateway aeron) {
+
+    public AccountOpenInterestSnapshotService(
+            AccountProperties properties, AccountAeronGateway aeron) {
         this.properties = properties;
         this.aeron = aeron;
     }
+
     public OpenInterestSnapshotResponse snapshot(ProductLine productLine) {
-        ProductLineConfiguration.requireSame(properties.getProductLine(), productLine, "account open interest");
+        ProductLineConfiguration.requireSame(
+                properties.getProductLine(), productLine, "account open interest");
         var state = aeron.openInterest();
         Instant now = Instant.now();
         long revision = Math.max(1L, state.revision());
-        var shards = state.values().stream().map(row -> new OpenInterestShardSnapshot(productLine, row.instrumentId(), 0, row.longQuantitySteps(), row.shortQuantitySteps(), revision, now)).toList();
+        var shards =
+                state.values().stream()
+                        .map(row ->
+                                new OpenInterestShardSnapshot(
+                                        productLine,
+                                        row.instrumentId(),
+                                        0,
+                                        row.longQuantitySteps(),
+                                        row.shortQuantitySteps(),
+                                        revision,
+                                        now))
+                        .toList();
         return new OpenInterestSnapshotResponse(productLine, state.revision(), now, shards);
     }
 }

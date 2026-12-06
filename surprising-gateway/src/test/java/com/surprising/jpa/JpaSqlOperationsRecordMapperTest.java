@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test;
 
 class JpaSqlOperationsRecordMapperTest {
 
-    enum SampleStatus { ACTIVE, FROZEN }
+    enum SampleStatus {
+        ACTIVE,
+        FROZEN
+    }
 
     record SampleRow(
             long userId,
@@ -31,7 +34,9 @@ class JpaSqlOperationsRecordMapperTest {
         ResultSetMetaData meta = mock(ResultSetMetaData.class);
         when(rs.getMetaData()).thenReturn(meta);
         when(meta.getColumnCount()).thenReturn(7);
-        String[] labels = {"user_id", "display_name", "status", "created_at", "amount", "trace_id", "enabled"};
+        String[] labels = {
+            "user_id", "display_name", "status", "created_at", "amount", "trace_id", "enabled"
+        };
         for (int i = 0; i < labels.length; i++) {
             when(meta.getColumnLabel(i + 1)).thenReturn(labels[i]);
         }

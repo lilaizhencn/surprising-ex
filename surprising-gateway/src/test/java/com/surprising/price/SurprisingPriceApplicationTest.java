@@ -30,14 +30,15 @@ class SurprisingPriceApplicationTest {
         new SurprisingPriceApplication(index, mark, new MarkPriceConsumerProperties())
                 .validateProductLineAlignment();
 
-        assertThat(output).contains(
-                "markPublishIntervalMs=250",
-                "indexPollDelayMs=250",
-                "indexMinValidSources=4",
-                "indexMaxSourceAge=PT3S",
-                "indexWebSocketIdleTimeout=PT9S",
-                "indexWebSocketReconnectInitialDelay=PT0.5S",
-                "indexWebSocketReconnectMaxDelay=PT6S",
-                "indexWebSocketHealthCheckInterval=PT2S");
+        assertThat(output)
+                .contains(
+                        "markPublishIntervalMs=250",
+                        "indexPollDelayMs=250",
+                        "indexMinValidSources=4",
+                        "indexMaxSourceAge=PT3S",
+                        "indexWebSocketIdleTimeout=PT9S",
+                        "indexWebSocketReconnectInitialDelay=PT0.5S",
+                        "indexWebSocketReconnectMaxDelay=PT6S",
+                        "indexWebSocketHealthCheckInterval=PT2S");
     }
 }

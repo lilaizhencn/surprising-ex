@@ -20,22 +20,31 @@ public class CancelAllAfterService {
     private final OrderService orderService;
     private final TriggerOrderService triggerOrderService;
     private final AeronCancelAllAfterStore timerStore;
+
     @Autowired
-    public CancelAllAfterService(OrderService orderService, TriggerOrderService triggerOrderService, AeronCancelAllAfterStore timerStore) {
+    public CancelAllAfterService(
+            OrderService orderService,
+            TriggerOrderService triggerOrderService,
+            AeronCancelAllAfterStore timerStore) {
         this.orderService = orderService;
         this.triggerOrderService = triggerOrderService;
         this.timerStore = timerStore;
     }
+
     public CancelAllAfterResponse set(CancelAllAfterRequest request) {
         Guards.requireNonNull(request, "cancel all after request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         Guards.requireNonNull(request.countdownMs(), "countdownMs is required");
-        Guards.rejectIf(request.countdownMs() < 0 || request.countdownMs() > MAX_COUNTDOWN_MS, "countdownMs must be in [0, 120000]");
+        Guards.rejectIf(
+                request.countdownMs() < 0 || request.countdownMs() > MAX_COUNTDOWN_MS,
+                "countdownMs must be in [0, 120000]");
         String symbolScope = normalizeSymbolScope(request.instrumentId());
         Instant now = Instant.now();
-        CoreCancelAllAfterView timer = timerStore.set(request.userId(), symbolScope, request.countdownMs(), now);
+        CoreCancelAllAfterView timer =
+                timerStore.set(request.userId(), symbolScope, request.countdownMs(), now);
         return toResponse(timer);
     }
+
     public void scanDueTimers() {
         Instant now = Instant.now();
         for (CoreCancelAllAfterView timer : timerStore.due(now, CLAIM_LIMIT)) {
@@ -43,37 +52,68 @@ public class CancelAllAfterService {
                 var claimed = timerStore.claim(timer, Instant.now());
                 if (claimed.isPresent()) cancelDueTimer(claimed.get());
             } catch (RuntimeException failure) {
-                log.warn("cancel-all-after step awaits recovery userId={} symbolScope={}", timer.userId(), timer.symbolScope(), failure);
+                log.warn(
+                        "cancel-all-after step awaits recovery userId={} symbolScope={}",
+                        timer.userId(),
+                        timer.symbolScope(),
+                        failure);
             }
         }
     }
+
     void cancelDueTimer(CoreCancelAllAfterView timer) {
         String instrumentId = publicSymbol(timer.symbolScope());
         OrderBatchResponse orderResponse;
         TriggerOrderBatchResponse triggerResponse;
         try {
-            orderResponse = orderService.cancelTimerOrders(timer.userId(), instrumentId, CANCEL_LIMIT);
-            triggerResponse = triggerOrderService.cancelOpenOrders(new CancelOpenTriggerOrdersRequest(timer.userId(), instrumentId, CANCEL_LIMIT));
+            orderResponse =
+                    orderService.cancelTimerOrders(timer.userId(), instrumentId, CANCEL_LIMIT);
+            triggerResponse =
+                    triggerOrderService.cancelOpenOrders(
+                            new CancelOpenTriggerOrdersRequest(
+                                    timer.userId(), instrumentId, CANCEL_LIMIT));
         } catch (RuntimeException ex) {
-            log.warn("cancel-all-after execution failed for userId={} symbolScope={}", timer.userId(), timer.symbolScope(), ex);
+            log.warn(
+                    "cancel-all-after execution failed for userId={} symbolScope={}",
+                    timer.userId(),
+                    timer.symbolScope(),
+                    ex);
             timerStore.retry(timer, Instant.now());
             return;
         }
-        if (orderResponse.failed() > 0 || triggerResponse.failed() > 0 || orderResponse.requested() > 0 || triggerResponse.requested() > 0) {
+        if (orderResponse.failed() > 0
+                || triggerResponse.failed() > 0
+                || orderResponse.requested() > 0
+                || triggerResponse.requested() > 0) {
             timerStore.retry(timer, Instant.now());
         } else {
             timerStore.complete(timer, Instant.now());
         }
     }
+
     private static CancelAllAfterResponse toResponse(CoreCancelAllAfterView timer) {
-        return new CancelAllAfterResponse(timer.userId(), publicSymbol(timer.symbolScope()), timer.status() == CoreCancelAllAfterStatus.ACTIVE,
-                timer.triggerAtEpochMillis() == 0 ? null : Instant.ofEpochMilli(timer.triggerAtEpochMillis()), Instant.ofEpochMilli(timer.updatedAtEpochMillis()));
+        return new CancelAllAfterResponse(
+                timer.userId(),
+                publicSymbol(timer.symbolScope()),
+                timer.status() == CoreCancelAllAfterStatus.ACTIVE,
+                timer.triggerAtEpochMillis() == 0
+                        ? null
+                        : Instant.ofEpochMilli(timer.triggerAtEpochMillis()),
+                Instant.ofEpochMilli(timer.updatedAtEpochMillis()));
     }
+
     private static String normalizeSymbolScope(String instrumentId) {
-        if (Guards.isBlank(instrumentId)) { return "*"; }
+        if (Guards.isBlank(instrumentId)) {
+            return "*";
+        }
         String normalized = instrumentId.trim().toUpperCase(Locale.ROOT);
-        Guards.rejectIf(!com.surprising.product.api.utils.InstrumentIds.valid(normalized), "instrumentId format is invalid");
+        Guards.rejectIf(
+                !com.surprising.product.api.utils.InstrumentIds.valid(normalized),
+                "instrumentId format is invalid");
         return normalized;
     }
-    private static String publicSymbol(String symbolScope) { return "*".equals(symbolScope) ? null : symbolScope; }
+
+    private static String publicSymbol(String symbolScope) {
+        return "*".equals(symbolScope) ? null : symbolScope;
+    }
 }

@@ -1,18 +1,18 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
-import com.surprising.aeron.service.core.identity.IdIndex;
-import com.surprising.aeron.service.snapshot.state.SnapshotWriter;
-import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
 import static org.assertj.core.api.Assertions.*;
 
-/**
- * 控制命令测试等待与结果物化辅助方法。账户 await 有五秒截止点；commit 请求结束变化范围后按既有读取交接物化冷状态，其中取得账户访问权的循环没有单独截止点。
- */
+import com.surprising.aeron.service.core.identity.IdIndex;
+import com.surprising.aeron.service.snapshot.state.SnapshotWriter;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+/** 控制命令测试等待与结果物化辅助方法。账户 await 有五秒截止点；commit 请求结束变化范围后按既有读取交接物化冷状态，其中取得账户访问权的循环没有单独截止点。 */
 public final class LedgerControlTestSupport {
     /**
      * 轮询既有完成续步，未完成时检查运行时已记录的工作线程故障并有界忙等，超过五秒让测试失败。
+     *
      * @param runtime 当前测试独占并推进控制命令的运行时
      * @param completion 用于继续投递或检查当前业务完成的 BooleanSupplier
      */
@@ -21,18 +21,21 @@ public final class LedgerControlTestSupport {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!completion.getAsBoolean()) {
             accountBook.assertAccountLanesHealthy();
-            if (System.nanoTime() >= deadline) throw new AssertionError("Ledger control completion timed out");
+            if (System.nanoTime() >= deadline)
+                throw new AssertionError("Ledger control completion timed out");
             Thread.onSpinWait();
         }
     }
 
     /**
      * 先同步验证资金，再清理运行时变化以请求提交关闭；需要时取得账户读取所有权后物化冷状态，finally 交回本次临时取得的访问权。
+     *
      * @param runtime 当前测试独占并推进控制命令的运行时
      * @param identities 冷状态物化使用的资产、币对及持仓身份字典
      * @param external 是否允许外部资金调整，传给原守恒验证入口
      */
-    public static TradingCoreState commit(AccountBook accountBook, IdIndex identities, boolean external) {
+    public static TradingCoreState commit(
+            AccountBook accountBook, IdIndex identities, boolean external) {
         accountBook.validateControlFunds(external);
         accountBook.clearChangedKeys();
         return SnapshotWriter.writeSnapshot(accountBook, identities);

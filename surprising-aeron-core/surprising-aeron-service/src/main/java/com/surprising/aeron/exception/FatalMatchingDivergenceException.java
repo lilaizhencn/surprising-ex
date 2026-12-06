@@ -2,10 +2,28 @@ package com.surprising.aeron.exception;
 
 /** 表示撮合执行或证据已经与预期状态对不上，不能把它当作一笔普通拒单继续处理。异常消息保留动作、命令和快照位置，供故障处理沿着原日志定位并恢复一致状态。 */
 public final class FatalMatchingDivergenceException extends IllegalStateException {
-    public FatalMatchingDivergenceException(String operation, long coreSequence, long snapshotId, String detail) {
-        super(operation + " failed at coreSequence=" + coreSequence + ", snapshotId=" + snapshotId + ": " + detail);
+    public FatalMatchingDivergenceException(
+            String operation, long coreSequence, long snapshotId, String detail) {
+        super(
+                operation
+                        + " failed at coreSequence="
+                        + coreSequence
+                        + ", snapshotId="
+                        + snapshotId
+                        + ": "
+                        + detail);
     }
-    public FatalMatchingDivergenceException(String operation, long coreSequence, long snapshotId, String detail, Throwable cause) {
-        super(operation + " failed at coreSequence=" + coreSequence + ", snapshotId=" + snapshotId + ": " + detail, cause);
+
+    public FatalMatchingDivergenceException(
+            String operation, long coreSequence, long snapshotId, String detail, Throwable cause) {
+        super(
+                operation
+                        + " failed at coreSequence="
+                        + coreSequence
+                        + ", snapshotId="
+                        + snapshotId
+                        + ": "
+                        + detail,
+                cause);
     }
 }

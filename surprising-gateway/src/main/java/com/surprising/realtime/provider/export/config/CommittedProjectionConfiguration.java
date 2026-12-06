@@ -11,15 +11,29 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Configuration(proxyBeanMethods = false)
-@ComponentScan(basePackageClasses = {CommittedOrderRepository.class, CommittedOrderProjectionService.class})
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(prefix = "surprising.trade-export", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ComponentScan(
+        basePackageClasses = {
+            CommittedOrderRepository.class,
+            CommittedOrderProjectionService.class
+        })
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
+        prefix = "surprising.trade-export",
+        name = "enabled",
+        havingValue = "true",
+        matchIfMissing = true)
 public class CommittedProjectionConfiguration {
     /** 离线修复也使用相同的单表Repository、事务与代理配置，不另建写入路径。 */
     public static AnnotationConfigApplicationContext openPersistence(DataSource source) {
         var context = new AnnotationConfigApplicationContext();
-        context.getEnvironment().getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("committed-projection-cli", java.util.Map.of("surprising.trade-export.enabled", "true")));
+        context.getEnvironment()
+                .getPropertySources()
+                .addFirst(
+                        new org.springframework.core.env.MapPropertySource(
+                                "committed-projection-cli",
+                                java.util.Map.of("surprising.trade-export.enabled", "true")));
         context.registerBean(JpaSqlOperations.class, () -> JpaSqlOperations.forDataSource(source));
-        context.registerBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source));
+        context.registerBean(
+                PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source));
         context.register(CommittedProjectionConfiguration.class);
         try {
             context.refresh();
@@ -29,9 +43,16 @@ public class CommittedProjectionConfiguration {
             throw failure;
         }
     }
-    @Bean public static PersistenceExceptionTranslationPostProcessor committedProjectionExceptionTranslation() {
+
+    @Bean
+    public static PersistenceExceptionTranslationPostProcessor
+            committedProjectionExceptionTranslation() {
         return new PersistenceExceptionTranslationPostProcessor();
     }
+
     @Bean
-    public TransactionTemplate committedProjectionTransactions(PlatformTransactionManager transactions) { return new TransactionTemplate(transactions); }
+    public TransactionTemplate committedProjectionTransactions(
+            PlatformTransactionManager transactions) {
+        return new TransactionTemplate(transactions);
+    }
 }

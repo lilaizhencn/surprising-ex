@@ -8,67 +8,102 @@ import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * 做市策略参数标准化、边界校验与键构造辅助。
- */
+/** 做市策略参数标准化、边界校验与键构造辅助。 */
 final class MarketMakerParameterSupport {
-    private MarketMakerParameterSupport() {
-    }
+    private MarketMakerParameterSupport() {}
+
     static String normalizeRequired(String value, String field) {
         String normalized = normalizeOptional(value);
         Guards.requireNonNull(normalized, field + " is required");
         return normalized;
     }
+
     static String normalizeOptional(String value) {
-        if (Guards.isBlank(value)) { return null; }
+        if (Guards.isBlank(value)) {
+            return null;
+        }
         return value.trim().toUpperCase(Locale.ROOT);
     }
+
     static String normalizeSymbol(String value) {
         String normalized = normalizeRequired(value, "instrumentId");
         Guards.rejectIf(!InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + value);
         return normalized;
     }
+
     static String normalizeReason(String value) {
         Guards.requireNonBlank(value, "reason is required");
         String normalized = value.trim();
         Guards.rejectIf(normalized.length() > 500, "reason must be at most 500 characters");
         return normalized;
     }
+
     static MarginMode parseMarginMode(String value) {
         String normalized = normalizeOptional(value);
-        if (normalized == null) { return null; }
+        if (normalized == null) {
+            return null;
+        }
         try {
             return MarginMode.valueOf(normalized);
-        } catch (IllegalArgumentException ex) { throw new IllegalArgumentException("invalid marginMode: " + value, ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalArgumentException("invalid marginMode: " + value, ex);
+        }
     }
+
     static Long positiveOrNull(Long value, String field) {
-        if (value == null) { return null; }
+        if (value == null) {
+            return null;
+        }
         Guards.rejectIf(value <= 0, () -> field + " must be positive");
         return value;
     }
+
     static Long nonNegativeOrNull(Long value, String field) {
-        if (value == null) { return null; }
+        if (value == null) {
+            return null;
+        }
         Guards.rejectIf(value < 0, () -> field + " must be non-negative");
         return value;
     }
+
     static Long boundedLongOrNull(Long value, long min, long max, String field) {
-        if (value == null) { return null; }
-        Guards.rejectIf(value < min || value > max, () -> field + " must be between " + min + " and " + max);
+        if (value == null) {
+            return null;
+        }
+        Guards.rejectIf(
+                value < min || value > max,
+                () -> field + " must be between " + min + " and " + max);
         return value;
     }
+
     static Integer boundedIntOrNull(Integer value, int min, int max, String field) {
-        if (value == null) { return null; }
-        Guards.rejectIf(value < min || value > max, () -> field + " must be between " + min + " and " + max);
+        if (value == null) {
+            return null;
+        }
+        Guards.rejectIf(
+                value < min || value > max,
+                () -> field + " must be between " + min + " and " + max);
         return value;
     }
-    static String strategyKey(MarketMakerProperties.Strategy strategy) { return strategy == null ? strategyKey(null, null) : strategyKey(strategy.getProductLine(), strategy.getStrategyId()); }
+
+    static String strategyKey(MarketMakerProperties.Strategy strategy) {
+        return strategy == null
+                ? strategyKey(null, null)
+                : strategyKey(strategy.getProductLine(), strategy.getStrategyId());
+    }
+
     static String strategyKey(ProductLine productLine, String strategyId) {
-        ProductLine safeProductLine = productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
-        String safeStrategyId = strategyId == null ? "" : strategyId.trim().toLowerCase(Locale.ROOT);
+        ProductLine safeProductLine =
+                productLine == null ? ProductLine.LINEAR_PERPETUAL : productLine;
+        String safeStrategyId =
+                strategyId == null ? "" : strategyId.trim().toLowerCase(Locale.ROOT);
         return safeProductLine.name() + ":" + safeStrategyId;
     }
+
     static String resolveNodeId(String configuredNodeId) {
-        if (Guards.hasText(configuredNodeId)) { return configuredNodeId.trim(); }
+        if (Guards.hasText(configuredNodeId)) {
+            return configuredNodeId.trim();
+        }
         return "market-maker-" + UUID.randomUUID();
     }
 }

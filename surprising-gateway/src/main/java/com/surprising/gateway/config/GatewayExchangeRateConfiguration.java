@@ -14,29 +14,60 @@ import tools.jackson.databind.ObjectMapper;
 
 /** 汇率与外部现货行情客户端不区分产品线，留在根容器供资产估值与各产品线共享。 */
 @Configuration(proxyBeanMethods = false)
-@Import({ExchangeRateRepository.class, ExchangeRateSnapshotCache.class, ExchangeRateController.class, LatestSourceQuoteStore.class})
+@Import({
+    ExchangeRateRepository.class,
+    ExchangeRateSnapshotCache.class,
+    ExchangeRateController.class,
+    LatestSourceQuoteStore.class
+})
 public class GatewayExchangeRateConfiguration {
     private static IndexPriceProperties bindHttpAndFiat(Environment environment) {
         var properties = new IndexPriceProperties();
         var binder = Binder.get(environment);
         binder.bind("surprising.price.index.http", Bindable.ofInstance(properties.getHttp()));
         binder.bind("surprising.price.index.fiat", Bindable.ofInstance(properties.getFiat()));
-        binder.bind("surprising.price.index.web-socket", Bindable.ofInstance(properties.getWebSocket()));
+        binder.bind(
+                "surprising.price.index.web-socket",
+                Bindable.ofInstance(properties.getWebSocket()));
         return properties;
     }
-    @Bean public FiatRateClient fiatRateClient(Environment environment, ObjectMapper objectMapper) {
+
+    @Bean
+    public FiatRateClient fiatRateClient(Environment environment, ObjectMapper objectMapper) {
         return new FiatRateClient(bindHttpAndFiat(environment), objectMapper);
     }
-    @Bean public ExternalSpotPriceClient externalSpotPriceClient(Environment environment, ObjectMapper objectMapper) {
+
+    @Bean
+    public ExternalSpotPriceClient externalSpotPriceClient(
+            Environment environment, ObjectMapper objectMapper) {
         return new ExternalSpotPriceClient(bindHttpAndFiat(environment), objectMapper);
     }
-    @Bean public ExternalSpotWebSocketManager externalSpotWebSocketManager(Environment environment,
-            ExternalSpotPriceClient externalSpotPriceClient, LatestSourceQuoteStore latestSourceQuoteStore,
+
+    @Bean
+    public ExternalSpotWebSocketManager externalSpotWebSocketManager(
+            Environment environment,
+            ExternalSpotPriceClient externalSpotPriceClient,
+            LatestSourceQuoteStore latestSourceQuoteStore,
             @Qualifier("taskScheduler") TaskScheduler taskScheduler) {
-        return new ExternalSpotWebSocketManager(bindHttpAndFiat(environment), externalSpotPriceClient, latestSourceQuoteStore, taskScheduler);
+        return new ExternalSpotWebSocketManager(
+                bindHttpAndFiat(environment),
+                externalSpotPriceClient,
+                latestSourceQuoteStore,
+                taskScheduler);
     }
-    @Bean public ExchangeRateService exchangeRateService(Environment environment, ExchangeRateRepository exchangeRateRepository,
-                                                   ExternalSpotPriceClient externalSpotPriceClient, FiatRateClient fiatRateClient, ExchangeRateSnapshotCache snapshotCache) {
-        return new ExchangeRateService(bindHttpAndFiat(environment), exchangeRateRepository, externalSpotPriceClient, fiatRateClient, snapshotCache);
+
+    @Bean
+    public ExchangeRateService exchangeRateService(
+            Environment environment,
+            ExchangeRateRepository exchangeRateRepository,
+            ExternalSpotPriceClient externalSpotPriceClient,
+            FiatRateClient fiatRateClient,
+            ExchangeRateSnapshotCache snapshotCache) {
+        return new ExchangeRateService(
+                bindHttpAndFiat(environment),
+                exchangeRateRepository,
+                externalSpotPriceClient,
+                fiatRateClient,
+                snapshotCache);
     }
 }

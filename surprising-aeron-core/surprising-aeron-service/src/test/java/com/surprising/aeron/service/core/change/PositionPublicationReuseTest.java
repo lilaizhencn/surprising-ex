@@ -1,30 +1,38 @@
 package com.surprising.aeron.service.core.change;
 
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import static org.assertj.core.api.Assertions.*;
 
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.position.Position;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
 
-/**
- * 验证持仓独立发布槽、普通快照和 Lane 权威对象的边界；物理交接及扩容后只复用本缓冲的槽，清空使旧租约失效。
- */
+/** 验证持仓独立发布槽、普通快照和 Lane 权威对象的边界；物理交接及扩容后只复用本缓冲的槽，清空使旧租约失效。 */
 class PositionPublicationReuseTest {
     /**
      * 创建带指定用户和方向数量的测试净仓持仓，其他金额使用固定场景参数。
+     *
      * @param user 测试持仓所属用户编号
      * @param quantity 带方向的测试数量步数
      */
     private static Position position(long user, long quantity) {
-        return new Position(user, 0, 1, CoreMarginMode.CROSS, CorePositionSide.NET,
-                CoreStateTestFixtures.runtimeInstrument(), quantity, 100, Math.abs(quantity) * 100, 0, 40);
+        return new Position(
+                user,
+                0,
+                1,
+                CoreMarginMode.CROSS,
+                CorePositionSide.NET,
+                CoreStateTestFixtures.runtimeInstrument(),
+                quantity,
+                100,
+                Math.abs(quantity) * 100,
+                0,
+                40);
     }
 
-    /**
-     * 复制持仓后交换 Lane 与 Owner 缓冲，继续修改权威值；较早发布值保持旧数量，消费清空后同物理发布槽可复用为新键，普通快照仍稳定。
-     */
-    @Test void laneCopiesStayStableAcrossHandoffAndReusableCellsFollowTheirPhysicalBuffer() {
+    /** 复制持仓后交换 Lane 与 Owner 缓冲，继续修改权威值；较早发布值保持旧数量，消费清空后同物理发布槽可复用为新键，普通快照仍稳定。 */
+    @Test
+    void laneCopiesStayStableAcrossHandoffAndReusableCellsFollowTheirPhysicalBuffer() {
         // 模拟 Lane 的持仓专用变化缓冲。
         var lane = new StateChangeBuffer.Positions();
         // 模拟 Owner 接管后的持仓变化缓冲。
@@ -42,7 +50,8 @@ class PositionPublicationReuseTest {
         lane.put(1, first);
         assertThat(owner.get(1).signedQuantitySteps()).isEqualTo(2);
         assertThat(lane.get(1).signedQuantitySteps()).isEqualTo(3);
-        owner.drainTo((/* 消费回调收到的持仓原语键。 */ key, /* 消费回调收到的较早持仓发布值。 */ value) -> assertThat(value.signedQuantitySteps()).isEqualTo(2));
+        owner.drainTo((/* 消费回调收到的持仓原语键。 */ key, /* 消费回调收到的较早持仓发布值。 */ value) ->
+                assertThat(value.signedQuantitySteps()).isEqualTo(2));
         assertThat(publication.instrument()).isNull();
         owner.put(2, position(9, -4));
         assertThat(owner.get(2)).isSameAs(publication);
@@ -50,13 +59,13 @@ class PositionPublicationReuseTest {
         assertThat(owner.get(2).signedQuantitySteps()).isEqualTo(-4);
         assertThat(lane.get(1).realizedPnlUnits()).isEqualTo(9);
         assertThat(stable.signedQuantitySteps()).isEqualTo(2);
-        assertThatThrownBy(() -> first.copyIntoPublicationSlot(stable)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> first.copyIntoPublicationSlot(stable))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
-    /**
-     * 增长到超过初始槽容量后反复更新同一键，要求其他键不变；清空后旧预计算事实不残留。
-     */
-    @Test void repeatedUpdatesAndGrowthDoNotOverwriteOtherPublishedKeys() {
+    /** 增长到超过初始槽容量后反复更新同一键，要求其他键不变；清空后旧预计算事实不残留。 */
+    @Test
+    void repeatedUpdatesAndGrowthDoNotOverwriteOtherPublishedKeys() {
         // 反复更新并测试增长的持仓发布缓冲。
         var values = new StateChangeBuffer.Positions();
         for (/* 本轮创建的持仓键及构造用户编号。 */ int i = 1; i <= 33; i++) values.put(i, position(i, i));

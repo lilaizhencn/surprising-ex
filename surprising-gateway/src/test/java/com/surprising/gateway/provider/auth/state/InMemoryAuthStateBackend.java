@@ -36,40 +36,54 @@ public final class InMemoryAuthStateBackend implements AuthStateBackend {
 
     public synchronized long ttlMillis(String key) {
         Entry entry = live(key);
-        return entry == null ? -2 : entry.expiresAtMillis() == Long.MAX_VALUE ? -1 : entry.expiresAtMillis() - clock.get();
+        return entry == null
+                ? -2
+                : entry.expiresAtMillis() == Long.MAX_VALUE
+                        ? -1
+                        : entry.expiresAtMillis() - clock.get();
     }
 
-    @Override public synchronized Map<String, String> hashGet(String key) {
+    @Override
+    public synchronized Map<String, String> hashGet(String key) {
         check();
         reads++;
         Entry entry = live(key);
         return entry == null ? Map.of() : new HashMap<>(entry.fields());
     }
 
-    @Override public synchronized void hashPut(String key, Map<String, String> fields, Duration ttl) {
+    @Override
+    public synchronized void hashPut(String key, Map<String, String> fields, Duration ttl) {
         check();
         writes++;
-        entries.put(key, new Entry(new HashMap<>(fields), ttl == null ? Long.MAX_VALUE : clock.get() + ttl.toMillis()));
-        if(key.startsWith("auth:session:") && ttl!=null) {
-            String userKey="auth:user:"+fields.get("uid");
-            Entry user=live(userKey);
-            if(user!=null && !"1".equals(user.fields().get("persistent")))
-                entries.put(userKey,new Entry(user.fields(),clock.get()+ttl.toMillis()));
+        entries.put(
+                key,
+                new Entry(
+                        new HashMap<>(fields),
+                        ttl == null ? Long.MAX_VALUE : clock.get() + ttl.toMillis()));
+        if (key.startsWith("auth:session:") && ttl != null) {
+            String userKey = "auth:user:" + fields.get("uid");
+            Entry user = live(userKey);
+            if (user != null && !"1".equals(user.fields().get("persistent")))
+                entries.put(userKey, new Entry(user.fields(), clock.get() + ttl.toMillis()));
         }
     }
 
-    @Override public synchronized boolean exists(String key) {
+    @Override
+    public synchronized boolean exists(String key) {
         check();
         return live(key) != null;
     }
 
-    @Override public synchronized void delete(String... keys) {
+    @Override
+    public synchronized void delete(String... keys) {
         check();
         writes++;
         for (String key : keys) entries.remove(key);
     }
 
-    @Override public synchronized boolean renewSession(String sessionKey, String userKey, Duration ttl, long nowMillis) {
+    @Override
+    public synchronized boolean renewSession(
+            String sessionKey, String userKey, Duration ttl, long nowMillis) {
         check();
         writes++;
         Entry session = live(sessionKey);
@@ -83,7 +97,8 @@ public final class InMemoryAuthStateBackend implements AuthStateBackend {
         return true;
     }
 
-    @Override public void publish(String channel, String message) {
+    @Override
+    public void publish(String channel, String message) {
         check();
         published.add(message);
         List<Consumer<String>> subscribers;
@@ -93,7 +108,8 @@ public final class InMemoryAuthStateBackend implements AuthStateBackend {
         subscribers.forEach(listener -> listener.accept(message));
     }
 
-    @Override public synchronized void subscribe(String channel, Consumer<String> listener) {
+    @Override
+    public synchronized void subscribe(String channel, Consumer<String> listener) {
         listeners.computeIfAbsent(channel, ignored -> new ArrayList<>()).add(listener);
     }
 }

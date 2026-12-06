@@ -7,8 +7,8 @@ import static org.mockito.Mockito.when;
 
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentSnapshotResponse;
-import com.surprising.instrument.provider.service.InstrumentSnapshotSync;
 import com.surprising.instrument.provider.service.InstrumentService;
+import com.surprising.instrument.provider.service.InstrumentSnapshotSync;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +22,10 @@ class InstrumentSnapshotInitializerTest {
         var service = mock(InstrumentService.class);
         var cache = new InstrumentSnapshotCache();
         for (ProductLine other : ProductLine.values()) {
-            when(service.snapshot(other)).thenReturn(new InstrumentSnapshotResponse(
-                    other, 0, List.of(), Map.of("USDT", 100_000_000L)));
+            when(service.snapshot(other))
+                    .thenReturn(
+                            new InstrumentSnapshotResponse(
+                                    other, 0, List.of(), Map.of("USDT", 100_000_000L)));
         }
 
         new InstrumentSnapshotSync(service, cache).initialize();
@@ -40,13 +42,16 @@ class InstrumentSnapshotInitializerTest {
         var service = mock(InstrumentService.class);
         var cache = new InstrumentSnapshotCache();
         for (ProductLine other : ProductLine.values()) {
-            when(service.snapshot(other)).thenReturn(new InstrumentSnapshotResponse(other, 0, List.of()));
+            when(service.snapshot(other))
+                    .thenReturn(new InstrumentSnapshotResponse(other, 0, List.of()));
         }
         var mismatched = line == ProductLine.SPOT ? ProductLine.OPTION : ProductLine.SPOT;
-        when(service.snapshot(line)).thenReturn(new InstrumentSnapshotResponse(mismatched, 0, List.of()));
+        when(service.snapshot(line))
+                .thenReturn(new InstrumentSnapshotResponse(mismatched, 0, List.of()));
 
         assertThatThrownBy(() -> new InstrumentSnapshotSync(service, cache).initialize())
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("产品线不匹配");
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("产品线不匹配");
         assertThat(cache.initialized(line)).isFalse();
     }
 }

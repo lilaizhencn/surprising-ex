@@ -1,10 +1,9 @@
 package com.surprising.aeron.protocol;
 
-
-import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -15,11 +14,13 @@ import org.junit.jupiter.api.Test;
 
 class CoreMessageCodecTest {
 
-    private static final String CURRENT_GOLDEN = "584558531100020a000148007766554433221100ffeeddccbbaa998808000000000000002a00000000000000e90300000000000015cd5b070000000063000000000000000e0000000400555344540700000000000000";
+    private static final String CURRENT_GOLDEN =
+            "584558531100020a000148007766554433221100ffeeddccbbaa998808000000000000002a00000000000000e90300000000000015cd5b070000000063000000000000000e0000000400555344540700000000000000";
 
     @Test
     void matchesCurrentSchemaGoldenMessage() {
-        CoreMessage message = command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
+        CoreMessage message =
+                command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
 
         byte[] encoded = CoreMessageCodec.encode(message);
 
@@ -29,7 +30,8 @@ class CoreMessageCodecTest {
 
     @Test
     void preservesTheCanonicalCommandFingerprintVector() {
-        CoreMessage message = command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
+        CoreMessage message =
+                command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
 
         assertThat(CommandFingerprint.of(message).toString())
                 .isEqualTo("520a5ba05c00f3431a06d620ebe61f312e2b5182295b19c23a00a195aa57906c");
@@ -37,7 +39,8 @@ class CoreMessageCodecTest {
 
     @Test
     void reusedFingerprintCalculatorsPreserveCanonicalBytesAndEarlierResults() {
-        CoreMessage first = command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
+        CoreMessage first =
+                command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
         CoreMessage second = command(UUID.randomUUID(), 43, 100, 9);
         var producerA = new CommandFingerprint.Calculator();
         var producerB = new CommandFingerprint.Calculator();
@@ -45,12 +48,14 @@ class CoreMessageCodecTest {
         assertThat(producerB.of(second)).isEqualTo(CommandFingerprint.of(second));
         assertThat(producerA.of(second)).isEqualTo(CommandFingerprint.of(second));
         assertThat(producerA.of(first)).isEqualTo(retained);
-        assertThat(retained.toString()).isEqualTo("520a5ba05c00f3431a06d620ebe61f312e2b5182295b19c23a00a195aa57906c");
+        assertThat(retained.toString())
+                .isEqualTo("520a5ba05c00f3431a06d620ebe61f312e2b5182295b19c23a00a195aa57906c");
     }
 
     @Test
     void encodesIntoReusableDestinationWithoutTouchingItsTail() {
-        CoreMessage message = command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
+        CoreMessage message =
+                command(UUID.fromString("00112233-4455-6677-8899-aabbccddeeff"), 42, 99, 7);
         byte[] destination = new byte[256];
         Arrays.fill(destination, (byte) 0x5a);
 
@@ -63,10 +68,18 @@ class CoreMessageCodecTest {
 
     @Test
     void encodesCommittedResponseDirectlyIntoReusableDestination() {
-        CoreMessageHeader header = command(UUID.randomUUID(), 42, 99, 7).header()
-                .response(CoreMessageType.COMMAND_RESULT);
-        CoreResponse response = new CoreResponse(ResponseStatus.OK, ResponseStatus.APPLIED, CoreResultCode.NONE, 11, 12,
-                new byte[]{3, 5, 8, 13});
+        CoreMessageHeader header =
+                command(UUID.randomUUID(), 42, 99, 7)
+                        .header()
+                        .response(CoreMessageType.COMMAND_RESULT);
+        CoreResponse response =
+                new CoreResponse(
+                        ResponseStatus.OK,
+                        ResponseStatus.APPLIED,
+                        CoreResultCode.NONE,
+                        11,
+                        12,
+                        new byte[] {3, 5, 8, 13});
         byte[] destination = new byte[CoreMessageCodec.encodedResponseLength(response) + 1];
         destination[destination.length - 1] = 0x5a;
 
@@ -84,9 +97,19 @@ class CoreMessageCodecTest {
     @Test
     void derivesMessageKindFromType() {
         CoreMessage command = command(UUID.randomUUID(), 42, 99, 7);
-        CoreMessage query = new CoreMessage(CoreMessageHeader.query(CoreMessageType.STATE_HASH_QUERY,
-                UUID.randomUUID(), ProductLine.LINEAR_PERPETUAL, CommandSource.GATEWAY,
-                8, 43, 1001, 123_456_790, 100), new byte[0]);
+        CoreMessage query =
+                new CoreMessage(
+                        CoreMessageHeader.query(
+                                CoreMessageType.STATE_HASH_QUERY,
+                                UUID.randomUUID(),
+                                ProductLine.LINEAR_PERPETUAL,
+                                CommandSource.GATEWAY,
+                                8,
+                                43,
+                                1001,
+                                123_456_790,
+                                100),
+                        new byte[0]);
         assertThat(CoreMessageCodec.decode(CoreMessageCodec.encode(command)).header().kind())
                 .isEqualTo(WireMessageKind.COMMAND);
         assertThat(CoreMessageCodec.decode(CoreMessageCodec.encode(query)).header().kind())
@@ -100,12 +123,21 @@ class CoreMessageCodecTest {
     void initializesResponseHeaderOnFirstUseAndAfterDecoderSlotReuse() {
         CoreMessage slot = CoreMessage.decoderSlot();
         for (int sequence = 1; sequence <= 2; sequence++) {
-            CoreMessageHeader request = command(UUID.randomUUID(), sequence, sequence + 10, 7).header();
+            CoreMessageHeader request =
+                    command(UUID.randomUUID(), sequence, sequence + 10, 7).header();
             assertThat(slot.acquireDecoderSlot()).isTrue();
             try {
-                slot.decoderHeader(request.schemaVersion(), request.messageType(), request.commandId(),
-                        request.productLine(), request.source(), request.sourceId(), request.sourceSequence(),
-                        request.userId(), request.submittedAtEpochMillis(), request.correlationId());
+                slot.decoderHeader(
+                        request.schemaVersion(),
+                        request.messageType(),
+                        request.commandId(),
+                        request.productLine(),
+                        request.source(),
+                        request.sourceId(),
+                        request.sourceSequence(),
+                        request.userId(),
+                        request.submittedAtEpochMillis(),
+                        request.correlationId());
 
                 CoreMessageHeader response = slot.responseHeader(CoreMessageType.COMMAND_RESULT);
 
@@ -132,7 +164,11 @@ class CoreMessageCodecTest {
         extended[CoreProtocol.HEADER_LENGTH + 1] = 8;
         extended[CoreProtocol.HEADER_LENGTH + 2] = 7;
         extended[CoreProtocol.HEADER_LENGTH + 3] = 6;
-        System.arraycopy(encoded, CoreProtocol.HEADER_LENGTH, extended, CoreProtocol.HEADER_LENGTH + 4,
+        System.arraycopy(
+                encoded,
+                CoreProtocol.HEADER_LENGTH,
+                extended,
+                CoreProtocol.HEADER_LENGTH + 4,
                 encoded.length - CoreProtocol.HEADER_LENGTH);
 
         assertThatThrownBy(() -> CoreMessageCodec.decode(extended))
@@ -150,8 +186,6 @@ class CoreMessageCodecTest {
                 .hasMessageContaining("unsupported schema");
     }
 
-
-
     @Test
     void rejectsMalformedTruncatedTrailingAndOversizedFrames() {
         byte[] valid = CoreMessageCodec.encode(command(UUID.randomUUID(), 1, 2, 3));
@@ -167,22 +201,37 @@ class CoreMessageCodecTest {
                 .hasMessageContaining("payload length");
 
         byte[] oversized = valid.clone();
-        ByteBuffer.wrap(oversized).order(ByteOrder.LITTLE_ENDIAN)
+        ByteBuffer.wrap(oversized)
+                .order(ByteOrder.LITTLE_ENDIAN)
                 .putInt(68, CoreMessageCodec.MAX_PAYLOAD_LENGTH + 1);
         assertThatThrownBy(() -> CoreMessageCodec.decode(oversized))
                 .isInstanceOf(ProtocolException.class)
                 .hasMessageContaining("payload length");
 
-        CoreMessage oversizedMessage = new CoreMessage(command(UUID.randomUUID(), 1, 2, 3).header(),
-                new byte[CoreMessageCodec.MAX_PAYLOAD_LENGTH + 1]);
+        CoreMessage oversizedMessage =
+                new CoreMessage(
+                        command(UUID.randomUUID(), 1, 2, 3).header(),
+                        new byte[CoreMessageCodec.MAX_PAYLOAD_LENGTH + 1]);
         assertThatThrownBy(() -> CoreMessageCodec.encode(oversizedMessage))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("payload is too large");
     }
 
-    private static CoreMessage command(UUID commandId, long sourceSequence, long correlationId, long delta) {
-        return new CoreMessage(CoreMessageHeader.command(CoreMessageType.ADJUST_BALANCE, commandId,
-                ProductLine.LINEAR_PERPETUAL, CommandSource.GATEWAY, 8, sourceSequence, 1001,
-                123_456_789, correlationId), com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(new com.surprising.aeron.protocol.CoreProtocolModels.BalanceAdjustmentCommand("USDT", delta)));
+    private static CoreMessage command(
+            UUID commandId, long sourceSequence, long correlationId, long delta) {
+        return new CoreMessage(
+                CoreMessageHeader.command(
+                        CoreMessageType.ADJUST_BALANCE,
+                        commandId,
+                        ProductLine.LINEAR_PERPETUAL,
+                        CommandSource.GATEWAY,
+                        8,
+                        sourceSequence,
+                        1001,
+                        123_456_789,
+                        correlationId),
+                com.surprising.aeron.protocol.TradingCommandCodec.encodeBalanceAdjustment(
+                        new com.surprising.aeron.protocol.CoreProtocolModels
+                                .BalanceAdjustmentCommand("USDT", delta)));
     }
 }

@@ -3,7 +3,6 @@ package com.surprising.candlestick.provider.aggregation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashSet;
@@ -17,9 +16,11 @@ class CandleMathTest {
         Instant bucket = Instant.parse("2026-06-30T10:15:00Z");
         CandleAccumulator candle = CandleAccumulator.create("1", CandlePeriod.M1, bucket);
 
-        applyOnce(candle, trade("t2", 2, "2026-06-30T10:15:20Z", "101.00", "0.30"), new HashSet<>());
+        applyOnce(
+                candle, trade("t2", 2, "2026-06-30T10:15:20Z", "101.00", "0.30"), new HashSet<>());
         applyOnce(candle, trade("t1", 1, "2026-06-30T10:15:05Z", "99.00", "0.20"), new HashSet<>());
-        applyOnce(candle, trade("t3", 3, "2026-06-30T10:15:50Z", "105.00", "0.10"), new HashSet<>());
+        applyOnce(
+                candle, trade("t3", 3, "2026-06-30T10:15:50Z", "105.00", "0.10"), new HashSet<>());
         applyOnce(candle, trade("t4", 4, "2026-06-30T10:15:40Z", "98.00", "0.40"), new HashSet<>());
 
         assertThat(candle.getOpenPrice()).isEqualByComparingTo("99.00");
@@ -51,9 +52,12 @@ class CandleMathTest {
     void floorsPeriodsAtUtcEpochBoundaries() {
         Instant tradeTime = Instant.parse("2026-06-30T10:17:35Z");
 
-        assertThat(CandlePeriod.M1.floor(tradeTime)).isEqualTo(Instant.parse("2026-06-30T10:17:00Z"));
-        assertThat(CandlePeriod.M5.floor(tradeTime)).isEqualTo(Instant.parse("2026-06-30T10:15:00Z"));
-        assertThat(CandlePeriod.H1.floor(tradeTime)).isEqualTo(Instant.parse("2026-06-30T10:00:00Z"));
+        assertThat(CandlePeriod.M1.floor(tradeTime))
+                .isEqualTo(Instant.parse("2026-06-30T10:17:00Z"));
+        assertThat(CandlePeriod.M5.floor(tradeTime))
+                .isEqualTo(Instant.parse("2026-06-30T10:15:00Z"));
+        assertThat(CandlePeriod.H1.floor(tradeTime))
+                .isEqualTo(Instant.parse("2026-06-30T10:00:00Z"));
     }
 
     private void applyOnce(CandleAccumulator candle, TradeEvent trade, Set<String> seenTrades) {

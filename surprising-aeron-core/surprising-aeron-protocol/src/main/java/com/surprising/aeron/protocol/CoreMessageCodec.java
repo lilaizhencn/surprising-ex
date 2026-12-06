@@ -7,70 +7,117 @@ import java.util.Objects;
 
 public final class CoreMessageCodec {
     public static final int MAX_PAYLOAD_LENGTH = 16 * 1024 * 1024;
+
     private CoreMessageCodec() {}
+
     public static byte[] encode(CoreMessage message) {
         byte[] encoded = new byte[encodedLength(message)];
         encode(message, encoded);
         return encoded;
     }
+
     public static int encodedLength(CoreMessage message) {
         Objects.requireNonNull(message, "message");
         int payloadLength = message.payloadLength();
         CoreGuards.rejectIf(payloadLength > MAX_PAYLOAD_LENGTH, "message payload is too large");
         return headerLength(message.header()) + payloadLength;
     }
+
     public static int encode(CoreMessage message, byte[] destination) {
         int encodedLength = encodedLength(message);
-        CoreGuards.rejectIf(destination == null || destination.length < encodedLength, "destination is smaller than encoded message");
+        CoreGuards.rejectIf(
+                destination == null || destination.length < encodedLength,
+                "destination is smaller than encoded message");
         CoreMessageHeader header = message.header();
         encodeHeader(destination, header, message.payloadLength());
         message.copyPayloadTo(destination, headerLength(message.header()));
         return encodedLength;
     }
-    public static int headerLength(CoreMessageHeader header) { Objects.requireNonNull(header, "header"); return CoreProtocol.HEADER_LENGTH; }
+
+    public static int headerLength(CoreMessageHeader header) {
+        Objects.requireNonNull(header, "header");
+        return CoreProtocol.HEADER_LENGTH;
+    }
+
     public static int encodedResponseLength(CoreMessageHeader header, CoreResponse response) {
         Objects.requireNonNull(header, "header");
-        return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
+        return Math.addExact(
+                CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
     }
-    public static int encodedResponseLength(CoreResponse response) { return Math.addExact(CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response)); }
-    public static int encodeResponse(CoreMessageHeader header, CoreResponse response, long committedCoreSequence, byte[] destination) {
+
+    public static int encodedResponseLength(CoreResponse response) {
+        return Math.addExact(
+                CoreProtocol.HEADER_LENGTH, CoreProtocol.responsePayloadLength(response));
+    }
+
+    public static int encodeResponse(
+            CoreMessageHeader header,
+            CoreResponse response,
+            long committedCoreSequence,
+            byte[] destination) {
         Objects.requireNonNull(header, "header");
         int payloadLength = CoreProtocol.responsePayloadLength(response);
         int encodedLength = Math.addExact(CoreProtocol.HEADER_LENGTH, payloadLength);
-        CoreGuards.rejectIf(payloadLength > MAX_PAYLOAD_LENGTH || destination == null || destination.length < encodedLength, "destination is smaller than encoded response");
+        CoreGuards.rejectIf(
+                payloadLength > MAX_PAYLOAD_LENGTH
+                        || destination == null
+                        || destination.length < encodedLength,
+                "destination is smaller than encoded response");
         encodeHeader(destination, header, payloadLength);
-        CoreProtocol.encodeResponsePayload(response, committedCoreSequence, destination, CoreProtocol.HEADER_LENGTH);
+        CoreProtocol.encodeResponsePayload(
+                response, committedCoreSequence, destination, CoreProtocol.HEADER_LENGTH);
         return encodedLength;
     }
-    private static void encodeHeader(byte[] destination, CoreMessageHeader header, int payloadLength) {
+
+    private static void encodeHeader(
+            byte[] destination, CoreMessageHeader header, int payloadLength) {
         int cursor = 0;
-        CoreProtocol.putInt(destination, cursor, CoreProtocol.MAGIC); cursor += Integer.BYTES;
-        CoreProtocol.putShort(destination, cursor, header.schemaVersion()); cursor += Short.BYTES;
+        CoreProtocol.putInt(destination, cursor, CoreProtocol.MAGIC);
+        cursor += Integer.BYTES;
+        CoreProtocol.putShort(destination, cursor, header.schemaVersion());
+        cursor += Short.BYTES;
         destination[cursor++] = (byte) ProductLineWireCode.encode(header.productLine());
-        CoreProtocol.putShort(destination, cursor, header.messageType().wireCode()); cursor += Short.BYTES;
+        CoreProtocol.putShort(destination, cursor, header.messageType().wireCode());
+        cursor += Short.BYTES;
         destination[cursor++] = (byte) header.source().wireCode();
-        CoreProtocol.putShort(destination, cursor, CoreProtocol.HEADER_LENGTH); cursor += Short.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.commandIdMsb()); cursor += Long.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.commandIdLsb()); cursor += Long.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.sourceId()); cursor += Long.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.sourceSequence()); cursor += Long.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.userId()); cursor += Long.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.submittedAtEpochMillis()); cursor += Long.BYTES;
-        CoreProtocol.putLong(destination, cursor, header.correlationId()); cursor += Long.BYTES;
+        CoreProtocol.putShort(destination, cursor, CoreProtocol.HEADER_LENGTH);
+        cursor += Short.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.commandIdMsb());
+        cursor += Long.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.commandIdLsb());
+        cursor += Long.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.sourceId());
+        cursor += Long.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.sourceSequence());
+        cursor += Long.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.userId());
+        cursor += Long.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.submittedAtEpochMillis());
+        cursor += Long.BYTES;
+        CoreProtocol.putLong(destination, cursor, header.correlationId());
+        cursor += Long.BYTES;
         CoreProtocol.putInt(destination, cursor, payloadLength);
     }
+
     public static CoreMessage decode(byte[] encoded) {
-        if (encoded == null || encoded.length < CoreProtocol.HEADER_LENGTH) { throw new ProtocolException("message shorter than fixed header"); }
+        if (encoded == null || encoded.length < CoreProtocol.HEADER_LENGTH) {
+            throw new ProtocolException("message shorter than fixed header");
+        }
         ByteBuffer buffer = ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN);
         int magic = buffer.getInt();
         if (magic != CoreProtocol.MAGIC) throw new ProtocolException("invalid protocol magic");
         int schemaVersion = Short.toUnsignedInt(buffer.getShort());
-        if (schemaVersion != CoreProtocol.SCHEMA_VERSION) { throw new ProtocolException("unsupported schema version: " + schemaVersion); }
+        if (schemaVersion != CoreProtocol.SCHEMA_VERSION) {
+            throw new ProtocolException("unsupported schema version: " + schemaVersion);
+        }
         var productLine = ProductLineWireCode.decode(Byte.toUnsignedInt(buffer.get()));
-        CoreMessageType messageType = CoreMessageType.fromWireCode(Short.toUnsignedInt(buffer.getShort()));
+        CoreMessageType messageType =
+                CoreMessageType.fromWireCode(Short.toUnsignedInt(buffer.getShort()));
         CommandSource source = CommandSource.fromWireCode(Byte.toUnsignedInt(buffer.get()));
         int headerLength = Short.toUnsignedInt(buffer.getShort());
-        if (headerLength != CoreProtocol.HEADER_LENGTH) { throw new ProtocolException("invalid header length: " + headerLength); }
+        if (headerLength != CoreProtocol.HEADER_LENGTH) {
+            throw new ProtocolException("invalid header length: " + headerLength);
+        }
         long commandIdMsb = buffer.getLong();
         long commandIdLsb = buffer.getLong();
         long sourceId = buffer.getLong();
@@ -79,12 +126,26 @@ public final class CoreMessageCodec {
         long submittedAtEpochMillis = buffer.getLong();
         long correlationId = buffer.getLong();
         int payloadLength = buffer.getInt();
-        if (payloadLength < 0 || payloadLength > MAX_PAYLOAD_LENGTH || CoreProtocol.HEADER_LENGTH + payloadLength != encoded.length) {
+        if (payloadLength < 0
+                || payloadLength > MAX_PAYLOAD_LENGTH
+                || CoreProtocol.HEADER_LENGTH + payloadLength != encoded.length) {
             throw new ProtocolException("invalid payload length: " + payloadLength);
         }
         byte[] payload = payloadLength == 0 ? CoreMessage.EMPTY_PAYLOAD : new byte[payloadLength];
         if (payloadLength > 0) buffer.get(payload);
-        CoreMessageHeader header = new CoreMessageHeader(schemaVersion, messageType, commandIdMsb, commandIdLsb, productLine, source, sourceId, sourceSequence, userId, submittedAtEpochMillis, correlationId);
+        CoreMessageHeader header =
+                new CoreMessageHeader(
+                        schemaVersion,
+                        messageType,
+                        commandIdMsb,
+                        commandIdLsb,
+                        productLine,
+                        source,
+                        sourceId,
+                        sourceSequence,
+                        userId,
+                        submittedAtEpochMillis,
+                        correlationId);
         return CoreMessage.owned(header, payload);
     }
 }

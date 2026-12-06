@@ -9,5 +9,7 @@ import org.springframework.context.annotation.*;
 public class InstrumentSnapshotConfiguration {
     @Bean
     @ConditionalOnMissingBean(InstrumentSnapshotCache.class)
-    public InstrumentSnapshotCache marketMakerInstrumentSnapshotCache() { return new InstrumentSnapshotCache(); }
+    public InstrumentSnapshotCache marketMakerInstrumentSnapshotCache() {
+        return new InstrumentSnapshotCache();
+    }
 }

@@ -22,26 +22,39 @@ class ClientConnectionIsolationTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-    void authorizationPublishesTokenAndDeadlineAtomically(boolean rotatingExpiredToken) throws Exception {
+    void authorizationPublishesTokenAndDeadlineAtomically(boolean rotatingExpiredToken)
+            throws Exception {
         var session = new ControlledSession("authorization-publication", 0, 1);
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var pause = new java.util.concurrent.atomic.AtomicBoolean();
-        try (var connection = new ClientConnection(session, null, 8, Duration.ofSeconds(1)) {
-            @Override public synchronized void renewAuthorization(String token, Instant expiry) {
-                if (pause.compareAndSet(true, false)) {
-                    entered.countDown();
-                    try { assertThat(release.await(2, TimeUnit.SECONDS)).isTrue(); }
-                    catch (InterruptedException failure) { throw new IllegalStateException(failure); }
-                }
-                super.renewAuthorization(token, expiry);
-            }
-        }; var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
-            if (rotatingExpiredToken) connection.authenticate(7, "old", Instant.now().minusSeconds(1));
+        try (var connection =
+                        new ClientConnection(session, null, 8, Duration.ofSeconds(1)) {
+                            @Override
+                            public synchronized void renewAuthorization(
+                                    String token, Instant expiry) {
+                                if (pause.compareAndSet(true, false)) {
+                                    entered.countDown();
+                                    try {
+                                        assertThat(release.await(2, TimeUnit.SECONDS)).isTrue();
+                                    } catch (InterruptedException failure) {
+                                        throw new IllegalStateException(failure);
+                                    }
+                                }
+                                super.renewAuthorization(token, expiry);
+                            }
+                        };
+                var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            if (rotatingExpiredToken)
+                connection.authenticate(7, "old", Instant.now().minusSeconds(1));
             pause.set(true);
-            var authenticating = executor.submit(() -> connection.authenticate(7, "new", Instant.now().plusSeconds(60)));
+            var authenticating =
+                    executor.submit(
+                            () -> connection.authenticate(7, "new", Instant.now().plusSeconds(60)));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-            while (!authenticating.isDone() && entered.getCount() != 0 && System.nanoTime() < deadline) Thread.sleep(1);
+            while (!authenticating.isDone()
+                    && entered.getCount() != 0
+                    && System.nanoTime() < deadline) Thread.sleep(1);
             assertThat(connection.send("public-ticker")).isTrue();
             release.countDown();
             authenticating.get(1, TimeUnit.SECONDS);
@@ -49,7 +62,9 @@ class ClientConnectionIsolationTest {
             assertThat(connection.accessToken()).isEqualTo("new");
             assertThat(connection.authorizationExpired(System.currentTimeMillis())).isFalse();
             assertThat(session.expectedMessages.await(1, TimeUnit.SECONDS)).isTrue();
-        } finally { release.countDown(); }
+        } finally {
+            release.countDown();
+        }
     }
 
     @Test
@@ -61,30 +76,58 @@ class ClientConnectionIsolationTest {
         var session = org.mockito.Mockito.mock(WsTransportSession.class);
         org.mockito.Mockito.when(session.id()).thenReturn("independent-close");
         org.mockito.Mockito.when(session.isOpen()).thenReturn(true);
-        org.mockito.Mockito.doAnswer(call -> { socketClosing.countDown(); releaseSocket.await(); return null; })
-                .when(session).close(org.mockito.ArgumentMatchers.any(WsCloseStatus.class));
+        org.mockito.Mockito.doAnswer(
+                        call -> {
+                            socketClosing.countDown();
+                            releaseSocket.await();
+                            return null;
+                        })
+                .when(session)
+                .close(org.mockito.ArgumentMatchers.any(WsCloseStatus.class));
         var registry = new SubscriptionRegistry(new ObjectMapper(), new WebSocketProperties());
         var lifecycle = org.mockito.Mockito.mock(SubscriptionRegistry.RouteLifecycle.class);
-        var topic = new SubscriptionTopic(WsChannel.DEPTH, "1", null, null, com.surprising.product.api.ProductLine.SPOT);
+        var topic =
+                new SubscriptionTopic(
+                        WsChannel.DEPTH,
+                        "1",
+                        null,
+                        null,
+                        com.surprising.product.api.ProductLine.SPOT);
         registry.routeLifecycle(lifecycle);
-        org.mockito.Mockito.doAnswer(call -> { cleanupEntered.countDown(); releaseCleanup.await(); return null; })
-                .when(lifecycle).unsubscribed(topic);
+        org.mockito.Mockito.doAnswer(
+                        call -> {
+                            cleanupEntered.countDown();
+                            releaseCleanup.await();
+                            return null;
+                        })
+                .when(lifecycle)
+                .unsubscribed(topic);
         try (var connection = new ClientConnection(session, null);
-             var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+                var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             registry.add(connection);
             registry.subscribe(connection, topic);
             var closing = executor.submit(() -> connection.close(WsCloseStatus.POLICY_VIOLATION));
             assertThat(socketClosing.await(1, TimeUnit.SECONDS)).isTrue();
             releaseSocket.countDown();
             assertThat(cleanupEntered.await(1, TimeUnit.SECONDS)).isTrue();
-            var fanout = executor.submit(() -> registry.publishDepth(topic,
-                    new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderBookView(1, List.of()), "v1", "book", Instant.now()));
+            var fanout =
+                    executor.submit(() ->
+                            registry.publishDepth(
+                                    topic,
+                                    new com.surprising.aeron.protocol.CoreProtocolModels
+                                            .CoreOrderBookView(1, List.of()),
+                                    "v1",
+                                    "book",
+                                    Instant.now()));
             fanout.get(1, TimeUnit.SECONDS);
             releaseCleanup.countDown();
             closing.get(1, TimeUnit.SECONDS);
             assertThat(registry.subscriberCount(topic)).isZero();
             assertThat(registry.activeConnectionCount()).isZero();
-        } finally { releaseSocket.countDown(); releaseCleanup.countDown(); }
+        } finally {
+            releaseSocket.countDown();
+            releaseCleanup.countDown();
+        }
     }
 
     @Test

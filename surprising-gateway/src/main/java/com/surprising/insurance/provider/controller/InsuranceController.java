@@ -18,40 +18,56 @@ import org.springframework.web.server.ResponseStatusException;
 public class InsuranceController {
     private final InsuranceService insuranceService;
     private final InsuranceRuntimeConfigService runtimeConfigService;
-    public InsuranceController(InsuranceService insuranceService, InsuranceRuntimeConfigService runtimeConfigService) {
+
+    public InsuranceController(
+            InsuranceService insuranceService, InsuranceRuntimeConfigService runtimeConfigService) {
         this.insuranceService = insuranceService;
         this.runtimeConfigService = runtimeConfigService;
     }
+
     @PostMapping("/admin/fund-adjustments")
-    public InsuranceFundBalanceResponse adjustFund(@RequestHeader("X-Admin-User-Id") String adminUserId,
-                                                   @Valid @RequestBody InsuranceFundAdjustmentRequest request) {
+    public InsuranceFundBalanceResponse adjustFund(
+            @RequestHeader("X-Admin-User-Id") String adminUserId,
+            @Valid @RequestBody InsuranceFundAdjustmentRequest request) {
         return insuranceService.adjustFund(request);
     }
+
     @PostMapping("/admin/run-cycle")
     public InsuranceService.CoverageCycle runCycle(
             @RequestHeader(value = "X-Admin-User-Id", required = false) String adminUserId) {
         requireAdmin(adminUserId);
         return insuranceService.coverDeficits();
     }
+
     @GetMapping("/balances")
-    public InsuranceFundBalanceQueryResponse balances(@RequestParam(required = false) String asset) { return insuranceService.balances(asset); }
+    public InsuranceFundBalanceQueryResponse balances(
+            @RequestParam(required = false) String asset) {
+        return insuranceService.balances(asset);
+    }
+
     @GetMapping("/admin/balances")
     public InsuranceFundBalanceQueryResponse adminBalances(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
             @RequestParam(required = false) String asset) {
         return insuranceService.balances(asset);
     }
+
     @GetMapping("/ledger")
-    public InsuranceLedgerQueryResponse ledger(@RequestParam(required = false) String asset,
-                                               @RequestParam(defaultValue = "100") int limit) {
+    public InsuranceLedgerQueryResponse ledger(
+            @RequestParam(required = false) String asset,
+            @RequestParam(defaultValue = "100") int limit) {
         return insuranceService.ledger(optionalAsset(asset), historyPage(limit, null, null));
     }
+
     @GetMapping("/coverages")
-    public InsuranceCoverageQueryResponse coverages(@RequestParam(required = false) Long userId,
-                                                    @RequestParam(required = false) String asset,
-                                                    @RequestParam(defaultValue = "100") int limit) {
-        return insuranceService.coverages(positiveUser(userId), optionalAsset(asset), historyPage(limit, null, null));
+    public InsuranceCoverageQueryResponse coverages(
+            @RequestParam(required = false) Long userId,
+            @RequestParam(required = false) String asset,
+            @RequestParam(defaultValue = "100") int limit) {
+        return insuranceService.coverages(
+                positiveUser(userId), optionalAsset(asset), historyPage(limit, null, null));
     }
+
     @GetMapping("/admin/ledger")
     public InsuranceLedgerQueryResponse adminLedger(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -61,8 +77,11 @@ public class InsuranceController {
             @RequestParam(required = false) String sort) {
         try {
             return insuranceService.ledger(optionalAsset(asset), historyPage(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/admin/coverages")
     public InsuranceCoverageQueryResponse adminCoverages(
             @RequestHeader("X-Admin-User-Id") String adminUserId,
@@ -72,38 +91,83 @@ public class InsuranceController {
             @RequestParam(required = false) String cursor,
             @RequestParam(required = false) String sort) {
         try {
-            return insuranceService.coverages(positiveUser(userId), optionalAsset(asset), historyPage(limit, cursor, sort));
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+            return insuranceService.coverages(
+                    positiveUser(userId), optionalAsset(asset), historyPage(limit, cursor, sort));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
+
     @GetMapping("/admin/runtime-config")
-    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) { return runtimeConfigService.current(); }
+    public Map<String, Object> runtimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId) {
+        return runtimeConfigService.current();
+    }
+
     @PostMapping("/admin/runtime-config")
-    public Map<String, Object> updateRuntimeConfig(@RequestHeader("X-Admin-User-Id") String adminUserId,
-                                                   @RequestBody RuntimeConfigUpdate request) {
+    public Map<String, Object> updateRuntimeConfig(
+            @RequestHeader("X-Admin-User-Id") String adminUserId,
+            @RequestBody RuntimeConfigUpdate request) {
         try {
-            if (request == null || request.expectedVersion() == null || request.expectedVersion() < 1
-                    || adminUserId == null || !adminUserId.matches("[1-9][0-9]*") || Guards.isBlank(request.reason()) || request.reason().length() > 1000)
-                throw new IllegalArgumentException("expectedVersion, administrator and reason (1-1000 characters) are required");
-            return runtimeConfigService.update(adminUserId, request.expectedVersion(), request.coverageEnabled(), request.scanDelayMs(), request.batchSize(), request.reason().trim());
+            if (request == null
+                    || request.expectedVersion() == null
+                    || request.expectedVersion() < 1
+                    || adminUserId == null
+                    || !adminUserId.matches("[1-9][0-9]*")
+                    || Guards.isBlank(request.reason())
+                    || request.reason().length() > 1000)
+                throw new IllegalArgumentException(
+                        "expectedVersion, administrator and reason (1-1000 characters) are"
+                                + " required");
+            return runtimeConfigService.update(
+                    adminUserId,
+                    request.expectedVersion(),
+                    request.coverageEnabled(),
+                    request.scanDelayMs(),
+                    request.batchSize(),
+                    request.reason().trim());
         } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
-        } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex); }
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
     }
-    public record RuntimeConfigUpdate(Boolean coverageEnabled, Long scanDelayMs, Integer batchSize, Long expectedVersion, String reason) {
-    }
+
+    public record RuntimeConfigUpdate(
+            Boolean coverageEnabled,
+            Long scanDelayMs,
+            Integer batchSize,
+            Long expectedVersion,
+            String reason) {}
+
     private void requireAdmin(String adminUserId) {
-        if (Guards.isBlank(adminUserId)) { throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "admin identity header is required"); }
+        if (Guards.isBlank(adminUserId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED, "admin identity header is required");
+        }
     }
+
     private InsuranceHistoryPageQuery historyPage(int limit, String cursor, String sort) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");
         String order = Guards.isBlank(sort) ? "createdAt.desc" : sort.trim();
-        Guards.rejectIf(!order.equals("createdAt.desc") && !order.equals("createdAt.asc"), () -> "unsupported sort: " + sort);
+        Guards.rejectIf(
+                !order.equals("createdAt.desc") && !order.equals("createdAt.asc"),
+                () -> "unsupported sort: " + sort);
         try {
             var after = AdminCursorPage.decodeCursor(cursor);
-            return new InsuranceHistoryPageQuery(limit, after == null ? null : after.timestamp(), after == null ? 0L : after.id(), order.equals("createdAt.desc"));
-        } catch (DateTimeException invalid) { throw new IllegalArgumentException("invalid cursor", invalid); }
+            return new InsuranceHistoryPageQuery(
+                    limit,
+                    after == null ? null : after.timestamp(),
+                    after == null ? 0L : after.id(),
+                    order.equals("createdAt.desc"));
+        } catch (DateTimeException invalid) {
+            throw new IllegalArgumentException("invalid cursor", invalid);
+        }
     }
-    private String optionalAsset(String asset) { return Guards.isBlank(asset) ? null : normalizeAsset(asset); }
+
+    private String optionalAsset(String asset) {
+        return Guards.isBlank(asset) ? null : normalizeAsset(asset);
+    }
+
     private String normalizeAsset(String asset) {
         Guards.requireNonBlank(asset, "asset is required");
         String normalized = asset.trim().toUpperCase();
@@ -112,5 +176,9 @@ public class InsuranceController {
         }
         return normalized;
     }
-    private Long positiveUser(Long value) { Guards.rejectIf(value != null && value <= 0, "userId must be positive"); return value; }
+
+    private Long positiveUser(Long value) {
+        Guards.rejectIf(value != null && value <= 0, "userId must be positive");
+        return value;
+    }
 }

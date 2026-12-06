@@ -16,12 +16,15 @@ import org.springframework.core.env.MutablePropertySources;
 import org.springframework.core.io.ClassPathResource;
 
 class GatewayLimitPropertiesTest {
-    @Test void yamlOverridesRefillPeriodAndRetainsTheOtherDefaultOperationGroups() {
+    @Test
+    void yamlOverridesRefillPeriodAndRetainsTheOtherDefaultOperationGroups() {
         var properties = new GatewayLimitProperties();
-        new Binder(new MapConfigurationPropertySource(Map.of(
-                "surprising.gateway.limits.user.order.rate", "7",
-                "surprising.gateway.limits.user.order.burst", "14",
-                "surprising.gateway.limits.user.order.period", "1m")))
+        new Binder(
+                        new MapConfigurationPropertySource(
+                                Map.of(
+                                        "surprising.gateway.limits.user.order.rate", "7",
+                                        "surprising.gateway.limits.user.order.burst", "14",
+                                        "surprising.gateway.limits.user.order.period", "1m")))
                 .bind("surprising.gateway.limits", Bindable.ofInstance(properties));
         assertThat(properties.getUser().get(Group.ORDER).period()).isEqualTo(Duration.ofMinutes(1));
         assertThat(properties.getUser().get(Group.ORDER).rate()).isEqualTo(7);
@@ -30,19 +33,24 @@ class GatewayLimitPropertiesTest {
         }
     }
 
-    @Test void incompleteOrUnboundedPoliciesAreRejectedByConfigurationValidation() {
+    @Test
+    void incompleteOrUnboundedPoliciesAreRejectedByConfigurationValidation() {
         var properties = new GatewayLimitProperties();
         properties.getUser().remove(Group.CANCEL);
         properties.setLoginAccount(new GatewayLimitProperties.Rule(1, 1000000, Duration.ofDays(1)));
         try (var factory = Validation.buildDefaultValidatorFactory()) {
-            assertThat(factory.getValidator().validate(properties)).extracting(v -> v.getPropertyPath().toString())
+            assertThat(factory.getValidator().validate(properties))
+                    .extracting(v -> v.getPropertyPath().toString())
                     .contains("complete", "loginAccount.bounded");
         }
     }
 
-    @Test void localProfileLimitsBindAndValidateCompletely() throws Exception {
+    @Test
+    void localProfileLimitsBindAndValidateCompletely() throws Exception {
         var sources = new MutablePropertySources();
-        for (var source : new YamlPropertySourceLoader().load("local", new ClassPathResource("application-local.yml"))) {
+        for (var source :
+                new YamlPropertySourceLoader()
+                        .load("local", new ClassPathResource("application-local.yml"))) {
             sources.addLast(source);
         }
         var properties = new GatewayLimitProperties();

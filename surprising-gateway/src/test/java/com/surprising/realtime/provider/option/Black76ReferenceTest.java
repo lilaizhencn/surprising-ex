@@ -1,8 +1,8 @@
 package com.surprising.realtime.provider.option;
 
-import com.surprising.realtime.provider.option.utils.Black76Reference;
-
 import static org.assertj.core.api.Assertions.*;
+
+import com.surprising.realtime.provider.option.utils.Black76Reference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -17,8 +17,17 @@ class Black76ReferenceTest {
         "true,50000,50000,.00273972602739726,835.2027133571405,.8,.508352027133571,.000190502780521302,10.4385085217152,-417.540340868607",
         "true,1e-8,1e-8,1,7.965567455405796e-10,.2,.539827837277029,198476273.738506,3.96952547477012e-11,-1.08754122596442e-12"
     })
-    void infersVolatilityAndScaledGreeks(boolean call, double forward, double strike, double time,
-            double premium, double iv, double delta, double gamma, double vega, double theta) {
+    void infersVolatilityAndScaledGreeks(
+            boolean call,
+            double forward,
+            double strike,
+            double time,
+            double premium,
+            double iv,
+            double delta,
+            double gamma,
+            double vega,
+            double theta) {
         var result = Black76Reference.infer(call, forward, strike, premium, time);
         assertThat(result).isNotNull();
         assertThat(result.impliedVolatility()).isCloseTo(iv, withinPercentage(1e-6));
@@ -28,7 +37,8 @@ class Black76ReferenceTest {
         assertThat(result.thetaPerDay()).isCloseTo(theta, withinPercentage(1e-6));
     }
 
-    @Test void putCallParityAndForwardSensitivitiesUseOneModel() {
+    @Test
+    void putCallParityAndForwardSensitivitiesUseOneModel() {
         var call = Black76Reference.infer(true, 110, 100, 17.467730366014846, .5);
         var put = Black76Reference.infer(false, 110, 100, 7.467730366014846, .5);
         assertThat(call.forwardDelta() - put.forwardDelta()).isCloseTo(1, within(1e-10));
@@ -38,19 +48,31 @@ class Black76ReferenceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"true,100,100,0,1", "true,110,100,10,1", "false,80,100,20,1",
-        "true,100,100,100,1", "false,80,100,100,1", "true,100,100,-1,1",
-        "true,100,100,8,0", "true,0,100,8,1", "true,100,0,8,1", "true,100,100,8,-1"})
-    void refusesUnidentifiableOrOutOfBoundsInputs(boolean call, double forward, double strike, double price, double time) {
+    @CsvSource({
+        "true,100,100,0,1",
+        "true,110,100,10,1",
+        "false,80,100,20,1",
+        "true,100,100,100,1",
+        "false,80,100,100,1",
+        "true,100,100,-1,1",
+        "true,100,100,8,0",
+        "true,0,100,8,1",
+        "true,100,0,8,1",
+        "true,100,100,8,-1"
+    })
+    void refusesUnidentifiableOrOutOfBoundsInputs(
+            boolean call, double forward, double strike, double price, double time) {
         assertThat(Black76Reference.infer(call, forward, strike, price, time)).isNull();
     }
 
-    @Test void refusesNumericallyUnidentifiablePricesNearTheBounds() {
+    @Test
+    void refusesNumericallyUnidentifiablePricesNearTheBounds() {
         assertThat(Black76Reference.infer(true, 100, 100, Math.nextDown(100.0), 1)).isNull();
         assertThat(Black76Reference.infer(true, 110, 100, Math.nextUp(10.0), 1)).isNull();
     }
 
-    @Test void refusesNonFiniteInputs() {
+    @Test
+    void refusesNonFiniteInputs() {
         assertThat(Black76Reference.infer(true, Double.NaN, 100, 8, 1)).isNull();
         assertThat(Black76Reference.infer(true, 100, Double.POSITIVE_INFINITY, 8, 1)).isNull();
         assertThat(Black76Reference.infer(true, 100, 100, Double.NaN, 1)).isNull();

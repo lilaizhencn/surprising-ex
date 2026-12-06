@@ -22,7 +22,8 @@ public final class RestClientStub {
 
     public static RestClientStub create() {
         RestClient client = mock(RestClient.class);
-        RestClient.RequestBodyUriSpec spec = mock(RestClient.RequestBodyUriSpec.class, Answers.RETURNS_SELF);
+        RestClient.RequestBodyUriSpec spec =
+                mock(RestClient.RequestBodyUriSpec.class, Answers.RETURNS_SELF);
         RestClient.ResponseSpec response = mock(RestClient.ResponseSpec.class);
         when(client.method(any())).thenReturn(spec);
         when(spec.retrieve()).thenReturn(response);
@@ -36,7 +37,8 @@ public final class RestClientStub {
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void respond(ResponseEntity<?> entity) {
         when(response.toEntity(any(Class.class))).thenReturn((ResponseEntity) entity);
-        when(response.toEntity(any(ParameterizedTypeReference.class))).thenReturn((ResponseEntity) entity);
+        when(response.toEntity(any(ParameterizedTypeReference.class)))
+                .thenReturn((ResponseEntity) entity);
     }
 
     void fail(RuntimeException error) {

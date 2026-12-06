@@ -1,11 +1,14 @@
 package com.surprising.price.settings;
 
-import com.surprising.price.settings.task.PriceMaintenanceScheduling;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.index.task.IndexPriceMaintenanceTask;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.mark.task.MarkPriceMaintenanceTask;
+import com.surprising.price.settings.task.PriceMaintenanceScheduling;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -15,9 +18,6 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.TaskScheduler;
-import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
 
 class PriceMaintenanceSchedulingTest {
     @Test
@@ -48,8 +48,14 @@ class PriceMaintenanceSchedulingTest {
         var h = new Harness();
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        doAnswer(call -> { entered.countDown(); assertThat(release.await(2, TimeUnit.SECONDS)).isTrue(); return null; })
-                .when(h.indexTasks).calculateAndPublish();
+        doAnswer(
+                        call -> {
+                            entered.countDown();
+                            assertThat(release.await(2, TimeUnit.SECONDS)).isTrue();
+                            return null;
+                        })
+                .when(h.indexTasks)
+                .calculateAndPublish();
         h.owner.start();
         Thread worker = Thread.ofPlatform().start(h.scheduled.get(3).task());
         try {
@@ -75,7 +81,9 @@ class PriceMaintenanceSchedulingTest {
     @Test
     void failuresRescheduleAndShutdownPreventsFurtherInvocations() {
         var h = new Harness();
-        doThrow(new IllegalStateException("feed unavailable")).when(h.indexTasks).calculateAndPublish();
+        doThrow(new IllegalStateException("feed unavailable"))
+                .when(h.indexTasks)
+                .calculateAndPublish();
         h.owner.start();
         assertThatThrownBy(h.scheduled.get(3).task()::run).hasMessage("feed unavailable");
         assertThat(h.scheduled).hasSize(6);
@@ -85,21 +93,27 @@ class PriceMaintenanceSchedulingTest {
     }
 
     private record Scheduled(Runnable task, Instant when, ScheduledFuture<?> future) {}
+
     private static final class Harness {
         final List<Scheduled> scheduled = new CopyOnWriteArrayList<>();
         final IndexPriceMaintenanceTask indexTasks = mock(IndexPriceMaintenanceTask.class);
         final MarkPriceMaintenanceTask markTasks = mock(MarkPriceMaintenanceTask.class);
         final IndexPriceProperties index = new IndexPriceProperties();
         final PriceMaintenanceScheduling owner;
+
         Harness() {
             var scheduler = mock(TaskScheduler.class);
             when(scheduler.getClock()).thenReturn(Clock.systemUTC());
-            when(scheduler.schedule(any(Runnable.class), any(Instant.class))).thenAnswer(call -> {
-                var future = mock(ScheduledFuture.class);
-                scheduled.add(new Scheduled(call.getArgument(0), call.getArgument(1), future));
-                return future;
-            });
-            owner = new PriceMaintenanceScheduling(scheduler, indexTasks, markTasks, index, new MarkPriceProperties());
+            when(scheduler.schedule(any(Runnable.class), any(Instant.class)))
+                    .thenAnswer(call -> {
+                        var future = mock(ScheduledFuture.class);
+                        scheduled.add(
+                                new Scheduled(call.getArgument(0), call.getArgument(1), future));
+                        return future;
+                    });
+            owner =
+                    new PriceMaintenanceScheduling(
+                            scheduler, indexTasks, markTasks, index, new MarkPriceProperties());
         }
     }
 }

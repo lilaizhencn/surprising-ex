@@ -1,30 +1,26 @@
 package com.surprising.aeron.config;
 
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 固定拓扑默认值、有限配置选择及给定非法输入的构造校验测试。
- */
+import org.junit.jupiter.api.Test;
+
+/** 固定拓扑默认值、有限配置选择及给定非法输入的构造校验测试。 */
 class LaneTopologyTest {
 
-    /**
-     * 核对默认一个 Matcher、零独立风险线程、两个账户 Lane 及单分片掩码。
-     */
+    /** 核对默认一个 Matcher、零独立风险线程、两个账户 Lane 及单分片掩码。 */
     @Test
     void productionDefaultsUseMatcherRiskAndAccountLanes() {
         // 本例生产默认拓扑，用于核对实际数量或路由
-        LaneTopology topology = com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
+        LaneTopology topology =
+                com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
 
         assertThat(topology.matchingEngineCount()).isEqualTo(1);
         assertThat(topology.matcherShardMask()).isZero();
         assertThat(topology.accountLaneCount()).isEqualTo(2);
     }
 
-    /**
-     * 分别把账户数配置为二和八，核对实际拓扑读取，并在 finally 恢复原属性。
-     */
+    /** 分别把账户数配置为二和八，核对实际拓扑读取，并在 finally 恢复原属性。 */
     @Test
     void accountLaneCountIsConfigurable() {
         // 账户 Lane 数量配置的 JVM 属性名
@@ -42,13 +38,12 @@ class LaneTopologyTest {
         }
     }
 
-    /**
-     * 单 Matcher 下两个标的都路由零，重复用户路由保持一致且账户掩码只有一位；未验证多分片分布。
-     */
+    /** 单 Matcher 下两个标的都路由零，重复用户路由保持一致且账户掩码只有一位；未验证多分片分布。 */
     @Test
     void stableIdsRouteDeterministically() {
         // 本例生产默认拓扑，用于核对实际数量或路由
-        LaneTopology topology = com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
+        LaneTopology topology =
+                com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
 
         assertThat(topology.matcherShardId(101)).isZero();
         assertThat(topology.matcherShardId(202)).isZero();
@@ -56,14 +51,14 @@ class LaneTopologyTest {
         assertThat(Long.bitCount(topology.accountLaneMask(9_001))).isEqualTo(1);
     }
 
-    /**
-     * 分别验证 Matcher 或账户 Lane 数量不是二次幂时拒绝构造。
-     */
+    /** 分别验证 Matcher 或账户 Lane 数量不是二次幂时拒绝构造。 */
     @Test
     void rejectsNonPowerOfTwoCounts() {
-        assertThatThrownBy(() -> new LaneTopology(3, 4, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4, 4, 4))
+        assertThatThrownBy(() ->
+                        new LaneTopology(3, 4, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4, 4, 4))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new LaneTopology(4, 3, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4, 4, 4))
+        assertThatThrownBy(() ->
+                        new LaneTopology(4, 3, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4, 4, 4))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

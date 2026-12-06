@@ -1,6 +1,7 @@
 package com.surprising.gateway.provider.auth.state;
 
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -13,17 +14,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Postgres → Valkey 的低频同步：登录、管理员改状态/角色/权限、封禁 IP/设备、API Key 增删改时，
- * 从 Postgres 读出最新持久配置写入 Valkey。普通身份校验不会调用这里；不存储或恢复登录会话。
- * 只用 JpaSqlOperations 直接查询，避免和各个仓储互相依赖。
- * 发布用户状态时在独立可写事务里先锁 gateway_users 行，再读最新已提交配置并写入 Valkey，避免并发旧读覆盖新状态。
+ * Postgres → Valkey 的低频同步：登录、管理员改状态/角色/权限、封禁 IP/设备、API Key 增删改时， 从 Postgres 读出最新持久配置写入
+ * Valkey。普通身份校验不会调用这里；不存储或恢复登录会话。 只用 JpaSqlOperations 直接查询，避免和各个仓储互相依赖。 发布用户状态时在独立可写事务里先锁
+ * gateway_users 行，再读最新已提交配置并写入 Valkey，避免并发旧读覆盖新状态。
  */
 @Component
 public class AuthStateSync {
@@ -34,34 +33,47 @@ public class AuthStateSync {
     private final AuthState state;
     private final GatewayProperties properties;
     private final TransactionTemplate write;
-    private final java.util.concurrent.ConcurrentHashMap<String,Runnable> pending=new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<String, Runnable> pending =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private volatile long retryAt;
 
     /** 已提交的持久配置同步失败会显式报错，并在后台重试；普通身份读取不回库。 */
-    private void synchronize(String key,Runnable action) {
-        pending.put(key,action);
-        try { action.run();pending.remove(key,action); }
-        catch(RuntimeException failure) { retryAt=System.nanoTime()+5_000_000_000L;throw failure; }
+    private void synchronize(String key, Runnable action) {
+        pending.put(key, action);
+        try {
+            action.run();
+            pending.remove(key, action);
+        } catch (RuntimeException failure) {
+            retryAt = System.nanoTime() + 5_000_000_000L;
+            throw failure;
+        }
     }
 
-    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=1000)
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1000)
     public void retryPendingConfiguration() {
-        if(System.nanoTime()<retryAt) return;
-        int count=0;
-        for(var entry:pending.entrySet()) {
-            if(count++>=100) break;
-            try { entry.getValue().run();pending.remove(entry.getKey(),entry.getValue()); }
-            catch(RuntimeException unavailable) {
-                retryAt=System.nanoTime()+5_000_000_000L;
-                log.warn("persistent auth configuration synchronization pending; retrying after store recovery");
+        if (System.nanoTime() < retryAt) return;
+        int count = 0;
+        for (var entry : pending.entrySet()) {
+            if (count++ >= 100) break;
+            try {
+                entry.getValue().run();
+                pending.remove(entry.getKey(), entry.getValue());
+            } catch (RuntimeException unavailable) {
+                retryAt = System.nanoTime() + 5_000_000_000L;
+                log.warn(
+                        "persistent auth configuration synchronization pending; retrying after"
+                                + " store recovery");
                 return;
             }
         }
     }
 
     @Autowired
-    public AuthStateSync(JpaSqlOperations jdbc, AuthState state, GatewayProperties properties,
-                         PlatformTransactionManager transactions) {
+    public AuthStateSync(
+            JpaSqlOperations jdbc,
+            AuthState state,
+            GatewayProperties properties,
+            PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.state = state;
         this.properties = properties;
@@ -72,18 +84,25 @@ public class AuthStateSync {
     }
 
     private void afterCommit(Runnable action) {
-        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                    new org.springframework.transaction.support.TransactionSynchronization() {
-                        @Override public void afterCommit() { action.run(); }
-                    });
+        if (org.springframework.transaction.support.TransactionSynchronizationManager
+                .isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager
+                    .registerSynchronization(
+                            new org.springframework.transaction.support
+                                    .TransactionSynchronization() {
+                                @Override
+                                public void afterCommit() {
+                                    action.run();
+                                }
+                            });
         } else action.run();
     }
 
     /** 读取用户最新状态；事务提交后才发布到 Valkey。 */
     public Optional<UserState> reloadUser(long userId) {
-        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-            afterCommit(() -> synchronize("user:"+userId,() -> loadUser(userId)));
+        if (org.springframework.transaction.support.TransactionSynchronizationManager
+                .isSynchronizationActive()) {
+            afterCommit(() -> synchronize("user:" + userId, () -> loadUser(userId)));
             return Optional.empty();
         }
         return loadUser(userId);
@@ -94,72 +113,129 @@ public class AuthStateSync {
     }
 
     private Optional<UserState> loadUserLocked(long userId) {
-        jdbc.query("SELECT user_id FROM gateway_users WHERE user_id = ? FOR UPDATE", rs -> {}, userId);
-        var rows = jdbc.query("""
-                SELECT username, email, display_name, created_at, status FROM gateway_users WHERE user_id = ?
-                """, (rs, row) -> new Object[]{rs.getString(1), rs.getString(2), rs.getString(3),
-                rs.getTimestamp(4).toInstant(), rs.getString(5)}, userId);
+        jdbc.query(
+                "SELECT user_id FROM gateway_users WHERE user_id = ? FOR UPDATE", rs -> {}, userId);
+        var rows =
+                jdbc.query(
+                        """
+                        SELECT username, email, display_name, created_at, status FROM gateway_users WHERE user_id = ?
+                        """,
+                        (rs, row) ->
+                                new Object[] {
+                                    rs.getString(1),
+                                    rs.getString(2),
+                                    rs.getString(3),
+                                    rs.getTimestamp(4).toInstant(),
+                                    rs.getString(5)
+                                },
+                        userId);
         if (rows.isEmpty()) {
             state.deleteUser(userId);
             return Optional.empty();
         }
         Object[] user = rows.get(0);
-        List<String> roles = jdbc.queryForList("""
-                SELECT r.role_code FROM gateway_user_roles ur JOIN gateway_roles r ON r.role_id = ur.role_id
-                 WHERE ur.user_id = ? ORDER BY r.role_code
-                """, String.class, userId);
+        List<String> roles =
+                jdbc.queryForList(
+                        """
+                        SELECT r.role_code FROM gateway_user_roles ur JOIN gateway_roles r ON r.role_id = ur.role_id
+                         WHERE ur.user_id = ? ORDER BY r.role_code
+                        """,
+                        String.class,
+                        userId);
         if (roles.isEmpty()) roles = List.of("USER");
-        List<String> permissions = jdbc.queryForList("""
-                SELECT DISTINCT p.permission_code
-                  FROM gateway_user_roles ur
-                  JOIN gateway_role_permissions rp ON rp.role_id = ur.role_id
-                  JOIN gateway_permissions p ON p.permission_id = rp.permission_id
-                 WHERE ur.user_id = ? ORDER BY p.permission_code
-                """, String.class, userId);
+        List<String> permissions =
+                jdbc.queryForList(
+                        """
+                        SELECT DISTINCT p.permission_code
+                          FROM gateway_user_roles ur
+                          JOIN gateway_role_permissions rp ON rp.role_id = ur.role_id
+                          JOIN gateway_permissions p ON p.permission_id = rp.permission_id
+                         WHERE ur.user_id = ? ORDER BY p.permission_code
+                        """,
+                        String.class,
+                        userId);
         Set<String> blockedIps = new LinkedHashSet<>();
         Set<String> blockedDevices = new LinkedHashSet<>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT block_type, block_value FROM gateway_user_access_blocks
                  WHERE user_id = ? AND revoked_at IS NULL
-                """, rs -> {
-            if ("IP".equals(rs.getString(1))) blockedIps.add(rs.getString(2));
-            else if ("DEVICE".equals(rs.getString(1))) blockedDevices.add(rs.getString(2));
-        }, userId);
-        boolean hasApiKey = Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM gateway_api_keys WHERE user_id = ? AND status = 'ACTIVE')",
-                Boolean.class, userId));
-        boolean telegramBound = Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM gateway_telegram_identities WHERE user_id = ? AND revoked_at IS NULL)",
-                Boolean.class, userId));
+                """,
+                rs -> {
+                    if ("IP".equals(rs.getString(1))) blockedIps.add(rs.getString(2));
+                    else if ("DEVICE".equals(rs.getString(1))) blockedDevices.add(rs.getString(2));
+                },
+                userId);
+        boolean hasApiKey =
+                Boolean.TRUE.equals(
+                        jdbc.queryForObject(
+                                "SELECT EXISTS(SELECT 1 FROM gateway_api_keys WHERE user_id = ? AND"
+                                        + " status = 'ACTIVE')",
+                                Boolean.class,
+                                userId));
+        boolean telegramBound =
+                Boolean.TRUE.equals(
+                        jdbc.queryForObject(
+                                "SELECT EXISTS(SELECT 1 FROM gateway_telegram_identities WHERE"
+                                        + " user_id = ? AND revoked_at IS NULL)",
+                                Boolean.class,
+                                userId));
         Object[] relation = loadSubAccountRelation(userId);
-        var loaded = new UserState(userId, (String) user[0], (String) user[1], (String) user[2], (Instant) user[3],
-                (String) user[4], roles, permissions, blockedIps, blockedDevices, hasApiKey, telegramBound,
-                (String) relation[0], (String) relation[1], (Long) relation[2]);
+        var loaded =
+                new UserState(
+                        userId,
+                        (String) user[0],
+                        (String) user[1],
+                        (String) user[2],
+                        (Instant) user[3],
+                        (String) user[4],
+                        roles,
+                        permissions,
+                        blockedIps,
+                        blockedDevices,
+                        hasApiKey,
+                        telegramBound,
+                        (String) relation[0],
+                        (String) relation[1],
+                        (Long) relation[2]);
         state.putUser(loaded);
         return Optional.of(loaded);
     }
 
     private Object[] loadSubAccountRelation(long userId) {
-        var rows = jdbc.query("""
-                SELECT status, permissions, parent_user_id FROM gateway_sub_account_relations WHERE sub_user_id = ?
-                """, (rs, row) -> {
-            long parent = rs.getLong(3);
-            return new Object[]{rs.getString(1), rs.getString(2), rs.wasNull() || parent <= 0 ? null : parent};
-        }, userId);
-        return rows.isEmpty() ? new Object[]{null, null, null} : rows.get(0);
+        var rows =
+                jdbc.query(
+                        """
+                        SELECT status, permissions, parent_user_id FROM gateway_sub_account_relations WHERE sub_user_id = ?
+                        """,
+                        (rs, row) -> {
+                            long parent = rs.getLong(3);
+                            return new Object[] {
+                                rs.getString(1),
+                                rs.getString(2),
+                                rs.wasNull() || parent <= 0 ? null : parent
+                            };
+                        },
+                        userId);
+        return rows.isEmpty() ? new Object[] {null, null, null} : rows.get(0);
     }
 
     /** 仅用于已经提交的绑定回调；独立可写事务里锁行后再发布，避免只读事务中 FOR UPDATE。 */
-    public void reloadCommittedUser(long userId) { synchronize("user:"+userId,() -> loadUser(userId)); }
+    public void reloadCommittedUser(long userId) {
+        synchronize("user:" + userId, () -> loadUser(userId));
+    }
 
     /** 角色权限变更：拥有该角色的用户批量读取后写入 Valkey，避免按用户 N+1 查询。 */
     public void roleChanged(long roleId) {
-        List<Long> userIds = jdbc.queryForList("SELECT user_id FROM gateway_user_roles WHERE role_id = ?",
-                Long.class, roleId);
+        List<Long> userIds =
+                jdbc.queryForList(
+                        "SELECT user_id FROM gateway_user_roles WHERE role_id = ?",
+                        Long.class,
+                        roleId);
         if (userIds.isEmpty()) {
             return;
         }
-        afterCommit(() -> synchronize("role:"+roleId,() -> reloadUsers(userIds)));
+        afterCommit(() -> synchronize("role:" + roleId, () -> reloadUsers(userIds)));
     }
 
     private void reloadUsers(List<Long> userIds) {
@@ -173,76 +249,124 @@ public class AuthStateSync {
         String placeholders = String.join(",", java.util.Collections.nCopies(userIds.size(), "?"));
         Object[] args = userIds.toArray();
 
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT user_id FROM gateway_users WHERE user_id IN (%s) ORDER BY user_id FOR UPDATE
-                """.formatted(placeholders), rs -> {}, args);
+                """
+                        .formatted(placeholders),
+                rs -> {},
+                args);
 
         var users = new java.util.LinkedHashMap<Long, Object[]>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT user_id, username, email, display_name, created_at, status
                   FROM gateway_users WHERE user_id IN (%s)
-                """.formatted(placeholders), rs -> {
-            users.put(rs.getLong(1), new Object[]{
-                    rs.getString(2), rs.getString(3), rs.getString(4),
-                    rs.getTimestamp(5).toInstant(), rs.getString(6)
-            });
-        }, args);
+                """
+                        .formatted(placeholders),
+                rs -> {
+                    users.put(
+                            rs.getLong(1),
+                            new Object[] {
+                                rs.getString(2),
+                                rs.getString(3),
+                                rs.getString(4),
+                                rs.getTimestamp(5).toInstant(),
+                                rs.getString(6)
+                            });
+                },
+                args);
 
         var rolesByUser = new java.util.HashMap<Long, List<String>>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT ur.user_id, r.role_code
                   FROM gateway_user_roles ur JOIN gateway_roles r ON r.role_id = ur.role_id
                  WHERE ur.user_id IN (%s) ORDER BY ur.user_id, r.role_code
-                """.formatted(placeholders), rs -> {
-            rolesByUser.computeIfAbsent(rs.getLong(1), ignored -> new ArrayList<>()).add(rs.getString(2));
-        }, args);
+                """
+                        .formatted(placeholders),
+                rs -> {
+                    rolesByUser
+                            .computeIfAbsent(rs.getLong(1), ignored -> new ArrayList<>())
+                            .add(rs.getString(2));
+                },
+                args);
 
         var permsByUser = new java.util.HashMap<Long, List<String>>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT DISTINCT ur.user_id, p.permission_code
                   FROM gateway_user_roles ur
                   JOIN gateway_role_permissions rp ON rp.role_id = ur.role_id
                   JOIN gateway_permissions p ON p.permission_id = rp.permission_id
                  WHERE ur.user_id IN (%s) ORDER BY ur.user_id, p.permission_code
-                """.formatted(placeholders), rs -> {
-            permsByUser.computeIfAbsent(rs.getLong(1), ignored -> new ArrayList<>()).add(rs.getString(2));
-        }, args);
+                """
+                        .formatted(placeholders),
+                rs -> {
+                    permsByUser
+                            .computeIfAbsent(rs.getLong(1), ignored -> new ArrayList<>())
+                            .add(rs.getString(2));
+                },
+                args);
 
         var blockedIpsByUser = new java.util.HashMap<Long, Set<String>>();
         var blockedDevicesByUser = new java.util.HashMap<Long, Set<String>>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT user_id, block_type, block_value FROM gateway_user_access_blocks
                  WHERE user_id IN (%s) AND revoked_at IS NULL
-                """.formatted(placeholders), rs -> {
-            long uid = rs.getLong(1);
-            String type = rs.getString(2);
-            if ("IP".equals(type)) blockedIpsByUser.computeIfAbsent(uid, ignored -> new LinkedHashSet<>()).add(rs.getString(3));
-            else if ("DEVICE".equals(type)) blockedDevicesByUser.computeIfAbsent(uid, ignored -> new LinkedHashSet<>()).add(rs.getString(3));
-        }, args);
+                """
+                        .formatted(placeholders),
+                rs -> {
+                    long uid = rs.getLong(1);
+                    String type = rs.getString(2);
+                    if ("IP".equals(type))
+                        blockedIpsByUser
+                                .computeIfAbsent(uid, ignored -> new LinkedHashSet<>())
+                                .add(rs.getString(3));
+                    else if ("DEVICE".equals(type))
+                        blockedDevicesByUser
+                                .computeIfAbsent(uid, ignored -> new LinkedHashSet<>())
+                                .add(rs.getString(3));
+                },
+                args);
 
         var activeApiKeyUsers = new java.util.HashSet<Long>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT DISTINCT user_id FROM gateway_api_keys WHERE user_id IN (%s) AND status = 'ACTIVE'
-                """.formatted(placeholders), rs -> {
-            activeApiKeyUsers.add(rs.getLong(1));
-        }, args);
+                """
+                        .formatted(placeholders),
+                rs -> {
+                    activeApiKeyUsers.add(rs.getLong(1));
+                },
+                args);
 
         var telegramUsers = new java.util.HashSet<Long>();
-        jdbc.query("SELECT DISTINCT user_id FROM gateway_telegram_identities WHERE user_id IN (%s) AND revoked_at IS NULL".formatted(placeholders),
-                rs -> { telegramUsers.add(rs.getLong(1)); }, args);
+        jdbc.query(
+                "SELECT DISTINCT user_id FROM gateway_telegram_identities WHERE user_id IN (%s) AND revoked_at IS NULL"
+                        .formatted(placeholders),
+                rs -> {
+                    telegramUsers.add(rs.getLong(1));
+                },
+                args);
 
         var subStatusByUser = new java.util.HashMap<Long, String>();
         var subPermissionsByUser = new java.util.HashMap<Long, String>();
         var subParentByUser = new java.util.HashMap<Long, Long>();
-        jdbc.query("""
+        jdbc.query(
+                """
                 SELECT sub_user_id, status, permissions, parent_user_id FROM gateway_sub_account_relations
                  WHERE sub_user_id IN (%s)
-                """.formatted(placeholders), rs -> {
-            subStatusByUser.put(rs.getLong(1), rs.getString(2));
-            subPermissionsByUser.put(rs.getLong(1), rs.getString(3));
-            long parent = rs.getLong(4);
-            if (!rs.wasNull() && parent > 0) subParentByUser.put(rs.getLong(1), parent);
-        }, args);
+                """
+                        .formatted(placeholders),
+                rs -> {
+                    subStatusByUser.put(rs.getLong(1), rs.getString(2));
+                    subPermissionsByUser.put(rs.getLong(1), rs.getString(3));
+                    long parent = rs.getLong(4);
+                    if (!rs.wasNull() && parent > 0) subParentByUser.put(rs.getLong(1), parent);
+                },
+                args);
 
         for (Long userId : userIds) {
             Object[] user = users.get(userId);
@@ -254,18 +378,30 @@ public class AuthStateSync {
             List<String> perms = permsByUser.getOrDefault(userId, List.of());
             Set<String> blockedIps = blockedIpsByUser.getOrDefault(userId, Set.of());
             Set<String> blockedDevices = blockedDevicesByUser.getOrDefault(userId, Set.of());
-            UserState loaded = new UserState(userId, (String) user[0], (String) user[1], (String) user[2],
-                    (Instant) user[3], (String) user[4], roles, perms, blockedIps, blockedDevices,
-                    activeApiKeyUsers.contains(userId), telegramUsers.contains(userId),
-                    subStatusByUser.get(userId), subPermissionsByUser.get(userId),
-                    subParentByUser.get(userId));
+            UserState loaded =
+                    new UserState(
+                            userId,
+                            (String) user[0],
+                            (String) user[1],
+                            (String) user[2],
+                            (Instant) user[3],
+                            (String) user[4],
+                            roles,
+                            perms,
+                            blockedIps,
+                            blockedDevices,
+                            activeApiKeyUsers.contains(userId),
+                            telegramUsers.contains(userId),
+                            subStatusByUser.get(userId),
+                            subPermissionsByUser.get(userId),
+                            subParentByUser.get(userId));
             state.putUser(loaded);
         }
     }
 
     /** API Key 创建、修改或撤销：有效就写入，否则删除；同时刷新所属用户。 */
     public void apiKeyChanged(String apiKey) {
-        afterCommit(() -> synchronize("apikey:"+apiKey,() -> loadApiKey(apiKey)));
+        afterCommit(() -> synchronize("apikey:" + apiKey, () -> loadApiKey(apiKey)));
     }
 
     private void loadApiKey(String apiKey) {
@@ -273,19 +409,36 @@ public class AuthStateSync {
     }
 
     private void loadApiKeyLocked(String apiKey) {
-        var rows = jdbc.query("""
-                SELECT api_key_id, user_id, permissions, ip_allowlist, secret_ciphertext, status
-                  FROM gateway_api_keys WHERE api_key = ? FOR UPDATE
-                """, (rs, row) -> new Object[]{rs.getObject(1, UUID.class), rs.getLong(2), rs.getString(3),
-                rs.getString(4), rs.getString(5), rs.getString(6)}, apiKey);
+        var rows =
+                jdbc.query(
+                        """
+                        SELECT api_key_id, user_id, permissions, ip_allowlist, secret_ciphertext, status
+                          FROM gateway_api_keys WHERE api_key = ? FOR UPDATE
+                        """,
+                        (rs, row) ->
+                                new Object[] {
+                                    rs.getObject(1, UUID.class),
+                                    rs.getLong(2),
+                                    rs.getString(3),
+                                    rs.getString(4),
+                                    rs.getString(5),
+                                    rs.getString(6)
+                                },
+                        apiKey);
         if (rows.isEmpty()) {
             state.deleteApiKey(apiKey);
             return;
         }
         Object[] row = rows.get(0);
         if ("ACTIVE".equals(row[5])) {
-            state.putApiKey(new ApiKeyState(apiKey, (UUID) row[0], (Long) row[1], (String) row[2],
-                    (String) row[3], (String) row[4]));
+            state.putApiKey(
+                    new ApiKeyState(
+                            apiKey,
+                            (UUID) row[0],
+                            (Long) row[1],
+                            (String) row[2],
+                            (String) row[3],
+                            (String) row[4]));
         } else {
             state.deleteApiKey(apiKey);
         }
@@ -300,23 +453,47 @@ public class AuthStateSync {
     }
 
     public void syncPersistentState() {
-        record KeyConfig(String key, UUID id, long userId, String permissions, String ips, String secret, String status) {}
+        record KeyConfig(
+                String key,
+                UUID id,
+                long userId,
+                String permissions,
+                String ips,
+                String secret,
+                String status) {}
         String after = "";
         while (true) {
-            var keys = jdbc.query("""
-                    SELECT api_key,api_key_id,user_id,permissions,ip_allowlist,secret_ciphertext,status
-                    FROM gateway_api_keys WHERE api_key > ? ORDER BY api_key LIMIT 500
-                    """, (rs,row)->new KeyConfig(rs.getString(1),rs.getObject(2,UUID.class),rs.getLong(3),
-                    rs.getString(4),rs.getString(5),rs.getString(6),rs.getString(7)),after);
+            var keys =
+                    jdbc.query(
+                            """
+                            SELECT api_key,api_key_id,user_id,permissions,ip_allowlist,secret_ciphertext,status
+                            FROM gateway_api_keys WHERE api_key > ? ORDER BY api_key LIMIT 500
+                            """,
+                            (rs, row) ->
+                                    new KeyConfig(
+                                            rs.getString(1),
+                                            rs.getObject(2, UUID.class),
+                                            rs.getLong(3),
+                                            rs.getString(4),
+                                            rs.getString(5),
+                                            rs.getString(6),
+                                            rs.getString(7)),
+                            after);
             if (keys.isEmpty()) break;
-            for (KeyConfig key:keys) loadApiKey(key.key());
+            for (KeyConfig key : keys) loadApiKey(key.key());
             after = keys.get(keys.size() - 1).key();
         }
         after = "";
         while (true) {
             record Binding(String subject, long userId, boolean revoked) {}
-            var bindings = jdbc.query("SELECT subject, user_id, revoked_at IS NOT NULL FROM gateway_telegram_identities WHERE subject > ? ORDER BY subject LIMIT 500",
-                    (rs, row) -> new Binding(rs.getString(1), rs.getLong(2), rs.getBoolean(3)), after);
+            var bindings =
+                    jdbc.query(
+                            "SELECT subject, user_id, revoked_at IS NOT NULL FROM"
+                                + " gateway_telegram_identities WHERE subject > ? ORDER BY subject"
+                                + " LIMIT 500",
+                            (rs, row) ->
+                                    new Binding(rs.getString(1), rs.getLong(2), rs.getBoolean(3)),
+                            after);
             if (bindings.isEmpty()) break;
             reloadUsers(bindings.stream().map(Binding::userId).distinct().toList());
             for (Binding binding : bindings) {

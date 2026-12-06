@@ -10,80 +10,184 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import java.util.Comparator;
 
-/**
- * 订单下单、改单与撤单请求的纯参数校验及标准化。
- */
+/** 订单下单、改单与撤单请求的纯参数校验及标准化。 */
 final class OrderRequestNormalizer {
-    private OrderRequestNormalizer() {
+    private OrderRequestNormalizer() {}
+
+    static void requireBatchSize(int size, int max, String field) {
+        Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]");
     }
-    static void requireBatchSize(int size, int max, String field) { Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]"); }
+
     static <T> T terminalBatchResult(OrderCommandReceipt receipt, Class<T> type) {
-        if (type.isInstance(receipt.result())) { return type.cast(receipt.result()); }
-        if ("RESULT_UNKNOWN".equals(receipt.code())) { throw new com.surprising.aeron.client.ResultUnknownException(receipt.commandId(), receipt.message()); }
+        if (type.isInstance(receipt.result())) {
+            return type.cast(receipt.result());
+        }
+        if ("RESULT_UNKNOWN".equals(receipt.code())) {
+            throw new com.surprising.aeron.client.ResultUnknownException(
+                    receipt.commandId(), receipt.message());
+        }
         if ("NOT_ACCEPTED".equals(receipt.outcome())) {
-            throw new CoreCommandOutcome.NotAcceptedException(new CoreCommandOutcome.NotAccepted(CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
+            throw new CoreCommandOutcome.NotAcceptedException(
+                    new CoreCommandOutcome.NotAccepted(
+                            CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
                             receipt.rawOfferResult() == null ? 0L : receipt.rawOfferResult()));
         }
         throw new IllegalStateException(receipt.code() + ": batch result is unavailable");
     }
-    static void validateCancelRequest(CancelOrderRequest request) { Guards.rejectIf(request == null || request.userId() <= 0L || request.orderId() <= 0L, "userId and orderId must be positive"); }
-    static PlaceOrderRequest normalize(PlaceOrderRequest request, ProductLine currentProductLine, MatchingMarketDataService bboOrderBook) {
+
+    static void validateCancelRequest(CancelOrderRequest request) {
+        Guards.rejectIf(
+                request == null || request.userId() <= 0L || request.orderId() <= 0L,
+                "userId and orderId must be positive");
+    }
+
+    static PlaceOrderRequest normalize(
+            PlaceOrderRequest request,
+            ProductLine currentProductLine,
+            MatchingMarketDataService bboOrderBook) {
         Guards.requireNonNull(request, "order request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
-        if (request.side() == null || request.orderType() == null || request.timeInForce() == null) { throw new IllegalArgumentException("side, orderType and timeInForce are required"); }
-        Guards.rejectIf(request.priceTicks() < 0 || request.quantitySteps() <= 0, "priceTicks must be non-negative and quantitySteps must be positive");
+        if (request.side() == null
+                || request.orderType() == null
+                || request.timeInForce() == null) {
+            throw new IllegalArgumentException("side, orderType and timeInForce are required");
+        }
+        Guards.rejectIf(
+                request.priceTicks() < 0 || request.quantitySteps() <= 0,
+                "priceTicks must be non-negative and quantitySteps must be positive");
         String clientOrderId = normalizeClientOrderId(request.clientOrderId());
         String instrumentId = normalizeInstrumentId(request.instrumentId());
         long priceTicks = resolveLimitPrice(request, instrumentId, bboOrderBook);
         PositionSide positionSide = PositionSide.defaultIfNull(request.positionSide());
-        Guards.rejectIf(currentProductLine == ProductLine.SPOT && positionSide.isHedgeSide(), "现货订单不支持 LONG/SHORT 仓位方向");
+        Guards.rejectIf(
+                currentProductLine == ProductLine.SPOT && positionSide.isHedgeSide(),
+                "现货订单不支持 LONG/SHORT 仓位方向");
         MarginMode marginMode = MarginMode.defaultIfNull(request.marginMode());
-        boolean reduceOnly = request.reduceOnly() || positionSide.isHedgeSide() && positionSide.isClosingSide(request.side());
-        if (request.bboPriceMode() == null && clientOrderId.equals(request.clientOrderId()) && instrumentId.equals(request.instrumentId()) && priceTicks == request.priceTicks()
-                && marginMode == request.marginMode() && positionSide == request.positionSide() && reduceOnly == request.reduceOnly()) {
+        boolean reduceOnly =
+                request.reduceOnly()
+                        || positionSide.isHedgeSide() && positionSide.isClosingSide(request.side());
+        if (request.bboPriceMode() == null
+                && clientOrderId.equals(request.clientOrderId())
+                && instrumentId.equals(request.instrumentId())
+                && priceTicks == request.priceTicks()
+                && marginMode == request.marginMode()
+                && positionSide == request.positionSide()
+                && reduceOnly == request.reduceOnly()) {
             return request;
         }
-        return new PlaceOrderRequest(request.userId(), clientOrderId, instrumentId, request.side(), request.orderType(),
-                request.timeInForce(), priceTicks, request.quantitySteps(), marginMode, positionSide, reduceOnly, request.postOnly(), null,
-                request.takeProfitPriceTicks(), request.stopLossPriceTicks(), request.tpSlPriceSource(), request.stpMode());
+        return new PlaceOrderRequest(
+                request.userId(),
+                clientOrderId,
+                instrumentId,
+                request.side(),
+                request.orderType(),
+                request.timeInForce(),
+                priceTicks,
+                request.quantitySteps(),
+                marginMode,
+                positionSide,
+                reduceOnly,
+                request.postOnly(),
+                null,
+                request.takeProfitPriceTicks(),
+                request.stopLossPriceTicks(),
+                request.tpSlPriceSource(),
+                request.stpMode());
     }
-    private static long resolveLimitPrice(PlaceOrderRequest request, String instrumentId, MatchingMarketDataService bboOrderBook) {
+
+    private static long resolveLimitPrice(
+            PlaceOrderRequest request,
+            String instrumentId,
+            MatchingMarketDataService bboOrderBook) {
         var mode = request.bboPriceMode();
-        if (mode == null) { return request.priceTicks(); }
-        Guards.rejectIf(request.orderType() != OrderType.LIMIT || request.priceTicks() != 0, "BBO requires a LIMIT order with priceTicks=0");
+        if (mode == null) {
+            return request.priceTicks();
+        }
+        Guards.rejectIf(
+                request.orderType() != OrderType.LIMIT || request.priceTicks() != 0,
+                "BBO requires a LIMIT order with priceTicks=0");
         Guards.rejectStateIf(bboOrderBook == null, "BBO order book is unavailable");
         boolean buyBook = (request.side() == OrderSide.BUY) == mode.sameSide();
         var bookSide = buyBook ? CoreOrderSide.BUY : CoreOrderSide.SELL;
         var book = bboOrderBook.orderBookSnapshot(instrumentId, mode.depth());
-        var prices = (buyBook ? book.bids() : book.asks()).stream().filter(level -> level.quantitySteps() > 0 && level.priceTicks() > 0)
-                .map(OrderBookLevel::priceTicks).distinct().sorted(buyBook ? Comparator.reverseOrder() : Comparator.naturalOrder()).toList();
-        if (prices.size() < mode.depth()) { throw new IllegalArgumentException("BBO_DEPTH_UNAVAILABLE: requested " + mode.depth() + " levels on " + bookSide + ", available " + prices.size()); }
+        var prices =
+                (buyBook ? book.bids() : book.asks())
+                        .stream()
+                                .filter(level ->
+                                        level.quantitySteps() > 0 && level.priceTicks() > 0)
+                                .map(OrderBookLevel::priceTicks)
+                                .distinct()
+                                .sorted(
+                                        buyBook
+                                                ? Comparator.reverseOrder()
+                                                : Comparator.naturalOrder())
+                                .toList();
+        if (prices.size() < mode.depth()) {
+            throw new IllegalArgumentException(
+                    "BBO_DEPTH_UNAVAILABLE: requested "
+                            + mode.depth()
+                            + " levels on "
+                            + bookSide
+                            + ", available "
+                            + prices.size());
+        }
         return prices.get(mode.depth() - 1);
     }
+
     static AmendOrderRequest normalizeAmend(AmendOrderRequest request) {
         Guards.requireNonNull(request, "amend order request is required");
-        Guards.rejectIf(request.userId() <= 0 || request.orderId() <= 0, "userId and orderId must be positive");
+        Guards.rejectIf(
+                request.userId() <= 0 || request.orderId() <= 0,
+                "userId and orderId must be positive");
         String newClientOrderId = normalizeClientOrderId(request.newClientOrderId());
-        Guards.rejectIf(request.priceTicks() != null && request.priceTicks() <= 0, "priceTicks must be positive for amend");
-        Guards.rejectIf(request.quantitySteps() != null && request.quantitySteps() <= 0, "quantitySteps must be positive for amend");
-        if (request.priceTicks() == null && request.quantitySteps() == null && request.timeInForce() == null && request.postOnly() == null) {
-            throw new IllegalArgumentException("amend request must change price, quantity, timeInForce or postOnly");
+        Guards.rejectIf(
+                request.priceTicks() != null && request.priceTicks() <= 0,
+                "priceTicks must be positive for amend");
+        Guards.rejectIf(
+                request.quantitySteps() != null && request.quantitySteps() <= 0,
+                "quantitySteps must be positive for amend");
+        if (request.priceTicks() == null
+                && request.quantitySteps() == null
+                && request.timeInForce() == null
+                && request.postOnly() == null) {
+            throw new IllegalArgumentException(
+                    "amend request must change price, quantity, timeInForce or postOnly");
         }
-        Guards.rejectIf(request.timeInForce() == TimeInForce.IOC || request.timeInForce() == TimeInForce.FOK, "amended resting order requires GTC or GTX");
-        return new AmendOrderRequest(request.userId(), request.orderId(), newClientOrderId, request.priceTicks(), request.quantitySteps(), request.timeInForce(), request.postOnly(), request.clientRequestId());
+        Guards.rejectIf(
+                request.timeInForce() == TimeInForce.IOC
+                        || request.timeInForce() == TimeInForce.FOK,
+                "amended resting order requires GTC or GTX");
+        return new AmendOrderRequest(
+                request.userId(),
+                request.orderId(),
+                newClientOrderId,
+                request.priceTicks(),
+                request.quantitySteps(),
+                request.timeInForce(),
+                request.postOnly(),
+                request.clientRequestId());
     }
+
     static String normalizeInstrumentId(String instrumentId) {
         Guards.requireNonBlank(instrumentId, "instrumentId is required");
         String normalized = instrumentId.trim().toUpperCase();
-        Guards.rejectIf(!InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
+        Guards.rejectIf(
+                !InstrumentIds.valid(normalized), () -> "invalid instrumentId: " + instrumentId);
         return normalized;
     }
+
     static String normalizeClientOrderId(String clientOrderId) {
         String normalized = emptyToNull(clientOrderId);
         Guards.requireNonNull(normalized, "clientOrderId is required");
         Guards.rejectIf(normalized.length() > 64, "clientOrderId length must be <= 64");
         return normalized;
     }
-    static void requireOrderId(long orderId) { Guards.rejectIf(orderId <= 0, "orderId must be positive"); }
-    private static String emptyToNull(String value) { return Guards.isBlank(value) ? null : value.trim(); }
+
+    static void requireOrderId(long orderId) {
+        Guards.rejectIf(orderId <= 0, "orderId must be positive");
+    }
+
+    private static String emptyToNull(String value) {
+        return Guards.isBlank(value) ? null : value.trim();
+    }
 }

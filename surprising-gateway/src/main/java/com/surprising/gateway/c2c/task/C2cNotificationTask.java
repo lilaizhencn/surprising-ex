@@ -9,7 +9,15 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
 public class C2cNotificationTask {
     private final C2cNotificationService notifications;
-    public C2cNotificationTask(C2cNotificationService notifications) { this.notifications = notifications; }
-    @Scheduled(fixedDelayString = "${surprising.c2c.notification-delay-ms:5000}", scheduler = "taskScheduler")
-    public void tick() { notifications.processBatch(); }
+
+    public C2cNotificationTask(C2cNotificationService notifications) {
+        this.notifications = notifications;
+    }
+
+    @Scheduled(
+            fixedDelayString = "${surprising.c2c.notification-delay-ms:5000}",
+            scheduler = "taskScheduler")
+    public void tick() {
+        notifications.processBatch();
+    }
 }

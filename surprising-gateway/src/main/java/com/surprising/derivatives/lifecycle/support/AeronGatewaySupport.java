@@ -7,25 +7,64 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.util.UUID;
 
-/** Shared Aeron Core query/command response validation helpers for derivatives lifecycle gateways. */
+/**
+ * Shared Aeron Core query/command response validation helpers for derivatives lifecycle gateways.
+ */
 public final class AeronGatewaySupport {
-    private AeronGatewaySupport() {
+    private AeronGatewaySupport() {}
+
+    public static CoreResponse queryOk(
+            AeronClientPool clients, CoreMessageType type, byte[] payload, String errorSuffix) {
+        return queryOk(clients, type, payload, false, errorSuffix);
     }
-    public static CoreResponse queryOk(AeronClientPool clients, CoreMessageType type, byte[] payload, String errorSuffix) { return queryOk(clients, type, payload, false, errorSuffix); }
-    public static CoreResponse queryOk(AeronClientPool clients, CoreMessageType type, byte[] payload, boolean requireNoResultCode, String errorSuffix) {
+
+    public static CoreResponse queryOk(
+            AeronClientPool clients,
+            CoreMessageType type,
+            byte[] payload,
+            boolean requireNoResultCode,
+            String errorSuffix) {
         CoreResponse response = clients.query(type, UUID.randomUUID(), 0, payload);
-        Guards.rejectStateIf(response.status() != ResponseStatus.OK || (requireNoResultCode && response.resultCode() != CoreResultCode.NONE), () -> response.resultCode() + ": " + errorSuffix);
+        Guards.rejectStateIf(
+                response.status() != ResponseStatus.OK
+                        || (requireNoResultCode && response.resultCode() != CoreResultCode.NONE),
+                () -> response.resultCode() + ": " + errorSuffix);
         return response;
     }
-    public static CoreLiquidationWorkView queryLiquidationWork(AeronClientPool clients, ProductLine productLine, CoreLiquidationWorkView.Purpose purpose,
-                                                               long afterLiquidationId, int limit, int maxBytes, boolean requireNoResultCode, String errorSuffix) {
-        CoreResponse response = queryOk(clients, CoreMessageType.LIQUIDATION_WORK_QUERY,
-                CoreLiquidationWorkCodec.encodeQuery(productLine, purpose, afterLiquidationId, limit, maxBytes), requireNoResultCode, errorSuffix);
+
+    public static CoreLiquidationWorkView queryLiquidationWork(
+            AeronClientPool clients,
+            ProductLine productLine,
+            CoreLiquidationWorkView.Purpose purpose,
+            long afterLiquidationId,
+            int limit,
+            int maxBytes,
+            boolean requireNoResultCode,
+            String errorSuffix) {
+        CoreResponse response =
+                queryOk(
+                        clients,
+                        CoreMessageType.LIQUIDATION_WORK_QUERY,
+                        CoreLiquidationWorkCodec.encodeQuery(
+                                productLine, purpose, afterLiquidationId, limit, maxBytes),
+                        requireNoResultCode,
+                        errorSuffix);
         return CoreLiquidationWorkCodec.decodeWork(response.data());
     }
-    public static CoreResponse commandApplied(AeronClientPool clients, CoreMessageType type, UUID commandId, byte[] payload, boolean allowDuplicate, String errorSuffix) {
+
+    public static CoreResponse commandApplied(
+            AeronClientPool clients,
+            CoreMessageType type,
+            UUID commandId,
+            byte[] payload,
+            boolean allowDuplicate,
+            String errorSuffix) {
         CoreResponse response = clients.command(type, commandId, 0, payload);
-        Guards.rejectStateIf(response.commandStatus() != ResponseStatus.APPLIED && (!allowDuplicate || response.commandStatus() != ResponseStatus.DUPLICATE), () -> response.resultCode() + ": " + errorSuffix);
+        Guards.rejectStateIf(
+                response.commandStatus() != ResponseStatus.APPLIED
+                        && (!allowDuplicate
+                                || response.commandStatus() != ResponseStatus.DUPLICATE),
+                () -> response.resultCode() + ": " + errorSuffix);
         return response;
     }
 }

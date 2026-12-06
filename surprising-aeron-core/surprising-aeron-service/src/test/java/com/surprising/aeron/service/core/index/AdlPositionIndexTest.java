@@ -1,22 +1,18 @@
 package com.surprising.aeron.service.core.index;
 
-import com.surprising.aeron.service.query.QueryTooLargeException;
+import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
+import com.surprising.aeron.service.query.QueryTooLargeException;
+import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.Test;
-import static org.assertj.core.api.Assertions.*;
 
-/**
- * ADL 持仓候选索引的成员与复用测试，检查原对象和成员集合可保留，但最新方向、数量、资产归属及查询上限必须正确。
- */
+/** ADL 持仓候选索引的成员与复用测试，检查原对象和成员集合可保留，但最新方向、数量、资产归属及查询上限必须正确。 */
 class AdlPositionIndexTest {
-    /**
-     * 同一资产内反复改变持仓方向和数量，索引值对象及成员集合应复用，读取到的数量必须总是最新，成员数始终只有一个。
-     */
+    /** 同一资产内反复改变持仓方向和数量，索引值对象及成员集合应复用，读取到的数量必须总是最新，成员数始终只有一个。 */
     @Test
     void retainsMembershipStorageButPublishesLatestQuantityAndDirection() throws Exception {
         // 本用例的独立 ADL 持仓索引，后续加入、修改和查询都在它上面执行。
@@ -44,9 +40,7 @@ class AdlPositionIndexTest {
         }
     }
 
-    /**
-     * 依次测试平仓、重开、改结算资产和删除，候选成员必须随有仓状态及资产迁移，空仓记录不能出现在 ADL 候选中。
-     */
+    /** 依次测试平仓、重开、改结算资产和删除，候选成员必须随有仓状态及资产迁移，空仓记录不能出现在 ADL 候选中。 */
     @Test
     void updatesMembershipOnCloseReopenAssetChangeAndRemoval() {
         // 本用例的独立 ADL 持仓索引，后续加入、修改和查询都在它上面执行。
@@ -74,9 +68,7 @@ class AdlPositionIndexTest {
         assertThat(index.positions("BTC", 2)).isEmpty();
     }
 
-    /**
-     * 使用另一索引中的同字段对象冒充旧值时必须拒绝，当前持仓和其他用户成员保持有效；随后用真正旧值删除一项，不能损坏另一持仓。
-     */
+    /** 使用另一索引中的同字段对象冒充旧值时必须拒绝，当前持仓和其他用户成员保持有效；随后用真正旧值删除一项，不能损坏另一持仓。 */
     @Test
     void rejectsStalePreviousWithoutDamagingOtherPositionsOrCurrentValue() {
         // 本用例的独立 ADL 持仓索引，后续加入、修改和查询都在它上面执行。
@@ -100,9 +92,7 @@ class AdlPositionIndexTest {
         assertThat(index.positions("USDT", 2)).hasSize(1);
     }
 
-    /**
-     * 查询限额小于候选数时应在物化路由前拒绝；足够限额时返回按确定顺序排列的用户，查询不存在资产则返回空。
-     */
+    /** 查询限额小于候选数时应在物化路由前拒绝；足够限额时返回按确定顺序排列的用户，查询不存在资产则返回空。 */
     @Test
     void checksQueryScanLimitBeforeMaterializingCandidateRoutes() {
         // 本用例的独立 ADL 持仓索引，后续加入、修改和查询都在它上面执行。
@@ -111,20 +101,21 @@ class AdlPositionIndexTest {
         index.apply(2, null, new Position.IndexValue(1, "1", "USDT", CorePositionSide.NET, 2));
         assertThatThrownBy(() -> index.positions("USDT", 1))
                 .isInstanceOf(QueryTooLargeException.class);
-        assertThat(index.positions("USDT", 2)).extracting(AdlPositionIndex.PositionKey::userId).containsExactly(1L, 7L);
+        assertThat(index.positions("USDT", 2))
+                .extracting(AdlPositionIndex.PositionKey::userId)
+                .containsExactly(1L, 7L);
         assertThat(index.positions("BTC", 1)).isEmpty();
     }
 
-    /**
-     * 从空线性永续业务状态创建一份独立 ADL 候选索引和身份映射。
-     */
+    /** 从空线性永续业务状态创建一份独立 ADL 候选索引和身份映射。 */
     private static AdlPositionIndex emptyIndex() {
-        return new AdlPositionIndex(TradingCoreState.empty(ProductLine.LINEAR_PERPETUAL),
-                new IdIndex());
+        return new AdlPositionIndex(
+                TradingCoreState.empty(ProductLine.LINEAR_PERPETUAL), new IdIndex());
     }
 
     /**
      * 创建用户 7、合约 1 的净持仓索引值，允许传正负或 0 数量以测试开仓、多空转换和平仓。
+     *
      * @param asset 本索引值所属的结算资产代码，候选集合按它分组
      * @param quantity 带多空符号的持仓数量步数，0 表示不应进入候选集合的空仓
      */

@@ -1,11 +1,9 @@
 package com.surprising.gateway.provider.auth;
 
-import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.gateway.provider.auth.utils.ClientIpResolver;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;

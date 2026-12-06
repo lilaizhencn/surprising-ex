@@ -1,12 +1,11 @@
 package com.surprising.price.index.service;
 
-import com.surprising.price.index.exception.StaleIndexPriceException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surprising.price.api.model.PriceApiModels.*;
-
 import com.surprising.price.index.config.IndexPriceProperties;
+import com.surprising.price.index.exception.StaleIndexPriceException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -54,8 +53,17 @@ class LatestIndexPriceCacheTest {
         return new LatestIndexPriceCache(properties, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
-    private IndexPriceEvent event(long sequence, PriceStatus status, BigDecimal price, Instant eventTime) {
-        return new IndexPriceEvent("1", price, sequence, status, 3, price == null ? 1 : 3,
-                BigDecimal.valueOf(3), eventTime, List.of());
+    private IndexPriceEvent event(
+            long sequence, PriceStatus status, BigDecimal price, Instant eventTime) {
+        return new IndexPriceEvent(
+                "1",
+                price,
+                sequence,
+                status,
+                3,
+                price == null ? 1 : 3,
+                BigDecimal.valueOf(3),
+                eventTime,
+                List.of());
     }
 }

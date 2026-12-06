@@ -12,94 +12,128 @@ import static org.mockito.Mockito.when;
 
 import com.surprising.aeron.protocol.CoreOrderStateView;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
+import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import com.surprising.product.api.ProductLine;
 import java.sql.ResultSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 
 class ProjectedOrderQueryRepositoryTest {
 
     @Test
     void boundsLagCursorAndEncodedBytesWithoutCoreFallback() {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
-        when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
+        when(jdbcTemplate.queryForObject(
+                        any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(12L);
         AtomicReference<String> sql = new AtomicReference<>();
-        doAnswer(invocation -> {
-            sql.set(invocation.getArgument(0));
-            RowMapper<?> mapper = invocation.getArgument(1);
-            ResultSet resultSet = mock(ResultSet.class);
-            when(resultSet.getLong("order_id")).thenReturn(91L);
-            when(resultSet.getLong("updated_at_epoch_ms")).thenReturn(1_700_000_000_100L);
-            when(resultSet.getBytes("raw_order_state")).thenReturn(rawOrder(91L));
-            return List.of(mapper.mapRow(resultSet, 0));
-        }).when(jdbcTemplate).query(any(String.class), any(RowMapper.class), any(Object[].class));
+        doAnswer(
+                        invocation -> {
+                            sql.set(invocation.getArgument(0));
+                            RowMapper<?> mapper = invocation.getArgument(1);
+                            ResultSet resultSet = mock(ResultSet.class);
+                            when(resultSet.getLong("order_id")).thenReturn(91L);
+                            when(resultSet.getLong("updated_at_epoch_ms"))
+                                    .thenReturn(1_700_000_000_100L);
+                            when(resultSet.getBytes("raw_order_state")).thenReturn(rawOrder(91L));
+                            return List.of(mapper.mapRow(resultSet, 0));
+                        })
+                .when(jdbcTemplate)
+                .query(any(String.class), any(RowMapper.class), any(Object[].class));
 
-        AeronOrderProjectionRepository repository = new AeronOrderProjectionRepository(jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate), 1_048_576);
-        ProjectionReadResult result = repository.openOrders(ProductLine.SPOT, 1001L, "1", null, 1, 12L);
+        AeronOrderProjectionRepository repository =
+                new AeronOrderProjectionRepository(
+                        jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), 1_048_576);
+        ProjectionReadResult result =
+                repository.openOrders(ProductLine.SPOT, 1001L, "1", null, 1, 12L);
 
         assertThat(result.status()).isEqualTo(ProjectionReadResult.Status.OK);
         assertThat(result.orders()).hasSize(1);
         assertThat(result.observedExportSequence()).isEqualTo(12L);
         assertThat(AeronOrderProjectionRepository.decodeCursor(result.nextCursor())).isNull();
-        assertThat(sql).hasValueSatisfying(value -> {
-            assertThat(value).contains("product_line = ?", "user_id = ?", "status = 'OPEN'",
-                    "updated_at_epoch_ms DESC", "order_id DESC", "LIMIT ?");
-            assertThat(value).doesNotContain("FOR UPDATE", "ORDER_STATE_QUERY", "USER_OPEN_ORDERS_QUERY");
-        });
-        verify(jdbcTemplate).queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name()));
+        assertThat(sql)
+                .hasValueSatisfying(value -> {
+                    assertThat(value)
+                            .contains(
+                                    "product_line = ?",
+                                    "user_id = ?",
+                                    "status = 'OPEN'",
+                                    "updated_at_epoch_ms DESC",
+                                    "order_id DESC",
+                                    "LIMIT ?");
+                    assertThat(value)
+                            .doesNotContain(
+                                    "FOR UPDATE", "ORDER_STATE_QUERY", "USER_OPEN_ORDERS_QUERY");
+                });
+        verify(jdbcTemplate)
+                .queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name()));
     }
 
     @Test
     void ordinaryProjectionReadDoesNotWaitWithoutMinimumExportSequence() {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
         doAnswer(invocation -> List.of())
-                .when(jdbcTemplate).query(any(String.class), any(RowMapper.class), any(Object[].class));
+                .when(jdbcTemplate)
+                .query(any(String.class), any(RowMapper.class), any(Object[].class));
 
-        AeronOrderProjectionRepository repository = new AeronOrderProjectionRepository(jdbcTemplate);
-        ProjectionReadResult result = repository.openOrders(ProductLine.SPOT, 1001L, null, null, 1, null);
+        AeronOrderProjectionRepository repository =
+                new AeronOrderProjectionRepository(jdbcTemplate);
+        ProjectionReadResult result =
+                repository.openOrders(ProductLine.SPOT, 1001L, null, null, 1, null);
 
         assertThat(result.status()).isEqualTo(ProjectionReadResult.Status.OK);
-        verify(jdbcTemplate, never()).queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name()));
+        verify(jdbcTemplate, never())
+                .queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name()));
     }
 
     @Test
     void projectionLagIsTypedAndStopsBeforeSelectingRows() {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
-        when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
+        when(jdbcTemplate.queryForObject(
+                        any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(3L);
 
-        AeronOrderProjectionRepository repository = new AeronOrderProjectionRepository(jdbcTemplate);
-        ProjectionReadResult result = repository.openOrders(ProductLine.SPOT, 1001L, null, null, 10, 9L);
+        AeronOrderProjectionRepository repository =
+                new AeronOrderProjectionRepository(jdbcTemplate);
+        ProjectionReadResult result =
+                repository.openOrders(ProductLine.SPOT, 1001L, null, null, 10, 9L);
 
         assertThat(result.status()).isEqualTo(ProjectionReadResult.Status.PROJECTION_LAG);
         assertThat(result.observedExportSequence()).isEqualTo(3L);
         assertThat(result.requiredExportSequence()).isEqualTo(9L);
-        verify(jdbcTemplate, never()).query(any(String.class), any(RowMapper.class), any(Object[].class));
+        verify(jdbcTemplate, never())
+                .query(any(String.class), any(RowMapper.class), any(Object[].class));
     }
 
     @Test
     void stopsBeforeEncodedByteOverflowWithForwardCursor() {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
-        when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
+        when(jdbcTemplate.queryForObject(
+                        any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(12L);
-        doAnswer(invocation -> {
-            RowMapper<?> mapper = invocation.getArgument(1);
-            return List.of(mapper.mapRow(resultSet(91L), 0), mapper.mapRow(resultSet(92L), 1));
-        }).when(jdbcTemplate).query(any(String.class), any(RowMapper.class), any(Object[].class));
+        doAnswer(
+                        invocation -> {
+                            RowMapper<?> mapper = invocation.getArgument(1);
+                            return List.of(
+                                    mapper.mapRow(resultSet(91L), 0),
+                                    mapper.mapRow(resultSet(92L), 1));
+                        })
+                .when(jdbcTemplate)
+                .query(any(String.class), any(RowMapper.class), any(Object[].class));
 
-        AeronOrderProjectionRepository baseline = new AeronOrderProjectionRepository(jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate), 4 * 1024 * 1024);
-        int oneRowBytes = baseline.openOrders(ProductLine.SPOT, 1001L, "1", null, 1, 12L)
-                .encodedBytes();
-        AeronOrderProjectionRepository bounded = new AeronOrderProjectionRepository(jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate), oneRowBytes);
+        AeronOrderProjectionRepository baseline =
+                new AeronOrderProjectionRepository(
+                        jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), 4 * 1024 * 1024);
+        int oneRowBytes =
+                baseline.openOrders(ProductLine.SPOT, 1001L, "1", null, 1, 12L).encodedBytes();
+        AeronOrderProjectionRepository bounded =
+                new AeronOrderProjectionRepository(
+                        jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), oneRowBytes);
 
-        ProjectionReadResult result = bounded.openOrders(ProductLine.SPOT, 1001L, "1", null, 1000, 12L);
+        ProjectionReadResult result =
+                bounded.openOrders(ProductLine.SPOT, 1001L, "1", null, 1000, 12L);
 
         assertThat(result.status()).isEqualTo(ProjectionReadResult.Status.OK);
         assertThat(result.orders()).hasSize(1);
@@ -112,21 +146,28 @@ class ProjectedOrderQueryRepositoryTest {
     @Test
     void firstOversizedRowReturnsItsContinuationCursor() {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
-        when(jdbcTemplate.queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
+        when(jdbcTemplate.queryForObject(
+                        any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
                 .thenReturn(12L);
-        doAnswer(invocation -> {
-            RowMapper<?> mapper = invocation.getArgument(1);
-            return List.of(mapper.mapRow(resultSet(91L), 0));
-        }).when(jdbcTemplate).query(any(String.class), any(RowMapper.class), any(Object[].class));
+        doAnswer(
+                        invocation -> {
+                            RowMapper<?> mapper = invocation.getArgument(1);
+                            return List.of(mapper.mapRow(resultSet(91L), 0));
+                        })
+                .when(jdbcTemplate)
+                .query(any(String.class), any(RowMapper.class), any(Object[].class));
 
-        AeronOrderProjectionRepository baseline = new AeronOrderProjectionRepository(jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate), 4 * 1024 * 1024);
-        int oneRowBytes = baseline.openOrders(ProductLine.SPOT, 1001L, "1", null, 1, 12L)
-                .encodedBytes();
-        AeronOrderProjectionRepository bounded = new AeronOrderProjectionRepository(jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate), oneRowBytes - 1);
+        AeronOrderProjectionRepository baseline =
+                new AeronOrderProjectionRepository(
+                        jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), 4 * 1024 * 1024);
+        int oneRowBytes =
+                baseline.openOrders(ProductLine.SPOT, 1001L, "1", null, 1, 12L).encodedBytes();
+        AeronOrderProjectionRepository bounded =
+                new AeronOrderProjectionRepository(
+                        jdbcTemplate, new ProjectionWatermarkWaiter(jdbcTemplate), oneRowBytes - 1);
 
-        ProjectionReadResult result = bounded.openOrders(ProductLine.SPOT, 1001L, "1", null, 1000, 12L);
+        ProjectionReadResult result =
+                bounded.openOrders(ProductLine.SPOT, 1001L, "1", null, 1000, 12L);
 
         assertThat(result.status()).isEqualTo(ProjectionReadResult.Status.RESPONSE_TOO_LARGE);
         assertThat(result.orders()).isEmpty();
@@ -152,13 +193,27 @@ class ProjectedOrderQueryRepositoryTest {
     void configuredEncodedBytesAreCappedAtFourMiB() {
         JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
 
-        assertThatThrownBy(() -> new AeronOrderProjectionRepository(jdbcTemplate, 4 * 1024 * 1024 + 1))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("4MiB");
+        assertThatThrownBy(
+                        () -> new AeronOrderProjectionRepository(jdbcTemplate, 4 * 1024 * 1024 + 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("4MiB");
     }
 
     private static byte[] rawOrder(long orderId) {
-        CoreOrderStateView view = new CoreOrderStateView(orderId, ProductLine.SPOT, 1001L, "1",
-                com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY, 60_000L, 10L, 0L, 10L, false, "OPEN", 1L);
+        CoreOrderStateView view =
+                new CoreOrderStateView(
+                        orderId,
+                        ProductLine.SPOT,
+                        1001L,
+                        "1",
+                        com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY,
+                        60_000L,
+                        10L,
+                        0L,
+                        10L,
+                        false,
+                        "OPEN",
+                        1L);
         return CoreStateQueryCodec.encodeOrderState(view);
     }
 

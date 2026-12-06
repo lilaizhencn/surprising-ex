@@ -1,18 +1,15 @@
 package com.surprising.aeron.service.order;
 
-import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
-import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * 订单值更新的单元测试，核对取消与提交元数据的复制和原位更新，原前值不变，创建时间、累计费用和成交值高低位在后续更新中保留。
- */
+import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
+import com.surprising.aeron.service.core.CoreStateTestFixtures;
+import org.junit.jupiter.api.Test;
+
+/** 订单值更新的单元测试，核对取消与提交元数据的复制和原位更新，原前值不变，创建时间、累计费用和成交值高低位在后续更新中保留。 */
 class OrderRuntimeTest {
-    /**
-     * 部分成交后的取消副本应与原位更新相同，原订单仍为 OPEN，费用和累计成交值保留。
-     */
+    /** 部分成交后的取消副本应与原位更新相同，原订单仍为 OPEN，费用和累计成交值保留。 */
     @Test
     void combinesCancellationAndCommitAndPreservesTheOldOrder() {
         // 已补初次时间位置的原订单前值，后状态操作不能改写它。
@@ -47,9 +44,7 @@ class OrderRuntimeTest {
         assertThat(order.clusterPosition()).isEqualTo(210);
     }
 
-    /**
-     * 原位部分成交及取消不能改掉非零创建时间；快照和新提交值也要保留创建时间、费用及累计成交值原始高低位。
-     */
+    /** 原位部分成交及取消不能改掉非零创建时间；快照和新提交值也要保留创建时间、费用及累计成交值原始高低位。 */
     @Test
     void creationTimeSurvivesPartialFillCancellationAndLanePublication() {
         // 当前直接在所属测试范围原位成交及取消的订单。
