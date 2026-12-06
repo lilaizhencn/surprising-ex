@@ -102,9 +102,7 @@ final class AccountLaneCoordinator {
         publishLaneCommittedSequence(lane);
     }
     void publishLaneCommittedSequence(AccountPartition lane) {
-        int laneId = lane.laneId();
-        long committed = lane.committedSequence();
-        AccountBook.COMMITTED_SEQUENCES.setVolatile(book.publishedLaneCommittedSlots, laneId * AccountBook.COMMITTED_SEQUENCE_STRIDE, committed);
+        book.publishedLaneCommitted[lane.laneId()] = lane.committedSequence();
     }
     TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) {
         book.assertOwner();
@@ -161,7 +159,7 @@ final class AccountLaneCoordinator {
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
             LongArrayList users = book.laneUserScratch[laneId];
             if (users.isEmpty()) continue;
-            CoreGuards.rejectStateIf(coreSequence <= Math.max( (long) AccountBook.COMMITTED_SEQUENCES.getVolatile(book.publishedLaneCommittedSlots, laneId * AccountBook.COMMITTED_SEQUENCE_STRIDE), book.dispatchedLaneCommitSequences[laneId]), "account lane apply is out of order");
+            CoreGuards.rejectStateIf(coreSequence <= Math.max(book.publishedLaneCommitted[laneId], book.dispatchedLaneCommitSequences[laneId]), "account lane apply is out of order");
             laneMask |= 1L << laneId;
         }
         long commitMask = laneMask;

@@ -87,8 +87,6 @@ public final class AccountBook implements AutoCloseable {
     final LongHashSet changedFeePolicies = new LongHashSet();
     TradingRealtimeBoundary.StateCapture realtimeCapture;
     static final int CHANGE_KEY_COMPACTION_THRESHOLD = 512;
-    static final int COMMITTED_SEQUENCE_STRIDE = 16;
-    static final VarHandle COMMITTED_SEQUENCES = MethodHandles.arrayElementVarHandle(long[].class);
     static final int EVENT_POOL_INITIAL_CAPACITY = 16;
     static final int EVENT_POOL_PREALLOCATE_COUNT = 4;
     final CoreRuntimeConfiguration configuration;
@@ -96,7 +94,7 @@ public final class AccountBook implements AutoCloseable {
     long accountOrderCheckReadyShards;
     final SequenceRing[] placeOrderCheckReadyQueues;
     final int[] accountLaneQueueHighWaterMarks;
-    final long[] publishedLaneCommittedSlots;
+    final long[] publishedLaneCommitted;
     final long[] dispatchedLaneCommitSequences;
     final java.util.ArrayDeque<AccountPartitionCommit> laneCommitEventPool = new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
     final java.util.ArrayDeque<PlaceOrderCheckEvent> placeOrderCheckEventPool = new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
@@ -171,7 +169,7 @@ public final class AccountBook implements AutoCloseable {
         this.laneUserScratch = new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[topology.accountLaneCount()];
         this.placeOrderCheckReadyQueues = new SequenceRing[topology.accountLaneCount()];
         this.accountLaneQueueHighWaterMarks = new int[topology.accountLaneCount()];
-        this.publishedLaneCommittedSlots = new long[Math.multiplyExact(topology.accountLaneCount(), COMMITTED_SEQUENCE_STRIDE)];
+        this.publishedLaneCommitted = new long[topology.accountLaneCount()];
         this.dispatchedLaneCommitSequences = new long[topology.accountLaneCount()];
         this.controlLanes = new AccountCommandService.Dispatcher(this);
         for (int laneId = 0; laneId < accountLanes.length; laneId++) {

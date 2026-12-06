@@ -27,8 +27,6 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         void releaseMatcherSubmission(int matcherShard);
     }
     private static final SystemFundsChange EMPTY_TREASURY_DELTA = new SystemFundsChange(1);
-    private static final int CACHE_LINE_LONGS = 16;
-    private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
     @Getter private long commitSequence;
     @Getter private long requiredLaneMask;
     @Getter private AccountBook accountBook;
@@ -36,10 +34,10 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     private SystemFundsChange[] touchedLaneSystemFundsChanges;
     private TradeSettlementChanges changes;
     private boolean systemFundsTrades;
-    private long[] completedLanes;
+    private long completedLanesMask;
     private SystemFundsSettlement systemFundsSettlement;
     private BatchStorage batchStorage;
-    private volatile boolean directPublished;
+    private boolean directPublished;
     @Getter private long routedLaneMask;
     private final ExecutionState state = new ExecutionState();
     static final class ExecutionState {
@@ -59,7 +57,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         boolean dispatched;
         long queuedLaneMask;
         boolean expandLaneRoute;
-        volatile boolean matcherPublicationDeferred;
+        boolean matcherPublicationDeferred;
         Throwable directFailure;
         java.util.UUID directCommandId;
         int directShard;
@@ -79,7 +77,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         ResolvedPlaceOrder orderCheckOrder;
         long orderCheckUserId;
         long orderCheckOrderId;
-        volatile boolean orderCheckResolved;
+        boolean orderCheckResolved;
         boolean orderCheckAccepted;
         int orderCheckResultCode;
         OrderResultTarget resultTarget;
@@ -535,9 +533,9 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         int laneId = lane.laneId();
         AccountBook completionRuntime = accountBook;
         lane.recordSettlementOperation();
-        int completionOffset = laneId * CACHE_LINE_LONGS;
-        CoreGuards.rejectStateIf((long) LONGS.getAcquire(completedLanes, completionOffset) != 0, "account lane completed the same matcher fact twice");
-        LONGS.setRelease(completedLanes, completionOffset, 1L);
+        long bit = 1L << laneId;
+        CoreGuards.rejectStateIf((completedLanesMask & bit) != 0, "account lane completed the same matcher fact twice");
+        completedLanesMask |= bit;
         completionRuntime.publishDirectMatcherSettlementReady(laneId);
     }
     private void applyPlan(AccountPartition lane, int laneId, TradeSettlementPlan value, CoreInstrument valueInstrument, int valueBaseAssetId,
@@ -620,13 +618,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     public long completedLaneMask() {
         if (!ready()) return 0;
-        long remaining = routedLaneMask() & ~state.observedCompletedLaneMask;
-        while (remaining != 0) {
-            int laneId = Long.numberOfTrailingZeros(remaining);
-            long bit = 1L << laneId;
-            remaining &= ~bit;
-            if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0) state.observedCompletedLaneMask |= bit;
-        }
+        state.observedCompletedLaneMask = completedLanesMask & routedLaneMask();
         return state.observedCompletedLaneMask;
     }
     public void ensureLanesExecuted() {
@@ -717,11 +709,6 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     private void resetCompletions(int laneCount) {
         state.observedCompletedLaneMask = 0;
         state.ownerObservedComplete = false;
-        int length = Math.multiplyExact(laneCount, CACHE_LINE_LONGS);
-        if (completedLanes == null || completedLanes.length != length) {
-            completedLanes = new long[length];
-        } else {
-            for (int laneId = 0; laneId < laneCount; laneId++) completedLanes[laneId * CACHE_LINE_LONGS] = 0L;
-        }
+        completedLanesMask = 0;
     }
 }
