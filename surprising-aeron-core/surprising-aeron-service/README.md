@@ -29,15 +29,15 @@ flowchart LR
     Owner --> Runtime[TradingCore]
     Runtime --> Admission[OrderCheckService]
     Admission --> Flow[OrderMatchingFlow / OrderCommand]
-    Flow --> Matcher[OrderBookRouter]
-    Matcher --> Lanes[SettlementLaneWorker / Account Lanes]
-    Lanes --> Commit[OrderCommitService]
+    Flow --> Matcher[OrderBookRouter Inline]
+    Matcher --> Account[AccountBook / AccountPartition]
+    Account --> Commit[OrderCommitService]
     Commit --> Output[OrderCommitService.Publication / terminal response]
 ```
 
-The callback preserves original log time, position, and input leases. Owner checks identity, source progress, dependencies, and capacity. Lanes perform authoritative admission; Matcher publishes actual matching facts; Lanes settle affected users. Owner collects acknowledgements, applies Treasury work, validates funds, and publishes in order. A business rejection is not a runtime fault. A failed funds audit propagates and leaves the runtime fault visible.
+The callback preserves original log time, position, and input leases. Owner checks identity, source progress, dependencies, and capacity, then runs authoritative admission, inline matching (`OrderBookRouter`), inline account settlement (`AccountBook`), Treasury work, funds verification, and ordered publication on the single Cluster Service thread. A business rejection is not a runtime fault. A failed funds audit propagates and poisons the runtime via `fatalFailure`.
 
-Same-user assets and cross-margin state belong to one Account Lane. Matcher ownership is by instrument. Full cold state is materialized only at query, snapshot, or controlled recovery boundaries. `OrderMatchCallback` is reused across place, cancel, and replace and cannot be overwritten before matching completion and retirement.
+Same-user assets and cross-margin state stay within one logical `AccountPartition`. Full cold state is materialized only at query, snapshot, or controlled recovery boundaries. `OrderMatchCallback` is reused across place, cancel, and replace and cannot be overwritten before matching completion and retirement.
 
 ## Commit details
 
@@ -51,7 +51,7 @@ Same-user assets and cross-margin state belong to one Account Lane. Matcher owne
 
 ## Configuration and verification
 
-Defaults are in [application.yml](src/main/resources/application.yml). `CoreConfiguration` defines topology; `CoreRuntimeConfiguration` defines execution/snapshot budgets; `CoreTransportConfiguration` defines Aeron resources; `RealtimeConfiguration` defines optional output. Default topology is one Matcher and two Account Lanes; recovered routing comes from the snapshot.
+Defaults are in [application.yml](src/main/resources/application.yml) and loaded by pure-Java `CoreConfigLoader` (zero Spring/Nacos). `CoreConfiguration` defines topology; `CoreRuntimeConfiguration` defines execution/snapshot budgets; `CoreTransportConfiguration` defines Aeron resources; `RealtimeConfiguration` defines optional output. Default topology is `1M/1L` (single-thread inline); recovered routing comes from the snapshot.
 
 ```bash
 mvn -pl surprising-aeron-core/surprising-aeron-service -am test

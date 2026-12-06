@@ -51,13 +51,15 @@ flowchart TB
 | [surprising-gateway](surprising-gateway/README.md) | Application | Auth, REST/WebSocket API, business services, pricing, realtime, and lifecycle |
 | [surprising-maker](surprising-maker/README.md) | Application | Reference-market quoting and controlled load generation |
 
-## Core Pipeline and Thread Ownership
+## Core Pipeline and Execution Ownership
 
-| Owner | State and Work | Completion Boundary |
+Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`OrderBookRouter`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs.
+
+| Component | State and Work | Completion Boundary |
 | --- | --- | --- |
-| Cluster Service / `TradingCoreOwner` | Command scheduling, dependency barriers, ordered retirement, Treasury, and result identities | Original cluster-log order |
-| Matcher Shard (`OrderBookRouter`) | Native order book and matching | Matching result and settlement handoff |
-| Account Lane (`SettlementLaneWorker`) | User balances, holds, orders, positions, and account risk | Account result and commit ack |
+| `TradingCoreOwner` / `TradingCore` | Command scheduling, dependency barriers, ordered retirement, Treasury, and result identities | Original cluster-log order |
+| `OrderBookRouter` / `OrderBookEngine` | Synchronous inline native order book and matching | Direct native result into `TradeSettlement` |
+| `AccountBook` / `AccountPartition` | User balances, holds, orders, positions, and account risk (default `1M/1L`) | Inline settlement and rollback boundary |
 | Realtime Transport | Publications, subscriptions, and copied frames | Transport only; no state mutation |
 
 ```mermaid
@@ -65,15 +67,14 @@ flowchart LR
     Ingress[OwnerIngressRing] --> Owner[TradingCoreOwner]
     Owner --> Window[IngressWindow]
     Window --> Admission[OrderCheckService]
-    Admission --> Matcher[OrderBookRouter]
-    Matcher --> Settlement[SettlementLaneWorker]
-    Settlement --> Commit[OrderCommitService]
-    Commit --> Treasury[SystemFunds on Owner]
-    Treasury --> Publish[Committed Output & Response]
+    Admission --> Matcher[OrderBookRouter Inline]
+    Matcher --> Account[AccountBook Inline Settlement]
+    Account --> Commit[OrderCommitService & SystemFunds]
+    Commit --> Publish[Committed Output & Response]
 ```
 
 Key processing invariants:
-- **Ordered commit**: Matching alone is not terminal; commands retire in cluster-log order only after required Account Lane settlements and Owner funds verification succeed.
+- **Ordered commit**: Matching alone is not terminal; commands retire in cluster-log order only after account settlement and Owner funds verification (`fundsDiff == 0`) succeed.
 - **Derivatives and conditional flows**: Trigger/algo orders, funding settlement, risk scanning, liquidation, insurance, ADL, and contract expiry all dispatch through Core and execute on the same authoritative matching and accounting pipeline.
 - **Cross-product transfers**: Product clusters are independent state machines. Preserve command identities (`FundsCommandIndex`) and reconcile unknown outcomes rather than retrying with a new identity.
 - **Snapshots and recovery**: Core recovers from its own sectioned snapshots (validated by format, CRC, topology, and funds hashes) plus subsequent cluster log replay—never from application projections.
@@ -81,7 +82,7 @@ Key processing invariants:
 
 ## Build and Local Operation
 
-Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Spring Boot 4.1.2, Spring Cloud 2025.1.4, Aeron 1.54.0, Agrona 2.7.0, and `exchange.core2:exchange-core:0.5.19-emporia`).
+Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.0, Agrona 2.7.0, `exchange.core2:exchange-core:0.5.19-emporia`; Spring Boot 4.1.2 / Spring Cloud 2025.1.4 are used by Gateway and Maker only—Core is pure Java).
 
 Install the local `exchange-core-lilaizhencn` fork before building:
 

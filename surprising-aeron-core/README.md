@@ -20,13 +20,13 @@ Use HotSpot JDK 27; run Maven from the repository root.
 mvn -pl surprising-aeron-core/surprising-aeron-service -am package -DskipTests
 ```
 
-Prefer the [single-node launcher](../deployment/test-single-node/README.md) for an integrated environment. Explicitly configure product line, member hosts, node ID, and separate data directories. `SurprisingCoreApplication` → configuration → `AeronCoreLifecycle` → `AeronTradingClusterService.onStart` → `TradingCoreOwner.start` forms the startup path.
+Prefer the [single-node launcher](../deployment/test-single-node/README.md) for an integrated environment. Explicitly configure product line, member hosts, node ID, and separate data directories. Core is pure Java (zero Spring/Nacos/RocksDB): `SurprisingCoreApplication` → `CoreConfigLoader` → `AeronCoreLifecycle` → `AeronTradingClusterService.onStart` → `TradingCoreOwner.start`.
 
 ## Ownership and execution
 
-Owner schedules commands and retires them in original log order. Matcher shards own native books. Account Lanes own user balances, holds, reservations, orders, positions, and risk. Treasury and control funds verification run on Owner. `OrderBookRouter` runs Matcher shard threads. `SettlementLaneWorker` runs Account Lane threads.
+Core runs synchronously on the single Aeron Cluster Service Owner thread (default `1M/1L`, zero worker threads or cross-thread spin-wait queues). Owner schedules commands, executes order-book matching inline via `OrderBookRouter`, settles balances/holds/orders/positions/risk inline via `AccountBook`, verifies `SystemFunds` conservation (`fundsDiff == 0`), and retires commands in original log order.
 
-`OrderCommandQueue.IngressWindow` retains command leases, decoded slots, dependency indices, and response metadata. Account commits route frozen after-values to the relevant Lanes. Order metadata uses captured command changes before consulting active indices; terminal orders must not depend on still being active. Matcher and Account Lane progress use padded slots with explicit publication semantics.
+`OrderCommandQueue.IngressWindow` retains command leases, decoded slots, dependency indices, and response metadata. Order metadata uses captured command changes before consulting active indices; terminal orders must not depend on still being active.
 
 ## Snapshots and recovery
 

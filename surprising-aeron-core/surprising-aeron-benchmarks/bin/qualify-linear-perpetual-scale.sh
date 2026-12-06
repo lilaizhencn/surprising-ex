@@ -67,7 +67,7 @@ JVM_ARGS=(
   "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED"
   "--add-opens=java.base/jdk.internal.ref=ALL-UNNAMED"
   "--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED"
-  "-Dsurprising.aeron.account-lanes=2"
+  "-Dsurprising.aeron.account-lanes=1"
   "-Dsurprising.aeron.matching-engines=${MATCHING_ENGINES}"
   "-Dsurprising.aeron.wait-strategy=BUSY_SPIN"
   "-Dsurprising.aeron.commit-journal-capacity=65536"

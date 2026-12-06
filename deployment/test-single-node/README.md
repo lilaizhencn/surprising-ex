@@ -1,15 +1,15 @@
 # Single-Node Perpetual Test Deployment
 
-This deployment starts `LINEAR_PERPETUAL` with one real Core member, one account lane thread, and one matcher, plus existing PostgreSQL, Redis/Valkey, and Kafka. It is a test topology, not high availability.
+This deployment starts `LINEAR_PERPETUAL` with one real single-thread Core member (`1M/1L`, pure Java), plus existing PostgreSQL, Redis/Valkey, and Kafka. It is a test topology, not high availability.
 
 ## Startup order
 
 1. Verify infrastructure and apply missing schema/migrations.
 2. Start Core and wait for the single member to become Leader and pass ClusterProbe.
-3. Start Gateway, including its application-side MediaDriver and local trading/account/instrument services.
-4. Start Price, Realtime, Derivatives Lifecycle (including funding), then Maker.
+3. Start Gateway (hosting trading, account, instrument, price, realtime, lifecycle, and application-side MediaDriver in-process).
+4. Start Maker (optional).
 
-The current complete backend has six JVMs: Core, Gateway, Price, Realtime, Lifecycle, and Maker. Export runs inside Realtime; the application driver runs inside Gateway. Pass a one-host member list to clients; do not duplicate one host into three nonexistent members.
+The single-product backend has three JVMs: **Core**, **Gateway**, and **Maker**. Pass a one-host member list to clients; do not duplicate one host into three nonexistent members.
 
 ## Build
 
@@ -18,7 +18,7 @@ Use HotSpot JDK 27 and install the matching exchange-core dependency first.
 ```bash
 java -version
 mvn -version
-mvn -pl surprising-aeron-core/surprising-aeron-service,surprising-aeron-core/surprising-aeron-tools,surprising-price/surprising-price-provider,surprising-derivatives-lifecycle/surprising-derivatives-lifecycle-provider,surprising-realtime/surprising-realtime-provider,surprising-gateway,surprising-maker -am package -DskipTests
+mvn -pl surprising-aeron-core/surprising-aeron-service,surprising-aeron-core/surprising-aeron-tools,surprising-gateway,surprising-maker -am package -DskipTests
 ```
 
 Ship source and artifacts from the same revision. Do not mix matching-library versions. Internal local business invocation does not remove public authentication, permissions, or validation.

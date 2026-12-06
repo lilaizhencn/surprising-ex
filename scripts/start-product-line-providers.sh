@@ -531,7 +531,6 @@ start_core() {
     fi
     if [[ "${SPRING_PROFILES_ACTIVE:-}" == *local* ]]; then
       JVM_ARGS+=(
-        "-Dsurprising.aeron.registry.enabled=false"
         "-Dsurprising.aeron.self-trade-allowed-users=4,5,6,101,102,103,201,202,203"
       )
     fi
