@@ -24,6 +24,13 @@ import org.slf4j.*;
 public final class AeronTradingClusterService implements ClusteredService {
     private static final Logger LOG = LoggerFactory.getLogger(AeronTradingClusterService.class);
     private static final long DEADLINE_NS = 30_000_000_000L;
+    private static final boolean DUTY_CYCLE_METRICS = Boolean.getBoolean("surprising.aeron.metrics.duty-cycle");
+    private static final long DUTY_REPORT_INTERVAL_NS = TimeUnit.SECONDS.toNanos(5);
+    private long dutyWindowStartNs;
+    private long dutyBusinessNanos;
+    private long dutyMessages;
+    private long dutyBgBusyCalls;
+    private long dutyBgIdleCalls;
     private final long snapshotTimeoutNanos;
     private final int maximumSnapshotBytes;
     private final ClusterServiceEgress egress;
@@ -97,22 +104,35 @@ public final class AeronTradingClusterService implements ClusteredService {
         }
     }
     @Override public void onSessionMessage(ClientSession session, long timestamp, DirectBuffer buffer, int offset, int length, Header header) {
-        // TransportSession.close() 只记下请求， 这里在 Cluster 回调线程中真正关闭 Aeron ClientSession，再处理新消息。
-        egress.flushSessionClosures();
-        CoreMessage command;
+        long startedNs = DUTY_CYCLE_METRICS ? System.nanoTime() : 0L;
         try {
-            command = messageDecoder.decodeBorrowed(buffer, offset, length);
-        } catch (IllegalArgumentException invalid) {
-            // 非法帧直接丢弃，不进入 Owner 命令队列。
-            return;
-        }
-        // 只有业务命令才计算指纹，用于命令幂等/冲突识别。
-        try {
-            enqueue(command, session == null ? ClusterServiceEgress.NO_SESSION_ID : egress.transportSession(session).id(), timestamp, header.position(),
-                    command.header().kind() == WireMessageKind.COMMAND ? fingerprints.ofBorrowed(command) : null);
-        } catch (RuntimeException | Error fail) {
-            command.releaseDecoderSlot();
-            throw fail;
+            // TransportSession.close() 只记下请求， 这里在 Cluster 回调线程中真正关闭 Aeron ClientSession，再处理新消息。
+            egress.flushSessionClosures();
+            CoreMessage command;
+            try {
+                command = messageDecoder.decodeBorrowed(buffer, offset, length);
+            } catch (IllegalArgumentException invalid) {
+                // 非法帧直接丢弃，不进入 Owner 命令队列。
+                return;
+            }
+            // 只有业务命令才计算指纹，用于命令幂等/冲突识别。
+            try {
+                enqueue(command, session == null ? ClusterServiceEgress.NO_SESSION_ID : egress.transportSession(session).id(), timestamp, header.position(),
+                        command.header().kind() == WireMessageKind.COMMAND ? fingerprints.ofBorrowed(command) : null);
+            } catch (RuntimeException | Error fail) {
+                command.releaseDecoderSlot();
+                throw fail;
+            }
+        } finally {
+            if (DUTY_CYCLE_METRICS) {
+                long nowNs = System.nanoTime();
+                if (dutyWindowStartNs == 0L) dutyWindowStartNs = startedNs;
+                dutyBusinessNanos += Math.max(0L, nowNs - startedNs);
+                dutyMessages++;
+                if ((dutyMessages & 0x3FFL) == 0L && nowNs - dutyWindowStartNs >= DUTY_REPORT_INTERVAL_NS) {
+                    reportDutyCycle(nowNs);
+                }
+            }
         }
     }
     public void enqueue(CoreMessage command, long sessionId, long timestamp, long position, CommandFingerprint fingerprint) {
@@ -158,8 +178,39 @@ public final class AeronTradingClusterService implements ClusteredService {
     @Override public int doBackgroundWork(long nowNs) {
         checkFailure();
         try {
-            return drainResponses();
+            if (!DUTY_CYCLE_METRICS) {
+                return drainResponses();
+            }
+            long startedNs = System.nanoTime();
+            int work = drainResponses();
+            long finishedNs = System.nanoTime();
+            if (dutyWindowStartNs == 0L) dutyWindowStartNs = startedNs;
+            if (work > 0) {
+                dutyBusinessNanos += Math.max(0L, finishedNs - startedNs);
+                dutyBgBusyCalls++;
+            } else {
+                dutyBgIdleCalls++;
+            }
+            if (finishedNs - dutyWindowStartNs >= DUTY_REPORT_INTERVAL_NS) {
+                reportDutyCycle(finishedNs);
+            }
+            return work;
         } catch (RuntimeException fatal) { throw new AgentTerminationException(fatal); }
+    }
+    private void reportDutyCycle(long nowNs) {
+        long elapsedNs = Math.max(1L, nowNs - dutyWindowStartNs);
+        double dutyPct = (dutyBusinessNanos * 100.0) / elapsedNs;
+        double msgPerSec = (dutyMessages * 1_000_000_000.0) / elapsedNs;
+        double avgNs = dutyMessages > 0 ? (double) dutyBusinessNanos / dutyMessages : 0.0;
+        LOG.info("coreDutyCycle elapsedNanos={} businessNanos={} dutyCyclePct={} messages={} msgPerSec={} avgBusinessNanosPerMsg={} bgBusyCalls={} bgIdleCalls={}",
+                elapsedNs, dutyBusinessNanos, String.format(java.util.Locale.ROOT, "%.2f", dutyPct),
+                dutyMessages, String.format(java.util.Locale.ROOT, "%.1f", msgPerSec),
+                String.format(java.util.Locale.ROOT, "%.1f", avgNs), dutyBgBusyCalls, dutyBgIdleCalls);
+        dutyWindowStartNs = nowNs;
+        dutyBusinessNanos = 0L;
+        dutyMessages = 0L;
+        dutyBgBusyCalls = 0L;
+        dutyBgIdleCalls = 0L;
     }
     @Override public void onRoleChange(Cluster.Role role) { onRoleChange(role, egress.onRoleChange(role)); }
     public void onRoleChange(Cluster.Role role, long nextEpoch) {

@@ -27,12 +27,12 @@ MATCHING_ENGINES="${ASYNC_MATCHING_ENGINES:-${AERON_BASELINE_MATCHING_ENGINES}}"
 TRADING_PROFILE="${ASYNC_TRADING_PROFILE:-${AERON_BASELINE_TRADING_PROFILE}}"
 BATCH_SIZE="${ASYNC_BATCH_SIZE:-${AERON_BASELINE_BATCH_SIZE}}"
 SYMBOLS="${ASYNC_SYMBOLS:-${AERON_BASELINE_SYMBOLS:-128}}"
-ISOLATE_STAGE="${ASYNC_ISOLATE_STAGE:-false}"
 OWNER_INPUT_BATCH_SIZE="${ASYNC_OWNER_INPUT_BATCH_SIZE:-64}"
-SERVICE_IDLE_STRATEGY="${ASYNC_SERVICE_IDLE_STRATEGY:-YIELDING}"
+THREADING_MODE="${ASYNC_THREADING_MODE:-${AERON_BASELINE_THREADING_MODE:-DEDICATED}}"
+SERVICE_IDLE_STRATEGY="${ASYNC_SERVICE_IDLE_STRATEGY:-${AERON_BASELINE_SERVICE_IDLE_STRATEGY:-YIELDING}}"
 COLLECTOR="${ASYNC_COLLECTOR:-${AERON_BASELINE_GC}}"
 ENABLE_JFR="${ASYNC_ENABLE_JFR:-false}"
-EXECUTION_MODE="PIPELINED"
+EXECUTION_MODE="SINGLE_THREAD_INLINE"
 # Optional single-factor UDP receive-buffer diagnostic, applied to both drivers.
 # Empty preserves Aeron's own default; no global OS socket setting is changed.
 SOCKET_RCVBUF_BYTES="${ASYNC_SOCKET_RCVBUF_BYTES:-}"
@@ -51,14 +51,13 @@ case "${JMH_PROFILER}" in
   gc) JMH_PROFILE_ARGS=(-prof gc) ;;
   *) echo "ASYNC_JMH_PROFILER must be empty or gc" >&2; exit 2 ;;
 esac
-LANE_STAGE_LANES="${ASYNC_LANE_STAGE_LANES:-1}"
-MATCHER_STAGE_LANES="${ASYNC_MATCHER_STAGE_LANES:-1}"
-ONLY_STAGE="${ASYNC_ONLY_STAGE:-}"
+ONLY_STAGE="${ASYNC_ONLY_STAGE:-end_to_end}"
 SKIP_BUILD="${ASYNC_SKIP_BUILD:-false}"
 
-DEFAULT_JAVA_HOME="/Users/atomex/.sdkman/candidates/java/27.0.0-amzn"
 JAVA_HOME_SELECTED="${SURPRISING_JAVA_HOME:-${JAVA_HOME:-}}"
-if [[ -z "${JAVA_HOME_SELECTED}" && -d "${DEFAULT_JAVA_HOME}" ]]; then JAVA_HOME_SELECTED="${DEFAULT_JAVA_HOME}"; fi
+for candidate in "/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home" "/Users/atomex/.sdkman/candidates/java/27.0.0-amzn"; do
+  if [[ -z "${JAVA_HOME_SELECTED}" && -d "${candidate}" ]]; then JAVA_HOME_SELECTED="${candidate}"; fi
+done
 if [[ -z "${JAVA_HOME_SELECTED}" ]]; then echo "Set SURPRISING_JAVA_HOME to JDK 27 HotSpot." >&2; exit 2; fi
 JAVA="${JAVA_HOME_SELECTED}/bin/java"; JFR="${JAVA_HOME_SELECTED}/bin/jfr"; JCMD="${JAVA_HOME_SELECTED}/bin/jcmd"
 JAVA_VERSION="$(${JAVA} -version 2>&1)"
@@ -79,9 +78,9 @@ if [[ "${SKIP_BUILD}" != true ]]; then
 fi
 [[ -s "${SERVICE_JAR}" && -s "${BENCHMARK_JAR}" ]] || { echo "Build artifacts are missing" >&2; exit 2; }
 printf '%s\n' "${JAVA_VERSION}" > "${ROOT}/java-version.txt"
-printf 'windows=%s\nwarmupSeconds=%s\nmeasureSeconds=%s\nnodeXms=%s\nnodeXmx=%s\nclientXms=%s\nclientXmx=%s\ncollector=%s\naccountLanes=%s\nmatchingEngines=%s\nbatchSize=%s\nsymbols=%s\ntradingProfile=%s\nisolateStage=%s\nenableJfr=%s\nownerInputBatchSize=%s\n' \
-  "${WINDOWS_CSV}" "${WARMUP_SECONDS}" "${MEASURE_SECONDS}" "${NODE_XMS}" "${NODE_XMX}" "${CLIENT_XMS}" "${CLIENT_XMX}" "${COLLECTOR}" "${ACCOUNT_LANES}" "${MATCHING_ENGINES}" "${BATCH_SIZE}" "${SYMBOLS}" "${TRADING_PROFILE}" "${ISOLATE_STAGE}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${ROOT}/strategy.txt"
-printf 'serviceIdleStrategy=%s\n' "${SERVICE_IDLE_STRATEGY}" >> "${ROOT}/strategy.txt"
+printf 'windows=%s\nwarmupSeconds=%s\nmeasureSeconds=%s\nnodeXms=%s\nnodeXmx=%s\nclientXms=%s\nclientXmx=%s\ncollector=%s\naccountLanes=%s\nmatchingEngines=%s\nbatchSize=%s\nsymbols=%s\ntradingProfile=%s\nenableJfr=%s\nownerInputBatchSize=%s\n' \
+  "${WINDOWS_CSV}" "${WARMUP_SECONDS}" "${MEASURE_SECONDS}" "${NODE_XMS}" "${NODE_XMX}" "${CLIENT_XMS}" "${CLIENT_XMX}" "${COLLECTOR}" "${ACCOUNT_LANES}" "${MATCHING_ENGINES}" "${BATCH_SIZE}" "${SYMBOLS}" "${TRADING_PROFILE}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${ROOT}/strategy.txt"
+printf 'threadingMode=%s\nserviceIdleStrategy=%s\n' "${THREADING_MODE}" "${SERVICE_IDLE_STRATEGY}" >> "${ROOT}/strategy.txt"
 
 NODE_PID=""
 NODE_LANES="${ACCOUNT_LANES}"
@@ -112,7 +111,8 @@ start_node() {
     "-Dsurprising.aeron.account-lanes=${NODE_LANES}" "-Dsurprising.aeron.matching-engines=${NODE_MATCHERS}"
     "-Dsurprising.aeron.owner-command-window=${window}"
     "-Dsurprising.aeron.owner-input-batch-size=${OWNER_INPUT_BATCH_SIZE}"
-    -Dsurprising.aeron.core.threading-mode=SHARED_NETWORK "-Dsurprising.aeron.service.idle-strategy=${SERVICE_IDLE_STRATEGY}"
+    "-Dsurprising.aeron.core.threading-mode=${THREADING_MODE}" "-Dsurprising.aeron.service.idle-strategy=${SERVICE_IDLE_STRATEGY}"
+    -Dsurprising.aeron.metrics.duty-cycle=true
     "-Dsurprising.aeron.data-dir=${dir}/data" "-Daeron.dir=${dir}/aeron" "-Djava.io.tmpdir=${dir}/tmp")
   if [[ -n "${SOCKET_RCVBUF_BYTES}" ]]; then args+=("-Daeron.socket.so_rcvbuf=${SOCKET_RCVBUF_BYTES}"); fi
   if [[ "${ENABLE_JFR}" == true ]]; then
@@ -133,8 +133,6 @@ run_stage() {
   local stage="$1" profile="$2" batch="$3" window="$4"; local dir="${ROOT}/window-${window}/${stage}"
   mkdir -p "${dir}"; echo "[stage] window=${window} target=${stage} profile=${profile} batch=${batch} dir=${dir}"
   NODE_LANES="${ACCOUNT_LANES}"; NODE_MATCHERS="${MATCHING_ENGINES}"
-  if [[ "${ISOLATE_STAGE}" == true && ( "${stage}" == lane || "${stage}" == matcher ) ]]; then NODE_LANES="${LANE_STAGE_LANES}"; fi
-  if [[ "${ISOLATE_STAGE}" == true && "${stage}" == matcher ]]; then NODE_LANES="${MATCHER_STAGE_LANES}"; fi
   printf 'target=%s\nnodeLanes=%s\nnodeMatchers=%s\nrequestedWindow=%s\ntradingProfile=%s\nbatchSize=%s\nenableJfr=%s\nownerInputBatchSize=%s\n' "${stage}" "${NODE_LANES}" "${NODE_MATCHERS}" "${window}" "${profile}" "${batch}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${dir}/stage-config.txt"
   printf 'executionMode=%s\n' "${EXECUTION_MODE}" >> "${dir}/stage-config.txt"
   printf 'socketRcvbufBytes=%s\n' "${SOCKET_RCVBUF_BYTES:-aeron-default}" >> "${dir}/stage-config.txt"

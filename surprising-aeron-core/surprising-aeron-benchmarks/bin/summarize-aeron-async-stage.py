@@ -139,8 +139,43 @@ def main():
     p99_matches = [float(x) for x in re.findall(r"business=[^\n]*p99us=(\d+)", client)]
     high = re.search(r"pipelineHighWater matcher=(\d+) completion=(\d+) context=(\d+) lanes=\[([^]]*)\]", client)
     mixed = re.search(r"steadyCapacity[^\n]*businessOpsPerSec=([0-9.]+)[^\n]*coreMessagesPerSec=([0-9.]+)[^\n]*peakInFlight=(\d+)", client)
+    node_log = (root / "node.log").read_text(errors="replace") if (root / "node.log").exists() else ""
+    duty_rows = [
+        {
+            "elapsedNanos": int(m.group(1)),
+            "businessNanos": int(m.group(2)),
+            "dutyCyclePct": float(m.group(3)),
+            "messages": int(m.group(4)),
+            "msgPerSec": float(m.group(5)),
+            "avgBusinessNanosPerMsg": float(m.group(6)),
+            "bgBusyCalls": int(m.group(7)),
+            "bgIdleCalls": int(m.group(8)),
+        }
+        for m in re.finditer(
+            r"coreDutyCycle elapsedNanos=(\d+) businessNanos=(\d+) dutyCyclePct=([0-9.]+) "
+            r"messages=(\d+) msgPerSec=([0-9.]+) avgBusinessNanosPerMsg=([0-9.]+) "
+            r"bgBusyCalls=(\d+) bgIdleCalls=(\d+)",
+            node_log,
+        )
+        if int(m.group(4)) > 0
+    ]
+    duty_summary = None
+    if duty_rows:
+        total_elapsed = sum(r["elapsedNanos"] for r in duty_rows)
+        total_busy = sum(r["businessNanos"] for r in duty_rows)
+        total_msgs = sum(r["messages"] for r in duty_rows)
+        duty_summary = {
+            "samples": len(duty_rows),
+            "weightedDutyCyclePct": round((total_busy * 100.0) / max(1, total_elapsed), 2),
+            "maxDutyCyclePct": max(r["dutyCyclePct"] for r in duty_rows),
+            "avgBusinessNanosPerMsg": round(total_busy / max(1, total_msgs), 1),
+            "totalMessages": total_msgs,
+            "totalBgBusyCalls": sum(r["bgBusyCalls"] for r in duty_rows),
+            "totalBgIdleCalls": sum(r["bgIdleCalls"] for r in duty_rows),
+        }
     metric = {
         "stage": args.stage, "window": args.window,
+        "coreDutyCycle": duty_summary,
         "steadyMeasurementSeconds": f(r"steadyCapacity elapsedSeconds=([0-9.]+)", client, None),
         "drainNanos": i(r"drain elapsedNanos=(\d+)", client),
         "drainBusinessOperations": i(r"drain [^\n]*terminalBusinessOperations=(\d+)", client),

@@ -8,7 +8,10 @@ JAR="${REPO_ROOT}/${MODULE}/target/product-core-benchmarks.jar"
 RUN_ID="${QUALIFICATION_RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
 ARTIFACT_DIR="${QUALIFICATION_ARTIFACT_DIR:-${REPO_ROOT}/target/qualification/${RUN_ID}-scale}"
 MODE="${1:-all}"
-JAVA_HOME_27="${SURPRISING_JAVA_HOME:-/Users/atomex/.sdkman/candidates/java/27.0.0-amzn}"
+JAVA_HOME_27="${SURPRISING_JAVA_HOME:-${JAVA_HOME:-}}"
+for candidate in "/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home" "/Users/atomex/.sdkman/candidates/java/27.0.0-amzn"; do
+  if [[ -z "${JAVA_HOME_27}" && -d "${candidate}" ]]; then JAVA_HOME_27="${candidate}"; fi
+done
 JAVA="${JAVA_HOME_27}/bin/java"
 MAVEN="${MAVEN:-mvn}"
 HEAP="${QUALIFICATION_HEAP:-8g}"
@@ -69,7 +72,6 @@ JVM_ARGS=(
   "--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED"
   "-Dsurprising.aeron.account-lanes=1"
   "-Dsurprising.aeron.matching-engines=${MATCHING_ENGINES}"
-  "-Dsurprising.aeron.wait-strategy=BUSY_SPIN"
   "-Dsurprising.aeron.commit-journal-capacity=65536"
   "-Dsurprising.aeron.commit-journal-capacity-bytes=1073741824"
   "-Dsurprising.aeron.export-pending-bytes=268435456"
@@ -237,7 +239,7 @@ run_jmh_case() {
   local lifecycle_budget="${9:-${LIFECYCLE_SYMBOL_BUDGET}}"
   local result="${ARTIFACT_DIR}/jmh-${case_id}.json"
   "${JAVA}" -jar "${JAR}" 'LinearPerpetualCoreBenchmark.scaleMixedWorkload' \
-    -p accountLanes=2 -p activeUsers="${users}" -p listedSymbols="${listed}" \
+    -p accountLanes=1 -p activeUsers="${users}" -p listedSymbols="${listed}" \
     -p activeSymbols="${active}" -p maxPositionsPerUser="${positions}" \
     -p maxOpenOrdersPerUser="${orders}" -p trafficProfile="${profile}" \
     -p hftRounds="${rounds}" -p hftBatchSize=4 \
@@ -260,7 +262,7 @@ run_jmh_matrix() {
 
 run_gc() {
   "${JAVA}" -jar "${JAR}" 'LinearPerpetualCoreBenchmark.scaleMixedWorkload' \
-    -p accountLanes=2 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
+    -p accountLanes=1 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
     -p maxPositionsPerUser=5 -p maxOpenOrdersPerUser=10 -p trafficProfile=UNIFORM \
     -p hftRounds=1 -p hftBatchSize=4 -p lifecycleSymbolsPerRun="${LIFECYCLE_SYMBOL_BUDGET}" \
     -wi 2 -w 2s -i 3 -r 3s -f 1 -prof gc \
@@ -274,7 +276,7 @@ run_gc() {
 run_profile() {
   local profile_jvm_args="${JVM_ARGS_STRING} -XX:+UnlockDiagnosticVMOptions -XX:NativeMemoryTracking=summary -XX:+PrintNMTStatistics -XX:StartFlightRecording=filename=${ARTIFACT_DIR}/scale.jfr,settings=${JFR_SETTINGS_FILE},dumponexit=true -Xlog:gc*,safepoint:file=${ARTIFACT_DIR}/scale-profile-gc.log:time,uptime,level,tags"
   "${JAVA}" -jar "${JAR}" 'LinearPerpetualCoreBenchmark.scaleMixedWorkload' \
-    -p accountLanes=2 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
+    -p accountLanes=1 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
     -p maxPositionsPerUser=5 -p maxOpenOrdersPerUser=10 -p trafficProfile=UNIFORM \
     -p hftRounds=1 -p hftBatchSize=4 -p lifecycleSymbolsPerRun="${LIFECYCLE_SYMBOL_BUDGET}" \
     -wi 2 -w 2s -i 1 -r 10s -f 1 -jvmArgsAppend "${profile_jvm_args}" \
@@ -366,7 +368,7 @@ run_saturation_case() {
   local result="${ARTIFACT_DIR}/saturation-${case_id}.json"
   local saturation_args="${JVM_ARGS_STRING} -Dsurprising.benchmark.export-ack-interval=1024"
   "${JAVA}" -jar "${JAR}" 'LinearPerpetualCoreBenchmark.saturatedMatchingWorkload' \
-    -p accountLanes=2 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
+    -p accountLanes=1 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
     -p matchingEngines="${MATCHING_ENGINES}" \
     -p maxPositionsPerUser=5 -p maxOpenOrdersPerUser=10 \
     -p maxInFlight="${in_flight}" -p operationsPerInvocation="${SATURATION_OPERATIONS}" \
@@ -382,7 +384,7 @@ run_saturation_case() {
 run_saturation_profile() {
   local profile_jvm_args="${JVM_ARGS_STRING} -Dsurprising.benchmark.export-ack-interval=1024 -XX:+UnlockDiagnosticVMOptions -XX:NativeMemoryTracking=summary -XX:+PrintNMTStatistics -XX:StartFlightRecording=filename=${ARTIFACT_DIR}/saturation.jfr,settings=${JFR_SETTINGS_FILE},dumponexit=true -Xlog:gc*,safepoint:file=${ARTIFACT_DIR}/saturation-gc.log:time,uptime,level,tags"
   "${JAVA}" -jar "${JAR}" 'LinearPerpetualCoreBenchmark.saturatedMatchingWorkload' \
-    -p accountLanes=2 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
+    -p accountLanes=1 -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 \
     -p matchingEngines="${MATCHING_ENGINES}" \
     -p maxPositionsPerUser=5 -p maxOpenOrdersPerUser=10 \
     -p maxInFlight=256 -p operationsPerInvocation="${SATURATION_OPERATIONS}" \
@@ -417,7 +419,7 @@ validate_owner_commit_jmh() {
     .params.activeUsers == "10000" and
     .params.listedSymbols == "128" and
     .params.activeSymbols == "128" and
-    .params.accountLanes == "2" and
+    .params.accountLanes == "1" and
     .params.maxPositionsPerUser == "5" and
     .params.maxOpenOrdersPerUser == "10" and
     .params.trafficProfile == "UNIFORM" and
@@ -429,7 +431,7 @@ run_owner_commit() {
   # Focused mixed workload; its LinearPerpetual summaries are actual workload boundaries.
   local benchmark='LinearPerpetualCoreBenchmark.scaleMixedWorkload'
   local params=(
-    -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 -p accountLanes=2
+    -p activeUsers=10000 -p listedSymbols=128 -p activeSymbols=128 -p accountLanes=1
     -p maxPositionsPerUser=5 -p maxOpenOrdersPerUser=10 -p trafficProfile=UNIFORM
     -p hftRounds=1 -p hftBatchSize=4 -p lifecycleSymbolsPerRun="${LIFECYCLE_SYMBOL_BUDGET}"
   )

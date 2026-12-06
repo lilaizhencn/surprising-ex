@@ -51,6 +51,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
     private final AtomicLong submittedRequests = new AtomicLong();
     private final AtomicLong completedRequests = new AtomicLong();
     private final LongAccumulator peakRequests = new LongAccumulator(Long::max, 0);
+    private final AtomicLong windowFullNanos = new AtomicLong();
     private long occupancySamples;
     private long occupancySum;
     private ClusterCapacityMain(ProductLine productLine, List<String> hosts, String egress, List<String> symbols, long seed, int workers,
@@ -121,6 +122,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
         submittedRequests.set(0);
         completedRequests.set(0);
         peakRequests.reset();
+        windowFullNanos.set(0);
         occupancySamples = 0;
         occupancySum = 0;
         marketDataCommands.set(0);
@@ -163,8 +165,11 @@ public final class ClusterCapacityMain implements AutoCloseable {
                 workload == Workload.MATCH_BATCH_STREAM ? "BATCH_TERMINAL_PER_ITEM" : "COMMAND_TERMINAL");
         log.info("transientOfferRetries={}", transientOfferRetries.get());
         log.info("totalWindow={} observedRequestMax={} unfinishedRequests={} submittedRequests={} completedRequests={}", asyncInFlight, peakRequests.get(), activeRequests.get(), submittedRequests.get(), completedRequests.get());
-        log.info("{}", String.format(java.util.Locale.ROOT, "requestOccupancySampleIntervalSeconds=1 samples=%d mean=%.3f%n",
-                occupancySamples, occupancySamples == 0 ? 0.0 : (double) occupancySum / occupancySamples).stripTrailing());
+        double occupancyMean = occupancySamples == 0 ? 0.0 : (double) occupancySum / occupancySamples;
+        double occupancyRatio = asyncInFlight == 0 ? 0.0 : occupancyMean / asyncInFlight;
+        double windowFullRatio = steadyNanos <= 0 ? 0.0 : (double) windowFullNanos.get() / ((double) steadyNanos * workers);
+        log.info("{}", String.format(java.util.Locale.ROOT, "requestOccupancySampleIntervalSeconds=1 samples=%d mean=%.3f occupancyRatio=%.4f windowFullRatio=%.4f%n",
+                occupancySamples, occupancyMean, occupancyRatio, windowFullRatio).stripTrailing());
         printLatency(workload.stream() ? "sell" : "maker", makerMetrics.steadySnapshot(steadyNanos));
         printLatency(workload.stream() ? "buy" : "taker", takerMetrics.steadySnapshot(steadyNanos));
         capacityMetrics.printHistogram();
@@ -334,7 +339,9 @@ public final class ClusterCapacityMain implements AutoCloseable {
         long cycle = 0;
         int count = 0;
         boolean buyDue = false;
+        long fullSinceNs = 0L;
         while (System.nanoTime() < deadline || count != 0 || buyDue) {
+            boolean submitted = false;
             for (int slot = 0; slot < slots; slot++) {
                 if (pending[slot] != null && pending[slot].isDone()) {
                     pending[slot].join(); // Already terminal: checks errors, never waits for a reply.
@@ -342,6 +349,10 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     count--;
                 }
                 if (pending[slot] != null || (!buyDue && System.nanoTime() >= deadline)) continue;
+                if (measured && fullSinceNs != 0L) {
+                    windowFullNanos.addAndGet(Math.max(0L, System.nanoTime() - fullSinceNs));
+                    fullSinceNs = 0L;
+                }
                 int pair = Math.floorMod(worker + Math.toIntExact(cycle), pairCount);
                 String instrumentId = instrumentId(worker, cycle);
                 boolean buy = buyDue;
@@ -377,10 +388,23 @@ public final class ClusterCapacityMain implements AutoCloseable {
                     matches.addAndGet(fills);
                 }, System::nanoTime);
                 count++;
+                submitted = true;
                 if (buy) cycle++;
                 buyDue = !buy;
             }
+            if (measured) {
+                long nowNs = System.nanoTime();
+                if (!submitted && count == slots && nowNs < deadline) {
+                    if (fullSinceNs == 0L) fullSinceNs = nowNs;
+                } else if (fullSinceNs != 0L) {
+                    windowFullNanos.addAndGet(Math.max(0L, Math.min(nowNs, deadline) - fullSinceNs));
+                    fullSinceNs = 0L;
+                }
+            }
             Thread.onSpinWait(); // Full window only: no timed sleep or per-order blocking.
+        }
+        if (measured && fullSinceNs != 0L) {
+            windowFullNanos.addAndGet(Math.max(0L, deadline - fullSinceNs));
         }
     }
     static long streamFillCount(com.surprising.aeron.protocol.CoreProtocolModels.CoreCommandResultView result, long orderId) {
@@ -517,7 +541,7 @@ public final class ClusterCapacityMain implements AutoCloseable {
             var response = clients.query(CoreMessageType.LANE_METRICS_QUERY, stableId("lane-metrics:" + phase), 0, new byte[0]);
             CoreGuards.rejectStateIf(response.status() != ResponseStatus.OK, () -> "Lane metrics query failed: " + response.resultCode());
             return CoreLaneMetricsCodec.decode(response.data());
-        }, positiveInt("surprising.aeron.matching-engines", 1), positiveInt("surprising.aeron.account-lanes", 2), TimeUnit.SECONDS.toNanos(30));
+        }, positiveInt("surprising.aeron.matching-engines", 1), positiveInt("surprising.aeron.account-lanes", 1), TimeUnit.SECONDS.toNanos(30));
         log.info("actualLaneMetrics phase={} matchingEngines={} accountLanes={} matcherDispatchDepth={} " + "matchingCompletionDepth={} commandContextDepth={} accountQueueDepths={} "
                         + "accountQueueHighWater={} committedCoreSequence={}", phase, view.matchingEngineCount(), view.accountLaneCount(), view.matcherDispatchDepth(), view.matchingCompletionDepth(),
                 view.commandContextDepth(), Arrays.toString(view.accountLaneQueueDepths()), Arrays.toString(view.accountLaneQueueHighWaterMarks()), view.committedCoreSequence());
