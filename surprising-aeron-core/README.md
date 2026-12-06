@@ -88,7 +88,7 @@ sequenceDiagram
     CM-->>H: onSessionMessage(session, clusterTime, buffer, header)
     Note over H: Zero-alloc decode + compute CommandFingerprint
     H->>Core: enqueue(OwnerIngressRing) & pollCommands()
-    Note over Core: 1. Idempotency (FundsCommandIndex)<br/>2. Risk & balance freeze (OrderCheckService)<br/>3. Direct sync match (OrderBookEngine)<br/>4. Inline settlement (AccountBook)<br/>5. Conservation check (fundsDiff == 0)
+    Note over Core: 1. Idempotency (FundsCommandIndex) / 2. Freeze (OrderCheckService) / 3. Match (OrderBookEngine) / 4. Settle (AccountBook) / 5. Audit (fundsDiff == 0)
     Core-->>Eg: publishResponse(sessionId, result, ownerEpoch)
     Eg-->>Pool: egress frame (filtered by Leader epoch)
     Pool-->>Biz: complete CompletableFuture(CoreResponse)

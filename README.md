@@ -69,18 +69,18 @@ sequenceDiagram
     participant Side as RealtimeOutbox & CoreProjectionExporter
 
     User->>GW: POST /api/v1/trading/orders
-    Note over GW: Validate params, assign idempotent commandId,<br/>TradingCommandCodec.encodePlaceOrder()
+    Note over GW: Validate params, assign idempotent commandId, encode PLACE_ORDER
     GW->>Pool: send PLACE_ORDER frame
     Pool->>Raft: Aeron MediaDriver offer (correlationId)
-    Note over Raft: Raft orders logPosition & clusterTime,<br/>Archive persists with CRC32C checksum
+    Note over Raft: Raft orders logPosition and clusterTime, Archive persists with CRC32C
     Raft-->>CB: onSessionMessage(session, clusterTime, buffer, header)
-    Note over CB: CoreMessageDecoder zero-alloc decode<br/>+ CommandFingerprint -> OwnerIngressRing
+    Note over CB: CoreMessageDecoder zero-alloc decode + CommandFingerprint into OwnerIngressRing
     CB->>Core: pollCommands() (synchronous inline)
-    Note over Core: 1. OrderCheckService: idempotency & balance/margin freeze<br/>2. TradingCore.executeMatching -> OrderBookEngine: sync match<br/>3. TradeSettlement -> AccountBook: inline settlement / rollback<br/>4. OrderCommitService + SystemFunds: verify fundsDiff == 0
+    Note over Core: 1. OrderCheckService (idempotency + freeze) / 2. OrderBookEngine (sync match) / 3. AccountBook (settle) / 4. SystemFunds (fundsDiff == 0)
     Core-->>Pool: ClusterServiceEgress.publishResponse(ownerEpoch)
     Pool-->>GW: Complete CompletableFuture(CoreResponse)
     GW-->>User: HTTP 200 OrderResponse (filled / open / rejected)
-    Core--)Side: Non-blocking UDP realtime -> WS;<br/>Archive tail -> Kafka / PostgreSQL projections
+    Core-->>Side: Async UDP realtime to WS and Archive tail to Kafka / PostgreSQL
 ```
 
 | Component | State and Work | Completion Boundary |
