@@ -11,10 +11,10 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public final class AeronClientPool implements AutoCloseable {
-    private static final org.slf4j.Logger log =
-            org.slf4j.LoggerFactory.getLogger(AeronClientPool.class);
     static final long DISPATCHER_CLOSE_TIMEOUT_MILLIS = 5_000L;
     static final long MIN_RECONNECT_MILLIS = 25L;
     static final long MAX_RECONNECT_MILLIS = 1_000L;

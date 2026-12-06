@@ -11,12 +11,13 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.math.*;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramAssetHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramAssetHandler.class);
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;

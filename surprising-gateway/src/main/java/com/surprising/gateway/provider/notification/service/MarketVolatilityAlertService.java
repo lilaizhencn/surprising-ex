@@ -5,14 +5,15 @@ import java.math.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 /** 行情大幅波动检测与精准推送服务 */
 @Service
+@Slf4j
 public class MarketVolatilityAlertService {
-    private static final Logger log = LoggerFactory.getLogger(MarketVolatilityAlertService.class);
     private static final DateTimeFormatter HOUR_KEY_FMT =
             DateTimeFormatter.ofPattern("yyyyMMdd_HH").withZone(ZoneId.systemDefault());
     private static final int ALERT_BATCH_LIMIT = 500;

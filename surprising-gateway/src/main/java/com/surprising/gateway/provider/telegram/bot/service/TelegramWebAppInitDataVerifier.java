@@ -7,13 +7,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
+@Slf4j
 public class TelegramWebAppInitDataVerifier {
-    private static final Logger log = LoggerFactory.getLogger(TelegramWebAppInitDataVerifier.class);
     private static final Duration MAX_AUTH_AGE = Duration.ofHours(24);
     private final ObjectMapper objectMapper;
 

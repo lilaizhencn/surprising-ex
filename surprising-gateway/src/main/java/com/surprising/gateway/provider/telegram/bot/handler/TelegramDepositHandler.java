@@ -10,12 +10,13 @@ import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramDepositHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramDepositHandler.class);
     private final CustodyWalletClient walletClient;
     private final TelegramAuthHandler authHandler;
     private final TelegramQrCodeService qrCodeService;

@@ -6,13 +6,14 @@ import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class TelegramI18nService {
-    private static final Logger log = LoggerFactory.getLogger(TelegramI18nService.class);
 
     public record SupportedLanguage(String code, String displayName, Locale locale) {}
 

@@ -6,6 +6,7 @@ import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -13,8 +14,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /** 其他设备与异地登录安全检测与提醒服务 */
 @Service
+@Slf4j
 public class DeviceLoginAlertService {
-    private static final Logger log = LoggerFactory.getLogger(DeviceLoginAlertService.class);
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter DAY_KEY_FMT =

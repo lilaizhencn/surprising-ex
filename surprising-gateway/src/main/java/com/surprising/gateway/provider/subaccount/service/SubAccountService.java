@@ -15,14 +15,15 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 public class SubAccountService {
-    private static final Logger log = LoggerFactory.getLogger(SubAccountService.class);
     private final SubAccountRepository subAccountRepository;
     private final AuthPersistenceService authPersistenceService;
     private final GatewayProductServices products;

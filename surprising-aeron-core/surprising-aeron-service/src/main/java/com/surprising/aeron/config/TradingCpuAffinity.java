@@ -5,12 +5,12 @@ import java.util.BitSet;
 import java.util.Locale;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import net.openhft.affinity.Affinity;
 
 /** 给 Owner、Matcher 0、账户 Lane 0/1 分配指定 CPU，并在工作结束时恢复线程原来的 CPU 范围。真正的系统调用必须由被绑定的工作线程执行，不能由启动线程代办。 */
+@Slf4j
 public final class TradingCpuAffinity {
-    private static final org.slf4j.Logger LOG =
-            org.slf4j.LoggerFactory.getLogger(TradingCpuAffinity.class);
     private static final TradingCpuAffinity DISABLED =
             new TradingCpuAffinity(false, false, -1, -1, -1, -1);
     private static final TradingCpuAffinity PARKED =
@@ -50,7 +50,7 @@ public final class TradingCpuAffinity {
     public void validateConfiguration(LaneTopology topology) {
         if (!enabled) return;
         if (isMac()) {
-            LOG.info("Trading CPU affinity skipped on macOS");
+            log.info("Trading CPU affinity skipped on macOS");
             return;
         }
         requireLinux();
@@ -101,7 +101,7 @@ public final class TradingCpuAffinity {
             }
             throw failure;
         }
-        LOG.info(
+        log.info(
                 "Trading CPU affinity role={} thread={} cpu={}",
                 role,
                 Thread.currentThread().getName(),

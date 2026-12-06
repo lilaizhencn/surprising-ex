@@ -3,15 +3,15 @@ package com.surprising.gateway.provider.reconciliation;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 /** 紧急提现风控熔断器 一旦对账发现总账不平、负余额或异常流水，立即熔断停机全平台提现功能，支持内存 + Redis 分布式双写同步。 */
 @Component
+@Slf4j
 public class EmergencyWithdrawalCircuitBreaker {
-    private static final Logger log =
-            LoggerFactory.getLogger(EmergencyWithdrawalCircuitBreaker.class);
     private static final String REDIS_CIRCUIT_BREAKER_KEY = "system:withdraw:emergency_stopped";
     private static final String REDIS_STOP_REASON_KEY = "system:withdraw:stop_reason";
     private final StringRedisTemplate redis;

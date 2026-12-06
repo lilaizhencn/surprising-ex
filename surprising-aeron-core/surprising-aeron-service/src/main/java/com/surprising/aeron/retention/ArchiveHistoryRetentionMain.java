@@ -6,8 +6,10 @@ import io.aeron.cluster.RecordingLog;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 
 /** Purges command-log segments older than the retained history on one running node. */
+@Slf4j
 public final class ArchiveHistoryRetentionMain {
     private ArchiveHistoryRetentionMain() {}
 
@@ -35,7 +37,7 @@ public final class ArchiveHistoryRetentionMain {
         }
         CoreGuards.rejectIf(retentionDays < 1, "retention days must be positive");
         if (!Files.isRegularFile(checkpoint)) {
-            System.out.println("RETENTION=SKIPPED reason=export-checkpoint-missing");
+            log.info("RETENTION=SKIPPED reason=export-checkpoint-missing");
             return;
         }
         long exported = ArchiveHistoryRetention.readExportLogPosition(checkpoint);
@@ -62,8 +64,7 @@ public final class ArchiveHistoryRetentionMain {
                         System.currentTimeMillis(),
                         Duration.ofDays(retentionDays));
         if (purgePosition < 0 || termRecordings.isEmpty()) {
-            System.out.printf(
-                    "RETENTION=IDLE exported=%d purgePosition=%d%n", exported, purgePosition);
+            log.info("RETENTION=IDLE exported={} purgePosition={}", exported, purgePosition);
             return;
         }
         long deleted = 0;
@@ -76,7 +77,7 @@ public final class ArchiveHistoryRetentionMain {
             for (long recordingId : termRecordings)
                 deleted += purge(archive, recordingId, purgePosition);
         }
-        System.out.printf("RETENTION=PURGED position=%d segments=%d%n", purgePosition, deleted);
+        log.info("RETENTION=PURGED position={} segments={}", purgePosition, deleted);
     }
 
     private static long purge(AeronArchive archive, long recordingId, long purgePosition) {
@@ -116,9 +117,10 @@ public final class ArchiveHistoryRetentionMain {
         try {
             return archive.purgeSegments(recordingId, aligned);
         } catch (ArchiveException busy) {
-            System.out.printf(
-                    "RETENTION=RECORDING_BUSY recordingId=%d reason=%s%n",
-                    recordingId, busy.getMessage());
+            log.warn(
+                    "RETENTION=RECORDING_BUSY recordingId={} reason={}",
+                    recordingId,
+                    busy.getMessage());
             return 0;
         }
     }

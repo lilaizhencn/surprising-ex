@@ -7,6 +7,7 @@ import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeybo
 import com.surprising.trading.api.utils.Guards;
 import java.net.http.HttpClient;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
@@ -17,8 +18,8 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.*;
 
 @Component
+@Slf4j
 public class TelegramBotClient {
-    private static final Logger log = LoggerFactory.getLogger(TelegramBotClient.class);
     private static final String TG_API_BASE = "https://api.telegram.org/bot";
     private final TelegramBotProperties properties;
     private final RestClient restClient;

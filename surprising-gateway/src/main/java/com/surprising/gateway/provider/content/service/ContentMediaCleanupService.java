@@ -4,6 +4,7 @@ import com.surprising.gateway.provider.content.client.ContentR2Storage;
 import com.surprising.gateway.provider.content.config.ContentMediaProperties;
 import com.surprising.gateway.provider.content.repository.*;
 import java.time.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -14,8 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * A separate scheduler prevents slow object storage from blocking financial reconciliation tasks.
  */
 @Service
+@Slf4j
 public class ContentMediaCleanupService {
-    private static final Logger LOG = LoggerFactory.getLogger(ContentMediaCleanupService.class);
     private final ContentMediaRepository media;
     private final ContentR2Storage storage;
     private final ContentMediaProperties properties;
@@ -62,7 +63,7 @@ public class ContentMediaCleanupService {
             } catch (RuntimeException failure) {
                 // Retain metadata on failure, including after an ambiguous object-storage response.
                 // S3 delete is idempotent; the next run can safely retry this object.
-                LOG.warn(
+                log.warn(
                         "Unreferenced article media cleanup failed; metadata retained for retry",
                         failure);
                 return;

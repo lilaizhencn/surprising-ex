@@ -6,15 +6,15 @@ import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import com.surprising.websocket.provider.service.*;
 import com.surprising.websocket.provider.session.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
+@Slf4j
 public class ClientWebSocketHandler {
     private final java.util.concurrent.atomic.AtomicLong nextFailureLog =
             new java.util.concurrent.atomic.AtomicLong();
-    private static final org.slf4j.Logger log =
-            org.slf4j.LoggerFactory.getLogger(ClientWebSocketHandler.class);
     private com.surprising.gateway.c2c.websocket.C2cChatRealtime c2c;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)

@@ -6,13 +6,14 @@ import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 /** 开仓自带止盈止损派发器 (Bracket Order / TP-SL Dispatcher)。 恪守 KISS 原则，为主订单自动派发和维护止盈止损触发单。 */
 @Service
+@Slf4j
 public class BracketOrderDispatcher {
-    private static final Logger log = LoggerFactory.getLogger(BracketOrderDispatcher.class);
     private final TriggerOrderService triggerOrderService;
     private final Map<Long, PlaceOrderRequest> pendingBrackets = new ConcurrentHashMap<>();
 

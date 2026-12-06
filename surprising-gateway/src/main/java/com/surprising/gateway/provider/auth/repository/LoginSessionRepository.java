@@ -7,6 +7,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -17,8 +18,8 @@ import org.springframework.transaction.support.*;
 
 /** 登录会话只存 Valkey。索引有序分页，单用户最多 100 个活跃会话；Postgres 只留操作记录。 */
 @Repository
+@Slf4j
 public class LoginSessionRepository {
-    private static final Logger log = LoggerFactory.getLogger(LoginSessionRepository.class);
     private static final String ALL = "auth:sessions";
     private static final String EXPIRY = "auth:sessions:expiry";
     private static final String USER = "auth:sessions:user:";

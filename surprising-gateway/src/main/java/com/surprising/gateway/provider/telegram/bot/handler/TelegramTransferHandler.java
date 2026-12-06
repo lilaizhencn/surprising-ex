@@ -12,12 +12,13 @@ import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionServi
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramTransferHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramTransferHandler.class);
     private static final Map<String, String> ACCOUNT_NAMES =
             Map.of(
                     "SPOT",

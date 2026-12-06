@@ -11,6 +11,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -20,9 +21,8 @@ import org.springframework.stereotype.Service;
  * <p>算法父单状态与普通子订单统一由 Aeron Cluster 顺序裁决；切片任务只提交父单 revision， 子订单仍复用普通订单原子下单路径，不维护外围 WAL 或第二资金状态机。
  */
 @Service
+@Slf4j
 public class AlgoOrderService {
-    private static final org.slf4j.Logger LOG =
-            org.slf4j.LoggerFactory.getLogger(AlgoOrderService.class);
     private static final int MAX_OPEN_CANCEL_LIMIT = 1000;
     private static final int ORDER_LOCK_STRIPES = 64;
     private static final AlgoOrderStatus[] ALGO_ORDER_STATUSES = AlgoOrderStatus.values();
@@ -283,7 +283,7 @@ public class AlgoOrderService {
                 } catch (RuntimeException ex) {
                     // A lost placement/cancellation reply cannot prove failure. Keep the claim;
                     // the next attempt recovers its immutable child key before doing more work.
-                    LOG.warn(
+                    log.warn(
                             "algo step awaits recovery userId={} algoOrderId={}",
                             claimedView.userId(),
                             claimedView.algoOrderId(),

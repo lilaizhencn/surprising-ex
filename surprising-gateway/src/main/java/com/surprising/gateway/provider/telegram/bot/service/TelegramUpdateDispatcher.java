@@ -6,12 +6,13 @@ import com.surprising.gateway.provider.telegram.bot.handler.*;
 import com.surprising.gateway.provider.telegram.bot.model.*;
 import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class TelegramUpdateDispatcher {
-    private static final Logger log = LoggerFactory.getLogger(TelegramUpdateDispatcher.class);
     private static final Set<String> QUICK_SYMBOLS = Set.of("btc", "eth", "sol", "doge", "xrp");
 
     @FunctionalInterface

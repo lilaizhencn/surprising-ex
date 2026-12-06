@@ -9,8 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -25,9 +24,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * gateway_users 行，再读最新已提交配置并写入 Valkey，避免并发旧读覆盖新状态。
  */
 @Component
+@Slf4j
 public class AuthStateSync {
-
-    private static final Logger log = LoggerFactory.getLogger(AuthStateSync.class);
 
     private final JpaSqlOperations jdbc;
     private final AuthState state;

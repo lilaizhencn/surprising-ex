@@ -15,12 +15,13 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramTradeHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramTradeHandler.class);
     private static final List<ProductLine> TRADE_LINES =
             List.of(ProductLine.LINEAR_PERPETUAL, ProductLine.SPOT);
     private final GatewayProductServices products;

@@ -15,6 +15,7 @@ import com.surprising.trading.order.repository.ProjectionReadResult;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.dao.*;
@@ -29,9 +30,8 @@ import org.springframework.web.server.ResponseStatusException;
 /** 统一网关全局异常处理，收拢限流、订单拒绝、产品不可用、读视图不可用、公告、法务、C2C、返佣及登录异常映射。 */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
+@Slf4j
 public class GlobalGatewayExceptionHandler {
-    private static final org.slf4j.Logger log =
-            org.slf4j.LoggerFactory.getLogger(GlobalGatewayExceptionHandler.class);
 
     public static class StatusException extends RuntimeException {
         private final int status;

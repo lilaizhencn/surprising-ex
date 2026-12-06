@@ -8,12 +8,14 @@ import com.surprising.gateway.provider.service.ProductTransferService;
 import com.surprising.product.api.ProductLine;
 import java.util.HashSet;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+@Slf4j
 @Service
 public class AffiliateSettlementService {
     private final AffiliateRepository repository;
@@ -127,8 +129,7 @@ public class AffiliateSettlementService {
                         null,
                         "资金结果待确认，请检查预算账户、产品接入及资金链路；将按原结算身份重试",
                         retrySeconds);
-                org.slf4j.LoggerFactory.getLogger(getClass())
-                        .warn("Affiliate payout pending id={}", id, failure);
+                log.warn("Affiliate payout pending id={}", id, failure);
             }
             if (System.nanoTime() >= deadline) break;
         }

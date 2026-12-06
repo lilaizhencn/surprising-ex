@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Consumer;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -13,8 +14,8 @@ import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class ValkeyAuthStateBackend implements AuthStateBackend {
-    private static final Logger log = LoggerFactory.getLogger(ValkeyAuthStateBackend.class);
     private static final DefaultRedisScript<Long> HASH_PUT =
             new DefaultRedisScript<>(
                     """

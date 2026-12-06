@@ -14,6 +14,7 @@ import java.nio.ByteOrder;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.LongAdder;
+import lombok.extern.slf4j.Slf4j;
 import org.agrona.concurrent.UnsafeBuffer;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
@@ -25,9 +26,8 @@ import org.springframework.stereotype.Component;
         name = "surprising.realtime.router.enabled",
         havingValue = "true",
         matchIfMissing = true)
+@Slf4j
 public final class RealtimeRouter implements AutoCloseable {
-    private static final org.slf4j.Logger log =
-            org.slf4j.LoggerFactory.getLogger(RealtimeRouter.class);
     private final java.util.concurrent.atomic.AtomicLong nextDiagnosticNanos =
             new java.util.concurrent.atomic.AtomicLong();
     private final ArrayBlockingQueue<RealtimeFrame> inbound = new ArrayBlockingQueue<>(8192);

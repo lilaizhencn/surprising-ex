@@ -4,11 +4,12 @@ import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /** 单独线程续办小批量原指令，Core I/O 不占用行情、交易或共享定时线程。 */
+@Slf4j
 @Service
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
 public class C2cSettlementService {
@@ -58,12 +59,11 @@ public class C2cSettlementService {
             action.run();
         } catch (RuntimeException failure) {
             // 不输出收款资料或验证码；异常不伪装为成功，也不创建替代资金命令。
-            LoggerFactory.getLogger(getClass())
-                    .warn(
-                            "C2C continuation stage={} id={} error={}",
-                            stage,
-                            id,
-                            failure.getClass().getSimpleName());
+            log.warn(
+                    "C2C continuation stage={} id={} error={}",
+                    stage,
+                    id,
+                    failure.getClass().getSimpleName());
         }
     }
 }

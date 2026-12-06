@@ -2,10 +2,12 @@ package com.surprising.affiliate.service;
 
 import com.surprising.affiliate.repository.AffiliateLedgerRepository;
 import com.surprising.product.api.ProductLine;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** Two fixed tasks: bounded accounting and independent money I/O. No task per member or fee. */
+@Slf4j
 @Component
 public class AffiliateScheduling {
     private final AffiliateLedgerRepository ledger;
@@ -48,8 +50,7 @@ public class AffiliateScheduling {
                 } catch (RuntimeException unavailable) {
                     failure.addSuppressed(unavailable);
                 }
-                org.slf4j.LoggerFactory.getLogger(getClass())
-                        .warn("Affiliate accrual deferred product={}", product, failure);
+                log.warn("Affiliate accrual deferred product={}", product, failure);
             }
             return;
         }
@@ -60,14 +61,12 @@ public class AffiliateScheduling {
         try {
             settlement.prepare(false, 0);
         } catch (RuntimeException failure) {
-            org.slf4j.LoggerFactory.getLogger(getClass())
-                    .warn("Affiliate settlement preparation deferred", failure);
+            log.warn("Affiliate settlement preparation deferred", failure);
         }
         try {
             settlement.send();
         } catch (RuntimeException failure) {
-            org.slf4j.LoggerFactory.getLogger(getClass())
-                    .warn("Affiliate committed payout delivery deferred", failure);
+            log.warn("Affiliate committed payout delivery deferred", failure);
         }
     }
 }

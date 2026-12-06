@@ -2,13 +2,14 @@ package com.surprising.gateway.provider.notification.service;
 
 import com.surprising.gateway.provider.notification.model.NotificationModels.PushOutboxItem;
 import com.surprising.trading.api.utils.Guards;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 /** 生产级安全模拟推送发送器。 负责解析设备平台、校验 payload 格式并安全记录推送日志。 */
 @Component
+@Slf4j
 public class LoggingMockPushSender implements PushSender {
-    private static final Logger log = LoggerFactory.getLogger(LoggingMockPushSender.class);
 
     @Override
     public void send(PushOutboxItem item) throws Exception {

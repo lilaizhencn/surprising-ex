@@ -12,6 +12,7 @@ import java.nio.file.*;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
 import org.slf4j.*;
 import org.springframework.http.HttpStatus;
@@ -19,8 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
+@Slf4j
 public class ContentMediaService {
-    private static final Logger LOG = LoggerFactory.getLogger(ContentMediaService.class);
     private final AuthService auth;
     private final ContentMediaRepository repository;
     private final ContentR2Storage storage;
@@ -111,11 +112,11 @@ public class ContentMediaService {
                 try {
                     storage.delete(key);
                 } catch (RuntimeException cleanup) {
-                    LOG.error("Failed to clean up article media {}", key, cleanup);
+                    log.error("Failed to clean up article media {}", key, cleanup);
                 }
             }
             if (failure instanceof ResponseStatusException response) throw response;
-            LOG.error("Article media upload failed", failure);
+            log.error("Article media upload failed", failure);
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
                     "Media could not be uploaded. Please try again.");

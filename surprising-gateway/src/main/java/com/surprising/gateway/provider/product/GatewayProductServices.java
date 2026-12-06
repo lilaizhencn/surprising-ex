@@ -15,6 +15,7 @@ import jakarta.annotation.PreDestroy;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.*;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /** 每条产品线拥有自己的连接、缓存、消费者和后台任务；共享父容器的认证、数据库及 WebSocket。 */
+@Slf4j
 @Component
 @DependsOn("instrumentService")
 public final class GatewayProductServices implements AutoCloseable {
@@ -101,11 +103,10 @@ public final class GatewayProductServices implements AutoCloseable {
                         failures.put(product, "初始化失败，请检查 Core 及本机服务日志；系统会自动重试");
                     } catch (java.util.concurrent.ExecutionException execution) {
                         failures.put(product, "初始化失败，请检查 Core 及本机服务日志；系统会自动重试");
-                        org.slf4j.LoggerFactory.getLogger(getClass())
-                                .warn(
-                                        "product activation failed product={}",
-                                        product,
-                                        execution.getCause());
+                        log.warn(
+                                "product activation failed product={}",
+                                product,
+                                execution.getCause());
                     }
                 }
             }

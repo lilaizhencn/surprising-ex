@@ -13,6 +13,7 @@ import jakarta.annotation.PreDestroy;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -25,6 +26,7 @@ import tools.jackson.databind.ObjectMapper;
         name = "surprising.realtime.enabled",
         havingValue = "true",
         matchIfMissing = true)
+@Slf4j
 public final class RealtimeWebSocketDispatcher
         implements SubscriptionRegistry.RouteLifecycle, AutoCloseable {
     private final String node = UUID.randomUUID().toString();
@@ -70,8 +72,6 @@ public final class RealtimeWebSocketDispatcher
             new java.util.concurrent.atomic.AtomicLong();
     private final java.util.concurrent.atomic.AtomicBoolean continuityLost =
             new java.util.concurrent.atomic.AtomicBoolean();
-    private static final org.slf4j.Logger LOG =
-            org.slf4j.LoggerFactory.getLogger(RealtimeWebSocketDispatcher.class);
     private static final CoreOrderSide[] ORDER_SIDES = CoreOrderSide.values();
 
     public RealtimeWebSocketDispatcher(
@@ -553,7 +553,7 @@ public final class RealtimeWebSocketDispatcher
                         pending.entityId(),
                         pending.eventTime());
             } catch (RuntimeException failure) {
-                LOG.warn(
+                log.warn(
                         "Coalesced depth publish failed key={} error={}",
                         key,
                         failure.getMessage());
@@ -641,7 +641,7 @@ public final class RealtimeWebSocketDispatcher
         long now = System.nanoTime();
         long next = nextCleanupLog.get();
         if ((next == 0 || now >= next) && nextCleanupLog.compareAndSet(next, now + 5_000_000_000L))
-            LOG.warn(
+            log.warn(
                     "Realtime {} cleanup failed; lease will expire, error={}",
                     resource,
                     failure.getClass().getSimpleName());

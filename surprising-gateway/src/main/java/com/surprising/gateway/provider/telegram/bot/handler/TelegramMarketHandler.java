@@ -10,13 +10,14 @@ import java.math.*;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramMarketHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramMarketHandler.class);
     private final MatchingMarketDataService marketDataService;
     private final TelegramBotClient botClient;
 

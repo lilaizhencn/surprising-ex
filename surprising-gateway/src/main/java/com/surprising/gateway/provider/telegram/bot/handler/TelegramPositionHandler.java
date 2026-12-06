@@ -15,12 +15,13 @@ import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.util.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramPositionHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramPositionHandler.class);
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;

@@ -4,13 +4,14 @@ import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient.BotCommand;
 import java.util.List;
 import java.util.stream.IntStream;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.boot.*;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramBotCommandInitializer implements ApplicationRunner {
-    private static final Logger log = LoggerFactory.getLogger(TelegramBotCommandInitializer.class);
     private static final List<String> CMDS =
             List.of(
                     "start",

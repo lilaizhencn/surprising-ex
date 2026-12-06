@@ -10,12 +10,13 @@ import com.surprising.trading.order.model.VipTierModels.*;
 import com.surprising.trading.order.repository.TradeProjectionRepository;
 import java.time.Instant;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class VipTierService {
-    private static final Logger log = LoggerFactory.getLogger(VipTierService.class);
 
     public record AdminUserVipStatus(
             long userId,

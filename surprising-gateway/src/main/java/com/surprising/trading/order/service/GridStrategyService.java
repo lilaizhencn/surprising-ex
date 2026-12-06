@@ -10,13 +10,14 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class GridStrategyService {
-    private static final Logger log = LoggerFactory.getLogger(GridStrategyService.class);
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_RUNNING = "RUNNING";
     private static final String STATUS_PLACED = "PLACED";

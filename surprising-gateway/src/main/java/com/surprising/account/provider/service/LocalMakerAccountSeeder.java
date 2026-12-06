@@ -5,6 +5,7 @@ import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.annotation.Profile;
@@ -13,8 +14,8 @@ import org.springframework.stereotype.Component;
 /** 本地环境自动为固定做市账号注入充足测试资金（支持每次启动清理 Aeron 后自动补齐）。 */
 @Component
 @Profile("local")
+@Slf4j
 public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
-    private static final Logger log = LoggerFactory.getLogger(LocalMakerAccountSeeder.class);
     private static final long USDT_TARGET_UNITS = 1_000_000_000_000_000L; // 10,000,000 USDT (1e8)
     private static final long USDT_MIN_THRESHOLD = 100_000_000_000_000L; // 1,000,000 USDT
 

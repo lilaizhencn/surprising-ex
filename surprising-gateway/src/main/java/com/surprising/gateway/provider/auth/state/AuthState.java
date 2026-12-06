@@ -7,15 +7,16 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /** 登录态读写入口：Valkey 是唯一依据，前面挡一层很短的进程内缓存。 */
 @Component
+@Slf4j
 public class AuthState {
     public static final String INVALIDATE_CHANNEL = "auth:invalidate";
-    private static final Logger log = LoggerFactory.getLogger(AuthState.class);
     private static final int MAX_LOCAL_ENTRIES = 100_000;
     private final AuthStateBackend backend;
     private final GatewayProperties properties;

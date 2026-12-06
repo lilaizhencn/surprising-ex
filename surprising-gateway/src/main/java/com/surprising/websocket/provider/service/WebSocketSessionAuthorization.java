@@ -5,13 +5,13 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.provider.session.*;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /** Revalidates a connected trading session; queueing and worker lifecycle belong to the task. */
 @Service
+@Slf4j
 public final class WebSocketSessionAuthorization {
-    private static final org.slf4j.Logger LOG =
-            org.slf4j.LoggerFactory.getLogger(WebSocketSessionAuthorization.class);
     private final AtomicLong nextFailureLog = new AtomicLong();
     private final SubscriptionRegistry registry;
     private final WebSocketAuthenticator authenticator;
@@ -67,7 +67,7 @@ public final class WebSocketSessionAuthorization {
             long now = System.nanoTime();
             long next = nextFailureLog.get();
             if (now >= next && nextFailureLog.compareAndSet(next, now + 5_000_000_000L))
-                LOG.warn(
+                log.warn(
                         "ws.authorization.closed session={} error={}",
                         connection.id(),
                         failure.getClass().getSimpleName());

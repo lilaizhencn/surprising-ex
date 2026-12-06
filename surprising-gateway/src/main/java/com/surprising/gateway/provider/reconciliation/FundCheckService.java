@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.*;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
@@ -14,8 +15,8 @@ import org.springframework.stereotype.Service;
  * 一旦账实不平或发现负余额，毫秒级触发紧急停机提现熔断，并通过 Telegram 等渠道并发高危报警。
  */
 @Service
+@Slf4j
 public class FundCheckService {
-    private static final Logger log = LoggerFactory.getLogger(FundCheckService.class);
     private final JpaSqlOperations jdbc;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private final EmergencyAlertNotifier alertNotifier;

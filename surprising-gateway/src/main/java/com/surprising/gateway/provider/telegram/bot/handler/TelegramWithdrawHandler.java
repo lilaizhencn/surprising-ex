@@ -11,13 +11,14 @@ import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
+@Slf4j
 public class TelegramWithdrawHandler {
-    private static final Logger log = LoggerFactory.getLogger(TelegramWithdrawHandler.class);
     private final CustodyWithdrawalService withdrawalService;
     private final TelegramAuthHandler authHandler;
     private final TelegramSessionService sessionService;

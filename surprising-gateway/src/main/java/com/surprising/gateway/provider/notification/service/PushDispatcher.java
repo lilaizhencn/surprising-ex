@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -15,8 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** 生产级统一通知与推送调度中心。 负责依据用户偏好进行渠道过滤、站内通知写入、设备推送入队与异步批量派发。 */
 @Service
+@Slf4j
 public class PushDispatcher {
-    private static final Logger log = LoggerFactory.getLogger(PushDispatcher.class);
     private final UserNotificationRepository inAppRepository;
     private final NotificationPreferenceService preferenceService;
     private final DeviceRegistrationService deviceService;
