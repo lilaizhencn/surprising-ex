@@ -125,7 +125,32 @@
                         <configuration>
                             <outputFile>${project.build.directory}/surprising-aeron-service.jar</outputFile>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>aix/**</exclude>
+                                        <exclude>win32-*/**</exclude>
+                                        <exclude>freebsd-*/**</exclude>
+                                        <exclude>openbsd-*/**</exclude>
+                                        <exclude>dragonflybsd-*/**</exclude>
+                                        <exclude>sunos-*/**</exclude>
+                                        <exclude>org/xerial/snappy/native/Windows/**</exclude>
+                                        <exclude>org/xerial/snappy/native/AIX/**</exclude>
+                                        <exclude>org/xerial/snappy/native/FreeBSD/**</exclude>
+                                        <exclude>org/xerial/snappy/native/SunOS/**</exclude>
+                                        <exclude>org/xerial/snappy/native/Linux/ppc*</exclude>
+                                        <exclude>org/xerial/snappy/native/Linux/s390*</exclude>
+                                        <exclude>org/xerial/snappy/native/Linux/riscv*</exclude>
+                                        <exclude>org/xerial/snappy/native/Linux/loongarch*</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
                             <transformers combine.self="override">
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>com.surprising.aeron.bootstrap.SurprisingCoreApplication</mainClass>
                                 </transformer>

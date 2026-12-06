@@ -89,8 +89,8 @@ public final class AccountBook implements AutoCloseable {
     static final int CHANGE_KEY_COMPACTION_THRESHOLD = 512;
     static final int COMMITTED_SEQUENCE_STRIDE = 16;
     static final VarHandle COMMITTED_SEQUENCES = MethodHandles.arrayElementVarHandle(long[].class);
-    static final int EVENT_POOL_INITIAL_CAPACITY = 1024;
-    static final int EVENT_POOL_PREALLOCATE_COUNT = 512;
+    static final int EVENT_POOL_INITIAL_CAPACITY = 16;
+    static final int EVENT_POOL_PREALLOCATE_COUNT = 4;
     final CoreRuntimeConfiguration configuration;
     final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[] laneUserScratch;
     long accountOrderCheckReadyShards;
@@ -159,7 +159,7 @@ public final class AccountBook implements AutoCloseable {
         this.accountLanes = new AccountPartition[topology.accountLaneCount()];
         this.accountRollback = new AccountTransactionRollback(this, topology.accountLaneCount());
         this.configuration = config;
-        int deltaRingCapacity = Math.max(64, config.maxPendingMatching());
+        int deltaRingCapacity = Math.min(64, Math.max(16, config.maxPendingMatching()));
         this.matcherSettlementChangesRing = new TradeSettlementChanges[deltaRingCapacity];
         this.freeMatcherSettlementChangeSlots = new int[deltaRingCapacity];
         this.freeMatcherSettlementChangeCount = deltaRingCapacity;

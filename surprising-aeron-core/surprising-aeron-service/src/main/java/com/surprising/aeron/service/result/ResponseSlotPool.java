@@ -8,7 +8,7 @@ import lombok.experimental.Accessors;
 
 /** 响应字节的固定槽池：小响应可借预分配数组，超大响应或槽全被保留时使用独立精确长度数组。Lane 编码器、Owner 与出口通过原子计数共同持有槽。 */
 public final class ResponseSlotPool {
-    static final int DEFAULT_SLOT_COUNT = 512;
+    static final int DEFAULT_SLOT_COUNT = 256;
     static final int DEFAULT_SLOT_BYTES = 64 * 1024;
     private static final int TRANSPORT_SHIFT = 32;
     private static final long TRANSPORT_UNIT = 1L << TRANSPORT_SHIFT;
@@ -46,7 +46,7 @@ public final class ResponseSlotPool {
     public ResponseSlotPool() { this(com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()); }
     public ResponseSlotPool(com.surprising.aeron.config.CoreRuntimeConfiguration configuration) { this(defaultSlotCount(configuration.ownerCommandWindow()), DEFAULT_SLOT_BYTES); }
     private static int defaultSlotCount(int configuredWindow) {
-        int required = Math.max(DEFAULT_SLOT_COUNT, Math.max(64, configuredWindow) + 256);
+        int required = Math.max(DEFAULT_SLOT_COUNT, Math.min(512, Math.max(64, configuredWindow) + 128));
         int slots = DEFAULT_SLOT_COUNT;
         while (slots < required) slots <<= 1;
         return slots;
