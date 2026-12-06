@@ -161,39 +161,30 @@ public final class CoreTestCompletion {
         var window = new OrderCommandQueue.IngressWindow();
         // 入口是否可独立推进，无需为准备阶段读取 Lane 状态。
         boolean independent = owner.prepareClusterPipelineScope(message, window);
-        while (!independent && owner.requiresOwnerLaneAccessForPreparation(message)
-                && !owner.accountBook().tryAcquireOwnerLaneAccess()) {
-            if (System.nanoTime() >= deadline) throw new AssertionError("Lane handoff timeout");
+        // 当前协议入口或续步返回的可空响应。
+        CoreResponse response = owner.applyDecodedCommand(message, timestamp, position, window.decodedIfPresent(message), independent);
+        while (owner.directCommand.active()) {
+            response = owner.directCommand.poll();
+            if (System.nanoTime() >= deadline) throw new AssertionError("direct command timeout");
             Thread.onSpinWait();
         }
-        try {
-            // 当前协议入口或续步返回的可空响应。
-            CoreResponse response = owner.applyDecodedCommand(message, timestamp, position, window.decodedIfPresent(message), independent);
-            while (owner.directCommand.active()) {
-                response = owner.directCommand.poll();
-                if (System.nanoTime() >= deadline) throw new AssertionError("direct command timeout");
-                Thread.onSpinWait();
-            }
-            // 当前命令 UUID 对应的待撮合序号。
-            long requestedSequence = owner.matchingSequence(message.header().commandId());
-            // 保存目标响应的单元素数组，供完成回调原位写入。
-            CoreResponse[] completed = {response};
-            while (owner.pendingMatching().firstSequence() != 0) {
-                owner.commits.commitReadyMatching(64, timestamp, position, false,
-                        (/* 当前回调完成或主循环准备推进的 Core 序号。 */ sequence, /* 当前完成回调或事实轮询取得的响应/撮合结果。 */ result) -> { if (sequence == requestedSequence) completed[0] = result; });
-                if (System.nanoTime() >= deadline) throw new AssertionError("matching command timeout " + message.header().messageType()
-                        + " independent=" + independent + " requested=" + requestedSequence
-                        + " first=" + owner.pendingMatching().firstSequence()
-                        + " control=" + owner.commits.controlPending(requestedSequence)
-                        + " completion=" + owner.pendingMatching().required(requestedSequence).hasMatchingCompletion()
-                        + " result=" + owner.pendingMatching().required(requestedSequence).matchingResult()
-                        + " submitted=" + owner.pendingMatching().get(requestedSequence).isMatchingSubmitted());
-                Thread.onSpinWait();
-            }
-            return completed[0];
-        } finally {
-            owner.accountBook().releaseOwnerLaneAccess();
+        // 当前命令 UUID 对应的待撮合序号。
+        long requestedSequence = owner.matchingSequence(message.header().commandId());
+        // 保存目标响应的单元素数组，供完成回调原位写入。
+        CoreResponse[] completed = {response};
+        while (owner.pendingMatching().firstSequence() != 0) {
+            owner.commits.commitReadyMatching(64, timestamp, position, false,
+                    (/* 当前回调完成或主循环准备推进的 Core 序号。 */ sequence, /* 当前完成回调或事实轮询取得的响应/撮合结果。 */ result) -> { if (sequence == requestedSequence) completed[0] = result; });
+            if (System.nanoTime() >= deadline) throw new AssertionError("matching command timeout " + message.header().messageType()
+                    + " independent=" + independent + " requested=" + requestedSequence
+                    + " first=" + owner.pendingMatching().firstSequence()
+                    + " control=" + owner.commits.controlPending(requestedSequence)
+                    + " completion=" + owner.pendingMatching().required(requestedSequence).hasMatchingCompletion()
+                    + " result=" + owner.pendingMatching().required(requestedSequence).matchingResult()
+                    + " submitted=" + owner.pendingMatching().get(requestedSequence).isMatchingSubmitted());
+            Thread.onSpinWait();
         }
+        return completed[0];
     }
 
     /**

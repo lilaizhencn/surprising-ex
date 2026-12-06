@@ -392,12 +392,6 @@ public static final class PendingTracker {
     }
     public int pendingReservationCount() { owner.assertOwner(); return totalPendingReservations; }
     public void assertPendingReservationCounts() {
-        if (owner.accountLanesStarted() && !owner.ownerLaneAccess()) {
-            int tracked = pendingReservationUsers.size();
-            for (PendingBatch batch : batches.values()) tracked = Math.addExact(tracked, batch.remaining);
-            CoreGuards.rejectStateIf(tracked != totalPendingReservations || pendingReservationCountsByUser.sum() != totalPendingReservations, "Owner pending reservation routing counts differ");
-            return;
-        }
         int lanePendingReservations = 0;
         for (int laneId = 0; laneId < owner.accountLaneCount(); laneId++) {
             int currentLaneId = laneId;

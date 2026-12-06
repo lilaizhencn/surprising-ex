@@ -76,7 +76,6 @@ final class AccountEntityQueries {
     }
     AccountPartition riskCursorLane(long userId) {
         book.assertOwner();
-        book.requireAccountReadOwnership();
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) lane = book.accountLanes[book.topology.accountLaneId(userId)];
         CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "risk cursor must run in the user's Lane");
@@ -168,7 +167,6 @@ final class AccountEntityQueries {
     }
     Order order(long orderId) {
         book.assertOwner();
-        book.requireAccountReadOwnership();
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return visibleOrder(scoped, orderId, true);
         AccountPartition routed = routedOrderLane(orderId);
@@ -182,7 +180,6 @@ final class AccountEntityQueries {
     }
     OrderFundsReservation reservation(long orderId) {
         book.assertOwner();
-        book.requireAccountReadOwnership();
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return visibleReservation(scoped, orderId, true);
         AccountPartition routed = routedOrderLane(orderId);
@@ -196,7 +193,6 @@ final class AccountEntityQueries {
     }
     Position position(long positionKey) {
         book.assertOwner();
-        book.requireAccountReadOwnership();
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return scoped.position(positionKey);
         if (book.indexIdentities != null) {
@@ -226,7 +222,6 @@ final class AccountEntityQueries {
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return scoped.liquidation(liquidationId);
         book.assertOwner();
-        book.requireAccountReadOwnership();
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();
             RiskScanner.LiquidationOrder value = lane.liquidation(liquidationId);
@@ -247,7 +242,6 @@ final class AccountEntityQueries {
         book.assertOwner();
         CoreGuards.rejectStateIf(book.currentLaneCommandScope() != null, "instrument check belongs to Core owner");
         if (book.bizIndex != null) return book.bizIndex.liquidations().hasUnresolved(symbolId < 0 ? null : instrumentId);
-        book.requireAccountReadOwnership();
         for (AccountPartition lane : book.accountLanes) {
             lane.assertOwner();
             if (lane.anyLiquidation(value -> (symbolId < 0 || value.symbolId() == symbolId) && value.status() != CoreLiquidationState.Status.COMPLETED

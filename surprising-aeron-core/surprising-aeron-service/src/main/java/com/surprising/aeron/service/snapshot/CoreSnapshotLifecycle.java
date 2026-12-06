@@ -83,34 +83,30 @@ public final class CoreSnapshotLifecycle {
             CoreGuards.rejectStateIf(owner.snapshotHasPendingCommands() || owner.commits.publication.deferred() || owner.commits.publication.dirty(), "snapshot fence contains unfinished commands or patch work");
             if (owner.accountBook().hasUnfinishedSettlementRing()) return null;
             owner.accountBook().requireSnapshotFenceReady();
-            boolean acquired = owner.accountBook().accountLanesStarted() && !owner.accountBook().ownerLaneAccess();
-            try {
-                if (acquired) while (!owner.accountBook().tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-                if (fence.snapshotState == null) {
-                    fence.snapshotState = owner.tradingState();
-                    fence.feePolicies = owner.accountBook().feePoliciesSnapshot();
-                    fence.pendingTransfers = owner.accountBook().pendingTransfersSnapshot();
-                    long businessStateHash = TradingCore.canonicalBusinessStateHash(fence.snapshotState.businessStateHash(), fence.feePolicies, fence.pendingTransfers);
-                    fence.businessStateHash = businessStateHash;
-                }
-                if (fence.matcherSnapshot == null) {
-                    fence.coreSequence = owner.appliedCommandCount();
-                    CompletionStage<OrderBookSnapshot> matcherSnapshot = captureMatcherSnapshot(fence.snapshotId, fence.coreSequence, fence.businessStateHash,
-                            fence.snapshotState, fence.snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList());
-                    if (!inFlightMatcherSnapshot.compareAndSet(null, matcherSnapshot)) { throw new TradingCore.SnapshotNotReadyException(); }
-                    fence.matcherSnapshot = matcherSnapshot.toCompletableFuture();
-                    matcherSnapshot.whenComplete((ignored, failure) -> inFlightMatcherSnapshot.compareAndSet(matcherSnapshot, null));
-                }
-                if (!fence.matcherSnapshot.isDone()) return null;
-                OrderBookSnapshot matcherSnapshot = fence.matcherSnapshot.getNow(null);
-                CoreGuards.rejectStateIf(matcherSnapshot == null || owner.appliedCommandCount() != fence.coreSequence || !owner.pendingMatching().isEmpty(), "snapshot fence state changed during capture");
-                CoreSnapshotImage image = SectionedCoreSnapshotWriter.capture(owner, matcherSnapshot, fence.snapshotId, fence.coreSequence, clusterTimestamp, clusterPosition, fence.snapshotState,
-                        fence.feePolicies, fence.pendingTransfers, fence.businessStateHash);
-                SectionedCoreSnapshotCodec.SectionedSnapshot encoded = SectionedCoreSnapshotWriter.encode(image, owner.configuration().snapshot().maxBytes());
-                lastSnapshotId = Math.max(lastSnapshotId, fence.snapshotId);
-                snapshotFence = null;
-                return encoded;
-            } finally { if (acquired) owner.accountBook().releaseOwnerLaneAccess(); }
+            if (fence.snapshotState == null) {
+                fence.snapshotState = owner.tradingState();
+                fence.feePolicies = owner.accountBook().feePoliciesSnapshot();
+                fence.pendingTransfers = owner.accountBook().pendingTransfersSnapshot();
+                long businessStateHash = TradingCore.canonicalBusinessStateHash(fence.snapshotState.businessStateHash(), fence.feePolicies, fence.pendingTransfers);
+                fence.businessStateHash = businessStateHash;
+            }
+            if (fence.matcherSnapshot == null) {
+                fence.coreSequence = owner.appliedCommandCount();
+                CompletionStage<OrderBookSnapshot> matcherSnapshot = captureMatcherSnapshot(fence.snapshotId, fence.coreSequence, fence.businessStateHash,
+                        fence.snapshotState, fence.snapshotState.orders().values().stream().filter(order -> order.status() == com.surprising.aeron.model.CoreStateModels.CoreOrderStatus.OPEN).toList());
+                if (!inFlightMatcherSnapshot.compareAndSet(null, matcherSnapshot)) { throw new TradingCore.SnapshotNotReadyException(); }
+                fence.matcherSnapshot = matcherSnapshot.toCompletableFuture();
+                matcherSnapshot.whenComplete((ignored, failure) -> inFlightMatcherSnapshot.compareAndSet(matcherSnapshot, null));
+            }
+            if (!fence.matcherSnapshot.isDone()) return null;
+            OrderBookSnapshot matcherSnapshot = fence.matcherSnapshot.getNow(null);
+            CoreGuards.rejectStateIf(matcherSnapshot == null || owner.appliedCommandCount() != fence.coreSequence || !owner.pendingMatching().isEmpty(), "snapshot fence state changed during capture");
+            CoreSnapshotImage image = SectionedCoreSnapshotWriter.capture(owner, matcherSnapshot, fence.snapshotId, fence.coreSequence, clusterTimestamp, clusterPosition, fence.snapshotState,
+                    fence.feePolicies, fence.pendingTransfers, fence.businessStateHash);
+            SectionedCoreSnapshotCodec.SectionedSnapshot encoded = SectionedCoreSnapshotWriter.encode(image, owner.configuration().snapshot().maxBytes());
+            lastSnapshotId = Math.max(lastSnapshotId, fence.snapshotId);
+            snapshotFence = null;
+            return encoded;
         } catch (RuntimeException failure) {
             releaseSnapshotFence();
             throw failure;

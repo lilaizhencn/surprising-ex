@@ -92,7 +92,6 @@ class RuntimeChangedIndexCommitTest {
 
         // 四项可断言索引及共同事实应用入口组成的测试记录
         IndexSet indexes = indexes(initial, identities);
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
@@ -106,7 +105,6 @@ class RuntimeChangedIndexCommitTest {
                 CoreMarginMode.CROSS, CorePositionSide.NET, CoreStateTestFixtures.runtimeInstrument(),
                 3, 100, 300, 0, 60));
         accountBook.putOrder(CoreStateTestFixtures.order(11, 7, symbolId, 5));
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
@@ -118,7 +116,6 @@ class RuntimeChangedIndexCommitTest {
         accountBook.clearChangedKeys();
         com.surprising.aeron.service.core.CoreStateTestFixtures.deleteOrder(accountBook, 11);
         com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(accountBook, positionKey, 7);
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
@@ -163,7 +160,6 @@ class RuntimeChangedIndexCommitTest {
             accountBook.putRiskSnapshot(positionKey, risk);
             return null;
         });
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
@@ -176,7 +172,6 @@ class RuntimeChangedIndexCommitTest {
             com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(accountBook, positionKey, userId);
             return null;
         });
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
@@ -216,7 +211,6 @@ class RuntimeChangedIndexCommitTest {
             accountBook.putLiquidation(planned);
             return null;
         });
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
@@ -231,7 +225,6 @@ class RuntimeChangedIndexCommitTest {
                     0, 0, 0, 0, CoreLiquidationState.Status.CANCELED, 0));
             return null;
         });
-        if (accountBook.accountLanesStarted()) LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();

@@ -124,7 +124,8 @@ public final class OrderMatchingFlow {
         if (direct != null && pending.placeOrderCheck() != null) { matcherSubmission = pending.gateOrderCheck(owner, pending.placeOrderCheck(), matcherShard(pending), direct, matcherSubmission); }
         owner.executeMatching(matcherShard(pending), pending.sequence(), matcherSubmission, direct);
         pending.matchingSubmitted();
-        if (pending.placeOrderCheck() == null) owner.matchingProgress.submissionCompleted(pending);
+        if (pending.placeOrderCheck() != null) collectPlaceOrderCheckIfReady(pending);
+        else owner.matchingProgress.submissionCompleted(pending);
     }
     int singleMatcherShard(List<CancellationOrder> orders) {
         int shardId = -1;
@@ -303,8 +304,8 @@ public static final class Progress {
         // 提交头释放后立即提示同分片后继，避免普通下单后的撤单或控制项还在等一个不会再来的 Lane 通知。
         if (pending.orderBatch != null || owner.pendingMatching().submissionHead(shard) != null || owner.pendingMatching().hasDeferred()) { readyShardMask |= 1L << shard; }
     }
+    public void markShardReady(int shard) { readyShardMask |= 1L << shard; }
     public void progressPlaceBatchOrderChecks() {
-        drainPlaceOrderCheckNotifications();
         if (readyShardMask == 0 && hasDeferredMatchingSubmission()) {
             OrderCommand head = owner.pendingMatching().get(owner.pendingMatching().firstSequence());
             readyShardMask |= 1L << owner.matchingFlow.pendingSubmissionShard(head);
@@ -384,7 +385,6 @@ public static final class Progress {
             }
         }
     }
-    void drainPlaceOrderCheckNotifications() { readyShardMask |= owner.accountBook().takeAccountOrderCheckReadyShardMask(); }
     public void submitDeferredMatchingAfterBatch() {
         while (!owner.pendingMatching().isEmpty()) {
             PendingOrderBatch batch = owner.batches().firstBatch();
@@ -414,29 +414,10 @@ public static final class Progress {
         }
     }
     public boolean hasDrainWork() {
-        return readyShardMask != 0 || owner.accountBook().hasMatchingNotifications() || hasLocalMatchingWork();
+        return readyShardMask != 0 || hasLocalMatchingWork();
     }
     public void drainMatchingCompletions() {
-        drainPlaceOrderCheckCompletions();
-        if (readyShardMask != 0 || owner.accountBook().hasPlaceOrderCheckNotifications() || hasDeferredMatchingSubmission()) { progressPlaceBatchOrderChecks(); }
-        if (owner.accountBook().hasSettlementNotifications()) owner.commits.drainMatcherSettlementCompletions();
-    }
-    private void drainPlaceOrderCheckCompletions() {
-        long readyLanes = owner.accountBook().takePlaceOrderCheckReadyLaneMask();
-        while (readyLanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(readyLanes);
-            readyLanes &= readyLanes - 1;
-            long sequence;
-            while ((sequence = owner.accountBook().pollPlaceOrderCheckReady(laneId)) != 0) {
-                OrderCommand pending = owner.pendingMatching().get(sequence);
-                if (pending == null || pending.placeOrderCheck() == null) continue;
-                if (!pending.isMatchingSubmitted()) {
-                    readyShardMask |= 1L << owner.matchingFlow.pendingSubmissionShard(pending);
-                } else if (owner.matchingFlow.collectPlaceOrderCheckIfReady(pending)) {
-                    owner.pendingMatching().progressChanged();
-                }
-            }
-        }
+        if (readyShardMask != 0 || hasDeferredMatchingSubmission()) { progressPlaceBatchOrderChecks(); }
     }
     public boolean hasLocalMatchingWork() {
         if (readyShardMask != 0 || owner.commits.hasFinancialDispatchWork()) return true;
@@ -453,7 +434,7 @@ public static final class Progress {
     public boolean hasNotifications() { return hasNotifications(System.nanoTime()); }
     public boolean hasNotifications(long now) {
         if (now - nextHealthCheckNs >= 0) { owner.assertHealthy(); nextHealthCheckNs = now + 1_000_000L; }
-        return owner.accountBook().hasMatchingNotifications();
+        return readyShardMask != 0;
     }
 }
 }

@@ -84,7 +84,6 @@ class TriggerOrderIndexTest {
             assertThat(accountBook.revision()).isEqualTo(10);
             assertThat(AccountLaneQueryTestSupport.read(accountBook, 7, () -> accountBook.triggerOrder(901).status())).isEqualTo(CoreTriggerOrderStatus.CANCELED);
             assertThat(AccountLaneQueryTestSupport.read(accountBook, secondUser, () -> accountBook.triggerOrder(902).status())).isEqualTo(CoreTriggerOrderStatus.CANCELED);
-            assertThat(accountBook.ownerLaneAccess()).isFalse();
             accountBook.releaseLaneCommit(event);
             assertThat(accountBook.revision()).isEqualTo(12);
             assertThat(AccountLaneQueryTestSupport.read(accountBook, 7, () -> accountBook.triggerOrder(901).status())).isEqualTo(CoreTriggerOrderStatus.CANCELED);
@@ -162,11 +161,9 @@ class TriggerOrderIndexTest {
         try (/* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook = SnapshotLoader.loadSnapshot(state, new IdIndex())) {
 
             assertThat(AccountLaneQueryTestSupport.read(accountBook, 7, () -> accountBook.triggerOrder(901))).isEqualTo(initial);
-            while (!accountBook.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
             accountBook.replaceAuxiliaryState(TradingCoreState.empty(ProductLine.SPOT));
             assertThat(accountBook.triggerOrder(901)).isNull();
             accountBook.replaceAuxiliaryState(state);
-            accountBook.releaseOwnerLaneAccess();
             assertThat(AccountLaneQueryTestSupport.read(accountBook, 7, () -> accountBook.triggerOrder(901))).isEqualTo(initial);
         }
     }

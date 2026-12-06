@@ -247,13 +247,8 @@ class CoreSelfTradePrefixTest {
         // 本条输入是否满足既有窗口内独立撮合准入条件
         boolean independent = core.prepareClusterPipelineScope(message, window);
 
-        try {
-            return core.applyDecodedCommand(message, TIME, message.header().sourceSequence(),
-                    window.decodedIfPresent(message), independent);
-        } finally {
-
-            core.accountBook.releaseOwnerLaneAccess();
-        }
+        return core.applyDecodedCommand(message, TIME, message.header().sourceSequence(),
+                window.decodedIfPresent(message), independent);
     }
 
     /**

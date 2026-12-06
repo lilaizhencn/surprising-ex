@@ -70,22 +70,9 @@ class CoreBusinessStateHashTest {
             long expected = TradingCore.canonicalBusinessStateHash(base, policies, orderedTransfers);
             assertThat(expected).isNotEqualTo(TradingCore.canonicalBusinessStateHash(base, policies, Map.of()));
             assertThat(expected).isNotEqualTo(TradingCore.canonicalBusinessStateHash(base, Map.of(), orderedTransfers));
-            assertThat(core.accountBook.ownerLaneAccess()).isFalse();
-            assertThatThrownBy(() -> core.accountBook.pendingTransfersSnapshot()).isInstanceOf(IllegalStateException.class);
             assertThat(core.stateHash()).isEqualTo(expected);
-            assertThat(core.accountBook.ownerLaneAccess()).isFalse();
-            assertThatThrownBy(() -> core.accountBook.pendingTransfersSnapshot()).isInstanceOf(IllegalStateException.class);
             assertThat(CoreTestCompletion.applyAsynchronously(core, command).status()).isEqualTo(ResponseStatus.DUPLICATE);
             assertThat(core.stateHash()).isEqualTo(expected);
-
-            while (!core.accountBook.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            // 调用前已经持有 Owner 访问权时的原交接代号，查询不得另作交接
-            long epoch = com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(core.accountBook);
-            try {
-                assertThat(core.stateHash()).isEqualTo(expected);
-                assertThat(core.accountBook.ownerLaneAccess()).isTrue();
-                assertThat(com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(core.accountBook)).isEqualTo(epoch);
-            } finally { core.accountBook.releaseOwnerLaneAccess(); }
 
             apply(core, CoreMessageType.COMPLETE_TRANSFER, first,
                     TradingCommandCodec.encodeCompleteTransfer(new CompleteTransferCommand(101)));
@@ -99,7 +86,6 @@ class CoreBusinessStateHashTest {
             apply(core, CoreMessageType.ADJUST_BALANCE, first,
                     TradingCommandCodec.encodeBalanceAdjustment(new BalanceAdjustmentCommand("USDT", 1)));
             assertThat(core.stateHash()).isNotEqualTo(completedHash);
-            assertThat(core.accountBook.ownerLaneAccess()).isFalse();
             core.assertClusterCallbackComplete();
         }
     }

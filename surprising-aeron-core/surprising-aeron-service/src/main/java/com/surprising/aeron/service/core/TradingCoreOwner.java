@@ -104,7 +104,6 @@ public final class TradingCoreOwner {
                 break;
             }
             if (!eligible) {
-                if (state.requiresOwnerLaneAccessForPreparation(next.command()) && !state.accountBook.tryAcquireOwnerLaneAccess()) break;
                 commandPipeline.beginControl(next);
                 state.assertClusterCallbackComplete();
                 beginCapture(next.position(), next.timestamp());
@@ -161,7 +160,6 @@ public final class TradingCoreOwner {
             CoreGuards.rejectStateIf(last.response == null, "missing pipeline terminal response");
             if (last.sessionId != NO_SESSION_ID) offerResponse(last.sessionId, last.request, last.response);
             commandPipeline.finishHeadCommit();
-            state.accountBook.releaseCompletedSequentialLaneStage();
             committedCount++;
             advanceMatching = false;
         }
@@ -192,7 +190,6 @@ public final class TradingCoreOwner {
             if (projectionTap != null) { projectionTap.commitCommand(state, request, commandPipeline.controlResponse(), activeControl.position(), activeControl.timestamp(), projectionFrames); }
         }
         if (activeControl.sessionId() != NO_SESSION_ID) { offerResponse(activeControl.sessionId(), request, commandPipeline.controlResponse()); }
-        state.accountBook.releaseOwnerLaneAccess();
         commandPipeline.finishControl();
         ingress.remove();
         if (commandPipeline.commandWindow().decodedIfPresent(request) != null) commandPipeline.commandWindow().releaseDecoded();
@@ -271,7 +268,7 @@ public final class TradingCoreOwner {
             state = null;
         }
     }
-    boolean ownerCompletionAvailable() { return state != null && (state.accountBook.hasMatchingNotifications() || state.hasCompletedLaneCommit()); }
+    boolean ownerCompletionAvailable() { return state != null && state.hasCompletedLaneCommit(); }
     public int pollCommands() {
         long before = commandPipeline.commandProgress();
         long matchingBefore = state.pendingMatching().dispatchRevision();

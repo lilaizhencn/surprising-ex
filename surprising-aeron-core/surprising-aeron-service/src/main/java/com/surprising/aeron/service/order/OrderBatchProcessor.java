@@ -76,7 +76,6 @@ public final class OrderBatchProcessor {
         CoreResponse completed = tryActivatePipelinedOrderBatch(batch, pending) ? null
                 : !pending.clusterIndependent && owner.pendingMatching().firstSequence() == sequence ? activateOrderBatch(batch, pending, false) : null;
         if (completed != null) return completed;
-        owner.accountBook().releaseOwnerLaneAccess();
         return message.matchingPendingResponse(com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, owner.appliedCommandCount());
     }
     public CoreResponse activateOrderBatch(PendingOrderBatch batch, OrderCommand pending, boolean deferCompletion) {
@@ -88,7 +87,6 @@ public final class OrderBatchProcessor {
         if (preparePipelinedPlaceBatch(batch, pending)) {
             registerPipelinedBatchSymbols(batch, pending);
             dispatchPipelinedPlaceBatchOrderCheck(pending, batch);
-            owner.accountBook().releaseOwnerLaneAccess();
             owner.suspendMatchingCommitContext(pending);
             return null;
         }
@@ -161,6 +159,7 @@ public final class OrderBatchProcessor {
                 : batch.decodedCommand.matcherShard(owner.matchingAdapter(), batch.preparedSymbols.getFirst());
         batch.placeBatchOrderCheckEvent = owner.accountBook().dispatchPlaceBatchOrderCheck(pending.sequence(), pending.command().header().userId(), pending.command().header().commandId(),
                 batch.preparedOrders, batch.preparedClientKeyValues, batch.preparedAdmittedOrders, batch.items.size(), shard, owner.identities(), batch, batch.clusterTimestamp, batch.clusterPosition);
+        owner.matchingProgress.markShardReady(shard);
     }
     void submitPipelinedPlaceBatch(OrderCommand pending, PendingOrderBatch batch) {
         pending.establishCommitFence(batch.clusterTimestamp, batch.clusterPosition);
@@ -575,7 +574,6 @@ public final class OrderBatchProcessor {
         owner.accountBook().pendingReservations().completePendingReservations(batch.sequence);
         if (!batch.laneCommitCompleted() || batch.preparedResponse == null) {
             if (batch.laneCommitEvent == null) {
-                owner.accountBook().releaseOwnerLaneAccess();
                 batch.laneCommitEvent = owner.accountBook().dispatchBatchCommit(batch.sequence, batch.laneCommitCompleted() ? List.of() : batch.changedUserIds,
                         batch.laneCommitCompleted() ? null : owner.accountBook().metadataOrderUsers(batch.runtimeChangedOrderIds),
                         clusterTimestamp, clusterPosition, pending.command().header().userId(), batch, owner.identities());

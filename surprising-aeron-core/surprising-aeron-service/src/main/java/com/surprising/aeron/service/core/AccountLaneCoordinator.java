@@ -11,7 +11,6 @@ import com.surprising.aeron.service.treasury.SystemFunds;
 import com.surprising.aeron.support.collection.*;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Function;
 import org.eclipse.collections.api.iterator.LongIterator;
 import org.eclipse.collections.api.map.primitive.LongLongMap;
@@ -93,7 +92,6 @@ final class AccountLaneCoordinator {
         lane.matcherSettlementChanges(null);
         exitLaneCommandScope(lane, false);
     }
-    void ensureLaneWorkerCapacity(long laneMask) {}
     void applyLaneUsers(AccountPartition lane, LongArrayList users, long coreSequence) {
         LongIterator iterator = users.longIterator();
         while (iterator.hasNext()) { long userId = iterator.next(); if (!lane.owns(userId)) lane.registerUser(userId); }
@@ -230,7 +228,6 @@ final class AccountLaneCoordinator {
             OrderCheckService.Context decision, int matcherShard, IdIndex identities) {
         book.assertOwner();
         int laneId = book.topology.accountLaneId(userId);
-        ensureLaneWorkerCapacity(1L << laneId);
         ReplaceOrderCheckEvent event = book.replacementOrderCheckEventPool.pollFirst();
         if (event == null) event = new ReplaceOrderCheckEvent();
         event.prepare(sequence, userId, originalOrderId, amend, replace, decision, matcherShard, book, identities);
@@ -426,7 +423,6 @@ final class AccountLaneCoordinator {
         book.assertOwner();
         CoreGuards.rejectIf(orderCheck == null, "place admission is missing");
         ResolvedPlaceOrder resolved = orderCheck.matchingOrder();
-        ensureLaneWorkerCapacity(laneMask);
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         TradeSettlement.BatchStorage storage = event.batchStorage(1);
@@ -451,7 +447,6 @@ final class AccountLaneCoordinator {
             List<Long> cancellations, OrderResultTarget target, ReplaceOrderCheck replacement) {
         book.assertOwner();
         CoreGuards.rejectIf(count <= 0 || replacement == null && single == null && (orders == null || count > orders.length), "direct settlement admission is missing");
-        ensureLaneWorkerCapacity(laneMask);
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         TradeSettlement.BatchStorage storage = event.batchStorage(count);
@@ -498,7 +493,6 @@ final class AccountLaneCoordinator {
         book.assertOwner();
         CoreGuards.rejectIf(userId <= 0 || orderId <= 0, "cancel order is missing");
         long laneMask = book.topology.accountLaneMask(userId);
-        ensureLaneWorkerCapacity(laneMask);
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         event.batchStorage(1).cancellationOrderIds[0] = orderId;
@@ -511,18 +505,12 @@ final class AccountLaneCoordinator {
         book.assertOwner();
         CoreGuards.rejectIf(count <= 0 || count > orders.length, "invalid cancel chunk");
         long mask = book.topology.accountLaneMask(userId);
-        ensureLaneWorkerCapacity(mask);
         TradeSettlement event = book.matcherSettlementEventPool.pollFirst();
         if (event == null) event = new TradeSettlement();
         System.arraycopy(orders, 0, event.batchStorage(count).cancellationOrderIds, 0, count);
         event.prepareDirect(sequence, finalChunk ? sequence : 0, mask, timestamp, position, commandId, shard, book, identities, count, List.of(), resultTarget);
         event.cancellation(userId);
         return event;
-    }
-    void publishMatcherOwned(TradeSettlement event) {
-        CoreGuards.rejectStateIf(event == null || event.accountBook() != book || !event.direct() || !event.dispatched() || !event.resultPrepared(), "invalid Matcher-owned settlement publication");
-        CoreGuards.rejectStateIf(event.dispatched() && event.queuedLaneMask() != 0, "Matcher settlement was already dispatched");
-        CoreGuards.rejectStateIf(event.routedLaneMask() == 0, "Matcher settlement has no routed Lane");
     }
     void releaseMatcherSettlement(TradeSettlement event) {
         book.assertOwner();

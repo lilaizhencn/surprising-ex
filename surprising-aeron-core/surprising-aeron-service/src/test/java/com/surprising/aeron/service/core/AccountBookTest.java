@@ -1078,12 +1078,7 @@ class AccountBookTest {
             LaneValues lane = laneValues(state, state.topology().accountLaneId(7));
             assertThat(lane.appliedSequence()).isEqualTo(1);
             assertThat(lane.committedSequence()).isEqualTo(1);
-            state.acquireOwnerLaneAccess();
-            try {
-                assertThat(state.balance(7, 3).availableUnits()).isEqualTo(1_000);
-            } finally {
-                state.releaseOwnerLaneAccess();
-            }
+            assertThat(state.balance(7, 3).availableUnits()).isEqualTo(1_000);
         } finally {
             state.close();
         }
@@ -1381,15 +1376,10 @@ class AccountBookTest {
                 return Thread.currentThread();
             });
             awaitControlLanes(state);
-            state.acquireOwnerLaneAccess();
-            try {
-                for (/* 当前要派发、反射或读取的原账户 Lane 下标 */ int laneId = 0; laneId < topology.accountLaneCount(); laneId++) {
-                    Thread actual = (Thread) state.controlLaneResult(laneId);
-                    assertThat(actual).isSameAs(Thread.currentThread());
-                    assertThat(state.user(users.get(laneId)).revision()).isEqualTo(1);
-                }
-            } finally {
-                state.releaseOwnerLaneAccess();
+            for (/* 当前要派发、反射或读取的原账户 Lane 下标 */ int laneId = 0; laneId < topology.accountLaneCount(); laneId++) {
+                Thread actual = (Thread) state.controlLaneResult(laneId);
+                assertThat(actual).isSameAs(Thread.currentThread());
+                assertThat(state.user(users.get(laneId)).revision()).isEqualTo(1);
             }
         }
     }
@@ -1582,15 +1572,8 @@ class AccountBookTest {
      * @param laneId 要定位、读取或选用户的原账户 Lane 下标
      */
     private static LaneValues laneValues(AccountBook state, int laneId) {
-        // 本 helper 是否临时取得了原 Owner 账户读取权，finally 只归还这一份
-        boolean acquired = state.accountLanesStarted() && !state.ownerLaneAccess();
-        try {
-            if (acquired) while (!state.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            return state.onLane(laneId, /* 当前用户所属 Lane 下标或回调提供的实际账户 Lane */ lane -> new LaneValues(lane.revision(), lane.appliedSequence(),
-                    lane.committedSequence(), lane.localStateHash(), lane.localFundsHash()));
-        } finally {
-            if (acquired) state.releaseOwnerLaneAccess();
-        }
+        return state.onLane(laneId, /* 当前用户所属 Lane 下标或回调提供的实际账户 Lane */ lane -> new LaneValues(lane.revision(), lane.appliedSequence(),
+                lane.committedSequence(), lane.localStateHash(), lane.localFundsHash()));
     }
 
     /**

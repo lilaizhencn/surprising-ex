@@ -44,18 +44,8 @@ final class AccountStateChangeTracker {
     }
     CompletableFuture<TradingRealtimeBoundary.UserSnapshot> realtimeSnapshot(long userId) {
         book.assertOwner();
-        int laneId = book.topology.accountLaneId(userId);
-        if (!book.accountLanesStarted()) {
-            try { return CompletableFuture.completedFuture(book.onLane(userId, lane -> TradingRealtimeBoundary.UserSnapshot.capture(lane, userId))); }
-            catch (RuntimeException failure) { return CompletableFuture.failedFuture(failure); }
-        }
-        var result = new CompletableFuture<TradingRealtimeBoundary.UserSnapshot>();
-        boolean accepted = book.dispatchAccountQuery(1L << laneId, lane -> {
-            try { result.complete(book.readAccountLane(lane, owned -> TradingRealtimeBoundary.UserSnapshot.capture(owned, userId))); }
-            catch (RuntimeException failure) { result.completeExceptionally(failure); }
-        });
-        if (!accepted) result.completeExceptionally(new IllegalStateException("realtime snapshot Lane mailbox is full"));
-        return result;
+        try { return CompletableFuture.completedFuture(book.onLane(userId, lane -> TradingRealtimeBoundary.UserSnapshot.capture(lane, userId))); }
+        catch (RuntimeException failure) { return CompletableFuture.failedFuture(failure); }
     }
     void captureUserMetadata(UserAccount value) {
         if (book.realtimeCapture == null) return;
@@ -72,10 +62,8 @@ final class AccountStateChangeTracker {
         if (capture == null || !capture.active()) return;
         try {
             book.changedRiskSnapshots.forEach((id, value) -> capture.risk(value));
-            if (!book.accountLanesStarted()) {
-                book.changedUsers.forEach(id -> capture.metadata(book.user(id)));
-                book.changedReservations.forEach(id -> capture.reservation(book.reservation(id)));
-            }
+            book.changedUsers.forEach(id -> capture.metadata(book.user(id)));
+            book.changedReservations.forEach(id -> capture.reservation(book.reservation(id)));
             book.changedOrders.forEach((orderId, value) -> capture.order(value));
             book.changedPositions.forEach((positionKey, value) -> {
                 if (value == null) capture.removedPosition(book.currentPatchPositionBefore(positionKey));
@@ -99,10 +87,6 @@ final class AccountStateChangeTracker {
         else book.laneDelta(lane.laneId()).putReservation(orderId, lane.reservation(orderId));
     }
     void changedOrder(long orderId) {
-        if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
-            if (!book.changedOrders.containsKey(orderId)) throw new IllegalStateException("order change requires a collected Lane receipt: " + orderId);
-            return;
-        }
         changedOrder(orderId, book.order(orderId));
     }
     void changedOrder(long orderId, Order order) {
@@ -111,10 +95,6 @@ final class AccountStateChangeTracker {
         else book.laneDelta(lane.laneId()).putOrder(orderId, order);
     }
     void changedPosition(long positionKey) {
-        if (book.currentLaneCommandScope() == null && book.accountLanesStarted()) {
-            if (!book.changedPositions.containsKey(positionKey)) throw new IllegalStateException("position change requires a collected Lane receipt: " + positionKey);
-            return;
-        }
         changedPosition(positionKey, book.position(positionKey));
     }
     void changedPosition(long positionKey, Position position) {

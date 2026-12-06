@@ -178,10 +178,7 @@ final class AccountOrderOperations {
                 command.clientOrderId(), commandId, command.makerFeeRatePpm(), command.takerFeeRatePpm(), 0, timestamp, timestamp, position, CoreOrderStatus.OPEN, 1);
     }
     Order prepareControlOrder(long userId, ResolvedPlaceOrder command, UUID commandId, int symbolId) {
-        if (!book.accountLanesStarted()) return preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0);
-        AccountPartition lane = book.currentLaneCommandScope();
-        CoreGuards.rejectStateIf(lane == null || lane.laneId() != book.topology.accountLaneId(userId), "active order creation requires its Account Lane");
-        return lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0, book.retiredOwnerSequence);
+        return preparedOrder(book.productLine, userId, command, commandId, symbolId, 0, 0);
     }
     void placeOrderInLane(AccountPartition lane, long userId, ResolvedPlaceOrder command, UUID commandId, long requiredReservation, long clientKey,
             int symbolId, int assetId, long coreSequence, Order prepared, long timestamp, long position) {
@@ -200,8 +197,7 @@ final class AccountOrderOperations {
         IntObjectHashMap<AccountBalance> balances = lane.userBalances(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
         requireAvailableReservation(user, balance, requiredReservation);
-        Order order = prepared != null && !prepared.commandSlotValue() ? prepared : book.accountLanesStarted()
-                ? lane.preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position, book.retiredOwnerSequence)
+        Order order = prepared != null && !prepared.commandSlotValue() ? prepared
                 : preparedOrder(book.productLine, userId, command, commandId, symbolId, timestamp, position);
         OrderFundsReservation reservation = order.prepareReservation(command.reservationKind(), assetId, requiredReservation);
         long nextUserRevision = Math.incrementExact(user.revision());
@@ -210,7 +206,7 @@ final class AccountOrderOperations {
         lane.storeReservation(reservation.orderId(), reservation.laneValue());
         lane.addReservationId(userId, order.orderId());
         if (clientKey != 0) AccountBook.putClientOrderIndex(lane, userId, clientKey, order.orderId());
-        lane.storeUser(userId, (book.accountLanesStarted() ? user.laneValue() : user).withState(nextUserRevision, user.positionMode()));
+        lane.storeUser(userId, user.withState(nextUserRevision, user.positionMode()));
         if (prepared == null) lane.markPendingReservation(order.orderId(), coreSequence);
     }
     void placePreparedOrder(long userId, ResolvedPlaceOrder command, UUID commandId, long requiredReservation, long clientKey, int symbolId, int assetId) {

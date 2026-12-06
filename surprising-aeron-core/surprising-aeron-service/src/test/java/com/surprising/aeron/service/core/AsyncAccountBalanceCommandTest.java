@@ -212,8 +212,6 @@ class AsyncAccountBalanceCommandTest {
                 assertThat(actual.commandStatus()).isEqualTo(expected.commandStatus())
                         .isEqualTo(i == 2 || i == 4 ? ResponseStatus.REJECTED : ResponseStatus.APPLIED);
                 assertThat(actual.resultCode()).isEqualTo(expected.resultCode());
-                // 反射取得首实例 ownerLaneAccess 标记，断言该轮没有借用账户所有权
-                assertThat(state.accountBook.ownerLaneAccess()).isFalse();
             }
             assertThat(state.tradingState().users().get(user).balances().get("USDT").availableUnits()).isEqualTo(80);
             assertThat(state.tradingState().businessStateHash()).isEqualTo(serial.tradingState().businessStateHash());

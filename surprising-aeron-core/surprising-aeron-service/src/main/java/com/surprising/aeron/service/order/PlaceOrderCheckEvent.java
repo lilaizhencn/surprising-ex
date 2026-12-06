@@ -101,10 +101,8 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
             identities.rollbackClientKeyInLane(lane, userId, clientOrderId(), preparedClientKey);
             rejection = failure;
         }
-        AccountBook completionRuntime = accountBook;
         lane.recordCommandOperation();
         completed = true;
-        completionRuntime.publishPlaceOrderCheckReady(laneId, coreSequence);
     }
     public void discard() {
         CoreGuards.rejectStateIf(complete(), "completed place admission must be collected");

@@ -226,14 +226,9 @@ accountBook.bindLedgerPositionOwner();
             var scan = accountBook.riskScan(ids.symbolId(SYMBOL));
             assertThat(scan.laneProgress().get(TOPOLOGY.accountLaneId(userId)).unrealizedPnlUnits()).isEqualTo(200);
             // 按平仓结算后的实际形态更新账户：200 盈利进入钱包，BTC 持仓消失，ETH 仍在。
-            accountBook.acquireOwnerLaneAccess();
-            try {
-                accountBook.replaceBalance(new AccountBalance(userId, ids.assetId("USDT"), 300, 0));
-                com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(accountBook, ids.preparedPositionKey(userId, SYMBOL), userId);
-                accountBook.advanceUserRevision(userId);
-            } finally {
-                accountBook.releaseOwnerLaneAccess();
-            }
+            accountBook.replaceBalance(new AccountBalance(userId, ids.assetId("USDT"), 300, 0));
+            com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(accountBook, ids.preparedPositionKey(userId, SYMBOL), userId);
+            accountBook.advanceUserRevision(userId);
             // 模拟平仓且用户版本变化后的业务检查点，后续索引据此重建。
             var changed = SnapshotWriter.writeSnapshot(accountBook, ids);
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。

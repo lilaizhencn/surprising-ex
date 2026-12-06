@@ -5,7 +5,6 @@ import com.surprising.aeron.model.InstrumentId;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.service.account.AccountLaneCommand;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.command.DirectCommandDispatcher;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -194,13 +193,11 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 stateChanged = true;
             }
             case KIND_TRANSFER_OUT -> {
-                if (changedOnLane && accountBook.accountLanesStarted()) accountBook.registerPendingTransferRoute(transferCommand.transferId(), userId);
                 transferCommand = null;
                 stateChanged = true;
             }
             case KIND_TRANSFER_COMPLETE -> {
                 CoreGuards.rejectStateIf(!transferRemoved, "pending transfer route has no Lane identity");
-                if (accountBook.accountLanesStarted()) accountBook.completePendingTransferRoute(transferId, userId);
                 stateChanged = true;
             }
             case KIND_LEVERAGE -> {
@@ -247,7 +244,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             if (!existing.equals(command)) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer identity contains different data");
             return null;
         }
-        if (!accountBook.accountLanesStarted() && !accountBook.hasPendingTransferCapacity())
+        if (!accountBook.hasPendingTransferCapacity())
             throw new CoreStateRejectedException("PENDING_TRANSFER_CAPACITY_FULL", "pending transfer runtime capacity is full");
         return command;
     }
@@ -423,65 +420,61 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     @RequiredArgsConstructor
     public static final class Dispatcher {
         private final AccountBook owner;
-        private LaneControlTask[] tasks;
+        private Object[] results;
         private long requiredLaneMask;
-        private long observedCompletedMask;
+        private RuntimeException rejection;
+        private long revisionDelta;
+        private int executingLane = -1;
         @Getter private boolean pending;
         private DirectCommandDispatcher.OperationType operationType;
-        private void initializeTasks() {
-            if (tasks != null) return;
-            int count = owner.topology().accountLaneCount();
-            tasks = new LaneControlTask[count];
-            for (int laneId = 0; laneId < count; laneId++) tasks[laneId] = new LaneControlTask(laneId);
+        private void ensureResults() {
+            if (results == null) results = new Object[owner.topology().accountLaneCount()];
         }
         public boolean active() {
             AccountPartition lane = owner.currentLaneCommandScope();
-            return lane != null && tasks != null && tasks[lane.laneId()].executing;
+            return lane != null && executingLane == lane.laneId();
         }
         public void recordRevisionDelta() {
             AccountPartition lane = owner.currentLaneCommandScope();
-            CoreGuards.rejectStateIf(lane == null || !tasks[lane.laneId()].executing, "account revision must belong to its control Lane");
-            LaneControlTask task = tasks[lane.laneId()];
-            task.revisionDelta = Math.incrementExact(task.revisionDelta);
+            CoreGuards.rejectStateIf(lane == null || executingLane != lane.laneId(), "account revision must belong to its control Lane");
+            revisionDelta = Math.incrementExact(revisionDelta);
         }
         public String diagnostics() {
-            return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask) + ",completed=" + Long.toHexString(observedCompletedMask) + ",operation=" + operationType;
+            return "pending=" + pending + ",expected=" + Long.toHexString(requiredLaneMask) + ",operation=" + operationType;
         }
         public void dispatch(long laneMask, DirectCommandDispatcher.OperationType type, IntFunction<Object> operation) {
             owner.assertOwner();
-            initializeTasks();
-            long validMask = tasks.length == 64 ? -1L : (1L << tasks.length) - 1;
+            ensureResults();
+            long validMask = results.length == 64 ? -1L : (1L << results.length) - 1;
             CoreGuards.rejectStateIf(pending || laneMask == 0 || (laneMask & ~validMask) != 0 || operation == null || type == null, "invalid control Lane dispatch");
-            for (LaneControlTask task : tasks) task.clear();
+            java.util.Arrays.fill(results, null);
             requiredLaneMask = laneMask;
-            observedCompletedMask = 0;
+            rejection = null;
+            revisionDelta = 0;
             operationType = type;
             pending = true;
             long lanes = laneMask;
             while (lanes != 0) {
                 int laneId = Long.numberOfTrailingZeros(lanes);
                 lanes &= lanes - 1;
-                tasks[laneId].operation = operation;
-                tasks[laneId].execute(owner.accountLane(laneId));
+                executingLane = laneId;
+                try { results[laneId] = owner.inLaneCommandScope(owner.accountLane(laneId), ignored -> operation.apply(laneId)); }
+                catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
+                    if (rejection == null) rejection = failure;
+                } finally {
+                    owner.laneDelta(laneId).freezeControlValues();
+                    executingLane = -1;
+                }
             }
         }
         public boolean poll() {
             owner.assertOwner();
             if (!pending) return true;
-            if (observedCompletedMask != requiredLaneMask) return false;
             pending = false;
-            long revisionDelta = 0;
-            RuntimeException rejection = null;
+            RuntimeException failure = rejection;
+            rejection = null;
+            if (failure != null) throw failure;
             long lanes = requiredLaneMask;
-            while (lanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(lanes);
-                lanes &= lanes - 1;
-                LaneControlTask task = tasks[laneId];
-                revisionDelta = Math.addExact(revisionDelta, task.revisionDelta);
-                if (rejection == null) rejection = task.rejection;
-            }
-            if (rejection != null) throw rejection;
-            lanes = requiredLaneMask;
             while (lanes != 0) {
                 int laneId = Long.numberOfTrailingZeros(lanes);
                 lanes &= lanes - 1;
@@ -492,35 +485,8 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         }
         public Object result(int laneId) {
             owner.assertOwner();
-            CoreGuards.rejectStateIf(tasks == null || laneId < 0 || laneId >= tasks.length || (requiredLaneMask & (1L << laneId)) == 0 || pending || observedCompletedMask != requiredLaneMask, "Lane result is not ready");
-            return tasks[laneId].result;
-        }
-        @RequiredArgsConstructor(access = AccessLevel.PACKAGE)
-        private final class LaneControlTask implements AccountLaneCommand {
-            private final int laneId;
-            private IntFunction<Object> operation;
-            private Object result;
-            private RuntimeException rejection;
-            private long revisionDelta;
-            private boolean executing;
-            void clear() {
-                operation = null;
-                result = null;
-                rejection = null;
-                revisionDelta = 0;
-            }
-            @Override public void execute(AccountPartition lane) {
-                executing = true;
-                try { result = owner.inLaneCommandScope(lane, ignored -> operation.apply(laneId)); }
-                catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
-                    rejection = failure;
-                } finally {
-                    owner.laneDelta(laneId).freezeControlValues();
-                    executing = false;
-                    operation = null;
-                }
-                observedCompletedMask |= 1L << laneId;
-            }
+            CoreGuards.rejectStateIf(results == null || laneId < 0 || laneId >= results.length || (requiredLaneMask & (1L << laneId)) == 0 || pending, "Lane result is not ready");
+            return results[laneId];
         }
     }
 }

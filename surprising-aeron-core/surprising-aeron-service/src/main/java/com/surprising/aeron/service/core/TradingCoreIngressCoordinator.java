@@ -184,7 +184,6 @@ final class TradingCoreIngressCoordinator {
             }
             core.resultBuilder.materializeDirectChangeAccumulators();
             if (status == ResponseStatus.APPLIED && !core.resultBuilder.commandChangedUserIds.isEmpty()) {
-                core.accountBook.releaseCompletedSequentialLaneStage();
                 core.directCommand.commitEvent(core.accountBook.dispatchLaneMutation(nextAppliedCommandCount, core.resultBuilder.commandChangedUserIds,
                         core.accountBook.metadataOrderUsers(core.resultBuilder.commandChangedOrderIds), core.triggers.closingTriggerIds(), clusterTimestamp, clusterPosition));
             }

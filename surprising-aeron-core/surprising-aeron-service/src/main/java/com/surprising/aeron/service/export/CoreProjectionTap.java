@@ -210,14 +210,8 @@ public final class CoreProjectionTap {
     private static BigInteger balanceUnits(TradingCore state, long user, String asset) {
         Integer id = state.identities().findAssetId(asset);
         if (id == null) return BigInteger.ZERO;
-        var accountBook = state.accountBook();
-        boolean needsAccess = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
-        boolean acquired = false;
-        try {
-            if (needsAccess) { accountBook.acquireOwnerLaneAccess(); acquired = true; }
-            var balance = accountBook.balance(user, id);
-            return balance == null ? BigInteger.ZERO : BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()));
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        var balance = state.accountBook().balance(user, id);
+        return balance == null ? BigInteger.ZERO : BigInteger.valueOf(balance.availableUnits()).add(BigInteger.valueOf(balance.lockedUnits()));
     }
     private static List<BeforeDeliveryBalance> deliveryBalances(TradingCore state, SettleInstrumentCommand delivery) {
         var instrument = state.accountBook().instrument(delivery.instrumentId());
@@ -225,24 +219,19 @@ public final class CoreProjectionTap {
         String asset = instrument.settleAsset();
         Integer assetId = state.identities().findAssetId(asset);
         var accountBook = state.accountBook();
-        boolean needsAccess = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
-        boolean acquired = false;
-        try {
-            if (needsAccess) { accountBook.acquireOwnerLaneAccess(); acquired = true; }
-            var users = new ArrayList<BeforeDeliveryBalance>();
-            int symbolId = instrument.instrumentIdValue();
-            for (int laneId = 0; laneId < accountBook.accountLaneCount(); laneId++) {
-                accountBook.onLaneReadOnly(laneId, lane -> {
-                    lane.forEachPositionValue(position -> {
-                        if (position.symbolId() != symbolId || position.signedQuantitySteps() == 0) return;
-                        var b = assetId == null ? null : accountBook.balance(position.userId(), assetId);
-                        long total = b == null ? 0L : Math.addExact(b.availableUnits(), b.lockedUnits());
-                        users.add(new BeforeDeliveryBalance(position.userId(), asset, total));
-                    });
-                    return null;
+        var users = new ArrayList<BeforeDeliveryBalance>();
+        int symbolId = instrument.instrumentIdValue();
+        for (int laneId = 0; laneId < accountBook.accountLaneCount(); laneId++) {
+            accountBook.onLaneReadOnly(laneId, lane -> {
+                lane.forEachPositionValue(position -> {
+                    if (position.symbolId() != symbolId || position.signedQuantitySteps() == 0) return;
+                    var b = assetId == null ? null : accountBook.balance(position.userId(), assetId);
+                    long total = b == null ? 0L : Math.addExact(b.availableUnits(), b.lockedUnits());
+                    users.add(new BeforeDeliveryBalance(position.userId(), asset, total));
                 });
-            }
-            return List.copyOf(users);
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+                return null;
+            });
+        }
+        return List.copyOf(users);
     }
 }

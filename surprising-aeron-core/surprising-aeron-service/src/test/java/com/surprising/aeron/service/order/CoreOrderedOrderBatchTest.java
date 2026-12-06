@@ -244,18 +244,11 @@ class CoreOrderedOrderBatchTest {
             AccountBook accountBook = field(state, "accountBook");
             // 当前运行时的资产、品种、客户号及持仓身份字典
             IdIndex identities = field(state, "identities");
-            // 故障注入是否临时取得 Owner 账户访问权，finally 只释放本次取得的一层
-            boolean acquired = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
-            try {
-                if (acquired) accountBook.acquireOwnerLaneAccess();
-                accountBook.putBalance(new com.surprising.aeron.service.account.AccountBalance(
-                        1001, identities.assetId("BTC"), Long.MAX_VALUE, 0));
-                // 这里故意破坏测试余额，随后清变更跟踪。
-                // 下一命令应在真实账户算术检查中失败，不能把这次注入当成业务余额调整。
-                accountBook.clearChangedKeys();
-            } finally {
-                if (acquired) accountBook.releaseOwnerLaneAccess();
-            }
+            accountBook.putBalance(new com.surprising.aeron.service.account.AccountBalance(
+                    1001, identities.assetId("BTC"), Long.MAX_VALUE, 0));
+            // 这里故意破坏测试余额，随后清变更跟踪。
+            // 下一命令应在真实账户算术检查中失败，不能把这次注入当成业务余额调整。
+            accountBook.clearChangedKeys();
             assertThat(state.apply(amend).resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
             // 当前待完成命令的完整 Core 序号
             long sequence = state.matchingSequence(amend.header().commandId());

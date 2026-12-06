@@ -180,7 +180,6 @@ public final class OrderCheckService {
         if (deferredPending == null) owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
         // 推进其他序号的异步续接前先释放 owner 的事实上下文。
         owner.clearFactContext();
-        owner.accountBook().releaseOwnerLaneAccess();
         owner.matchingFlow.submitMatching(pending);
         return message.matchingPendingResponse(com.surprising.aeron.protocol.CoreResultCode.MATCHING_PENDING, sequence);
     }

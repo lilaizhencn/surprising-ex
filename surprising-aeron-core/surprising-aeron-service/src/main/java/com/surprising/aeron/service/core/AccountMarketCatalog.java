@@ -99,13 +99,11 @@ final class AccountMarketCatalog {
         book.assertOwner();
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane != null) return lane.pendingTransfer(transferId);
-        CoreGuards.rejectStateIf(book.accountLanesStarted(), "active transfer identity must be read on its Account Lane");
         long userId = pendingTransferUser(transferId);
         return userId == 0 ? null : book.accountLanes[book.topology.accountLaneId(userId)].pendingTransfer(transferId);
     }
     Map<Long, TransferFundsCommand> pendingTransfersSnapshot() {
         book.assertOwner();
-        CoreGuards.rejectStateIf(book.accountLanesStarted() && !book.ownerLaneAccess(), "pending transfers snapshot requires owner lane access");
         TreeMap<Long, TransferFundsCommand> values = new TreeMap<>();
         for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
             book.onLaneReadOnly(laneId, lane -> { lane.forEachPendingTransfer(values::put); return null; });
@@ -122,7 +120,6 @@ final class AccountMarketCatalog {
     }
     void restorePendingTransfers(Map<Long, TransferFundsCommand> restored) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(book.accountLanesStarted(), "transfer restore requires stopped Account Lanes");
         if (restored == null || restored.size() > SystemFunds.MAX_PENDING_TRANSFERS || restored.entrySet().stream().anyMatch(entry -> entry.getKey() == null
                 || entry.getValue() == null || entry.getKey() != entry.getValue().transferId()))
             throw new IllegalArgumentException("invalid pending transfer snapshot");
@@ -142,20 +139,18 @@ final class AccountMarketCatalog {
         CoreGuards.rejectIf(transfer == null, "pending transfer is required");
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) {
-            CoreGuards.rejectStateIf(book.accountLanesStarted(), "active transfer writes require their Account Lane");
             if (!hasPendingTransferCapacity()) throw new CoreStateRejectedException("PENDING_TRANSFER_CAPACITY_FULL", "pending transfer runtime capacity is full");
             lane = book.accountLanes[book.topology.accountLaneId(transfer.sourceUserId())];
         }
         CoreGuards.rejectIf(lane.laneId() != book.topology.accountLaneId(transfer.sourceUserId()) || lane.hasPendingTransfer(transfer.transferId()), "pending transfer already exists or reached the wrong Lane");
         lane.storePendingTransfer(transfer.transferId(), transfer);
-        if (!book.accountLanesStarted()) registerPendingTransferRoute(transfer.transferId(), transfer.sourceUserId());
+        registerPendingTransferRoute(transfer.transferId(), transfer.sourceUserId());
     }
     boolean removePendingTransfer(long transferId, long userId) {
         book.assertOwner();
         book.rejectUnsupportedOrderBatchMutation("pending-transfer state");
         AccountPartition lane = book.currentLaneCommandScope();
         if (lane == null) {
-            CoreGuards.rejectStateIf(book.accountLanesStarted(), "active transfer completion requires its Account Lane");
             long routed = pendingTransferUser(transferId);
             if (routed == 0) return false;
             if (routed != userId) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
@@ -167,20 +162,18 @@ final class AccountMarketCatalog {
         if (current.sourceUserId() != userId) throw new CoreStateRejectedException("IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
         book.requireRevisionCapacity();
         lane.removePendingTransferValue(transferId);
-        if (!book.accountLanesStarted()) completePendingTransferRoute(transferId, userId);
+        completePendingTransferRoute(transferId, userId);
         return true;
     }
     FeePolicyBook feePolicyBook() { book.assertOwner(); return book.feePolicies; }
     Map<Long, CoreFeePolicyState> feePoliciesSnapshot() { book.assertOwner(); return book.feePolicies.snapshot(); }
     void restoreFeePolicies(Map<Long, CoreFeePolicyState> restored) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(book.accountLanesStarted(), "fee policy restore requires stopped Lanes");
         book.feePolicies = FeePolicyBook.from(restored);
         book.changedFeePolicies.clear();
     }
     void upsertFeePolicy(UpsertFeePolicyCommand command) {
         book.assertOwner();
-        CoreGuards.rejectStateIf(book.accountLanesStarted() && (book.currentLaneCommandScope() == null || book.currentLaneCommandScope().laneId() != 0), "active fee policy updates must run on configuration Lane 0");
         book.rejectUnsupportedOrderBatchMutation("fee-policy state");
         CoreFeePolicyState next = CoreFeePolicyState.from(command);
         FeePolicyBook updated = book.feePolicies.upsert(next);

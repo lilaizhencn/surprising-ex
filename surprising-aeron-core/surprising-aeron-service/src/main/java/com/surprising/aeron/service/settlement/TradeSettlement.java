@@ -374,13 +374,9 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         if (!state.matcherPublicationDeferred) notifyDirectPublication();
     }
     private void notifyDirectPublication() {
-        AccountBook completionRuntime = accountBook;
-        // 队列中的已发布事实一旦可见，Lane 就能开始消费。
-        // 发布方释放传输占用并完成全部入队前，Owner 仍不能回收事件。
         state.matcherPublicationDeferred = true;
         releaseMatcherCompletionBeforeSignal();
         directPublished = true;
-        completionRuntime.publishMatcherOwned(this);
         state.matcherPublicationDeferred = false;
     }
     public void matcherCompletionRoute(MatcherCompletionRoute route, int matcherShard) {
@@ -531,12 +527,10 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
     }
     private void publishCompletion(AccountPartition lane) {
         int laneId = lane.laneId();
-        AccountBook completionRuntime = accountBook;
         lane.recordSettlementOperation();
         long bit = 1L << laneId;
         CoreGuards.rejectStateIf((completedLanesMask & bit) != 0, "account lane completed the same matcher fact twice");
         completedLanesMask |= bit;
-        completionRuntime.publishDirectMatcherSettlementReady(laneId);
     }
     private void applyPlan(AccountPartition lane, int laneId, TradeSettlementPlan value, CoreInstrument valueInstrument, int valueBaseAssetId,
                            int valueQuoteAssetId, int valueSettleAssetId, SystemFundsChange delta, Order orderCheckVersion) {
@@ -622,7 +616,7 @@ public final class TradeSettlement implements AccountLaneCommand, com.surprising
         return state.observedCompletedLaneMask;
     }
     public void ensureLanesExecuted() {
-        if (!ready() || accountBook == null || accountBook.accountLanesStarted() || !state.dispatched) return;
+        if (!ready() || accountBook == null || !state.dispatched) return;
         long remaining = routedLaneMask() & ~completedLaneMask();
         while (remaining != 0) {
             int laneId = Long.numberOfTrailingZeros(remaining);

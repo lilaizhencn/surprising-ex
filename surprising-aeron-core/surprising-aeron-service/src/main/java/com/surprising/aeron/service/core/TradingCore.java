@@ -416,11 +416,8 @@ public final class TradingCore implements AutoCloseable {
     int runtimeClientIdentityCount() { return identities.clientIdentityCount(); }
     public long stateHash() {
         accountBook.requireSnapshotFenceReady();
-        boolean acquired = acquireOwnerLaneAccess("businessStateHash");
-        try {
-            TradingCoreState current = tradingState();
-            return canonicalBusinessStateHash(current.businessStateHash(), accountBook.feePoliciesSnapshot(), accountBook.pendingTransfersSnapshot());
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        TradingCoreState current = tradingState();
+        return canonicalBusinessStateHash(current.businessStateHash(), accountBook.feePoliciesSnapshot(), accountBook.pendingTransfersSnapshot());
     }
 
     /** 单次快照尝试尚未完成时的明确等待信号。 */
@@ -477,32 +474,18 @@ public final class TradingCore implements AutoCloseable {
         if (candidate > state.committedCoreSequence) state.committedCoreSequence = candidate;
         accountBook.releaseRetiredOrderFence(state.committedCoreSequence);
     }
-    private boolean acquireOwnerLaneAccess(String operation) {
-        boolean acquired = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
-        if (acquired) {
-            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                if (System.nanoTime() - deadline >= 0) throw new IllegalStateException("timed out waiting for owner lane access in " + operation);
-                Thread.onSpinWait();
-            }
-        }
-        return acquired;
-    }
     public TradingCoreState tradingState() {
         accountBook.requireSnapshotFenceReady();
-        boolean acquired = acquireOwnerLaneAccess("current state materialization");
-        try {
-            long currentRevision = accountBook.revision();
-            long currentMarketRevision = accountBook.marketRevision();
-            long currentSequence = commits.publication.publishedSequence();
-            if (state.cachedTradingState == null || state.cachedRevision != currentRevision || state.cachedMarketRevision != currentMarketRevision || state.cachedSequence != currentSequence) {
-                state.cachedTradingState = com.surprising.aeron.service.snapshot.state.SnapshotWriter.writeSnapshot(accountBook, identities);
-                state.cachedRevision = currentRevision;
-                state.cachedMarketRevision = currentMarketRevision;
-                state.cachedSequence = currentSequence;
-            }
-            return state.cachedTradingState;
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        long currentRevision = accountBook.revision();
+        long currentMarketRevision = accountBook.marketRevision();
+        long currentSequence = commits.publication.publishedSequence();
+        if (state.cachedTradingState == null || state.cachedRevision != currentRevision || state.cachedMarketRevision != currentMarketRevision || state.cachedSequence != currentSequence) {
+            state.cachedTradingState = com.surprising.aeron.service.snapshot.state.SnapshotWriter.writeSnapshot(accountBook, identities);
+            state.cachedRevision = currentRevision;
+            state.cachedMarketRevision = currentMarketRevision;
+            state.cachedSequence = currentSequence;
+        }
+        return state.cachedTradingState;
     }
     public TradingCoreState snapshotTradingState() {
         CoreSnapshotLifecycle.SnapshotFence fence = snapshots.snapshotFence();
@@ -526,18 +509,12 @@ public final class TradingCore implements AutoCloseable {
         return symbolId == null ? 0 : accountBook.systemFunds().fundingSettlement(symbolId);
     }
     RiskScanner.LiquidationOrder runtimeLiquidation(long liquidationId) {
-        boolean acquired = acquireOwnerLaneAccess("runtimeLiquidation");
-        try {
-            return accountBook.liquidation(liquidationId);
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        return accountBook.liquidation(liquidationId);
     }
     public boolean snapshotHasPendingCommands() { return state.factContextActive || directCommand.active() || pendingMatching.inFlight() != 0; }
     public Map<Long, com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState> feePolicies() { return accountBook.feePoliciesSnapshot(); }
     public Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand> pendingTransfers() {
-        boolean acquired = acquireOwnerLaneAccess("pendingTransfers");
-        try {
-            return accountBook.pendingTransfersSnapshot();
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        return accountBook.pendingTransfersSnapshot();
     }
     public Map<UUID, StoredResult> commandResults() { return commandResultLog.entries(); }
     public Map<SourceKey, Long> lastSourceSequences() { return Collections.unmodifiableMap(sourceSequenceIndex.snapshot()); }

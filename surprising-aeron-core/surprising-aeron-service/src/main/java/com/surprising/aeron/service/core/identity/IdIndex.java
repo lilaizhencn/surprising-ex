@@ -59,7 +59,7 @@ public final class IdIndex {
     public void bindClientLanes(AccountBook accountBook) {
         assertOwner();
         java.util.Objects.requireNonNull(accountBook, "runtime");
-        CoreGuards.rejectStateIf(clientRuntime != null || accountBook.accountLanesStarted(), "client identities require one passive runtime binding");
+        CoreGuards.rejectStateIf(clientRuntime != null, "client identities require one passive runtime binding");
         clientTopology = accountBook.topology();
         clientRuntime = accountBook;
     }

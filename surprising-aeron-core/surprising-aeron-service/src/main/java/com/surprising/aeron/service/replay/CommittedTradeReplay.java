@@ -159,24 +159,13 @@ public final class CommittedTradeReplay implements AutoCloseable {
     public long clusterTimestamp() { return state.currentClusterTimestamp(); }
     public List<CoreTradeFeeObservation> retainedTradeFeeBaselines() {
         var accountBook = state.accountBook();
-        boolean acquired = false;
-        try {
-            if (accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess()) {
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                    CoreGuards.rejectStateIf(System.nanoTime() >= deadline, "fee baseline read timed out");
-                    java.util.concurrent.locks.LockSupport.parkNanos(1000L);
-                }
-                acquired = true;
-            }
-            var result = new ArrayList<CoreTradeFeeObservation>();
-            for (var order : accountBook.ordersForSnapshot().values()) {
-                result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrument().instrumentId(),
-                        state.productLine() == ProductLine.SPOT ? order.instrument().quoteAsset() : order.instrument().settleAsset(),
-                        order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
-            }
-            return List.copyOf(result);
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        var result = new ArrayList<CoreTradeFeeObservation>();
+        for (var order : accountBook.ordersForSnapshot().values()) {
+            result.add(new CoreTradeFeeObservation(order.orderId(), order.userId(), order.instrument().instrumentId(),
+                    state.productLine() == ProductLine.SPOT ? order.instrument().quoteAsset() : order.instrument().settleAsset(),
+                    order.cumulativeFeeUnits(), order.clusterPosition(), order.updatedAtEpochMillis()));
+        }
+        return List.copyOf(result);
     }
     public List<CoreTradeFeeObservation> tradeFeeObservations(List<RealtimeFrame> changes) {
         var latest = new LinkedHashMap<Long, CoreOrderStateView>();
@@ -224,22 +213,8 @@ public final class CommittedTradeReplay implements AutoCloseable {
     private java.math.BigInteger balanceUnits(long user, String asset) {
         Integer id = state.identities().findAssetId(asset);
         if (id == null) return java.math.BigInteger.ZERO;
-        var accountBook = state.accountBook();
-        boolean needsAccess = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
-        boolean acquired = false;
-        try {
-            if (needsAccess) {
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                    if (System.nanoTime() >= deadline)
-                        throw new IllegalStateException("committed balance read timeout; checkpoint must not advance");
-                    java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
-                }
-                acquired = true;
-            }
-            var balance = accountBook.balance(user, id);
-            return balance == null ? java.math.BigInteger.ZERO : java.math.BigInteger.valueOf(balance.availableUnits()).add(java.math.BigInteger.valueOf(balance.lockedUnits()));
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        var balance = state.accountBook().balance(user, id);
+        return balance == null ? java.math.BigInteger.ZERO : java.math.BigInteger.valueOf(balance.availableUnits()).add(java.math.BigInteger.valueOf(balance.lockedUnits()));
     }
 
     /** 本次余额或转账命令要比较的用户、资产与可空转账元数据，由辅助解析构造，不另存账户状态。 */
@@ -336,22 +311,10 @@ public final class CommittedTradeReplay implements AutoCloseable {
     private long deliveryBalance(long user, String asset) {
         var accountBook = state.accountBook();
         Integer assetId = state.identities().findAssetId(asset);
-        boolean acquired = false;
-        try {
-            if (accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess()) {
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!accountBook.tryAcquireOwnerLaneAccess()) {
-                    if (System.nanoTime() >= deadline)
-                        throw new IllegalStateException("committed delivery balance read timeout; checkpoint must not advance");
-                    java.util.concurrent.locks.LockSupport.parkNanos(1_000L);
-                }
-                acquired = true;
-            }
-            CoreGuards.rejectStateIf(accountBook.productLine() != state.productLine() || accountBook.user(user) == null, "committed delivery account identity mismatch");
-            var balance = assetId == null ? null : accountBook.balance(user, assetId);
-            CoreGuards.rejectStateIf(balance == null, "delivery position has no settlement balance");
-            return Math.addExact(balance.availableUnits(), balance.lockedUnits());
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        CoreGuards.rejectStateIf(accountBook.productLine() != state.productLine() || accountBook.user(user) == null, "committed delivery account identity mismatch");
+        var balance = assetId == null ? null : accountBook.balance(user, assetId);
+        CoreGuards.rejectStateIf(balance == null, "delivery position has no settlement balance");
+        return Math.addExact(balance.availableUnits(), balance.lockedUnits());
     }
     private CoreResponse replayQuery(CoreMessageType type, long user, byte[] payload, long timestamp, long position) {
         var request = new CoreMessage(CoreMessageHeader.query(type, UUID.randomUUID(), state.productLine(), CommandSource.OPERATIONS, 0, timestamp, user, timestamp, timestamp), payload);

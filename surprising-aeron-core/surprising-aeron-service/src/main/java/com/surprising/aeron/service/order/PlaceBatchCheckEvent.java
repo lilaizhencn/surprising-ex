@@ -108,10 +108,8 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
             admittedCount = 0;
             rejection = failure;
         }
-        AccountBook completionRuntime = accountBook;
         lane.recordCommandOperation();
         completed = true;
-        completionRuntime.publishAccountOrderCheckReadyShard(matcherShard);
     }
     public void clear() {
         CoreGuards.rejectStateIf(!complete() || changes != null, "cannot recycle an incomplete place batch admission");

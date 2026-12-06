@@ -31,8 +31,6 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         return this;
     }
     @Override public void execute(AccountPartition lane) {
-        AccountBook completionRuntime = accountBook;
-        int completionShard = matcherShard;
         int completionLane = lane.laneId();
         CoreGuards.rejectStateIf(completionLane != accountBook.topology().accountLaneId(userId), "replacement admission crossed Account Lane");
         accountBook.enterLaneCommandScope(lane);
@@ -68,11 +66,8 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
         } catch (CoreStateRejectedException | ArithmeticException | IllegalArgumentException failure) {
             rejection = failure;
         } finally { accountBook.exitLaneCommandScope(lane); }
-        // 完成位可见后 Owner 可能推进回收或复用。
-        // 通知目标和分片必须提前捕获，发布后不再读取事件字段。
         lane.recordCommandOperation();
         completed = true;
-        completionRuntime.publishAccountOrderCheckReadyShard(completionShard);
     }
     private PlaceOrderCommand amendCommand(Order original) {
         return new PlaceOrderCommand(amend.replacementOrderId(), decision.instrument().instrumentId(), original.side(), amend.hasPriceTicks() ? amend.rawPriceTicks() : original.priceTicks(),

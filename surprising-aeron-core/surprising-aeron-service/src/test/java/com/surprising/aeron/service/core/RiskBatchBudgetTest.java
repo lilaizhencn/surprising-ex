@@ -69,13 +69,6 @@ class RiskBatchBudgetTest {
                 // 本用例先取得批执行准备阶段需要的 Owner 账户访问权。
                 // 后续异步风险续步应由 Lane 完成，不能再进行第二次所有权交接。
                 // 准备阶段等待 Owner 账户访问权的单调时钟截止值，最多等待五秒。
-                long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-                while (!state.accountBook.tryAcquireOwnerLaneAccess()) {
-                    if (System.nanoTime() > deadline) throw new AssertionError("preparation handoff timeout");
-                    Thread.onSpinWait();
-                }
-                // 运行时 Lane 所有权交接代次的反射字段，用来确认异步续步没有再次借用账户表。
-                // 准备阶段已取得访问权之后的交接代次，整批异步续步不应再次增加它。
                 long handoffBefore = com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(state.accountBook);
                 // 原运行时本批执行的最终响应，需要与同步或恢复参照逐字节一致。
                 var actual = apply(state, firstBatch);
@@ -380,19 +373,12 @@ class RiskBatchBudgetTest {
     private static CoreResponse executeLiquidation(TradingCore state, CoreMessage command, boolean asynchronous) {
         if (asynchronous) return apply(state, command);
         state.activate();
-        // 准备阶段等待 Owner 账户访问权的单调时钟截止值，最多等待五秒。
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-        while (!state.accountBook.tryAcquireOwnerLaneAccess()) {
-            if (System.nanoTime() > deadline) throw new AssertionError("borrowed ownership timeout");
-            Thread.onSpinWait();
-        }
         // 本次命令的最终响应，溢出用例要求拒绝，普通辅助入口由调用方断言状态。
         CoreResponse response = state.apply(command);
         if (response.resultCode() == CoreResultCode.MATCHING_PENDING)
             response = CoreTestCompletion.completeMatchingSynchronously(state,
                     state.matchingSequence(command.header().commandId()), command.header().submittedAtEpochMillis(),
                     command.header().sourceSequence());
-        assertThat(state.accountBook.ownerLaneAccess()).isFalse();
         return response;
     }
 

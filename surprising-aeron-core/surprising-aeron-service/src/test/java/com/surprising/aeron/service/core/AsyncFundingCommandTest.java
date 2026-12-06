@@ -236,7 +236,6 @@ class AsyncFundingCommandTest {
     private static CoreResponse fundingWithPendingBoundaryChecks(TradingCore state, CoreMessage message) throws Exception {
         // 本辅助器轮询完成的五秒纳秒截止点。
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-        state.accountBook.releaseOwnerLaneAccess();
 
         try (/* 本次异步期间检查 Owner 未直接读取账户的可关闭守卫。 */ var guard = new OwnerAccountReadGuard(state.accountBook)) {
             assertThat(state.applyDecodedCommand(message, TIME, message.header().sourceSequence(), null, false)).isNull();
@@ -251,12 +250,7 @@ class AsyncFundingCommandTest {
             }
             assertThat(response.commandStatus()).isEqualTo(ResponseStatus.APPLIED);
             assertThat(state.directCommand.active()).isFalse();
-            // 反射取得的 ownerLaneAccess 字段，用来核对最终没有重新授权读取。
-            assertThat(state.accountBook.ownerLaneAccess()).isFalse();
             return response;
-        } finally {
-
-            state.accountBook.releaseOwnerLaneAccess();
         }
     }
 

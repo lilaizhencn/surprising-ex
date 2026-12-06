@@ -64,7 +64,6 @@ class CoreRuntimeConfigurationTest {
                     com.surprising.product.api.ProductLine.SPOT, configuration,
                     com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
                 assertThat(restored.activated()).isFalse();
-                assertThat(restored.accountBook().accountLanesStarted()).isFalse();
                 restored.activate(TradingCpuAffinity.disabled());
                 assertThat(restored.configuration()).isSameAs(configuration);
                 assertThat(restored.activated()).isTrue();

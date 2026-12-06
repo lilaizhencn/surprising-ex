@@ -637,7 +637,6 @@ public final class OrderCommitService {
         if (pending.hasLaneContinuation()) return pending.laneContinuationComplete();
         return pending.hasMatchingCompletion() || pending.matchingResult() != null;
     }
-    public void drainMatcherSettlementCompletions() { if (owner.accountBook().takeDirectMatcherSettlementReadyLaneMask() != 0) owner.pendingMatching().progressChanged(); }
     OrderCommand pollReadyPending() { OrderCommand pending = owner.pendingMatching().head(); return matchingCommitReady(pending) ? pending : null; }
     OrderCommand pollReadyHead(long throughSequence) {
         if (owner.pendingMatching().isEmpty() || owner.pendingMatching().firstSequence() > throughSequence) return null;

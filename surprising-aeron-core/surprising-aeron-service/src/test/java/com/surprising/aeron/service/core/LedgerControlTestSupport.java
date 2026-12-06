@@ -35,11 +35,6 @@ public final class LedgerControlTestSupport {
     public static TradingCoreState commit(AccountBook accountBook, IdIndex identities, boolean external) {
         accountBook.validateControlFunds(external);
         accountBook.clearChangedKeys();
-        // 本次是否需要临时取得账户读取所有权，真正取得在后续轮询结束时完成。
-        boolean acquired = accountBook.accountLanesStarted() && !accountBook.ownerLaneAccess();
-        try {
-            if (acquired) while (!accountBook.tryAcquireOwnerLaneAccess()) Thread.onSpinWait();
-            return SnapshotWriter.writeSnapshot(accountBook, identities);
-        } finally { if (acquired) accountBook.releaseOwnerLaneAccess(); }
+        return SnapshotWriter.writeSnapshot(accountBook, identities);
     }
 }
