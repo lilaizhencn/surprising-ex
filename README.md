@@ -1,5 +1,7 @@
 # Surprising EX
 
+> **Official Website**: [TokDou](https://tokdou.com) ([English](https://tokdou.com/en)) · **Live Exchange**: [ex.tokdou.com](https://ex.tokdou.com) · **Architecture Guides**: [Multi-Product-Line Deep Dive](https://tokdou.com/en/tutorials/surprising-ex-perpetual-contract-exchange-source-code-deep-dive) | [中文源码解析](https://tokdou.com/tutorials/surprising-ex-perpetual-contract-exchange-source-code-deep-dive) | [Market Data & Kafka](https://tokdou.com/en/tutorials/surprising-ex-market-data-websocket-kafka-deep-dive)
+
 Surprising EX is a Java exchange backend built on an Aeron Cluster trading core. Each product line runs an isolated state machine with its own ordered command log, instruments, account state, matching books, and recovery data.
 
 ## Product Lines
