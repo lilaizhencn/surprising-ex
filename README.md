@@ -47,7 +47,7 @@ flowchart TB
 
 | Directory | Type | Responsibility |
 | --- | --- | --- |
-| [surprising-parent](surprising-parent) | Parent POM | Dependency versions, build plugins, and shared constraints |
+| [pom.xml](pom.xml) | Parent and aggregator POM | Dependency versions, build plugins, and shared constraints |
 | [surprising-instrument-api](surprising-instrument-api/README.md) | Library | Product identity, instrument contracts, shared trading/price/account models, and contract math |
 | [surprising-aeron-core](surprising-aeron-core/README.md) | Module group | Protocol, client, cluster service, tools, and benchmarks |
 | [surprising-gateway](surprising-gateway/README.md) | Application | Auth, REST/WebSocket API, business services, pricing, realtime, and lifecycle |
@@ -112,7 +112,7 @@ Key processing invariants:
 
 ## Build and Local Operation
 
-Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.3, Agrona 2.7.0, `exchange.core2:exchange-core:0.6.0`, Lombok 1.18.48, Spotless 3.12.0 / `google-java-format` 2.0.0 AOSP; Spring Boot 4.2.0 parent / Spring Cloud 2026.0.0 are used by Gateway and Maker only—Core is pure Java).
+Requires **HotSpot JDK 27**. Versions are managed in [pom.xml](pom.xml) (Aeron 1.54.3, Agrona 2.7.0, `exchange.core2:exchange-core:0.6.0`, Lombok 1.18.48, Spotless 3.12.0 / `google-java-format` 2.0.0 AOSP; Spring Boot 4.2.0 parent / Spring Cloud 2026.0.0 are used by Gateway and Maker only—Core is pure Java).
 
 ```bash
 mvn -pl surprising-aeron-core/surprising-aeron-service -am package -DskipTests

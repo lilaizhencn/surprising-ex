@@ -86,7 +86,7 @@ if [[ "$AUTO_CHANGED" == true ]]; then
   while IFS= read -r changed; do
     [[ -n "$changed" ]] || continue
     case "$changed" in target/*|*/target/*|reports/*|.local-logs/*|scripts/*|*.md) continue ;; esac
-    if [[ "$changed" == "pom.xml" || "$changed" == "surprising-parent/pom.xml" ]]; then
+    if [[ "$changed" == "pom.xml" ]]; then
       while IFS= read -r id; do add_id "$id"; done <<EOF
 $(all_ids)
 EOF
