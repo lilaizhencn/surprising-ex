@@ -38,8 +38,6 @@ flowchart LR
 
 Normal orders, balances, positions, and trigger queries use Realtime views. Targeted order reads retrieve only the entity plus snapshot/watermark metadata. A missing active order can use the supported reliable terminal projection; an unavailable view does not trigger an arbitrary Core fallback. Command receipt/result queries are distinct from current-state queries.
 
-触发单请求和响应使用 record 的完整构造器。省略保证金模式、持仓方向或触发价来源时，默认值仍由 record 统一处理。止盈与止损使用相同的 OCO 组标识，依次独立提交。
-
 ## Service routes
 
 | Route family | Target |

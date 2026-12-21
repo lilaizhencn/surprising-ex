@@ -13,7 +13,7 @@ The single-product backend has three JVMs: **Core**, **Gateway**, and **Maker**.
 
 ## Build
 
-Use HotSpot JDK 27. Maven resolves the official exchange-core 0.6.0 dependency from Maven Central. Start with an empty Aeron data directory when switching from the previous snapshot format.
+Use HotSpot JDK 27.
 
 ```bash
 java -version

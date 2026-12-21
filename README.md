@@ -53,19 +53,6 @@ flowchart TB
 | [surprising-gateway](surprising-gateway/README.md) | Application | Auth, REST/WebSocket API, business services, pricing, realtime, and lifecycle |
 | [surprising-maker](surprising-maker/README.md) | Application | Reference-market quoting and controlled load generation |
 
-## Gateway 订单源码导航
-
-每条产品线的 Spring 容器分别装配以下服务，源码位于 `surprising-gateway/src/main/java/com/surprising/trading/order/service/`。
-
-| 业务入口 | 职责 |
-| --- | --- |
-| `OrderService` | 单笔下单、改单、撤单、平仓、预检及向 Core 提交命令 |
-| `OrderBatchService` | 编码批量命令，按用户和批次分组撤单。定时撤单直接从 Core 取目标，用户批量撤销未成交订单时从读视图取目标 |
-| `OrderQueryService` | 订单、成交、指标和命令结果查询，保留读视图水位及投影滞后检查 |
-| `OrderAdminService` | 管理员撤单、预览和合约到期前的挂单清理 |
-
-批量命令和单笔命令共用 `PreparedCommand`。稳定标识由 `StableOrderIdentity` 生成，`OrderCoreMapper` 统一转换回执。查询 Core 时单独处理超出保留期的结果。请求校验和查询校验各自保留原有的错误语义。
-
 ## Core Pipeline and Execution Ownership
 
 Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`TradingCore.executeMatching` → `OrderBookEngine`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs. For Aeron internals (MediaDriver, Raft `ConsensusModule`, Archive, and snapshot recovery), see [How Aeron Works in Surprising EX](surprising-aeron-core/README.md#how-aeron-works-in-surprising-ex).
@@ -126,12 +113,6 @@ Key processing invariants:
 ## Build and Local Operation
 
 Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.3, Agrona 2.7.0, `exchange.core2:exchange-core:0.6.0`, Lombok 1.18.48, Spotless 3.12.0 / `google-java-format` 2.0.0 AOSP; Spring Boot 4.2.0 parent / Spring Cloud 2026.0.0 are used by Gateway and Maker only—Core is pure Java).
-
-### 撮合依赖与本地数据
-
-Maven 从中央仓库解析官方 `exchange-core`。构建只需当前仓库。Core 的 Owner 线程直接调用每个合约的 `OrderBookDirectImpl`，账户、风控、资金冻结、结算和回放仍由 Core 负责。GTC、IOC、FOK 由官方订单簿执行。GTX 在预撤单和改单撤旧之后检查对手最优价，触价或穿价时返回 `MATCHING_POST_ONLY_FAILED`，其余按 GTC 挂单。
-
-订单簿快照使用版本 11，按合约编号保存原生订单簿。恢复时校验正文和各订单簿的 CRC32C、合约参数、活动订单、撮合状态哈希及 Core 业务哈希。旧版本快照会被拒绝。开发环境首次切换时使用新的空 Aeron 数据目录，避免重放旧环境的日志。
 
 ```bash
 mvn -pl surprising-aeron-core/surprising-aeron-service -am package -DskipTests

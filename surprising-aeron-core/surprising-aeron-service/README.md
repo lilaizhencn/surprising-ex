@@ -2,16 +2,6 @@
 
 This is the authoritative trading node for one product line. Startup, commands, queries, and recovery share `TradingCore`. Paths below are relative to `src/main/java/com/surprising/aeron/`.
 
-## 单产品执行与恢复
-
-每条产品线固定使用一个撮合引擎和一份账户状态。所有用户的订单、资金和持仓由该产品的 Owner 按序处理。用户身份、资产和保证金边界保持独立。`CoreCapacities` 只配置撮合窗口、完成队列和账户队列容量。
-
-`AccountBook` 直接持有一个 `AccountState`。订单、预留和持仓按实体 ID 查询。每个在途结算事件有独立的 `TradeSettlementChanges`，回收时清空变更并保留容量。`AccountTransactionRollback` 保存本命令首次修改前的值，回滚时先恢复账户数据，再恢复发布引用。
-
-`OrderCommandQueue` 按登记顺序维护一条撮合提交链。准入未完成时保留就绪提示，队首完成或移除后推进后续命令。账户提交区分无变更、待确认和已确认。仅返回响应的批次不推进账户提交水位。控制命令在 Owner 上执行，收取结果时才发布变更和修订号。
-
-快照和监控指标保留原有字段布局。恢复时校验撮合引擎数、账户分区数、账户段编号和校验和。多分区快照会在激活前被拒绝，不能直接用于此版本。升级前请核对现有快照，保留原始快照和日志。
-
 ## Source map
 
 | Step | Main classes / packages |
