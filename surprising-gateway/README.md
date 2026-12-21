@@ -20,10 +20,16 @@ Startup probes reuse the real product container/pool. Only read-only not-yet-con
 
 ```mermaid
 flowchart LR
-    Request[Order controllers / handlers] --> OS[OrderService]
-    OS --> Normalize[Normalize / BBO / product and hedge checks / instrument rules]
+    Request[Order controllers / handlers] -->|Single| OS[OrderService]
+    Request -->|Batch| Batch[OrderBatchService]
+    Request -->|Query| Query[OrderQueryService]
+    Query --> Views[Realtime / committed projections]
+    Query -->|Explicit Core query| Gateway
+    Batch -->|PreparedCommand| OS
+    OS -->|Single| Normalize[Normalize / BBO / product and hedge checks / instrument rules]
     Normalize --> Encode[StableOrderIdentity + TradingCommandCodec]
     Encode --> Gateway[OrderAeronGateway]
+    OS -->|Prepared batch| Gateway
     Gateway --> Pool[AeronClientPool]
     Pool --> Core[Product Core]
 ```
@@ -31,6 +37,8 @@ flowchart LR
 `OrderService.requireClosePosition` validates product, position mode, margin mode, and direction from consistent state before constructing reduce-only input. Core retains final reservation, margin, fee, and position authority. Batch requests finish local validation before submission. Explicit dry-run is separate from authoritative placement.
 
 Normal orders, balances, positions, and trigger queries use Realtime views. Targeted order reads retrieve only the entity plus snapshot/watermark metadata. A missing active order can use the supported reliable terminal projection; an unavailable view does not trigger an arbitrary Core fallback. Command receipt/result queries are distinct from current-state queries.
+
+触发单请求和响应使用 record 的完整构造器。省略保证金模式、持仓方向或触发价来源时，默认值仍由 record 统一处理。止盈与止损使用相同的 OCO 组标识，依次独立提交。
 
 ## Service routes
 

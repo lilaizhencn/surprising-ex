@@ -60,9 +60,9 @@ flowchart TB
 | 业务入口 | 职责 |
 | --- | --- |
 | `OrderService` | 单笔下单、改单、撤单、平仓、预检及向 Core 提交命令 |
-| `OrderBatchService` | 编码批量命令，按用户和批次分组撤单。定时撤单直接从 Core 取目标，普通撤单从读视图取目标 |
+| `OrderBatchService` | 编码批量命令，按用户和批次分组撤单。定时撤单直接从 Core 取目标，用户批量撤销未成交订单时从读视图取目标 |
 | `OrderQueryService` | 订单、成交、指标和命令结果查询，保留读视图水位及投影滞后检查 |
-| `OrderAdminService` | 管理员撤单、预览和合约生命周期清单处理 |
+| `OrderAdminService` | 管理员撤单、预览和合约到期前的挂单清理 |
 
 批量命令和单笔命令共用 `PreparedCommand`。稳定标识由 `StableOrderIdentity` 生成，`OrderCoreMapper` 统一转换回执。查询 Core 时单独处理超出保留期的结果。请求校验和查询校验各自保留原有的错误语义。
 
