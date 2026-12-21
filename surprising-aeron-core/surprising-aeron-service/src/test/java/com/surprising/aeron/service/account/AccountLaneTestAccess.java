@@ -77,9 +77,8 @@ public final class AccountLaneTestAccess {
      * 只检查指定 Lane 的订单前值缓冲是否为空，不代表其他种类回滚缓冲也为空。
      *
      * @param rollback 要检查订单前值缓冲的回滚实例
-     * @param lane 账户 Lane 数组下标
      */
-    public static boolean rollbackOrdersEmpty(AccountTransactionRollback rollback, int lane) {
-        return rollback.patchOrdersBeforeByLane[lane].isEmpty();
+    public static boolean rollbackOrdersEmpty(AccountTransactionRollback rollback) {
+        return rollback.patchOrdersBefore.isEmpty();
     }
 }

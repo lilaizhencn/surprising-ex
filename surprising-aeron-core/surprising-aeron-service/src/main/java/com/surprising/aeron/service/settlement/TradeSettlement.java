@@ -242,7 +242,7 @@ public final class TradeSettlement
         this.identities = identities;
         state.resultTarget = target;
         state.batchPlanCount = count;
-        changes = accountBook.acquireMatcherSettlementChanges(laneMask);
+        changes = accountBook.acquireMatcherSettlementChanges();
         changes.directPositionIdentities = true;
         state.collected = false;
         resetCompletions();
@@ -716,7 +716,7 @@ public final class TradeSettlement
                 "matcher result escaped its admitted Lane dependency scope");
         systemFundsTrades = hasTrade(batchStorage.plans, state.batchPlanCount);
         prepareSystemFundsChanges(systemFundsTrades);
-        changes.ensureOrderCapacity(orders, actualLanes);
+        changes.ensureOrderCapacity(orders);
         if (!state.matcherPublicationDeferred) notifyDirectPublication();
     }
 
@@ -949,7 +949,7 @@ public final class TradeSettlement
                 state.orderCheckRequired && !state.orderCheckResolved,
                 "place admission receipt is missing");
         if (state.orderCheckRequired && !state.orderCheckAccepted) {
-            changes().prepareLaneTerminal(laneId, identities, lane, state.directCoreSequence);
+            changes().prepareLaneTerminal(identities, lane, state.directCoreSequence);
             publishCompletion(lane);
             return;
         }
@@ -973,11 +973,11 @@ public final class TradeSettlement
                     accountBook.stampMatcherOrders(
                             lane, batchPlan, state.commitTimestamp, state.commitClusterPosition);
             }
-            changes.prepareLaneTerminal(laneId, identities, lane, state.directCoreSequence);
+            changes.prepareLaneTerminal(identities, lane, state.directCoreSequence);
             if (state.resultTarget != null
                     && laneId == accountBook.topology().accountLaneId(plan().activeUserId())) {
                 OrderResultTarget.capture(
-                        state.resultTarget, changes.laneDeltas[laneId], identities, lane);
+                        state.resultTarget, changes.laneDelta(), identities, lane);
             }
             if (commitSequence != 0) {
                 lane.applied(state.directShard, commitSequence);
@@ -1249,7 +1249,7 @@ public final class TradeSettlement
                     completed || (systemFundsTrades && systemFunds.hasChangedValues()),
                     "invalid Ledger financial scope");
             if (systemFundsTrades) fundsDelta.apply(systemFunds);
-            changes.appendFundsDelta(requiredLaneMask, funds);
+            changes.appendFundsDelta(funds);
             if (systemFundsTrades) systemFunds.appendFundsDelta(funds);
             funds.requireConserved(false);
             funds.clear();

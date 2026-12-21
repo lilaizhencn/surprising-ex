@@ -17,91 +17,56 @@ import lombok.experimental.Accessors;
 import org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
-/** 下单步骤 4.2–4.6 的可复用结算事件；ready 还等待发布方交出租约，清理前须交出 changes。 */
-
 /** 下单步骤 4.4 与 4.6 的结算变化缓冲。完成交接后供财务核对和 Owner 收集。权威账户仍在 AccountPartition，缓冲只在当前事件租约内有效，清空保留容量。 */
 @Accessors(fluent = true, chain = false)
 public final class TradeSettlementChanges {
-    private static final AccountPartitionCommit.Delta EMPTY_LANE_DELTA =
-            new AccountPartitionCommit.Delta();
-    private static final AccountTransactionRollback.BalancePatches EMPTY_BALANCE_PATCHES =
-            new AccountTransactionRollback.BalancePatches();
-    private static final FundsTotal EMPTY_FUNDS_DELTA = new FundsTotal();
-    private static final LongLongHashMap EMPTY_USER_REVISIONS = new LongLongHashMap();
     @Getter boolean directPositionIdentities;
     @Getter @Setter boolean inUse;
     @Getter final int ringIndex;
-    @Getter @Setter long activeLaneMask;
-    final AccountPartitionCommit.Delta[] laneDeltas;
-    public final AccountTransactionRollback.BalancePatches[] balancePatches;
-    final FundsTotal[] laneFundsDeltas;
-    final LongLongHashMap[] userRevisionDeltas;
 
-    public TradeSettlementChanges(int laneCount) {
-        this(laneCount, -1);
+    @Getter
+    private final AccountPartitionCommit.Delta laneDelta = new AccountPartitionCommit.Delta();
+
+    @Getter
+    private final AccountTransactionRollback.BalancePatches balancePatch =
+            new AccountTransactionRollback.BalancePatches();
+
+    private final FundsTotal fundsDelta = new FundsTotal();
+    final LongLongHashMap userRevisionDeltas = new LongLongHashMap();
+
+    public TradeSettlementChanges() {
+        this(-1);
     }
 
-    public TradeSettlementChanges(int laneCount, int ringIndex) {
+    public TradeSettlementChanges(int ringIndex) {
         this.ringIndex = ringIndex;
-        laneDeltas = new AccountPartitionCommit.Delta[laneCount];
-        balancePatches = new AccountTransactionRollback.BalancePatches[laneCount];
-        laneFundsDeltas = new FundsTotal[laneCount];
-        userRevisionDeltas = new LongLongHashMap[laneCount];
-        java.util.Arrays.fill(laneDeltas, EMPTY_LANE_DELTA);
-        java.util.Arrays.fill(balancePatches, EMPTY_BALANCE_PATCHES);
-        java.util.Arrays.fill(laneFundsDeltas, EMPTY_FUNDS_DELTA);
-        java.util.Arrays.fill(userRevisionDeltas, EMPTY_USER_REVISIONS);
     }
 
-    public void ensureActiveLanes(long laneMask) {
-        while (laneMask != 0) {
-            int laneId = Long.numberOfTrailingZeros(laneMask);
-            laneMask &= laneMask - 1;
-            if (laneDeltas[laneId] == EMPTY_LANE_DELTA)
-                laneDeltas[laneId] = new AccountPartitionCommit.Delta();
-            if (balancePatches[laneId] == EMPTY_BALANCE_PATCHES)
-                balancePatches[laneId] = new AccountTransactionRollback.BalancePatches();
-            if (laneFundsDeltas[laneId] == EMPTY_FUNDS_DELTA)
-                laneFundsDeltas[laneId] = new FundsTotal();
-            if (userRevisionDeltas[laneId] == EMPTY_USER_REVISIONS)
-                userRevisionDeltas[laneId] = new LongLongHashMap();
-        }
+    public void addUserRevision(long userId, long count) {
+        userRevisionDeltas.addToValue(userId, count);
     }
 
-    public void addUserRevision(int laneId, long userId, long count) {
-        userRevisionDeltas[laneId].addToValue(userId, count);
+    void applyUserRevisions(AccountPartition lane) {
+        if (userRevisionDeltas.isEmpty()) return;
+        lane.applyUserRevisions(userRevisionDeltas, laneDelta);
+        userRevisionDeltas.clear();
     }
 
-    void applyUserRevisions(int laneId, AccountPartition lane) {
-        LongLongHashMap deltas = userRevisionDeltas[laneId];
-        if (deltas.isEmpty()) return;
-        lane.applyUserRevisions(deltas, laneDeltas[laneId]);
-        deltas.clear();
-    }
-
-    public void ensureOrderCheckCapacity(int laneId, int expectedOrders) {
+    public void ensureOrderCheckCapacity(int expectedOrders) {
         if (expectedOrders <= 0) return;
-        ensureActiveLanes(1L << laneId);
-        laneDeltas[laneId].ensureOrderCheckCapacity(expectedOrders);
-        laneDeltas[laneId].ensureTerminalCapacity(expectedOrders);
+        laneDelta.ensureOrderCheckCapacity(expectedOrders);
+        laneDelta.ensureTerminalCapacity(expectedOrders);
     }
 
-    public void ensureOrderCapacity(int expectedOrders, long laneMask) {
+    public void ensureOrderCapacity(int expectedOrders) {
         if (expectedOrders <= 0) return;
-        activeLaneMask |= laneMask;
-        ensureActiveLanes(laneMask);
-        while (laneMask != 0) {
-            int laneId = Long.numberOfTrailingZeros(laneMask);
-            laneMask &= laneMask - 1;
-            laneDeltas[laneId].ensureOrderCapacity(expectedOrders);
-            laneDeltas[laneId].ensureTerminalCapacity(expectedOrders);
-        }
+        laneDelta.ensureOrderCapacity(expectedOrders);
+        laneDelta.ensureTerminalCapacity(expectedOrders);
     }
 
-    public void prepareLaneTerminal(
-            int laneId, IdIndex identities, AccountPartition lane, long sequence) {
-        applyUserRevisions(laneId, lane);
-        AccountPartitionCommit.Delta changes = laneDeltas[laneId];
+    public void prepareLaneTerminal(IdIndex identities, AccountPartition lane, long sequence) {
+        applyUserRevisions(lane);
+        AccountPartitionCommit.Delta changes = laneDelta;
         for (int index = 0; index < changes.orders().size(); index++) {
             long orderId = changes.orders().keyAt(index);
             Order order = changes.orders().valueAt(index);
@@ -150,64 +115,32 @@ public final class TradeSettlementChanges {
         }
         changes.preparePositionRetirement(lane);
         changes.preparePublication();
-        AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]);
+        prepareFundsDelta();
     }
 
-    public void prepareOrderCheckLane(int laneId) {
-        AccountBook.prepareBalanceFundsDelta(balancePatches[laneId], laneFundsDeltas[laneId]);
+    public void prepareFundsDelta() {
+        AccountBook.prepareBalanceFundsDelta(balancePatch, fundsDelta);
     }
 
     public void copyBalanceBeforeTo(AccountTransactionRollback.BalancePatches target) {
         CoreGuards.rejectIf(target == null, "balance capture target is required");
-        for (int laneId = 0; laneId < balancePatches.length; laneId++) {
-            AccountTransactionRollback.BalancePatches source = balancePatches[laneId];
-            if (source == EMPTY_BALANCE_PATCHES) continue;
-            target.mergeBefore(source);
-        }
+        target.mergeBefore(balancePatch);
     }
 
-    public void appendFundsDelta(long laneMask, FundsTotal target) {
+    public void appendFundsDelta(FundsTotal target) {
         CoreGuards.rejectIf(target == null, "funds accumulator is required");
-        long lanes = laneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            target.add(laneFundsDeltas[laneId]);
-        }
+        target.add(fundsDelta);
     }
 
     public void returnRetiredOrders(AccountBook accountBook) {
-        long lanes = activeLaneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            laneDeltas[laneId].returnRetiredOrders(accountBook.accountLane(laneId));
-        }
+        laneDelta.returnRetiredOrders(accountBook.accountLane(0));
     }
 
     public void clear() {
         directPositionIdentities = false;
-        long lanes = activeLaneMask;
-        while (lanes != 0) {
-            int lane = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            userRevisionDeltas[lane].clear();
-            laneDeltas[lane].clear();
-            balancePatches[lane].clear();
-            laneFundsDeltas[lane].clear();
-        }
-        activeLaneMask = 0;
-    }
-
-    public AccountPartitionCommit.Delta laneDelta(int index) {
-        return laneDeltas[index];
-    }
-
-    public AccountTransactionRollback.BalancePatches balancePatch(int index) {
-        return balancePatches[index];
-    }
-
-    public int balancePatchCount() {
-        return balancePatches.length;
+        userRevisionDeltas.clear();
+        laneDelta.clear();
+        balancePatch.clear();
+        fundsDelta.clear();
     }
 }

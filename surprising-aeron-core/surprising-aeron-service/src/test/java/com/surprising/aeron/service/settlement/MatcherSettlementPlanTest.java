@@ -347,7 +347,7 @@ class MatcherSettlementPlanTest {
             var currentMaker = order(10, 20, symbol, CoreOrderSide.SELL, 1);
             accountBook.putOrder(currentMaker);
             slot.buildDirectNative(2, taker, instrument(), result, accountBook);
-            var changes = accountBook.acquireMatcherSettlementChanges(1L << lane.laneId());
+            var changes = accountBook.acquireMatcherSettlementChanges();
             changes.directPositionIdentities = true;
             accountBook.enterMatcherSettlementScope(lane, changes);
             try {

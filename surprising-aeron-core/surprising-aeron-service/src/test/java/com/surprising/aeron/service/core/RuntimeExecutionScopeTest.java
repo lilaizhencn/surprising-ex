@@ -38,7 +38,7 @@ class RuntimeExecutionScopeTest {
             // 把普通读取线程的断言异常带回 Owner 测试线程的原子槽
             var failure = new AtomicReference<Throwable>();
             accountBook.inLaneCommandScope(
-                    accountBook.accountLanes[0], /* Owner 当前临时作用域所属 Lane，用于核对退出前没有被其他线程覆盖 */
+                    accountBook.accountLane(0), /* Owner 当前临时作用域所属 Lane，用于核对退出前没有被其他线程覆盖 */
                     lane -> {
                         // 在 Owner 作用域仍活跃时创建的普通平台线程，不应继承任何业务权限
                         Thread reader =

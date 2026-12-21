@@ -154,21 +154,13 @@ final class AccountMarketCatalog {
         long userId = pendingTransferUser(transferId);
         return userId == 0
                 ? null
-                : book.accountLanes[book.topology.accountLaneId(userId)].pendingTransfer(
-                        transferId);
+                : book.accountLaneForUserReadOnly(userId).pendingTransfer(transferId);
     }
 
     Map<Long, TransferFundsCommand> pendingTransfersSnapshot() {
         book.assertOwner();
         TreeMap<Long, TransferFundsCommand> values = new TreeMap<>();
-        for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-            book.onLaneReadOnly(
-                    laneId,
-                    lane -> {
-                        lane.forEachPendingTransfer(values::put);
-                        return null;
-                    });
-        }
+        book.accountLane.forEachPendingTransfer(values::put);
         return Collections.unmodifiableMap(values);
     }
 
@@ -194,10 +186,10 @@ final class AccountMarketCatalog {
                                         || entry.getKey() != entry.getValue().transferId()))
             throw new IllegalArgumentException("invalid pending transfer snapshot");
         book.systemFunds.clearPendingTransfers();
-        for (AccountPartition lane : book.accountLanes) lane.clearPendingTransferValues();
+        book.accountLane.clearPendingTransferValues();
         restored.forEach((id, transfer) -> {
             book.systemFunds.restorePendingTransferRoute(id, transfer.sourceUserId());
-            book.accountLanes[book.topology.accountLaneId(transfer.sourceUserId())]
+            book.accountLaneForUserReadOnly(transfer.sourceUserId())
                     .storePendingTransfer(id, transfer);
         });
     }
@@ -227,7 +219,7 @@ final class AccountMarketCatalog {
                 throw new CoreStateRejectedException(
                         "PENDING_TRANSFER_CAPACITY_FULL",
                         "pending transfer runtime capacity is full");
-            lane = book.accountLanes[book.topology.accountLaneId(transfer.sourceUserId())];
+            lane = book.accountLaneForUserReadOnly(transfer.sourceUserId());
         }
         CoreGuards.rejectIf(
                 lane.laneId() != book.topology.accountLaneId(transfer.sourceUserId())
@@ -247,7 +239,7 @@ final class AccountMarketCatalog {
             if (routed != userId)
                 throw new CoreStateRejectedException(
                         "IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
-            lane = book.accountLanes[book.topology.accountLaneId(userId)];
+            lane = book.accountLaneForUserReadOnly(userId);
         }
         CoreGuards.rejectStateIf(
                 lane.laneId() != book.topology.accountLaneId(userId),
@@ -300,18 +292,16 @@ final class AccountMarketCatalog {
                 .values()
                 .forEach(instrument ->
                         book.instruments.put(instrument.instrumentIdValue(), instrument));
-        for (int laneId = 0; laneId < book.accountLanes.length; laneId++) {
-            book.onLane(
-                    laneId,
-                    lane -> {
-                        lane.clearLeverageValues();
-                        lane.clearLeverageKeys();
-                        lane.clearAlgoOrderValues();
-                        lane.clearTriggerOrderValues();
-                        lane.clearTriggerIds();
-                        return null;
-                    });
-        }
+        book.onLane(
+                0,
+                lane -> {
+                    lane.clearLeverageValues();
+                    lane.clearLeverageKeys();
+                    lane.clearAlgoOrderValues();
+                    lane.clearTriggerOrderValues();
+                    lane.clearTriggerIds();
+                    return null;
+                });
         source.leverages().forEach(book::putLeverage);
         source.algoOrders().values().forEach(book::putAlgoOrder);
         book.cancelAllAfterTimers.clear();

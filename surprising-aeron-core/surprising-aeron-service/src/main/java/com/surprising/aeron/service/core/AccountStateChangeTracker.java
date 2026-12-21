@@ -28,9 +28,9 @@ final class AccountStateChangeTracker {
 
     void flushPublishedChanges(
             int laneId, PrimitiveLongChangeSet changedUsers, PrimitiveLongChangeSet changedOrders) {
-        AccountPartitionCommit.Delta changes = book.laneDeltas[laneId];
+        AccountPartitionCommit.Delta changes = book.controlDelta;
         changes.recordControlChanges(book, laneId);
-        if (book.accountRollback.balancePatch(laneId).size() != 0) book.markBalancesChanged();
+        if (book.accountRollback.balancePatch().size() != 0) book.markBalancesChanged();
         changes.publishTriggersToOwner(book);
         changes.drainTo(book, changedUsers, changedOrders);
     }
@@ -235,7 +235,7 @@ final class AccountStateChangeTracker {
                         || (!lane.commandScopeActive() && book.ownerLaneScope != lane),
                 "direct position identity requires its settlement Lane");
         long key = order.positionIdentityKey();
-        var output = changes.laneDelta(lane.laneId()).positions();
+        var output = changes.laneDelta().positions();
         if (output.indexOf(key) >= 0) return;
         long retained =
                 identities.retainPositionInLane(
@@ -250,12 +250,7 @@ final class AccountStateChangeTracker {
             book.ledgerControl.validateFunds(externalAdjustment);
             return;
         }
-        boolean accountFundsChanged = false;
-        for (int laneIndex = 0; laneIndex < book.accountRollback.balancePatchCount(); laneIndex++) {
-            AccountTransactionRollback.BalancePatches patches =
-                    book.accountRollback.balancePatch(laneIndex);
-            accountFundsChanged |= patches.size() != 0;
-        }
+        boolean accountFundsChanged = book.accountRollback.balancePatch().size() != 0;
         if (!accountFundsChanged && book.changedPositions.isEmpty()) return;
         if (!book.controlFundsValidated) {
             appendControlAccountFunds(book.controlValidationFunds);
@@ -267,11 +262,7 @@ final class AccountStateChangeTracker {
     }
 
     void appendControlAccountFunds(FundsTotal target) {
-        for (int laneIndex = 0; laneIndex < book.accountRollback.balancePatchCount(); laneIndex++) {
-            AccountTransactionRollback.BalancePatches patches =
-                    book.accountRollback.balancePatch(laneIndex);
-            appendBalanceFundsDelta(patches, target);
-        }
+        appendBalanceFundsDelta(book.accountRollback.balancePatch(), target);
     }
 
     static void prepareBalanceFundsDelta(

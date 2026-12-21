@@ -27,7 +27,7 @@ final class AccountEntityQueries {
         int laneId = book.topology.accountLaneId(userId);
         AccountPartition scoped = book.currentLaneCommandScope();
         if (scoped != null) return scoped.laneId() == laneId ? scoped.user(userId) : null;
-        AccountPartition lane = book.accountLanes[laneId];
+        AccountPartition lane = book.accountLane;
         book.enterLaneCommandScope(lane);
         try {
             return lane.user(userId);
@@ -46,7 +46,7 @@ final class AccountEntityQueries {
             IntObjectHashMap<AccountBalance> balances = scoped.userBalances(userId);
             return balances == null ? null : balances.get(assetId);
         }
-        AccountPartition lane = book.accountLanes[laneId];
+        AccountPartition lane = book.accountLane;
         book.enterLaneCommandScope(lane);
         try {
             return AccountBook.copyBalance(lane.userBalances(userId), assetId);
@@ -99,7 +99,7 @@ final class AccountEntityQueries {
     AccountPartition riskCursorLane(long userId) {
         book.assertOwner();
         AccountPartition lane = book.currentLaneCommandScope();
-        if (lane == null) lane = book.accountLanes[book.topology.accountLaneId(userId)];
+        if (lane == null) lane = book.accountLaneForUserReadOnly(userId);
         CoreGuards.rejectStateIf(
                 lane == null || lane.laneId() != book.topology.accountLaneId(userId),
                 "risk cursor must run in the user's Lane");
@@ -212,69 +212,23 @@ final class AccountEntityQueries {
         return r;
     }
 
-    private AccountPartition routedOrderLane(long orderId) {
-        if (book.bizIndex == null) return null;
-        var route = book.bizIndex.activeOrders().activeOrderRoute(orderId);
-        return route == null
-                ? null
-                : book.accountLanes[book.topology.accountLaneId(route.userId())];
-    }
-
     Order order(long orderId) {
         book.assertOwner();
-        AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) return visibleOrder(scoped, orderId, true);
-        AccountPartition routed = routedOrderLane(orderId);
-        if (routed != null) {
-            routed.assertOwner();
-            if (routed.order(orderId) != null) return visibleOrder(routed, orderId, false);
-        }
-        for (AccountPartition lane : book.accountLanes) {
-            lane.assertOwner();
-            Order visible = visibleOrder(lane, orderId, false);
-            if (visible != null) return visible;
-        }
-        return null;
+        book.accountLane.assertOwner();
+        return visibleOrder(book.accountLane, orderId, book.currentLaneCommandScope() != null);
     }
 
     OrderFundsReservation reservation(long orderId) {
         book.assertOwner();
-        AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) return visibleReservation(scoped, orderId, true);
-        AccountPartition routed = routedOrderLane(orderId);
-        if (routed != null) {
-            routed.assertOwner();
-            if (routed.reservation(orderId) != null)
-                return visibleReservation(routed, orderId, false);
-        }
-        for (AccountPartition lane : book.accountLanes) {
-            lane.assertOwner();
-            OrderFundsReservation visible = visibleReservation(lane, orderId, false);
-            if (visible != null) return visible;
-        }
-        return null;
+        book.accountLane.assertOwner();
+        return visibleReservation(
+                book.accountLane, orderId, book.currentLaneCommandScope() != null);
     }
 
     Position position(long positionKey) {
         book.assertOwner();
-        AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) return scoped.position(positionKey);
-        if (book.indexIdentities != null) {
-            var identity = book.indexIdentities.positionIdentity(positionKey);
-            if (identity != null) {
-                AccountPartition lane =
-                        book.accountLanes[book.topology.accountLaneId(identity.userId())];
-                lane.assertOwner();
-                Position position = lane.position(positionKey);
-                if (position != null) return position;
-            }
-        }
-        for (int i = 0; i < book.accountLanes.length; i++) {
-            book.accountLanes[i].assertOwner();
-            Position position = book.accountLanes[i].position(positionKey);
-            if (position != null) return position;
-        }
-        return null;
+        book.accountLane.assertOwner();
+        return book.accountLane.position(positionKey);
     }
 
     LongArrayList positionKeysForUserAndSymbolPrimitive(long userId, int symbolId) {
@@ -288,15 +242,9 @@ final class AccountEntityQueries {
     }
 
     RiskScanner.LiquidationOrder liquidation(long liquidationId) {
-        AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) return scoped.liquidation(liquidationId);
         book.assertOwner();
-        for (AccountPartition lane : book.accountLanes) {
-            lane.assertOwner();
-            RiskScanner.LiquidationOrder value = lane.liquidation(liquidationId);
-            if (value != null) return value;
-        }
-        return null;
+        book.accountLane.assertOwner();
+        return book.accountLane.liquidation(liquidationId);
     }
 
     RiskScanner.LiquidationOrder activeLiquidation(
@@ -320,15 +268,10 @@ final class AccountEntityQueries {
                 book.currentLaneCommandScope() != null, "instrument check belongs to Core owner");
         if (book.bizIndex != null)
             return book.bizIndex.liquidations().hasUnresolved(symbolId < 0 ? null : instrumentId);
-        for (AccountPartition lane : book.accountLanes) {
-            lane.assertOwner();
-            if (lane.anyLiquidation(
-                    value ->
-                            (symbolId < 0 || value.symbolId() == symbolId)
-                                    && value.status() != CoreLiquidationState.Status.COMPLETED
-                                    && value.status() != CoreLiquidationState.Status.CANCELED))
-                return true;
-        }
-        return false;
+        book.accountLane.assertOwner();
+        return book.accountLane.anyLiquidation(value ->
+                (symbolId < 0 || value.symbolId() == symbolId)
+                        && value.status() != CoreLiquidationState.Status.COMPLETED
+                        && value.status() != CoreLiquidationState.Status.CANCELED);
     }
 }

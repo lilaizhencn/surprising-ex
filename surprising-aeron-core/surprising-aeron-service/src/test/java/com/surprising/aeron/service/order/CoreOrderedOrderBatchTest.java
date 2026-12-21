@@ -2214,9 +2214,9 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /** 给各账户订单表安装 Owner 读取守卫，再做链式两次成功改单和一次资金不足拒绝；检查最终响应同时表达已退休项、现存新单及拒绝沿用订单，再移除守卫核对余额。 */
+    /** 给订单表安装跨线程读取守卫，再做链式两次成功改单和一次资金不足拒绝；检查最终响应同时表达已退休项、现存新单及拒绝沿用订单，再移除守卫核对余额。 */
     @Test
-    void finalAmendBatchResolvesChainedAndRejectedItemsWithoutOwnerOrderReads() throws Exception {
+    void finalAmendBatchResolvesChainedAndRejectedItemsOnOwnerThread() throws Exception {
         try (/* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ var state = new TradingCore(ProductLine.SPOT)) {
             applySpotInstrument(state);
             applyBalance(state, 1001, 1_000);
@@ -2230,18 +2230,13 @@ class CoreOrderedOrderBatchTest {
                                     new PlaceOrderBatchCommand(
                                             List.of(place(13_221, "final-original", 1_000))))));
             state.activate();
-            // 当前运行时各账户 Lane 对象数组
-            Object[] lanes = field(state.accountBook(), "accountLanes");
-            // 安装守卫前保存的原账户表引用，finally 按对应位置恢复
-            Object[] original = new Object[lanes.length];
+            var lane = state.accountBook().accountLane(0);
+            var table = lane.getClass().getDeclaredField("orders");
+            table.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            var original = (org.agrona.collections.Long2ObjectHashMap<Object>) table.get(lane);
             try {
-                for (/* 当前账户 Lane 数组下标 */ int lane = 0; lane < lanes.length; lane++) {
-                    // 当前被安装守卫或恢复的账户表声明字段
-                    var table = lanes[lane].getClass().getDeclaredField("orders");
-                    table.setAccessible(true);
-                    original[lane] = table.get(lanes[lane]);
-                    table.set(lanes[lane], ownerReadGuard(original[lane], Thread.currentThread()));
-                }
+                table.set(lane, ownerReadGuard(original, Thread.currentThread()));
                 // 当前已收到或由完成回调交出的 Core 响应
                 var response =
                         CoreTestCompletion.applyAsynchronously(
@@ -2313,23 +2308,11 @@ class CoreOrderedOrderBatchTest {
                         .isEqualTo(CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE);
                 assertThat(rejectedItem.order().orderId()).isEqualTo(13_223);
             } finally {
-                for (/* 当前账户 Lane 数组下标 */ int lane = 0; lane < lanes.length; lane++) {
-                    if (original[lane] == null) continue;
-                    // 当前被安装守卫或恢复的账户表声明字段
-                    var table = lanes[lane].getClass().getDeclaredField("orders");
-                    table.setAccessible(true);
-                    // 需要复制数据的现有原语账户表
-                    @SuppressWarnings("unchecked")
-                    var source =
-                            (org.agrona.collections.Long2ObjectHashMap<Object>)
-                                    table.get(lanes[lane]);
-                    // 要恢复内容的原账户表，先清旧内容再放回守卫期间的新值
-                    @SuppressWarnings("unchecked")
-                    var target = (org.agrona.collections.Long2ObjectHashMap<Object>) original[lane];
-                    target.clear();
-                    target.putAll(source);
-                    table.set(lanes[lane], target);
-                }
+                @SuppressWarnings("unchecked")
+                var source = (org.agrona.collections.Long2ObjectHashMap<Object>) table.get(lane);
+                original.clear();
+                original.putAll(source);
+                table.set(lane, original);
             }
             // 当前要检查的资产可用与冻结余额
             var balance = state.tradingState().users().get(1001L).balances().get("USDT");
@@ -2409,9 +2392,9 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /** 给订单、预留、用户、持仓和余额表安装只禁止 Owner get 的守卫；检查成功、资金拒绝、跨账户重复号及客户键清理，最后复制守卫中的新值回原表。 */
+    /** 给订单、预留、用户、持仓和余额表安装禁止跨线程读取的守卫；检查成功、资金拒绝、跨账户重复号及客户键清理，最后复制守卫中的新值回原表。 */
     @Test
-    void sequentialPlaceBatchAdmitsAndRejectsFromLanesWithoutOwnerAccountReads() throws Exception {
+    void sequentialPlaceBatchAdmitsAndRejectsOnOwnerThread() throws Exception {
         try (/* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ var state = new TradingCore(ProductLine.SPOT)) {
             applySpotInstrument(state);
             applyBalance(state, 1001, 1_000, 1);
@@ -2433,23 +2416,15 @@ class CoreOrderedOrderBatchTest {
                                                             1)))),
                             1002));
             state.activate();
-            // 当前运行时各账户 Lane 对象数组
-            Object[] lanes = field(state.accountBook(), "accountLanes");
-            // 需要安装读取守卫的订单、预留、用户、持仓及余额表字段名
+            var partition = state.accountBook().accountLane(0);
             String[] names = {"orders", "reservations", "users", "positions", "balances"};
-            // 按账户 Lane 与字段下标保存的原始表引用二维数组
-            Object[][] originals = new Object[lanes.length][names.length];
+            Object[] originals = new Object[names.length];
             try {
-                for (/* 当前账户 Lane 数组下标 */ int lane = 0; lane < lanes.length; lane++) {
-                    for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < names.length; index++) {
-                        // 当前被安装守卫或恢复的账户表声明字段
-                        var table = lanes[lane].getClass().getDeclaredField(names[index]);
-                        table.setAccessible(true);
-                        originals[lane][index] = table.get(lanes[lane]);
-                        table.set(
-                                lanes[lane],
-                                ownerReadGuard(originals[lane][index], Thread.currentThread()));
-                    }
+                for (int index = 0; index < names.length; index++) {
+                    var table = partition.getClass().getDeclaredField(names[index]);
+                    table.setAccessible(true);
+                    originals[index] = table.get(partition);
+                    table.set(partition, ownerReadGuard(originals[index], Thread.currentThread()));
                 }
                 // 执行本场景前的账户所有权交接代数，后续准入和结算不应增加
                 long handoff =
@@ -2468,19 +2443,19 @@ class CoreOrderedOrderBatchTest {
                                                         List.of(
                                                                 linearOrder(
                                                                         98_201,
-                                                                        "lane-first",
+                                                                        "partition-first",
                                                                         CoreOrderSide.BUY,
                                                                         900,
                                                                         1),
                                                                 linearOrder(
                                                                         98_202,
-                                                                        "lane-unaffordable",
+                                                                        "partition-unaffordable",
                                                                         CoreOrderSide.BUY,
                                                                         200,
                                                                         1),
                                                                 linearOrder(
                                                                         98_203,
-                                                                        "lane-last",
+                                                                        "partition-last",
                                                                         CoreOrderSide.BUY,
                                                                         100,
                                                                         1))))));
@@ -2530,47 +2505,43 @@ class CoreOrderedOrderBatchTest {
                                         .handoffEpoch(state.accountBook()))
                         .isEqualTo(handoff);
             } finally {
-                for (/* 当前账户 Lane 数组下标 */ int lane = 0; lane < lanes.length; lane++) {
-                    for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < names.length; index++) {
-                        // 安装守卫前保存的原账户表引用，finally 按对应位置恢复
-                        Object original = originals[lane][index];
-                        if (original == null) continue;
-                        // 当前被安装守卫或恢复的账户表声明字段
-                        var table = lanes[lane].getClass().getDeclaredField(names[index]);
-                        table.setAccessible(true);
-                        // 从当前字段取出的现有对象，按实际容器类型决定浅复制或恢复方式
-                        Object current = table.get(lanes[lane]);
-                        if (original instanceof org.agrona.collections.Long2ObjectHashMap<?>) {
-                            // 要恢复内容的原账户表，先清旧内容再放回守卫期间的新值
-                            @SuppressWarnings("unchecked")
-                            var target =
-                                    (org.agrona.collections.Long2ObjectHashMap<Object>) original;
-                            // 需要复制数据的现有原语账户表
-                            @SuppressWarnings("unchecked")
-                            var source =
-                                    (org.agrona.collections.Long2ObjectHashMap<Object>) current;
-                            target.clear();
-                            target.putAll(source);
-                        } else {
-                            // 要恢复内容的原账户表，先清旧内容再放回守卫期间的新值
-                            @SuppressWarnings("unchecked")
-                            var target =
-                                    (org.eclipse.collections.impl.map.mutable.primitive
-                                                            .LongObjectHashMap<
-                                                    Object>)
-                                            original;
-                            // 需要复制数据的现有原语账户表
-                            @SuppressWarnings("unchecked")
-                            var source =
-                                    (org.eclipse.collections.impl.map.mutable.primitive
-                                                            .LongObjectHashMap<
-                                                    Object>)
-                                            current;
-                            target.clear();
-                            target.putAll(source);
-                        }
-                        table.set(lanes[lane], original);
+                for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < names.length; index++) {
+                    // 安装守卫前保存的原账户表引用，finally 按对应位置恢复
+                    Object original = originals[index];
+                    if (original == null) continue;
+                    // 当前被安装守卫或恢复的账户表声明字段
+                    var table = partition.getClass().getDeclaredField(names[index]);
+                    table.setAccessible(true);
+                    // 从当前字段取出的现有对象，按实际容器类型决定浅复制或恢复方式
+                    Object current = table.get(partition);
+                    if (original instanceof org.agrona.collections.Long2ObjectHashMap<?>) {
+                        // 要恢复内容的原账户表，先清旧内容再放回守卫期间的新值
+                        @SuppressWarnings("unchecked")
+                        var target = (org.agrona.collections.Long2ObjectHashMap<Object>) original;
+                        // 需要复制数据的现有原语账户表
+                        @SuppressWarnings("unchecked")
+                        var source = (org.agrona.collections.Long2ObjectHashMap<Object>) current;
+                        target.clear();
+                        target.putAll(source);
+                    } else {
+                        // 要恢复内容的原账户表，先清旧内容再放回守卫期间的新值
+                        @SuppressWarnings("unchecked")
+                        var target =
+                                (org.eclipse.collections.impl.map.mutable.primitive
+                                                        .LongObjectHashMap<
+                                                Object>)
+                                        original;
+                        // 需要复制数据的现有原语账户表
+                        @SuppressWarnings("unchecked")
+                        var source =
+                                (org.eclipse.collections.impl.map.mutable.primitive
+                                                        .LongObjectHashMap<
+                                                Object>)
+                                        current;
+                        target.clear();
+                        target.putAll(source);
                     }
+                    table.set(partition, original);
                 }
             }
             // 完成阶段导出的业务状态，供余额、预留及订单断言读取
@@ -2617,47 +2588,31 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /**
-     * 按两种现有原语表类型复制内容，返回只禁止指定 Owner 线程 get 的测试替身；其他线程仍可按原表接口访问，并非所有读操作的通用代理。
-     *
-     * @param original 安装读取守卫前的账户原语表
-     * @param ownerThread 不允许通过 get 读取账户表的指定 Owner 线程
-     */
     @SuppressWarnings("unchecked")
     private static Object ownerReadGuard(Object original, Thread ownerThread) {
-        if (original
-                instanceof
-                org.agrona.collections.Long2ObjectHashMap<?> /* 需要复制数据的现有原语账户表 */ source) {
-            // 复制原表内容并禁止 Owner get 的账户表测试替身
-            var guard = /* 复制原 Agrona 账户表内容的测试替身，只阻止指定 Owner 线程调用 get，其他线程沿用父表实现。 */
+        if (original instanceof org.agrona.collections.Long2ObjectHashMap<?> source) {
+
+            var guard =
                     new org.agrona.collections.Long2ObjectHashMap<Object>() {
-                        /**
-                         * 指定 Owner 线程查询 Agrona 账户表就抛断言，其他线程交父表读取。
-                         *
-                         * @param key 当前原语表 get 请求的键
-                         */
+
                         @Override
                         public Object get(long key) {
-                            if (Thread.currentThread() == ownerThread)
-                                throw new AssertionError("Owner read Account Lane table");
+                            if (Thread.currentThread() != ownerThread)
+                                throw new AssertionError("Non-owner read account table");
                             return super.get(key);
                         }
                     };
             guard.putAll((org.agrona.collections.Long2ObjectHashMap<Object>) source);
             return guard;
         }
-        // 复制原表内容并禁止 Owner get 的账户表测试替身
-        var guard = /* 复制原 Eclipse 原语账户表的测试替身，只阻止指定 Owner 线程调用 get。 */
+
+        var guard =
                 new org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap<Object>() {
-                    /**
-                     * 指定 Owner 线程查询 Eclipse 原语账户表就抛断言，其他线程交父表读取。
-                     *
-                     * @param key 当前原语表 get 请求的键
-                     */
+
                     @Override
                     public Object get(long key) {
-                        if (Thread.currentThread() == ownerThread)
-                            throw new AssertionError("Owner read Account Lane table");
+                        if (Thread.currentThread() != ownerThread)
+                            throw new AssertionError("Non-owner read account table");
                         return super.get(key);
                     }
                 };
@@ -2700,33 +2655,24 @@ class CoreOrderedOrderBatchTest {
             TradingCoreState before = state.tradingState();
             // 入口校验之前的应用命令计数，拒绝后应保持不变
             long appliedBefore = state.appliedCommandCount();
-            // 当前运行时各账户 Lane 对象数组
-            Object[] lanes = field(state.accountBook(), "accountLanes");
-            // 账户 Lane 中订单表字段的反射句柄
-            var ordersField = lanes[0].getClass().getDeclaredField("orders");
+            var lane = state.accountBook().accountLane(0);
+            var ordersField = lane.getClass().getDeclaredField("orders");
             ordersField.setAccessible(true);
-            // 临时替换订单表之前保存的各 Lane 原表引用
-            Object[] originalTables = new Object[lanes.length];
-            for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < lanes.length; index++) {
-                originalTables[index] = ordersField.get(lanes[index]);
-                // 入口到达时账户线程可能正在修改或扩容订单表。
-                // 测试让任何直接查询都失败，要求路由使用 Owner 已有活动索引。
-                ordersField.set(
-                        lanes[
-                                index], /* 所有 get 都抛断言的临时空订单表，当前入口只验证路由不执行账户业务，finally 会恢复各 Lane 原表。 */
-                        new org.agrona.collections.Long2ObjectHashMap<
-                                com.surprising.aeron.service.order.Order>() {
-                            /**
-                             * 任何订单表读取都抛断言，证明当前入口准备路径使用 Owner 活动路由而未调用此表。
-                             *
-                             * @param key 故意禁止的订单表查询键；测试替身不读取它而直接抛断言
-                             */
-                            @Override
-                            public com.surprising.aeron.service.order.Order get(long key) {
-                                throw new AssertionError("Owner read a Lane order table");
-                            }
-                        });
-            }
+            Object originalTable = ordersField.get(lane);
+            ordersField.set(
+                    lane,
+                    new org.agrona.collections.Long2ObjectHashMap<
+                            com.surprising.aeron.service.order.Order>() {
+                        /**
+                         * 任何订单表读取都抛断言，证明当前入口准备路径使用 Owner 活动路由而未调用此表。
+                         *
+                         * @param key 故意禁止的订单表查询键；测试替身不读取它而直接抛断言
+                         */
+                        @Override
+                        public com.surprising.aeron.service.order.Order get(long key) {
+                            throw new AssertionError("Owner read a Lane order table");
+                        }
+                    });
             try {
                 // 排在批次前后或单独检查路由的普通消息
                 var single =
@@ -2882,8 +2828,7 @@ class CoreOrderedOrderBatchTest {
                     state.batches().releaseOrderBatchPending(missing);
                 }
             } finally {
-                for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < lanes.length; index++)
-                    ordersField.set(lanes[index], originalTables[index]);
+                ordersField.set(lane, originalTable);
             }
             assertThat(state.tradingState()).isEqualTo(before);
             assertThat(state.appliedCommandCount()).isEqualTo(appliedBefore);

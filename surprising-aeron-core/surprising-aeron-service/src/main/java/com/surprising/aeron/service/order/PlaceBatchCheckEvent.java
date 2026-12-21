@@ -184,7 +184,7 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                     admittedOrders[index] = source.captureAdmittedOrder(index, live);
                     admittedCount++;
                 }
-                changes.prepareOrderCheckLane(laneId);
+                changes.prepareFundsDelta();
             } finally {
                 lane.orderCheckIndexCapacity(2);
                 accountBook.exitMatcherSettlementScope(lane, changes);

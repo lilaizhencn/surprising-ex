@@ -47,11 +47,8 @@ public final class BizIndex {
 
     public void applySettlementPositions(
             TradeSettlementChanges changes, long laneMask, IdIndex identities) {
-        while (laneMask != 0) {
-            int laneId = Long.numberOfTrailingZeros(laneMask);
-            laneMask &= laneMask - 1;
-            applyPositions(changes.laneDelta(laneId).positions(), identities, null);
-        }
+        CoreGuards.rejectIf(laneMask != 0 && laneMask != 1, "invalid settlement lane mask");
+        if (laneMask != 0) applyPositions(changes.laneDelta().positions(), identities, null);
     }
 
     public void applyPositions(

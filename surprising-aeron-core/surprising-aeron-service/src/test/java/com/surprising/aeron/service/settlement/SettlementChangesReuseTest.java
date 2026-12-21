@@ -23,10 +23,10 @@ class SettlementChangesReuseTest {
             // 本用例持有的账户 Lane，或池轮转用例当前 Lane 数组下标。
             var lane = accountBook.accountLane(laneId);
             // 本次创建或借出的结算变化缓冲。
-            var changes = new TradeSettlementChanges(accountBook.topology().accountLaneCount());
-            changes.ensureOrderCapacity(2, 1L << laneId);
+            var changes = new TradeSettlementChanges();
+            changes.ensureOrderCapacity(2);
             // 当前待准备、发布或清理的 Lane 实体及终态变化缓冲。
-            var delta = changes.laneDeltas[laneId];
+            var delta = changes.laneDelta();
             // 结算收尾需要的运行时身份字典。
             var identities = new IdIndex();
             // 先部分成交、下一代再撤销的权威订单。
@@ -51,7 +51,7 @@ class SettlementChangesReuseTest {
             filledReservation.setConsumedInPlace(
                     Math.addExact(filledReservation.consumedUnits(), 100));
 
-            changes.prepareLaneTerminal(laneId, identities, lane, 1);
+            changes.prepareLaneTerminal(identities, lane, 1);
             assertThat(lane.order(12)).isNull();
             assertThat(lane.reservation(12)).isNull();
             assertThat(LaneCommitTestAccess.reservation(delta, 11).consumedUnits()).isEqualTo(40);
@@ -69,7 +69,7 @@ class SettlementChangesReuseTest {
             openReservation.releaseInPlace(60);
             delta.putOrder(11, open);
             delta.putReservation(11, openReservation);
-            changes.prepareLaneTerminal(laneId, identities, lane, 2);
+            changes.prepareLaneTerminal(identities, lane, 2);
             assertThat(delta.terminalOrderCount()).isEqualTo(1);
             assertThat(delta.terminalOrderId(0)).isEqualTo(11);
             assertThat(lane.order(11)).isNull();
@@ -127,12 +127,12 @@ class SettlementChangesReuseTest {
     void pooledChangesClearPreviousOrdersAndPendingCounts() {
         try (var accountBook = new AccountBook()) {
             for (int turn = 0; turn < 100; turn++) {
-                var changes = accountBook.acquireMatcherSettlementChanges(1);
-                assertThat(changes.laneDeltas[0].orders().isEmpty()).isTrue();
-                assertThat(changes.laneDeltas[0].completedPending()).isZero();
-                changes.laneDeltas[0].putOrder(
-                        turn + 1, CoreStateTestFixtures.order(turn + 1, 7, 0, 1, true));
-                changes.laneDeltas[0].completedPending(3);
+                var changes = accountBook.acquireMatcherSettlementChanges();
+                assertThat(changes.laneDelta().orders().isEmpty()).isTrue();
+                assertThat(changes.laneDelta().completedPending()).isZero();
+                changes.laneDelta()
+                        .putOrder(turn + 1, CoreStateTestFixtures.order(turn + 1, 7, 0, 1, true));
+                changes.laneDelta().completedPending(3);
                 accountBook.releaseMatcherSettlementChanges(changes);
             }
         }

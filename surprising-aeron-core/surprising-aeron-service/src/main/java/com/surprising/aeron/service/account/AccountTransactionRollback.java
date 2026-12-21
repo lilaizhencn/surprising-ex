@@ -13,43 +13,22 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 import org.eclipse.collections.impl.map.mutable.primitive.IntObjectHashMap;
 
-/** 按账户分片保存当前命令首次修改前的前值；回滚先由分片恢复权威数据，再由 Owner 恢复发布引用。 */
+/** 保存当前命令首次修改前的值。回滚时先恢复账户数据，再恢复发布引用。 */
 @Accessors(fluent = true, chain = false)
 public final class AccountTransactionRollback {
     private final AccountBook state;
-    final StateChangeBuffer.Users[] patchUsersBeforeByLane;
-    final BalancePatches[] patchBalancesBeforeByLane;
-    final LongCaptures<PatchReservationBefore>[] patchReservationsBeforeByLane;
-    final LongCaptures<PatchOrderBefore>[] patchOrdersBeforeByLane;
-    final LongCaptures<Position>[] patchPositionsBeforeByLane;
-    final ClientOrderCaptures[] patchClientOrdersBeforeByLane;
-    final LongCaptures<CoreTriggerOrderState>[] patchTriggersBeforeByLane;
-    final LongCaptures<RiskMarginCalculator.Snapshot>[] patchRiskSnapshotsBeforeByLane;
+    final StateChangeBuffer.Users patchUsersBefore = new StateChangeBuffer.Users();
+    final BalancePatches patchBalancesBefore = new BalancePatches();
+    final LongCaptures<PatchReservationBefore> patchReservationsBefore = new LongCaptures<>();
+    final LongCaptures<PatchOrderBefore> patchOrdersBefore = new LongCaptures<>();
+    final LongCaptures<Position> patchPositionsBefore = new LongCaptures<>();
+    final ClientOrderCaptures patchClientOrdersBefore = new ClientOrderCaptures();
+    final LongCaptures<CoreTriggerOrderState> patchTriggersBefore = new LongCaptures<>();
+    final LongCaptures<RiskMarginCalculator.Snapshot> patchRiskSnapshotsBefore =
+            new LongCaptures<>();
 
-    @SuppressWarnings("unchecked")
-    public AccountTransactionRollback(AccountBook state, int laneCount) {
+    public AccountTransactionRollback(AccountBook state) {
         this.state = java.util.Objects.requireNonNull(state);
-        patchUsersBeforeByLane = new StateChangeBuffer.Users[laneCount];
-        patchBalancesBeforeByLane = new BalancePatches[laneCount];
-        patchReservationsBeforeByLane =
-                (LongCaptures<PatchReservationBefore>[]) new LongCaptures<?>[laneCount];
-        patchOrdersBeforeByLane = (LongCaptures<PatchOrderBefore>[]) new LongCaptures<?>[laneCount];
-        patchPositionsBeforeByLane = (LongCaptures<Position>[]) new LongCaptures<?>[laneCount];
-        patchClientOrdersBeforeByLane = new ClientOrderCaptures[laneCount];
-        patchTriggersBeforeByLane =
-                (LongCaptures<CoreTriggerOrderState>[]) new LongCaptures<?>[laneCount];
-        patchRiskSnapshotsBeforeByLane =
-                (LongCaptures<RiskMarginCalculator.Snapshot>[]) new LongCaptures<?>[laneCount];
-        for (int laneId = 0; laneId < laneCount; laneId++) {
-            patchUsersBeforeByLane[laneId] = new StateChangeBuffer.Users();
-            patchBalancesBeforeByLane[laneId] = new BalancePatches();
-            patchReservationsBeforeByLane[laneId] = new LongCaptures<>();
-            patchOrdersBeforeByLane[laneId] = new LongCaptures<>();
-            patchPositionsBeforeByLane[laneId] = new LongCaptures<>();
-            patchClientOrdersBeforeByLane[laneId] = new ClientOrderCaptures();
-            patchTriggersBeforeByLane[laneId] = new LongCaptures<>();
-            patchRiskSnapshotsBeforeByLane[laneId] = new LongCaptures<>();
-        }
     }
 
     private static final PatchOrderBefore ABSENT_ORDER_BEFORE = new PatchOrderBefore(null, false);
@@ -57,9 +36,9 @@ public final class AccountTransactionRollback {
             new PatchReservationBefore(null, false);
 
     public void captureUserBefore(long userId) {
+        state.accountLaneId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
-        StateChangeBuffer.Users captured =
-                patchUsersBeforeByLane[state.topology().accountLaneId(userId)];
+        StateChangeBuffer.Users captured = patchUsersBefore;
         if (!captured.containsKey(userId)) captured.captureBefore(userId, state.user(userId));
     }
 
@@ -74,14 +53,12 @@ public final class AccountTransactionRollback {
                         || admittedOrders == null
                         || itemCount <= 0
                         || itemCount > admittedOrders.length
-                        || laneId < 0
-                        || laneId >= patchOrdersBeforeByLane.length,
+                        || laneId != 0,
                 "invalid batch admission before-image");
-        StateChangeBuffer.Users userCaptures = patchUsersBeforeByLane[laneId];
+        StateChangeBuffer.Users userCaptures = patchUsersBefore;
         if (!userCaptures.containsKey(userId)) userCaptures.put(userId, userBefore);
-        LongCaptures<PatchOrderBefore> orderCaptures = patchOrdersBeforeByLane[laneId];
-        LongCaptures<PatchReservationBefore> reservationCaptures =
-                patchReservationsBeforeByLane[laneId];
+        LongCaptures<PatchOrderBefore> orderCaptures = patchOrdersBefore;
+        LongCaptures<PatchReservationBefore> reservationCaptures = patchReservationsBefore;
         for (int index = 0; index < itemCount; index++) {
             Order admitted = admittedOrders[index];
             CoreGuards.rejectStateIf(
@@ -97,8 +74,8 @@ public final class AccountTransactionRollback {
 
     public void restoreLane(AccountPartition lane) {
         lane.assertOwner();
-        int laneId = lane.laneId();
-        ClientOrderCaptures clients = patchClientOrdersBeforeByLane[laneId];
+        CoreGuards.rejectStateIf(lane != state.accountLane(0), "invalid rollback account lane");
+        ClientOrderCaptures clients = patchClientOrdersBefore;
         for (int index = 0; index < clients.size(); index++) {
             long userId = clients.userId(index);
             long clientKey = clients.clientKey(index);
@@ -106,7 +83,7 @@ public final class AccountTransactionRollback {
             Long before = clients.beforeOrderId(index);
             if (before != null) AccountBook.putClientOrderIndex(lane, userId, clientKey, before);
         }
-        LongCaptures<PatchOrderBefore> orders = patchOrdersBeforeByLane[laneId];
+        LongCaptures<PatchOrderBefore> orders = patchOrdersBefore;
         for (int index = 0; index < orders.size(); index++) {
             lane.removeOrder(orders.key(index));
             PatchOrderBefore captured = orders.value(index);
@@ -117,7 +94,7 @@ public final class AccountTransactionRollback {
                 lane.putOrder(authority);
             }
         }
-        LongCaptures<PatchReservationBefore> reservations = patchReservationsBeforeByLane[laneId];
+        LongCaptures<PatchReservationBefore> reservations = patchReservationsBefore;
         for (int index = 0; index < reservations.size(); index++) {
             long orderId = reservations.key(index);
             PatchReservationBefore captured = reservations.value(index);
@@ -131,7 +108,7 @@ public final class AccountTransactionRollback {
                 lane.addReservationId(before.userId(), orderId);
             }
         }
-        LongCaptures<Position> positions = patchPositionsBeforeByLane[laneId];
+        LongCaptures<Position> positions = patchPositionsBefore;
         for (int index = 0; index < positions.size(); index++) {
             long positionKey = positions.key(index);
             Position current = lane.positions.remove(positionKey);
@@ -142,7 +119,7 @@ public final class AccountTransactionRollback {
                 AccountBook.indexPosition(lane, positionKey, before);
             }
         }
-        BalancePatches balances = patchBalancesBeforeByLane[laneId];
+        BalancePatches balances = patchBalancesBefore;
         for (int index = 0; index < balances.size(); index++) {
             long userId = balances.userId(index);
             int assetId = balances.assetId(index);
@@ -171,7 +148,7 @@ public final class AccountTransactionRollback {
                     userBalances == null ? null : userBalances.get(assetId),
                     lane.pendingReservedUnits(userId, assetId));
         }
-        StateChangeBuffer.Users users = patchUsersBeforeByLane[laneId];
+        StateChangeBuffer.Users users = patchUsersBefore;
         for (int index = 0; index < users.size(); index++) {
             long userId = users.keyAt(index);
             UserAccount before = users.valueAt(index);
@@ -186,15 +163,14 @@ public final class AccountTransactionRollback {
                 lane.registerUser(userId);
             }
         }
-        LongCaptures<CoreTriggerOrderState> triggers = patchTriggersBeforeByLane[laneId];
+        LongCaptures<CoreTriggerOrderState> triggers = patchTriggersBefore;
         for (int index = 0; index < triggers.size(); index++) {
             long triggerId = triggers.key(index);
             CoreTriggerOrderState before = triggers.value(index);
             lane.removeTrigger(triggerId);
             if (before != null) lane.putTrigger(before);
         }
-        LongCaptures<RiskMarginCalculator.Snapshot> snapshots =
-                patchRiskSnapshotsBeforeByLane[laneId];
+        LongCaptures<RiskMarginCalculator.Snapshot> snapshots = patchRiskSnapshotsBefore;
         for (int index = 0; index < snapshots.size(); index++) {
             long positionKey = snapshots.key(index);
             RiskMarginCalculator.Snapshot before = snapshots.value(index);
@@ -206,33 +182,30 @@ public final class AccountTransactionRollback {
 
     public void restoreOwner() {
         state.assertOwner();
-        for (LongCaptures<PatchOrderBefore> orders : patchOrdersBeforeByLane)
-            for (int index = 0; index < orders.size(); index++)
-                state.publishOrder(orders.key(index), orders.value(index).value());
-        for (LongCaptures<PatchReservationBefore> reservations : patchReservationsBeforeByLane)
-            for (int index = 0; index < reservations.size(); index++)
-                state.publishReservation(
-                        reservations.key(index), reservations.value(index).value());
-        for (LongCaptures<Position> positions : patchPositionsBeforeByLane)
-            for (int index = 0; index < positions.size(); index++)
-                state.publishPosition(positions.key(index), positions.value(index));
-        for (StateChangeBuffer.Users users : patchUsersBeforeByLane)
-            for (int index = 0; index < users.size(); index++)
-                state.publishUser(users.keyAt(index), users.valueAt(index));
-        for (LongCaptures<CoreTriggerOrderState> triggers : patchTriggersBeforeByLane)
-            for (int index = 0; index < triggers.size(); index++)
-                state.publishTriggerOrder(triggers.key(index), triggers.value(index));
-        for (LongCaptures<RiskMarginCalculator.Snapshot> snapshots : patchRiskSnapshotsBeforeByLane)
-            for (int index = 0; index < snapshots.size(); index++)
-                state.publishRiskSnapshot(snapshots.key(index), snapshots.value(index));
+        var orders = patchOrdersBefore;
+        for (int index = 0; index < orders.size(); index++)
+            state.publishOrder(orders.key(index), orders.value(index).value());
+        var reservations = patchReservationsBefore;
+        for (int index = 0; index < reservations.size(); index++)
+            state.publishReservation(reservations.key(index), reservations.value(index).value());
+        var positions = patchPositionsBefore;
+        for (int index = 0; index < positions.size(); index++)
+            state.publishPosition(positions.key(index), positions.value(index));
+        var users = patchUsersBefore;
+        for (int index = 0; index < users.size(); index++)
+            state.publishUser(users.keyAt(index), users.valueAt(index));
+        var triggers = patchTriggersBefore;
+        for (int index = 0; index < triggers.size(); index++)
+            state.publishTriggerOrder(triggers.key(index), triggers.value(index));
+        var snapshots = patchRiskSnapshotsBefore;
+        for (int index = 0; index < snapshots.size(); index++)
+            state.publishRiskSnapshot(snapshots.key(index), snapshots.value(index));
     }
 
     public void captureBalanceBefore(long userId, int assetId) {
+        state.accountLaneId(userId);
         TradeSettlementChanges changes = state.currentMatcherSettlementChangesScope();
-        BalancePatches captured =
-                changes == null
-                        ? patchBalancesBeforeByLane[state.topology().accountLaneId(userId)]
-                        : changes.balancePatch(state.topology().accountLaneId(userId));
+        BalancePatches captured = changes == null ? patchBalancesBefore : changes.balancePatch();
         if (captured.contains(userId, assetId)) return;
         AccountPartition scoped = state.currentLaneCommandScope();
         if (scoped != null) {
@@ -256,50 +229,36 @@ public final class AccountTransactionRollback {
 
     public void captureBalanceBefore(AccountPartition lane, long userId, int assetId) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges;
-        BalancePatches captured =
-                changes == null
-                        ? patchBalancesBeforeByLane[lane.laneId()]
-                        : changes.balancePatch(lane.laneId());
+        BalancePatches captured = changes == null ? patchBalancesBefore : changes.balancePatch();
         if (!captured.contains(userId, assetId))
             captureBalanceBefore(lane, captured, userId, assetId);
     }
 
     public void captureBalanceAfter(AccountPartition lane, long userId, int assetId) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges;
-        BalancePatches captured =
-                changes == null
-                        ? patchBalancesBeforeByLane[lane.laneId()]
-                        : changes.balancePatch(lane.laneId());
+        BalancePatches captured = changes == null ? patchBalancesBefore : changes.balancePatch();
         IntObjectHashMap<AccountBalance> balances = lane.balances.get(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
         captured.after(userId, assetId, balance, lane.pendingReservedUnits(userId, assetId));
     }
 
     public void captureOrderBefore(long orderId) {
-        captureOrderBefore(orderId, 0);
-    }
-
-    public void captureOrderBefore(long orderId, long userId) {
-        if (state.currentMatcherSettlementChangesScope() != null) return;
-        if (capturedOrderBefore(orderId) != null) return;
+        if (state.currentMatcherSettlementChangesScope() != null
+                || patchOrdersBefore.containsKey(orderId)) return;
         Order value = state.order(orderId);
-        long resolvedUserId = userId > 0 ? userId : (value == null ? 0 : value.userId());
-        int laneId = captureLane(orderId, resolvedUserId);
-        LongCaptures<PatchOrderBefore> captured = patchOrdersBeforeByLane[laneId];
-        if (!captured.containsKey(orderId)) {
-            captured.put(
-                    orderId,
-                    value == null
-                            ? ABSENT_ORDER_BEFORE
-                            : new PatchOrderBefore(
-                                    value,
-                                    state.pendingReservations()
-                                            .pendingReservation(orderId, value.userId())));
-        }
+        patchOrdersBefore.put(
+                orderId,
+                value == null
+                        ? ABSENT_ORDER_BEFORE
+                        : new PatchOrderBefore(
+                                value,
+                                state.pendingReservations()
+                                        .pendingReservation(orderId, value.userId())));
     }
 
     public void captureOrderMetadataBefore(Order order) {
-        var captured = patchOrdersBeforeByLane[state.topology().accountLaneId(order.userId())];
+        state.accountLaneId(order.userId());
+        var captured = patchOrdersBefore;
         var before = captured.get(order.orderId());
         if (!captured.containsKey(order.orderId()))
             captured.put(
@@ -317,49 +276,17 @@ public final class AccountTransactionRollback {
     }
 
     public void captureReservationBefore(long orderId) {
-        captureReservationBefore(orderId, 0);
-    }
-
-    public void captureReservationBefore(long orderId, long userId) {
-        if (state.currentMatcherSettlementChangesScope() != null) return;
-        if (capturedReservationBefore(orderId) != null) return;
+        if (state.currentMatcherSettlementChangesScope() != null
+                || patchReservationsBefore.containsKey(orderId)) return;
         OrderFundsReservation value = state.reservation(orderId);
-        long resolvedUserId = userId > 0 ? userId : (value == null ? 0 : value.userId());
-        int laneId = captureLane(orderId, resolvedUserId);
-        LongCaptures<PatchReservationBefore> captured = patchReservationsBeforeByLane[laneId];
-        if (!captured.containsKey(orderId)) {
-            captured.put(
-                    orderId,
-                    value == null
-                            ? ABSENT_RESERVATION_BEFORE
-                            : new PatchReservationBefore(
-                                    value,
-                                    state.pendingReservations()
-                                            .pendingReservation(orderId, value.userId())));
-        }
-    }
-
-    int captureLane(long entityId, long userId) {
-        AccountPartition scoped = state.currentLaneCommandScope();
-        if (scoped != null) return scoped.laneId();
-        if (userId > 0) return state.topology().accountLaneId(userId);
-        return Math.floorMod(Long.hashCode(entityId), state.accountLaneCount());
-    }
-
-    PatchOrderBefore capturedOrderBefore(long orderId) {
-        for (LongCaptures<PatchOrderBefore> captured : patchOrdersBeforeByLane) {
-            PatchOrderBefore value = captured.get(orderId);
-            if (value != null || captured.containsKey(orderId)) return value;
-        }
-        return null;
-    }
-
-    PatchReservationBefore capturedReservationBefore(long orderId) {
-        for (LongCaptures<PatchReservationBefore> captured : patchReservationsBeforeByLane) {
-            PatchReservationBefore value = captured.get(orderId);
-            if (value != null || captured.containsKey(orderId)) return value;
-        }
-        return null;
+        patchReservationsBefore.put(
+                orderId,
+                value == null
+                        ? ABSENT_RESERVATION_BEFORE
+                        : new PatchReservationBefore(
+                                value,
+                                state.pendingReservations()
+                                        .pendingReservation(orderId, value.userId())));
     }
 
     public void capturePositionBefore(long positionKey) {
@@ -371,33 +298,32 @@ public final class AccountTransactionRollback {
         Position before = state.position(positionKey);
         long userId = before == null ? fallbackUserId : before.userId();
         if (userId > 0) {
-            LongCaptures<Position> captured =
-                    patchPositionsBeforeByLane[state.topology().accountLaneId(userId)];
+            LongCaptures<Position> captured = patchPositionsBefore;
             if (!captured.containsKey(positionKey)) captured.put(positionKey, before);
         }
     }
 
     public void captureClientOrderBefore(long userId, long clientKey) {
+        state.accountLaneId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
-        ClientOrderCaptures captured =
-                patchClientOrdersBeforeByLane[state.topology().accountLaneId(userId)];
+        ClientOrderCaptures captured = patchClientOrdersBefore;
         if (!captured.contains(userId, clientKey)) {
             captured.add(userId, clientKey, state.orderIdByClient(userId, clientKey));
         }
     }
 
     public void captureTriggerOrderBefore(long triggerOrderId, long userId) {
+        state.accountLaneId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
-        LongCaptures<CoreTriggerOrderState> captured =
-                patchTriggersBeforeByLane[state.topology().accountLaneId(userId)];
+        LongCaptures<CoreTriggerOrderState> captured = patchTriggersBefore;
         if (!captured.containsKey(triggerOrderId))
             captured.put(triggerOrderId, state.triggerOrder(triggerOrderId));
     }
 
     public void captureRiskSnapshotBefore(long positionKey, long userId) {
+        state.accountLaneId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
-        LongCaptures<RiskMarginCalculator.Snapshot> captured =
-                patchRiskSnapshotsBeforeByLane[state.topology().accountLaneId(userId)];
+        LongCaptures<RiskMarginCalculator.Snapshot> captured = patchRiskSnapshotsBefore;
         if (!captured.containsKey(positionKey)) {
             RiskMarginCalculator.Snapshot before =
                     state.onLane(userId, lane -> lane.cold.riskSnapshots.get(positionKey));
@@ -406,47 +332,35 @@ public final class AccountTransactionRollback {
     }
 
     public boolean hasCaptured() {
-        for (StateChangeBuffer.Users captured : patchUsersBeforeByLane)
-            if (!captured.isEmpty()) return true;
-        for (BalancePatches captured : patchBalancesBeforeByLane)
-            if (captured.size() != 0) return true;
-        for (LongCaptures<PatchReservationBefore> captured : patchReservationsBeforeByLane)
-            if (!captured.isEmpty()) return true;
-        for (LongCaptures<PatchOrderBefore> captured : patchOrdersBeforeByLane)
-            if (!captured.isEmpty()) return true;
-        for (ClientOrderCaptures captured : patchClientOrdersBeforeByLane)
-            if (captured.size() != 0) return true;
-        for (LongCaptures<CoreTriggerOrderState> captured : patchTriggersBeforeByLane)
-            if (!captured.isEmpty()) return true;
-        for (LongCaptures<RiskMarginCalculator.Snapshot> captured : patchRiskSnapshotsBeforeByLane)
-            if (!captured.isEmpty()) return true;
-        return false;
+        return !patchUsersBefore.isEmpty()
+                || patchBalancesBefore.size() != 0
+                || !patchReservationsBefore.isEmpty()
+                || !patchOrdersBefore.isEmpty()
+                || patchClientOrdersBefore.size() != 0
+                || !patchTriggersBefore.isEmpty()
+                || !patchRiskSnapshotsBefore.isEmpty();
     }
 
     public void clearNonBalanceImages() {
-        for (int laneId = 0; laneId < patchUsersBeforeByLane.length; laneId++) {
-            patchUsersBeforeByLane[laneId].clear();
-            patchReservationsBeforeByLane[laneId].clear();
-            patchOrdersBeforeByLane[laneId].clear();
-            patchPositionsBeforeByLane[laneId].clear();
-            patchClientOrdersBeforeByLane[laneId].clear();
-            patchTriggersBeforeByLane[laneId].clear();
-            patchRiskSnapshotsBeforeByLane[laneId].clear();
-        }
+        patchUsersBefore.clear();
+        patchReservationsBefore.clear();
+        patchOrdersBefore.clear();
+        patchPositionsBefore.clear();
+        patchClientOrdersBefore.clear();
+        patchTriggersBefore.clear();
+        patchRiskSnapshotsBefore.clear();
     }
 
     public void publishAndClearBalances() {
-        for (BalancePatches captured : patchBalancesBeforeByLane) {
-            for (int index = 0; index < captured.size(); index++)
-                captured.publishAvailableAt(state, index);
-            captured.clear();
-        }
+        for (int index = 0; index < patchBalancesBefore.size(); index++)
+            patchBalancesBefore.publishAvailableAt(state, index);
+        patchBalancesBefore.clear();
     }
 
     public Position currentPositionBefore(long positionKey) {
         state.assertOwner();
-        for (LongCaptures<Position> captured : patchPositionsBeforeByLane)
-            if (captured.containsKey(positionKey)) return captured.get(positionKey);
+        if (patchPositionsBefore.containsKey(positionKey))
+            return patchPositionsBefore.get(positionKey);
         return state.position(positionKey);
     }
 
@@ -458,12 +372,8 @@ public final class AccountTransactionRollback {
 
     record PatchReservationBefore(OrderFundsReservation value, boolean pending) {}
 
-    public BalancePatches balancePatch(int index) {
-        return patchBalancesBeforeByLane[index];
-    }
-
-    public int balancePatchCount() {
-        return patchBalancesBeforeByLane.length;
+    public BalancePatches balancePatch() {
+        return patchBalancesBefore;
     }
 
     /** 一个命令在各用户资产上捕获的余额前后值。 */

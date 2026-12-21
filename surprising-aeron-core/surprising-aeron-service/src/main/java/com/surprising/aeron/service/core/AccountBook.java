@@ -41,7 +41,7 @@ public final class AccountBook implements AutoCloseable {
     @Getter ProductLine productLine = ProductLine.LINEAR_PERPETUAL;
     long revision;
     @Getter final LaneTopology topology;
-    final AccountPartition[] accountLanes;
+    final AccountPartition accountLane;
     private Throwable fatalFailure;
     final IntObjectHashMap<MarkPrice> markPrices = new IntObjectHashMap<>();
     final SystemFunds systemFunds = new SystemFunds();
@@ -104,10 +104,10 @@ public final class AccountBook implements AutoCloseable {
     static final int EVENT_POOL_INITIAL_CAPACITY = 16;
     static final int EVENT_POOL_PREALLOCATE_COUNT = 4;
     final CoreRuntimeConfiguration configuration;
-    final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[] laneUserScratch;
-    final int[] accountLaneQueueHighWaterMarks;
-    final long[] publishedLaneCommitted;
-    final long[] dispatchedLaneCommitSequences;
+    final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList laneUserScratch =
+            new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList(4);
+    long publishedLaneCommitted;
+    long dispatchedLaneCommitSequence;
     final java.util.ArrayDeque<AccountPartitionCommit> laneCommitEventPool =
             new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
     final java.util.ArrayDeque<PlaceOrderCheckEvent> placeOrderCheckEventPool =
@@ -118,7 +118,7 @@ public final class AccountBook implements AutoCloseable {
             new java.util.ArrayDeque<>(EVENT_POOL_INITIAL_CAPACITY);
     final java.util.ArrayDeque<TradeSettlement> matcherSettlementEventPool =
             new java.util.ArrayDeque<>();
-    final AccountPartitionCommit.Delta[] laneDeltas;
+    final AccountPartitionCommit.Delta controlDelta = new AccountPartitionCommit.Delta();
     boolean orderBatchMutationScope;
     AccountPartition ownerLaneScope;
     TradeSettlementChanges ownerMatcherSettlementChangesScope;
@@ -204,39 +204,23 @@ public final class AccountBook implements AutoCloseable {
         java.util.Objects.requireNonNull(config);
         CoreGuards.rejectIf(topology == null, "lane topology is required");
         this.topology = topology;
-        this.accountLanes = new AccountPartition[topology.accountLaneCount()];
-        this.accountRollback = new AccountTransactionRollback(this, topology.accountLaneCount());
+        this.accountLane =
+                new AccountPartition(
+                        0, topology.accountLaneQueueCapacity(), config.laneInitialEntities());
+        this.accountRollback = new AccountTransactionRollback(this);
         this.configuration = config;
         int deltaRingCapacity = Math.min(64, Math.max(16, config.maxPendingMatching()));
         this.matcherSettlementChangesRing = new TradeSettlementChanges[deltaRingCapacity];
         this.freeMatcherSettlementChangeSlots = new int[deltaRingCapacity];
         this.freeMatcherSettlementChangeCount = deltaRingCapacity;
         for (int index = 0; index < deltaRingCapacity; index++) {
-            matcherSettlementChangesRing[index] =
-                    new TradeSettlementChanges(topology.accountLaneCount(), index);
+            matcherSettlementChangesRing[index] = new TradeSettlementChanges(index);
             freeMatcherSettlementChangeSlots[index] = index;
         }
-        this.laneDeltas = new AccountPartitionCommit.Delta[topology.accountLaneCount()];
-        this.laneUserScratch =
-                new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList
-                        [topology.accountLaneCount()];
-        this.accountLaneQueueHighWaterMarks = new int[topology.accountLaneCount()];
-        this.publishedLaneCommitted = new long[topology.accountLaneCount()];
-        this.dispatchedLaneCommitSequences = new long[topology.accountLaneCount()];
         this.controlLanes = new AccountCommandService.Dispatcher(this);
-        for (int laneId = 0; laneId < accountLanes.length; laneId++) {
-            accountLanes[laneId] =
-                    new AccountPartition(
-                            laneId,
-                            topology.accountLaneQueueCapacity(),
-                            config.laneInitialEntities());
-            publishLaneCommittedSequence(accountLanes[laneId]);
-            laneUserScratch[laneId] =
-                    new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList(4);
-            laneDeltas[laneId] = new AccountPartitionCommit.Delta();
-        }
+        publishLaneCommittedSequence(accountLane);
         for (int i = 0; i < EVENT_POOL_PREALLOCATE_COUNT; i++) {
-            laneCommitEventPool.addFirst(new AccountPartitionCommit(accountLanes.length));
+            laneCommitEventPool.addFirst(new AccountPartitionCommit());
             placeOrderCheckEventPool.addFirst(new PlaceOrderCheckEvent());
             replacementOrderCheckEventPool.addFirst(new ReplaceOrderCheckEvent());
             placeBatchOrderCheckEventPool.addFirst(new PlaceBatchCheckEvent());
@@ -248,62 +232,51 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public AccountPartition accountLaneForUser(long userId) {
-        AccountPartition lane = accountLanes[topology.accountLaneId(userId)];
-        requireLaneAccess(lane, userId);
-        return lane;
+        requireLaneAccess(accountLane, userId);
+        return accountLane;
     }
 
     public AccountPartition accountLaneForUserReadOnly(long userId) {
-        return accountLanes[topology.accountLaneId(userId)];
+        topology.accountLaneId(userId);
+        return accountLane;
     }
 
     public void requireLaneAccess(AccountPartition lane, long userId) {
-        CoreGuards.rejectStateIf(
-                lane == null
-                        || lane.laneId() != topology.accountLaneId(userId)
-                        || accountLanes[lane.laneId()] != lane,
-                "account access crossed its owning Lane");
-        lane.assertOwner();
+        topology.accountLaneId(userId);
+        requireLaneAccess(lane);
     }
 
     void requireLaneAccess(AccountPartition lane) {
-        CoreGuards.rejectStateIf(
-                lane == null
-                        || lane.laneId() < 0
-                        || lane.laneId() >= accountLanes.length
-                        || accountLanes[lane.laneId()] != lane,
-                "account access crossed its owning Lane");
+        CoreGuards.rejectStateIf(lane != accountLane, "account access crossed its owning Lane");
         lane.assertOwner();
     }
 
     public int laneWorkerDepth(int laneId) {
         assertOwner();
-        CoreGuards.rejectIf(laneId < 0 || laneId >= accountLanes.length, "invalid Lane id");
+        CoreGuards.rejectIf(laneId != 0, "invalid Lane id");
         return 0;
     }
 
     public void writeAccountLaneMetrics(
             int laneId, com.surprising.aeron.protocol.CoreLaneMetricsCodec.Encoder encoder) {
         assertOwner();
-        CoreGuards.rejectIf(
-                laneId < 0 || laneId >= accountLanes.length || encoder == null,
-                "invalid Lane metrics request");
-        accountLanes[laneId].writeMetrics(
-                encoder, 0, laneWorkerCapacity(laneId), observeLaneQueueHighWaterMark(laneId, 0));
+        CoreGuards.rejectIf(laneId != 0 || encoder == null, "invalid Lane metrics request");
+        accountLane(laneId)
+                .writeMetrics(
+                        encoder,
+                        0,
+                        laneWorkerCapacity(laneId),
+                        observeLaneQueueHighWaterMark(laneId, 0));
     }
 
     public int laneWorkerCapacity(int laneId) {
         assertOwner();
-        return accountLanes[laneId].queueCapacity();
+        return accountLane(laneId).queueCapacity();
     }
 
     public int observeLaneQueueHighWaterMark(int laneId, int depth) {
         assertOwner();
-        int highWater =
-                accountLanes[laneId].updateQueueHighWaterMark(
-                        Math.max(accountLaneQueueHighWaterMarks[laneId], depth));
-        accountLaneQueueHighWaterMarks[laneId] = highWater;
-        return highWater;
+        return accountLane(laneId).updateQueueHighWaterMark(depth);
     }
 
     public void releaseRetiredOrderFence(long sequence) {
@@ -383,10 +356,7 @@ public final class AccountBook implements AutoCloseable {
     public RiskScanner.LiquidationBatch riskLiquidationBatch(int capacity) {
         CoreGuards.rejectIf(
                 capacity <= 0 || capacity > 4_096, "invalid risk liquidation batch capacity");
-        AccountPartition lane = currentLaneCommandScope();
-        if (lane == null && accountLanes != null && accountLanes.length > 0) lane = accountLanes[0];
-        CoreGuards.rejectStateIf(
-                lane == null, "risk liquidation batch requires an owning Lane scope");
+        AccountPartition lane = accountLane;
         RiskScanner.LiquidationBatch batch = lane.riskLiquidationBatch();
         if (batch == null || batch.capacity() < capacity) {
             batch = new RiskScanner.LiquidationBatch(capacity);
@@ -427,12 +397,12 @@ public final class AccountBook implements AutoCloseable {
                     scoped.laneId() != laneId, "account lane command crossed its owner boundary");
             return operation.apply(scoped);
         }
-        return inLaneCommandScope(accountLanes[laneId], operation);
+        return inLaneCommandScope(accountLane(laneId), operation);
     }
 
     public <T> T onLaneReadOnly(
             int laneId, java.util.function.Function<AccountPartition, T> operation) {
-        return operation.apply(accountLanes[laneId]);
+        return operation.apply(accountLane(laneId));
     }
 
     public <T> T inLaneCommandScope(
@@ -584,12 +554,14 @@ public final class AccountBook implements AutoCloseable {
 
     public AccountPartitionCommit.Delta laneDelta(int laneId) {
         TradeSettlementChanges changes = currentMatcherSettlementChangesScope();
-        return changes == null ? laneDeltas[laneId] : changes.laneDelta(laneId);
+        CoreGuards.rejectIf(laneId != 0, "invalid Lane id");
+        return changes == null ? controlDelta : changes.laneDelta();
     }
 
     public AccountPartitionCommit.Delta laneDelta(AccountPartition lane) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges();
-        return changes == null ? laneDeltas[lane.laneId()] : changes.laneDelta(lane.laneId());
+        CoreGuards.rejectStateIf(lane != accountLane, "invalid account lane");
+        return changes == null ? controlDelta : changes.laneDelta();
     }
 
     public void publishUser(AccountPartition lane, long userId, UserAccount value) {
@@ -620,8 +592,8 @@ public final class AccountBook implements AutoCloseable {
         stateChanges.flushPublishedChanges(laneId, changedUsers, changedOrders);
     }
 
-    public TradeSettlementChanges acquireMatcherSettlementChanges(long laneMask) {
-        return laneCoordinator.acquireMatcherSettlementChanges(laneMask);
+    public TradeSettlementChanges acquireMatcherSettlementChanges() {
+        return laneCoordinator.acquireMatcherSettlementChanges();
     }
 
     public void releaseMatcherSettlementChanges(TradeSettlementChanges changes) {
@@ -862,10 +834,8 @@ public final class AccountBook implements AutoCloseable {
 
     public void rebuildAccountLaneHashes() {
         assertOwner();
-        for (AccountPartition lane : accountLanes) {
-            lane.rebuildLocalHashes();
-            publishLaneCommittedSequence(lane);
-        }
+        accountLane.rebuildLocalHashes();
+        publishLaneCommittedSequence(accountLane);
     }
 
     public java.util.List<AccountLaneSnapshot> accountLaneSnapshots(
@@ -938,7 +908,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public void releaseOwnerForHandoff() {
-        for (AccountPartition lane : accountLanes) lane.releaseOwnerForHandoff();
+        accountLane.releaseOwnerForHandoff();
         systemFunds.releaseOwnerForHandoff();
         owner = null;
     }
@@ -1177,14 +1147,8 @@ public final class AccountBook implements AutoCloseable {
 
     public RiskMarginCalculator.Snapshot riskSnapshot(long positionKey) {
         assertOwner();
-        AccountPartition scoped = currentLaneCommandScope();
-        if (scoped != null) return scoped.riskSnapshot(positionKey);
-        for (AccountPartition lane : accountLanes) {
-            lane.assertOwner();
-            RiskMarginCalculator.Snapshot value = lane.riskSnapshot(positionKey);
-            if (value != null) return value;
-        }
-        return null;
+        accountLane.assertOwner();
+        return accountLane.riskSnapshot(positionKey);
     }
 
     public RiskScanner.State riskScan(int symbolId) {
@@ -1355,14 +1319,8 @@ public final class AccountBook implements AutoCloseable {
 
     public CoreAlgoOrderState algoOrder(long algoOrderId) {
         assertOwner();
-        AccountPartition scoped = currentLaneCommandScope();
-        if (scoped != null) return scoped.algoOrder(algoOrderId);
-        for (AccountPartition lane : accountLanes) {
-            lane.assertOwner();
-            CoreAlgoOrderState value = lane.algoOrder(algoOrderId);
-            if (value != null) return value;
-        }
-        return null;
+        accountLane.assertOwner();
+        return accountLane.algoOrder(algoOrderId);
     }
 
     public boolean hasAlgoClient(long userId, String clientId) {
@@ -1419,14 +1377,8 @@ public final class AccountBook implements AutoCloseable {
 
     public CoreTriggerOrderState triggerOrder(long triggerOrderId) {
         assertOwner();
-        AccountPartition scoped = currentLaneCommandScope();
-        if (scoped != null) return scoped.triggerOrder(triggerOrderId);
-        for (AccountPartition lane : accountLanes) {
-            lane.assertOwner();
-            CoreTriggerOrderState value = lane.triggerOrder(triggerOrderId);
-            if (value != null) return value;
-        }
-        return null;
+        accountLane.assertOwner();
+        return accountLane.triggerOrder(triggerOrderId);
     }
 
     public void putTriggerOrder(CoreTriggerOrderState triggerOrder) {
@@ -2358,11 +2310,12 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public AccountPartition accountLane(int index) {
-        return accountLanes[index];
+        CoreGuards.rejectIf(index != 0, "invalid Lane id");
+        return accountLane;
     }
 
     public int accountLaneCount() {
-        return accountLanes.length;
+        return 1;
     }
 
     public void changedUser(long userId) {

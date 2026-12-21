@@ -10,7 +10,6 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.AccountPartition;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.OwnerAccountReadGuard;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.identity.IdIndex;
@@ -425,11 +424,7 @@ class CoreAccountLaneQueryTest {
             long mask = core.accountBook().topology().accountLaneMask(1);
             // 从单 Lane 位集合取出的 Lane 编号，用于找到测试要监测的账户分区。
             int laneId = Long.numberOfTrailingZeros(mask);
-            // 反射取得的账户 Lane 数组字段，仅用于测试安装读取监测。
-            var lanesField = AccountBook.class.getDeclaredField("accountLanes");
-            lanesField.setAccessible(true);
-            // 用户 1 的真实账户 Lane，反射安装守卫后仍由原线程消费任务。
-            var lane = ((AccountPartition[]) lanesField.get(core.accountBook()))[laneId];
+            var lane = core.accountBook().accountLane(laneId);
             // 账户 Lane 的权威持仓表字段，用于暂时替换成带 get 计数的测试 Map。
             var positionsField = AccountPartition.class.getDeclaredField("positions");
             positionsField.setAccessible(true);

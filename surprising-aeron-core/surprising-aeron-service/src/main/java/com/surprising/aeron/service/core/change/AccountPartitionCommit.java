@@ -8,8 +8,6 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.service.risk.*;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.VarHandle;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.experimental.Accessors;
@@ -17,25 +15,21 @@ import org.eclipse.collections.api.map.primitive.LongLongMap;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
-/** 一个 Core 序号对受影响账户 Lane 的异步提交扇出；Owner 收齐全部 required 位才发布和回收。 */
+/** Owner 内联执行账户提交，待收集时发布元数据并回收事件。 */
 @Accessors(fluent = true, chain = false)
 public final class AccountPartitionCommit implements AccountLaneCommand {
-    private static final int CACHE_LINE_LONGS = 16;
-    private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
-    private final LongArrayList[] usersByLane;
-    private final long[] completedLanes;
+    private final LongArrayList users = new LongArrayList(4);
+    private volatile boolean complete;
+    private boolean commitUsers;
     private AccountBook accountBook;
     @Getter private long coreSequence;
-    @Getter private long requiredLaneMask;
-    @Getter private long committedLaneMask;
     private OrderResultTarget resultTarget;
     private IdIndex identities;
-    private int resultLaneId;
-    private LongArrayList[] metadataOrderIds;
-    private StateChangeBuffer.Orders[] metadataOrders;
+    private LongArrayList metadataOrderIds;
+    private StateChangeBuffer.Orders metadataOrders;
     private long metadataTimestamp, metadataPosition;
-    private LongArrayList[] triggerCancelIds;
-    private int[] canceledTriggers;
+    private LongArrayList triggerCancelIds;
+    private int canceledTriggers;
 
     public void prepareTriggerCancellations(Iterable<Long> ids) {
         if (ids == null) return;
@@ -49,30 +43,22 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                                     .CoreTriggerOrderStatus.PENDING) continue;
             if (!trigger.cancelRevisionAvailable())
                 throw new ArithmeticException("trigger revision overflow");
-            int laneId = accountBook.topology().accountLaneId(trigger.userId());
-            CoreGuards.rejectStateIf(
-                    (requiredLaneMask & (1L << laneId)) == 0,
-                    "closing trigger has no account commit Lane");
-            if (triggerCancelIds == null) {
-                triggerCancelIds = new LongArrayList[usersByLane.length];
-                canceledTriggers = new int[usersByLane.length];
-            }
-            if (triggerCancelIds[laneId] == null) triggerCancelIds[laneId] = new LongArrayList(4);
-            triggerCancelIds[laneId].add(id);
+            accountBook.accountLaneId(trigger.userId());
+            if (triggerCancelIds == null) triggerCancelIds = new LongArrayList(4);
+            triggerCancelIds.add(id);
             count++;
         }
         Math.addExact(accountBook.revision(), count);
     }
 
     private void cancelClosingTriggers(AccountPartition lane) {
-        int laneId = lane.laneId();
-        if (triggerCancelIds == null || triggerCancelIds[laneId] == null) return;
+        if (triggerCancelIds == null || triggerCancelIds.isEmpty()) return;
         accountBook.enterLaneCommandScope(lane);
         try {
-            LongArrayList ids = triggerCancelIds[laneId];
+            LongArrayList ids = triggerCancelIds;
             for (int index = 0; index < ids.size(); index++)
                 if (accountBook.triggerOrders().cancelPendingTriggerOrderForCommit(ids.get(index)))
-                    canceledTriggers[laneId]++;
+                    canceledTriggers++;
         } finally {
             accountBook.exitLaneCommandScope(lane);
         }
@@ -82,13 +68,8 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             collectMetadataOrder =
                     (orderId, userId) -> {
                         if (userId == 0) return;
-                        int laneId = accountBook.topology().accountLaneId(userId);
-                        CoreGuards.rejectStateIf(
-                                (requiredLaneMask & (1L << laneId)) == 0,
-                                "metadata order has no account commit Lane");
-                        if (metadataOrderIds[laneId] == null)
-                            metadataOrderIds[laneId] = new LongArrayList(4);
-                        metadataOrderIds[laneId].add(orderId);
+                        accountBook.accountLaneId(userId);
+                        metadataOrderIds.add(orderId);
                     };
 
     public void prepareMetadata(LongLongMap orderUsers, long timestamp, long position) {
@@ -96,27 +77,16 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         CoreGuards.rejectIf(timestamp < 0 || position < 0, "invalid commit metadata");
         metadataTimestamp = timestamp;
         metadataPosition = position;
-        if (metadataOrderIds == null) {
-            metadataOrderIds = new LongArrayList[usersByLane.length];
-            metadataOrders = new StateChangeBuffer.Orders[usersByLane.length];
-        }
+        if (metadataOrderIds == null) metadataOrderIds = new LongArrayList(4);
         orderUsers.forEachKeyValue(collectMetadataOrder);
-        long lanes = requiredLaneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            LongArrayList ids = metadataOrderIds[laneId];
-            if (ids == null || ids.isEmpty()) continue;
-            if (metadataOrders[laneId] == null)
-                metadataOrders[laneId] = new StateChangeBuffer.Orders();
-            metadataOrders[laneId].ensureCapacity(ids.size());
-        }
+        if (metadataOrderIds.isEmpty()) return;
+        if (metadataOrders == null) metadataOrders = new StateChangeBuffer.Orders();
+        metadataOrders.ensureCapacity(metadataOrderIds.size());
     }
 
     private void stampMetadata(AccountPartition lane) {
-        int laneId = lane.laneId();
-        if (metadataOrderIds == null || metadataOrderIds[laneId] == null) return;
-        LongArrayList ids = metadataOrderIds[laneId];
+        if (metadataOrderIds == null || metadataOrderIds.isEmpty()) return;
+        LongArrayList ids = metadataOrderIds;
         accountBook.enterLaneCommandScope(lane);
         try {
             for (int index = 0; index < ids.size(); index++) {
@@ -128,9 +98,8 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 accountBook.accountRollback().captureUserBefore(order.userId());
                 accountBook.accountRollback().captureOrderMetadataBefore(order);
                 order.applyCommitMetadataInPlace(metadataTimestamp, metadataPosition);
-                metadataOrders[laneId].put(id, order);
-                if (!usersByLane[laneId].contains(order.userId()))
-                    usersByLane[laneId].add(order.userId());
+                metadataOrders.put(id, order);
+                if (!users.contains(order.userId())) users.add(order.userId());
             }
         } finally {
             accountBook.exitLaneCommandScope(lane);
@@ -138,107 +107,67 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     }
 
     private void publishMetadata() {
-        if (triggerCancelIds != null) {
-            int count = 0;
-            long lanes = requiredLaneMask;
-            while (lanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(lanes);
-                lanes &= lanes - 1;
-                if (canceledTriggers[laneId] == 0) continue;
-                accountBook.flushPublishedChanges(laneId);
-                count = Math.addExact(count, canceledTriggers[laneId]);
-            }
-            if (count != 0)
-                accountBook.setMetadata(
-                        accountBook.productLine(), Math.addExact(accountBook.revision(), count));
+        if (canceledTriggers != 0) {
+            accountBook.flushPublishedChanges(0);
+            accountBook.setMetadata(
+                    accountBook.productLine(),
+                    Math.addExact(accountBook.revision(), canceledTriggers));
         }
-        if (metadataOrderIds == null) return;
-        long lanes = requiredLaneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            if (metadataOrders[laneId] == null || metadataOrders[laneId].isEmpty()) continue;
-            accountBook.orderChanges().adopt(laneId, metadataOrders[laneId]);
-            usersByLane[laneId].forEach(accountBook::changedUser);
-        }
+        if (metadataOrders == null || metadataOrders.isEmpty()) return;
+        accountBook.orderChanges().adopt(0, metadataOrders);
+        users.forEach(accountBook::changedUser);
     }
 
-    public AccountPartitionCommit(int laneCount) {
-        usersByLane = new LongArrayList[laneCount];
-        completedLanes = new long[Math.multiplyExact(laneCount, CACHE_LINE_LONGS)];
-        for (int laneId = 0; laneId < laneCount; laneId++)
-            usersByLane[laneId] = new LongArrayList(4);
-    }
-
-    public AccountPartitionCommit prepare(
-            long sequence, long laneMask, LongArrayList[] routedUsers, AccountBook owner) {
+    public void prepare(long sequence, LongArrayList affectedUsers, AccountBook owner) {
         CoreGuards.rejectStateIf(
                 sequence <= 0
-                        || laneMask == 0
-                        || routedUsers == null
+                        || affectedUsers == null
                         || owner == null
                         || coreSequence != 0
-                        || completedLaneMask() != 0,
+                        || complete,
                 "invalid Account Lane commit event");
         coreSequence = sequence;
-        requiredLaneMask = laneMask;
-        committedLaneMask = laneMask;
         accountBook = owner;
-        long lanes = laneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            LongArrayList target = usersByLane[laneId];
-            target.clear();
-            target.addAll(routedUsers[laneId]);
-        }
-        return this;
+        commitUsers = !affectedUsers.isEmpty();
+        users.addAll(affectedUsers);
     }
 
-    public void prepareResponse(
-            OrderResultTarget target, IdIndex registry, int laneId, long commitMask) {
+    public void prepareResponse(OrderResultTarget target, IdIndex registry, int laneId) {
         CoreGuards.rejectIf(
-                target == null || registry == null || (requiredLaneMask & (1L << laneId)) == 0,
+                target == null || registry == null || laneId != 0,
                 "batch response requires its account Lane");
         resultTarget = target;
         identities = registry;
-        resultLaneId = laneId;
-        committedLaneMask = commitMask;
     }
 
+    @Override
     public void execute(AccountPartition lane) {
-        int laneId = lane.laneId();
-        long laneBit = 1L << laneId;
         CoreGuards.rejectStateIf(
-                (requiredLaneMask & laneBit) == 0, "Account Lane commit reached an unrelated lane");
+                accountBook == null || accountBook.accountLane(0) != lane,
+                "Account Lane commit reached an unrelated lane");
+        CoreGuards.rejectStateIf(complete, "Account Lane committed the same sequence twice");
         cancelClosingTriggers(lane);
         stampMetadata(lane);
-        if ((committedLaneMask & laneBit) != 0)
-            accountBook.applyLaneUsers(lane, usersByLane[laneId], coreSequence);
-        if (resultTarget != null && laneId == resultLaneId)
-            OrderResultTarget.captureFinal(resultTarget, identities, lane);
+        if (commitUsers) accountBook.applyLaneUsers(lane, users, coreSequence);
+        if (resultTarget != null) OrderResultTarget.captureFinal(resultTarget, identities, lane);
         lane.recordSettlementOperation();
-        int completionOffset = laneId * CACHE_LINE_LONGS;
-        CoreGuards.rejectStateIf(
-                (long) LONGS.getAcquire(completedLanes, completionOffset) != 0,
-                "Account Lane committed the same sequence twice");
-        LONGS.setRelease(completedLanes, completionOffset, 1L);
+        complete = true;
+    }
+
+    public long requiredLaneMask() {
+        return coreSequence == 0 ? 0 : 1;
+    }
+
+    public long committedLaneMask() {
+        return commitUsers ? 1 : 0;
     }
 
     public long completedLaneMask() {
-        long mask = 0;
-        long lanes = requiredLaneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            if ((long) LONGS.getAcquire(completedLanes, laneId * CACHE_LINE_LONGS) != 0)
-                mask |= 1L << laneId;
-        }
-        return mask;
+        return complete ? 1 : 0;
     }
 
     public boolean complete() {
-        return completedLaneMask() == requiredLaneMask;
+        return complete;
     }
 
     public void publishAndClear() {
@@ -248,45 +177,23 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
     }
 
     public void discard() {
-        CoreGuards.rejectStateIf(
-                completedLaneMask() != 0, "started Account Lane commit cannot be discarded");
+        CoreGuards.rejectStateIf(complete, "started Account Lane commit cannot be discarded");
         reset();
     }
 
     private void reset() {
-        long lanes = requiredLaneMask;
-        if (triggerCancelIds != null) {
-            long triggerLanes = lanes;
-            while (triggerLanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(triggerLanes);
-                triggerLanes &= triggerLanes - 1;
-                if (triggerCancelIds[laneId] != null) triggerCancelIds[laneId].clear();
-                canceledTriggers[laneId] = 0;
-            }
-        }
-        if (metadataOrderIds != null) {
-            long metadataLanes = lanes;
-            while (metadataLanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(metadataLanes);
-                metadataLanes &= metadataLanes - 1;
-                if (metadataOrders[laneId] != null) metadataOrders[laneId].clear();
-                if (metadataOrderIds[laneId] != null) metadataOrderIds[laneId].clear();
-            }
-        }
+        if (triggerCancelIds != null) triggerCancelIds.clear();
+        if (metadataOrders != null) metadataOrders.clear();
+        if (metadataOrderIds != null) metadataOrderIds.clear();
+        canceledTriggers = 0;
         metadataTimestamp = metadataPosition = 0;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            usersByLane[laneId].clear();
-            LONGS.setRelease(completedLanes, laneId * CACHE_LINE_LONGS, 0L);
-        }
+        users.clear();
         accountBook = null;
         coreSequence = 0;
-        requiredLaneMask = 0;
-        committedLaneMask = 0;
+        commitUsers = false;
         resultTarget = null;
         identities = null;
-        resultLaneId = 0;
+        complete = false;
     }
 
     /** 一个命令在一个账户 Lane 上的变化收据。Lane 保存值或待冻结活引用、终态订单身份及本边界持仓计数，发布完成后 Owner 才读取和接管。 */

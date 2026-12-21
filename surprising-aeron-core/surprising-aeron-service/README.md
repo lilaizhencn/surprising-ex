@@ -6,6 +6,8 @@ This is the authoritative trading node for one product line. Startup, commands, 
 
 每条产品线固定使用一个撮合引擎和一个账户分区。所有用户的订单、资金和持仓由该产品的 Owner 按序处理。用户身份、资产和保证金边界保持独立。窗口和队列容量仍可调整，启动参数不再控制分区数量和路由种子。
 
+`AccountBook` 直接持有一个 `AccountPartition`。订单、预留和持仓按实体 ID 查询。每个在途结算事件有独立的 `TradeSettlementChanges`，回收时清空变更并保留容量。`AccountTransactionRollback` 保存本命令首次修改前的值，回滚时先恢复账户数据，再恢复发布引用。
+
 单分区快照保留原有字段布局。恢复时校验撮合引擎数、账户分区数、账户段编号和校验和。多分区快照会在激活前被拒绝，不能直接用于此版本。升级前请核对现有快照，保留原始快照和日志。
 
 ## Source map
@@ -47,7 +49,7 @@ Same-user assets and cross-margin state stay within one logical `AccountPartitio
 
 ## Commit details
 
-`AccountBook` dispatches changed users/orders and original log metadata. Lane receipts retain prepared slots and leases until Owner consumes them. Published position identities are deterministic. Lane progress and dispatch watermarks enforce commit order; progress arrays are not copies of account state.
+`AccountBook` dispatches changed users/orders and original log metadata. Lane receipts retain prepared slots and leases until Owner consumes them. Published position identities are deterministic. The committed and dispatched sequence numbers enforce commit order. Response-only batches capture results without advancing the account commit sequence.
 
 ## Idempotency and recovery
 

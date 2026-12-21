@@ -105,18 +105,17 @@ class UserRevisionReuseTest {
         var earlier = new StateChangeBuffer.Users();
         earlier.put(7, authority);
         // 为一个 Lane 保存修订增量及提交变化的结算对象。
-        var changes = new TradeSettlementChanges(1);
-        changes.ensureActiveLanes(1);
-        changes.addUserRevision(0, 7, 2);
-        changes.addUserRevision(0, 7, 3);
-        changes.applyUserRevisions(0, lane);
+        var changes = new TradeSettlementChanges();
+        changes.addUserRevision(7, 2);
+        changes.addUserRevision(7, 3);
+        changes.applyUserRevisions(lane);
         assertThat(lane.user(7)).isSameAs(authority);
         assertThat(authority.revision()).isEqualTo(8);
-        assertThat(LaneCommitTestAccess.user(changes.laneDeltas[0], 7).revision()).isEqualTo(8);
+        assertThat(LaneCommitTestAccess.user(changes.laneDelta(), 7).revision()).isEqualTo(8);
         assertThat(earlier.get(7).revision()).isEqualTo(3);
-        assertThat(changes.userRevisionDeltas[0].isEmpty()).isTrue();
+        assertThat(changes.userRevisionDeltas.isEmpty()).isTrue();
         authority.withState(9, CorePositionMode.HEDGE);
-        assertThat(LaneCommitTestAccess.user(changes.laneDeltas[0], 7).revision()).isEqualTo(8);
+        assertThat(LaneCommitTestAccess.user(changes.laneDelta(), 7).revision()).isEqualTo(8);
     }
 
     /** 捕获四十用户前值促使缓冲扩容，更新权威用户后再次捕获不得覆盖最早前值或原权威引用，原本不存在的用户也要保留存在标记。 */
@@ -158,26 +157,24 @@ class UserRevisionReuseTest {
                         .laneValue();
         AccountLaneTestAccess.users(lane).put(7, overflowing);
         // 将要因用户修订溢出而失败的结算变化对象。
-        var failed = new TradeSettlementChanges(1);
-        failed.ensureActiveLanes(1);
-        failed.addUserRevision(0, 7, 1);
-        assertThatThrownBy(() -> failed.applyUserRevisions(0, lane))
+        var failed = new TradeSettlementChanges();
+        failed.addUserRevision(7, 1);
+        assertThatThrownBy(() -> failed.applyUserRevisions(lane))
                 .isInstanceOf(ArithmeticException.class);
         assertThat(lane.user(7)).isSameAs(overflowing);
         assertThat(overflowing.revision()).isEqualTo(Long.MAX_VALUE);
-        assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDeltas[0])).isTrue();
-        assertThat(failed.userRevisionDeltas[0].get(7)).isEqualTo(1);
+        assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDelta())).isTrue();
+        assertThat(failed.userRevisionDeltas.get(7)).isEqualTo(1);
 
         AccountLaneTestAccess.users(lane).put(8, new UserAccount(8).laneValue());
         // 用于确认失败没有泄漏借用收据的下一结算变化对象。
-        var next = new TradeSettlementChanges(1);
-        next.ensureActiveLanes(1);
-        next.addUserRevision(0, 8, 3);
-        next.applyUserRevisions(0, lane);
+        var next = new TradeSettlementChanges();
+        next.addUserRevision(8, 3);
+        next.applyUserRevisions(lane);
         assertThat(lane.user(8).revision()).isEqualTo(3);
-        assertThat(LaneCommitTestAccess.user(next.laneDeltas[0], 8).revision()).isEqualTo(3);
-        assertThat(next.userRevisionDeltas[0].isEmpty()).isTrue();
-        assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDeltas[0])).isTrue();
+        assertThat(LaneCommitTestAccess.user(next.laneDelta(), 8).revision()).isEqualTo(3);
+        assertThat(next.userRevisionDeltas.isEmpty()).isTrue();
+        assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDelta())).isTrue();
     }
 
     /** 分别制造调用前修订算术溢出、负修订及空模式输入，要求原 Lane 权威用户修订与模式不变。 */

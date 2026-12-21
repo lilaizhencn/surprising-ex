@@ -44,6 +44,39 @@ import org.junit.jupiter.api.Test;
 class AccountBookTest {
 
     @Test
+    void commitRejectsForeignAccountAndCannotBePublishedTwice() {
+        try (var book = new AccountBook();
+                var other = new AccountBook()) {
+            book.putUser(new UserAccount(7));
+            var lane = book.accountLane(0);
+            var foreign = other.accountLane(0);
+            assertThatThrownBy(() -> book.accountLane(1))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> book.accountLaneForUser(0))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> book.requireLaneAccess(foreign, 7))
+                    .isInstanceOf(IllegalStateException.class);
+            var event = new AccountPartitionCommit();
+            event.prepare(
+                    1,
+                    org.eclipse.collections.impl.list.mutable.primitive.LongArrayList.newListWith(
+                            7L),
+                    book);
+            assertThatThrownBy(() -> event.execute(foreign))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(event::publishAndClear).isInstanceOf(IllegalStateException.class);
+            event.execute(lane);
+            assertThat(event.complete()).isTrue();
+            assertThatThrownBy(() -> event.execute(lane)).isInstanceOf(IllegalStateException.class);
+            assertThat(lane.committedSequence()).isOne();
+            assertThat(foreign.committedSequence()).isZero();
+            event.publishAndClear();
+            assertThat(event.complete()).isFalse();
+            assertThatThrownBy(event::publishAndClear).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
     void metadataRoutesUseFrozenTerminalAndUnindexedOrderIdentitiesAndSurviveScratchReuse() {
         var topology = new com.surprising.aeron.config.LaneTopology(4096, 4096, 4096);
         try (var state = new AccountBook(topology)) {
@@ -81,10 +114,9 @@ class AccountBookTest {
             // 当前用户所属 Lane 下标或回调提供的实际账户 Lane
             int lane = state.topology().accountLaneId(7);
             // 本次模拟未来批次发布的原 Matcher 变化缓冲
-            var changes = new TradeSettlementChanges(state.topology().accountLaneCount());
-            changes.ensureActiveLanes(1L << lane);
-            changes.balancePatch(lane).add(7, 3, new AccountBalance(7, 3, 1000, 0), 0);
-            changes.balancePatch(lane).after(7, 3, new AccountBalance(7, 3, 800, 200), 200);
+            var changes = new TradeSettlementChanges();
+            changes.balancePatch().add(7, 3, new AccountBalance(7, 3, 1000, 0), 0);
+            changes.balancePatch().after(7, 3, new AccountBalance(7, 3, 800, 200), 200);
             // 仅登记完成回执的未来原批次事件，不执行真实意图源
             var orderCheck =
                     new PlaceBatchCheckEvent()
@@ -109,9 +141,8 @@ class AccountBookTest {
             complete.setAccessible(true);
             complete.setBoolean(orderCheck, true);
             state.registerPlaceBatchOrderCheck(orderCheck);
-            assertThat(AccountLaneTestAccess.rollbackOrdersEmpty(state.accountRollback, lane))
-                    .isTrue();
-            assertThat(state.accountRollback.balancePatch(lane).size()).isZero();
+            assertThat(AccountLaneTestAccess.rollbackOrdersEmpty(state.accountRollback)).isTrue();
+            assertThat(state.accountRollback.balancePatch().size()).isZero();
             // 较早命令结束不应读取未来批次的变化后值，两个命令的回滚缓冲分开。
             state.clearChangedKeys();
             assertThat(state.pendingReservations.pendingReservationCount()).isEqualTo(1);
@@ -302,7 +333,7 @@ class AccountBookTest {
             state.dispatchControlLanes(
                     1,
                     id -> {
-                        state.accountLanes[id].assertOwner();
+                        state.accountLane(id).assertOwner();
                         state.incrementCommandRevision();
                         state.incrementCommandRevision();
                         return true;
@@ -316,37 +347,20 @@ class AccountBookTest {
         }
     }
 
-    /** 只为四 Lane 中 2 号 Lane 的二十项准入预备容量，反射检查只有该 Lane 订单和预留缓冲到三十二，其余用户/持仓及其他 Lane 保持八槽。 */
+    /** 准入只扩容订单和预留缓冲，用户及持仓保持初始容量。 */
     @Test
-    void orderCheckOnlyPreallocatesWrittenBuffersInItsOwnerLane() throws Exception {
-        // 只供反射建立指定 Lane 数结算变化缓冲的原构造器
-        var constructor = TradeSettlementChanges.class.getDeclaredConstructor(int.class);
-        constructor.setAccessible(true);
-        // 本次模拟未来批次发布的原 Matcher 变化缓冲
-        var changes = constructor.newInstance(4);
-        changes.ensureOrderCheckCapacity(2, 20);
-
-        for (
-                /* 当前用户所属 Lane 下标或回调提供的实际账户 Lane */ int lane = 0;
-                lane < changes.balancePatchCount();
-                lane++) {
-            for (String /* 当前要核对初始容量的 Lane 变化缓冲字段名 */ name :
-                    new String[] {"users", "orders", "reservations", "positions"}) {
-                // 当前 Lane 原变化缓冲声明字段
-                Field bufferField = changes.laneDelta(lane).getClass().getDeclaredField(name);
-                bufferField.setAccessible(true);
-                // 反射取得的原用户/订单/预留/持仓变化缓冲对象
-                Object buffer = bufferField.get(changes.laneDelta(lane));
-                // 原变化缓冲 keys 数组的反射字段
-                Field keys = StateChangeBuffer.class.getDeclaredField("keys");
-                keys.setAccessible(true);
-                assertThat(((long[]) keys.get(buffer)).length)
-                        .as("lane %s %s", lane, name)
-                        .isEqualTo(
-                                lane == 2 && (name.equals("orders") || name.equals("reservations"))
-                                        ? 32
-                                        : 8);
-            }
+    void orderCheckOnlyPreallocatesWrittenBuffers() throws Exception {
+        var changes = new TradeSettlementChanges();
+        changes.ensureOrderCheckCapacity(20);
+        var delta = changes.laneDelta();
+        Field keys = StateChangeBuffer.class.getDeclaredField("keys");
+        keys.setAccessible(true);
+        for (String name : new String[] {"users", "orders", "reservations", "positions"}) {
+            Field field = delta.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            assertThat(((long[]) keys.get(field.get(delta))).length)
+                    .as(name)
+                    .isEqualTo(name.equals("orders") || name.equals("reservations") ? 32 : 8);
         }
     }
 
@@ -931,8 +945,7 @@ class AccountBookTest {
         long firstPendingOwner = pendingReservationOwner(state, 11);
         // 故障前第二订单在原 pending 反向表中的用户
         long laterPendingOwner = pendingReservationOwner(state, 12);
-        AccountLaneTestAccess.reservations(
-                        accountLaneState(state, topology.accountLaneId(laterUser)))
+        AccountLaneTestAccess.reservations(state.accountLane(topology.accountLaneId(laterUser)))
                 .remove(12);
 
         // 删除第二张订单的预留，验证批次预检查失败时第一张订单不变。
@@ -1697,20 +1710,6 @@ class AccountBookTest {
         return Files.readString(
                 module.resolve(
                         "src/main/java/com/surprising/aeron/service/account/AccountPartition.java"));
-    }
-
-    /**
-     * 只供测试反射取原 accountLanes 数组指定项，不授予生产访问权限。
-     *
-     * @param state 本测试原账户运行时，按其所有权边界操作
-     * @param laneId 要定位、读取或选用户的原账户 Lane 下标
-     */
-    private static AccountPartition accountLaneState(AccountBook state, int laneId)
-            throws Exception {
-        // 仅供测试取原内部状态的反射字段
-        Field field = AccountBook.class.getDeclaredField("accountLanes");
-        field.setAccessible(true);
-        return ((AccountPartition[]) field.get(state))[laneId];
     }
 
     /**

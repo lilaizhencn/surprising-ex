@@ -348,7 +348,7 @@ public final class CoreStateTestFixtures {
         accountBook.onLane(
                 userId,
                 lane -> {
-                    accountBook.accountRollback().captureReservationBefore(orderId, userId);
+                    accountBook.accountRollback().captureReservationBefore(orderId);
                     lane.removeReservationValue(orderId);
                     lane.removeReservationId(userId, orderId);
                     return null;
@@ -373,7 +373,7 @@ public final class CoreStateTestFixtures {
         var order = accountBook.order(orderId);
         if (order == null || !order.canceled()) return 0;
         var lane = accountBook.accountLaneForUser(order.userId());
-        var changes = accountBook.acquireMatcherSettlementChanges(1L << lane.laneId());
+        var changes = accountBook.acquireMatcherSettlementChanges();
         try {
             long released;
             accountBook.enterMatcherSettlementScope(lane, changes);
@@ -382,10 +382,9 @@ public final class CoreStateTestFixtures {
             } finally {
                 accountBook.exitMatcherSettlementScope(lane, changes);
             }
-            changes.laneDelta(lane.laneId()).preparePublication();
-            changes.laneDelta(lane.laneId())
-                    .commitTerminalToOwner(accountBook, lane.laneId(), null, null, null);
-            var balances = changes.balancePatch(lane.laneId());
+            changes.laneDelta().preparePublication();
+            changes.laneDelta().commitTerminalToOwner(accountBook, lane.laneId(), null, null, null);
+            var balances = changes.balancePatch();
             for (int index = 0; index < balances.size(); index++)
                 balances.publishAvailableAt(accountBook, index);
             return released;

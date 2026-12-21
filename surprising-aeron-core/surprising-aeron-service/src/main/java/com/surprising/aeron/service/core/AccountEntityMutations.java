@@ -44,7 +44,7 @@ final class AccountEntityMutations {
                     "user revision crossed its owner lane");
             if (lane.user(userId) == null)
                 throw new IllegalArgumentException("runtime user is not registered: " + userId);
-            settlementChanges.addUserRevision(lane.laneId(), userId, count);
+            settlementChanges.addUserRevision(userId, count);
             return;
         }
         UserAccount current = book.requireUser(userId);
@@ -60,7 +60,7 @@ final class AccountEntityMutations {
         }
         if (lane.user(userId) == null)
             throw new IllegalArgumentException("runtime user is not registered: " + userId);
-        lane.matcherSettlementChanges().addUserRevision(lane.laneId(), userId, count);
+        lane.matcherSettlementChanges().addUserRevision(userId, count);
     }
 
     void setUserState(long userId, long revision, CorePositionMode mode) {
