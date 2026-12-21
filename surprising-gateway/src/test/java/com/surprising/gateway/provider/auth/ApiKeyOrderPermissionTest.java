@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -15,6 +14,7 @@ import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.controller.OpenApiController;
 import com.surprising.instrument.provider.service.InstrumentService;
+import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
 import com.surprising.trading.order.service.OrderService;
@@ -22,7 +22,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import tools.jackson.databind.ObjectMapper;
@@ -57,23 +56,29 @@ class ApiKeyOrderPermissionTest {
     }
 
     @Test
-    void tradeKeyCancellationUsesTheInternalPostContract() {
+    void tradeKeyCancellationReturnsCommittedOrder() {
         record("READ,TRADE");
         UUID cmdId = UUID.randomUUID();
-        when(orderService.cancelCommandAsync(any(CancelOrderRequest.class)))
+        var canceled = mock(OrderResponse.class);
+        when(canceled.orderId()).thenReturn(1L);
+        when(canceled.status()).thenReturn(OrderStatus.CANCELED);
+        var command = new CancelOrderRequest(42L, 1L);
+        when(orderService.cancelCommand(command))
                 .thenReturn(
-                        CompletableFuture.completedFuture(
-                                new OrderCommandReceipt(
-                                        cmdId,
-                                        "ACCEPTED",
-                                        "OK",
-                                        "ok",
-                                        OrderCommandReceipt.commandResultUrl(cmdId),
-                                        List.of(),
-                                        null,
-                                        null)));
-        assertThat(controller().handle(request(), null).getStatusCode().value()).isEqualTo(200);
-        verify(orderService).cancelCommandAsync(any(CancelOrderRequest.class));
+                        new OrderCommandReceipt(
+                                cmdId,
+                                "TERMINAL",
+                                "NONE",
+                                "completed",
+                                OrderCommandReceipt.commandResultUrl(cmdId),
+                                List.of(1L),
+                                canceled,
+                                null));
+        var response = controller().handle(request(), null);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(new ObjectMapper().readTree(response.getBody()).get("status").asString())
+                .isEqualTo("CANCELED");
+        verify(orderService).cancelCommand(command);
     }
 
     private void record(String permissions) {
