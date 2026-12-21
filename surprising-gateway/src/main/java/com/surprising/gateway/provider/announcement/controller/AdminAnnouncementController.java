@@ -9,6 +9,7 @@ import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApprovalRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,17 +18,11 @@ import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/v1/admin/announcements")
+@RequiredArgsConstructor
 public class AdminAnnouncementController {
     private final AnnouncementService service;
     private final AdminApprovalService approvals;
     private final ObjectMapper json;
-
-    public AdminAnnouncementController(
-            AnnouncementService service, AdminApprovalService approvals, ObjectMapper json) {
-        this.service = service;
-        this.approvals = approvals;
-        this.json = json;
-    }
 
     @GetMapping
     public AdminPage list(

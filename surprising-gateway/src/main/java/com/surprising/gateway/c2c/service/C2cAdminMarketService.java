@@ -13,11 +13,13 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 配置变更、广告暂停/收款重审与必需审计共同提交；开放前读取原意图和权威账户核对。 */
 @Service
+@RequiredArgsConstructor
 public class C2cAdminMarketService {
     private final C2cMarketService markets;
     private final C2cQueryService queries;
@@ -30,31 +32,6 @@ public class C2cAdminMarketService {
     private final C2cPaymentMethodRepository methods;
     private final C2cPaymentAccountRepository accounts;
     private final C2cFundsRepository funds;
-
-    public C2cAdminMarketService(
-            C2cMarketService markets,
-            C2cQueryService queries,
-            C2cAdminAccessService access,
-            GatewayProductServices products,
-            C2cConfigurationRepository configuration,
-            C2cMarketRepository marketRows,
-            AssetRepository assets,
-            C2cAdsRepository ads,
-            C2cPaymentMethodRepository methods,
-            C2cPaymentAccountRepository accounts,
-            C2cFundsRepository funds) {
-        this.markets = markets;
-        this.queries = queries;
-        this.access = access;
-        this.products = products;
-        this.configuration = configuration;
-        this.marketRows = marketRows;
-        this.assets = assets;
-        this.ads = ads;
-        this.methods = methods;
-        this.accounts = accounts;
-        this.funds = funds;
-    }
 
     public Map<String, Object> configuration(String authorization) {
         access.read(authorization, false);

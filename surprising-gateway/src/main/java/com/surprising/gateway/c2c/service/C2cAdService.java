@@ -12,11 +12,13 @@ import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 广告从真实托管到账后开始接受订单；关闭只释放尚未被订单分配的库存。 */
 @Service
+@RequiredArgsConstructor
 public class C2cAdService {
     private static final Set<String> EDITABLE = Set.of("ACTIVE", "PAUSED");
     private final C2cAdsRepository ads;
@@ -28,27 +30,6 @@ public class C2cAdService {
     private final GatewayUserRepository users;
     private final C2cMerchantRepository merchants;
     private final C2cPaymentMethodRepository paymentMethods;
-
-    public C2cAdService(
-            C2cAdsRepository ads,
-            C2cMarketService markets,
-            C2cPaymentAccountService payments,
-            C2cAccessService access,
-            C2cFundsRepository funds,
-            C2cSubmissions submissions,
-            GatewayUserRepository users,
-            C2cMerchantRepository merchants,
-            C2cPaymentMethodRepository paymentMethods) {
-        this.ads = ads;
-        this.markets = markets;
-        this.payments = payments;
-        this.access = access;
-        this.funds = funds;
-        this.submissions = submissions;
-        this.users = users;
-        this.merchants = merchants;
-        this.paymentMethods = paymentMethods;
-    }
 
     @Transactional
     public C2cAd publish(

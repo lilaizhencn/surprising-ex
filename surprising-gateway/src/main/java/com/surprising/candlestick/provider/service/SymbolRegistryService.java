@@ -6,21 +6,17 @@ import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.*;
 import org.springframework.stereotype.Service;
 
 /** K 线运行时 instrumentId 门禁；服务层组合品种版本与当前版本快照。 */
 @Service
+@RequiredArgsConstructor
 public class SymbolRegistryService {
     private final CandlestickProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
     private volatile Set<String> enabledSymbols = Set.of();
-
-    public SymbolRegistryService(
-            CandlestickProperties properties, InstrumentSnapshotCache snapshotCache) {
-        this.properties = properties;
-        this.snapshotCache = snapshotCache;
-    }
 
     @EventListener(ContextRefreshedEvent.class)
     public void onApplicationReady() {

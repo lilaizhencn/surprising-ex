@@ -8,18 +8,14 @@ import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class ExpiringContractSettlementFanoutService {
     private final AccountAeronGateway aeron;
     private final AccountProperties properties;
-
-    public ExpiringContractSettlementFanoutService(
-            AccountAeronGateway aeron, AccountProperties properties) {
-        this.aeron = aeron;
-        this.properties = properties;
-    }
 
     public int fanout(DeliverySettlementEvent event) {
         submit(

@@ -4,6 +4,7 @@ import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -11,14 +12,10 @@ import org.springframework.web.server.ResponseStatusException;
 /** QR codes identify a public profile; scanning never authorizes a payment or account action. */
 @RestController
 @RequestMapping("/api/v1/users")
+@RequiredArgsConstructor
 public class UserCardController {
     private final AuthService auth;
     private final AuthPersistenceService users;
-
-    public UserCardController(AuthService auth, AuthPersistenceService users) {
-        this.auth = auth;
-        this.users = users;
-    }
 
     @PostMapping("/scan")
     public PublicProfile scan(

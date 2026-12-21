@@ -4,19 +4,15 @@ import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.consumer.config.MarkPriceConsumerProperties;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.health.contributor.*;
 import org.springframework.stereotype.Component;
 
 @Component("markPriceReadiness")
+@RequiredArgsConstructor
 public class MarkPriceReadinessHealthIndicator implements HealthIndicator {
     private final LatestMarkPriceCache cache;
     private final MarkPriceConsumerProperties properties;
-
-    public MarkPriceReadinessHealthIndicator(
-            LatestMarkPriceCache cache, MarkPriceConsumerProperties properties) {
-        this.cache = cache;
-        this.properties = properties;
-    }
 
     @Override
     public Health health() {

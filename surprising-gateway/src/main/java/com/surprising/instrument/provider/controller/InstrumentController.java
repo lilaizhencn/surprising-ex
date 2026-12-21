@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -21,16 +22,12 @@ import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/v1/instruments")
+@RequiredArgsConstructor
 public class InstrumentController {
     private static final TypeReference<LinkedHashMap<String, Object>> MAP_TYPE_REF =
             new TypeReference<>() {};
     private final InstrumentService instrumentService;
     private final ObjectMapper objectMapper;
-
-    public InstrumentController(InstrumentService instrumentService, ObjectMapper objectMapper) {
-        this.instrumentService = instrumentService;
-        this.objectMapper = objectMapper;
-    }
 
     @GetMapping("/default")
     public InstrumentResponse defaultInstrument(

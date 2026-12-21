@@ -6,12 +6,14 @@ import com.surprising.websocket.api.model.WsApiModels.*;
 import com.surprising.websocket.provider.config.WebSocketProperties;
 import com.surprising.websocket.provider.service.*;
 import com.surprising.websocket.provider.session.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class ClientWebSocketHandler {
     private final java.util.concurrent.atomic.AtomicLong nextFailureLog =
             new java.util.concurrent.atomic.AtomicLong();
@@ -42,21 +44,6 @@ public class ClientWebSocketHandler {
     private final WebSocketAuthenticator authenticator;
     private final com.surprising.gateway.provider.product.GatewayProductServices products;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
-
-    public ClientWebSocketHandler(
-            ObjectMapper objectMapper,
-            SubscriptionRegistry registry,
-            WebSocketProperties properties,
-            WebSocketAuthenticator authenticator,
-            com.surprising.gateway.provider.product.GatewayProductServices products,
-            com.surprising.gateway.provider.service.GatewayRequestLimits limits) {
-        this.objectMapper = objectMapper;
-        this.registry = registry;
-        this.properties = properties;
-        this.authenticator = authenticator;
-        this.products = products;
-        this.limits = limits;
-    }
 
     public void afterConnectionEstablished(WsTransportSession session) throws Exception {
         AutoCloseable admission;

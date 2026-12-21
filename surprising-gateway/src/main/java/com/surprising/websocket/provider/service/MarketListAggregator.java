@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
 
@@ -22,6 +23,7 @@ import tools.jackson.databind.*;
  * Subscribers receive that map as a single event, at most once a second.
  */
 @Component
+@RequiredArgsConstructor
 public final class MarketListAggregator {
     private static final int PRICE_SCALE = 12;
     private final SubscriptionRegistry registry;
@@ -30,13 +32,6 @@ public final class MarketListAggregator {
     private final ConcurrentHashMap<String, String> prices = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Long> spotTicks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<ProductLine, String> published = new ConcurrentHashMap<>();
-
-    public MarketListAggregator(
-            SubscriptionRegistry registry, InstrumentService instruments, ObjectMapper mapper) {
-        this.registry = registry;
-        this.instruments = instruments;
-        this.mapper = mapper;
-    }
 
     public void observe(RealtimeFrame frame) {
         if (frame == null || Guards.isBlank(frame.instrumentId())) return;

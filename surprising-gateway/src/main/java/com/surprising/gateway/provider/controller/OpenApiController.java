@@ -5,13 +5,14 @@ import com.surprising.gateway.provider.service.*;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Set;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /** 公开 Open API 统一网关入口，按行情、交易/账户、资金/充提三类路由至专职服务。 */
 @RestController
+@RequiredArgsConstructor
 public class OpenApiController {
     private static final Set<String> MARKET_PATHS =
             Set.of(
@@ -43,20 +44,6 @@ public class OpenApiController {
     private final OpenMarketApiService marketApi;
     private final OpenTradingApiService tradingApi;
     private final OpenCapitalApiService capitalApi;
-
-    @Autowired
-    public OpenApiController(
-            GatewayProperties properties,
-            OpenApiSupport support,
-            OpenMarketApiService marketApi,
-            OpenTradingApiService tradingApi,
-            OpenCapitalApiService capitalApi) {
-        this.properties = properties;
-        this.support = support;
-        this.marketApi = marketApi;
-        this.tradingApi = tradingApi;
-        this.capitalApi = capitalApi;
-    }
 
     @RequestMapping(
             path = {"/api/v3/**", "/sapi/v1/**", "/fapi/v1/**", "/dapi/v1/**", "/eapi/v1/**"},

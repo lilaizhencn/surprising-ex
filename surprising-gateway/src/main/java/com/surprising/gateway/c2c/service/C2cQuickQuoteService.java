@@ -3,26 +3,17 @@ package com.surprising.gateway.c2c.service;
 import com.surprising.gateway.c2c.exception.C2cProblem;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 快捷报价按当前价格顺序尝试原生候选，不分配库存、不调用资金Core。 */
 @Service
+@RequiredArgsConstructor
 public class C2cQuickQuoteService {
     private final C2cQueryService queries;
     private final C2cMarketService markets;
     private final C2cAccessService access;
     private final C2cOrderService orders;
-
-    public C2cQuickQuoteService(
-            C2cQueryService queries,
-            C2cMarketService markets,
-            C2cAccessService access,
-            C2cOrderService orders) {
-        this.queries = queries;
-        this.markets = markets;
-        this.access = access;
-        this.orders = orders;
-    }
 
     public C2cQuote quote(JwtPrincipal user, C2cQuickQuoteSpec request) {
         access.requireTrading(user, markets.market(request.marketId(), true));

@@ -14,25 +14,18 @@ import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramOrderHandler {
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;
-
-    public TelegramOrderHandler(
-            GatewayProductServices products,
-            TelegramAuthHandler authHandler,
-            TelegramBotClient botClient) {
-        this.products = products;
-        this.authHandler = authHandler;
-        this.botClient = botClient;
-    }
 
     public void renderOpenOrders(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);

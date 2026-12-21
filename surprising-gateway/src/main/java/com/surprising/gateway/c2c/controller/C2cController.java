@@ -9,6 +9,7 @@ import com.surprising.gateway.c2c.utils.*;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.trading.api.utils.Guards;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
@@ -17,6 +18,7 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/v1/c2c")
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cController {
     public record Publish(
             UUID marketId,
@@ -76,25 +78,6 @@ public class C2cController {
     private final C2cQuickQuoteService quickQuotes;
     private final C2cPaymentAccountService payments;
     private final ObjectMapper json;
-
-    public C2cController(
-            C2cAccessService access,
-            C2cAdService ads,
-            C2cOrderService orders,
-            C2cSubmissionService submissions,
-            C2cQueryService queries,
-            C2cQuickQuoteService quickQuotes,
-            C2cPaymentAccountService payments,
-            ObjectMapper json) {
-        this.access = access;
-        this.ads = ads;
-        this.orders = orders;
-        this.submissions = submissions;
-        this.queries = queries;
-        this.quickQuotes = quickQuotes;
-        this.payments = payments;
-        this.json = json;
-    }
 
     @GetMapping("/markets")
     public Map<String, Object> markets() {

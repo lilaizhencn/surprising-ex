@@ -8,11 +8,13 @@ import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合订单参与者、陌生消息和屏蔽规则；原消息/事件/已读事实提供收件箱，不维护第二份状态。 */
 @Service
+@RequiredArgsConstructor
 public class C2cConversationService {
     private final C2cConversationRepository conversations;
     private final C2cMessageReadRepository reads;
@@ -20,21 +22,6 @@ public class C2cConversationService {
     private final C2cProfileRepository profiles;
     private final C2cRelationRepository relations;
     private final GatewayUserRepository users;
-
-    public C2cConversationService(
-            C2cConversationRepository conversations,
-            C2cMessageReadRepository reads,
-            C2cOrdersRepository orders,
-            C2cProfileRepository profiles,
-            C2cRelationRepository relations,
-            GatewayUserRepository users) {
-        this.conversations = conversations;
-        this.reads = reads;
-        this.orders = orders;
-        this.profiles = profiles;
-        this.relations = relations;
-        this.users = users;
-    }
 
     @Transactional
     public Map<String, Object> start(long user, UUID orderId, Long target) {

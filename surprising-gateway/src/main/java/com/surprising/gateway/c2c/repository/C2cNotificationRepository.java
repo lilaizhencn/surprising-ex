@@ -5,19 +5,16 @@ import com.surprising.gateway.c2c.model.C2cProfileRows.Notification;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /** 只访问c2c_notifications；通知字段保持int64/标识/金额的字符串协议。 */
 @Repository
+@RequiredArgsConstructor
 public class C2cNotificationRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-
-    public C2cNotificationRepository(JpaSqlOperations jdbc, ObjectMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
-    }
 
     public void insertPriceAlerts(List<C2cPriceAlertTrigger> alerts) {
         if (alerts.isEmpty()) return;

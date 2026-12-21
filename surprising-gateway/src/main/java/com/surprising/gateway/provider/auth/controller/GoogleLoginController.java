@@ -7,24 +7,17 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/auth/google")
+@RequiredArgsConstructor
 public class GoogleLoginController {
     private final GoogleLoginService login;
     private final GoogleLoginProperties properties;
     private final AuthClientMetadataBinding clients;
-
-    public GoogleLoginController(
-            GoogleLoginService login,
-            GoogleLoginProperties properties,
-            AuthClientMetadataBinding clients) {
-        this.login = login;
-        this.properties = properties;
-        this.clients = clients;
-    }
 
     @GetMapping("/config")
     public ResponseEntity<Config> config() {

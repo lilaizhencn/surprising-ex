@@ -13,22 +13,15 @@ import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class AccountCommandGateway {
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
     private final BalanceAdjustmentRepository adjustments;
-
-    public AccountCommandGateway(
-            AccountProperties properties,
-            AccountAeronGateway aeron,
-            BalanceAdjustmentRepository adjustments) {
-        this.properties = properties;
-        this.aeron = aeron;
-        this.adjustments = adjustments;
-    }
 
     public BalanceResponse adjustBalance(
             BalanceAdjustmentRequest request, String adminUserId, String adminUsername) {

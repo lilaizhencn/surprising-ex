@@ -7,20 +7,16 @@ import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /** 启动时直接从本地 InstrumentService 加载全产品线合约快照，并监听进程内变更事件刷新共享缓存。 */
 @Service
+@RequiredArgsConstructor
 public class InstrumentSnapshotSync {
     private final InstrumentService instrumentService;
     private final InstrumentSnapshotCache snapshotCache;
-
-    public InstrumentSnapshotSync(
-            InstrumentService instrumentService, InstrumentSnapshotCache snapshotCache) {
-        this.instrumentService = instrumentService;
-        this.snapshotCache = snapshotCache;
-    }
 
     @PostConstruct
     public void initialize() {

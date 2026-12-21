@@ -6,20 +6,17 @@ import com.surprising.gateway.provider.telegram.bot.broadcast.TelegramBroadcastS
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/admin/telegram/broadcasts")
+@RequiredArgsConstructor
 public class AdminTelegramBroadcastController {
     private final AuthService auth;
     private final TelegramBroadcastService broadcasts;
-
-    public AdminTelegramBroadcastController(AuthService auth, TelegramBroadcastService broadcasts) {
-        this.auth = auth;
-        this.broadcasts = broadcasts;
-    }
 
     @GetMapping
     public BroadcastPage list(@RequestHeader("Authorization") String authorization) {

@@ -11,9 +11,11 @@ import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeybo
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class TelegramAuthHandler {
     private final TelegramIdentityService identities;
     private final TelegramBotClient botClient;
@@ -21,19 +23,6 @@ public class TelegramAuthHandler {
     private final TelegramI18nService i18n;
     private final TelegramBotSecurityService securityService;
     private final ConcurrentHashMap<Long, Long> languageLoadedAt = new ConcurrentHashMap<>();
-
-    public TelegramAuthHandler(
-            TelegramIdentityService identities,
-            TelegramBotClient botClient,
-            TelegramBotProperties properties,
-            TelegramI18nService i18n,
-            TelegramBotSecurityService securityService) {
-        this.identities = identities;
-        this.botClient = botClient;
-        this.properties = properties;
-        this.i18n = i18n;
-        this.securityService = securityService;
-    }
 
     public long registerUser(TelegramUser user) {
         return identities.registerOrLogin(String.valueOf(user.id()), user.getDisplayName());

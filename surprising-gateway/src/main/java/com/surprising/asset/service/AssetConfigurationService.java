@@ -7,12 +7,14 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /** 按币种锁串行修改基础配置和网络配置；配置与审计同事务提交。 */
 @Service
+@RequiredArgsConstructor
 public class AssetConfigurationService {
     private static final Set<String> VALID_ASSET_TYPES =
             Set.of("STABLECOIN", "CRYPTO", "MEME", "DEFI", "RWA", "FIAT_EQUIVALENT");
@@ -20,17 +22,6 @@ public class AssetConfigurationService {
     private final AssetNetworkRepository networks;
     private final AssetConfigurationChangeRepository changes;
     private final ObjectMapper json;
-
-    public AssetConfigurationService(
-            AssetRepository assets,
-            AssetNetworkRepository networks,
-            AssetConfigurationChangeRepository changes,
-            ObjectMapper json) {
-        this.assets = assets;
-        this.networks = networks;
-        this.changes = changes;
-        this.json = json;
-    }
 
     public List<Asset> list(boolean listedOnly) {
         return assets.list(listedOnly);

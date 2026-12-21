@@ -9,30 +9,19 @@ import com.surprising.trading.api.utils.Guards;
 import java.net.InetAddress;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合本人安全验证、访问限制和会话撤销；本页封禁集合仅为响应派生值，不保存第二份账户状态。 */
 @Service
+@RequiredArgsConstructor
 public class UserAccessService {
     private final LoginSessionRepository sessions;
     private final GatewayLoginLogRepository logins;
     private final GatewayUserAccessBlockRepository blocks;
     private final SensitiveActionVerificationService verification;
     private final UserSecurityService security;
-
-    public UserAccessService(
-            LoginSessionRepository sessions,
-            GatewayLoginLogRepository logins,
-            GatewayUserAccessBlockRepository blocks,
-            SensitiveActionVerificationService verification,
-            UserSecurityService security) {
-        this.sessions = sessions;
-        this.logins = logins;
-        this.blocks = blocks;
-        this.verification = verification;
-        this.security = security;
-    }
 
     @Transactional(readOnly = true)
     public List<UserDeviceStatus> devices(JwtPrincipal actor, int limit, int offset) {

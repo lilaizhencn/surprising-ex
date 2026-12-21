@@ -8,22 +8,15 @@ import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.OrderDomainModels.OrderFeeSnapshot;
 import java.time.Instant;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class OrderFeeSnapshotLookup {
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache instrumentSnapshotCache;
     private final FeeScheduleSnapshotCache feeScheduleSnapshotCache;
-
-    public OrderFeeSnapshotLookup(
-            TradingOrderProperties properties,
-            InstrumentSnapshotCache instrumentSnapshotCache,
-            FeeScheduleSnapshotCache feeScheduleSnapshotCache) {
-        this.properties = properties;
-        this.instrumentSnapshotCache = instrumentSnapshotCache;
-        this.feeScheduleSnapshotCache = feeScheduleSnapshotCache;
-    }
 
     public Optional<OrderFeeSnapshot> lookup(
             ProductLine requestedProductLine,

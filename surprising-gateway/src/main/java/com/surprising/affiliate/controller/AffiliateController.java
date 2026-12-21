@@ -5,20 +5,15 @@ import com.surprising.affiliate.service.AffiliateService;
 import com.surprising.gateway.provider.auth.model.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/affiliate")
+@RequiredArgsConstructor
 public class AffiliateController {
     private final AffiliateService service;
     private final com.surprising.affiliate.service.AffiliateQueryService queries;
-
-    public AffiliateController(
-            AffiliateService service,
-            com.surprising.affiliate.service.AffiliateQueryService queries) {
-        this.service = service;
-        this.queries = queries;
-    }
 
     @GetMapping("/preview")
     public Invitation preview(@RequestParam String code) {

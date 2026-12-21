@@ -9,6 +9,7 @@ import com.surprising.gateway.provider.legal.repository.*;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -16,19 +17,11 @@ import org.springframework.stereotype.Service;
  * dependency.
  */
 @Service
+@RequiredArgsConstructor
 public class LegalDocumentService {
     private final LegalRevisionRepository revisions;
     private final LegalTranslationRepository translations;
     private final com.surprising.gateway.provider.content.service.ArticleRenderingService renderer;
-
-    public LegalDocumentService(
-            LegalRevisionRepository revisions,
-            LegalTranslationRepository translations,
-            com.surprising.gateway.provider.content.service.ArticleRenderingService renderer) {
-        this.revisions = revisions;
-        this.translations = translations;
-        this.renderer = renderer;
-    }
 
     public List<Document> current(String locale) {
         String requested = ContentLocale.require(locale).code();

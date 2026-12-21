@@ -9,10 +9,12 @@ import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApproval
 import com.surprising.gateway.provider.support.Sha256Digests;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 后台权限、精确请求审批和审计的边界；不接受业务自行传入的管理员身份。 */
 @Service
+@RequiredArgsConstructor
 public class C2cAdminAccessService {
     public record Approved(JwtPrincipal administrator, AdminApprovalResponse approval) {}
 
@@ -20,17 +22,6 @@ public class C2cAdminAccessService {
     private final AdminApprovalService approvals;
     private final AdminAuditRepository audit;
     private final GatewayUserRepository users;
-
-    public C2cAdminAccessService(
-            AuthService auth,
-            AdminApprovalService approvals,
-            AdminAuditRepository audit,
-            GatewayUserRepository users) {
-        this.auth = auth;
-        this.approvals = approvals;
-        this.audit = audit;
-        this.users = users;
-    }
 
     public JwtPrincipal read(String authorization, boolean sensitive) {
         try {

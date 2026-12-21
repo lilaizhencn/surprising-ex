@@ -8,9 +8,11 @@ import com.surprising.price.mark.service.MarkPriceQueryService;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class MarketProbeService {
     private static final int CADENCE_WINDOW_CAPACITY = 64;
     private final LatestIndexPriceCache indexPriceCache;
@@ -18,17 +20,6 @@ public class MarketProbeService {
     private final ExternalSpotWebSocketManager webSocketManager;
     private final IndexPriceProperties indexPriceProperties;
     private final ConcurrentMap<String, CadenceWindows> cadenceBySymbol = new ConcurrentHashMap<>();
-
-    public MarketProbeService(
-            LatestIndexPriceCache indexPriceCache,
-            MarkPriceQueryService markPriceQueryService,
-            ExternalSpotWebSocketManager webSocketManager,
-            IndexPriceProperties indexPriceProperties) {
-        this.indexPriceCache = indexPriceCache;
-        this.markPriceQueryService = markPriceQueryService;
-        this.webSocketManager = webSocketManager;
-        this.indexPriceProperties = indexPriceProperties;
-    }
 
     public MarketProbeSnapshot snapshot(String instrumentId) {
         return snapshot(instrumentId, SourceMode.PUBLIC_WEBSOCKET_ONLY);

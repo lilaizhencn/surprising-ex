@@ -11,25 +11,18 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /** 执行后台系统路由汇总和服务健康探测。 */
 @Service
+@RequiredArgsConstructor
 public class AdminSystemService {
     private final AuthService authService;
     private final GatewayProperties properties;
     private final SystemHealthClient healthClient;
     private JpaSqlOperations jdbcTemplate;
-
-    public AdminSystemService(
-            AuthService authService,
-            GatewayProperties properties,
-            SystemHealthClient healthClient) {
-        this.authService = authService;
-        this.properties = properties;
-        this.healthClient = healthClient;
-    }
 
     @Autowired(required = false)
     public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) {

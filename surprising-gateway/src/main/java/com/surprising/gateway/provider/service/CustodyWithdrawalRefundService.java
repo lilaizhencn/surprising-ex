@@ -7,6 +7,7 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
@@ -17,19 +18,11 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @org.springframework.transaction.annotation.Transactional(
         propagation = org.springframework.transaction.annotation.Propagation.NEVER)
+@RequiredArgsConstructor
 public class CustodyWithdrawalRefundService {
     private final CustodyWithdrawalStateService states;
     private final GatewayProductServices products;
     private final ObjectMapper mapper;
-
-    public CustodyWithdrawalRefundService(
-            CustodyWithdrawalStateService states,
-            GatewayProductServices products,
-            ObjectMapper mapper) {
-        this.states = states;
-        this.products = products;
-        this.mapper = mapper;
-    }
 
     public void refund(
             CustodyWithdrawalModels.WithdrawalRecord record,

@@ -11,13 +11,14 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/wallet")
+@RequiredArgsConstructor
 public class CustodyWalletController {
     private final AuthService authService;
     private final CustodyWalletClient walletClient;
@@ -25,22 +26,6 @@ public class CustodyWalletController {
     private final ComplianceService complianceService;
     private final CustodyWithdrawalService withdrawalService;
     private final WalletFundingService fundingService;
-
-    @Autowired
-    public CustodyWalletController(
-            AuthService authService,
-            CustodyWalletClient walletClient,
-            SensitiveActionVerificationService verificationService,
-            ComplianceService complianceService,
-            CustodyWithdrawalService withdrawalService,
-            WalletFundingService fundingService) {
-        this.authService = authService;
-        this.walletClient = walletClient;
-        this.verificationService = verificationService;
-        this.complianceService = complianceService;
-        this.withdrawalService = withdrawalService;
-        this.fundingService = fundingService;
-    }
 
     @GetMapping("/assets")
     public List<WalletFundingService.FundingAsset> assets(

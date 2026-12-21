@@ -5,24 +5,17 @@ import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration("priceProviderConfiguration")
 @Slf4j
+@RequiredArgsConstructor
 public class SurprisingPriceApplication {
     private final IndexPriceProperties indexProperties;
     private final MarkPriceProperties markProperties;
     private final MarkPriceConsumerProperties consumerProperties;
-
-    public SurprisingPriceApplication(
-            IndexPriceProperties indexProperties,
-            MarkPriceProperties markProperties,
-            MarkPriceConsumerProperties consumerProperties) {
-        this.indexProperties = indexProperties;
-        this.markProperties = markProperties;
-        this.consumerProperties = consumerProperties;
-    }
 
     @PostConstruct
     void validateProductLineAlignment() {

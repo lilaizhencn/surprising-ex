@@ -2,6 +2,7 @@ package com.surprising.affiliate.service;
 
 import com.surprising.affiliate.repository.AffiliateLedgerRepository;
 import com.surprising.product.api.ProductLine;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Component;
 /** Two fixed tasks: bounded accounting and independent money I/O. No task per member or fee. */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AffiliateScheduling {
     private final AffiliateLedgerRepository ledger;
     private final AffiliateAccrualService accrual;
@@ -16,15 +18,6 @@ public class AffiliateScheduling {
     private final long[] nextPoll = new long[ProductLine.values().length];
     private final int[] failures = new int[ProductLine.values().length];
     private int nextProduct;
-
-    public AffiliateScheduling(
-            AffiliateLedgerRepository ledger,
-            AffiliateAccrualService accrual,
-            AffiliateSettlementService settlement) {
-        this.ledger = ledger;
-        this.accrual = accrual;
-        this.settlement = settlement;
-    }
 
     @Scheduled(scheduler = "taskScheduler", initialDelay = 15000, fixedDelay = 250)
     public void accrue() {

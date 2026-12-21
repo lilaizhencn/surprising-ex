@@ -9,12 +9,14 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /** Current configuration plus immutable operational audit. No historical configuration lookup. */
 @Service
+@RequiredArgsConstructor
 public class InstrumentStorageService {
     private final InstrumentRepository instrumentRepository;
     private final InstrumentChangeLogRepository changeLog;
@@ -22,21 +24,6 @@ public class InstrumentStorageService {
     private final InstrumentIndexSourceRepository indexSourceRepository;
     private final AssetRepository assetScaleRepository;
     private final ObjectMapper json;
-
-    public InstrumentStorageService(
-            InstrumentRepository instrumentRepository,
-            InstrumentChangeLogRepository changeLog,
-            InstrumentRiskBracketRepository riskBracketRepository,
-            InstrumentIndexSourceRepository indexSourceRepository,
-            AssetRepository assetScaleRepository,
-            ObjectMapper json) {
-        this.instrumentRepository = instrumentRepository;
-        this.changeLog = changeLog;
-        this.riskBracketRepository = riskBracketRepository;
-        this.indexSourceRepository = indexSourceRepository;
-        this.assetScaleRepository = assetScaleRepository;
-        this.json = json;
-    }
 
     public void lockForUpdate(int instrumentId, ProductLine line) {
         instrumentRepository.lockForUpdate(instrumentId, line);

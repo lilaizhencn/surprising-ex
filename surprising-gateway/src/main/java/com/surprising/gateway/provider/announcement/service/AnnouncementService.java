@@ -11,11 +11,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合公告状态、投放/翻译、必需审计与本人已读；单表访问均由各自Repository承担。 */
 @Service
+@RequiredArgsConstructor
 public class AnnouncementService {
     private final AnnouncementRepository repository;
     private final AnnouncementTranslationRepository translations;
@@ -26,27 +28,6 @@ public class AnnouncementService {
     private final AdminApprovalService approvals;
     private final com.surprising.gateway.provider.content.service.ContentMediaService media;
     private final com.surprising.gateway.provider.content.service.ArticleRenderingService renderer;
-
-    public AnnouncementService(
-            AnnouncementRepository repository,
-            AnnouncementTranslationRepository translations,
-            AnnouncementTargetRepository targets,
-            AnnouncementReadRepository reads,
-            AnnouncementAuditRepository audit,
-            AuthService auth,
-            AdminApprovalService approvals,
-            com.surprising.gateway.provider.content.service.ContentMediaService media,
-            com.surprising.gateway.provider.content.service.ArticleRenderingService renderer) {
-        this.repository = repository;
-        this.translations = translations;
-        this.targets = targets;
-        this.reads = reads;
-        this.audit = audit;
-        this.auth = auth;
-        this.approvals = approvals;
-        this.media = media;
-        this.renderer = renderer;
-    }
 
     public AdminPage adminList(
             String authorization, String status, String query, int offset, int limit) {

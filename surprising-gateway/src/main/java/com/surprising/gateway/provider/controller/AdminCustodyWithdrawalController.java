@@ -4,21 +4,17 @@ import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.service.CustodyWithdrawalService;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/admin/wallet/withdrawals")
+@RequiredArgsConstructor
 public class AdminCustodyWithdrawalController {
     private final AuthService authService;
     private final CustodyWithdrawalService withdrawalService;
-
-    public AdminCustodyWithdrawalController(
-            AuthService authService, CustodyWithdrawalService withdrawalService) {
-        this.authService = authService;
-        this.withdrawalService = withdrawalService;
-    }
 
     @GetMapping
     public List<Map<String, Object>> list(

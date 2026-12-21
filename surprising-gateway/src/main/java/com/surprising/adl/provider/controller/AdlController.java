@@ -8,20 +8,17 @@ import com.surprising.adl.provider.service.*;
 import com.surprising.trading.api.utils.*;
 import java.time.DateTimeException;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping(AdlApiPaths.API_V1)
+@RequiredArgsConstructor
 public class AdlController {
     private final AdlService adlService;
     private final AdlRuntimeConfigService runtimeConfigService;
-
-    public AdlController(AdlService adlService, AdlRuntimeConfigService runtimeConfigService) {
-        this.adlService = adlService;
-        this.runtimeConfigService = runtimeConfigService;
-    }
 
     @GetMapping("/queue")
     public AdlQueueQueryResponse queue(

@@ -9,21 +9,17 @@ import com.surprising.trading.api.utils.*;
 import jakarta.validation.Valid;
 import java.time.DateTimeException;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping(InsuranceApiPaths.API_V1)
+@RequiredArgsConstructor
 public class InsuranceController {
     private final InsuranceService insuranceService;
     private final InsuranceRuntimeConfigService runtimeConfigService;
-
-    public InsuranceController(
-            InsuranceService insuranceService, InsuranceRuntimeConfigService runtimeConfigService) {
-        this.insuranceService = insuranceService;
-        this.runtimeConfigService = runtimeConfigService;
-    }
 
     @PostMapping("/admin/fund-adjustments")
     public InsuranceFundBalanceResponse adjustFund(

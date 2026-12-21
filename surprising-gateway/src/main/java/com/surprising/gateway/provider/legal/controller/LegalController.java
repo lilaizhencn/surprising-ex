@@ -6,21 +6,16 @@ import com.surprising.gateway.provider.legal.exception.LegalProblem.Kind;
 import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import com.surprising.gateway.provider.legal.service.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/legal")
+@RequiredArgsConstructor
 public class LegalController {
     private final LegalDocumentService documents;
     private final LegalConsentService consents;
     private final AuthService auth;
-
-    public LegalController(
-            LegalDocumentService documents, LegalConsentService consents, AuthService auth) {
-        this.documents = documents;
-        this.consents = consents;
-        this.auth = auth;
-    }
 
     @GetMapping("/current")
     public List<Document> current(@RequestParam(defaultValue = "en-US") String locale) {

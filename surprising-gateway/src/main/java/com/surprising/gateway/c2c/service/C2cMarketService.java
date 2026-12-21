@@ -5,23 +5,16 @@ import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.repository.*;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 聚合市场开放、质押准入及资金意图身份校验；配置每次读取已提交事实，不另设缓存。 */
 @Service
+@RequiredArgsConstructor
 public class C2cMarketService {
     private final C2cConfigurationRepository configuration;
     private final C2cMarketRepository markets;
     private final C2cMerchantBondRepository bonds;
-
-    public C2cMarketService(
-            C2cConfigurationRepository configuration,
-            C2cMarketRepository markets,
-            C2cMerchantBondRepository bonds) {
-        this.configuration = configuration;
-        this.markets = markets;
-        this.bonds = bonds;
-    }
 
     public C2cConfiguration configuration() {
         return configuration(false);

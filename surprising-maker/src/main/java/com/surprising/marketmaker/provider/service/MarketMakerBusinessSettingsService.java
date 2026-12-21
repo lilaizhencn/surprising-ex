@@ -3,18 +3,14 @@ package com.surprising.marketmaker.provider.service;
 import com.surprising.marketmaker.provider.config.*;
 import com.surprising.marketmaker.provider.store.MarketMakerBusinessSettingsStore;
 import com.surprising.trading.api.utils.Guards;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class MarketMakerBusinessSettingsService {
     private final MarketMakerProperties properties;
     private final MarketMakerBusinessSettingsStore store;
-
-    public MarketMakerBusinessSettingsService(
-            MarketMakerProperties properties, MarketMakerBusinessSettingsStore store) {
-        this.properties = properties;
-        this.store = store;
-    }
 
     public MarketMakerBusinessSettingsStore.Settings current() {
         return store.load(properties.getProductLine());

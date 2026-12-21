@@ -9,17 +9,14 @@ import com.surprising.liquidation.provider.config.LiquidationProperties;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class LiquidationAeronGateway {
     private final LiquidationProperties properties;
     private final AeronClientPool clients;
-
-    public LiquidationAeronGateway(LiquidationProperties properties, AeronClientPool clients) {
-        this.properties = properties;
-        this.clients = clients;
-    }
 
     public CoreLiquidationWorkView work(long afterLiquidationId, int limit, int maxBytes) {
         return queryLiquidationWork(

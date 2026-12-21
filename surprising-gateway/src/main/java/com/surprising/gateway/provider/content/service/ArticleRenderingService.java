@@ -6,6 +6,7 @@ import com.surprising.gateway.provider.content.repository.ContentMediaRepository
 import com.surprising.gateway.provider.content.support.RichArticle;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.springframework.http.HttpStatus;
@@ -17,14 +18,10 @@ import org.springframework.web.server.ResponseStatusException;
  * in one batch.
  */
 @Service
+@RequiredArgsConstructor
 public class ArticleRenderingService {
     private final ContentMediaRepository media;
     private final ContentR2Storage storage;
-
-    public ArticleRenderingService(ContentMediaRepository media, ContentR2Storage storage) {
-        this.media = media;
-        this.storage = storage;
-    }
 
     public Map<String, String> render(List<String> articles) {
         var documents = new LinkedHashMap<String, Document>();

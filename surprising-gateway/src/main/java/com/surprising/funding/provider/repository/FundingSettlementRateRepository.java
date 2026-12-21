@@ -4,19 +4,15 @@ import com.surprising.funding.api.model.FundingApiModels.FundingRateResponse;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问funding_settlement_rates，冻结首次选中的结算费率，后续预测不得替换。 */
 @Repository
+@RequiredArgsConstructor
 public class FundingSettlementRateRepository {
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
-
-    public FundingSettlementRateRepository(
-            JpaSqlOperations jdbcTemplate, FundingProperties properties) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.properties = properties;
-    }
 
     public FundingRateResponse reserve(FundingRateResponse rate, long settlementId) {
         jdbcTemplate.update(

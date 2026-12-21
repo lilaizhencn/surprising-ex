@@ -6,6 +6,7 @@ import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,16 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>清理由 Service 在同一事务内先锁定主记录，再删除明细和主记录；两个 Repository 始终只访问各自负责的物理表。
  */
 @Service
+@RequiredArgsConstructor
 public class IndexPriceAuditService {
     private final IndexPriceTickRepository tickRepository;
     private final IndexPriceComponentRepository componentRepository;
-
-    public IndexPriceAuditService(
-            IndexPriceTickRepository tickRepository,
-            IndexPriceComponentRepository componentRepository) {
-        this.tickRepository = tickRepository;
-        this.componentRepository = componentRepository;
-    }
 
     @Transactional
     public void saveBatch(List<IndexPriceEvent> events) {

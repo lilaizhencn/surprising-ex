@@ -5,21 +5,15 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import java.time.Instant;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 进程内直接更新费率 JVM 快照并异步投影到仓储，不再经由 Kafka 自发自收。 */
 @Service
+@RequiredArgsConstructor
 public class FeeScheduleEventPublisher {
     private final FeeScheduleSnapshotCache snapshotCache;
     private final OrderFeeRepository projectionRepository;
-
-    @Autowired
-    public FeeScheduleEventPublisher(
-            FeeScheduleSnapshotCache snapshotCache, OrderFeeRepository projectionRepository) {
-        this.snapshotCache = snapshotCache;
-        this.projectionRepository = projectionRepository;
-    }
 
     public void publish(FeeScheduleResponse schedule) {
         Guards.requireNonNull(schedule, "fee schedule is required");

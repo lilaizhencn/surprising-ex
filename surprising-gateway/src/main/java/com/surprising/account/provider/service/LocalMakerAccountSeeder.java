@@ -5,6 +5,7 @@ import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("local")
 @Slf4j
+@RequiredArgsConstructor
 public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
     private static final long USDT_TARGET_UNITS = 1_000_000_000_000_000L; // 10,000,000 USDT (1e8)
     private static final long USDT_MIN_THRESHOLD = 100_000_000_000_000L; // 1,000,000 USDT
@@ -56,15 +58,6 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
     private final AccountCommandGateway commandGateway;
-
-    public LocalMakerAccountSeeder(
-            AccountProperties properties,
-            AccountAeronGateway aeron,
-            AccountCommandGateway commandGateway) {
-        this.properties = properties;
-        this.aeron = aeron;
-        this.commandGateway = commandGateway;
-    }
 
     @Override
     public void afterSingletonsInstantiated() {

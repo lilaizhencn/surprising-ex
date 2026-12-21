@@ -6,6 +6,7 @@ import com.surprising.marketmaker.provider.service.MarketMakerService;
 import jakarta.annotation.PreDestroy;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 /** 每个配置策略一个工作线程，完成本轮后继续，避免慢币对阻塞其他币对。 */
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class MarketMakerTask {
     private final MarketMakerService service;
     private final MarketMakerProperties properties;
@@ -23,15 +25,6 @@ public class MarketMakerTask {
     private final AtomicBoolean running = new AtomicBoolean();
     private final java.util.Map<String, java.util.List<java.util.concurrent.Future<?>>>
             startedStrategies = new java.util.concurrent.ConcurrentHashMap<>();
-
-    public MarketMakerTask(
-            MarketMakerService service,
-            MarketMakerProperties properties,
-            MakerQuoteWakeups wakeups) {
-        this.service = service;
-        this.properties = properties;
-        this.wakeups = wakeups;
-    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void start() {

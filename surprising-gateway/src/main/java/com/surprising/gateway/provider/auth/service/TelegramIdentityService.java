@@ -2,18 +2,15 @@ package com.surprising.gateway.provider.auth.service;
 
 import com.surprising.gateway.provider.auth.state.AuthState;
 import com.surprising.trading.api.utils.Guards;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 永久 Telegram 身份和短期网页会话分开；普通身份校验绝不读取 Postgres。 */
 @Service
+@RequiredArgsConstructor
 public class TelegramIdentityService {
     private final AuthState state;
     private final TelegramIdentityBinder binder;
-
-    public TelegramIdentityService(AuthState state, TelegramIdentityBinder binder) {
-        this.state = state;
-        this.binder = binder;
-    }
 
     public long resolve(String subject) {
         return resolve(subject, null);

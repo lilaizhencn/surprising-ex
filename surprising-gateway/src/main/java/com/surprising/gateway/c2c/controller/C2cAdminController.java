@@ -11,6 +11,7 @@ import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
 import java.util.function.Function;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
@@ -18,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/v1/admin/c2c")
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cAdminController {
     public record ConfigurationInput(
             String revision, boolean enabled, int maxActiveAds, String reason) {}
@@ -59,23 +61,6 @@ public class C2cAdminController {
     private final C2cAdminInitializationService initialization;
     private final ObjectMapper json;
     private final C2cAdminRequestBinding requestBinding;
-
-    public C2cAdminController(
-            C2cAdminAccessService access,
-            C2cAdminMarketService markets,
-            C2cAdminReviewService review,
-            C2cAdminQueryService queries,
-            C2cAdminInitializationService initialization,
-            ObjectMapper json,
-            C2cAdminRequestBinding requestBinding) {
-        this.access = access;
-        this.markets = markets;
-        this.review = review;
-        this.queries = queries;
-        this.initialization = initialization;
-        this.json = json;
-        this.requestBinding = requestBinding;
-    }
 
     @PostMapping("/initialization")
     public Map<String, Object> initialize(

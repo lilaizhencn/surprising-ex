@@ -6,20 +6,15 @@ import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Administrative order cancellation, preview, and instrument-lifecycle drain operations. */
 @Service
+@RequiredArgsConstructor
 public class OrderAdminService {
     private final OrderService orderService;
     private final OrderQueryService orderQueryService;
-
-    @Autowired
-    public OrderAdminService(OrderService orderService, OrderQueryService orderQueryService) {
-        this.orderService = orderService;
-        this.orderQueryService = orderQueryService;
-    }
 
     public AdminCancelOrderResult adminCancelOrder(long orderId, String reason) {
         return adminCancelOrder(orderId, reason, null);

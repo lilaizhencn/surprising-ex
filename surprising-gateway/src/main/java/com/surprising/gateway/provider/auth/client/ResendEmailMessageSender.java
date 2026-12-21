@@ -4,24 +4,15 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.net.URI;
 import java.net.http.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class ResendEmailMessageSender implements EmailMessageSender {
     private final GatewayProperties properties;
     private final com.surprising.gateway.provider.service.GatewayRequestLimits limits;
     private final HttpClient httpClient;
-
-    @Autowired
-    public ResendEmailMessageSender(
-            GatewayProperties properties,
-            com.surprising.gateway.provider.service.GatewayRequestLimits limits,
-            HttpClient httpClient) {
-        this.properties = properties;
-        this.limits = limits;
-        this.httpClient = httpClient;
-    }
 
     @Override
     public void send(String recipient, String subject, String text) {

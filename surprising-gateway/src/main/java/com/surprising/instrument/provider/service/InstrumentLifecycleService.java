@@ -4,27 +4,18 @@ import com.surprising.instrument.api.model.InstrumentApiModels.InstrumentStatus;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.provider.config.InstrumentProperties;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class InstrumentLifecycleService {
     private final InstrumentStorageService storageService;
     private final InstrumentService instrumentService;
     private final InstrumentLifecycleReadinessService readinessService;
     private final InstrumentProperties properties;
-
-    public InstrumentLifecycleService(
-            InstrumentStorageService storageService,
-            InstrumentService instrumentService,
-            InstrumentLifecycleReadinessService readinessService,
-            InstrumentProperties properties) {
-        this.storageService = storageService;
-        this.instrumentService = instrumentService;
-        this.readinessService = readinessService;
-        this.properties = properties;
-    }
 
     public void advanceLifecycle() {
         if (!properties.getLifecycle().isEnabled()) {

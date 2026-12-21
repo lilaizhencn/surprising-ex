@@ -12,11 +12,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class MfaRecoveryService {
     private static final String PURPOSE = "MFA_RECOVERY";
     private static final Pattern SIX_DIGIT_PATTERN = Pattern.compile("\\d{6}");
@@ -34,33 +36,6 @@ public class MfaRecoveryService {
     private final ObjectProvider<SmsMessageSender> sms;
     private final AdminAuditRepository audit;
     private final SecurityNotificationService notifications;
-
-    public MfaRecoveryService(
-            AuthPersistenceService users,
-            GatewayAuthChallengeRepository challenges,
-            LoginVerificationService loginVerification,
-            MfaRecoveryRepository recovery,
-            ComplianceKycRepository kyc,
-            KycDocumentService documents,
-            PasswordHasher passwords,
-            GatewayProperties properties,
-            EmailMessageSender email,
-            ObjectProvider<SmsMessageSender> sms,
-            AdminAuditRepository audit,
-            SecurityNotificationService notifications) {
-        this.users = users;
-        this.challenges = challenges;
-        this.loginVerification = loginVerification;
-        this.recovery = recovery;
-        this.kyc = kyc;
-        this.documents = documents;
-        this.passwords = passwords;
-        this.properties = properties;
-        this.email = email;
-        this.sms = sms;
-        this.audit = audit;
-        this.notifications = notifications;
-    }
 
     @Transactional
     public RecoveryChallenge issue(

@@ -9,24 +9,17 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequiredArgsConstructor
 public class AccountController {
     private final AccountService accountService;
     private final AccountQueryService history;
     private final AccountCommandGateway commandGateway;
-
-    public AccountController(
-            AccountService accountService,
-            AccountQueryService history,
-            AccountCommandGateway commandGateway) {
-        this.accountService = accountService;
-        this.history = history;
-        this.commandGateway = commandGateway;
-    }
 
     @PostMapping("/api/v1/accounts/admin/product-balance-adjustments")
     public ProductBalanceResponse adjustProductBalance(

@@ -10,21 +10,17 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 保存接入意图并原子审计；连接激活仍由 GatewayProductServices 承担。 */
 @Service
+@RequiredArgsConstructor
 public class GatewayProductSettings {
     private final GatewayProductLineRepository products;
     private final AdminAuditRepository audit;
-
-    public GatewayProductSettings(
-            GatewayProductLineRepository products, AdminAuditRepository audit) {
-        this.products = products;
-        this.audit = audit;
-    }
 
     public List<GatewayProductSetting> list() {
         var settings = products.list();

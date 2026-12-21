@@ -16,23 +16,16 @@ import com.surprising.trading.order.service.LeverageService;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 本机流动性维护：产品归属、审计意图先落库、执行实际资金/配置业务，随后记录结果。 */
 @Service
+@RequiredArgsConstructor
 public class LiquidityOperationsService {
     private final GatewayProductServices products;
     private final InstrumentService instruments;
     private final AdminAuditRepository audit;
-
-    public LiquidityOperationsService(
-            GatewayProductServices products,
-            InstrumentService instruments,
-            AdminAuditRepository audit) {
-        this.products = products;
-        this.instruments = instruments;
-        this.audit = audit;
-    }
 
     public ProductBalanceResponse adjust(
             ProductBalanceAdjustmentRequest body, LiquidityOperationMetadata metadata) {

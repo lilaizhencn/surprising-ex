@@ -14,12 +14,14 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合市场资格、本人记录和不可变收款快照；不读取Core余额、不发送资金命令。 */
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class C2cQueryService {
     private final C2cAdsRepository ads;
     private final C2cOrdersRepository orders;
@@ -32,31 +34,6 @@ public class C2cQueryService {
     private final C2cOrderEventRepository events;
     private final C2cAppealRepository appeals;
     private final C2cSubmissions submissions;
-
-    public C2cQueryService(
-            C2cAdsRepository ads,
-            C2cOrdersRepository orders,
-            C2cMarketService markets,
-            C2cMarketRepository marketRows,
-            C2cPaymentAccountService payments,
-            C2cMerchantRepository merchants,
-            C2cPaymentMethodRepository methods,
-            C2cPaymentAccountRepository accounts,
-            C2cOrderEventRepository events,
-            C2cAppealRepository appeals,
-            C2cSubmissions submissions) {
-        this.ads = ads;
-        this.orders = orders;
-        this.markets = markets;
-        this.marketRows = marketRows;
-        this.payments = payments;
-        this.merchants = merchants;
-        this.methods = methods;
-        this.accounts = accounts;
-        this.events = events;
-        this.appeals = appeals;
-        this.submissions = submissions;
-    }
 
     public Map<String, Object> markets() {
         return Map.of(

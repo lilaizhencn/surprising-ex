@@ -7,12 +7,13 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class CancelAllAfterService {
     private static final int CANCEL_LIMIT = 1000;
     private static final int CLAIM_LIMIT = 100;
@@ -20,16 +21,6 @@ public class CancelAllAfterService {
     private final OrderService orderService;
     private final TriggerOrderService triggerOrderService;
     private final AeronCancelAllAfterStore timerStore;
-
-    @Autowired
-    public CancelAllAfterService(
-            OrderService orderService,
-            TriggerOrderService triggerOrderService,
-            AeronCancelAllAfterStore timerStore) {
-        this.orderService = orderService;
-        this.triggerOrderService = triggerOrderService;
-        this.timerStore = timerStore;
-    }
 
     public CancelAllAfterResponse set(CancelAllAfterRequest request) {
         Guards.requireNonNull(request, "cancel all after request is required");

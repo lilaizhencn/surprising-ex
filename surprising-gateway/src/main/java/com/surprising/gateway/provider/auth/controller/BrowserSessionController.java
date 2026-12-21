@@ -5,6 +5,7 @@ import com.surprising.gateway.provider.auth.support.BrowserSessionCookies;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
@@ -12,14 +13,10 @@ import org.springframework.web.bind.annotation.*;
 /** 浏览器登录：CSRF 令牌下发与登出。登录令牌只在 HttpOnly Cookie 里，不经过 JavaScript。 */
 @RestController
 @RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
 public class BrowserSessionController {
     private final AuthService auth;
     private final GatewayProperties properties;
-
-    public BrowserSessionController(AuthService auth, GatewayProperties properties) {
-        this.auth = auth;
-        this.properties = properties;
-    }
 
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken token) {

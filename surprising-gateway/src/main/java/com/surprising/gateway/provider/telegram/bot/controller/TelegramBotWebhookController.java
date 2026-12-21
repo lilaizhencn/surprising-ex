@@ -6,6 +6,7 @@ import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.Tele
 import com.surprising.gateway.provider.telegram.bot.service.TelegramUpdateDispatcher;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.http.*;
@@ -14,19 +15,11 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/telegram/bot")
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramBotWebhookController {
     private final TelegramBotProperties properties;
     private final TelegramBotClient botClient;
     private final TelegramUpdateDispatcher dispatcher;
-
-    public TelegramBotWebhookController(
-            TelegramBotProperties properties,
-            TelegramBotClient botClient,
-            TelegramUpdateDispatcher dispatcher) {
-        this.properties = properties;
-        this.botClient = botClient;
-        this.dispatcher = dispatcher;
-    }
 
     @PostMapping("/webhook")
     public ResponseEntity<String> onWebhookUpdate(

@@ -5,26 +5,19 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.websocket.provider.session.*;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /** Revalidates a connected trading session; queueing and worker lifecycle belong to the task. */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public final class WebSocketSessionAuthorization {
     private final AtomicLong nextFailureLog = new AtomicLong();
     private final SubscriptionRegistry registry;
     private final WebSocketAuthenticator authenticator;
     private final java.util.Optional<C2cChatRealtime> chat;
-
-    public WebSocketSessionAuthorization(
-            SubscriptionRegistry registry,
-            WebSocketAuthenticator authenticator,
-            java.util.Optional<C2cChatRealtime> chat) {
-        this.registry = registry;
-        this.authenticator = authenticator;
-        this.chat = chat;
-    }
 
     public void revalidate(ClientConnection connection) {
         String token = connection.accessToken();

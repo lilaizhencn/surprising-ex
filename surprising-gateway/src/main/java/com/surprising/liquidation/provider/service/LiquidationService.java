@@ -11,24 +11,17 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class LiquidationService {
     private final LiquidationProperties properties;
     private final LiquidationAeronGateway aeron;
     private final CoreLiquidationProjectionRepository projections;
     private final AeronLifecycleRetry lifecycleRetry = AeronLifecycleRetry.shared();
     private long nextRiskScanAtNanos;
-
-    public LiquidationService(
-            LiquidationProperties properties,
-            LiquidationAeronGateway aeron,
-            CoreLiquidationProjectionRepository projections) {
-        this.properties = properties;
-        this.aeron = aeron;
-        this.projections = projections;
-    }
 
     private final java.util.concurrent.atomic.AtomicBoolean working =
             new java.util.concurrent.atomic.AtomicBoolean();

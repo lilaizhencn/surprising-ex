@@ -10,19 +10,16 @@ import com.surprising.trading.order.model.StableOrderIdentity;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class AeronAlgoOrderStore {
     private static final AlgoOrderType[] ALGO_ORDER_TYPES = AlgoOrderType.values();
     private static final AlgoOrderStatus[] ALGO_ORDER_STATUSES = AlgoOrderStatus.values();
     private final OrderAeronGateway aeron;
     private final TradingOrderProperties properties;
-
-    public AeronAlgoOrderStore(OrderAeronGateway aeron, TradingOrderProperties properties) {
-        this.aeron = aeron;
-        this.properties = properties;
-    }
 
     public CoreAlgoOrderView create(AlgoOrderRecord record) {
         var command =

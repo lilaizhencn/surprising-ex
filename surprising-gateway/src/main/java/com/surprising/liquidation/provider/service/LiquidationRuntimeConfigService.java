@@ -4,18 +4,14 @@ import com.surprising.derivatives.lifecycle.model.*;
 import com.surprising.derivatives.lifecycle.service.LifecycleBusinessSettingsService;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class LiquidationRuntimeConfigService {
     private final LifecycleBusinessSettingsService settings;
     private final LiquidationAeronGateway aeron;
-
-    public LiquidationRuntimeConfigService(
-            LifecycleBusinessSettingsService settings, LiquidationAeronGateway aeron) {
-        this.settings = settings;
-        this.aeron = aeron;
-    }
 
     public Map<String, Object> current() {
         var saved = settings.current();

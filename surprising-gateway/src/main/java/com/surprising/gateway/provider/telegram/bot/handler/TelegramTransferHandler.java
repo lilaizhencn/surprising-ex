@@ -12,12 +12,14 @@ import com.surprising.gateway.provider.telegram.bot.service.TelegramSessionServi
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramTransferHandler {
     private static final Map<String, String> ACCOUNT_NAMES =
             Map.of(
@@ -35,17 +37,6 @@ public class TelegramTransferHandler {
     private final TelegramAuthHandler authHandler;
     private final TelegramSessionService sessionService;
     private final TelegramBotClient botClient;
-
-    public TelegramTransferHandler(
-            ProductTransferService transferCoordinator,
-            TelegramAuthHandler authHandler,
-            TelegramSessionService sessionService,
-            TelegramBotClient botClient) {
-        this.transferCoordinator = transferCoordinator;
-        this.authHandler = authHandler;
-        this.sessionService = sessionService;
-        this.botClient = botClient;
-    }
 
     public void renderDirectionSelection(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());

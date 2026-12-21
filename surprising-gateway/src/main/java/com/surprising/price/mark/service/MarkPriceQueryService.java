@@ -5,19 +5,15 @@ import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.price.mark.repository.MarkPriceTickRepository;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 聚合最新标记价格缓存与历史标记价格仓储，统一执行查询校验和响应组装。 */
 @Service
+@RequiredArgsConstructor
 public class MarkPriceQueryService {
     private final MarkPriceTickRepository tickRepository;
     private final LatestMarkPriceCache markPriceCache;
-
-    public MarkPriceQueryService(
-            MarkPriceTickRepository tickRepository, LatestMarkPriceCache markPriceCache) {
-        this.tickRepository = tickRepository;
-        this.markPriceCache = markPriceCache;
-    }
 
     public MarkPriceResponse latest(String instrumentId) {
         return toResponse(markPriceCache.requireFresh(normalizeSymbol(instrumentId)));

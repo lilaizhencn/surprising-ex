@@ -10,6 +10,7 @@ import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import com.surprising.gateway.provider.legal.service.LegalCmsService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,17 +19,11 @@ import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/v1/admin/legal/revisions")
+@RequiredArgsConstructor
 public class AdminLegalController {
     private final LegalCmsService service;
     private final AdminApprovalService approvals;
     private final ObjectMapper json;
-
-    public AdminLegalController(
-            LegalCmsService service, AdminApprovalService approvals, ObjectMapper json) {
-        this.service = service;
-        this.approvals = approvals;
-        this.json = json;
-    }
 
     @GetMapping
     public AdminPage list(

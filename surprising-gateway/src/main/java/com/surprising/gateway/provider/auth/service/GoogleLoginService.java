@@ -8,10 +8,12 @@ import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Base64;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class GoogleLoginService {
     private final GoogleLoginRepository identities;
     private final GoogleIdentityClient google;
@@ -19,21 +21,6 @@ public class GoogleLoginService {
     private final AuthPersistenceService users;
     private final AuthService auth;
     private final com.surprising.affiliate.service.AffiliateService affiliates;
-
-    public GoogleLoginService(
-            GoogleLoginRepository identities,
-            GoogleIdentityClient google,
-            GatewayUserRepository userRows,
-            AuthPersistenceService users,
-            AuthService auth,
-            com.surprising.affiliate.service.AffiliateService affiliates) {
-        this.identities = identities;
-        this.google = google;
-        this.userRows = userRows;
-        this.users = users;
-        this.auth = auth;
-        this.affiliates = affiliates;
-    }
 
     @Transactional
     public Challenge challenge(String device) {

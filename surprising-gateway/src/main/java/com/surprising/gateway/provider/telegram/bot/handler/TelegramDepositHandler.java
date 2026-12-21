@@ -10,31 +10,20 @@ import com.surprising.gateway.provider.telegram.bot.service.*;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Locale;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramDepositHandler {
     private final CustodyWalletClient walletClient;
     private final TelegramAuthHandler authHandler;
     private final TelegramQrCodeService qrCodeService;
     private final TelegramBotClient botClient;
     private final TelegramI18nService i18n;
-
-    public TelegramDepositHandler(
-            CustodyWalletClient walletClient,
-            TelegramAuthHandler authHandler,
-            TelegramQrCodeService qrCodeService,
-            TelegramBotClient botClient,
-            TelegramI18nService i18n) {
-        this.walletClient = walletClient;
-        this.authHandler = authHandler;
-        this.qrCodeService = qrCodeService;
-        this.botClient = botClient;
-        this.i18n = i18n;
-    }
 
     public void renderChainSelection(long chatId, Long messageId, TelegramUser tgUser) {
         Locale loc = locale(i18n, tgUser);

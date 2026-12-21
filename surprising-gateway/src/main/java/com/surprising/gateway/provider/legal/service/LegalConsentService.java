@@ -9,26 +9,17 @@ import com.surprising.gateway.provider.legal.repository.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class LegalConsentService {
     private final LegalDocumentService documents;
     private final LegalRevisionRepository revisions;
     private final LegalTranslationRepository translations;
     private final LegalConsentRepository consents;
-
-    public LegalConsentService(
-            LegalDocumentService documents,
-            LegalRevisionRepository revisions,
-            LegalTranslationRepository translations,
-            LegalConsentRepository consents) {
-        this.documents = documents;
-        this.revisions = revisions;
-        this.translations = translations;
-        this.consents = consents;
-    }
 
     public ConsentStatus status(long userId, String locale) {
         var required = documents.required(locale);

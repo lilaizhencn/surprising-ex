@@ -9,6 +9,7 @@ import com.surprising.gateway.provider.subaccount.service.SubAccountService;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,22 +19,12 @@ import tools.jackson.databind.ObjectMapper;
 /** 后台主子账户关系查询与状态治理接口。 */
 @RestController
 @RequestMapping("/api/v1/admin/sub-accounts")
+@RequiredArgsConstructor
 public class AdminSubAccountController {
     private final AuthService authService;
     private final AdminApprovalService approvalService;
     private final SubAccountService subAccountService;
     private final ObjectMapper objectMapper;
-
-    public AdminSubAccountController(
-            AuthService authService,
-            AdminApprovalService approvalService,
-            SubAccountService subAccountService,
-            ObjectMapper objectMapper) {
-        this.authService = authService;
-        this.approvalService = approvalService;
-        this.subAccountService = subAccountService;
-        this.objectMapper = objectMapper;
-    }
 
     @GetMapping
     public List<Map<String, Object>> list(

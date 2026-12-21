@@ -6,6 +6,7 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.OrderDomainModels.*;
 import com.surprising.trading.order.service.OrderBusinessSettingsService;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -14,17 +15,12 @@ import tools.jackson.databind.*;
 
 @RestController
 @RequestMapping("/api/v1/instruments/admin/order-settings")
+@RequiredArgsConstructor
 public class OrderBusinessSettingsController {
     public record Update(OrderBusinessSettings settings, Long expectedVersion, String reason) {}
 
     private final OrderBusinessSettingsService settings;
     private final ObjectMapper json;
-
-    public OrderBusinessSettingsController(
-            OrderBusinessSettingsService settings, ObjectMapper json) {
-        this.settings = settings;
-        this.json = json;
-    }
 
     @GetMapping
     public OrderSettingsSnapshot current(

@@ -4,22 +4,17 @@ import com.surprising.price.api.PriceApiPaths;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.index.service.*;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequiredArgsConstructor
 public class IndexPriceController {
     private final IndexPriceQueryService indexPriceQueryService;
     private final LatestIndexPriceCache latestIndexPriceCache;
-
-    public IndexPriceController(
-            IndexPriceQueryService indexPriceQueryService,
-            LatestIndexPriceCache latestIndexPriceCache) {
-        this.indexPriceQueryService = indexPriceQueryService;
-        this.latestIndexPriceCache = latestIndexPriceCache;
-    }
 
     @GetMapping(PriceApiPaths.INDEX_BASE_PATH + "/latest")
     public IndexPriceResponse latestIndexPrice(@RequestParam("instrumentId") String instrumentId) {

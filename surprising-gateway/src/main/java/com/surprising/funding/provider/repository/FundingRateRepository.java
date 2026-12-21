@@ -6,18 +6,15 @@ import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQu
 import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.ArrayList;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 /** Final rate history is the product-isolated committed settlement projection. */
 @Repository
+@RequiredArgsConstructor
 public class FundingRateRepository {
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
-
-    public FundingRateRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.properties = properties;
-    }
 
     /**
      * 必要关联只读：以core_funding_settlement_projection的APPLIED事实为准，同产品/合约/结算身份且费率一致时才关联funding_settlement_rates补充预测组成。

@@ -15,25 +15,18 @@ import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramPositionHandler {
     private final GatewayProductServices products;
     private final TelegramAuthHandler authHandler;
     private final TelegramBotClient botClient;
-
-    public TelegramPositionHandler(
-            GatewayProductServices products,
-            TelegramAuthHandler authHandler,
-            TelegramBotClient botClient) {
-        this.products = products;
-        this.authHandler = authHandler;
-        this.botClient = botClient;
-    }
 
     public void renderPositions(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);

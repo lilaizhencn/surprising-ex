@@ -4,23 +4,16 @@ import com.surprising.affiliate.model.AffiliateModels.Page;
 import com.surprising.affiliate.repository.*;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** Bounded read models shared by the user pages and operations console. */
 @Service
+@RequiredArgsConstructor
 public class AffiliateQueryService {
     private final AffiliateRepository repository;
     private final AffiliateLedgerRepository ledger;
     private final AffiliateService affiliates;
-
-    public AffiliateQueryService(
-            AffiliateRepository repository,
-            AffiliateLedgerRepository ledger,
-            AffiliateService affiliates) {
-        this.repository = repository;
-        this.ledger = ledger;
-        this.affiliates = affiliates;
-    }
 
     public Map<String, Object> adminOverview(long after) {
         return Map.of(

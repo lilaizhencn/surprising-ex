@@ -5,6 +5,7 @@ import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties
 import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.TelegramUpdate;
 import com.surprising.trading.api.utils.Guards;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.context.SmartLifecycle;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramBotPollingService implements SmartLifecycle {
     private final TelegramBotProperties properties;
     private final TelegramBotClient botClient;
@@ -21,17 +23,6 @@ public class TelegramBotPollingService implements SmartLifecycle {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private Thread pollingThread;
     private long lastOffset = 0L;
-
-    public TelegramBotPollingService(
-            TelegramBotProperties properties,
-            TelegramBotClient botClient,
-            TelegramUpdateDispatcher dispatcher,
-            TelegramSessionService sessionService) {
-        this.properties = properties;
-        this.botClient = botClient;
-        this.dispatcher = dispatcher;
-        this.sessionService = sessionService;
-    }
 
     @Override
     public void start() {

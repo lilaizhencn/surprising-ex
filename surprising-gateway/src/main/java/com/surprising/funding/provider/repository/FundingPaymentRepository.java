@@ -9,17 +9,14 @@ import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@RequiredArgsConstructor
 public class FundingPaymentRepository {
     private final JpaSqlOperations jdbcTemplate;
     private final FundingProperties properties;
-
-    public FundingPaymentRepository(JpaSqlOperations jdbcTemplate, FundingProperties properties) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.properties = properties;
-    }
 
     public AdminCursorPage.CursorPage<FundingPaymentResponse> corePage(
             long userId, String instrumentId, FundingPageQuery query) {

@@ -8,6 +8,7 @@ import com.surprising.gateway.c2c.service.*;
 import com.surprising.gateway.c2c.utils.C2cMoney;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
@@ -15,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 @RestController
 @RequestMapping("/api/v1")
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cMerchantController {
     public record Deposit(UUID requestId, String policyRevision, C2cVerification verification) {}
 
@@ -25,19 +27,6 @@ public class C2cMerchantController {
     private final C2cAdminAccessService admin;
     private final ObjectMapper json;
     private final C2cAdminRequestBinding requestBinding;
-
-    public C2cMerchantController(
-            C2cMerchantBondService bonds,
-            C2cAccessService access,
-            C2cAdminAccessService admin,
-            ObjectMapper json,
-            C2cAdminRequestBinding requestBinding) {
-        this.bonds = bonds;
-        this.access = access;
-        this.admin = admin;
-        this.json = json;
-        this.requestBinding = requestBinding;
-    }
 
     @GetMapping("/c2c/me/merchant-bond")
     public Map<String, Object> mine(

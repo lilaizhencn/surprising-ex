@@ -7,10 +7,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /** Public read boundary: one authoritative Core query per tick, shared by all local subscribers. */
 @Component
+@RequiredArgsConstructor
 public class OpenInterestPublisher {
     private record PublishedOpenInterest(long revision, long openInterestSteps) {}
 
@@ -18,13 +20,6 @@ public class OpenInterestPublisher {
     private final com.surprising.gateway.provider.product.GatewayProductServices products;
     private final Map<SubscriptionTopic, PublishedOpenInterest> lastPublished =
             new ConcurrentHashMap<>();
-
-    public OpenInterestPublisher(
-            SubscriptionRegistry registry,
-            com.surprising.gateway.provider.product.GatewayProductServices products) {
-        this.registry = registry;
-        this.products = products;
-    }
 
     public void publish() {
         List<SubscriptionTopic> allTopics = registry.topics(WsChannel.OPEN_INTEREST);

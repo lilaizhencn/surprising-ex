@@ -13,9 +13,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class InsuranceService {
     private static final String DEFAULT_ACCOUNT_TYPE = "USDT_PERPETUAL";
     private final InsuranceProperties properties;
@@ -23,17 +25,6 @@ public class InsuranceService {
     private final InsuranceCoverageRepository coverageRepository;
     private final InsuranceAeronGateway aeron;
     private final AeronLifecycleRetry lifecycleRetry = AeronLifecycleRetry.shared();
-
-    public InsuranceService(
-            InsuranceProperties properties,
-            InsuranceFundLedgerRepository ledgerRepository,
-            InsuranceCoverageRepository coverageRepository,
-            InsuranceAeronGateway aeron) {
-        this.properties = properties;
-        this.ledgerRepository = ledgerRepository;
-        this.coverageRepository = coverageRepository;
-        this.aeron = aeron;
-    }
 
     private final java.util.concurrent.atomic.AtomicBoolean covering =
             new java.util.concurrent.atomic.AtomicBoolean();

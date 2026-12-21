@@ -9,6 +9,7 @@ import com.surprising.gateway.c2c.utils.C2cChatCursors;
 import com.surprising.trading.api.utils.Guards;
 import java.io.IOException;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/api/v1/c2c")
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cChatController {
     public record Start(UUID orderId, Long targetUserId) {}
 
@@ -37,17 +39,6 @@ public class C2cChatController {
     private final C2cConversationService conversations;
     private final C2cMessageService messages;
     private final C2cAttachmentService attachments;
-
-    public C2cChatController(
-            C2cAccessService access,
-            C2cConversationService conversations,
-            C2cMessageService messages,
-            C2cAttachmentService attachments) {
-        this.access = access;
-        this.conversations = conversations;
-        this.messages = messages;
-        this.attachments = attachments;
-    }
 
     @PostMapping("/conversations")
     public Map<String, Object> start(

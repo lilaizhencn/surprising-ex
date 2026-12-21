@@ -5,24 +5,17 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Administrative user, role, permission, session, and login-log management operations. */
 @Service
+@RequiredArgsConstructor
 public class AdminAuthService {
     private final GatewayProperties properties;
     private final AuthPersistenceService repository;
     private final AuthService authService;
-
-    public AdminAuthService(
-            GatewayProperties properties,
-            AuthPersistenceService repository,
-            AuthService authService) {
-        this.properties = properties;
-        this.repository = repository;
-        this.authService = authService;
-    }
 
     public AdminUserQueryResponse adminUsers(
             String authorizationHeader, UserQueryFilter filter, AuthPageQuery pageQuery) {

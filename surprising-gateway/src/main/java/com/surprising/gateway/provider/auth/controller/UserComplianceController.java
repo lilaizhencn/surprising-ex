@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -24,22 +25,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/compliance")
+@RequiredArgsConstructor
 public class UserComplianceController {
     private final ComplianceService complianceService;
     private final AuthService authService;
     private final KycDocumentService documents;
     private final GatewayProperties properties;
-
-    public UserComplianceController(
-            ComplianceService complianceService,
-            AuthService authService,
-            KycDocumentService documents,
-            GatewayProperties properties) {
-        this.complianceService = complianceService;
-        this.authService = authService;
-        this.documents = documents;
-        this.properties = properties;
-    }
 
     @GetMapping("/countries")
     public List<CountryRepository.Country> countries(@RequestHeader("Authorization") String auth) {

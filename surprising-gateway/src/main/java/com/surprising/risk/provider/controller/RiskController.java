@@ -8,19 +8,16 @@ import com.surprising.risk.provider.service.*;
 import com.surprising.risk.provider.service.RiskAeronGateway.RiskScanControlConflictException;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequiredArgsConstructor
 public class RiskController {
     private final RiskService riskService;
     private final RiskRuntimeConfigService runtimeConfigService;
-
-    public RiskController(RiskService riskService, RiskRuntimeConfigService runtimeConfigService) {
-        this.riskService = riskService;
-        this.runtimeConfigService = runtimeConfigService;
-    }
 
     @GetMapping(RiskApiPaths.RISK_BASE_PATH + "/account/latest")
     public RiskAccountSnapshotResponse latestAccountRisk(

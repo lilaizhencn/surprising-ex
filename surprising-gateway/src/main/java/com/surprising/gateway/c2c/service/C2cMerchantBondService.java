@@ -10,6 +10,7 @@ import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** 质押申请、原额退款及资金确认后的终态；Core I/O继续由原资金意图续办。 */
 @Service
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cMerchantBondService {
     private final C2cFundsRepository funds;
     private final C2cMarketService markets;
@@ -31,35 +33,6 @@ public class C2cMerchantBondService {
     private final C2cMerchantRepository merchants;
     private final C2cAdsRepository ads;
     private final C2cOrdersRepository orders;
-
-    public C2cMerchantBondService(
-            C2cFundsRepository funds,
-            C2cMarketService markets,
-            C2cAccessService access,
-            C2cAdminAccessService admin,
-            GatewayProductServices products,
-            GatewayUserRepository users,
-            AssetRepository assets,
-            C2cConfigurationRepository configuration,
-            C2cMerchantBondPolicyRepository policies,
-            C2cMerchantBondRepository bonds,
-            C2cMerchantRepository merchants,
-            C2cAdsRepository ads,
-            C2cOrdersRepository orders) {
-        this.funds = funds;
-        this.markets = markets;
-        this.access = access;
-        this.admin = admin;
-        this.products = products;
-        this.users = users;
-        this.assets = assets;
-        this.configuration = configuration;
-        this.policies = policies;
-        this.bonds = bonds;
-        this.merchants = merchants;
-        this.ads = ads;
-        this.orders = orders;
-    }
 
     public Map<String, Object> policy() {
         return policies.find()

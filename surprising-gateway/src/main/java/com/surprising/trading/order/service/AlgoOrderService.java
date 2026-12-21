@@ -11,8 +11,8 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class AlgoOrderService {
     private static final int MAX_OPEN_CANCEL_LIMIT = 1000;
     private static final int ORDER_LOCK_STRIPES = 64;
@@ -33,20 +34,6 @@ public class AlgoOrderService {
     private final com.surprising.trading.order.repository.AeronOrderProjectionRepository receipts;
     private final AtomicLong lastScanNanos = new AtomicLong();
     private final Object[] orderLocks = createOrderLocks();
-
-    @Autowired
-    public AlgoOrderService(
-            TradingOrderProperties properties,
-            OrderService orderService,
-            AeronAlgoOrderStore store,
-            com.surprising.trading.order.repository.AlgoOrderProjectionRepository projection,
-            com.surprising.trading.order.repository.AeronOrderProjectionRepository receipts) {
-        this.properties = properties;
-        this.orderService = orderService;
-        this.store = store;
-        this.projection = projection;
-        this.receipts = receipts;
-    }
 
     public AlgoOrderResponse place(PlaceAlgoOrderRequest request) {
         Guards.rejectIf(

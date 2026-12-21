@@ -7,29 +7,18 @@ import com.surprising.affiliate.repository.*;
 import java.math.BigInteger;
 import java.util.List;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class AffiliateAccrualService {
     private final AffiliateRepository repository;
     private final AffiliateLedgerRepository ledger;
     private final AffiliateService affiliates;
     private final AffiliateFeeSourceRepository source;
     private final AffiliateProperties properties;
-
-    public AffiliateAccrualService(
-            AffiliateRepository repository,
-            AffiliateLedgerRepository ledger,
-            AffiliateService affiliates,
-            AffiliateFeeSourceRepository source,
-            AffiliateProperties properties) {
-        this.repository = repository;
-        this.ledger = ledger;
-        this.affiliates = affiliates;
-        this.source = source;
-        this.properties = properties;
-    }
 
     @Transactional(timeoutString = "${surprising.affiliate.transaction-timeout-seconds:5}")
     public void accrue(Fee fee) {

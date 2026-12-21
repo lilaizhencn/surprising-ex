@@ -8,25 +8,18 @@ import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/v1/admin")
+@RequiredArgsConstructor
 public class AdminAuthController {
     private final AdminAuthService adminAuthService;
     private final AdminApprovalService adminApprovalService;
     private final ObjectMapper objectMapper;
-
-    public AdminAuthController(
-            AdminAuthService adminAuthService,
-            AdminApprovalService adminApprovalService,
-            ObjectMapper objectMapper) {
-        this.adminAuthService = adminAuthService;
-        this.adminApprovalService = adminApprovalService;
-        this.objectMapper = objectMapper;
-    }
 
     @GetMapping("/users")
     public AdminUserQueryResponse users(

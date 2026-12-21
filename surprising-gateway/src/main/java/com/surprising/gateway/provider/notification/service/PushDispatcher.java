@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,25 +18,13 @@ import org.springframework.transaction.annotation.Transactional;
 /** 生产级统一通知与推送调度中心。 负责依据用户偏好进行渠道过滤、站内通知写入、设备推送入队与异步批量派发。 */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class PushDispatcher {
     private final UserNotificationRepository inAppRepository;
     private final NotificationPreferenceService preferenceService;
     private final DeviceRegistrationService deviceService;
     private final PushOutboxRepository outboxRepository;
     private final PushSender pushSender;
-
-    public PushDispatcher(
-            UserNotificationRepository inAppRepository,
-            NotificationPreferenceService preferenceService,
-            DeviceRegistrationService deviceService,
-            PushOutboxRepository outboxRepository,
-            PushSender pushSender) {
-        this.inAppRepository = inAppRepository;
-        this.preferenceService = preferenceService;
-        this.deviceService = deviceService;
-        this.outboxRepository = outboxRepository;
-        this.pushSender = pushSender;
-    }
 
     /** 业务统一入口：发送一条带有深度链接路由的系统通知 */
     @Transactional

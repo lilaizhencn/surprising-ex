@@ -9,6 +9,7 @@ import com.surprising.gateway.provider.product.*;
 import com.surprising.product.api.ProductLine;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -16,15 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 /** 资产只读入口：先核对本人和产品归属；未启用产品为空，已启用产品沿用实时查询。 */
 @RestController
 @RequestMapping("/api/v1/gateway/account")
+@RequiredArgsConstructor
 public class AccountAssetsController {
     private final GatewayProductSelection selection;
     private final GatewayProductServices products;
-
-    public AccountAssetsController(
-            GatewayProductSelection selection, GatewayProductServices products) {
-        this.selection = selection;
-        this.products = products;
-    }
 
     @GetMapping("/balances")
     public ResponseEntity<BalanceQueryResponse> balances(

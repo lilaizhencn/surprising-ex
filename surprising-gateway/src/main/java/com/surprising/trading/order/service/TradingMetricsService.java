@@ -6,20 +6,17 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.repository.TradingMetricsRepository;
 import java.math.BigInteger;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.*;
 import tools.jackson.databind.node.*;
 
 /** 校验Core统计快照的身份和新鲜度，只截取榜单而不改变统计总量或大整数。 */
 @Service
+@RequiredArgsConstructor
 public class TradingMetricsService {
     private final TradingMetricsRepository repository;
     private final ObjectMapper json;
-
-    public TradingMetricsService(TradingMetricsRepository repository, ObjectMapper json) {
-        this.repository = repository;
-        this.json = json;
-    }
 
     public ObjectNode require(ProductLine product, int window, int limit) {
         var row =

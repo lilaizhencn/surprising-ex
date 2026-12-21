@@ -12,20 +12,16 @@ import com.surprising.trading.api.model.TradingApiModels.PositionSide;
 import com.surprising.trading.api.utils.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class AdlService {
     private final AdlProperties properties;
     private final AdlAeronGateway aeron;
     private final AdlEventRepository events;
     private final AeronLifecycleRetry lifecycleRetry = AeronLifecycleRetry.shared();
-
-    public AdlService(AdlProperties properties, AdlAeronGateway aeron, AdlEventRepository events) {
-        this.properties = properties;
-        this.aeron = aeron;
-        this.events = events;
-    }
 
     private final java.util.concurrent.atomic.AtomicBoolean running =
             new java.util.concurrent.atomic.AtomicBoolean();

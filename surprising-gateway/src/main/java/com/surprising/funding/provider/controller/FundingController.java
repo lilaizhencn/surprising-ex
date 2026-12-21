@@ -6,21 +6,17 @@ import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQu
 import com.surprising.funding.provider.service.*;
 import com.surprising.trading.api.utils.*;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping(FundingApiPaths.API_V1)
+@RequiredArgsConstructor
 public class FundingController {
     private final FundingService fundingService;
     private final FundingRuntimeConfigService runtimeConfigService;
-
-    public FundingController(
-            FundingService fundingService, FundingRuntimeConfigService runtimeConfigService) {
-        this.fundingService = fundingService;
-        this.runtimeConfigService = runtimeConfigService;
-    }
 
     @GetMapping("/rates/latest")
     public FundingRateResponse latestRate(@RequestParam String instrumentId) {

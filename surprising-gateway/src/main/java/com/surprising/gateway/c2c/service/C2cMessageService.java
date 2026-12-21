@@ -8,11 +8,13 @@ import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合发送权限、原请求去重和单调已读水位；消息与会话更新时间共同提交，分页使用原生游标。 */
 @Service
+@RequiredArgsConstructor
 public class C2cMessageService {
     private final C2cMessageRepository messages;
     private final C2cMessageReadRepository reads;
@@ -21,23 +23,6 @@ public class C2cMessageService {
     private final GatewayUserRepository users;
     private final C2cConversationService conversations;
     private final C2cAttachmentService attachments;
-
-    public C2cMessageService(
-            C2cMessageRepository messages,
-            C2cMessageReadRepository reads,
-            C2cConversationRepository rows,
-            C2cOrderEventRepository events,
-            GatewayUserRepository users,
-            C2cConversationService conversations,
-            C2cAttachmentService attachments) {
-        this.messages = messages;
-        this.reads = reads;
-        this.rows = rows;
-        this.events = events;
-        this.users = users;
-        this.conversations = conversations;
-        this.attachments = attachments;
-    }
 
     @Transactional
     public C2cChatViews.Message send(

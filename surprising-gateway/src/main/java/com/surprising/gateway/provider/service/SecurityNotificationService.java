@@ -7,6 +7,7 @@ import com.surprising.gateway.provider.repository.SecurityEmailNotificationRepos
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
@@ -15,15 +16,10 @@ import org.springframework.transaction.annotation.*;
 /** 持久意图是未投递安全通知的唯一来源；不在认证、KYC 或裁决事务中发送结果邮件。 */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class SecurityNotificationService {
     private final SecurityEmailNotificationRepository notifications;
     private final EmailMessageSender email;
-
-    public SecurityNotificationService(
-            SecurityEmailNotificationRepository notifications, EmailMessageSender email) {
-        this.notifications = notifications;
-        this.email = email;
-    }
 
     public void kycResult(KycProfile profile, String recipient) {
         String body =

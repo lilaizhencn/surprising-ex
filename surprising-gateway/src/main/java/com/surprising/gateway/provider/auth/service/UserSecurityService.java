@@ -5,10 +5,12 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class UserSecurityService {
     private static final List<Scene> DEFAULT_SCENES =
             List.of(
@@ -27,17 +29,6 @@ public class UserSecurityService {
     private final GatewayUserSecuritySceneRepository sceneRepository;
     private final TotpService totpService;
     private final PasswordHasher passwordHasher;
-
-    public UserSecurityService(
-            AuthPersistenceService persistence,
-            GatewayUserSecuritySceneRepository sceneRepository,
-            TotpService totpService,
-            PasswordHasher passwordHasher) {
-        this.persistence = persistence;
-        this.sceneRepository = sceneRepository;
-        this.totpService = totpService;
-        this.passwordHasher = passwordHasher;
-    }
 
     public UserMfaStatus status(long userId) {
         return persistence

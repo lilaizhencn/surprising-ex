@@ -7,10 +7,12 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import javax.crypto.spec.SecretKeySpec;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
+@RequiredArgsConstructor
 public class JwtTokenService {
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
@@ -21,11 +23,6 @@ public class JwtTokenService {
     private final ObjectMapper objectMapper;
     private volatile String cachedSecret;
     private volatile SecretKeySpec cachedSecretKey;
-
-    public JwtTokenService(GatewayProperties properties, ObjectMapper objectMapper) {
-        this.properties = properties;
-        this.objectMapper = objectMapper;
-    }
 
     /** 登录令牌：带用户ID、会话ID、用户名和角色，签名后不查库即可得到用户ID；是否仍有效由 Valkey 会话决定。 */
     public String createSessionToken(

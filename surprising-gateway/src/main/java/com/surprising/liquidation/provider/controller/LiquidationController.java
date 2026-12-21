@@ -6,21 +6,16 @@ import com.surprising.liquidation.provider.service.*;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequiredArgsConstructor
 public class LiquidationController {
     private final LiquidationService liquidationService;
     private final LiquidationRuntimeConfigService runtimeConfigService;
-
-    public LiquidationController(
-            LiquidationService liquidationService,
-            LiquidationRuntimeConfigService runtimeConfigService) {
-        this.liquidationService = liquidationService;
-        this.runtimeConfigService = runtimeConfigService;
-    }
 
     @GetMapping(LiquidationApiPaths.BASE_PATH + "/orders")
     public LiquidationOrderQueryResponse orders(

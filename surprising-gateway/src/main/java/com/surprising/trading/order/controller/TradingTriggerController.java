@@ -9,23 +9,17 @@ import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.trigger.model.OpenTriggerPageQuery;
 import com.surprising.trading.trigger.service.*;
 import java.util.concurrent.CompletionStage;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /** REST endpoints for trigger (stop/TP/SL/OCO) order placement, cancellation, and queries. */
 @RestController
+@RequiredArgsConstructor
 public class TradingTriggerController {
     private final OrderQueryService orderQueryService;
     private final TriggerOrderService triggerOrderService;
-
-    @Autowired
-    public TradingTriggerController(
-            OrderQueryService orderQueryService, TriggerOrderService triggerOrderService) {
-        this.orderQueryService = orderQueryService;
-        this.triggerOrderService = triggerOrderService;
-    }
 
     @PostMapping("/api/v1/trading/trigger-orders")
     public CompletionStage<TriggerOrderResponse> placeTrigger(

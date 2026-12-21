@@ -10,12 +10,14 @@ import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 审核与裁决只更改原业务对象。金额、资产及退款/收款人不来自后台表单。 */
 @Service
+@RequiredArgsConstructor
 public class C2cAdminReviewService {
     private final C2cAdminAccessService access;
     private final C2cMerchantRepository merchants;
@@ -36,37 +38,6 @@ public class C2cAdminReviewService {
     @Autowired(required = false)
     void setProfileRows(C2cProfileRepository profileRows) {
         this.profileRows = profileRows;
-    }
-
-    public C2cAdminReviewService(
-            C2cAdminAccessService access,
-            C2cMerchantRepository merchants,
-            C2cAppealRepository appeals,
-            C2cPaymentAccountRepository paymentRows,
-            C2cReportRepository reports,
-            C2cMarketService markets,
-            C2cAdsRepository adRows,
-            C2cAdService ads,
-            C2cOrdersRepository orderRows,
-            C2cOrderService orders,
-            C2cPaymentAccountService payments,
-            C2cQueryService queries,
-            ComplianceService compliance,
-            GatewayUserRepository users) {
-        this.access = access;
-        this.merchants = merchants;
-        this.appeals = appeals;
-        this.paymentRows = paymentRows;
-        this.reports = reports;
-        this.markets = markets;
-        this.adRows = adRows;
-        this.ads = ads;
-        this.orderRows = orderRows;
-        this.orders = orders;
-        this.payments = payments;
-        this.queries = queries;
-        this.compliance = compliance;
-        this.users = users;
     }
 
     @Transactional

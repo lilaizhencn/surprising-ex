@@ -4,19 +4,15 @@ import com.surprising.account.api.model.GatewayAccountModels.*;
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.product.api.*;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 提供未平仓量完整快照，其他模块只在启动或恢复时调用此入口。 */
 @Service
+@RequiredArgsConstructor
 public class AccountOpenInterestSnapshotService {
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
-
-    public AccountOpenInterestSnapshotService(
-            AccountProperties properties, AccountAeronGateway aeron) {
-        this.properties = properties;
-        this.aeron = aeron;
-    }
 
     public OpenInterestSnapshotResponse snapshot(ProductLine productLine) {
         ProductLineConfiguration.requireSame(

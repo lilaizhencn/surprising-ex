@@ -6,6 +6,7 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,6 +14,7 @@ import tools.jackson.databind.*;
 
 /** 解析请求的产品归属；任何来源冲突都拒绝，不能用头覆盖正文或批量请求中的其他产品。 */
 @Component
+@RequiredArgsConstructor
 public final class GatewayProductSelection {
     public static final String RESOLVED_PRODUCT =
             GatewayProductSelection.class.getName() + ".product";
@@ -32,11 +34,6 @@ public final class GatewayProductSelection {
                     "contract_type");
     private final GatewayProductServices products;
     private final ObjectMapper mapper;
-
-    public GatewayProductSelection(GatewayProductServices products, ObjectMapper mapper) {
-        this.products = products;
-        this.mapper = mapper;
-    }
 
     public ProductLine resolve(HttpServletRequest request, byte[] body, boolean productRequired) {
         if (request != null

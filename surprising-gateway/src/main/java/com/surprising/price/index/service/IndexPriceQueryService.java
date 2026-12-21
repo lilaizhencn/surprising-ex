@@ -4,20 +4,15 @@ import com.surprising.price.api.model.PriceApiModels.IndexPriceResponse;
 import com.surprising.price.index.repository.*;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 聚合指数价格主记录与成分明细。 */
 @Service
+@RequiredArgsConstructor
 public class IndexPriceQueryService {
     private final IndexPriceTickRepository tickRepository;
     private final IndexPriceComponentRepository componentRepository;
-
-    public IndexPriceQueryService(
-            IndexPriceTickRepository tickRepository,
-            IndexPriceComponentRepository componentRepository) {
-        this.tickRepository = tickRepository;
-        this.componentRepository = componentRepository;
-    }
 
     public List<IndexPriceResponse> history(
             String instrumentId, Instant startTime, Instant endTime, int limit) {

@@ -5,13 +5,14 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /** 合约进入 SETTLING 时清理订单并通过进程内 Spring 事件通知 InstrumentLifecycleReadinessService。 */
 @Service
+@RequiredArgsConstructor
 public class InstrumentOrderDrainService {
     private static final int BATCH_SIZE = 1000;
     private final TradingOrderProperties properties;
@@ -19,20 +20,6 @@ public class InstrumentOrderDrainService {
     private final AlgoOrderService algoOrderService;
     private final TriggerOrderService triggerOrderService;
     private final ApplicationEventPublisher eventPublisher;
-
-    @Autowired
-    public InstrumentOrderDrainService(
-            TradingOrderProperties properties,
-            OrderAdminService orderAdminService,
-            AlgoOrderService algoOrderService,
-            TriggerOrderService triggerOrderService,
-            ApplicationEventPublisher eventPublisher) {
-        this.properties = properties;
-        this.orderAdminService = orderAdminService;
-        this.algoOrderService = algoOrderService;
-        this.triggerOrderService = triggerOrderService;
-        this.eventPublisher = eventPublisher;
-    }
 
     @EventListener
     public void onInstrumentEvent(InstrumentEvent event) {

@@ -5,6 +5,7 @@ import com.surprising.candlestick.api.model.CandlestickApiModels.*;
 import com.surprising.candlestick.provider.service.*;
 import jakarta.validation.Valid;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
@@ -13,19 +14,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Validated
 @RestController
+@RequiredArgsConstructor
 public class CandlestickController {
     private final CandleQueryService candleQueryService;
     private final RecentTradeQueryService recentTradeQueryService;
     private final com.surprising.candlestick.provider.config.CandlestickProperties properties;
-
-    public CandlestickController(
-            CandleQueryService candleQueryService,
-            RecentTradeQueryService recentTradeQueryService,
-            com.surprising.candlestick.provider.config.CandlestickProperties properties) {
-        this.candleQueryService = candleQueryService;
-        this.recentTradeQueryService = recentTradeQueryService;
-        this.properties = properties;
-    }
 
     @GetMapping(CandlestickApiPaths.BASE_PATH + "/trades/recent")
     public java.util.Map<String, ?> recentTrades(

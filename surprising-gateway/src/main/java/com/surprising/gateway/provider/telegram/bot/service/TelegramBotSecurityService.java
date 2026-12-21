@@ -7,19 +7,14 @@ import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.repository.TelegramBotSecurityRepository;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class TelegramBotSecurityService {
     private final TelegramBotSecurityRepository repository;
     private final SensitiveActionVerificationService verificationService;
-
-    public TelegramBotSecurityService(
-            TelegramBotSecurityRepository repository,
-            SensitiveActionVerificationService verificationService) {
-        this.repository = repository;
-        this.verificationService = verificationService;
-    }
 
     public TelegramSecuritySettings getSettings(long userId) {
         return repository

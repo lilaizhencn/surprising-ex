@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * text.
  */
 @Service
+@RequiredArgsConstructor
 public class LegalCmsService {
     private final LegalRevisionRepository revisions;
     private final LegalTranslationRepository translations;
@@ -28,21 +30,6 @@ public class LegalCmsService {
     private final ContentMediaService media;
     private final AuthService auth;
     private final AdminApprovalService approvals;
-
-    public LegalCmsService(
-            LegalRevisionRepository revisions,
-            LegalTranslationRepository translations,
-            LegalAuditRepository audit,
-            ContentMediaService media,
-            AuthService auth,
-            AdminApprovalService approvals) {
-        this.revisions = revisions;
-        this.translations = translations;
-        this.audit = audit;
-        this.media = media;
-        this.auth = auth;
-        this.approvals = approvals;
-    }
 
     public AdminPage list(String authorization, int offset, int limit) {
         admin(authorization, "admin.legal.read");

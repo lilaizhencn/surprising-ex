@@ -4,6 +4,7 @@ import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -12,14 +13,10 @@ import tools.jackson.databind.ObjectMapper;
  * transaction.
  */
 @Repository
+@RequiredArgsConstructor
 public class LegalAuditRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-
-    public LegalAuditRepository(JpaSqlOperations jdbc, ObjectMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
-    }
 
     public void append(Revision revision, String action, long actor, String reason, Instant now) {
         jdbc.update(

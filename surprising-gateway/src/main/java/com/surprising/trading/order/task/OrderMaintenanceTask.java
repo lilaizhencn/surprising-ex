@@ -1,20 +1,16 @@
 package com.surprising.trading.order.task;
 
 import com.surprising.trading.order.service.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** 订单模块定时任务入口，只负责调用订单服务层。 */
 @Component
+@RequiredArgsConstructor
 public class OrderMaintenanceTask {
     private final AlgoOrderService algoOrderService;
     private final CancelAllAfterService cancelAllAfterService;
-
-    public OrderMaintenanceTask(
-            AlgoOrderService algoOrderService, CancelAllAfterService cancelAllAfterService) {
-        this.algoOrderService = algoOrderService;
-        this.cancelAllAfterService = cancelAllAfterService;
-    }
 
     @Scheduled(fixedDelayString = "${surprising.trading.order.algo.scan-delay-ms:1000}")
     public void scanAlgoOrders() {

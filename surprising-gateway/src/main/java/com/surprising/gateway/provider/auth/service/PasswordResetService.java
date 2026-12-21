@@ -9,10 +9,12 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class PasswordResetService {
     private static final String PURPOSE = "PASSWORD_RESET";
     private final GatewayProperties properties;
@@ -20,19 +22,6 @@ public class PasswordResetService {
     private final GatewayAuthChallengeRepository challenges;
     private final EmailMessageSender sender;
     private final PasswordHasher passwordHasher;
-
-    public PasswordResetService(
-            GatewayProperties properties,
-            AuthPersistenceService persistence,
-            GatewayAuthChallengeRepository challenges,
-            EmailMessageSender sender,
-            PasswordHasher passwordHasher) {
-        this.properties = properties;
-        this.persistence = persistence;
-        this.challenges = challenges;
-        this.sender = sender;
-        this.passwordHasher = passwordHasher;
-    }
 
     @Transactional
     public ResetResult requestPasswordReset(String identifier, String requestIp, Instant now) {

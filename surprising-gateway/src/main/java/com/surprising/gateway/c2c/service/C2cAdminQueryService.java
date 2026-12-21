@@ -8,12 +8,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合后台当前页及市场信息；参数格式在Controller校验，Repository不再构造HTTP响应。 */
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class C2cAdminQueryService {
     private final C2cMerchantRepository merchants;
     private final C2cPaymentAccountRepository payments;
@@ -23,25 +25,6 @@ public class C2cAdminQueryService {
     private final C2cAppealRepository appeals;
     private final C2cReportRepository reports;
     private final C2cMarketRepository markets;
-
-    public C2cAdminQueryService(
-            C2cMerchantRepository merchants,
-            C2cPaymentAccountRepository payments,
-            C2cAdsRepository ads,
-            C2cOrdersRepository orders,
-            C2cFundsRepository funds,
-            C2cAppealRepository appeals,
-            C2cReportRepository reports,
-            C2cMarketRepository markets) {
-        this.merchants = merchants;
-        this.payments = payments;
-        this.ads = ads;
-        this.orders = orders;
-        this.funds = funds;
-        this.appeals = appeals;
-        this.reports = reports;
-        this.markets = markets;
-    }
 
     public C2cPage<C2cAdminViews.Merchant> merchants(
             String status, Long userId, int limit, int offset) {

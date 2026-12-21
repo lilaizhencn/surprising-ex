@@ -11,13 +11,14 @@ import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramWithdrawHandler {
     private final CustodyWithdrawalService withdrawalService;
     private final TelegramAuthHandler authHandler;
@@ -25,22 +26,6 @@ public class TelegramWithdrawHandler {
     private final TelegramBotSecurityService securityService;
     private final TelegramBotClient botClient;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
-
-    @Autowired
-    public TelegramWithdrawHandler(
-            CustodyWithdrawalService withdrawalService,
-            TelegramAuthHandler authHandler,
-            TelegramSessionService sessionService,
-            TelegramBotSecurityService securityService,
-            TelegramBotClient botClient,
-            EmergencyWithdrawalCircuitBreaker circuitBreaker) {
-        this.withdrawalService = withdrawalService;
-        this.authHandler = authHandler;
-        this.sessionService = sessionService;
-        this.securityService = securityService;
-        this.botClient = botClient;
-        this.circuitBreaker = circuitBreaker;
-    }
 
     public void renderChainSelection(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());

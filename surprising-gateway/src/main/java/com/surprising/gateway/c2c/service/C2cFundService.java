@@ -9,21 +9,16 @@ import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 原指令逐步续办；任何未知结果都维持在途，绝不生成另一个扣款/退款身份。 */
 @Service
+@RequiredArgsConstructor
 public class C2cFundService {
     private final C2cFundsRepository intents;
     private final GatewayProductServices products;
     private final C2cMarketService markets;
-
-    public C2cFundService(
-            C2cFundsRepository intents, GatewayProductServices products, C2cMarketService markets) {
-        this.intents = intents;
-        this.products = products;
-        this.markets = markets;
-    }
 
     public C2cFundsRepository.Intent resume(UUID id) {
         var intent = intents.get(id);

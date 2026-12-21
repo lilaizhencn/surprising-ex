@@ -4,27 +4,18 @@ import com.surprising.gateway.c2c.model.C2cChatViews;
 import com.surprising.gateway.c2c.model.C2cModels.*;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 只能由订单进入证据；敏感读取及客服回复与必需审计一起提交。 */
 @Service
+@RequiredArgsConstructor
 public class C2cAdminChatService {
     private final C2cAdminAccessService access;
     private final C2cOrdersRepository orders;
     private final C2cMessageService messages;
     private final C2cAttachmentService attachments;
-
-    public C2cAdminChatService(
-            C2cAdminAccessService access,
-            C2cOrdersRepository orders,
-            C2cMessageService messages,
-            C2cAttachmentService attachments) {
-        this.access = access;
-        this.orders = orders;
-        this.messages = messages;
-        this.attachments = attachments;
-    }
 
     @Transactional
     public C2cChatViews.Page history(

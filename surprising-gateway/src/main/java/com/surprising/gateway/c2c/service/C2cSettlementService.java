@@ -4,6 +4,7 @@ import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cSettlementService {
     private final C2cFundsRepository intents;
     private final C2cFundService funds;
@@ -21,25 +23,6 @@ public class C2cSettlementService {
     private final C2cOrderService orders;
     private final C2cSubmissions submissions;
     private final GatewayProductServices products;
-
-    public C2cSettlementService(
-            C2cFundsRepository intents,
-            C2cFundService funds,
-            C2cAdsRepository adRows,
-            C2cAdService ads,
-            C2cOrdersRepository orderRows,
-            C2cOrderService orders,
-            C2cSubmissions submissions,
-            GatewayProductServices products) {
-        this.intents = intents;
-        this.funds = funds;
-        this.adRows = adRows;
-        this.ads = ads;
-        this.orderRows = orderRows;
-        this.orders = orders;
-        this.submissions = submissions;
-        this.products = products;
-    }
 
     public void settle() {
         // 关闭市场只停止新订单，已收款订单与在途资金仍须续办。

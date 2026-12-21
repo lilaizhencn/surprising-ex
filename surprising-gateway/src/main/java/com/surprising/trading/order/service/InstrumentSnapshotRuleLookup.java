@@ -7,19 +7,15 @@ import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.OrderDomainModels.InstrumentRule;
 import java.util.Optional;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 直接从本地合约 JVM 快照读取下单规则。 */
 @Service
+@RequiredArgsConstructor
 public class InstrumentSnapshotRuleLookup {
     private final TradingOrderProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
-
-    public InstrumentSnapshotRuleLookup(
-            TradingOrderProperties properties, InstrumentSnapshotCache snapshotCache) {
-        this.properties = properties;
-        this.snapshotCache = snapshotCache;
-    }
 
     public Optional<InstrumentRule> currentRule(String instrumentId) {
         var productLine = properties.getProductLine();

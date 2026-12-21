@@ -11,18 +11,15 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 public class MfaRecoveryController {
     private final AuthService auth;
     private final MfaRecoveryService recovery;
-
-    public MfaRecoveryController(AuthService auth, MfaRecoveryService recovery) {
-        this.auth = auth;
-        this.recovery = recovery;
-    }
 
     @PostMapping("/api/v1/security/mfa/recovery/challenge")
     public MfaRecoveryService.RecoveryChallenge issue(

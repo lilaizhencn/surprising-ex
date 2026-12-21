@@ -8,10 +8,12 @@ import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class SensitiveActionVerificationService {
     private static final String PURPOSE = "SENSITIVE_ACTION";
     private static final Set<String> MANDATORY_SCENES = Set.of("WITHDRAWAL", "API_WITHDRAWAL");
@@ -22,21 +24,6 @@ public class SensitiveActionVerificationService {
     private final GatewayAuthChallengeRepository challengeRepository;
     private final EmailMessageSender sender;
     private final TotpService totpService;
-
-    public SensitiveActionVerificationService(
-            GatewayProperties properties,
-            AuthPersistenceService persistence,
-            UserSecurityService securityService,
-            GatewayAuthChallengeRepository challengeRepository,
-            EmailMessageSender sender,
-            TotpService totpService) {
-        this.properties = properties;
-        this.persistence = persistence;
-        this.securityService = securityService;
-        this.challengeRepository = challengeRepository;
-        this.sender = sender;
-        this.totpService = totpService;
-    }
 
     @Transactional
     public IssuedChallenge issue(long userId, String sceneCode, String requestIp, Instant now) {

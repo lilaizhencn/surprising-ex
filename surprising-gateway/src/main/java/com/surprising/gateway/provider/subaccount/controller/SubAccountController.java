@@ -9,20 +9,17 @@ import com.surprising.gateway.provider.subaccount.model.SubAccountModels.*;
 import com.surprising.gateway.provider.subaccount.service.SubAccountService;
 import jakarta.validation.Valid;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/sub-account")
+@RequiredArgsConstructor
 public class SubAccountController {
     private final SubAccountService subAccountService;
     private final AuthService authService;
-
-    public SubAccountController(SubAccountService subAccountService, AuthService authService) {
-        this.subAccountService = subAccountService;
-        this.authService = authService;
-    }
 
     @PostMapping("/create")
     public SubAccountRecord create(

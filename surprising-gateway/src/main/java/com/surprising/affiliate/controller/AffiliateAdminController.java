@@ -6,28 +6,19 @@ import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.product.api.ProductLine;
 import jakarta.validation.Valid;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/admin/affiliate")
+@RequiredArgsConstructor
 public class AffiliateAdminController {
     private final AuthService auth;
     private final AffiliateService service;
     private final AffiliateQueryService queries;
     private final AffiliateSettlementService settlement;
-
-    public AffiliateAdminController(
-            AuthService auth,
-            AffiliateService service,
-            AffiliateQueryService queries,
-            AffiliateSettlementService settlement) {
-        this.auth = auth;
-        this.service = service;
-        this.queries = queries;
-        this.settlement = settlement;
-    }
 
     @GetMapping
     public Map<String, Object> overview(

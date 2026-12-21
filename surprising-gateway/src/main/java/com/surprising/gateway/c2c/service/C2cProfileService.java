@@ -15,11 +15,13 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合本人设置、关系、举报与通知；用户锁保护配额，资金展示只派生已确认意图。 */
 @Service
+@RequiredArgsConstructor
 public class C2cProfileService {
     private final C2cAccessService access;
     private final ComplianceService compliance;
@@ -35,37 +37,6 @@ public class C2cProfileService {
     private final C2cPriceAlertRepository alerts;
     private final C2cNotificationRepository notifications;
     private final C2cFundsRepository funds;
-
-    public C2cProfileService(
-            C2cAccessService access,
-            ComplianceService compliance,
-            GatewayUserRepository users,
-            C2cOrdersRepository orders,
-            C2cMarketService markets,
-            C2cProfileRepository profiles,
-            C2cSecurityGrantRepository grants,
-            C2cMerchantRepository merchants,
-            C2cQuickReplyRepository replies,
-            C2cRelationRepository relations,
-            C2cReportRepository reports,
-            C2cPriceAlertRepository alerts,
-            C2cNotificationRepository notifications,
-            C2cFundsRepository funds) {
-        this.access = access;
-        this.compliance = compliance;
-        this.users = users;
-        this.orders = orders;
-        this.markets = markets;
-        this.profiles = profiles;
-        this.grants = grants;
-        this.merchants = merchants;
-        this.replies = replies;
-        this.relations = relations;
-        this.reports = reports;
-        this.alerts = alerts;
-        this.notifications = notifications;
-        this.funds = funds;
-    }
 
     public Map<String, Object> me(JwtPrincipal user) {
         var view = profileView(profile(user.userId(), false), user.userId());

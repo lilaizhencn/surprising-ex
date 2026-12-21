@@ -8,21 +8,17 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 
 /** 登录因素的绑定入口；必须验证已有全部因素及新联系方式，成功后才启用。 */
 @RestController
 @RequestMapping("/api/v1/security/login-verification")
+@RequiredArgsConstructor
 public class LoginVerificationSettingsController {
     private final AuthService auth;
     private final LoginVerificationService verification;
-
-    public LoginVerificationSettingsController(
-            AuthService auth, LoginVerificationService verification) {
-        this.auth = auth;
-        this.verification = verification;
-    }
 
     @GetMapping
     public List<Setting> methods(@CurrentUser long userId) {

@@ -7,27 +7,18 @@ import com.surprising.gateway.provider.exception.GatewayExceptions.AdminApproval
 import com.surprising.trading.api.utils.*;
 import java.time.*;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合后台身份、审批和操作审计仓储，统一承载后台审批业务规则。 */
 @Service
+@RequiredArgsConstructor
 public class AdminApprovalService {
     private final AuthService authService;
     private final AdminAuditRepository auditRepository;
     private final AdminApprovalRepository approvalRepository;
     private final GatewayProperties properties;
-
-    public AdminApprovalService(
-            AuthService authService,
-            AdminAuditRepository auditRepository,
-            AdminApprovalRepository approvalRepository,
-            GatewayProperties properties) {
-        this.authService = authService;
-        this.auditRepository = auditRepository;
-        this.approvalRepository = approvalRepository;
-        this.properties = properties;
-    }
 
     public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogs(
             String authorization,

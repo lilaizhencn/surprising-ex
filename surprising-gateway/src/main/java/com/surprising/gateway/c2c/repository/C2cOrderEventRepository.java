@@ -7,19 +7,16 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
 /** 只访问 c2c_order_events；由订单Service在状态变更的同一事务中追加时间线。 */
 @Repository
+@RequiredArgsConstructor
 public class C2cOrderEventRepository {
     private final JpaSqlOperations jdbc;
     private final ObjectMapper json;
-
-    public C2cOrderEventRepository(JpaSqlOperations jdbc, ObjectMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
-    }
 
     public List<C2cOrderEvent> forOrder(UUID orderId) {
         return jdbc.query(

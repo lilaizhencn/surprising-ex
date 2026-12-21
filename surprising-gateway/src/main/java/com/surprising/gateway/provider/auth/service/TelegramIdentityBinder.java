@@ -4,6 +4,7 @@ import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.state.*;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -15,25 +16,13 @@ import org.springframework.transaction.support.*;
 /** 只在 subject 尚未绑定时进入。查找不加锁；并发注册靠主键冲突后回读已有记录。 */
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramIdentityBinder {
     private final TelegramIdentityRepository identities;
     private final AuthPersistenceService users;
     private final GatewayUserRepository userRows;
     private final AuthState authState;
     private final AuthStateSync sync;
-
-    public TelegramIdentityBinder(
-            TelegramIdentityRepository identities,
-            AuthPersistenceService users,
-            GatewayUserRepository userRows,
-            AuthState authState,
-            AuthStateSync sync) {
-        this.identities = identities;
-        this.users = users;
-        this.userRows = userRows;
-        this.authState = authState;
-        this.sync = sync;
-    }
 
     @Transactional
     public long bind(String subject, String nicknameIfNew) {

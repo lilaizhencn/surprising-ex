@@ -8,12 +8,14 @@ import com.surprising.gateway.c2c.service.*;
 import com.surprising.gateway.c2c.utils.C2cMoney;
 import java.text.Normalizer;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/c2c")
 @ConditionalOnProperty(name = "surprising.c2c.enabled", havingValue = "true")
+@RequiredArgsConstructor
 public class C2cMeController {
     public record Settings(
             String revision,
@@ -75,11 +77,6 @@ public class C2cMeController {
                             "验证码只填写在平台安全验证表单，不在聊天中提供给交易对手。放币前以实际账户到账为准。"));
     private final C2cAccessService access;
     private final C2cProfileService profiles;
-
-    public C2cMeController(C2cAccessService access, C2cProfileService profiles) {
-        this.access = access;
-        this.profiles = profiles;
-    }
 
     @GetMapping("/me")
     public Map<String, Object> me(

@@ -8,28 +8,17 @@ import com.surprising.gateway.provider.telegram.bot.model.TelegramBotModels.*;
 import com.surprising.gateway.provider.telegram.bot.model.keyboard.TelegramKeyboardModels.TelegramInlineKeyboardMarkup;
 import com.surprising.gateway.provider.telegram.bot.service.*;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class TelegramSettingsHandler {
     private final TelegramAuthHandler authHandler;
     private final TelegramBotSecurityService securityService;
     private final TelegramSessionService sessionService;
     private final TelegramBotClient botClient;
     private final TelegramI18nService i18n;
-
-    public TelegramSettingsHandler(
-            TelegramAuthHandler authHandler,
-            TelegramBotSecurityService securityService,
-            TelegramSessionService sessionService,
-            TelegramBotClient botClient,
-            TelegramI18nService i18n) {
-        this.authHandler = authHandler;
-        this.securityService = securityService;
-        this.sessionService = sessionService;
-        this.botClient = botClient;
-        this.i18n = i18n;
-    }
 
     public void renderSettings(long chatId, Long messageId, TelegramUser tgUser) {
         long userId = authHandler.resolveUserId(tgUser);

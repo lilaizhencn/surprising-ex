@@ -5,26 +5,17 @@ import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.repository.OrderFeeRepository;
 import jakarta.annotation.PostConstruct;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /** 订单模块启动时从费率事实表恢复本产品线的 JVM 快照。 */
 @Service
+@RequiredArgsConstructor
 public class FeeScheduleSnapshotInitializer {
     private final TradingOrderProperties properties;
     private final OrderFeeRepository repository;
     private final FeeScheduleSnapshotCache cache;
     private final FeePolicyCoreImporter coreImporter;
-
-    public FeeScheduleSnapshotInitializer(
-            TradingOrderProperties properties,
-            OrderFeeRepository repository,
-            FeeScheduleSnapshotCache cache,
-            FeePolicyCoreImporter coreImporter) {
-        this.properties = properties;
-        this.repository = repository;
-        this.cache = cache;
-        this.coreImporter = coreImporter;
-    }
 
     @PostConstruct
     public void initialize() {

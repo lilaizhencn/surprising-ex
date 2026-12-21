@@ -14,12 +14,13 @@ import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery
 import com.surprising.trading.order.repository.*;
 import java.time.Instant;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Read/query projection service for orders, fills, metrics, and command receipts. */
 @Service
+@RequiredArgsConstructor
 public class OrderQueryService {
     private final TradingOrderProperties properties;
     private final OrderAeronGateway aeron;
@@ -27,22 +28,6 @@ public class OrderQueryService {
     private final TradingMetricsService tradingMetrics;
     private final TradeProjectionRepository tradeProjection;
     private final ValkeyUserQueries realtimeQueries;
-
-    @Autowired
-    public OrderQueryService(
-            TradingOrderProperties properties,
-            OrderAeronGateway aeron,
-            AeronOrderProjectionRepository aeronOrderProjection,
-            TradingMetricsService tradingMetrics,
-            TradeProjectionRepository tradeProjection,
-            ValkeyUserQueries realtimeQueries) {
-        this.properties = properties;
-        this.aeron = aeron;
-        this.aeronOrderProjection = aeronOrderProjection;
-        this.tradingMetrics = tradingMetrics;
-        this.tradeProjection = tradeProjection;
-        this.realtimeQueries = realtimeQueries;
-    }
 
     public ObjectNode tradingMetrics(int window, int limit, ProductLine requestedProduct) {
         var product = currentProductLine();

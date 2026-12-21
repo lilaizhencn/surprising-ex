@@ -4,22 +4,17 @@ import com.surprising.price.api.PriceApiPaths;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.mark.service.MarkPriceQueryService;
 import java.time.Instant;
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequiredArgsConstructor
 public class MarkPriceController {
     private final MarkPriceQueryService queryService;
     private final com.surprising.price.mark.service.MarkPriceService prices;
-
-    public MarkPriceController(
-            MarkPriceQueryService queryService,
-            com.surprising.price.mark.service.MarkPriceService prices) {
-        this.queryService = queryService;
-        this.prices = prices;
-    }
 
     @GetMapping(PriceApiPaths.MARK_BASE_PATH + "/latest")
     public MarkPriceResponse latestMarkPrice(@RequestParam("instrumentId") String instrumentId) {

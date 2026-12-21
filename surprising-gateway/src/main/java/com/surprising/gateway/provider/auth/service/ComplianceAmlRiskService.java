@@ -5,28 +5,19 @@ import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 负责合规风险标签（RiskTag）与反洗钱案件（AML Case）的查询及管理操作。 */
 @Service
+@RequiredArgsConstructor
 public class ComplianceAmlRiskService {
     private final ComplianceRiskTagRepository riskTagRepository;
     private final ComplianceAmlCaseRepository amlCaseRepository;
     private final AdminAuthService adminAuthService;
     private final AdminApprovalService approvalService;
-
-    public ComplianceAmlRiskService(
-            ComplianceRiskTagRepository riskTagRepository,
-            ComplianceAmlCaseRepository amlCaseRepository,
-            AdminAuthService adminAuthService,
-            AdminApprovalService approvalService) {
-        this.riskTagRepository = riskTagRepository;
-        this.amlCaseRepository = amlCaseRepository;
-        this.adminAuthService = adminAuthService;
-        this.approvalService = approvalService;
-    }
 
     @Transactional
     public RiskTag adminCreateRiskTag(

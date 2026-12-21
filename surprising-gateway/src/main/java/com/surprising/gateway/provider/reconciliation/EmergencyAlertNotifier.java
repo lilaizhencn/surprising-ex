@@ -4,22 +4,19 @@ import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class EmergencyAlertNotifier {
     private static final DateTimeFormatter TIME_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.of("UTC"));
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
-
-    public EmergencyAlertNotifier(TelegramBotClient botClient, TelegramBotProperties properties) {
-        this.botClient = botClient;
-        this.properties = properties;
-    }
 
     public void broadcastFundCheckAlert(FundCheckResult result) {
         String timeStr = TIME_FMT.format(result.executionTime());

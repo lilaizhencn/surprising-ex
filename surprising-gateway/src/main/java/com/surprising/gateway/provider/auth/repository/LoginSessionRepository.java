@@ -7,6 +7,7 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.dao.DataAccessException;
@@ -19,6 +20,7 @@ import org.springframework.transaction.support.*;
 /** 登录会话只存 Valkey。索引有序分页，单用户最多 100 个活跃会话；Postgres 只留操作记录。 */
 @Repository
 @Slf4j
+@RequiredArgsConstructor
 public class LoginSessionRepository {
     private static final String ALL = "auth:sessions";
     private static final String EXPIRY = "auth:sessions:expiry";
@@ -72,13 +74,6 @@ public class LoginSessionRepository {
     private final AuthState state;
     private final GatewaySessionAuditRepository logs;
     private volatile long cleanupRetryAt;
-
-    public LoginSessionRepository(
-            StringRedisTemplate redis, AuthState state, GatewaySessionAuditRepository logs) {
-        this.redis = redis;
-        this.state = state;
-        this.logs = logs;
-    }
 
     /** 事务提交后才创建会话；登录业务回滚时不会留下可用会话。 */
     public long create(

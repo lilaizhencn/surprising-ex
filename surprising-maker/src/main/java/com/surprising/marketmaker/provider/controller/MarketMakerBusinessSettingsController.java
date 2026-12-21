@@ -7,6 +7,7 @@ import com.surprising.marketmaker.provider.store.MarketMakerBusinessSettingsStor
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,22 +15,12 @@ import tools.jackson.databind.ObjectMapper;
 
 @RestController
 @RequestMapping("/api/v1/admin/market-maker/business-settings")
+@RequiredArgsConstructor
 public class MarketMakerBusinessSettingsController {
     private final MarketMakerBusinessSettingsService service;
     private final MarketMakerProperties properties;
     private final Validator validator;
     private final ObjectMapper json;
-
-    public MarketMakerBusinessSettingsController(
-            MarketMakerBusinessSettingsService service,
-            MarketMakerProperties properties,
-            Validator validator,
-            ObjectMapper json) {
-        this.service = service;
-        this.properties = properties;
-        this.validator = validator;
-        this.json = json;
-    }
 
     @GetMapping
     public MarketMakerBusinessSettingsStore.Settings get(

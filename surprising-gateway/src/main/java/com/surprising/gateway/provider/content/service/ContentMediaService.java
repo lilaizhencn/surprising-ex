@@ -12,6 +12,7 @@ import java.nio.file.*;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
 import org.slf4j.*;
@@ -21,22 +22,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class ContentMediaService {
     private final AuthService auth;
     private final ContentMediaRepository repository;
     private final ContentR2Storage storage;
     private final ContentMediaReferenceRepository references;
-
-    public ContentMediaService(
-            AuthService auth,
-            ContentMediaRepository repository,
-            ContentR2Storage storage,
-            ContentMediaReferenceRepository references) {
-        this.auth = auth;
-        this.repository = repository;
-        this.storage = storage;
-        this.references = references;
-    }
 
     /** Caller writes the article and these references in the same transaction. */
     @org.springframework.transaction.annotation.Transactional

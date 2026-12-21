@@ -7,6 +7,7 @@ import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** 后台保存接入意图；后台任务异步初始化，响应不会把“已保存”误报为“已接入”。 */
 @RestController
 @RequestMapping("/api/v1/admin/product-lines")
+@RequiredArgsConstructor
 public class AdminProductLinesController {
     public record Status(
             GatewayProductSetting configuration, String runtimeStatus, String message) {}
@@ -21,13 +23,6 @@ public class AdminProductLinesController {
     private final AuthService auth;
     private final GatewayProductSettings settings;
     private final GatewayProductServices products;
-
-    public AdminProductLinesController(
-            AuthService auth, GatewayProductSettings settings, GatewayProductServices products) {
-        this.auth = auth;
-        this.settings = settings;
-        this.products = products;
-    }
 
     @GetMapping
     public List<Status> list(@RequestHeader("Authorization") String authorization) {

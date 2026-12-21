@@ -3,6 +3,7 @@ package com.surprising.price.mark.service;
 import com.surprising.price.common.*;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import java.time.Duration;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -11,19 +12,11 @@ import org.springframework.stereotype.Service;
  * <p>底层 Repository 均保持单表职责，跨存储能力由本服务统一编排。
  */
 @Service
+@RequiredArgsConstructor
 public class MarkPriceCoordinationService {
     private final PriceLeaseRepository leaseRepository;
     private final PriceSequenceRepository sequenceRepository;
     private final MarkPriceEncodingService encodingService;
-
-    public MarkPriceCoordinationService(
-            PriceLeaseRepository leaseRepository,
-            PriceSequenceRepository sequenceRepository,
-            MarkPriceEncodingService encodingService) {
-        this.leaseRepository = leaseRepository;
-        this.sequenceRepository = sequenceRepository;
-        this.encodingService = encodingService;
-    }
 
     public long nextSequence(String module, String instrumentId) {
         return sequenceRepository.next(module, instrumentId);

@@ -15,26 +15,17 @@ import jakarta.validation.Valid;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@RequiredArgsConstructor
 public class TradingController {
     private final OrderService orderService;
     private final OrderQueryService orderQueryService;
     private final CancelAllAfterService cancelAllAfterService;
-
-    @Autowired
-    public TradingController(
-            OrderService orderService,
-            OrderQueryService orderQueryService,
-            CancelAllAfterService cancelAllAfterService) {
-        this.orderService = orderService;
-        this.orderQueryService = orderQueryService;
-        this.cancelAllAfterService = cancelAllAfterService;
-    }
 
     @GetMapping("/api/v1/trading/orders/trades")
     public ResponseEntity<TradeFillQueryResponse> ownFills(

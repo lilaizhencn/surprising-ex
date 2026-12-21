@@ -4,22 +4,17 @@ import com.surprising.gateway.provider.config.GatewayProperties.BackendRoute;
 import com.surprising.gateway.provider.model.GatewayModels.SystemHealthItem;
 import java.net.URI;
 import java.time.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.*;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.*;
 
 /** 负责本地 Actuator 与外部健康端点的实际探测；不承担权限、目标去重和结果聚合。 */
 @Component
+@RequiredArgsConstructor
 public class SystemHealthClient {
     private final RestClient restClient;
     private final org.springframework.boot.health.actuate.endpoint.HealthEndpoint healthEndpoint;
-
-    public SystemHealthClient(
-            RestClient restClient,
-            org.springframework.boot.health.actuate.endpoint.HealthEndpoint healthEndpoint) {
-        this.restClient = restClient;
-        this.healthEndpoint = healthEndpoint;
-    }
 
     public SystemHealthItem probe(
             String routeType, String service, BackendRoute route, String baseUrl) {

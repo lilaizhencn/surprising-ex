@@ -15,12 +15,14 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Component;
 
 @Component
 @Slf4j
+@RequiredArgsConstructor
 public class TelegramTradeHandler {
     private static final List<ProductLine> TRADE_LINES =
             List.of(ProductLine.LINEAR_PERPETUAL, ProductLine.SPOT);
@@ -31,23 +33,6 @@ public class TelegramTradeHandler {
     private final TelegramBotClient botClient;
     private final TelegramBotProperties properties;
     private final TelegramI18nService i18n;
-
-    public TelegramTradeHandler(
-            GatewayProductServices products,
-            TelegramAuthHandler authHandler,
-            TelegramSessionService sessionService,
-            TelegramBotSecurityService securityService,
-            TelegramBotClient botClient,
-            TelegramBotProperties properties,
-            TelegramI18nService i18n) {
-        this.products = products;
-        this.authHandler = authHandler;
-        this.sessionService = sessionService;
-        this.securityService = securityService;
-        this.botClient = botClient;
-        this.properties = properties;
-        this.i18n = i18n;
-    }
 
     public void renderTradeCenter(long chatId, Long messageId, TelegramUser tgUser) {
         sessionService.clearState(tgUser.id());

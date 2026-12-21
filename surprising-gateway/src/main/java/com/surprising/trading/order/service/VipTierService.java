@@ -10,12 +10,14 @@ import com.surprising.trading.order.model.VipTierModels.*;
 import com.surprising.trading.order.repository.TradeProjectionRepository;
 import java.time.Instant;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
 import org.springframework.stereotype.Service;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class VipTierService {
 
     public record AdminUserVipStatus(
@@ -32,13 +34,6 @@ public class VipTierService {
 
     private final TradeProjectionRepository tradeProjectionRepository;
     private final TradingFeeService tradingFeeService;
-
-    public VipTierService(
-            TradeProjectionRepository tradeProjectionRepository,
-            TradingFeeService tradingFeeService) {
-        this.tradeProjectionRepository = tradeProjectionRepository;
-        this.tradingFeeService = tradingFeeService;
-    }
 
     public List<VipTierDefinition> getVipTiers() {
         return VipTierModels.VIP_TIERS;
