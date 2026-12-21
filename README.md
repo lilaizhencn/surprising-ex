@@ -4,6 +4,14 @@
 
 Surprising EX is a Java exchange backend built on an Aeron Cluster trading core. Each product line runs an isolated state machine with its own ordered command log, instruments, account state, matching books, and recovery data.
 
+## Client Applications
+
+| Application | Repository | Local path when cloned alongside `surprising-ex` |
+| --- | --- | --- |
+| Trading web app | [surprising-ex-web](https://github.com/lilaizhencn/surprising-ex-web) | `../surprising-ex-web/` |
+| Admin console | [surprising-admin-web](https://github.com/lilaizhencn/surprising-admin-web) | `../surprising-admin-web/` |
+| Mobile app (iOS and Android) | [surprising-client](https://github.com/lilaizhencn/surprising-client) | `../surprising-client/` |
+
 ## Product Lines
 
 | Product | Core Scope |
