@@ -17,6 +17,36 @@ import org.mockito.ArgumentCaptor;
 class BracketOrderDispatcherTest {
 
     @Test
+    void stopLossStillUsesTheSameGroupWhenTakeProfitFails() {
+        var triggers = mock(TriggerOrderService.class);
+        var request = mock(PlaceOrderRequest.class);
+        var response = mock(OrderResponse.class);
+        when(request.hasBracketOrders()).thenReturn(true);
+        when(request.clientOrderId()).thenReturn("entry");
+        when(request.side()).thenReturn(OrderSide.BUY);
+        when(request.takeProfitPriceTicks()).thenReturn(110L);
+        when(request.stopLossPriceTicks()).thenReturn(90L);
+        when(request.tpSlPriceSource()).thenReturn(TriggerPriceSource.INDEX);
+        when(response.executedQuantitySteps()).thenReturn(3L);
+        when(response.status()).thenReturn(OrderStatus.FILLED);
+        when(triggers.place(any()))
+                .thenThrow(new IllegalStateException("TP rejected"))
+                .thenReturn(null);
+
+        new BracketOrderDispatcher(triggers).registerBracket(request, response);
+
+        var captor = ArgumentCaptor.forClass(PlaceTriggerOrderRequest.class);
+        verify(triggers, times(2)).place(captor.capture());
+        var tp = captor.getAllValues().getFirst();
+        var sl = captor.getAllValues().getLast();
+        assertEquals(TriggerOrderType.TAKE_PROFIT, tp.triggerType());
+        assertEquals(TriggerOrderType.STOP_LOSS, sl.triggerType());
+        assertEquals(tp.ocoGroupId(), sl.ocoGroupId());
+        assertEquals(TriggerPriceSource.INDEX, sl.priceSource());
+        assertEquals(3L, sl.quantitySteps());
+    }
+
+    @Test
     @DisplayName("主订单即时成交时自动部署止盈和止损触发单")
     void shouldDeployBracketTriggersOnImmediateFill() {
         TriggerOrderService triggerService = mock(TriggerOrderService.class);

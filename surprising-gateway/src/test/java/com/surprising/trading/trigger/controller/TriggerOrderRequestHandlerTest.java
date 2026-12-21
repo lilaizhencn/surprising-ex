@@ -209,10 +209,14 @@ class TriggerOrderRequestHandlerTest {
                 OrderSide.BUY,
                 TriggerOrderType.STOP_LOSS,
                 60_000L,
+                null,
+                null,
                 OrderType.LIMIT,
                 TimeInForce.GTC,
                 60_000L,
                 1L,
+                null,
+                null,
                 null,
                 null);
     }

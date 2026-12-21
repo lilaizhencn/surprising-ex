@@ -261,12 +261,15 @@ class TriggerOrderIdentityTest {
                 OrderSide.SELL,
                 type,
                 triggerPrice,
+                null,
+                null,
                 OrderType.MARKET,
                 TimeInForce.IOC,
                 0L,
                 10L,
                 MarginMode.CROSS,
                 PositionSide.NET,
+                null,
                 null);
     }
 
@@ -285,12 +288,15 @@ class TriggerOrderIdentityTest {
                 OrderSide.SELL,
                 TriggerOrderType.TAKE_PROFIT,
                 70_000L,
+                null,
+                null,
                 OrderType.MARKET,
                 TimeInForce.IOC,
                 0L,
                 10L,
                 MarginMode.CROSS,
                 PositionSide.NET,
+                null,
                 null);
     }
 }
