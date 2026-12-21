@@ -1,13 +1,9 @@
 package com.surprising.price.index.repository;
 
 import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.index.repository.IndexPriceTickRepository.TickKey;
 import com.surprising.trading.api.utils.Guards;
-import java.sql.PreparedStatement;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -87,25 +83,6 @@ public class IndexPriceComponentRepository {
     }
 
     public int deleteByKeys(List<TickKey> keys) {
-        if (Guards.isEmpty(keys)) return 0;
-        int[] results =
-                jdbcTemplate.batchUpdate(
-                        DELETE_SQL,
-                        new BatchSetter() {
-                            @Override
-                            public void setValues(PreparedStatement ps, int i) throws SQLException {
-                                TickKey k = keys.get(i);
-                                ps.setString(1, k.instrumentId());
-                                ps.setLong(2, k.sequence());
-                            }
-
-                            @Override
-                            public int getBatchSize() {
-                                return keys.size();
-                            }
-                        });
-        int affected = 0;
-        for (int r : results) affected += r == Statement.SUCCESS_NO_INFO ? 1 : Math.max(0, r);
-        return affected;
+        return IndexPriceTickRepository.deleteByKeys(jdbcTemplate, DELETE_SQL, keys);
     }
 }

@@ -1,5 +1,6 @@
 package com.surprising.trading.order.config;
 
+import com.surprising.gateway.provider.config.AeronConnectionProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Duration;
@@ -20,37 +21,9 @@ public class TradingOrderProperties {
     }
 
     @Getter
-    public static class Aeron {
-        private java.util.List<String> hostnames =
-                java.util.List.of("localhost", "localhost", "localhost");
-        private String egressHostname = "localhost";
-        private Duration responseTimeout = Duration.ofSeconds(5);
+    public static class Aeron extends AeronConnectionProperties {
         private int clientConnections = 4;
         private int nodeId;
-
-        public void setHostnames(java.util.List<String> hostnames) {
-            if (hostnames == null
-                    || (hostnames.size() != 1 && hostnames.size() != 3)
-                    || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
-                throw new IllegalArgumentException(
-                        "aeron hostnames must contain one or three non-blank members");
-            }
-            this.hostnames = java.util.List.copyOf(hostnames);
-        }
-
-        public void setEgressHostname(String egressHostname) {
-            Guards.requireNonBlank(egressHostname, "aeron egress hostname is required");
-            this.egressHostname = egressHostname.trim();
-        }
-
-        public void setResponseTimeout(Duration responseTimeout) {
-            Guards.rejectIf(
-                    responseTimeout == null
-                            || responseTimeout.isZero()
-                            || responseTimeout.isNegative(),
-                    "aeron response timeout must be positive");
-            this.responseTimeout = responseTimeout;
-        }
 
         public void setClientConnections(int clientConnections) {
             Guards.rejectIf(

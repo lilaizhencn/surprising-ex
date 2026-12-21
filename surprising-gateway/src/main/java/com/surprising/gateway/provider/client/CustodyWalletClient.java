@@ -53,31 +53,16 @@ public class CustodyWalletClient {
     }
 
     public List<Map<String, Object>> deposits(long userId, String chain, String asset, int limit) {
-        String query =
-                query(
-                        Map.of(
-                                "chain",
-                                optional(chain),
-                                "assetSymbol",
-                                optional(asset),
-                                "subject",
-                                subject(userId),
-                                "limit",
-                                Integer.toString(Math.max(1, Math.min(limit, 200))),
-                                "offset",
-                                "0"));
-        return ownedHistory(
-                userId,
-                exchange(
-                        HttpMethod.GET,
-                        API_PREFIX + "/deposits" + query,
-                        null,
-                        new ParameterizedTypeReference<>() {},
-                        null));
+        return history("/deposits", userId, chain, asset, limit);
     }
 
     public List<Map<String, Object>> withdrawals(
             long userId, String chain, String asset, int limit) {
+        return history("/withdrawals", userId, chain, asset, limit);
+    }
+
+    private List<Map<String, Object>> history(
+            String path, long userId, String chain, String asset, int limit) {
         String query =
                 query(
                         Map.of(
@@ -95,7 +80,7 @@ public class CustodyWalletClient {
                 userId,
                 exchange(
                         HttpMethod.GET,
-                        API_PREFIX + "/withdrawals" + query,
+                        API_PREFIX + path + query,
                         null,
                         new ParameterizedTypeReference<>() {},
                         null));

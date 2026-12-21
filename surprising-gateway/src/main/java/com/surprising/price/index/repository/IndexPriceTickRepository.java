@@ -86,10 +86,14 @@ public class IndexPriceTickRepository {
     }
 
     public int deleteByKeys(List<TickKey> keys) {
+        return deleteByKeys(jdbcTemplate, DELETE_SQL, keys);
+    }
+
+    static int deleteByKeys(JpaSqlOperations jdbcTemplate, String sql, List<TickKey> keys) {
         if (Guards.isEmpty(keys)) return 0;
         int[] results =
                 jdbcTemplate.batchUpdate(
-                        DELETE_SQL,
+                        sql,
                         new BatchSetter() {
                             @Override
                             public void setValues(PreparedStatement ps, int i) throws SQLException {

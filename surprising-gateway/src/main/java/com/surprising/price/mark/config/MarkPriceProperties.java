@@ -1,12 +1,12 @@
 package com.surprising.price.mark.config;
 
+import com.surprising.gateway.provider.config.AeronConnectionProperties;
 import com.surprising.price.common.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.validation.annotation.Validated;
@@ -32,35 +32,8 @@ public class MarkPriceProperties {
     }
 
     @Getter
-    public static class Aeron {
-        private List<String> hostnames = List.of("localhost", "localhost", "localhost");
-        private String egressHostname = "localhost";
-        private Duration responseTimeout = Duration.ofSeconds(5);
+    public static class Aeron extends AeronConnectionProperties {
         private int clientConnections = 1;
-
-        public void setHostnames(List<String> hostnames) {
-            if (hostnames == null
-                    || (hostnames.size() != 1 && hostnames.size() != 3)
-                    || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
-                throw new IllegalArgumentException(
-                        "aeron hostnames must contain one or three non-blank members");
-            }
-            this.hostnames = List.copyOf(hostnames);
-        }
-
-        public void setEgressHostname(String egressHostname) {
-            Guards.requireNonBlank(egressHostname, "aeron egress hostname is required");
-            this.egressHostname = egressHostname.trim();
-        }
-
-        public void setResponseTimeout(Duration responseTimeout) {
-            Guards.rejectIf(
-                    responseTimeout == null
-                            || responseTimeout.isZero()
-                            || responseTimeout.isNegative(),
-                    "aeron response timeout must be positive");
-            this.responseTimeout = responseTimeout;
-        }
 
         public void setClientConnections(int clientConnections) {
             Guards.rejectIf(clientConnections != 1, "price Aeron requires one client connection");

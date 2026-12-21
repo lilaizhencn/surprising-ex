@@ -1,8 +1,8 @@
 package com.surprising.account.provider.config;
 
+import com.surprising.gateway.provider.config.AeronConnectionProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
-import java.time.Duration;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -20,7 +20,7 @@ public class AccountProperties {
     }
 
     @Getter
-    public static class Aeron {
+    public static class Aeron extends AeronConnectionProperties {
         private String sourceIdentity = "account-provider-node";
 
         public void setSourceIdentity(String sourceIdentity) {
@@ -28,35 +28,7 @@ public class AccountProperties {
             this.sourceIdentity = sourceIdentity.trim();
         }
 
-        private java.util.List<String> hostnames =
-                java.util.List.of("localhost", "localhost", "localhost");
-        private String egressHostname = "localhost";
-        private Duration responseTimeout = Duration.ofSeconds(5);
         private int clientConnections = 4;
-
-        public void setHostnames(java.util.List<String> hostnames) {
-            if (hostnames == null
-                    || (hostnames.size() != 1 && hostnames.size() != 3)
-                    || hostnames.stream().anyMatch(value -> Guards.isBlank(value))) {
-                throw new IllegalArgumentException(
-                        "aeron hostnames must contain one or three non-blank members");
-            }
-            this.hostnames = java.util.List.copyOf(hostnames);
-        }
-
-        public void setEgressHostname(String egressHostname) {
-            Guards.requireNonBlank(egressHostname, "aeron egress hostname is required");
-            this.egressHostname = egressHostname.trim();
-        }
-
-        public void setResponseTimeout(Duration responseTimeout) {
-            Guards.rejectIf(
-                    responseTimeout == null
-                            || responseTimeout.isZero()
-                            || responseTimeout.isNegative(),
-                    "aeron response timeout must be positive");
-            this.responseTimeout = responseTimeout;
-        }
 
         public void setClientConnections(int clientConnections) {
             Guards.rejectIf(
