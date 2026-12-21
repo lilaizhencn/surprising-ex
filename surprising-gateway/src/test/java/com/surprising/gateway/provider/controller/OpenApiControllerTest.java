@@ -25,6 +25,7 @@ import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
@@ -79,6 +80,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         mock(OrderService.class),
+                        mock(OrderQueryService.class),
                         accountRequests,
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -138,6 +140,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         mock(OrderService.class),
+                        mock(OrderQueryService.class),
                         accountRequests,
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -237,6 +240,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         mock(OrderService.class),
+                        mock(OrderQueryService.class),
                         mock(AccountService.class),
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -281,7 +285,7 @@ class OpenApiControllerTest {
                                 "ACTIVE",
                                 List.of(),
                                 Instant.now().plusSeconds(60)));
-        OrderService orderRequests = mock(OrderService.class);
+        OrderQueryService orderRequests = mock(OrderQueryService.class);
         OrderResponse order2 =
                 new OrderResponse(
                         2L,
@@ -356,6 +360,7 @@ class OpenApiControllerTest {
                 OpenApiTestSupport.controller(
                         properties,
                         mock(InstrumentService.class),
+                        mock(OrderService.class),
                         orderRequests,
                         mock(AccountService.class),
                         mock(MatchingMarketDataService.class),
@@ -417,6 +422,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         mock(OrderService.class),
+                        mock(OrderQueryService.class),
                         accountRequests,
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -488,6 +494,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         mock(OrderService.class),
+                        mock(OrderQueryService.class),
                         mock(AccountService.class),
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -544,6 +551,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         mock(OrderService.class),
+                        mock(OrderQueryService.class),
                         mock(AccountService.class),
                         marketData,
                         mock(GatewayApiKeyService.class),
@@ -595,6 +603,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         orderService,
+                        mock(OrderQueryService.class),
                         mock(AccountService.class),
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -647,6 +656,7 @@ class OpenApiControllerTest {
                         properties,
                         mock(InstrumentService.class),
                         orderService,
+                        mock(OrderQueryService.class),
                         mock(AccountService.class),
                         mock(MatchingMarketDataService.class),
                         mock(GatewayApiKeyService.class),
@@ -695,6 +705,7 @@ class OpenApiControllerTest {
                 properties,
                 mock(InstrumentService.class),
                 mock(OrderService.class),
+                mock(OrderQueryService.class),
                 mock(AccountService.class),
                 mock(MatchingMarketDataService.class),
                 mock(GatewayApiKeyService.class),

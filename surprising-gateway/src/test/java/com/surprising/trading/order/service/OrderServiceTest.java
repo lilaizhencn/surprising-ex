@@ -52,7 +52,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void terminalHistoryFiltersBeforePaginationWithoutCoreQueries(ProductLine line) {
-        var service = service(line, aeron);
+        var service = queryService(line, aeron);
         when(projection.historyOrders(
                         line,
                         1001L,
@@ -93,7 +93,7 @@ class OrderServiceTest {
         var trades =
                 org.mockito.Mockito.mock(
                         com.surprising.trading.order.repository.TradeProjectionRepository.class);
-        var service = service(line, aeron, realtimeQueries, trades);
+        var service = queryService(line, aeron, realtimeQueries, trades);
         var page =
                 new com.surprising.trading.api.model.TradingApiModels.TradeFillQueryResponse(
                         1001, line, 0, List.of(), null, false, "eventTime.desc", 10);
@@ -108,7 +108,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void amendmentLookupUsesTheReplacementCommandNamespaceAndNoCoreQuery(ProductLine line) {
-        var service = service(line, aeron);
+        var service = queryService(line, aeron);
         var id = StableOrderIdentity.replacementCommandId(line, 1001, "amend-91");
         var receipt =
                 new OrderCommandReceipt(
@@ -121,7 +121,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void cancellationLookupUsesTheOriginalStableIdentityAndOnlyTheProjection(ProductLine line) {
-        var service = service(line, aeron);
+        var service = queryService(line, aeron);
         var id = StableOrderIdentity.commandId(line, 1001, "cancel:91");
         var expected =
                 new OrderCommandReceipt(
@@ -143,7 +143,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void publicCommandReceiptsUseTheCommittedProjectionForTheAuthenticatedUser(ProductLine line) {
-        var service = service(line, aeron);
+        var service = queryService(line, aeron);
         var id = new UUID(4, 5);
         var expected =
                 new OrderCommandReceipt(
@@ -162,7 +162,7 @@ class OrderServiceTest {
 
     @Test
     void submissionLookupNormalizesTheClientKeyAndNeverQueriesCore() {
-        var service = service(ProductLine.SPOT, aeron);
+        var service = queryService(ProductLine.SPOT, aeron);
         var id = StableOrderIdentity.commandId(ProductLine.SPOT, 1001, "client-91");
         var expected =
                 new com.surprising.trading.api.model.TradingApiModels.OrderSubmissionResponse(
@@ -183,9 +183,7 @@ class OrderServiceTest {
     void priceProtectionUsesTheCurrentProductSettingsWithoutQueryingCore(ProductLine line) {
         var properties = new TradingOrderProperties();
         properties.setProductLine(line);
-        var service =
-                new OrderService(
-                        properties, orderValidator, aeron, projection, null, null, null, null);
+        var service = new OrderQueryService(properties, aeron, projection, null, null, null);
         properties.getRisk().setMarketMaxSlippagePpm(12345);
         assertThat(service.priceProtection())
                 .isEqualTo(
@@ -205,7 +203,7 @@ class OrderServiceTest {
     @EnumSource(ProductLine.class)
     void enabledOpenOrderQueryUsesOnlyValkeyAndPassesTheRequiredWatermark(ProductLine product) {
         var queries = org.mockito.Mockito.mock(com.surprising.realtime.api.ValkeyUserQueries.class);
-        var service = service(product, aeron, queries, null);
+        var service = queryService(product, aeron, queries, null);
         when(queries.require(product, 1001L, 9L))
                 .thenReturn(
                         new com.surprising.realtime.api.UserReadView(
@@ -239,7 +237,7 @@ class OrderServiceTest {
     @EnumSource(ProductLine.class)
     void pointOrderQueryPassesIdentityAndWatermarkWithoutReadingTheWholeUser(ProductLine product) {
         var queries = org.mockito.Mockito.mock(com.surprising.realtime.api.ValkeyUserQueries.class);
-        var service = service(product, aeron, queries, null);
+        var service = queryService(product, aeron, queries, null);
         var order =
                 new CoreOrderStateView(
                         91, product, 1001, "1", CoreOrderSide.BUY, 100, 2, 0, 2, false, "OPEN", 1);
@@ -258,7 +256,7 @@ class OrderServiceTest {
 
     @Test
     void missingRealtimeDependencyCannotFallBackToCore() {
-        var service = service(ProductLine.SPOT, aeron, null, null);
+        var service = queryService(ProductLine.SPOT, aeron, null, null);
         assertThatThrownBy(() -> service.get(1001, 91))
                 .isInstanceOf(
                         com.surprising.realtime.api.exception.ReadViewUnavailableException.class)
@@ -270,7 +268,7 @@ class OrderServiceTest {
     @EnumSource(ProductLine.class)
     void terminalOrderRemainsQueryableFromCommittedRealtimeProjection(ProductLine product) {
         var queries = org.mockito.Mockito.mock(com.surprising.realtime.api.ValkeyUserQueries.class);
-        var service = service(product, aeron, queries, null);
+        var service = queryService(product, aeron, queries, null);
         var filled = response(91, "client-91", OrderStatus.FILLED);
         when(projection.byOrder(product, 1001L, 91, 9L))
                 .thenReturn(ProjectionReadResult.ok(List.of(filled), null, false, 9, 9));
@@ -282,7 +280,7 @@ class OrderServiceTest {
     @EnumSource(ProductLine.class)
     void terminalClientOrderRemainsQueryableAfterItLeavesTheActiveReadView(ProductLine product) {
         var queries = org.mockito.Mockito.mock(com.surprising.realtime.api.ValkeyUserQueries.class);
-        var service = service(product, aeron, queries, null);
+        var service = queryService(product, aeron, queries, null);
         when(queries.require(product, 1001, 9L))
                 .thenReturn(
                         new com.surprising.realtime.api.UserReadView(
@@ -296,7 +294,7 @@ class OrderServiceTest {
 
     @Test
     void staleProjectedOpenOrderCannotReplaceAnAbsentRealtimeOrder() {
-        var service = service(ProductLine.SPOT, aeron);
+        var service = queryService(ProductLine.SPOT, aeron);
         when(projection.byOrder(ProductLine.SPOT, 1001L, 91, null))
                 .thenReturn(
                         ProjectionReadResult.ok(
@@ -311,7 +309,7 @@ class OrderServiceTest {
 
     @Test
     void terminalOrderQueryPreservesCommittedProjectionLag() {
-        var service = service(ProductLine.SPOT, aeron);
+        var service = queryService(ProductLine.SPOT, aeron);
         when(projection.byOrder(ProductLine.SPOT, 1001L, 91, 9L))
                 .thenReturn(ProjectionReadResult.lag(8, 9));
         assertThatThrownBy(() -> service.get(1001, 91, 9L))
@@ -370,9 +368,7 @@ class OrderServiceTest {
         TradingOrderProperties properties = new TradingOrderProperties();
         properties.setProductLine(line);
         when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
-        var service =
-                new OrderService(
-                        properties, orderValidator, gateway, projection, null, null, null, null);
+        var service = new OrderService(properties, orderValidator, gateway, null, null);
 
         service.closePosition(
                 new ClosePositionRequest(
@@ -446,7 +442,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void rejectsTheWholeBatchBeforeSubmittingWhenAnItemFailsValidation(ProductLine product) {
-        var service = service(product, aeron);
+        var batches = batchService(product);
         when(orderValidator.validate(any()))
                 .thenReturn(
                         ValidationResult.ok(7L),
@@ -454,7 +450,7 @@ class OrderServiceTest {
         var batch =
                 new com.surprising.trading.api.model.TradingApiModels.BatchPlaceOrderRequest(
                         "batch-validation", List.of(request("first"), request("second")));
-        assertThatThrownBy(() -> service.placeBatchCommand(batch))
+        assertThatThrownBy(() -> batches.placeBatchCommandAsync(batch))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("quantity exceeds limit");
         verifyNoInteractions(aeron);
@@ -485,8 +481,7 @@ class OrderServiceTest {
 
     @Test
     void adminCancelUsesLocalPartitionAndProductLine() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL);
-        OrderAdminService admin = new OrderAdminService(service, service.queries());
+        var admin = adminService(null);
         assertThatThrownBy(() ->
                         admin.adminCancelOrders(
                                 new AdminBatchCancelOrdersRequest(1001L, "1", 10, "risk")))
@@ -495,8 +490,7 @@ class OrderServiceTest {
 
     @Test
     void adminCancelSelectsOpenOrdersFromCommittedRealtimeProjection() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
-        OrderAdminService admin = new OrderAdminService(service, service.queries());
+        var admin = adminService(aeron);
         List<OrderResponse> open = openOrders(123);
         when(projection.openOrders(ProductLine.LINEAR_PERPETUAL, null, "1", null, 123, null))
                 .thenReturn(ProjectionReadResult.ok(open, null, false, 1, 0));
@@ -522,8 +516,7 @@ class OrderServiceTest {
 
     @Test
     void adminSingleCancelUsesTheProductLineScopedCommittedOrder() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
-        OrderAdminService admin = new OrderAdminService(service, service.queries());
+        var admin = adminService(aeron);
         OrderResponse open = response(91, "client-91", OrderStatus.ACCEPTED);
         OrderResponse canceled = response(91, "client-91", OrderStatus.CANCELED);
         when(projection.byOrder(ProductLine.LINEAR_PERPETUAL, null, 91L, null))
@@ -580,7 +573,7 @@ class OrderServiceTest {
 
     @Test
     void currentOrderReadUsesRealtimeWithTheRequiredExportSequence() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
+        var service = queryService(ProductLine.LINEAR_PERPETUAL, aeron);
         OrderResponse open = response(91, "client-91", OrderStatus.ACCEPTED);
         when(realtimeQueries.order(ProductLine.LINEAR_PERPETUAL, 1001L, 91L, 12L))
                 .thenReturn(view(open));
@@ -594,7 +587,7 @@ class OrderServiceTest {
 
     @Test
     void currentReadsUseRealtimeWhileHistoryUsesCommittedProjection() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
+        var service = queryService(ProductLine.LINEAR_PERPETUAL, aeron);
         OrderResponse open = response(91, "client-91", OrderStatus.ACCEPTED);
         when(realtimeQueries.require(ProductLine.LINEAR_PERPETUAL, 1001L, null))
                 .thenReturn(readView(List.of(open)));
@@ -643,10 +636,10 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void timerCompletionChecksTheOwnerCoreWithoutPublicReadProjections(ProductLine line) {
-        var service = service(line, aeron);
+        var batches = batchService(line);
         when(aeron.openOrders(1001L, "1", 0L, 1000)).thenReturn(List.of());
 
-        assertThat(service.cancelTimerOrders(1001L, "1", 1000).requested()).isZero();
+        assertThat(batches.cancelTimerOrders(1001L, "1", 1000).requested()).isZero();
 
         verify(aeron).openOrders(1001L, "1", 0L, 1000);
         verifyNoInteractions(realtimeQueries, projection);
@@ -654,18 +647,18 @@ class OrderServiceTest {
 
     @Test
     void cancelOpenOrdersSelectsFromRealtimeAndSendsOnlyCancelCommandToAeron() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
+        var batches = batchService(ProductLine.LINEAR_PERPETUAL);
         List<OrderResponse> open = openOrders(123);
         when(realtimeQueries.require(ProductLine.LINEAR_PERPETUAL, 1001L, null))
                 .thenReturn(readView(open));
         stubCancelBatches(ProductLine.LINEAR_PERPETUAL);
 
         OrderBatchResponse first =
-                service.cancelOpenOrders(
+                batches.cancelOpenOrders(
                         new com.surprising.trading.api.model.TradingApiModels
                                 .CancelOpenOrdersRequest(1001L, "1", 1000));
         OrderBatchResponse second =
-                service.cancelOpenOrders(
+                batches.cancelOpenOrders(
                         new com.surprising.trading.api.model.TradingApiModels
                                 .CancelOpenOrdersRequest(1001L, "1", 1000));
 
@@ -705,7 +698,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void cancellationPlanIsUnpagedProductScopedAndReadOnly(ProductLine line) {
-        var service = service(line, aeron);
+        var service = queryService(line, aeron);
         var view = readView(openOrders(1205));
         when(realtimeQueries.require(line, 1001L, null)).thenReturn(view);
         assertThatThrownBy(() -> service.cancellationPlan(1001, " "))
@@ -733,7 +726,7 @@ class OrderServiceTest {
     @ParameterizedTest
     @EnumSource(ProductLine.class)
     void cancellationBatchLookupUsesExactlyTheNativeCancelNamespace(ProductLine line) {
-        var service = service(line, aeron);
+        var service = queryService(line, aeron);
         var id = StableOrderIdentity.commandId(line, 1001, "batch:cancel:fixed-key");
         var expected =
                 new OrderCommandReceipt(
@@ -756,8 +749,7 @@ class OrderServiceTest {
 
     @Test
     void lifecycleCancellationUsesAeronAuthorityInsteadOfStaleProjection() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
-        OrderAdminService admin = new OrderAdminService(service, service.queries());
+        var admin = adminService(aeron);
         when(aeron.lifecycleOpenOrders("1", 123))
                 .thenReturn(openOrders(123).stream().map(this::view).toList());
         stubCancelBatches(ProductLine.LINEAR_PERPETUAL);
@@ -778,8 +770,7 @@ class OrderServiceTest {
 
     @Test
     void lifecycleActiveCheckUsesAeronAuthorityInsteadOfStaleProjection() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
-        OrderAdminService admin = new OrderAdminService(service, service.queries());
+        var admin = adminService(aeron);
         when(aeron.lifecycleOpenOrders("1", 1))
                 .thenReturn(
                         java.util.List.of(view(response(91, "client-91", OrderStatus.ACCEPTED))));
@@ -792,8 +783,7 @@ class OrderServiceTest {
 
     @Test
     void adminSingleCancelRejectsProductLineMismatchBeforeProjectionOrAeronOffer() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
-        OrderAdminService admin = new OrderAdminService(service, service.queries());
+        var admin = adminService(aeron);
 
         assertThatThrownBy(() -> admin.adminCancelOrder(91L, "risk", ProductLine.OPTION))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -804,7 +794,7 @@ class OrderServiceTest {
 
     @Test
     void currentOpenOrdersPaginatesTheRealtimeView() {
-        OrderService service = service(ProductLine.LINEAR_PERPETUAL, aeron);
+        var service = queryService(ProductLine.LINEAR_PERPETUAL, aeron);
         when(realtimeQueries.require(ProductLine.LINEAR_PERPETUAL, 1001L, null))
                 .thenReturn(readView(openOrders(3)));
 
@@ -831,26 +821,43 @@ class OrderServiceTest {
         verifyNoInteractions(aeron, projection);
     }
 
+    private OrderAdminService adminService(OrderAeronGateway gateway) {
+        var product = ProductLine.LINEAR_PERPETUAL;
+        var orders = service(product, gateway);
+        var queries = queryService(product, gateway);
+        return new OrderAdminService(orders, new OrderBatchService(orders, queries), queries);
+    }
+
+    private OrderBatchService batchService(ProductLine product) {
+        return new OrderBatchService(service(product, aeron), queryService(product, aeron));
+    }
+
     private OrderService service(ProductLine productLine) {
         return service(productLine, null);
     }
 
     private OrderService service(ProductLine productLine, OrderAeronGateway aeronGateway) {
-        return service(productLine, aeronGateway, realtimeQueries, null);
+        TradingOrderProperties properties = new TradingOrderProperties();
+        properties.setProductLine(productLine);
+        when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
+        return new OrderService(properties, orderValidator, aeronGateway, null, null);
     }
 
-    private OrderService service(
+    private OrderQueryService queryService(
+            ProductLine productLine, OrderAeronGateway aeronGateway) {
+        return queryService(productLine, aeronGateway, realtimeQueries, null);
+    }
+
+    private OrderQueryService queryService(
             ProductLine productLine,
             OrderAeronGateway aeronGateway,
             com.surprising.realtime.api.ValkeyUserQueries queries,
             com.surprising.trading.order.repository.TradeProjectionRepository trades) {
         TradingOrderProperties properties = new TradingOrderProperties();
         properties.setProductLine(productLine);
-        when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
         if (queries != null)
             when(queries.require(productLine, 1001L, null)).thenReturn(readView(List.of()));
-        return new OrderService(
-                properties, orderValidator, aeronGateway, projection, null, null, trades, queries);
+        return new OrderQueryService(properties, aeronGateway, projection, null, trades, queries);
     }
 
     private PlaceOrderRequest request(String clientOrderId) {

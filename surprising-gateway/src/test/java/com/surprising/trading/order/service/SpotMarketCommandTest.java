@@ -34,7 +34,7 @@ class SpotMarketCommandTest {
                                 List.of(new OrderBookLevel(100_000, 10, 1)),
                                 List.of(new OrderBookLevel(101_000, 10, 1)),
                                 Instant.now()));
-        var service = new OrderService(properties, null, gateway, null, books, null, null, null);
+        var service = new OrderService(properties, null, gateway, books, null);
         service.preflight(
                 new PlaceOrderRequest(
                         1,
@@ -72,7 +72,7 @@ class SpotMarketCommandTest {
                 .thenReturn(
                         new OrderBookSnapshotResponse(
                                 "1", 1, 1, List.of(), List.of(), Instant.now()));
-        var service = new OrderService(properties, null, gateway, null, books, null, null, null);
+        var service = new OrderService(properties, null, gateway, books, null);
         assertThatThrownBy(() ->
                         service.preflight(
                                 new PlaceOrderRequest(

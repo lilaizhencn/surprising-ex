@@ -1,6 +1,5 @@
 package com.surprising.trading.order.service;
 
-import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
@@ -16,23 +15,6 @@ final class OrderRequestNormalizer {
 
     static void requireBatchSize(int size, int max, String field) {
         Guards.rejectIf(size < 1 || size > max, field + " size must be in [1, " + max + "]");
-    }
-
-    static <T> T terminalBatchResult(OrderCommandReceipt receipt, Class<T> type) {
-        if (type.isInstance(receipt.result())) {
-            return type.cast(receipt.result());
-        }
-        if ("RESULT_UNKNOWN".equals(receipt.code())) {
-            throw new com.surprising.aeron.client.ResultUnknownException(
-                    receipt.commandId(), receipt.message());
-        }
-        if ("NOT_ACCEPTED".equals(receipt.outcome())) {
-            throw new CoreCommandOutcome.NotAcceptedException(
-                    new CoreCommandOutcome.NotAccepted(
-                            CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
-                            receipt.rawOfferResult() == null ? 0L : receipt.rawOfferResult()));
-        }
-        throw new IllegalStateException(receipt.code() + ": batch result is unavailable");
     }
 
     static void validateCancelRequest(CancelOrderRequest request) {

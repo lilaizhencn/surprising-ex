@@ -19,7 +19,8 @@ import org.mockito.ArgumentCaptor;
 class GridStrategyServiceTest {
 
     private final OrderService orderService = mock(OrderService.class);
-    private final GridStrategyService service = new GridStrategyService(orderService);
+    private final OrderQueryService queries = mock(OrderQueryService.class);
+    private final GridStrategyService service = new GridStrategyService(orderService, queries);
 
     @Test
     @DisplayName("等差网格生成价格阶梯准确")
@@ -189,7 +190,7 @@ class GridStrategyServiceTest {
         String buyClientId = placedOrders.get(0).clientOrderId();
         String sellClientId = placedOrders.get(1).clientOrderId();
 
-        when(orderService.getByClientOrderId(1001L, buyClientId, null))
+        when(queries.getByClientOrderId(1001L, buyClientId, null))
                 .thenReturn(
                         new OrderResponse(
                                 99911L,
@@ -213,7 +214,7 @@ class GridStrategyServiceTest {
                                 null,
                                 Instant.now(),
                                 Instant.now()));
-        when(orderService.getByClientOrderId(1001L, sellClientId, null))
+        when(queries.getByClientOrderId(1001L, sellClientId, null))
                 .thenReturn(
                         new OrderResponse(
                                 99912L,

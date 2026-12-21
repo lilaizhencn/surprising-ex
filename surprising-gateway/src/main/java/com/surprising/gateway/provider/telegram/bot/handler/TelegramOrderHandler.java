@@ -10,6 +10,8 @@ import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
+import com.surprising.trading.order.service.OrderBatchService;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -33,7 +35,7 @@ public class TelegramOrderHandler {
         for (ProductLine line : enabledLines(products, ALL_LINES)) {
             try {
                 var resp =
-                        products.service(line, OrderService.class)
+                        products.service(line, OrderQueryService.class)
                                 .openOrders(userId, null, new ActiveOrderPageQuery(50, 0L), null);
                 if (resp != null && resp.orders() != null) openOrders.addAll(resp.orders());
             } catch (Exception ex) {
@@ -111,7 +113,7 @@ public class TelegramOrderHandler {
         long userId = authHandler.resolveUserId(tgUser);
         for (ProductLine line : enabledLines(products, ALL_LINES)) {
             try {
-                products.service(line, OrderService.class)
+                products.service(line, OrderBatchService.class)
                         .cancelOpenOrders(new CancelOpenOrdersRequest(userId, null, null));
             } catch (Exception ex) {
                 log.warn("Cancel all warning on line {}: {}", line, ex.getMessage());

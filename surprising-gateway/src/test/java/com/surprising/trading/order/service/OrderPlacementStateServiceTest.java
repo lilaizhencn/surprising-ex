@@ -18,8 +18,7 @@ import org.junit.jupiter.api.Test;
 class OrderPlacementStateServiceTest {
 
     private static OrderService service(OrderAeronGateway aeron) {
-        return new OrderService(
-                new TradingOrderProperties(), null, aeron, null, null, null, null, null);
+        return new OrderService(new TradingOrderProperties(), null, aeron, null, null);
     }
 
     @Test

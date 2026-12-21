@@ -1,11 +1,10 @@
 package com.surprising.trading.order.service;
 
-import static com.surprising.trading.order.service.OrderCoreMapper.requireBatchKey;
-import static com.surprising.trading.order.service.OrderCoreMapper.requireBatchListSize;
 import static com.surprising.trading.order.service.OrderCoreMapper.requireClientKey;
 import static com.surprising.trading.order.service.OrderCoreMapper.requireSingleUser;
 import static com.surprising.trading.order.service.OrderCoreMapper.timeInForce;
 
+import com.surprising.aeron.client.CoreCommandOutcome;
 import com.surprising.aeron.protocol.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
@@ -14,143 +13,56 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import java.util.*;
 import java.util.concurrent.CompletionStage;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 
-/** Batch order placement, amendment, and cancellation execution for {@link OrderService}. */
-final class OrderBatchService {
-    private static final int MAX_CANCEL_BATCH_SIZE = 50;
+@Service
+@RequiredArgsConstructor
+public class OrderBatchService {
+    private static final int MAX_CANCEL_BATCH_SIZE = CancelOrderBatchCommand.MAX_ORDERS;
     private final OrderService orders;
     private final OrderQueryService queries;
 
-    OrderBatchService(OrderService orders, OrderQueryService queries) {
-        this.orders = orders;
-        this.queries = queries;
-    }
-
-    OrderBatchResponse placeBatch(BatchPlaceOrderRequest request) {
-        return OrderRequestNormalizer.terminalBatchResult(
-                placeBatchCommand(request), OrderBatchResponse.class);
-    }
-
-    OrderCommandReceipt placeBatchCommand(BatchPlaceOrderRequest request) {
+    public CompletionStage<OrderCommandReceipt> placeBatchCommandAsync(
+            BatchPlaceOrderRequest request) {
         List<PlaceOrderRequest> prepared = prepareBatchOrders(request);
         orders.requireAeron();
-        return orders.receipt(submitPlaceBatchCommand(request.batchKey(), prepared));
-    }
-
-    CompletionStage<OrderCommandReceipt> placeBatchCommandAsync(BatchPlaceOrderRequest request) {
-        List<PlaceOrderRequest> prepared = prepareBatchOrders(request);
-        orders.requireAeron();
-        return submitPlaceBatchCommandAsync(request.batchKey(), prepared)
+        return orders.submitAsync(preparePlaceBatch(request.batchKey(), prepared))
                 .thenApply(orders::receipt);
     }
 
-    OrderService.CommandExecution submitPlaceBatchCommand(
-            String batchKey, List<PlaceOrderRequest> requests) {
-        return submitBatch(
-                preparePlaceBatch(batchKey, requests),
-                CoreMessageType.PLACE_ORDER_BATCH,
-                OrderService.CommandKind.PLACE_BATCH);
-    }
-
-    CompletionStage<OrderService.CommandExecution> submitPlaceBatchCommandAsync(
-            String batchKey, List<PlaceOrderRequest> requests) {
-        return submitBatchAsync(
-                preparePlaceBatch(batchKey, requests),
-                CoreMessageType.PLACE_ORDER_BATCH,
-                OrderService.CommandKind.PLACE_BATCH);
-    }
-
-    AmendOrderBatchResponse amendBatch(BatchAmendOrdersRequest request) {
-        return OrderRequestNormalizer.terminalBatchResult(
-                amendBatchCommand(request), AmendOrderBatchResponse.class);
-    }
-
-    OrderCommandReceipt amendBatchCommand(BatchAmendOrdersRequest request) {
+    public CompletionStage<OrderCommandReceipt> amendBatchCommandAsync(
+            BatchAmendOrdersRequest request) {
         List<AmendOrderRequest> normalized = prepareAmendOrders(request);
         orders.requireAeron();
-        return orders.receipt(submitAmendBatchCommand(request.batchKey(), normalized));
-    }
-
-    CompletionStage<OrderCommandReceipt> amendBatchCommandAsync(BatchAmendOrdersRequest request) {
-        List<AmendOrderRequest> normalized = prepareAmendOrders(request);
-        orders.requireAeron();
-        return submitAmendBatchCommandAsync(request.batchKey(), normalized)
+        return orders.submitAsync(prepareAmendBatch(request.batchKey(), normalized))
                 .thenApply(orders::receipt);
     }
 
-    OrderService.CommandExecution submitAmendBatchCommand(
-            String batchKey, List<AmendOrderRequest> requests) {
-        return submitBatch(
-                prepareAmendBatch(batchKey, requests),
-                CoreMessageType.AMEND_ORDER_BATCH,
-                OrderService.CommandKind.AMEND_BATCH);
+    public CompletionStage<OrderCommandReceipt> cancelBatchCommandAsync(
+            BatchCancelOrdersRequest request) {
+        return orders.submitAsync(prepareCancelBatch(request)).thenApply(orders::receipt);
     }
 
-    CompletionStage<OrderService.CommandExecution> submitAmendBatchCommandAsync(
-            String batchKey, List<AmendOrderRequest> requests) {
-        return submitBatchAsync(
-                prepareAmendBatch(batchKey, requests),
-                CoreMessageType.AMEND_ORDER_BATCH,
-                OrderService.CommandKind.AMEND_BATCH);
+    private OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) {
+        var receipt = orders.receipt(orders.submit(prepareCancelBatch(request)));
+        if (receipt.result() instanceof OrderBatchResponse result) {
+            return result;
+        }
+        if ("RESULT_UNKNOWN".equals(receipt.code())) {
+            throw new com.surprising.aeron.client.ResultUnknownException(
+                    receipt.commandId(), receipt.message());
+        }
+        if ("NOT_ACCEPTED".equals(receipt.outcome())) {
+            throw new CoreCommandOutcome.NotAcceptedException(
+                    new CoreCommandOutcome.NotAccepted(
+                            CoreCommandOutcome.NotAcceptedReason.valueOf(receipt.code()),
+                            receipt.rawOfferResult() == null ? 0L : receipt.rawOfferResult()));
+        }
+        throw new IllegalStateException(receipt.code() + ": batch result is unavailable");
     }
 
-    OrderBatchResponse cancelBatch(BatchCancelOrdersRequest request) {
-        return OrderRequestNormalizer.terminalBatchResult(
-                cancelBatchCommand(request), OrderBatchResponse.class);
-    }
-
-    OrderCommandReceipt cancelBatchCommand(BatchCancelOrdersRequest request) {
-        validateCancelBatch(request);
-        return orders.receipt(submitCancelBatchCommand(request.batchKey(), request.orders()));
-    }
-
-    CompletionStage<OrderCommandReceipt> cancelBatchCommandAsync(BatchCancelOrdersRequest request) {
-        validateCancelBatch(request);
-        return submitCancelBatchCommandAsync(request.batchKey(), request.orders())
-                .thenApply(orders::receipt);
-    }
-
-    OrderService.CommandExecution submitCancelBatchCommand(
-            String batchKey, List<CancelOrderRequest> requests) {
-        return submitBatch(
-                prepareCancelBatch(batchKey, requests),
-                CoreMessageType.CANCEL_ORDER_BATCH,
-                OrderService.CommandKind.CANCEL_BATCH);
-    }
-
-    CompletionStage<OrderService.CommandExecution> submitCancelBatchCommandAsync(
-            String batchKey, List<CancelOrderRequest> requests) {
-        return submitBatchAsync(
-                prepareCancelBatch(batchKey, requests),
-                CoreMessageType.CANCEL_ORDER_BATCH,
-                OrderService.CommandKind.CANCEL_BATCH);
-    }
-
-    private OrderService.CommandExecution submitBatch(
-            PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
-        return orders.submit(
-                new OrderService.PreparedCommand(
-                        type,
-                        prepared.commandId(),
-                        prepared.userId(),
-                        prepared.payload(),
-                        prepared.prospectiveIds(),
-                        kind));
-    }
-
-    private CompletionStage<OrderService.CommandExecution> submitBatchAsync(
-            PreparedBatch prepared, CoreMessageType type, OrderService.CommandKind kind) {
-        return orders.submitAsync(
-                new OrderService.PreparedCommand(
-                        type,
-                        prepared.commandId(),
-                        prepared.userId(),
-                        prepared.payload(),
-                        prepared.prospectiveIds(),
-                        kind));
-    }
-
-    OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
+    public OrderBatchResponse cancelOpenOrders(CancelOpenOrdersRequest request) {
         Guards.requireNonNull(request, "cancel open orders request is required");
         Guards.rejectIf(request.userId() <= 0, "userId must be positive");
         int limit = request.limit() == null ? 1000 : request.limit();
@@ -158,7 +70,7 @@ final class OrderBatchService {
         String instrumentId =
                 Guards.isBlank(request.instrumentId())
                         ? null
-                        : orders.normalizeInstrumentId(request.instrumentId());
+                        : OrderRequestNormalizer.normalizeInstrumentId(request.instrumentId());
         List<OrderResponse> open =
                 queries.activeOpenOrders(
                         orders.currentProductLine(), request.userId(), instrumentId, limit);
@@ -170,6 +82,7 @@ final class OrderBatchService {
         return orderBatchResponse(cancelOrderChunks(requests));
     }
 
+    /** 定时撤单从所属 Core 读取本批目标，完成判断不依赖公开查询投影的进度。 */
     OrderBatchResponse cancelTimerOrders(long userId, String instrumentId, int limit) {
         List<CancelOrderRequest> requests =
                 queries.openOrdersFromCore(userId, instrumentId, 0, limit).stream()
@@ -237,7 +150,8 @@ final class OrderBatchService {
 
     private List<PlaceOrderRequest> prepareBatchOrders(BatchPlaceOrderRequest request) {
         Guards.requireNonNull(request, "place batch request is required");
-        OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
+        OrderRequestNormalizer.requireBatchSize(
+                request.orders().size(), PlaceOrderBatchCommand.MAX_ORDERS, "orders");
         List<PlaceOrderRequest> prepared = new ArrayList<>(request.orders().size());
         for (PlaceOrderRequest order : request.orders()) {
             prepared.add(orders.prepareOrder(order));
@@ -247,20 +161,42 @@ final class OrderBatchService {
 
     private List<AmendOrderRequest> prepareAmendOrders(BatchAmendOrdersRequest request) {
         Guards.requireNonNull(request, "amend batch request is required");
-        OrderRequestNormalizer.requireBatchSize(request.orders().size(), 20, "orders");
+        OrderRequestNormalizer.requireBatchSize(
+                request.orders().size(), AmendOrderBatchCommand.MAX_ORDERS, "orders");
         return request.orders().stream().map(OrderRequestNormalizer::normalizeAmend).toList();
     }
 
-    private void validateCancelBatch(BatchCancelOrdersRequest request) {
+    private OrderService.PreparedCommand prepareCancelBatch(BatchCancelOrdersRequest request) {
         Guards.requireNonNull(request, "cancel batch request is required");
-        OrderRequestNormalizer.requireBatchSize(request.orders().size(), 50, "orders");
+        OrderRequestNormalizer.requireBatchSize(
+                request.orders().size(), CancelOrderBatchCommand.MAX_ORDERS, "orders");
         request.orders().forEach(OrderRequestNormalizer::validateCancelRequest);
         orders.requireAeron();
+        String batchKey = request.batchKey();
+        var requests = request.orders();
+        requireClientKey(batchKey, "batchKey");
+        ProductLine productLine = orders.configuredProductLine();
+        long userId = requireSingleUser(requests);
+        List<CancelOrderCommand> commands =
+                requests.stream().map(order -> new CancelOrderCommand(order.orderId())).toList();
+        List<Long> prospectiveIds = requests.stream().map(CancelOrderRequest::orderId).toList();
+        UUID commandId =
+                StableOrderIdentity.batchCommandId(productLine, userId, "cancel", batchKey);
+        byte[] payload =
+                TradingOrderBatchCodec.encodeCancelOrderBatch(
+                        new CancelOrderBatchCommand(commands));
+        return new OrderService.PreparedCommand(
+                CoreMessageType.CANCEL_ORDER_BATCH,
+                commandId,
+                userId,
+                payload,
+                prospectiveIds,
+                OrderService.CommandKind.CANCEL_BATCH);
     }
 
-    private PreparedBatch preparePlaceBatch(String batchKey, List<PlaceOrderRequest> requests) {
-        requireBatchKey(batchKey);
-        requireBatchListSize(requests, PlaceOrderBatchCommand.MAX_ORDERS, "orders");
+    private OrderService.PreparedCommand preparePlaceBatch(
+            String batchKey, List<PlaceOrderRequest> requests) {
+        requireClientKey(batchKey, "batchKey");
         ProductLine productLine = orders.configuredProductLine();
         long userId = requireSingleUser(requests);
         List<PlaceOrderCommand> commands = new ArrayList<>(requests.size());
@@ -271,15 +207,21 @@ final class OrderBatchService {
             prospectiveIds.add(orderId);
             commands.add(orders.buildPlaceCommand(orderId, request));
         }
-        UUID commandId = OrderService.batchCommandId(productLine, userId, "place", batchKey);
+        UUID commandId = StableOrderIdentity.batchCommandId(productLine, userId, "place", batchKey);
         byte[] payload =
                 TradingOrderBatchCodec.encodePlaceOrderBatch(new PlaceOrderBatchCommand(commands));
-        return new PreparedBatch(commandId, userId, prospectiveIds, payload);
+        return new OrderService.PreparedCommand(
+                CoreMessageType.PLACE_ORDER_BATCH,
+                commandId,
+                userId,
+                payload,
+                prospectiveIds,
+                OrderService.CommandKind.PLACE_BATCH);
     }
 
-    private PreparedBatch prepareAmendBatch(String batchKey, List<AmendOrderRequest> requests) {
-        requireBatchKey(batchKey);
-        requireBatchListSize(requests, AmendOrderBatchCommand.MAX_ORDERS, "orders");
+    private OrderService.PreparedCommand prepareAmendBatch(
+            String batchKey, List<AmendOrderRequest> requests) {
+        requireClientKey(batchKey, "batchKey");
         ProductLine productLine = orders.configuredProductLine();
         long userId = requireSingleUser(requests);
         List<AmendOrderCommand> commands = new ArrayList<>(requests.size());
@@ -301,27 +243,16 @@ final class OrderBatchService {
                                     : timeInForce(request.timeInForce()),
                             request.postOnly()));
         }
-        UUID commandId = OrderService.batchCommandId(productLine, userId, "amend", batchKey);
+        UUID commandId = StableOrderIdentity.batchCommandId(productLine, userId, "amend", batchKey);
         byte[] payload =
                 TradingOrderBatchCodec.encodeAmendOrderBatch(new AmendOrderBatchCommand(commands));
-        return new PreparedBatch(commandId, userId, prospectiveIds, payload);
-    }
-
-    private PreparedBatch prepareCancelBatch(String batchKey, List<CancelOrderRequest> requests) {
-        requireBatchKey(batchKey);
-        requireBatchListSize(requests, CancelOrderBatchCommand.MAX_ORDERS, "orders");
-        ProductLine productLine = orders.configuredProductLine();
-        long userId = requireSingleUser(requests);
-        List<CancelOrderCommand> commands =
-                requests.stream()
-                        .map(request -> new CancelOrderCommand(request.orderId()))
-                        .toList();
-        List<Long> prospectiveIds = requests.stream().map(CancelOrderRequest::orderId).toList();
-        UUID commandId = OrderService.batchCommandId(productLine, userId, "cancel", batchKey);
-        byte[] payload =
-                TradingOrderBatchCodec.encodeCancelOrderBatch(
-                        new CancelOrderBatchCommand(commands));
-        return new PreparedBatch(commandId, userId, prospectiveIds, payload);
+        return new OrderService.PreparedCommand(
+                CoreMessageType.AMEND_ORDER_BATCH,
+                commandId,
+                userId,
+                payload,
+                prospectiveIds,
+                OrderService.CommandKind.AMEND_BATCH);
     }
 
     private OrderBatchResponse orderBatchResponse(List<OrderBatchItemResponse> results) {
@@ -339,9 +270,6 @@ final class OrderBatchService {
         }
         return new OrderBatchResponse(results.size(), 0, results.size(), results);
     }
-
-    private record PreparedBatch(
-            UUID commandId, long userId, List<Long> prospectiveIds, byte[] payload) {}
 
     private record IndexedCancelRequest(int index, CancelOrderRequest request) {}
 }

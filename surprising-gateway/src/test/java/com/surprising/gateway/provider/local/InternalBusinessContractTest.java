@@ -30,6 +30,7 @@ import com.surprising.trading.order.service.AlgoOrderService;
 import com.surprising.trading.order.service.CancelAllAfterService;
 import com.surprising.trading.order.service.InstrumentCoreSyncService;
 import com.surprising.trading.order.service.LeverageService;
+import com.surprising.trading.order.service.OrderBatchService;
 import com.surprising.trading.order.service.OrderBusinessSettingsService;
 import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
@@ -138,6 +139,7 @@ class InternalBusinessContractTest {
                 () ->
                         new TradingController(
                                 mock(OrderService.class),
+                                mock(OrderBatchService.class),
                                 mock(OrderQueryService.class),
                                 mock(CancelAllAfterService.class)));
         context.registerBean(

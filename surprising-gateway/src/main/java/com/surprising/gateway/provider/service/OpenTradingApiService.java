@@ -11,6 +11,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import com.surprising.trading.order.model.OrderDomainModels.ActiveOrderPageQuery;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.*;
@@ -24,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class OpenTradingApiService {
     private final GatewayProperties properties;
     private final OrderService orderService;
+    private final OrderQueryService orderQueries;
     private final AccountService accountService;
     private final ComplianceService complianceService;
     private final OpenApiSupport support;
@@ -31,11 +33,13 @@ public class OpenTradingApiService {
     public OpenTradingApiService(
             GatewayProperties properties,
             @Autowired(required = false) OrderService orderService,
+            @Autowired(required = false) OrderQueryService orderQueries,
             @Autowired(required = false) AccountService accountService,
             ComplianceService complianceService,
             OpenApiSupport support) {
         this.properties = properties;
         this.orderService = orderService;
+        this.orderQueries = orderQueries;
         this.accountService = accountService;
         this.complianceService = complianceService;
         this.support = support;
@@ -95,7 +99,7 @@ public class OpenTradingApiService {
         String symbol = request.getParameter("symbol");
         ProductLine line = support.productLine(request);
         var resp =
-                orderService.openOrders(
+                orderQueries.openOrders(
                         userId,
                         optionalInstrumentId(symbol, line),
                         new ActiveOrderPageQuery(support.capped(request.getParameter("limit")), 0L),
@@ -108,7 +112,7 @@ public class OpenTradingApiService {
         String symbol = request.getParameter("symbol");
         ProductLine line = support.productLine(request);
         var resp =
-                orderService.historyOrders(
+                orderQueries.historyOrders(
                         userId,
                         optionalInstrumentId(symbol, line),
                         support.capped(request.getParameter("limit")),
@@ -235,14 +239,14 @@ public class OpenTradingApiService {
             return support.json(
                     HttpStatus.OK,
                     orderView(
-                            orderService.get(userId, Long.parseLong(orderId), null),
+                            orderQueries.get(userId, Long.parseLong(orderId), null),
                             symbol,
                             scale));
         if (clientOrderId != null)
             return support.json(
                     HttpStatus.OK,
                     orderView(
-                            orderService.getByClientOrderId(userId, clientOrderId, null),
+                            orderQueries.getByClientOrderId(userId, clientOrderId, null),
                             symbol,
                             scale));
         throw new IllegalArgumentException("orderId or origClientOrderId is required");

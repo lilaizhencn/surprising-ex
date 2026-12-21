@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class OrderAdminService {
     private final OrderService orderService;
+    private final OrderBatchService batches;
     private final OrderQueryService orderQueryService;
 
     public AdminCancelOrderResult adminCancelOrder(long orderId, String reason) {
@@ -22,7 +23,7 @@ public class OrderAdminService {
 
     public AdminCancelOrderResult adminCancelOrder(
             long orderId, String reason, ProductLine productLine) {
-        OrderService.requireOrderId(orderId);
+        OrderRequestNormalizer.requireOrderId(orderId);
         ProductLine resolved =
                 productLine == null ? orderQueryService.currentProductLine() : productLine;
         orderService.requireCurrentProductLine(resolved);
@@ -51,7 +52,7 @@ public class OrderAdminService {
         String instrumentId =
                 request == null || Guards.isBlank(request.instrumentId())
                         ? null
-                        : OrderService.normalizeInstrumentId(request.instrumentId());
+                        : OrderRequestNormalizer.normalizeInstrumentId(request.instrumentId());
         int limit = request == null || request.limit() == null ? 100 : request.limit();
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");
         adminCancelReason(request == null ? null : request.reason());
@@ -65,7 +66,7 @@ public class OrderAdminService {
                 selected.stream()
                         .map(order -> new CancelOrderRequest(order.userId(), order.orderId()))
                         .toList();
-        List<OrderBatchItemResponse> canceled = orderService.cancelOrderChunks(requests);
+        List<OrderBatchItemResponse> canceled = batches.cancelOrderChunks(requests);
         List<AdminCancelOrderResult> results =
                 canceled.stream()
                         .map(item -> {
@@ -107,7 +108,7 @@ public class OrderAdminService {
         String normalizedInstrumentId =
                 Guards.isBlank(instrumentId)
                         ? null
-                        : OrderService.normalizeInstrumentId(instrumentId);
+                        : OrderRequestNormalizer.normalizeInstrumentId(instrumentId);
         ProductLine resolvedProductLine =
                 productLine == null ? orderQueryService.currentProductLine() : productLine;
         List<OrderResponse> orders =
@@ -134,7 +135,7 @@ public class OrderAdminService {
     public AdminCancelOrdersResponse adminCancelByInstrument(
             AdminCancelByInstrumentRequest request, ProductLine productLine) {
         Guards.requireNonNull(request, "request is required");
-        String instrumentId = OrderService.normalizeInstrumentId(request.instrumentId());
+        String instrumentId = OrderRequestNormalizer.normalizeInstrumentId(request.instrumentId());
         return adminCancelOrders(
                 new AdminBatchCancelOrdersRequest(
                         null, instrumentId, request.limit(), request.reason()),
@@ -143,7 +144,7 @@ public class OrderAdminService {
 
     /** 到期生命周期只发起撤单，最终状态仍由撮合结果驱动。 */
     public int requestLifecycleCancellation(String instrumentId, int limit) {
-        String normalizedInstrumentId = OrderService.normalizeInstrumentId(instrumentId);
+        String normalizedInstrumentId = OrderRequestNormalizer.normalizeInstrumentId(instrumentId);
         List<OrderResponse> selected =
                 orderQueryService.lifecycleOpenOrders(normalizedInstrumentId, limit);
         List<CancelOrderRequest> requests =
@@ -151,7 +152,7 @@ public class OrderAdminService {
                         .map(order -> new CancelOrderRequest(order.userId(), order.orderId()))
                         .toList();
         return (int)
-                orderService.cancelOrderChunks(requests).stream()
+                batches.cancelOrderChunks(requests).stream()
                         .filter(item ->
                                 item.success()
                                         && item.order() != null
@@ -161,7 +162,7 @@ public class OrderAdminService {
 
     public boolean hasLifecycleActiveOrders(String instrumentId) {
         return !orderQueryService
-                .lifecycleOpenOrders(OrderService.normalizeInstrumentId(instrumentId), 1)
+                .lifecycleOpenOrders(OrderRequestNormalizer.normalizeInstrumentId(instrumentId), 1)
                 .isEmpty();
     }
 

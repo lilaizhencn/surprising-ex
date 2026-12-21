@@ -17,6 +17,7 @@ import com.surprising.gateway.provider.product.*;
 import com.surprising.gateway.provider.service.GatewayRequestLimits;
 import com.surprising.gateway.provider.support.GatewayLimitRequestBinding;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.order.service.OrderQueryService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
@@ -168,6 +169,7 @@ class GatewayLimitHttpTest {
                         gateway,
                         mock(com.surprising.instrument.provider.service.InstrumentService.class),
                         mock(com.surprising.trading.order.service.OrderService.class),
+                        mock(OrderQueryService.class),
                         mock(com.surprising.account.provider.service.AccountService.class),
                         mock(
                                 com.surprising.trading.matching.service.MatchingMarketDataService

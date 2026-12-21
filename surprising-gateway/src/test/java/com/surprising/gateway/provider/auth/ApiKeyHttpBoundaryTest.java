@@ -186,6 +186,7 @@ class ApiKeyHttpBoundaryTest {
                 null,
                 null,
                 null,
+                null,
                 business,
                 null,
                 auth,

@@ -41,23 +41,22 @@ class AeronOrderCommandServiceTest {
 
     @Mock private OrderAeronGateway aeron;
     private OrderService service;
+    private OrderQueryService queries;
 
     @BeforeEach
     void setUp() {
         TradingOrderProperties properties = new TradingOrderProperties();
         properties.getAeron().setNodeId(3);
         properties.setProductLine(ProductLine.LINEAR_PERPETUAL);
+        queries = new OrderQueryService(properties, aeron, null, null, null, null);
         service =
                 new OrderService(
                         properties,
                         null,
                         aeron,
-                        null,
                         org.mockito.Mockito.mock(
                                 com.surprising.trading.matching.service.MatchingMarketDataService
                                         .class),
-                        null,
-                        null,
                         null);
     }
 
@@ -330,7 +329,7 @@ class AeronOrderCommandServiceTest {
                                                 false,
                                                 false))));
 
-        assertThat(service.lifecycleOpenOrders("1", 1000)).hasSize(1);
+        assertThat(queries.lifecycleOpenOrders("1", 1000)).hasSize(1);
         verify(aeron).lifecycleOpenOrders("1", 1000);
 
         when(aeron.lifecycleOpenOrders("1", 1))
@@ -354,7 +353,7 @@ class AeronOrderCommandServiceTest {
                                                 false))));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> service.lifecycleOpenOrders("1", 1))
+                        () -> queries.lifecycleOpenOrders("1", 1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("product line");
     }

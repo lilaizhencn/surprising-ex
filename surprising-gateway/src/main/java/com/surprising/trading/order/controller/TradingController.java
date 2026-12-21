@@ -24,6 +24,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class TradingController {
     private final OrderService orderService;
+    private final OrderBatchService batches;
     private final OrderQueryService orderQueryService;
     private final CancelAllAfterService cancelAllAfterService;
 
@@ -173,8 +174,7 @@ public class TradingController {
             @Valid @RequestBody BatchCancelOrdersRequest request) {
         return TradingControllerSupport.callAsync(
                 () ->
-                        orderService
-                                .cancelBatchCommandAsync(request)
+                        batches.cancelBatchCommandAsync(request)
                                 .thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.NOT_FOUND);
     }
@@ -184,15 +184,14 @@ public class TradingController {
             @Valid @RequestBody BatchAmendOrdersRequest request) {
         return TradingControllerSupport.callAsync(
                 () ->
-                        orderService
-                                .amendBatchCommandAsync(request)
+                        batches.amendBatchCommandAsync(request)
                                 .thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.CONFLICT);
     }
 
     @PostMapping("/api/v1/trading/orders/cancel-open")
     public OrderBatchResponse cancelOpen(@RequestBody CancelOpenOrdersRequest request) {
-        return TradingControllerSupport.call(() -> orderService.cancelOpenOrders(request));
+        return TradingControllerSupport.call(() -> batches.cancelOpenOrders(request));
     }
 
     @GetMapping("/api/v1/trading/orders/history")
@@ -238,8 +237,7 @@ public class TradingController {
             @Valid @RequestBody BatchPlaceOrderRequest request) {
         return TradingControllerSupport.callAsync(
                 () ->
-                        orderService
-                                .placeBatchCommandAsync(request)
+                        batches.placeBatchCommandAsync(request)
                                 .thenApply(TradingControllerSupport::commandResponse),
                 HttpStatus.CONFLICT);
     }

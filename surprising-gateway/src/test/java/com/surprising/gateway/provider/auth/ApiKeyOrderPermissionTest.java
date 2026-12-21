@@ -17,6 +17,7 @@ import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import java.time.Instant;
 import java.util.List;
@@ -113,6 +114,7 @@ class ApiKeyOrderPermissionTest {
                 properties,
                 mock(InstrumentService.class),
                 orderService,
+                mock(OrderQueryService.class),
                 mock(AccountService.class),
                 mock(MatchingMarketDataService.class),
                 keys,

@@ -126,13 +126,9 @@ class StableOrderIdentityTest {
                         properties,
                         null,
                         aeron,
-                        null,
                         Mockito.mock(
                                 com.surprising.trading.matching.service.MatchingMarketDataService
                                         .class),
-                        null,
-                        null,
-                        null,
                         bracketDispatcher);
 
         // Leading/trailing spaces on clientOrderId force normalize() to construct a new
@@ -180,11 +176,8 @@ class StableOrderIdentityTest {
                 properties,
                 null,
                 aeron,
-                null,
                 org.mockito.Mockito.mock(
                         com.surprising.trading.matching.service.MatchingMarketDataService.class),
-                null,
-                null,
                 null);
     }
 

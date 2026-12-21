@@ -49,13 +49,16 @@ class ActiveOrderQueryBoundaryTest {
         account.setProductLine(line);
         var triggerProperties = new TriggerProperties();
         triggerProperties.setProductLine(line);
-        var order = new OrderService(properties, null, core, null, null, null, null, views);
+        var order = new OrderService(properties, null, core, null, null);
         var orderQueries = new OrderQueryService(properties, core, null, null, null, views);
         var trigger = new TriggerOrderService(triggerProperties, triggerCore, views, null);
         mvc =
                 MockMvcBuilders.standaloneSetup(
                                 new TradingController(
-                                        order, orderQueries, mock(CancelAllAfterService.class)),
+                                        order,
+                                        mock(OrderBatchService.class),
+                                        orderQueries,
+                                        mock(CancelAllAfterService.class)),
                                 new TradingTriggerController(orderQueries, trigger))
                         .setControllerAdvice(new BadRequestAdvice())
                         .build();

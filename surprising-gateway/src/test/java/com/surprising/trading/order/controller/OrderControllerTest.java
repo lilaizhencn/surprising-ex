@@ -12,6 +12,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.repository.ProjectionReadResult;
 import com.surprising.trading.order.service.AlgoOrderService;
 import com.surprising.trading.order.service.CancelAllAfterService;
+import com.surprising.trading.order.service.OrderBatchService;
 import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import java.util.List;
@@ -28,7 +29,7 @@ class OrderControllerTest {
     @Test
     void fillQueryBindsExactCursorCoordinatesAndRejectsInvalidInputsBeforeBusinessRead() {
         var service = mock(OrderQueryService.class);
-        var requests = new TradingController(null, service, null);
+        var requests = new TradingController(null, mock(OrderBatchService.class), service, null);
         var line = com.surprising.product.api.ProductLine.OPTION;
         when(service.currentProductLine()).thenReturn(line);
         var after =
@@ -123,7 +124,12 @@ class OrderControllerTest {
     @Test
     void cancellationPlanAndBatchAreReadOnlyUncachedAndReportUnavailability() {
         var service = mock(OrderQueryService.class);
-        var controller = new TradingController(null, service, mock(CancelAllAfterService.class));
+        var controller =
+                new TradingController(
+                        null,
+                        mock(OrderBatchService.class),
+                        service,
+                        mock(CancelAllAfterService.class));
         var plan =
                 new com.surprising.trading.api.model.TradingApiModels.CancellationPlanResponse(
                         1001, com.surprising.product.api.ProductLine.SPOT, "1", List.of(91L));
@@ -168,7 +174,12 @@ class OrderControllerTest {
     @Test
     void amendmentLookupReturnsTerminalUnknownAndUnavailableWithoutCaching() {
         var service = mock(OrderQueryService.class);
-        var controller = new TradingController(null, service, mock(CancelAllAfterService.class));
+        var controller =
+                new TradingController(
+                        null,
+                        mock(OrderBatchService.class),
+                        service,
+                        mock(CancelAllAfterService.class));
         when(service.amendment(1001, "edit-1")).thenReturn(receipt("TERMINAL", "NONE"));
         assertThat(controller.amendment(1001L, null, null, "edit-1").getStatusCode())
                 .isEqualTo(HttpStatus.OK);
@@ -191,7 +202,12 @@ class OrderControllerTest {
     @Test
     void cancellationLookupDistinguishesTerminalUnknownInvalidAndUnavailable() {
         var service = mock(OrderQueryService.class);
-        var controller = new TradingController(null, service, mock(CancelAllAfterService.class));
+        var controller =
+                new TradingController(
+                        null,
+                        mock(OrderBatchService.class),
+                        service,
+                        mock(CancelAllAfterService.class));
         when(service.cancellation(1001, 91)).thenReturn(receipt("TERMINAL", "NONE"));
         assertThat(controller.cancellation(1001L, null, null, 91).getStatusCode())
                 .isEqualTo(HttpStatus.OK);
@@ -227,7 +243,11 @@ class OrderControllerTest {
                 .thenThrow(
                         new ProjectionReadResult.ResponseTooLargeException(12L, 0L, continuation));
         TradingController controller =
-                new TradingController(null, orderService, mock(CancelAllAfterService.class));
+                new TradingController(
+                        null,
+                        mock(OrderBatchService.class),
+                        orderService,
+                        mock(CancelAllAfterService.class));
         assertThatThrownBy(() -> controller.openOrders(1001L, null, null, "1", 10, null, null))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(throwable -> {
@@ -242,7 +262,11 @@ class OrderControllerTest {
     void mapsConflictBackpressureAndUnknownSeparately() {
         OrderService orderService = mock(OrderService.class);
         TradingController controller =
-                new TradingController(orderService, null, mock(CancelAllAfterService.class));
+                new TradingController(
+                        orderService,
+                        mock(OrderBatchService.class),
+                        null,
+                        mock(CancelAllAfterService.class));
         PlaceOrderRequest request =
                 new PlaceOrderRequest(
                         1001L,
@@ -291,7 +315,11 @@ class OrderControllerTest {
                         CompletableFuture.failedFuture(
                                 new IllegalStateException("core rejected order")));
         TradingController controller =
-                new TradingController(orderService, null, mock(CancelAllAfterService.class));
+                new TradingController(
+                        orderService,
+                        mock(OrderBatchService.class),
+                        null,
+                        mock(CancelAllAfterService.class));
         assertThatThrownBy(() ->
                         controller
                                 .place(
@@ -320,7 +348,11 @@ class OrderControllerTest {
         when(orderService.placeCommandAsync(any()))
                 .thenReturn(completedReceipt("NOT_ACCEPTED", code));
         TradingController controller =
-                new TradingController(orderService, null, mock(CancelAllAfterService.class));
+                new TradingController(
+                        orderService,
+                        mock(OrderBatchService.class),
+                        null,
+                        mock(CancelAllAfterService.class));
         ResponseEntity<OrderCommandReceipt> response =
                 controller
                         .place(
@@ -346,7 +378,11 @@ class OrderControllerTest {
     void commandResultEndpointDistinguishesCommittedUnknownAndUnavailable() {
         OrderQueryService orderService = mock(OrderQueryService.class);
         TradingController controller =
-                new TradingController(null, orderService, mock(CancelAllAfterService.class));
+                new TradingController(
+                        null,
+                        mock(OrderBatchService.class),
+                        orderService,
+                        mock(CancelAllAfterService.class));
         UUID commandId = UUID.fromString("11111111-1111-1111-1111-111111111111");
         when(orderService.commandResult(1001L, commandId)).thenReturn(receipt("TERMINAL", "NONE"));
         assertThat(controller.commandResult(1001L, null, null, commandId).getStatusCode())
@@ -378,7 +414,10 @@ class OrderControllerTest {
         OrderQueryService orderQueryService = mock(OrderQueryService.class);
         TradingController controller =
                 new TradingController(
-                        orderService, orderQueryService, mock(CancelAllAfterService.class));
+                        orderService,
+                        mock(OrderBatchService.class),
+                        orderQueryService,
+                        mock(CancelAllAfterService.class));
         PlaceOrderRequest request =
                 new PlaceOrderRequest(
                         1001L,

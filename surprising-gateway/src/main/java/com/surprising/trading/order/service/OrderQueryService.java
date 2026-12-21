@@ -108,49 +108,12 @@ public class OrderQueryService {
                         null,
                         null);
             }
-            if (response.resultCode() == CoreResultCode.MATCHING_PENDING) {
-                return new OrderCommandReceipt(
-                        commandId,
-                        "MATCHING_PENDING",
-                        CoreResultCode.MATCHING_PENDING.name(),
-                        "matching pending",
-                        OrderService.commandResultUrl(product, commandId),
-                        List.of(),
-                        null,
-                        null);
-            }
-            return new OrderCommandReceipt(
-                    commandId,
-                    "TERMINAL",
-                    response.resultCode().name(),
-                    response.resultCode() == CoreResultCode.NONE
-                            ? "completed"
-                            : response.resultCode().name(),
-                    OrderService.commandResultUrl(product, commandId),
-                    List.of(),
-                    null,
-                    null);
+            return OrderCoreMapper.responseReceipt(
+                    product, commandId, List.of(), response.resultCode(), null);
         } catch (com.surprising.aeron.client.ResultUnknownException exception) {
-            return new OrderCommandReceipt(
-                    commandId,
-                    "RESULT_UNKNOWN",
-                    "RESULT_UNKNOWN",
-                    "command result is unknown",
-                    OrderService.commandResultUrl(product, commandId),
-                    List.of(),
-                    null,
-                    null);
+            return OrderCoreMapper.unknownReceipt(product, commandId, List.of());
         } catch (CoreCommandOutcome.NotAcceptedException exception) {
-            CoreCommandOutcome.NotAccepted rejection = exception.rejection();
-            return new OrderCommandReceipt(
-                    commandId,
-                    "NOT_ACCEPTED",
-                    rejection.reason().name(),
-                    rejection.reason().name(),
-                    null,
-                    List.of(),
-                    null,
-                    rejection.rawOfferResult());
+            return OrderCoreMapper.rejectedReceipt(commandId, List.of(), exception.rejection());
         }
     }
 
@@ -185,7 +148,7 @@ public class OrderQueryService {
                 .cancellationBatch(
                         product,
                         userId,
-                        OrderService.batchCommandId(
+                        StableOrderIdentity.batchCommandId(
                                 product, userId, "cancel", normalizeClientOrderId(batchKey)));
     }
 

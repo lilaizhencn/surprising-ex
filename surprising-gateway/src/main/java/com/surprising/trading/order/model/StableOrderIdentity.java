@@ -55,6 +55,11 @@ public final class StableOrderIdentity {
         return positiveLong(digest(productLine, userId, ALGO_ORDER_NAMESPACE, clientAlgoOrderId));
     }
 
+    public static UUID batchCommandId(
+            ProductLine productLine, long userId, String kind, String batchKey) {
+        return commandId(productLine, userId, "batch:" + kind + ':' + batchKey);
+    }
+
     public static UUID commandId(ProductLine productLine, long userId, String clientRequestId) {
         return uuid(digest(productLine, userId, COMMAND_NAMESPACE, clientRequestId));
     }

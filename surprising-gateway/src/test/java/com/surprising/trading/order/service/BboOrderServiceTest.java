@@ -26,7 +26,7 @@ class BboOrderServiceTest {
         var validator = mock(OrderValidator.class);
         var config = new TradingOrderProperties();
         config.setProductLine(product);
-        var service = new OrderService(config, validator, aeron, null, gateway, null, null, null);
+        var service = new OrderService(config, validator, aeron, gateway, null);
         when(aeron.commandOutcome(
                         eq(CoreMessageType.PLACE_ORDER),
                         any(UUID.class),
@@ -122,7 +122,7 @@ class BboOrderServiceTest {
         var validator = mock(OrderValidator.class);
         var config = new TradingOrderProperties();
         config.setProductLine(product);
-        var service = new OrderService(config, validator, aeron, null, gateway, null, null, null);
+        var service = new OrderService(config, validator, aeron, gateway, null);
         when(gateway.orderBookSnapshot(eq("1"), anyInt()))
                 .thenReturn(
                         new OrderBookSnapshotResponse(

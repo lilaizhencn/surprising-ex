@@ -62,7 +62,7 @@ class CancelAllAfterServiceTest {
     void zeroCountdownDisablesAuthoritativeTimer() {
         AeronCancelAllAfterStore store = mock(AeronCancelAllAfterStore.class);
         CancelAllAfterService service =
-                service(store, mock(OrderService.class), mock(TriggerOrderService.class));
+                service(store, mock(OrderBatchService.class), mock(TriggerOrderService.class));
         when(store.set(
                         org.mockito.ArgumentMatchers.eq(1001L),
                         org.mockito.ArgumentMatchers.eq("1"),
@@ -80,18 +80,18 @@ class CancelAllAfterServiceTest {
     @Test
     void dueTimerCancelsBothOrderKindsAndRetriesUntilBothCorePagesAreEmpty() {
         AeronCancelAllAfterStore store = mock(AeronCancelAllAfterStore.class);
-        OrderService orderService = mock(OrderService.class);
+        OrderBatchService batches = mock(OrderBatchService.class);
         TriggerOrderService triggerOrderService = mock(TriggerOrderService.class);
-        CancelAllAfterService service = service(store, orderService, triggerOrderService);
+        CancelAllAfterService service = service(store, batches, triggerOrderService);
         CoreCancelAllAfterView claimed = timer("TRIGGERING", Instant.now().minusMillis(1));
-        when(orderService.cancelTimerOrders(1001L, "1", 1000))
+        when(batches.cancelTimerOrders(1001L, "1", 1000))
                 .thenReturn(new OrderBatchResponse(2, 2, 0, List.of()));
         when(triggerOrderService.cancelOpenOrders(any()))
                 .thenReturn(new TriggerOrderBatchResponse(1, 1, 0, List.of()));
 
         service.cancelDueTimer(claimed);
 
-        verify(orderService).cancelTimerOrders(1001L, "1", 1000);
+        verify(batches).cancelTimerOrders(1001L, "1", 1000);
         verify(triggerOrderService).cancelOpenOrders(any(CancelOpenTriggerOrdersRequest.class));
         verify(store).retry(org.mockito.ArgumentMatchers.eq(claimed), any());
         verify(store, org.mockito.Mockito.never()).complete(any(), any());
@@ -100,16 +100,16 @@ class CancelAllAfterServiceTest {
     @Test
     void scanClaimsAeronDueTimerBeforeExecuting() {
         AeronCancelAllAfterStore store = mock(AeronCancelAllAfterStore.class);
-        OrderService orderService = mock(OrderService.class);
+        OrderBatchService batches = mock(OrderBatchService.class);
         TriggerOrderService triggerOrderService = mock(TriggerOrderService.class);
-        CancelAllAfterService service = service(store, orderService, triggerOrderService);
+        CancelAllAfterService service = service(store, batches, triggerOrderService);
         CoreCancelAllAfterView active = timer("ACTIVE", Instant.now().minusMillis(1));
         CoreCancelAllAfterView claimed =
                 timer("TRIGGERING", Instant.ofEpochMilli(active.triggerAtEpochMillis()));
         when(store.due(any(), org.mockito.ArgumentMatchers.eq(100))).thenReturn(List.of(active));
         when(store.claim(org.mockito.ArgumentMatchers.eq(active), any()))
                 .thenReturn(Optional.of(claimed));
-        when(orderService.cancelTimerOrders(1001L, "1", 1000))
+        when(batches.cancelTimerOrders(1001L, "1", 1000))
                 .thenReturn(new OrderBatchResponse(0, 0, 0, List.of()));
         when(triggerOrderService.cancelOpenOrders(any()))
                 .thenReturn(new TriggerOrderBatchResponse(0, 0, 0, List.of()));
@@ -138,7 +138,7 @@ class CancelAllAfterServiceTest {
         when(aeron.tryCommand(any(), any(), org.mockito.ArgumentMatchers.eq(1001L), any()))
                 .thenReturn(true);
         when(aeron.cancelAllAfterTimers(1001, "1", 0, 1)).thenReturn(List.of(reset));
-        var orders = mock(OrderService.class);
+        var orders = mock(OrderBatchService.class);
         var triggers = mock(TriggerOrderService.class);
 
         service(new AeronCancelAllAfterStore(aeron), orders, triggers).scanDueTimers();
@@ -198,7 +198,7 @@ class CancelAllAfterServiceTest {
                 .thenThrow(new IllegalStateException("lost reply"));
         when(store.claim(org.mockito.ArgumentMatchers.eq(next), any()))
                 .thenReturn(Optional.of(claimed));
-        var orders = mock(OrderService.class);
+        var orders = mock(OrderBatchService.class);
         var triggers = mock(TriggerOrderService.class);
         when(orders.cancelTimerOrders(1002L, "1", 1000))
                 .thenReturn(new OrderBatchResponse(0, 0, 0, List.of()));
@@ -217,9 +217,9 @@ class CancelAllAfterServiceTest {
 
     private CancelAllAfterService service(
             AeronCancelAllAfterStore store,
-            OrderService orderService,
+            OrderBatchService batches,
             TriggerOrderService triggerOrderService) {
-        return new CancelAllAfterService(orderService, triggerOrderService, store);
+        return new CancelAllAfterService(batches, triggerOrderService, store);
     }
 
     private CoreCancelAllAfterView timer(String status, Instant triggerAt) {

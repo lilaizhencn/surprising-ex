@@ -53,6 +53,19 @@ flowchart TB
 | [surprising-gateway](surprising-gateway/README.md) | Application | Auth, REST/WebSocket API, business services, pricing, realtime, and lifecycle |
 | [surprising-maker](surprising-maker/README.md) | Application | Reference-market quoting and controlled load generation |
 
+## Gateway 订单源码导航
+
+每条产品线的 Spring 容器分别装配以下服务，源码位于 `surprising-gateway/src/main/java/com/surprising/trading/order/service/`。
+
+| 业务入口 | 职责 |
+| --- | --- |
+| `OrderService` | 单笔下单、改单、撤单、平仓、预检及向 Core 提交命令 |
+| `OrderBatchService` | 编码批量命令，按用户和批次分组撤单。定时撤单直接从 Core 取目标，普通撤单从读视图取目标 |
+| `OrderQueryService` | 订单、成交、指标和命令结果查询，保留读视图水位及投影滞后检查 |
+| `OrderAdminService` | 管理员撤单、预览和合约生命周期清单处理 |
+
+批量命令和单笔命令共用 `PreparedCommand`。稳定标识由 `StableOrderIdentity` 生成，`OrderCoreMapper` 统一转换回执。查询 Core 时单独处理超出保留期的结果。请求校验和查询校验各自保留原有的错误语义。
+
 ## Core Pipeline and Execution Ownership
 
 Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`TradingCore.executeMatching` → `OrderBookEngine`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs. For Aeron internals (MediaDriver, Raft `ConsensusModule`, Archive, and snapshot recovery), see [How Aeron Works in Surprising EX](surprising-aeron-core/README.md#how-aeron-works-in-surprising-ex).

@@ -20,6 +20,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.order.config.TradingOrderProperties;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -28,6 +29,8 @@ class OrderBatchServiceTest {
 
     private final OrderAeronGateway aeron = mock(OrderAeronGateway.class);
     private OrderService service;
+    private OrderBatchService batches;
+    private OrderQueryService queries;
 
     @BeforeEach
     void setUp() {
@@ -38,22 +41,22 @@ class OrderBatchServiceTest {
                         properties,
                         null,
                         aeron,
-                        null,
                         org.mockito.Mockito.mock(
                                 com.surprising.trading.matching.service.MatchingMarketDataService
                                         .class),
-                        null,
-                        null,
                         null);
-        when(aeron.commandOutcome(any(), any(), anyLong(), any(byte[].class)))
+        queries = new OrderQueryService(properties, aeron, null, null, null, null);
+        batches = new OrderBatchService(service, queries);
+        when(aeron.commandOutcomeAsync(any(), any(), anyLong(), any(byte[].class)))
                 .thenReturn(
-                        new CoreCommandOutcome.Terminal(
-                                new CoreResponse(
-                                        ResponseStatus.APPLIED,
-                                        ResponseStatus.APPLIED,
-                                        CoreResultCode.NONE,
-                                        1L,
-                                        new byte[0])));
+                        CompletableFuture.completedFuture(
+                                new CoreCommandOutcome.Terminal(
+                                        new CoreResponse(
+                                                ResponseStatus.APPLIED,
+                                                ResponseStatus.APPLIED,
+                                                CoreResultCode.NONE,
+                                                1L,
+                                                new byte[0]))));
     }
 
     @Test
@@ -76,33 +79,29 @@ class OrderBatchServiceTest {
                                                 null,
                                                 List.of()))
                                 .toList());
-        when(aeron.commandOutcome(
+        when(aeron.commandOutcomeAsync(
                         eq(CoreMessageType.PLACE_ORDER_BATCH),
                         any(UUID.class),
                         eq(1001L),
                         any(byte[].class)))
                 .thenReturn(
-                        new CoreCommandOutcome.Terminal(
-                                new CoreResponse(
-                                        ResponseStatus.APPLIED,
-                                        ResponseStatus.APPLIED,
-                                        CoreResultCode.NONE,
-                                        1L,
-                                        com.surprising.aeron.protocol.TradingOrderBatchCodec
-                                                .encodeResult(aggregate))));
+                        CompletableFuture.completedFuture(
+                                new CoreCommandOutcome.Terminal(
+                                        new CoreResponse(
+                                                ResponseStatus.APPLIED,
+                                                ResponseStatus.APPLIED,
+                                                CoreResultCode.NONE,
+                                                1L,
+                                                com.surprising.aeron.protocol.TradingOrderBatchCodec
+                                                        .encodeResult(aggregate)))));
 
-        OrderService.CommandExecution first =
-                service.submitPlaceBatchCommand("place-batch", requests);
-        OrderService.CommandExecution second =
-                service.submitPlaceBatchCommand("place-batch", requests);
-
-        assertThat(first.commandId()).isEqualTo(second.commandId());
-        OrderCommandReceipt firstReceipt = service.receipt(first);
-        OrderCommandReceipt replayReceipt = service.receipt(second);
+        var batch = new BatchPlaceOrderRequest("place-batch", requests);
+        var firstReceipt = batches.placeBatchCommandAsync(batch).toCompletableFuture().join();
+        var replayReceipt = batches.placeBatchCommandAsync(batch).toCompletableFuture().join();
         assertThat(replayReceipt).isEqualTo(firstReceipt);
         assertThat(firstReceipt.commandResultUrl())
                 .isEqualTo(
-                        OrderCommandReceipt.commandResultUrl(first.commandId())
+                        OrderCommandReceipt.commandResultUrl(firstReceipt.commandId())
                                 + "?productLine=LINEAR_PERPETUAL");
         assertThat(firstReceipt.prospectiveOrderIds()).hasSize(20);
         assertThat(firstReceipt.result()).isInstanceOf(OrderBatchResponse.class);
@@ -112,12 +111,14 @@ class OrderBatchServiceTest {
                         java.util.stream.IntStream.range(0, 20).boxed().toList());
         ArgumentCaptor<byte[]> payload = ArgumentCaptor.forClass(byte[].class);
         verify(aeron, times(2))
-                .commandOutcome(
+                .commandOutcomeAsync(
                         eq(CoreMessageType.PLACE_ORDER_BATCH),
-                        eq(first.commandId()),
+                        eq(firstReceipt.commandId()),
                         eq(1001L),
                         payload.capture());
         assertThat(payload.getAllValues()).hasSize(2);
+        assertThat(payload.getAllValues().getFirst())
+                .containsExactly(payload.getAllValues().getLast());
         assertThat(
                         com.surprising.aeron.protocol.TradingOrderBatchCodec.decodePlaceOrderBatch(
                                         payload.getAllValues().getFirst())
@@ -191,7 +192,7 @@ class OrderBatchServiceTest {
         when(aeron.commandResult(commandId)).thenReturn(pendingResponse);
 
         OrderCommandReceipt initial = service.receipt(execution);
-        OrderCommandReceipt queried = service.commandResultFromCore(commandId);
+        OrderCommandReceipt queried = queries.commandResultFromCore(commandId);
 
         assertThat(initial.outcome()).isEqualTo("MATCHING_PENDING");
         assertThat(initial.code()).isEqualTo("MATCHING_PENDING");
@@ -229,18 +230,22 @@ class OrderBatchServiceTest {
                         .mapToObj(index -> new CancelOrderRequest(1001L, 20_000L + index))
                         .toList();
 
-        service.submitAmendBatchCommand("amend-batch", amends);
-        service.submitCancelBatchCommand("cancel-batch", cancels);
+        batches.amendBatchCommandAsync(new BatchAmendOrdersRequest("amend-batch", amends))
+                .toCompletableFuture()
+                .join();
+        batches.cancelBatchCommandAsync(new BatchCancelOrdersRequest("cancel-batch", cancels))
+                .toCompletableFuture()
+                .join();
 
         ArgumentCaptor<byte[]> payload = ArgumentCaptor.forClass(byte[].class);
         verify(aeron)
-                .commandOutcome(
+                .commandOutcomeAsync(
                         eq(CoreMessageType.AMEND_ORDER_BATCH),
                         any(UUID.class),
                         eq(1001L),
                         payload.capture());
         verify(aeron)
-                .commandOutcome(
+                .commandOutcomeAsync(
                         eq(CoreMessageType.CANCEL_ORDER_BATCH),
                         any(UUID.class),
                         eq(1001L),

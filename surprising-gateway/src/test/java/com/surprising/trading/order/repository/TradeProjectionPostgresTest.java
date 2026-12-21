@@ -308,7 +308,7 @@ class TradeProjectionPostgresTest {
             int limit,
             String cursor) {
         return new com.surprising.trading.order.controller.TradingController(
-                        null, queryService(line), null)
+                        null, null, queryService(line), null)
                 .ownFills(user, null, null, instrument, order, start, end, limit, cursor)
                 .getBody();
     }

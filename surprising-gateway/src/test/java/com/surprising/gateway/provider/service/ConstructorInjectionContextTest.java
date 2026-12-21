@@ -18,6 +18,8 @@ import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.repository.AeronOrderProjectionRepository;
 import com.surprising.trading.order.repository.TradeProjectionRepository;
 import com.surprising.trading.order.service.OrderAeronGateway;
+import com.surprising.trading.order.service.OrderBatchService;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import com.surprising.trading.order.service.OrderValidator;
 import com.surprising.trading.order.service.TradingMetricsService;
@@ -81,13 +83,15 @@ class ConstructorInjectionContextTest {
                     com.surprising.gateway.provider.controller.RuntimeController.class,
                     GatewayProductSelection.class,
                     OrderService.class,
+                    OrderQueryService.class,
+                    OrderBatchService.class,
                     TriggerOrderService.class);
             context.refresh();
 
             var metrics = context.getBean(TradingMetricsService.class);
             var snapshot = new ObjectMapper().createObjectNode().put("productLine", product.name());
             when(metrics.require(product, 60, 20)).thenReturn(snapshot);
-            assertThat(context.getBean(OrderService.class).tradingMetrics(60, 20, product))
+            assertThat(context.getBean(OrderQueryService.class).tradingMetrics(60, 20, product))
                     .isSameAs(snapshot);
 
             var projection = context.getBean(TriggerOrderProjectionRepository.class);

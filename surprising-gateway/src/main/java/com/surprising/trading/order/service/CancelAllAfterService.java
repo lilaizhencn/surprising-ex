@@ -18,7 +18,7 @@ public class CancelAllAfterService {
     private static final int CANCEL_LIMIT = 1000;
     private static final int CLAIM_LIMIT = 100;
     private static final long MAX_COUNTDOWN_MS = 120_000L;
-    private final OrderService orderService;
+    private final OrderBatchService batches;
     private final TriggerOrderService triggerOrderService;
     private final AeronCancelAllAfterStore timerStore;
 
@@ -57,8 +57,7 @@ public class CancelAllAfterService {
         OrderBatchResponse orderResponse;
         TriggerOrderBatchResponse triggerResponse;
         try {
-            orderResponse =
-                    orderService.cancelTimerOrders(timer.userId(), instrumentId, CANCEL_LIMIT);
+            orderResponse = batches.cancelTimerOrders(timer.userId(), instrumentId, CANCEL_LIMIT);
             triggerResponse =
                     triggerOrderService.cancelOpenOrders(
                             new CancelOpenTriggerOrdersRequest(

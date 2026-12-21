@@ -43,6 +43,7 @@ import com.surprising.trading.order.controller.AdminTradingController;
 import com.surprising.trading.order.controller.AdminTradingFeeController;
 import com.surprising.trading.order.model.GridStrategyModels.CreateGridStrategyRequest;
 import com.surprising.trading.order.service.GridStrategyService;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import com.surprising.trading.order.service.TradingFeeService;
 import com.surprising.trading.order.service.VipTierService;
@@ -384,7 +385,8 @@ class AdminStandardizationEndpointsTest {
                                 null,
                                 Instant.now(),
                                 Instant.now()));
-        GridStrategyService gridService = new GridStrategyService(orderService);
+        GridStrategyService gridService =
+                new GridStrategyService(orderService, mock(OrderQueryService.class));
         gridService.createAndStartGrid(
                 1001L,
                 new CreateGridStrategyRequest(

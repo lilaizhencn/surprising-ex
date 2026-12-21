@@ -10,6 +10,7 @@ import com.surprising.trading.api.utils.Guards;
 import com.surprising.trading.order.exception.OrderCommandRejectedException;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /** Pure protocol/view mapping and batch request validation helpers shared across order services. */
 final class OrderCoreMapper {
@@ -87,6 +88,65 @@ final class OrderCoreMapper {
                 (CoreCommandOutcome.NotAccepted) execution.outcome());
     }
 
+    static OrderCommandReceipt responseReceipt(
+            ProductLine product,
+            UUID id,
+            List<Long> orderIds,
+            CoreResultCode code,
+            OrderCommandResult result) {
+        String url = commandResultUrl(product, id);
+        if (code == CoreResultCode.MATCHING_PENDING) {
+            return new OrderCommandReceipt(
+                    id,
+                    "MATCHING_PENDING",
+                    code.name(),
+                    "matching pending",
+                    url,
+                    orderIds,
+                    null,
+                    null);
+        }
+        return new OrderCommandReceipt(
+                id,
+                "TERMINAL",
+                code.name(),
+                code == CoreResultCode.NONE ? "completed" : code.name(),
+                url,
+                orderIds,
+                result,
+                null);
+    }
+
+    static OrderCommandReceipt unknownReceipt(ProductLine product, UUID id, List<Long> orderIds) {
+        return new OrderCommandReceipt(
+                id,
+                "RESULT_UNKNOWN",
+                "RESULT_UNKNOWN",
+                "command result is unknown",
+                commandResultUrl(product, id),
+                orderIds,
+                null,
+                null);
+    }
+
+    static OrderCommandReceipt rejectedReceipt(
+            UUID id, List<Long> orderIds, CoreCommandOutcome.NotAccepted rejection) {
+        String reason = rejection.reason().name();
+        return new OrderCommandReceipt(
+                id,
+                "NOT_ACCEPTED",
+                reason,
+                reason,
+                null,
+                orderIds,
+                null,
+                rejection.rawOfferResult());
+    }
+
+    private static String commandResultUrl(ProductLine product, UUID id) {
+        return OrderCommandReceipt.commandResultUrl(id) + "?productLine=" + product.name();
+    }
+
     static OrderCommandResult decodeResult(
             OrderService.CommandKind kind, List<Long> prospectiveIds, byte[] data) {
         if (data == null || data.length == 0) {
@@ -162,16 +222,6 @@ final class OrderCoreMapper {
 
     static OrderResponse optionalOrder(CoreOrderStateView view) {
         return view == null ? null : requireOrder(view, "order result is missing");
-    }
-
-    static void requireBatchKey(String batchKey) {
-        requireClientKey(batchKey, "batchKey");
-    }
-
-    static void requireBatchListSize(List<?> requests, int maximum, String field) {
-        Guards.rejectIf(
-                Guards.isEmpty(requests) || requests.size() > maximum,
-                () -> field + " size must be in [1, " + maximum + "]");
     }
 
     static long requireSingleUser(List<?> requests) {

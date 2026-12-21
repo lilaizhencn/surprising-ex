@@ -23,6 +23,7 @@ public class GridStrategyService {
     private static final String STATUS_PLACED = "PLACED";
     private static final String STATUS_FILLED = "FILLED";
     private final OrderService orderService;
+    private final OrderQueryService orderQueries;
     private final AtomicLong strategyIdGenerator =
             new AtomicLong(System.currentTimeMillis() % 10000000);
     private final AtomicLong orderSequence = new AtomicLong(0);
@@ -31,8 +32,9 @@ public class GridStrategyService {
     private final Map<String, String> levelClientOrderIds = new ConcurrentHashMap<>();
     private final AtomicBoolean reconciling = new AtomicBoolean(false);
 
-    public GridStrategyService(OrderService orderService) {
+    public GridStrategyService(OrderService orderService, OrderQueryService orderQueries) {
         this.orderService = orderService;
+        this.orderQueries = orderQueries;
     }
 
     /** 创建并启动网格交易策略。 */
@@ -322,7 +324,7 @@ public class GridStrategyService {
             return null;
         }
         try {
-            return orderService.getByClientOrderId(userId, clientOrderId, null);
+            return orderQueries.getByClientOrderId(userId, clientOrderId, null);
         } catch (Exception ex) {
             return null;
         }

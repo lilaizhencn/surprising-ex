@@ -14,6 +14,7 @@ import com.surprising.gateway.provider.service.OpenMarketApiService;
 import com.surprising.gateway.provider.service.OpenTradingApiService;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.trading.matching.service.MatchingMarketDataService;
+import com.surprising.trading.order.service.OrderQueryService;
 import com.surprising.trading.order.service.OrderService;
 import tools.jackson.databind.ObjectMapper;
 
@@ -26,6 +27,7 @@ public final class OpenApiTestSupport {
             GatewayProperties properties,
             InstrumentService instrumentService,
             OrderService orderService,
+            OrderQueryService queries,
             AccountService accountService,
             MatchingMarketDataService marketDataService,
             GatewayApiKeyService apiKeyService,
@@ -42,7 +44,12 @@ public final class OpenApiTestSupport {
                 support,
                 new OpenMarketApiService(properties, instrumentService, marketDataService, support),
                 new OpenTradingApiService(
-                        properties, orderService, accountService, complianceService, support),
+                        properties,
+                        orderService,
+                        queries,
+                        accountService,
+                        complianceService,
+                        support),
                 new OpenCapitalApiService(
                         properties,
                         accountService,
