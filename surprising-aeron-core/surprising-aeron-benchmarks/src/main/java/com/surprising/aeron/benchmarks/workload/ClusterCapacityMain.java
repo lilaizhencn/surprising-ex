@@ -975,8 +975,8 @@ public final class ClusterCapacityMain implements AutoCloseable {
                                     () -> "Lane metrics query failed: " + response.resultCode());
                             return CoreLaneMetricsCodec.decode(response.data());
                         },
-                        positiveInt("surprising.aeron.matching-engines", 1),
-                        positiveInt("surprising.aeron.account-lanes", 1),
+                        1,
+                        1,
                         TimeUnit.SECONDS.toNanos(30));
         log.info(
                 "actualLaneMetrics phase={} matchingEngines={} accountLanes={}"

@@ -42,7 +42,7 @@ public final class OrderBookEngine implements AutoCloseable {
     }
 
     private final CoreRuntimeConfiguration startupConfiguration;
-    SynchronousMatchingEngine[] engines;
+    SynchronousMatchingEngine matcher;
     final InMemorySerializationProcessor serializationProcessor =
             new InMemorySerializationProcessor();
     final Map<String, Integer> symbols = new ConcurrentHashMap<>();
@@ -57,11 +57,6 @@ public final class OrderBookEngine implements AutoCloseable {
     private final OrderBookSnapshotSupport snapshotSupport = new OrderBookSnapshotSupport(this);
     private Runnable deferredActivation;
     private volatile boolean activationComplete;
-    private final AtomicInteger activatedShardCount = new AtomicInteger();
-    private OrderBookSnapshot restoredSnapshot;
-    private List<CoreOrderState> restoredActiveOrders = List.of();
-    private long restoredCoreSequence;
-    private MatcherShardSnapshot[] restoredShardHashes;
 
     /** 当前 Matcher 写者独占的命令作用域：保存本次业务时间、嵌套标记、用户和品种注册集合，并复用临时前缀结果槽。不是跨线程共享的订单状态。 */
     private static final class MatcherCommandScope {
@@ -74,27 +69,15 @@ public final class OrderBookEngine implements AutoCloseable {
                 exchange.core2.core.common.MatcherResult.commandSlot();
     }
 
-    private MatcherCommandScope[] shardCommandScopes;
-    private Thread[] shardThreads;
+    private final MatcherCommandScope matcherScope = new MatcherCommandScope();
+    private Thread matcherThread;
     private final Thread standaloneThread = Thread.currentThread();
     private final MatcherCommandScope standaloneCommandScope = new MatcherCommandScope();
-
-    private void initializeCommandScopes() {
-        shardCommandScopes = new MatcherCommandScope[topology.matchingEngineCount()];
-        shardThreads = new Thread[shardCommandScopes.length];
-        for (int i = 0; i < shardCommandScopes.length; i++)
-            shardCommandScopes[i] = new MatcherCommandScope();
-    }
 
     private MatcherCommandScope currentCommandScope() {
         Thread current = Thread.currentThread();
         if (current == standaloneThread) return standaloneCommandScope;
-        Thread[] threads = shardThreads;
-        if (threads != null) {
-            for (int i = 0; i < threads.length; i++) {
-                if (threads[i] == current) return shardCommandScopes[i];
-            }
-        }
+        if (current == matcherThread) return matcherScope;
         throw new IllegalStateException("matcher command must run on its owning shard thread");
     }
 
@@ -105,8 +88,7 @@ public final class OrderBookEngine implements AutoCloseable {
     Set<Long> snapshotUsers() {
         Set<Long> snapshot = new java.util.TreeSet<>();
         standaloneCommandScope.users.forEach((long userId) -> snapshot.add(userId));
-        for (MatcherCommandScope scope : shardCommandScopes)
-            scope.users.forEach((long userId) -> snapshot.add(userId));
+        matcherScope.users.forEach((long userId) -> snapshot.add(userId));
         return snapshot;
     }
 
@@ -128,7 +110,6 @@ public final class OrderBookEngine implements AutoCloseable {
             CoreRuntimeConfiguration configuration) {
         this.startupConfiguration = java.util.Objects.requireNonNull(configuration);
         this.topology = java.util.Objects.requireNonNull(topology, "topology");
-        initializeCommandScopes();
         this.matcherEvidence = new MatcherEvidenceLedger(topology);
         if (startImmediately) {
             start();
@@ -192,7 +173,6 @@ public final class OrderBookEngine implements AutoCloseable {
             snapshot.verifyCoreManifest(
                     state.productLine(), coreSequence, expectedCoreBusinessStateHash);
             this.topology = snapshot.topology();
-            initializeCommandScopes();
             this.matcherEvidence =
                     new MatcherEvidenceLedger(topology, 0, snapshot.matcherShardProgress());
             serializationProcessor.importSnapshot(snapshot.modules());
@@ -210,9 +190,6 @@ public final class OrderBookEngine implements AutoCloseable {
             snapshot.users().forEach(standaloneCommandScope.users::add);
             List<CoreOrderState> restoredOrders = new ArrayList<>();
             activeOrders.forEach(restoredOrders::add);
-            restoredSnapshot = snapshot;
-            restoredActiveOrders = List.copyOf(restoredOrders);
-            restoredCoreSequence = coreSequence;
             deferredActivation =
                     () -> activateRestoredMatcher(restoredOrders, coreSequence, snapshot);
             if (startImmediately) activate();
@@ -249,59 +226,9 @@ public final class OrderBookEngine implements AutoCloseable {
         return activationComplete;
     }
 
-    public void activateShard(int shardId) {
-        CoreGuards.rejectIf(
-                shardId < 0 || shardId >= topology.matchingEngineCount(),
-                "matcher shard is outside configured topology");
-        shardThreads[shardId] = Thread.currentThread();
-        if (topology.matchingEngineCount() == 1) {
-            synchronized (this) {
-                if (activationComplete) return;
-                Runnable activation = deferredActivation;
-                if (activation == null) start();
-                else activation.run();
-                deferredActivation = null;
-                activationComplete = true;
-                return;
-            }
-        }
-        synchronized (this) {
-            if (activationComplete) return;
-            if (engines == null)
-                engines = new SynchronousMatchingEngine[topology.matchingEngineCount()];
-            if (restoredShardHashes == null)
-                restoredShardHashes = new MatcherShardSnapshot[engines.length];
-            if (engines[shardId] != null) return;
-        }
-        startShard(shardId, restoredSnapshot);
-        if (restoredSnapshot != null) {
-            snapshotSupport.reconcileOpenOrdersShard(
-                    restoredActiveOrders,
-                    shardId,
-                    restoredCoreSequence,
-                    restoredSnapshot.snapshotId(),
-                    "matcher restore");
-            int engineHash = snapshotSupport.engineStateHash(shardId);
-            restoredShardHashes[shardId] = new MatcherShardSnapshot(shardId, engineHash);
-        }
-        if (activatedShardCount.incrementAndGet() == topology.matchingEngineCount()) {
-            if (restoredSnapshot != null) {
-                int engineHash =
-                        OrderBookSnapshotSupport.aggregateEngineStateHash(
-                                List.of(restoredShardHashes));
-                if (engineHash != restoredSnapshot.engineStateHash()) {
-                    throw new FatalMatchingDivergenceException(
-                            "matcher restore",
-                            restoredCoreSequence,
-                            restoredSnapshot.snapshotId(),
-                            "restored exchange-core state hash mismatch");
-                }
-            }
-            synchronized (this) {
-                deferredActivation = null;
-                activationComplete = true;
-            }
-        }
+    public void activateOnOwnerThread() {
+        matcherThread = Thread.currentThread();
+        activate();
     }
 
     private void activateRestoredMatcher(
@@ -1040,13 +967,7 @@ public final class OrderBookEngine implements AutoCloseable {
     }
 
     private void start(OrderBookSnapshot snapshot) {
-        engines = new SynchronousMatchingEngine[topology.matchingEngineCount()];
-        for (int shardId = 0; shardId < engines.length; shardId++) startShard(shardId, snapshot);
-        activatedShardCount.set(engines.length);
-    }
-
-    private void startShard(int shardId, OrderBookSnapshot snapshot) {
-        shardThreads[shardId] = Thread.currentThread();
+        matcherThread = Thread.currentThread();
         InitialStateConfiguration initialState =
                 snapshot == null
                         ? InitialStateConfiguration.cleanStart("aeron-authoritative-book")
@@ -1079,10 +1000,10 @@ public final class OrderBookEngine implements AutoCloseable {
                                         .enableJournaling(false)
                                         .serializationProcessorFactory(ignored ->
                                                 new ShardSerializationProcessor(
-                                                        serializationProcessor, shardId))
+                                                        serializationProcessor, 0))
                                         .build())
                         .build();
-        engines[shardId] = new SynchronousMatchingEngine(configuration);
+        matcher = new SynchronousMatchingEngine(configuration);
     }
 
     public int matcherShardId(String instrumentId) {
@@ -1144,8 +1065,9 @@ public final class OrderBookEngine implements AutoCloseable {
     }
 
     SynchronousMatchingEngine engine(int symbolId) {
-        CoreGuards.rejectStateIf(engines == null, "matcher engines are not active");
-        return engines[topology.matcherShardId(symbolId)];
+        CoreGuards.rejectStateIf(matcher == null, "matcher is not active");
+        CoreGuards.rejectIf(symbolId <= 0, "stableSymbolId must be positive");
+        return matcher;
     }
 
     private static int stableId(String value) {
@@ -1165,33 +1087,14 @@ public final class OrderBookEngine implements AutoCloseable {
     }
 
     private void stop() {
-        if (engines != null) {
-            RuntimeException failure = null;
-            for (SynchronousMatchingEngine matcher : engines) {
-                try {
-                    if (matcherFailure.get() == null) matcher.stateHashReport();
-                    matcher.close();
-                } catch (RuntimeException closeFailure) {
-                    if (failure == null) failure = closeFailure;
-                    else failure.addSuppressed(closeFailure);
-                }
-            }
-            engines = null;
-            if (failure != null) throw failure;
-        }
-    }
-
-    public void closeShard(int shardId) {
-        SynchronousMatchingEngine[] active = engines;
+        var active = matcher;
         if (active == null) return;
-        CoreGuards.rejectIf(
-                shardId < 0 || shardId >= active.length,
-                "matcher shard is outside configured topology");
-        SynchronousMatchingEngine matcher = active[shardId];
-        if (matcher == null) return;
-        if (matcherFailure.get() == null) matcher.stateHashReport();
-        matcher.close();
-        active[shardId] = null;
+        try {
+            if (matcherFailure.get() == null) active.stateHashReport();
+        } finally {
+            matcher = null;
+            active.close();
+        }
     }
 
     @Override

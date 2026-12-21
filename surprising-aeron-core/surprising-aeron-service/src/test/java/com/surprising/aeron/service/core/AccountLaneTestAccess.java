@@ -6,6 +6,4 @@ public final class AccountLaneTestAccess {
     public static long handoffEpoch(AccountBook accountBook) {
         return 0L;
     }
-
-    public static void ownerAccess(AccountBook accountBook, boolean access) {}
 }

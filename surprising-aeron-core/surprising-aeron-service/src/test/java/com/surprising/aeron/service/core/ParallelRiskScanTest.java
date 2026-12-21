@@ -477,7 +477,7 @@ class ParallelRiskScanTest {
     @Test
     void idOverflowCannotPartiallyPublishNewLiquidations() {
         // 本用例的初始业务状态，按场景构造逐仓或共享权益的全仓持仓。
-        var source = source(CoreMarginMode.ISOLATED, 1);
+        var source = source(CoreMarginMode.ISOLATED, 2);
         // 当前运行时投影使用的身份映射，后续索引与物化检查都共用它。
         var ids = new IdIndex();
         try (
@@ -488,7 +488,7 @@ class ParallelRiskScanTest {
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
             accountBook.setNextLiquidationId(Long.MAX_VALUE - 1);
 
-            assertThatThrownBy(() -> run(accountBook, ids, index, TOPOLOGY.accountLaneCount()))
+            assertThatThrownBy(() -> run(accountBook, ids, index, 2))
                     .isInstanceOf(ArithmeticException.class);
             assertThat(accountBook.nextLiquidationId()).isEqualTo(Long.MAX_VALUE - 1);
             accountBook.close();

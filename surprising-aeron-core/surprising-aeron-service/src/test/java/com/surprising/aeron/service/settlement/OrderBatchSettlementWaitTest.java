@@ -25,66 +25,40 @@ class OrderBatchSettlementWaitTest {
         }
     }
 
-    /** 按不同先后顺序发布两个完成位，检查全部到齐才完成；重置后旧完成位及观察缓存均不能泄漏到新代。 */
+    /** 发布完成后再次复用时，缓存和完成位必须同时清零。 */
     @Test
-    void completionCacheWaitsForEveryLaneAndResetsBeforeReuse() throws Exception {
-        // 尚未完成的结算或 Lane 变更事件，具体用例观察其完成契约。
+    void completionDoesNotLeakAcrossReuse() throws Exception {
         var event = incompleteEvent();
-        // 反射取得的 requiredLaneMask 字段，用来设置必需业务 Lane。
-        var mask = TradeSettlement.class.getDeclaredField("requiredLaneMask");
-        mask.setAccessible(true);
-        mask.setLong(event, 3);
-        // 反射取得的 routedLaneMask 字段，用来设置必须消费票据的实际路由。
-        var route = TradeSettlement.class.getDeclaredField("routedLaneMask");
-        route.setAccessible(true);
-        route.setLong(event, 3);
-        // 反射取得的每 Lane 完成标记数组字段。
-        var slotsField = TradeSettlement.class.getDeclaredField("completedLanes");
-        slotsField.setAccessible(true);
-        // 反射取得的完成数组及 Owner 缓存重置方法。
-        var reset = TradeSettlement.class.getDeclaredMethod("resetCompletions", int.class);
+        var publish =
+                TradeSettlement.class.getDeclaredMethod(
+                        "publishCompletion",
+                        com.surprising.aeron.service.account.AccountPartition.class);
+        publish.setAccessible(true);
+        var reset = TradeSettlement.class.getDeclaredMethod("resetCompletions");
         reset.setAccessible(true);
-        reset.invoke(event, 2);
-        // 实际完成标记数组，两个 Lane 的有效标记下标分别为零和十六。
-        long[] slots = (long[]) slotsField.get(event);
-        // 用于以 release 语义模拟账户完成发布的 long 数组 VarHandle。
-        var longs = java.lang.invoke.MethodHandles.arrayElementVarHandle(long[].class);
-        longs.setRelease(slots, 0, 1L);
-        assertThat(event.completedLaneMask()).isEqualTo(1);
-        assertThat(event.complete()).isFalse();
-        longs.setRelease(slots, 16, 1L);
-        assertThat(event.complete()).isTrue();
-        reset.invoke(event, 2);
-        assertThat(event.completedLaneMask()).isZero();
-        assertThat(event.complete()).isFalse();
-        longs.setRelease(slots, 16, 1L);
-        assertThat(event.complete()).isFalse();
-        longs.setRelease(slots, 0, 1L);
-        assertThat(event.complete()).isTrue();
+        try (var book = new AccountBook()) {
+            for (int i = 0; i < 2; i++) {
+                assertThat(event.complete()).isFalse();
+                publish.invoke(event, book.accountLane(0));
+                assertThat(event.completedLaneMask()).isOne();
+                assertThat(event.complete()).isTrue();
+                assertThatThrownBy(() -> publish.invoke(event, book.accountLane(0)))
+                        .hasCauseInstanceOf(IllegalStateException.class);
+                reset.invoke(event);
+                assertThat(event.completedLaneMask()).isZero();
+                assertThat(event.complete()).isFalse();
+            }
+        }
     }
 
-    /** 通过反射只设置直达事件已发布、一路由及空完成数组，隔离完成标记测试；不准备真实撮合计划、账户变化或财务事实。 */
     private static TradeSettlement incompleteEvent() throws Exception {
-        // 这里只隔离直达完成位与观察缓存契约；真实成交及账本交接
-        // 由 MatcherTreasurySettlementTest 中的原生成交事实用例覆盖。
-        // 尚未完成的结算或 Lane 变更事件，具体用例观察其完成契约。
         var event = new TradeSettlement();
-        // 反射取得的 requiredLaneMask 字段，用来设置必需业务 Lane。
         var mask = TradeSettlement.class.getDeclaredField("requiredLaneMask");
         mask.setAccessible(true);
         mask.setLong(event, 1);
-        // 反射取得的 routedLaneMask 字段，用来设置必须消费票据的实际路由。
-        var route = TradeSettlement.class.getDeclaredField("routedLaneMask");
-        route.setAccessible(true);
-        route.setLong(event, 1);
-        // 反射取得的直达结果已发布字段。
         var published = TradeSettlement.class.getDeclaredField("directPublished");
         published.setAccessible(true);
         published.setBoolean(event, true);
-        // 反射取得的账户完成数组字段，用于构造尚无完成位的事件。
-        var completed = TradeSettlement.class.getDeclaredField("completedLanes");
-        completed.setAccessible(true);
-        completed.set(event, new long[16]);
         return event;
     }
 }

@@ -1,7 +1,6 @@
 package com.surprising.aeron.service.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.surprising.aeron.model.CoreStateModels.CoreRiskState;
 import com.surprising.aeron.model.CoreTriggerOrderState;
@@ -24,7 +23,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * 触发派生索引与账户所有权测试。覆盖倒序查询、价格候选分页、追踪/OCO/到期更新、跨 Lane 提交与变更回执、回滚及替换快照；索引用例直接构造状态，没有经过完整触发单准入或真实 Matcher
+ * 触发派生索引与账户所有权测试。覆盖倒序查询、价格候选分页、追踪/OCO/到期更新、多用户 提交与变更回执、回滚及替换快照；索引用例直接构造状态，没有经过完整触发单准入或真实 Matcher
  * 成交。
  */
 class TriggerOrderIndexTest {
@@ -45,19 +44,14 @@ class TriggerOrderIndexTest {
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
-    /** 选择分属不同 Lane 的两个用户，派发关联触发撤销；账户先变取消但全局修订仍十，释放提交事件才增到十二。复用同一事件执行普通空变更后，触发修订和全局修订不能再增加。 */
+    /** 选择两个用户，派发关联触发撤销；账户先变取消但全局修订仍十，释放提交事件才增到十二。复用同一事件执行普通空变更后，触发修订和全局修订不能再增加。 */
     @Test
     void closeTriggerCommitPublishesOnlyAfterLanesAndDoesNotRepeatOnReuse() {
         try (
         /* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook =
                 new AccountBook(
                         com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
-            // 从用户八开始找出与用户七不同账户 Lane 的用户 ID
             long second = 8;
-            while (accountBook.topology().accountLaneId(second)
-                    == accountBook.topology().accountLaneId(7)) second++;
-            // 固定给断言闭包捕获的第二用户 ID
-            final long secondUser = second;
             accountBook.putUser(new UserAccount(7));
             accountBook.putUser(new UserAccount(second));
             accountBook.putTriggerOrder(trigger(901, 7, 100));
@@ -85,7 +79,7 @@ class TriggerOrderIndexTest {
             accountBook.setMetadata(ProductLine.SPOT, 10);
             accountBook.clearChangedKeys();
 
-            // 携带两个跨 Lane 用户关联触发撤销的首个可复用提交事件
+            // 携带两个用户关联触发撤销的首个可复用提交事件
             var event =
                     accountBook.dispatchLaneMutation(
                             1,
@@ -103,7 +97,7 @@ class TriggerOrderIndexTest {
             assertThat(
                             AccountLaneQueryTestSupport.read(
                                     accountBook,
-                                    secondUser,
+                                    second,
                                     () -> accountBook.triggerOrder(902).status()))
                     .isEqualTo(CoreTriggerOrderStatus.CANCELED);
             accountBook.releaseLaneCommit(event);
@@ -115,7 +109,7 @@ class TriggerOrderIndexTest {
             assertThat(
                             AccountLaneQueryTestSupport.read(
                                     accountBook,
-                                    secondUser,
+                                    second,
                                     () -> accountBook.triggerOrder(902).revision()))
                     .isEqualTo(2);
             // 再次派发的普通无触发撤销提交事件，必须复用原 event 对象
@@ -148,30 +142,20 @@ class TriggerOrderIndexTest {
         }
     }
 
-    /** 选择末条账户 Lane 的用户，验证 Owner 无权直接读触发正文，所属 Lane 可读；通过控制任务更新再删除，用变更观察器收集新值和删除，再回滚恢复原对象及客户端身份。 */
+    /** 验证外部线程不能读取触发正文，Owner 可读；通过控制任务更新再删除，用变更观察器收集新值和删除，再回滚恢复原对象及客户端身份。 */
     @Test
-    void accountThreadMutatesTriggerWhileOwnerUsesOnlyCommitReceipts() {
+    void ownerUpdatesTriggerAndRejectsForeignReads() throws Exception {
         try (
         /* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook =
                 new AccountBook(
                         com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
-            // 按拓扑从一开始搜索目标账户 Lane 的用户 ID
-            long user = 1;
-            // 生产拓扑中的最后一个账户 Lane 编号
-            int targetLane = accountBook.topology().accountLaneCount() - 1;
-            while (accountBook.topology().accountLaneId(user) != targetLane) user++;
-            // 搜索后固定捕获的目标 Lane 用户 ID
-            final long userId = user;
+            long userId = 1;
             // 账户启动前写入的原触发状态，回滚后必须恢复为同一对象
             var initial = trigger(901, userId, 100);
             accountBook.putTriggerOrder(initial);
             accountBook.clearChangedKeys();
-            assertThatThrownBy(() -> accountBook.triggerOrder(901))
-                    .isInstanceOf(IllegalStateException.class);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, userId, () -> accountBook.triggerOrder(901)))
-                    .isSameAs(initial);
+            CoreStateTestFixtures.assertForeignThreadRejected(() -> accountBook.triggerOrder(901));
+            assertThat(accountBook.triggerOrder(901)).isSameAs(initial);
             // 同触发 ID 的新阈值一百一十状态，供账户更新和回执断言
             var changed = trigger(901, userId, 110);
             accountBook.dispatchControlLanes(

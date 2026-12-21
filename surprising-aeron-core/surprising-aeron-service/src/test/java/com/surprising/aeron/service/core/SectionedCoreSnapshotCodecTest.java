@@ -293,28 +293,15 @@ class SectionedCoreSnapshotCodecTest {
         }
     }
 
-    /** 在默认多 Lane 布局下修改第十段段号或 Lane 号，并重算 CRC；另一个变体只把封套段数减一而未删字节，要求结构或 Lane 校验拒绝，避免仅由原 CRC 拦截。 */
+    /** 篡改唯一账户段的段号、分区编号或段数，重算校验和后仍须拒绝。 */
     @Test
     void rejectsMissingDuplicateAndMisroutedAccountLaneSectionsAfterChecksumRecomputation() {
-        // 当前正常捕获或轮询得到的完整字节，轮询未完成时为空。
         byte[] snapshot;
-        var twoLanes =
-                new com.surprising.aeron.config.LaneTopology(
-                        1,
-                        2,
-                        com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
-                        4096,
-                        4096,
-                        4096);
-        try (
-        /* 当前创建的运行时或激活前钩子接收到的候选，具体用途由当前语句决定。 */ TradingCore state =
-                new TradingCore(ProductLine.SPOT, twoLanes)) {
+        try (var state = new TradingCore(ProductLine.SPOT)) {
             snapshot = state.snapshot(49);
         }
-        // 第十段号被覆盖成九的错误克隆。
-        byte[] duplicate = mutateSectionId(snapshot, 10, 9);
-        // 第十段内 Lane 号被覆盖成零的错误克隆。
-        byte[] misrouted = mutateSectionPayloadInt(snapshot, 10, 0, 0);
+        byte[] duplicate = mutateSectionId(snapshot, 9, 8);
+        byte[] misrouted = mutateSectionPayloadInt(snapshot, 9, 0, 1);
         // 只减少封套总段数、实际字节仍保留的错误克隆。
         byte[] missing = snapshot.clone();
         // 用于减少封套声明段数的小端字节视图。

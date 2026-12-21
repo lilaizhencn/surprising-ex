@@ -16,8 +16,7 @@ class SystemLedgerFundsValidationTest {
         // 本例账户与财库运行时，显式启动账本
         var accountRuntime =
                 new AccountBook(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures
-                                .SINGLE_LANE_TOPOLOGY);
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY);
         accountRuntime.bindOwner();
         accountRuntime.bindLedgerPositionOwner();
         // 故意产生不守恒分账的匿名财务命令

@@ -461,25 +461,11 @@ class DeterministicExchangeCoreAdapterTest {
         }
     }
 
-    /** 临时配置两个撮合分片，选择不同分片币对并制造不同原生进度；控制撤单业务证据继续递增时，另一分片原生序号允许更小，不能跨分片误判倒退。finally 恢复原系统属性。 */
+    /** 两个品种共享同一个撮合引擎，控制撤单和后续下单的序号均单调递增。 */
     @Test
-    @org.junit.jupiter.api.parallel.ResourceLock(
-            org.junit.jupiter.api.parallel.Resources.SYSTEM_PROPERTIES)
-    void controlEvidenceChecksNativeSequenceWithinItsActualOrderBookPartition() {
-        // 测试前系统属性原值，结束时按是否为空恢复或移除。
-        String previous = System.getProperty("surprising.aeron.matching-engines");
-        System.setProperty("surprising.aeron.matching-engines", "2");
+    void controlEvidenceAdvancesAcrossSymbols() {
         try (/* 本场景创建并在结束时关闭的原生撮合适配器。 */ var adapter = new OrderBookEngine()) {
-            // 正在寻找与第一币对不同分片的第二币对编号文本。
-            // 第一个测试币对编号文本，作为高原生序号的前置分片。
             String first = "25", second = "26";
-            for (
-                    /* 寻找另一分片币对的尝试次数，达到一百二十八次仍失败则终止测试。 */ int attempt = 0;
-                    adapter.matcherShardId(first) == adapter.matcherShardId(second);
-                    attempt++) {
-                if (attempt == 128) throw new AssertionError("could not select a second partition");
-                second = Integer.toString(100 + attempt);
-            }
             for (/* 原命令 UUID，或构造控制分片前置订单时的普通订单编号。 */ long id = 1; id <= 16; id++)
                 placeDirect(adapter, 7, bid(id, first, 90));
             placeDirect(adapter, 8, bid(17, second, 90));
@@ -509,11 +495,8 @@ class DeterministicExchangeCoreAdapterTest {
             var firstProbe = placeDirect(adapter, 7, bid(20, first, 90));
             var secondProbe = placeDirect(adapter, 8, bid(21, second, 90));
             assertThat(MatcherEventFixtures.nativeResult(secondProbe).sequence())
-                    .isLessThan(MatcherEventFixtures.nativeResult(firstProbe).sequence());
+                    .isGreaterThan(MatcherEventFixtures.nativeResult(firstProbe).sequence());
             assertThat(b.nativeMatcherSequence()).isGreaterThan(a.nativeMatcherSequence());
-        } finally {
-            if (previous == null) System.clearProperty("surprising.aeron.matching-engines");
-            else System.setProperty("surprising.aeron.matching-engines", previous);
         }
     }
 
@@ -765,6 +748,18 @@ class DeterministicExchangeCoreAdapterTest {
                         com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()
                                 .snapshot()
                                 .maxBytes());
+        // 修改撮合或账户分区数，并重算校验，确保多分区快照在恢复前被拒绝。
+        for (int offset : new int[] {12, 16}) {
+            byte[] invalid = encoded.clone();
+            var buffer = java.nio.ByteBuffer.wrap(invalid);
+            buffer.putInt(offset, 4);
+            var crc = new java.util.zip.CRC32C();
+            crc.update(invalid, 0, invalid.length - 8);
+            buffer.putLong(invalid.length - 8, crc.getValue());
+            assertThatThrownBy(() -> OrderBookSnapshotCodec.decode(invalid, snapshot.topology()))
+                    .isInstanceOf(com.surprising.aeron.protocol.ProtocolException.class)
+                    .hasMessageContaining("multi-partition");
+        }
         // 同一真实小快照：恰好预算成功，少一字节及很小预算均在有界正文缓冲拒绝。
         assertThat(OrderBookSnapshotCodec.encode(snapshot, encoded.length))
                 .containsExactly(encoded);
@@ -887,7 +882,7 @@ class DeterministicExchangeCoreAdapterTest {
 
     @Test
     void snapshotRejectsMissingDuplicateAndUnorderedShardEvidence() {
-        var topology = new com.surprising.aeron.config.LaneTopology(2, 2, 1, 64, 64, 64);
+        var topology = new com.surprising.aeron.config.LaneTopology(64, 64, 64);
         var state = TradingCoreState.empty(ProductLine.SPOT);
         OrderBookSnapshot snapshot;
         try (var adapter = new OrderBookEngine(topology, true)) {
@@ -898,10 +893,9 @@ class DeterministicExchangeCoreAdapterTest {
                 List.of(
                         progress.subList(1, progress.size()),
                         progress.reversed(),
-                        List.of(progress.get(0), progress.get(0), progress.get(2)),
+                        List.of(progress.get(0), progress.get(0)),
                         List.of(
                                 progress.get(0),
-                                progress.get(1),
                                 new OrderBookSnapshot.ShardProgress(Integer.MAX_VALUE, 0)))) {
             assertThatThrownBy(() ->
                             new OrderBookSnapshot(
@@ -920,7 +914,7 @@ class DeterministicExchangeCoreAdapterTest {
         }
         var modules = snapshot.modules();
         for (var invalid :
-                List.of(modules.subList(0, 1), List.of(modules.get(0), modules.get(0)))) {
+                List.of(modules.subList(0, 0), List.of(modules.get(0), modules.get(0)))) {
             assertThatThrownBy(() ->
                             new OrderBookSnapshot(
                                     snapshot.productLine(),
@@ -936,22 +930,6 @@ class DeterministicExchangeCoreAdapterTest {
                                     invalid))
                     .isInstanceOf(IllegalArgumentException.class);
         }
-        // 模块允许换序；完整性来自实例编号唯一、范围合法和数量相等。
-        assertThat(
-                        new OrderBookSnapshot(
-                                        snapshot.productLine(),
-                                        snapshot.topology(),
-                                        snapshot.snapshotId(),
-                                        snapshot.coreSequence(),
-                                        snapshot.matcherSequence(),
-                                        progress,
-                                        snapshot.coreBusinessStateHash(),
-                                        snapshot.engineStateHash(),
-                                        snapshot.symbols(),
-                                        snapshot.users(),
-                                        modules.reversed())
-                                .modules())
-                .containsExactlyElementsOf(modules.reversed());
     }
 
     /** 翻转编码快照中间一位后要求正文校验错误；没有重算正文 CRC 后再独立构造模块 CRC 错误。 */

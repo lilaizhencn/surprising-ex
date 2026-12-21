@@ -12,7 +12,6 @@ import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.OwnerAccountReadGuard;
-import com.surprising.aeron.service.core.PipelinedExecutionExtension;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -26,7 +25,6 @@ import com.surprising.product.api.ProductLine;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -398,60 +396,23 @@ class CoreAccountLaneQueryTest {
         }
     }
 
-    /** 在 PIPELINED 模式实际阻塞用户 1 所属 Lane，核对 Owner 先返回待完成、放行前无结果；放行后成功且结果与编号关联只能消费一次。 */
+    /** 用户状态查询结果只能消费一次。 */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void ownerReturnsWhileTargetLaneIsBlockedAndConsumesResultOnceLater() throws Exception {
-        // 阻塞 Lane 的放行门闩，finally 中也释放，避免测试失败后遗留等待。
-        var release = new CountDownLatch(1);
+    void consumesAccountQueryExactlyOnce() throws Exception {
         try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = prepared()) {
-            // 证明阻塞任务已进入目标 Lane 的门闩，随后才发送受阻查询。
-            var entered = new CountDownLatch(1);
-            assertThat(
-                            core.accountBook()
-                                    .dispatchAccountQuery(
-                                            core.accountBook()
-                                                    .topology()
-                                                    .accountLaneMask(
-                                                            1), /* 用户 1 所属 Lane，在此回调里真实等待放行。 */
-                                            lane -> {
-                                                entered.countDown();
-                                                try {
-                                                    if (!release.await(5, TimeUnit.SECONDS))
-                                                        throw new AssertionError(
-                                                                "blocked Lane timeout");
-                                                } catch (
-                                                        /* 阻塞 Lane 等待时收到的中断，转换为保留原因的断言失败。 */ InterruptedException
-                                                                failure) {
-                                                    throw new AssertionError(failure);
-                                                }
-                                            }))
-                    .isTrue();
-            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询数据应从所属 Lane 返回。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook())) {
-                // 在目标 Lane 仍被阻塞时发出的用户 1 查询消息。
-                var request = message(CoreMessageType.USER_STATE_QUERY, 1, new byte[0]);
-                // Owner 立即返回的待完成响应，此时账户 Lane 尚未放行。
-                var response = core.apply(request);
-                assertThat(response.resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
-                assertThat(release.getCount()).isOne();
-                // 当前查询的内部异步编号，用于等待最终结果并核对只能消费一次。
-                var id = request.header().commandId();
-                assertThat(core.bookQueries.takeQueryResult(id)).isNull();
-                release.countDown();
-                assertThat(await(core, request, id).status()).isEqualTo(ResponseStatus.OK);
-            }
+            var request = message(CoreMessageType.USER_STATE_QUERY, 1, new byte[0]);
+            var response = core.apply(request);
+            assertThat(response.resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
+            // 当前查询的内部异步编号，用于等待最终结果并核对只能消费一次。
+            var id = request.header().commandId();
+            assertThat(core.bookQueries.hasPendingQuery(id)).isTrue();
+            assertThat(await(core, request, id).status()).isEqualTo(ResponseStatus.OK);
             core.assertClusterCallbackComplete();
-        } finally {
-            release.countDown();
         }
     }
 
-    /** 在只读作用域期间监测持仓表读取：Owner 直接借用 Lane 权限应失败，Lane 不能作为查询生产者；带有未收集风险控制变化时，空查询也不应顺手读取持仓来准备发布数据。 */
+    /** 只读作用域不能嵌套，查询不能提前收集待发布的账户变化。 */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
     void readScopeDoesNotPrepareOrTouchUncollectedControlChanges() throws Exception {
         try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = prepared()) {
             // 用户 1 持仓对应的已注册合约配置，用于取得相同持仓身份。
@@ -498,13 +459,8 @@ class CoreAccountLaneQueryTest {
                     };
             positionsField.set(lane, guarded);
             try {
-                assertThatThrownBy(() ->
-                                core.accountBook()
-                                        .readAccountLane(
-                                                lane, /* Owner 直接申请 Lane 只读范围的回调参数，所有权检查应在执行回调前拒绝。 */
-                                                ignored -> Boolean.TRUE))
-                        .isInstanceOf(IllegalStateException.class)
-                        .hasMessageContaining("owning Lane thread");
+                com.surprising.aeron.service.core.CoreStateTestFixtures.assertForeignThreadRejected(
+                        () -> core.accountBook().dispatchAccountQuery(mask, ignored -> {}));
                 core.accountBook()
                         .dispatchControlLanes(
                                 mask, /* 控制任务传入的 Lane 参数，实际通过运行时入口写入再移除风险快照，留下待收集变化。 */
@@ -526,49 +482,31 @@ class CoreAccountLaneQueryTest {
                                             .deleteRiskSnapshot(core.accountBook(), key);
                                     return null;
                                 });
-                // 目标 Lane 完成只读回调后发布的原子标记，测试线程据此等待后续断言。
-                var complete = new AtomicBoolean();
-                assertThat(
-                                core.accountBook()
-                                        .dispatchAccountQuery(
-                                                mask, /* 真正执行查询回调的 Lane，继续用它进入合法的账户只读范围。 */
-                                                actualLane -> {
-                                                    reading.set(true);
-                                                    try {
-                                                        core.accountBook()
-                                                                .readAccountLane(
-                                                                        actualLane, /* 合法只读范围传入的 Lane 参数，回调只检查生产者限制，不需要读取实体。 */
-                                                                        ignored -> {
-                                                                            assertThatThrownBy(() ->
-                                                                                            core.accountBook()
-                                                                                                    .dispatchAccountQuery(
-                                                                                                            mask, /* 若非法查询投递意外成功才会收到的 Lane 参数，空回调不承担业务工作。 */
-                                                                                                            unusedLane -> {}))
-                                                                                    .isInstanceOf(
-                                                                                            IllegalStateException
-                                                                                                    .class)
-                                                                                    .hasMessage(
-                                                                                            "account"
-                                                                                                + " query"
-                                                                                                + " producer"
-                                                                                                + " must"
-                                                                                                + " be Owner");
-                                                                            return Boolean.TRUE;
-                                                                        });
-                                                    } finally {
-                                                        reading.set(false);
-                                                    }
-                                                    complete.set(true);
-                                                }))
-                        .isTrue();
-                // 本次异步查询或只读回调的五秒单调时钟等待上限，不用于交易时间计算。
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (!complete.get()) {
-                    core.assertHealthy();
-                    if (System.nanoTime() >= deadline)
-                        throw new AssertionError("read scope timeout");
-                    Thread.onSpinWait();
+                reading.set(true);
+                try {
+                    assertThat(
+                                    core.accountBook()
+                                            .readAccountLane(
+                                                    lane,
+                                                    actual -> {
+                                                        assertThat(actual).isSameAs(lane);
+                                                        assertThatThrownBy(() ->
+                                                                        core.accountBook()
+                                                                                .readAccountLane(
+                                                                                        lane,
+                                                                                        nested ->
+                                                                                                true))
+                                                                .isInstanceOf(
+                                                                        IllegalStateException
+                                                                                .class);
+                                                        return Boolean.TRUE;
+                                                    })
+                                            .booleanValue())
+                            .isTrue();
+                } finally {
+                    reading.set(false);
                 }
+                assertThat(core.accountBook().currentLaneCommandScope()).isNull();
                 assertThat(proofReads).hasValue(0);
                 assertThat(core.accountBook().pollControlLanes()).isTrue();
                 core.accountBook().clearCommittedChanges(core.identities());

@@ -18,70 +18,27 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
-/** 结算事件财务槽的回归用例。一项通过反射核对容量保留和活跃槽范围，另一项用真实独立账户 Lane 验证 Owner 等齐回执后应用手续费，以及完成与回收边界。 */
+/** 验证结算差额按需创建，复用时不带入前次费用。 */
 class MatcherSystemFundsSettlementTest {
-    /** 反射交替准备一 Lane、多 Lane 和无成交路由，检查原财务槽对象保留、每代金额清空且合并只读当前参与范围，包含最高位 Lane。 */
     @Test
-    void shrinkingLaneRoutesRetainSystemFundsSlotsAndExcludeInactiveContributions()
-            throws Exception {
-        // 本次待准备、投递和收集的可复用撮合结算事件。
+    void settlementReusesAndClearsFeesBetweenTrades() throws Exception {
         var event = new TradeSettlement();
-        // 反射取得的财务槽容量准备方法。
         var prepare =
-                TradeSettlement.class.getDeclaredMethod(
-                        "prepareSystemFundsChanges", long.class, boolean.class);
+                TradeSettlement.class.getDeclaredMethod("prepareSystemFundsChanges", boolean.class);
         prepare.setAccessible(true);
-        // 反射取得的参与 Lane 财务槽数组字段。
-        var storage = TradeSettlement.class.getDeclaredField("touchedLaneSystemFundsChanges");
+        var storage = TradeSettlement.class.getDeclaredField("fundsDelta");
         storage.setAccessible(true);
-        // 反射取得的实际参与 Lane 位图字段。
-        var mask = TradeSettlement.class.getDeclaredField("requiredLaneMask");
-        mask.setAccessible(true);
-        // 反射取得的本代是否存在成交标记。
-        var trades = TradeSettlement.class.getDeclaredField("systemFundsTrades");
-        trades.setAccessible(true);
-        // 反射取得的财务差额合并方法。
-        var merge = TradeSettlement.class.getDeclaredMethod("mergeSystemFundsChanges");
-        merge.setAccessible(true);
-
-        prepare.invoke(event, 1L, false);
+        prepare.invoke(event, false);
         assertThat(storage.get(event)).isNull();
-        prepare.invoke(event, 1L, true);
-        // 紧凑参与槽中的第一个财务差额对象，用于检查保留及金额清空。
-        SystemFundsChange first = ((SystemFundsChange[]) storage.get(event))[0];
-        first.addFee(2, 17);
-        prepare.invoke(event, 5L, true);
-        // 已扩为两个槽的财务差额数组，之后缩小路由不应替换它。
-        SystemFundsChange[] slots = (SystemFundsChange[]) storage.get(event);
-        assertThat(slots).hasSize(2);
-        assertThat(slots[0]).isSameAs(first);
-        assertThat(appliedFee(first)).isZero();
-        // 第二个保留财务槽，当前不参与时故意填入金额以验证不被合并。
-        SystemFundsChange second = slots[1];
-
-        for (/* 重复扩缩路由及无成交清空的当前轮次。 */ int iteration = 0; iteration < 64; iteration++) {
-            prepare.invoke(event, 1L << 63, true);
-            assertThat(storage.get(event)).isSameAs(slots);
-            assertThat(slots[0]).isSameAs(first);
-            assertThat(slots[1]).isSameAs(second);
-            assertThat(appliedFee(first)).isZero();
-            assertThat(appliedFee(second)).isZero();
-            mask.setLong(event, 1L << 63);
-            trades.setBoolean(event, true);
-            first.addFee(2, 3);
-            // 保留容量不等于本代业务范围，非参与槽即使有数据也不能参与合并。
-            second.addFee(2, 100);
-            assertThat(appliedFee((SystemFundsChange) merge.invoke(event))).isEqualTo(3);
-
-            prepare.invoke(event, (1L << 63) | 1, true);
-            mask.setLong(event, (1L << 63) | 1);
-            first.addFee(2, 5);
-            second.addFee(2, 7);
-            assertThat(appliedFee((SystemFundsChange) merge.invoke(event))).isEqualTo(12);
-            prepare.invoke(event, 1L, false);
-            assertThat(storage.get(event)).isSameAs(slots);
-            assertThat(appliedFee(first)).isZero();
-            assertThat(appliedFee(second)).isZero();
+        prepare.invoke(event, true);
+        var delta = (SystemFundsChange) storage.get(event);
+        for (int i = 0; i < 64; i++) {
+            delta.addFee(2, 5);
+            delta.addFee(2, 7);
+            assertThat(appliedFee(delta)).isEqualTo(12);
+            prepare.invoke(event, i % 2 == 0);
+            assertThat(storage.get(event)).isSameAs(delta);
+            assertThat(appliedFee(delta)).isZero();
         }
     }
 

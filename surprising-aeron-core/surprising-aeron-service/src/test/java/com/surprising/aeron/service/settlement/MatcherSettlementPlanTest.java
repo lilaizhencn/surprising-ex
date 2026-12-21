@@ -323,7 +323,7 @@ class MatcherSettlementPlanTest {
     /** 复用计划后由实际 Lane 校验当前 maker，不能沿用前一代较大的剩余量。 */
     @Test
     void reusedNativePlanValidatesCurrentLaneMakerState() {
-        var topology = new LaneTopology(1, 4, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
+        var topology = new LaneTopology(16, 16, 16);
         try (var accountBook = new AccountBook(topology)) {
             var identities = new IdIndex();
             int symbol = identities.symbolId("1");
@@ -331,7 +331,7 @@ class MatcherSettlementPlanTest {
             accountBook.registerInstrument(instrument());
             accountBook.putOrder(order(10, 20, symbol, CoreOrderSide.SELL, 5));
             long takerUser = 21;
-            while (topology.accountLaneId(takerUser) == topology.accountLaneId(20)) takerUser++;
+
             var taker = order(11, takerUser, symbol, CoreOrderSide.BUY, 3);
             accountBook.putOrder(taker);
             var slot = new TradeSettlementPlan();
@@ -369,14 +369,14 @@ class MatcherSettlementPlanTest {
     /** 九笔成交启用 maker Lane 链后复用为一笔，新代不能读取旧链尾。 */
     @Test
     void pooledPlanSwitchesFromDeepMakerLaneIndexBackToOneFillWithoutStaleLinks() {
-        var topology = new LaneTopology(1, 4, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
+        var topology = new LaneTopology(16, 16, 16);
         try (var accountBook = new AccountBook(topology)) {
             var identities = new IdIndex();
             int symbol = identities.symbolId("1");
             accountBook.setMetadata(ProductLine.LINEAR_PERPETUAL, 0);
             accountBook.registerInstrument(instrument());
             long takerUser = 21;
-            while (topology.accountLaneId(takerUser) == topology.accountLaneId(20)) takerUser++;
+
             var taker = order(11, takerUser, symbol, CoreOrderSide.BUY, 20);
             var events = new java.util.ArrayList<MatcherResult.MatcherEvent>();
             for (int i = 0; i < 9; i++)

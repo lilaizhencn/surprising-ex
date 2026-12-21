@@ -459,9 +459,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public TradeSettlementChanges currentMatcherSettlementChangesScope() {
-        if (Thread.currentThread() == owner) return ownerMatcherSettlementChangesScope;
-        AccountPartition lane = currentLaneCommandScope();
-        return lane != null ? lane.matcherSettlementChanges() : null;
+        return Thread.currentThread() == owner ? ownerMatcherSettlementChangesScope : null;
     }
 
     public void enterLaneCommandScope(AccountPartition lane) {
@@ -936,14 +934,7 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public void assertOwner() {
-        Thread current = Thread.currentThread();
-        if (owner == current) return;
-        if (owner == null) {
-            bindOwner();
-            return;
-        }
-        if (currentLaneCommandScope() != null) return;
-        bindOwner();
+        if (Thread.currentThread() != owner) bindOwner();
     }
 
     public void releaseOwnerForHandoff() {

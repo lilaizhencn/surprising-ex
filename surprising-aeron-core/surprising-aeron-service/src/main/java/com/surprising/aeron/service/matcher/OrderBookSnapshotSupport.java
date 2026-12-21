@@ -32,10 +32,9 @@ final class OrderBookSnapshotSupport {
                         || coreSequence < 0
                         || activeOrders == null,
                 "invalid matcher shard snapshot request");
-        reconcileOpenOrdersShard(
-                activeOrders, shardId, coreSequence, snapshotId, "matcher snapshot");
-        int engineHash = engineStateHash(shardId);
-        if (!engine.engines[shardId].storeSnapshot(snapshotId, coreSequence, coreSequence)) {
+        reconcileOpenOrders(activeOrders, coreSequence, snapshotId, "matcher snapshot");
+        int engineHash = currentEngineStateHash();
+        if (!engine.matcher.storeSnapshot(snapshotId, coreSequence, coreSequence)) {
             throw new FatalMatchingDivergenceException(
                     "matcher snapshot",
                     coreSequence,
@@ -59,7 +58,8 @@ final class OrderBookSnapshotSupport {
                         || shardSnapshots == null
                         || shardSnapshots.size() != engine.topology().matchingEngineCount(),
                 "incomplete matcher shard snapshot set");
-        int engineHash = aggregateEngineStateHash(shardSnapshots);
+        CoreGuards.rejectIf(shardSnapshots.getFirst().shardId() != 0, "invalid matcher shard");
+        int engineHash = shardSnapshots.getFirst().engineHash();
         try {
             List<InMemorySerializationProcessor.SerializedModule> modules =
                     engine.serializationProcessor.exportSnapshot(snapshotId);
@@ -126,25 +126,23 @@ final class OrderBookSnapshotSupport {
             }
         }
         Map<Long, ReconciledOrder> actual = new HashMap<>();
-        for (SynchronousMatchingEngine matcher : engine.engines) {
-            for (SynchronousMatchingEngine.OpenOrder order : matcher.openOrders()) {
-                ReconciledOrder reconciled =
-                        new ReconciledOrder(
-                                order.symbolId(),
-                                order.orderId(),
-                                order.uid(),
-                                order.action(),
-                                order.price(),
-                                order.size(),
-                                order.filled(),
-                                order.reserveBidPrice());
-                if (actual.put(order.orderId(), reconciled) != null) {
-                    throw new FatalMatchingDivergenceException(
-                            operation,
-                            coreSequence,
-                            snapshotId,
-                            "exchange-core returned duplicate open order ID " + order.orderId());
-                }
+        for (SynchronousMatchingEngine.OpenOrder order : engine.matcher.openOrders()) {
+            ReconciledOrder reconciled =
+                    new ReconciledOrder(
+                            order.symbolId(),
+                            order.orderId(),
+                            order.uid(),
+                            order.action(),
+                            order.price(),
+                            order.size(),
+                            order.filled(),
+                            order.reserveBidPrice());
+            if (actual.put(order.orderId(), reconciled) != null) {
+                throw new FatalMatchingDivergenceException(
+                        operation,
+                        coreSequence,
+                        snapshotId,
+                        "exchange-core returned duplicate open order ID " + order.orderId());
             }
         }
         if (!expected.equals(actual)) {
@@ -161,104 +159,14 @@ final class OrderBookSnapshotSupport {
         }
     }
 
-    void reconcileOpenOrdersShard(
-            Iterable<CoreOrderState> activeOrders,
-            int shardId,
-            long coreSequence,
-            long snapshotId,
-            String operation) {
-        Map<Long, ReconciledOrder> expected = new HashMap<>();
-        for (CoreOrderState order : activeOrders) {
-            Integer symbolId = engine.symbols.get(order.instrumentId());
-            if (symbolId == null || engine.topology().matcherShardId(symbolId) != shardId) continue;
-            if (order.status() != CoreOrderStatus.OPEN) {
-                throw new FatalMatchingDivergenceException(
-                        operation,
-                        coreSequence,
-                        snapshotId,
-                        "active-order index contains a terminal order");
-            }
-            ReconciledOrder value =
-                    new ReconciledOrder(
-                            symbolId,
-                            order.orderId(),
-                            order.userId(),
-                            order.side() == CoreOrderSide.BUY ? OrderAction.BID : OrderAction.ASK,
-                            order.matchingPriceTicks(),
-                            order.quantitySteps(),
-                            order.executedQuantitySteps(),
-                            order.matchingPriceTicks());
-            if (expected.put(order.orderId(), value) != null) {
-                throw new FatalMatchingDivergenceException(
-                        operation,
-                        coreSequence,
-                        snapshotId,
-                        "active-order index contains duplicate order ID " + order.orderId());
-            }
-        }
-        Map<Long, ReconciledOrder> actual = new HashMap<>();
-        for (SynchronousMatchingEngine.OpenOrder order : engine.engines[shardId].openOrders()) {
-            ReconciledOrder value =
-                    new ReconciledOrder(
-                            order.symbolId(),
-                            order.orderId(),
-                            order.uid(),
-                            order.action(),
-                            order.price(),
-                            order.size(),
-                            order.filled(),
-                            order.reserveBidPrice());
-            if (actual.put(order.orderId(), value) != null) {
-                throw new FatalMatchingDivergenceException(
-                        operation,
-                        coreSequence,
-                        snapshotId,
-                        "exchange-core returned duplicate open order ID " + order.orderId());
-            }
-        }
-        if (!expected.equals(actual)) {
-            throw new FatalMatchingDivergenceException(
-                    operation,
-                    coreSequence,
-                    snapshotId,
-                    "Core OPEN orders do not exactly match exchange-core shard "
-                            + shardId
-                            + " (expected="
-                            + expected.size()
-                            + ", actual="
-                            + actual.size()
-                            + ')');
-        }
-    }
-
     int currentEngineStateHash() {
-        if (engine.engines.length == 1) return engineStateHash(0);
-        int engineHash = 1;
-        for (int shardId = 0; shardId < engine.engines.length; shardId++) {
-            engineHash = (engineHash * 31 + shardId) * 31 + engineStateHash(shardId);
-        }
-        return engineHash;
-    }
-
-    int engineStateHash(int shardId) {
-        var report = engine.engines[shardId].stateHashReport();
+        var report = engine.matcher.stateHashReport();
         int engineHash = 1;
         for (Map.Entry<StateHashReportResult.SubmoduleKey, Integer> entry :
                 report.getHashCodes().entrySet()) {
             engineHash = engineHash * 31 + entry.getKey().submodule.code;
             engineHash = engineHash * 31 + entry.getKey().moduleId;
             engineHash = engineHash * 31 + entry.getValue();
-        }
-        return engineHash;
-    }
-
-    static int aggregateEngineStateHash(List<OrderBookEngine.MatcherShardSnapshot> shards) {
-        if (shards.size() == 1) return shards.getFirst().engineHash();
-        int engineHash = 1;
-        for (int shardId = 0; shardId < shards.size(); shardId++) {
-            OrderBookEngine.MatcherShardSnapshot shard = shards.get(shardId);
-            CoreGuards.rejectIf(shard.shardId() != shardId, "matcher shards are not ordered");
-            engineHash = (engineHash * 31 + shardId) * 31 + shard.engineHash();
         }
         return engineHash;
     }
@@ -280,19 +188,14 @@ final class OrderBookSnapshotSupport {
                         || depth < 1
                         || depth > 100,
                 "invalid matcher shard bootstrap query");
-        List<Map.Entry<String, Integer>> entries = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry : engine.symbols.entrySet()) {
-            if (engine.topology().matcherShardId(entry.getValue()) == shardId) entries.add(entry);
-        }
+        var entries = new ArrayList<>(engine.symbols.entrySet());
         entries.sort(Map.Entry.comparingByKey());
         ArrayList<CoreBookLevelView> levels = new ArrayList<>();
         List<String> entrySymbols = new ArrayList<>(entries.size());
         for (Map.Entry<String, Integer> entry : entries) {
             entrySymbols.add(entry.getKey());
             levels.addAll(
-                    bookLevels(
-                            entry.getKey(),
-                            engine.engines[shardId].orderBook(entry.getValue(), depth)));
+                    bookLevels(entry.getKey(), engine.matcher.orderBook(entry.getValue(), depth)));
         }
         return new OrderBookDepthSnapshot(entrySymbols, levels);
     }

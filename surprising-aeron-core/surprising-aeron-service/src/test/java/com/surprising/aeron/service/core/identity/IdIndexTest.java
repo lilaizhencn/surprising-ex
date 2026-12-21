@@ -153,13 +153,9 @@ class IdIndexTest {
             assertThat(registry.findClientKeyValue(7, "客户-A")).isZero();
             assertThat(registry.clientOrderId(8, second)).isEqualTo("客户-B");
 
-            org.assertj.core.api.Assertions.assertThatThrownBy(
-                            () -> registry.clientOrderId(8, second))
-                    .isInstanceOf(IllegalStateException.class);
-            assertThat(
-                            com.surprising.aeron.service.core.AccountLaneQueryTestSupport.read(
-                                    accountBook, 8, () -> registry.clientOrderId(8, second)))
-                    .isEqualTo("客户-B");
+            com.surprising.aeron.service.core.CoreStateTestFixtures.assertForeignThreadRejected(
+                    () -> registry.clientOrderId(8, second));
+            assertThat(registry.clientOrderId(8, second)).isEqualTo("客户-B");
             accountBook.dispatchControlLanes(
                     accountBook.topology().accountLaneMask(8),
                     laneId -> {

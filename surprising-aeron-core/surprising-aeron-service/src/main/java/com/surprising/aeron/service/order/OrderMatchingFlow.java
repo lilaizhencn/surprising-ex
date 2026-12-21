@@ -181,9 +181,8 @@ public final class OrderMatchingFlow {
                         && pending.orderBatch.commitStarted()
                         && pending.orderBatch.nextIndex > 0
                         && pending.isMatchingSubmitted();
-        if (pending.crossShardCancellationStarted
-                || !batchContinuation
-                        && owner.matchingProgress.submissionDeferred(pending.sequence())) return;
+        if (!batchContinuation && owner.matchingProgress.submissionDeferred(pending.sequence()))
+            return;
         if (!collectReplaceOrderCheckIfReady(pending)
                 || hasPendingMatchingRejection(pending.sequence())) return;
         if (!collectLiquidationChecksIfReady(pending) || pending.hasMatchingRejection()) return;
@@ -194,23 +193,6 @@ public final class OrderMatchingFlow {
                     && owner.pendingMatching().submissionShard(pending.sequence()) >= 0
                     && owner.batches().remainingMatcherShardMask(pending.orderBatch) == 0)
                 owner.matchingProgress.submissionCompleted(pending);
-            return;
-        }
-        if (pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH
-                && owner.matchingAdapter().topology().matchingEngineCount() > 1) {
-            List<CancellationOrder> orders = batchCancellationOrders(pending);
-            int shardId = singleMatcherShard(orders);
-            if (shardId == -2) {
-                owner.executeCrossShardCancellations(pending, orders);
-                return;
-            }
-            owner.executeMatching(
-                    shardId < 0 ? matcherShard(pending) : shardId,
-                    pending.sequence(),
-                    prepareControlCancellations(pending, orders),
-                    null);
-            pending.matchingSubmitted();
-            owner.matchingProgress.submissionCompleted(pending);
             return;
         }
         var direct = owner.prepareForMatching(pending);
@@ -229,16 +211,6 @@ public final class OrderMatchingFlow {
         pending.matchingSubmitted();
         if (pending.placeOrderCheck() != null) collectPlaceOrderCheckIfReady(pending);
         else owner.matchingProgress.submissionCompleted(pending);
-    }
-
-    int singleMatcherShard(List<CancellationOrder> orders) {
-        int shardId = -1;
-        for (var order : orders) {
-            int orderShard = owner.matchingAdapter().topology().matcherShardId(order.symbolId());
-            if (shardId == -1) shardId = orderShard;
-            else if (shardId != orderShard) return -2;
-        }
-        return shardId;
     }
 
     int pendingSubmissionShard(OrderCommand pending) {

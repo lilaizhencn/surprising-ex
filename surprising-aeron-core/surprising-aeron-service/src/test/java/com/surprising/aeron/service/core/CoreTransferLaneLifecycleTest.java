@@ -19,8 +19,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** PIPELINED 下的真实划转入口与分页读取测试，不使用快照恢复；在既有 Owner 账户读取守卫内检查账户归属、业务身份冲突、完成重试及无所有权交接。 */
-@org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
+/** 验证跨产品划转、分页查询、线程归属及资金幂等。 */
 class CoreTransferLaneLifecycleTest {
     /** 本测试固定的复制业务时间。 */
     private static final long TIME = 1_700_000_000_000L;
@@ -29,7 +28,7 @@ class CoreTransferLaneLifecycleTest {
     private long sequence;
 
     /**
-     * 选择分属两条 Lane 的源用户，分别转出30和10到另一产品用户22。检查同 UUID
+     * 选择两个源用户，分别转出30和10到另一产品用户22。检查同 UUID
      * 和同业务身份重试、分页轮转、金额及用户冲突、余额不足无残留路由、错误完成用户拒绝、重复完成不增修订，最后核对70、190与40。
      *
      * @param product 本轮作为源端的枚举产品线
@@ -41,182 +40,165 @@ class CoreTransferLaneLifecycleTest {
         // 与源不同的目标产品线
         ProductLine destination =
                 product == ProductLine.SPOT ? ProductLine.LINEAR_PERPETUAL : ProductLine.SPOT;
-        try (
-                /* 持有源用户和待完成记录的实际运行时 */ var source = new TradingCore(product); /* 持有收款用户22的目标运行时 */
+        try (var source = new TradingCore(product, CoreStateTestFixtures.DEFAULT_TOPOLOGY);
                 var target = new TradingCore(destination)) {
-            // 第一个源用户，固定为7
-            // 递增选择的第二用户，直到路由到另一账户 Lane
-            long first = 7, second = 8;
-            while (source.accountBook.topology().accountLaneId(second)
-                    == source.accountBook.topology().accountLaneId(first)) second++;
+            long first = 7, second = 9;
+            assertThat(source.accountBook.accountLaneId(first))
+                    .isEqualTo(source.accountBook.accountLaneId(second));
             deposit(source, first, 100);
             deposit(source, second, 200);
-            // 进入守卫前的所有权交接轮次，结束时要求不变
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
-                            source.accountBook);
             // 业务ID91、金额30的第一用户划转
             var a = transfer(product, destination, 91, first, 30);
             // 业务ID92、金额10的第二用户划转
             var b = transfer(product, destination, 92, second, 10);
-            try (
-            /* 既有 Owner 账户读取守卫，限定实际命令和查询执行边界 */ var guard =
-                    new OwnerAccountReadGuard(source.accountBook)) {
-                assertThatThrownBy(() -> source.accountBook.pendingTransfer(91))
-                        .isInstanceOf(IllegalStateException.class)
-                        .hasMessageContaining("Account Lane");
-                // 第一条转出请求，同对象重试检查请求去重
-                var out =
+            assertThat(source.accountBook.pendingTransfer(91)).isNull();
+            CoreStateTestFixtures.assertForeignThreadRejected(
+                    () -> source.accountBook.pendingTransfer(91));
+            // 第一条转出请求，同对象重试检查请求去重
+            var out =
+                    command(
+                            source,
+                            CoreMessageType.TRANSFER_OUT,
+                            first,
+                            TradingCommandCodec.encodeTransferFunds(a));
+            assertThat(apply(source, out).commandStatus()).isEqualTo(ResponseStatus.APPLIED);
+            assertThat(apply(source, out).status()).isEqualTo(ResponseStatus.DUPLICATE);
+            assertThat(
+                            apply(
+                                            source,
+                                            command(
+                                                    source,
+                                                    CoreMessageType.TRANSFER_OUT,
+                                                    first,
+                                                    TradingCommandCodec.encodeTransferFunds(a)))
+                                    .commandStatus())
+                    .isEqualTo(ResponseStatus.APPLIED);
+            assertThat(
+                            apply(
+                                            source,
+                                            command(
+                                                    source,
+                                                    CoreMessageType.TRANSFER_OUT,
+                                                    second,
+                                                    TradingCommandCodec.encodeTransferFunds(b)))
+                                    .commandStatus())
+                    .isEqualTo(ResponseStatus.APPLIED);
+            assertThat(query(source, 256))
+                    .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
+                    .containsExactly(91L, 92L);
+            assertThat(query(source, 1))
+                    .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
+                    .containsExactly(91L);
+            assertThat(query(source, 1))
+                    .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
+                    .containsExactly(92L);
+            assertThat(query(source, 1))
+                    .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
+                    .containsExactly(91L);
+            assertThat(
+                            apply(
+                                            source,
+                                            command(
+                                                    source,
+                                                    CoreMessageType.TRANSFER_OUT,
+                                                    first,
+                                                    TradingCommandCodec.encodeTransferFunds(
+                                                            transfer(
+                                                                    product,
+                                                                    destination,
+                                                                    91,
+                                                                    first,
+                                                                    31))))
+                                    .resultCode())
+                    .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
+            assertThat(
+                            apply(
+                                            source,
+                                            command(
+                                                    source,
+                                                    CoreMessageType.TRANSFER_OUT,
+                                                    second,
+                                                    TradingCommandCodec.encodeTransferFunds(
+                                                            transfer(
+                                                                    product,
+                                                                    destination,
+                                                                    91,
+                                                                    second,
+                                                                    30))))
+                                    .resultCode())
+                    .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
+            assertThat(
+                            apply(
+                                            source,
+                                            command(
+                                                    source,
+                                                    CoreMessageType.TRANSFER_OUT,
+                                                    first,
+                                                    TradingCommandCodec.encodeTransferFunds(
+                                                            transfer(
+                                                                    product,
+                                                                    destination,
+                                                                    93,
+                                                                    first,
+                                                                    71))))
+                                    .resultCode())
+                    .isEqualTo(CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE);
+            assertThat(source.accountBook.pendingTransferUser(93)).isZero();
+            for (var /* 本轮入账或完成的原划转参数 */ transfer : List.of(a, b)) {
+                // 目标产品用户22的转入请求
+                var credit =
                         command(
-                                source,
-                                CoreMessageType.TRANSFER_OUT,
-                                first,
-                                TradingCommandCodec.encodeTransferFunds(a));
-                assertThat(apply(source, out).commandStatus()).isEqualTo(ResponseStatus.APPLIED);
-                assertThat(apply(source, out).status()).isEqualTo(ResponseStatus.DUPLICATE);
-                assertThat(
-                                apply(
-                                                source,
-                                                command(
-                                                        source,
-                                                        CoreMessageType.TRANSFER_OUT,
-                                                        first,
-                                                        TradingCommandCodec.encodeTransferFunds(a)))
-                                        .commandStatus())
-                        .isEqualTo(ResponseStatus.APPLIED);
-                assertThat(
-                                apply(
-                                                source,
-                                                command(
-                                                        source,
-                                                        CoreMessageType.TRANSFER_OUT,
-                                                        second,
-                                                        TradingCommandCodec.encodeTransferFunds(b)))
-                                        .commandStatus())
-                        .isEqualTo(ResponseStatus.APPLIED);
-                assertThat(query(source, 256))
-                        .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
-                        .containsExactly(91L, 92L);
-                assertThat(query(source, 1))
-                        .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
-                        .containsExactly(91L);
-                assertThat(query(source, 1))
-                        .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
-                        .containsExactly(92L);
-                assertThat(query(source, 1))
-                        .extracting(/* 当前分页结果或余额视图，按本断言读取业务身份及数值 */ v -> v.transferId())
-                        .containsExactly(91L);
-                assertThat(
-                                apply(
-                                                source,
-                                                command(
-                                                        source,
-                                                        CoreMessageType.TRANSFER_OUT,
-                                                        first,
-                                                        TradingCommandCodec.encodeTransferFunds(
-                                                                transfer(
-                                                                        product,
-                                                                        destination,
-                                                                        91,
-                                                                        first,
-                                                                        31))))
-                                        .resultCode())
-                        .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
-                assertThat(
-                                apply(
-                                                source,
-                                                command(
-                                                        source,
-                                                        CoreMessageType.TRANSFER_OUT,
-                                                        second,
-                                                        TradingCommandCodec.encodeTransferFunds(
-                                                                transfer(
-                                                                        product,
-                                                                        destination,
-                                                                        91,
-                                                                        second,
-                                                                        30))))
-                                        .resultCode())
-                        .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
-                assertThat(
-                                apply(
-                                                source,
-                                                command(
-                                                        source,
-                                                        CoreMessageType.TRANSFER_OUT,
-                                                        first,
-                                                        TradingCommandCodec.encodeTransferFunds(
-                                                                transfer(
-                                                                        product,
-                                                                        destination,
-                                                                        93,
-                                                                        first,
-                                                                        71))))
-                                        .resultCode())
-                        .isEqualTo(CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE);
-                assertThat(source.accountBook.pendingTransferUser(93)).isZero();
-                for (var /* 本轮入账或完成的原划转参数 */ transfer : List.of(a, b)) {
-                    // 目标产品用户22的转入请求
-                    var credit =
-                            command(
-                                    target,
-                                    CoreMessageType.TRANSFER_IN,
-                                    22,
-                                    TradingCommandCodec.encodeTransferFunds(transfer));
-                    assertThat(apply(target, credit).commandStatus())
-                            .isEqualTo(ResponseStatus.APPLIED);
-                    assertThat(apply(target, credit).status()).isEqualTo(ResponseStatus.DUPLICATE);
-                }
+                                target,
+                                CoreMessageType.TRANSFER_IN,
+                                22,
+                                TradingCommandCodec.encodeTransferFunds(transfer));
+                assertThat(apply(target, credit).commandStatus()).isEqualTo(ResponseStatus.APPLIED);
+                assertThat(apply(target, credit).status()).isEqualTo(ResponseStatus.DUPLICATE);
+            }
+            assertThat(
+                            apply(
+                                            source,
+                                            command(
+                                                    source,
+                                                    CoreMessageType.COMPLETE_TRANSFER,
+                                                    second,
+                                                    TradingCommandCodec.encodeCompleteTransfer(
+                                                            new CompleteTransferCommand(91))))
+                                    .resultCode())
+                    .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
+            for (var /* 本轮入账或完成的原划转参数 */ transfer : List.of(a, b)) {
                 assertThat(
                                 apply(
                                                 source,
                                                 command(
                                                         source,
                                                         CoreMessageType.COMPLETE_TRANSFER,
-                                                        second,
+                                                        transfer.sourceUserId(),
                                                         TradingCommandCodec.encodeCompleteTransfer(
-                                                                new CompleteTransferCommand(91))))
-                                        .resultCode())
-                        .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
-                for (var /* 本轮入账或完成的原划转参数 */ transfer : List.of(a, b)) {
-                    assertThat(
-                                    apply(
-                                                    source,
-                                                    command(
-                                                            source,
-                                                            CoreMessageType.COMPLETE_TRANSFER,
-                                                            transfer.sourceUserId(),
-                                                            TradingCommandCodec
-                                                                    .encodeCompleteTransfer(
-                                                                            new CompleteTransferCommand(
-                                                                                    transfer
-                                                                                            .transferId()))))
-                                            .commandStatus())
-                            .isEqualTo(ResponseStatus.APPLIED);
-                    // 首次完成后保存的修订，重复完成后要求保持不变
-                    long revision = source.accountBook.revision();
-                    assertThat(
-                                    apply(
-                                                    source,
-                                                    command(
-                                                            source,
-                                                            CoreMessageType.COMPLETE_TRANSFER,
-                                                            transfer.sourceUserId(),
-                                                            TradingCommandCodec
-                                                                    .encodeCompleteTransfer(
-                                                                            new CompleteTransferCommand(
-                                                                                    transfer
-                                                                                            .transferId()))))
-                                            .commandStatus())
-                            .isEqualTo(ResponseStatus.APPLIED);
-                    assertThat(source.accountBook.revision()).isEqualTo(revision);
-                }
-                assertThat(query(source, 256)).isEmpty();
+                                                                new CompleteTransferCommand(
+                                                                        transfer.transferId()))))
+                                        .commandStatus())
+                        .isEqualTo(ResponseStatus.APPLIED);
+                // 首次完成后保存的修订，重复完成后要求保持不变
+                long revision = source.accountBook.revision();
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(source.accountBook))
-                        .isEqualTo(handoff);
+                                apply(
+                                                source,
+                                                command(
+                                                        source,
+                                                        CoreMessageType.COMPLETE_TRANSFER,
+                                                        transfer.sourceUserId(),
+                                                        TradingCommandCodec.encodeCompleteTransfer(
+                                                                new CompleteTransferCommand(
+                                                                        transfer.transferId()))))
+                                        .commandStatus())
+                        .isEqualTo(ResponseStatus.APPLIED);
+                assertThat(source.accountBook.revision()).isEqualTo(revision);
             }
+            assertThat(query(source, 256)).isEmpty();
+            assertThat(source.accountBook.owner).isSameAs(Thread.currentThread());
+            assertThat(source.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(source.accountBook.currentMatcherSettlementChangesScope()).isNull();
             // 完成后的第一源用户只读视图，余额70
             var firstUser = CoreTestCompletion.userState(source, first);
             // 完成后的第二源用户视图，余额190

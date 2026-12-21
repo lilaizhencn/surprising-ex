@@ -16,11 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/**
- * 在 PIPELINED 下检查全局冷业务哈希：同一读取围栏内收齐各 Lane 的原费用政策和待完成划转，读后归还所有权。覆盖六产品线，并确认调用前已经持有的 Owner
- * 访问权不会被查询错误释放。
- */
-@org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
+/** 核对六条产品线中两个用户的费用政策和待完成划转在同一围栏下生成的哈希。 */
 class CoreBusinessStateHashTest {
     /** 本测试全部业务命令使用的固定毫秒时间。 */
     private static final long TIME = 1_700_000_000_000L;
@@ -29,19 +25,16 @@ class CoreBusinessStateHashTest {
     private long sequence;
 
     /**
-     * 让两个不同 Lane 用户入账并各发起划转，独立组合冷状态、政策及按 ID 排序的划转得预期哈希；检查权限归还、重复不变、原持权围栏不换代，再完成一笔划转和追加资金验证后续写可继续。
+     * 让两个用户入账并各发起划转，独立组合冷状态、政策及按 ID 排序的划转得预期哈希；检查权限归还、重复不变、原持权围栏不换代，再完成一笔划转和追加资金验证后续写可继续。
      *
      * @param product 本轮隔离检查的产品线
      */
     @ParameterizedTest
     @EnumSource(ProductLine.class)
-    void hashesPoliciesAndTransfersInOneFenceAndResumesWorkers(ProductLine product) {
-        try (/* 本轮 PIPELINED 交易运行时，结束自动关闭 */ var core = new TradingCore(product)) {
-            // 从八开始选择并确保属于另一 Lane 的第二用户
-            // 首个用户七
+    void hashesPoliciesAndTransfersInOneFenceAndResumesWrites(ProductLine product) {
+        try (/* 本轮交易运行时，结束自动关闭 */ var core = new TradingCore(product)) {
             long first = 7, second = 8;
-            while (core.accountBook.topology().accountLaneId(first)
-                    == core.accountBook.topology().accountLaneId(second)) second++;
+
             apply(
                     core,
                     CoreMessageType.ADJUST_BALANCE,
@@ -115,7 +108,7 @@ class CoreBusinessStateHashTest {
                     TradingCore.canonicalBusinessStateHash(
                             completedBase, policies, Map.of(102L, b));
             assertThat(core.stateHash()).isEqualTo(completedHash).isNotEqualTo(expected);
-            // 读取后继续完成业务写入，检查查询已经把账户所有权还给工作线程。
+            // 读取后继续写入，验证查询已退出。
             apply(
                     core,
                     CoreMessageType.ADJUST_BALANCE,

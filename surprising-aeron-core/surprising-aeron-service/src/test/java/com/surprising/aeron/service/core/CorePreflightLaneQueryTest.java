@@ -15,7 +15,6 @@ import com.surprising.aeron.service.snapshot.state.SnapshotLoader;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -242,12 +241,9 @@ class CorePreflightLaneQueryTest {
         }
     }
 
-    /** 真实阻塞目标 Lane，Owner 先返回待完成；测试随后直接更新在线币对配置和标记价，已提交查询仍用捕获前输入，新查询使用更新后输入，并且结果只消费一次。 */
+    /** 预检结果必须保留提交时的行情和配置。 */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void blockedLaneUsesCapturedMarketConfigurationAndOwnerReturnsImmediately() throws Exception {
-        // 控制目标 Lane 放行的门闩，成功或失败收尾都要释放。
-        var release = new CountDownLatch(1);
+    void preflightUsesCapturedMarketConfiguration() throws Exception {
         try (
         /* 本用例持有的核心运行时，通过原有异步入口预检，结束时关闭工作资源。 */ var core = prepared(ProductLine.LINEAR_PERPETUAL)) {
             // 慢 Lane 场景反复使用的同一下单意图，用来比较捕获前后配置的影响。
@@ -268,59 +264,20 @@ class CorePreflightLaneQueryTest {
                                         OrderCheckService.requiredReservation(
                                                 cold, ids, 1, order, 0)));
             }
-            // 确认阻塞任务已在用户所属 Lane 执行的门闩，避免尚未阻塞就发送查询。
-            var entered = new CountDownLatch(1);
-            // 用户 1 所属账户 Lane 的位集合，只阻塞目标消费者。
-            long mask = core.accountBook.topology().accountLaneMask(1);
-            assertThat(
-                            core.accountBook.dispatchAccountQuery(
-                                    mask, /* 当前被真实阻塞的账户 Lane，等待门闩放行后才继续消费查询。 */
-                                    lane -> {
-                                        entered.countDown();
-                                        try {
-                                            if (!release.await(5, TimeUnit.SECONDS))
-                                                throw new AssertionError("blocked Lane timeout");
-                                        } catch (
-                                                /* 阻塞回调等待时收到的中断，转换为保留原因的断言失败。 */ InterruptedException
-                                                        failure) {
-                                            throw new AssertionError(failure);
-                                        }
-                                    }))
-                    .isTrue();
-            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            // 查询前账户所有权交接计数，Lane 原位只读查询后不应增加。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
-                            core.accountBook);
-            try (
-            /* 禁止 Owner 越界读取活动账户的守卫，确保预检在所属 Lane 执行。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
-                // Lane 尚被阻塞时提交的旧配置预检消息。
-                var request = message(core, 1, TradingCommandCodec.encodePlaceOrder(intent));
-                assertThat(core.apply(request).resultCode())
-                        .isEqualTo(CoreResultCode.MATCHING_PENDING);
-                // 慢 Lane 查询的内部编号，未放行时无结果，放行后按此编号消费一次。
-                var id = request.header().commandId();
-                assertThat(core.bookQueries.takeQueryResult(id)).isNull();
-                assertThat(release.getCount()).isOne();
-                // 测试直接更新的在线规范币对，与早先捕获的查询配置区分。
-                var instrument = core.accountBook.instrument("1");
-                instrument.updateConfiguration(
-                        CoreInstrument.from(
-                                core.productLine, instrument(core.productLine, 200_000)));
-                core.accountBook.putMarkPrice(
-                        new MarkPrice(core.identities.findSymbolId("1"), instrument, 120, 2, TIME));
-                release.countDown();
-                assertThat(await(core, request, id).data()).isEqualTo(expected);
-                assertThat(query(core, 1, intent).data()).isNotEqualTo(expected);
-                assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(core.accountBook))
-                        .isEqualTo(handoff);
-            }
+            var request = message(core, 1, TradingCommandCodec.encodePlaceOrder(intent));
+            assertThat(core.apply(request).resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
+            var id = request.header().commandId();
+            assertThat(core.bookQueries.hasPendingQuery(id)).isTrue();
+            // 测试直接更新的在线规范币对，与早先捕获的查询配置区分。
+            var instrument = core.accountBook.instrument("1");
+            instrument.updateConfiguration(
+                    CoreInstrument.from(core.productLine, instrument(core.productLine, 200_000)));
+            core.accountBook.putMarkPrice(
+                    new MarkPrice(core.identities.findSymbolId("1"), instrument, 120, 2, TIME));
+            assertThat(await(core, request, id).data()).isEqualTo(expected);
+            assertThat(query(core, 1, intent).data()).isNotEqualTo(expected);
+            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
             core.assertClusterCallbackComplete();
-        } finally {
-            release.countDown();
         }
     }
 

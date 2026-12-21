@@ -11,17 +11,13 @@ import com.surprising.product.api.ProductLine;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/**
- * 内部撤单后再下单的顺序及多标的批次资金测试。重点核对 Matcher 已成交、账户尚未消费旧成交时仍按真实订单簿处理前置撤单；覆盖六产品线，混合批次按当前模式执行，延迟成交用例显式使用
- * PIPELINED。
- */
+/** 覆盖六条产品线的多标的批次和自成交前置撤单，核对原挂单未成交、部分成交和完全成交时的终态及资金。 */
 class CoreSelfTradePrefixTest {
     /** TIME：本测试原业务时间毫秒基点。 CAPITAL：每个用户每种初始化资产的一百万单位本金。 */
     private static final long TIME = 1_700_000_000_000L, CAPITAL = 1_000_000;
@@ -133,62 +129,59 @@ class CoreSelfTradePrefixTest {
                                     user,
                                     TradingCommandCodec.encodeBalanceAdjustment(
                                             new BalanceAdjustmentCommand(asset, CAPITAL))));
-            try (
-            /* 用来发现 Owner 越界读取账户正文的既有测试保护器 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
-                for (/* 两标的交替排列的当前批次轮次，共三轮 */ int cycle = 0; cycle < 3; cycle++) {
-                    for (long /* 当前入账、下单或核对资金的用户 */ user : new long[] {7, 8}) {
-                        // 当前用户本轮短期批次意图列表
-                        var orders = new java.util.ArrayList<PlaceOrderCommand>();
-                        for (String /* 当前注册或批次排列中的永久数字标的文本 */ symbol :
-                                cycle % 2 == 0
-                                        ? new String[] {"1", "2"}
-                                        : new String[] {"2", "1"}) {
-                            // 当前子单业务 ID，或终态接收回调提供的 Core 序号
-                            long id = 1000L + cycle * 100 + user * 10 + Integer.parseInt(symbol);
-                            // 本条是否属于第二用户市价 taker，决定价格字段及 IOC
-                            boolean market = user == 8 && marketTaker;
-                            orders.add(
-                                    new PlaceOrderCommand(
-                                            id,
-                                            symbol,
-                                            user == 7 ? CoreOrderSide.SELL : CoreOrderSide.BUY,
-                                            market && line != ProductLine.SPOT ? 0 : 100,
-                                            2,
-                                            false,
-                                            CoreMarginMode.CROSS,
-                                            CorePositionSide.NET,
-                                            market ? CoreOrderType.MARKET : CoreOrderType.LIMIT,
-                                            market ? CoreTimeInForce.IOC : CoreTimeInForce.GTC,
-                                            false,
-                                            "mixed-" + id));
-                        }
-                        // 重复准入使预先尝试的批次回滚，再按顺序执行合法前缀并给重复项拒绝。
-                        if (rejectDuplicate) orders.add(orders.getFirst());
-                        // 当前批次或提交回调提供的原最终响应
-                        var response =
-                                CoreTestCompletion.applyAsynchronously(
-                                        core,
-                                        message(
-                                                core,
-                                                CoreMessageType.PLACE_ORDER_BATCH,
-                                                user,
-                                                TradingOrderBatchCodec.encodePlaceOrderBatch(
-                                                        new PlaceOrderBatchCommand(orders))));
-                        assertThat(response.commandStatus()).isEqualTo(ResponseStatus.APPLIED);
-                        // 解码的批次逐项响应，合法两项在前，可选重复拒绝在末尾
-                        var items = TradingOrderBatchCodec.decodeResult(response.data()).items();
-                        assertThat(items).hasSize(rejectDuplicate ? 3 : 2);
-                        if (rejectDuplicate)
-                            assertThat(items.getLast().status()).isEqualTo(ResponseStatus.REJECTED);
-                        assertThat(items.subList(0, 2))
-                                .allSatisfy(/* 当前合法批次子项响应，核对应用成功及成交条数 */ item -> {
-                                    assertThat(item.status()).isEqualTo(ResponseStatus.APPLIED);
-                                    assertThat(item.executions()).hasSize(user == 8 ? 1 : 0);
-                                });
+            for (/* 两标的交替排列的当前批次轮次，共三轮 */ int cycle = 0; cycle < 3; cycle++) {
+                for (long /* 当前入账、下单或核对资金的用户 */ user : new long[] {7, 8}) {
+                    // 当前用户本轮短期批次意图列表
+                    var orders = new java.util.ArrayList<PlaceOrderCommand>();
+                    for (String /* 当前注册或批次排列中的永久数字标的文本 */ symbol :
+                            cycle % 2 == 0 ? new String[] {"1", "2"} : new String[] {"2", "1"}) {
+                        // 当前子单业务 ID，或终态接收回调提供的 Core 序号
+                        long id = 1000L + cycle * 100 + user * 10 + Integer.parseInt(symbol);
+                        // 本条是否属于第二用户市价 taker，决定价格字段及 IOC
+                        boolean market = user == 8 && marketTaker;
+                        orders.add(
+                                new PlaceOrderCommand(
+                                        id,
+                                        symbol,
+                                        user == 7 ? CoreOrderSide.SELL : CoreOrderSide.BUY,
+                                        market && line != ProductLine.SPOT ? 0 : 100,
+                                        2,
+                                        false,
+                                        CoreMarginMode.CROSS,
+                                        CorePositionSide.NET,
+                                        market ? CoreOrderType.MARKET : CoreOrderType.LIMIT,
+                                        market ? CoreTimeInForce.IOC : CoreTimeInForce.GTC,
+                                        false,
+                                        "mixed-" + id));
                     }
+                    // 重复准入使预先尝试的批次回滚，再按顺序执行合法前缀并给重复项拒绝。
+                    if (rejectDuplicate) orders.add(orders.getFirst());
+                    // 当前批次或提交回调提供的原最终响应
+                    var response =
+                            CoreTestCompletion.applyAsynchronously(
+                                    core,
+                                    message(
+                                            core,
+                                            CoreMessageType.PLACE_ORDER_BATCH,
+                                            user,
+                                            TradingOrderBatchCodec.encodePlaceOrderBatch(
+                                                    new PlaceOrderBatchCommand(orders))));
+                    assertThat(response.commandStatus()).isEqualTo(ResponseStatus.APPLIED);
+                    // 解码的批次逐项响应，合法两项在前，可选重复拒绝在末尾
+                    var items = TradingOrderBatchCodec.decodeResult(response.data()).items();
+                    assertThat(items).hasSize(rejectDuplicate ? 3 : 2);
+                    if (rejectDuplicate)
+                        assertThat(items.getLast().status()).isEqualTo(ResponseStatus.REJECTED);
+                    assertThat(items.subList(0, 2))
+                            .allSatisfy(/* 当前合法批次子项响应，核对应用成功及成交条数 */ item -> {
+                                assertThat(item.status()).isEqualTo(ResponseStatus.APPLIED);
+                                assertThat(item.executions()).hasSize(user == 8 ? 1 : 0);
+                            });
                 }
             }
+            assertThat(core.accountBook.owner).isSameAs(Thread.currentThread());
+            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(core.accountBook.currentMatcherSettlementChangesScope()).isNull();
             // 按资产把双方可用加冻结精确汇总的对照表
             Map<String, Long> totals = new HashMap<>();
             for (long /* 当前入账、下单或核对资金的用户 */ user : new long[] {7, 8}) {
@@ -216,20 +209,16 @@ class CoreSelfTradePrefixTest {
     }
 
     /**
-     * PIPELINED 下让 maker 账户延迟消费先前成交，再提交该用户反向新单触发前置撤单；按当前订单簿处理部分/全部已成交旧单，放行后收齐原终态，不发生 Owner
-     * 账户交接。最后核对旧单消失、新单仍 OPEN、预留和持仓及双方资产守恒，真实未知撤单仍拒绝。
+     * 先提交对手成交，再提交 maker 反向新单触发前置撤单。核对命令终态、订单、预留、持仓及双方资产守恒。
      *
      * @param line 当前独立交易产品线
      * @param priorFill 原 maker 两份挂单此前已成交数量，取零、一或二
      */
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
     @ParameterizedTest
     @MethodSource("productsAndPriorFill")
     void cancelBeforePlaceHandlesRestingAndAlreadyMatchedOwnOrders(ProductLine line, int priorFill)
             throws Exception {
-        // 放行 maker 账户以继续消费旧成交和后续准入的门闩，退出路径确保放行
-        var releaseMaker = new CountDownLatch(1);
-        try (/* 本轮交易运行时资源，结束自动关闭 */ var core = new TradingCore(line)) {
+        try (var core = new TradingCore(line, CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
             // 按产品线选出的合约类型
             var type = ContractType.valueOf(line.contractTypeCode());
             applied(
@@ -283,13 +272,9 @@ class CoreSelfTradePrefixTest {
                                                         "1", 100, 100, 100, 1, TIME)
                                                 : new ApplyMarkPriceCommand("1", 100, 1, TIME),
                                         line)));
-            // 从八开始寻找与 maker 不同 Lane 的用户候选
-            // 原挂卖单的用户七
-            long maker = 7, candidate = 8;
-            while (core.accountBook.accountLaneId(candidate)
-                    == core.accountBook.accountLaneId(maker)) candidate++;
-            // 最终选定、与 maker 归属不同 Lane 的对手用户
-            long taker = candidate;
+            long maker = 7, taker = 9;
+            assertThat(core.accountBook.accountLaneId(maker))
+                    .isEqualTo(core.accountBook.accountLaneId(taker));
             for (long /* 当前入账、下单或核对资金的用户 */ user : new long[] {maker, taker})
                 for (String /* 当前初始化的 BTC、ETH 或 USDT 资产 */ asset : new String[] {"BTC", "USDT"})
                     applied(
@@ -301,90 +286,47 @@ class CoreSelfTradePrefixTest {
                                     TradingCommandCodec.encodeBalanceAdjustment(
                                             new BalanceAdjustmentCommand(asset, CAPITAL))));
             applied(core, place(core, maker, 101, CoreOrderSide.SELL, 2));
-            // 原下单后账户交接代号，测试轨迹不得新增 Owner 交接
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
-                            core.accountBook);
             // 按 Core 序号收集各原在途命令终态状态的表
             Map<Long, ResponseStatus> terminals = new HashMap<>();
-            try (
-            /* 用来发现 Owner 越界读取账户正文的既有测试保护器 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
-                if (priorFill > 0) {
-                    // 通知 maker 阻塞查询已经进入所属 Lane 的门闩
-                    var entered = new CountDownLatch(1);
-                    assertThat(
-                                    core.accountBook.dispatchAccountQuery(
-                                            core.accountBook
-                                                    .topology()
-                                                    .accountLaneMask(
-                                                            maker), /* 正在执行 maker 阻塞查询的真实账户 Lane */
-                                            lane -> {
-                                                entered.countDown();
-                                                try {
-                                                    if (!releaseMaker.await(5, TimeUnit.SECONDS))
-                                                        throw new AssertionError(
-                                                                "maker Lane gate timed out");
-                                                } catch (
-                                                        /* 阻塞查询等待被中断，转为测试失败 */ InterruptedException
-                                                                failure) {
-                                                    throw new AssertionError(failure);
-                                                }
-                                            }))
-                            .isTrue();
-                    assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-                    // 先前让原 maker 挂单成交部分或全部的对手买入消息
-                    var trade = place(core, taker, 102, CoreOrderSide.BUY, priorFill);
-                    assertThat(submit(core, trade).resultCode())
-                            .isEqualTo(CoreResultCode.MATCHING_PENDING);
-                    // 先前成交在原撮合环中的命令槽，观察已发布与已结算完成的区别
-                    var tradeSlot =
-                            core.pendingMatching()
-                                    .get(core.matchingSequence(trade.header().commandId()));
-                    // 当前等待 Matcher 发布或收齐终态的五秒单调时钟截止值
-                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                    while (!tradeSlot.settlementEvent().ready()) {
-                        core.matchingProgress.drainMatchingCompletions();
-                        if (System.nanoTime() >= deadline)
-                            throw new AssertionError("Matcher did not publish the preceding trade");
-                        Thread.onSpinWait();
-                    }
-                    // Matcher 已经发布成交，但 maker 账户仍被门闩挡住，尚不能应用这份成交。
-                    assertThat(tradeSlot.settlementEvent().complete()).isFalse();
-                }
-                // maker 本人反向新单，需先处理自己原订单的前置撤单
-                var next = place(core, maker, 103, CoreOrderSide.BUY, 1);
-                assertThat(submit(core, next).resultCode())
+            long tradeSequence = -1;
+            if (priorFill > 0) {
+                // 先前让原 maker 挂单成交部分或全部的对手买入消息
+                var trade = place(core, taker, 102, CoreOrderSide.BUY, priorFill);
+                assertThat(submit(core, trade).resultCode())
                         .isEqualTo(CoreResultCode.MATCHING_PENDING);
-                // 该反向新单原 Core 序号，用于核对收集的终态
-                long nextSequence = core.matchingSequence(next.header().commandId());
-                // 放行 maker 之前先排入新准入；Lane 的独立邮箱可能先看到它，不能假定旧成交已被账户应用。
-                releaseMaker.countDown();
-                // 当前等待 Matcher 发布或收齐终态的五秒单调时钟截止值
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-                while (core.pendingMatching().size() != 0) {
-                    core.commits.commitReadyMatching(
-                            16,
-                            TIME,
-                            sequence,
-                            false,
-                            (/* 当前子单业务 ID，或终态接收回调提供的 Core 序号 */ id, /* 当前批次或提交回调提供的原最终响应 */
-                                    response) -> terminals.put(id, response.commandStatus()));
-                    if (System.nanoTime() >= deadline)
-                        throw new AssertionError("self-trade prefix did not finish");
-                    Thread.onSpinWait();
-                }
-                assertThat(terminals.get(nextSequence)).isEqualTo(ResponseStatus.APPLIED);
-                assertThat(terminals.values())
-                        .allMatch(/* 每条已收集命令的最终业务状态，均应 APPLIED */ status ->
-                                status == ResponseStatus.APPLIED);
-                assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(core.accountBook))
-                        .isEqualTo(handoff);
-            } finally {
-                releaseMaker.countDown();
+                tradeSequence = core.matchingSequence(trade.header().commandId());
             }
+            // maker 本人反向新单，需先处理自己原订单的前置撤单
+            var next = place(core, maker, 103, CoreOrderSide.BUY, 1);
+            assertThat(submit(core, next).resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
+            // 该反向新单原 Core 序号，用于核对收集的终态
+            long nextSequence = core.matchingSequence(next.header().commandId());
+            // 当前等待 Matcher 发布或收齐终态的五秒单调时钟截止值
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (core.pendingMatching().size() != 0) {
+                core.commits.commitReadyMatching(
+                        16,
+                        TIME,
+                        sequence,
+                        false,
+                        (/* 当前子单业务 ID，或终态接收回调提供的 Core 序号 */ id, /* 当前批次或提交回调提供的原最终响应 */ response) ->
+                                terminals.put(id, response.commandStatus()));
+                if (System.nanoTime() >= deadline)
+                    throw new AssertionError("self-trade prefix did not finish");
+                Thread.onSpinWait();
+            }
+            assertThat(terminals.get(nextSequence)).isEqualTo(ResponseStatus.APPLIED);
+            assertThat(terminals.values())
+                    .allMatch(/* 每条已收集命令的最终业务状态，均应 APPLIED */ status ->
+                            status == ResponseStatus.APPLIED);
+            assertThat(terminals).hasSize(priorFill > 0 ? 2 : 1);
+            if (priorFill > 0) {
+                assertThat(tradeSequence).isLessThan(nextSequence);
+                assertThat(terminals.get(tradeSequence)).isEqualTo(ResponseStatus.APPLIED);
+            }
+            assertThat(core.accountBook.owner).isSameAs(Thread.currentThread());
+            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(core.accountBook.currentMatcherSettlementChangesScope()).isNull();
             // 按资产把双方可用加冻结精确汇总的对照表
             Map<String, Long> totals = new HashMap<>();
             for (long /* 当前入账、下单或核对资金的用户 */ user : new long[] {maker, taker}) {
@@ -419,8 +361,6 @@ class CoreSelfTradePrefixTest {
             assertThat(CoreTestCompletion.applyAsynchronously(core, missingCancel).commandStatus())
                     .isEqualTo(ResponseStatus.REJECTED);
             assertThat(CoreTestCompletion.orderState(core, maker, 103).status()).isEqualTo("OPEN");
-        } finally {
-            releaseMaker.countDown();
         }
     }
 

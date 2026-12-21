@@ -600,25 +600,12 @@ class RuntimeCommitRecoveryTest {
         }
     }
 
-    /**
-     * 分别设置一或四个账户 Lane，以普通或批量强平执行同一保险和 ADL 快照场景，finally 恢复原 Lane 数系统属性。
-     *
-     * @param lanes 本轮配置的账户 Lane 数，一或四
-     * @param batch 是否采用批量强平执行；completeBatch 中为本条原批次消息
-     */
+    /** 覆盖逐单与批量强平的保险和 ADL 快照恢复。 */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.CsvSource({"1,false", "4,false", "1,true", "4,true"})
-    void replaysInsuranceResolutionAndAdlAcrossPairedClusteredSnapshotCuts(int lanes, boolean batch)
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void replaysInsuranceResolutionAndAdlAcrossPairedClusteredSnapshotCuts(boolean batch)
             throws Exception {
-        // 本轮开始前账户 Lane 数系统属性，finally 恢复
-        String previous = System.getProperty("surprising.aeron.account-lanes");
-        System.setProperty("surprising.aeron.account-lanes", Integer.toString(lanes));
-        try {
-            insuranceAndAdlSnapshotCuts(batch);
-        } finally {
-            if (previous == null) System.clearProperty("surprising.aeron.account-lanes");
-            else System.setProperty("surprising.aeron.account-lanes", previous);
-        }
+        insuranceAndAdlSnapshotCuts(batch);
     }
 
     /**

@@ -22,8 +22,6 @@ NODE_XMS="${ASYNC_NODE_XMS:-${AERON_BASELINE_NODE_XMS}}"
 NODE_XMX="${ASYNC_NODE_XMX:-${AERON_BASELINE_NODE_XMX}}"
 CLIENT_XMS="${ASYNC_CLIENT_XMS:-${AERON_BASELINE_CLIENT_XMS}}"
 CLIENT_XMX="${ASYNC_CLIENT_XMX:-${AERON_BASELINE_CLIENT_XMX}}"
-ACCOUNT_LANES="${ASYNC_ACCOUNT_LANES:-${AERON_BASELINE_ACCOUNT_LANES}}"
-MATCHING_ENGINES="${ASYNC_MATCHING_ENGINES:-${AERON_BASELINE_MATCHING_ENGINES}}"
 TRADING_PROFILE="${ASYNC_TRADING_PROFILE:-${AERON_BASELINE_TRADING_PROFILE}}"
 BATCH_SIZE="${ASYNC_BATCH_SIZE:-${AERON_BASELINE_BATCH_SIZE}}"
 SYMBOLS="${ASYNC_SYMBOLS:-${AERON_BASELINE_SYMBOLS:-128}}"
@@ -79,12 +77,10 @@ fi
 [[ -s "${SERVICE_JAR}" && -s "${BENCHMARK_JAR}" ]] || { echo "Build artifacts are missing" >&2; exit 2; }
 printf '%s\n' "${JAVA_VERSION}" > "${ROOT}/java-version.txt"
 printf 'windows=%s\nwarmupSeconds=%s\nmeasureSeconds=%s\nnodeXms=%s\nnodeXmx=%s\nclientXms=%s\nclientXmx=%s\ncollector=%s\naccountLanes=%s\nmatchingEngines=%s\nbatchSize=%s\nsymbols=%s\ntradingProfile=%s\nenableJfr=%s\nownerInputBatchSize=%s\n' \
-  "${WINDOWS_CSV}" "${WARMUP_SECONDS}" "${MEASURE_SECONDS}" "${NODE_XMS}" "${NODE_XMX}" "${CLIENT_XMS}" "${CLIENT_XMX}" "${COLLECTOR}" "${ACCOUNT_LANES}" "${MATCHING_ENGINES}" "${BATCH_SIZE}" "${SYMBOLS}" "${TRADING_PROFILE}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${ROOT}/strategy.txt"
+  "${WINDOWS_CSV}" "${WARMUP_SECONDS}" "${MEASURE_SECONDS}" "${NODE_XMS}" "${NODE_XMX}" "${CLIENT_XMS}" "${CLIENT_XMX}" "${COLLECTOR}" 1 1 "${BATCH_SIZE}" "${SYMBOLS}" "${TRADING_PROFILE}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${ROOT}/strategy.txt"
 printf 'threadingMode=%s\nserviceIdleStrategy=%s\n' "${THREADING_MODE}" "${SERVICE_IDLE_STRATEGY}" >> "${ROOT}/strategy.txt"
 
 NODE_PID=""
-NODE_LANES="${ACCOUNT_LANES}"
-NODE_MATCHERS="${MATCHING_ENGINES}"
 stop_node() {
   if [[ -n "${NODE_PID}" ]] && kill -0 "${NODE_PID}" 2>/dev/null; then
     kill -TERM "${NODE_PID}" 2>/dev/null || true
@@ -108,7 +104,6 @@ start_node() {
     -XX:NativeMemoryTracking=summary
     -Dsurprising.aeron.product-line=LINEAR_PERPETUAL -Dsurprising.aeron.hostnames=127.0.0.1
     -Dsurprising.aeron.egress-hostname=127.0.0.1 -Dsurprising.aeron.node-id=0
-    "-Dsurprising.aeron.account-lanes=${NODE_LANES}" "-Dsurprising.aeron.matching-engines=${NODE_MATCHERS}"
     "-Dsurprising.aeron.owner-command-window=${window}"
     "-Dsurprising.aeron.owner-input-batch-size=${OWNER_INPUT_BATCH_SIZE}"
     "-Dsurprising.aeron.core.threading-mode=${THREADING_MODE}" "-Dsurprising.aeron.service.idle-strategy=${SERVICE_IDLE_STRATEGY}"
@@ -132,8 +127,7 @@ start_node() {
 run_stage() {
   local stage="$1" profile="$2" batch="$3" window="$4"; local dir="${ROOT}/window-${window}/${stage}"
   mkdir -p "${dir}"; echo "[stage] window=${window} target=${stage} profile=${profile} batch=${batch} dir=${dir}"
-  NODE_LANES="${ACCOUNT_LANES}"; NODE_MATCHERS="${MATCHING_ENGINES}"
-  printf 'target=%s\nnodeLanes=%s\nnodeMatchers=%s\nrequestedWindow=%s\ntradingProfile=%s\nbatchSize=%s\nenableJfr=%s\nownerInputBatchSize=%s\n' "${stage}" "${NODE_LANES}" "${NODE_MATCHERS}" "${window}" "${profile}" "${batch}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${dir}/stage-config.txt"
+  printf 'target=%s\nnodeLanes=%s\nnodeMatchers=%s\nrequestedWindow=%s\ntradingProfile=%s\nbatchSize=%s\nenableJfr=%s\nownerInputBatchSize=%s\n' "${stage}" 1 1 "${window}" "${profile}" "${batch}" "${ENABLE_JFR}" "${OWNER_INPUT_BATCH_SIZE}" > "${dir}/stage-config.txt"
   printf 'executionMode=%s\n' "${EXECUTION_MODE}" >> "${dir}/stage-config.txt"
   printf 'socketRcvbufBytes=%s\n' "${SOCKET_RCVBUF_BYTES:-aeron-default}" >> "${dir}/stage-config.txt"
   start_node "${dir}"

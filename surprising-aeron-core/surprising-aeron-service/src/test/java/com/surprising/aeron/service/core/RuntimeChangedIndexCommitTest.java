@@ -227,6 +227,7 @@ class RuntimeChangedIndexCommitTest {
                     accountBook.putRiskSnapshot(positionKey, risk);
                     return null;
                 });
+        assertThat(accountBook.pollControlLanes()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
@@ -247,6 +248,7 @@ class RuntimeChangedIndexCommitTest {
                             accountBook, positionKey, userId);
                     return null;
                 });
+        assertThat(accountBook.pollControlLanes()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
@@ -305,6 +307,7 @@ class RuntimeChangedIndexCommitTest {
                     accountBook.putLiquidation(planned);
                     return null;
                 });
+        assertThat(accountBook.pollControlLanes()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
@@ -339,6 +342,7 @@ class RuntimeChangedIndexCommitTest {
                                     0));
                     return null;
                 });
+        assertThat(accountBook.pollControlLanes()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());

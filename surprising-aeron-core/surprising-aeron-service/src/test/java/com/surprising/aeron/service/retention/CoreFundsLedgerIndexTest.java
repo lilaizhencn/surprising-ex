@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.product.api.ProductLine;
@@ -37,8 +38,7 @@ class CoreFundsLedgerIndexTest {
         // 与源独立的目标产品，现货转永续，其余转现货
         ProductLine destination =
                 product == ProductLine.SPOT ? ProductLine.LINEAR_PERPETUAL : ProductLine.SPOT;
-        try (
-                /* 源产品真实 Core */ var source = new TradingCore(product); /* 目标产品真实 Core */
+        try (var source = new TradingCore(product, CoreStateTestFixtures.DEFAULT_TOPOLOGY);
                 var target = new TradingCore(destination)) {
             // 源端最初加两千的余额命令
             var deposit =
@@ -126,10 +126,9 @@ class CoreFundsLedgerIndexTest {
                                     new BalanceAdjustmentCommand("USDT", 2_001)));
             assertThat(apply(source, changedPayload).resultCode())
                     .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
-            // 逐步选择的另一账户 Lane 用户，构造同 UUID 身份冲突
-            long anotherUser = 8;
-            while (source.accountBook().topology().accountLaneId(anotherUser)
-                    == source.accountBook().topology().accountLaneId(7)) anotherUser++;
+            long anotherUser = 9;
+            assertThat(source.accountBook().accountLaneId(anotherUser))
+                    .isEqualTo(source.accountBook().accountLaneId(7));
             // 原余额命令的完整协议头
             var header = deposit.header();
             // 原 UUID 与载荷不变、但改用户的冲突请求

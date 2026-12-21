@@ -27,21 +27,19 @@ public final class TradeSettlement
     @Getter private long requiredLaneMask;
     @Getter private AccountBook accountBook;
     @Getter private IdIndex identities;
-    private SystemFundsChange[] touchedLaneSystemFundsChanges;
+    private SystemFundsChange fundsDelta;
     private TradeSettlementChanges changes;
     private boolean systemFundsTrades;
     private long completedLanesMask;
     private SystemFundsSettlement systemFundsSettlement;
     private BatchStorage batchStorage;
     private boolean directPublished;
-    @Getter private long routedLaneMask;
     private final ExecutionState state = new ExecutionState();
 
     static final class ExecutionState {
         long commitTimestamp;
         long commitClusterPosition;
         boolean collected;
-        long observedCompletedLaneMask;
         boolean ownerObservedComplete;
         int batchPlanCount;
         boolean cancellation;
@@ -53,7 +51,6 @@ public final class TradeSettlement
         long directCoreSequence;
         boolean dispatched;
         long queuedLaneMask;
-        boolean expandLaneRoute;
         boolean matcherPublicationDeferred;
         Throwable directFailure;
         java.util.UUID directCommandId;
@@ -218,7 +215,7 @@ public final class TradeSettlement
         CoreGuards.rejectIf(
                 coreSequence <= 0
                         || commitSequence < 0
-                        || laneMask == 0
+                        || laneMask != 1L
                         || timestamp < 0
                         || position < 0
                         || commandId == null
@@ -231,12 +228,11 @@ public final class TradeSettlement
         state.matcherPublicationDeferred = false;
         state.dispatched = false;
         state.queuedLaneMask = 0;
-        state.expandLaneRoute = Long.bitCount(laneMask) == 1;
         state.directFailure = null;
         resetOrderCheck();
         state.directCoreSequence = coreSequence;
         this.commitSequence = commitSequence;
-        routedLaneMask = requiredLaneMask = laneMask;
+        requiredLaneMask = laneMask;
         state.commitTimestamp = timestamp;
         state.commitClusterPosition = position;
         state.directCommandId = commandId;
@@ -305,7 +301,7 @@ public final class TradeSettlement
                 "invalid direct settlement Lane queue");
         long bit = 1L << laneId;
         CoreGuards.rejectStateIf(
-                (routedLaneMask & bit) == 0 || (state.queuedLaneMask & bit) != 0,
+                (requiredLaneMask & bit) == 0 || (state.queuedLaneMask & bit) != 0,
                 "direct settlement Lane queue is outside its route");
         state.queuedLaneMask |= bit;
     }
@@ -599,7 +595,7 @@ public final class TradeSettlement
                     state.directCoreSequence,
                     state.orderCheckUserId,
                     state.orderCheckOrderId,
-                    routedLaneMask);
+                    requiredLaneMask);
             state.directSyntheticResultCode = resultCode;
             state.directMatcherSequence = state.directLastMatcherSequence = matcherSequence;
             state.directNativeAccepted = false;
@@ -715,16 +711,11 @@ public final class TradeSettlement
             actualLanes |= batchStorage.plans[index].requiredLaneMask();
             orders = Math.addExact(orders, batchStorage.plans[index].orderCount());
         }
-        // 固定多 Lane 路由的既有票据也必须消费。
         CoreGuards.rejectStateIf(
-                actualLanes == 0
-                        || !state.expandLaneRoute && (actualLanes & ~routedLaneMask) != 0
-                        || state.expandLaneRoute && (routedLaneMask & ~actualLanes) != 0,
+                actualLanes != requiredLaneMask,
                 "matcher result escaped its admitted Lane dependency scope");
-        if (state.expandLaneRoute) routedLaneMask = actualLanes;
-        requiredLaneMask = actualLanes;
         systemFundsTrades = hasTrade(batchStorage.plans, state.batchPlanCount);
-        prepareSystemFundsChanges(actualLanes, systemFundsTrades);
+        prepareSystemFundsChanges(systemFundsTrades);
         changes.ensureOrderCapacity(orders, actualLanes);
         if (!state.matcherPublicationDeferred) notifyDirectPublication();
     }
@@ -868,7 +859,6 @@ public final class TradeSettlement
         state.directFailure = null;
         state.dispatched = false;
         state.queuedLaneMask = 0;
-        state.expandLaneRoute = false;
         state.matcherPublicationDeferred = false;
         state.cancellationUserId = 0;
         state.replacement = null;
@@ -887,7 +877,7 @@ public final class TradeSettlement
         state.directAcceptedCancellationCount = 0;
         state.directNativeAccepted = state.directNativeStateChanged = false;
         state.directSyntheticResultCode = null;
-        routedLaneMask = 0;
+        requiredLaneMask = 0;
         state.resultTarget = null;
         if (batchStorage != null) batchStorage.clear();
         state.batchPlanCount = 0;
@@ -952,10 +942,6 @@ public final class TradeSettlement
         int laneId = lane.laneId();
         long laneMask = 1L << laneId;
         if ((requiredLaneMask & laneMask) == 0) {
-            if ((routedLaneMask & laneMask) != 0) {
-                publishCompletion(lane);
-                return;
-            }
             throw new IllegalStateException("matcher fact was routed to an unrelated account lane");
         }
         // 准入拒绝时只整理完成回执， 不执行正常成交资金计算，让 Owner 能退休已提交的事件。
@@ -969,10 +955,7 @@ public final class TradeSettlement
         }
         accountBook.enterMatcherSettlementScope(lane, changes());
         try {
-            SystemFundsChange delta =
-                    !systemFundsTrades
-                            ? EMPTY_TREASURY_DELTA
-                            : touchedLaneSystemFundsChanges[laneSlot(laneId)];
+            SystemFundsChange delta = !systemFundsTrades ? EMPTY_TREASURY_DELTA : fundsDelta;
             for (int index = 0; index < state.batchPlanCount; index++) {
                 TradeSettlementPlan batchPlan = batchStorage.plans[index];
                 if ((batchPlan.requiredLaneMask() & laneMask) == 0) continue;
@@ -1171,26 +1154,9 @@ public final class TradeSettlement
         accountBook.accountRollback().captureBalanceAfter(lane, userId, state.replacementAssetId);
     }
 
-    private void prepareSystemFundsChanges(long laneMask, boolean trades) {
-        if (trades) {
-            int touchedLaneCount = Long.bitCount(laneMask);
-            int capacity =
-                    touchedLaneSystemFundsChanges == null
-                            ? 0
-                            : touchedLaneSystemFundsChanges.length;
-            if (capacity < touchedLaneCount) {
-                touchedLaneSystemFundsChanges =
-                        capacity == 0
-                                ? new SystemFundsChange[touchedLaneCount]
-                                : java.util.Arrays.copyOf(
-                                        touchedLaneSystemFundsChanges, touchedLaneCount);
-                for (int index = capacity; index < touchedLaneCount; index++) {
-                    touchedLaneSystemFundsChanges[index] = new SystemFundsChange();
-                }
-            }
-        }
-        if (touchedLaneSystemFundsChanges != null)
-            for (SystemFundsChange delta : touchedLaneSystemFundsChanges) delta.clear();
+    private void prepareSystemFundsChanges(boolean trades) {
+        if (fundsDelta != null) fundsDelta.clear();
+        else if (trades) fundsDelta = new SystemFundsChange();
     }
 
     private static boolean hasTrade(TradeSettlementPlan[] plans, int planCount) {
@@ -1200,27 +1166,20 @@ public final class TradeSettlement
     }
 
     public long completedLaneMask() {
-        if (!ready()) return 0;
-        state.observedCompletedLaneMask = completedLanesMask & routedLaneMask();
-        return state.observedCompletedLaneMask;
+        return ready() ? completedLanesMask & requiredLaneMask : 0;
     }
 
     public void ensureLanesExecuted() {
-        if (!ready() || accountBook == null || !state.dispatched) return;
-        long remaining = routedLaneMask() & ~completedLaneMask();
-        while (remaining != 0) {
-            int laneId = Long.numberOfTrailingZeros(remaining);
-            remaining &= remaining - 1;
-            if ((state.queuedLaneMask & (1L << laneId)) == 0) markLaneQueued(laneId);
-            execute(accountBook.accountLane(laneId));
-        }
+        if (!ready() || accountBook == null || !state.dispatched || completedLanesMask != 0) return;
+        if (state.queuedLaneMask == 0) markLaneQueued(0);
+        execute(accountBook.accountLane(0));
     }
 
     public boolean complete() {
         if (state.ownerObservedComplete) return true;
         if (!ready()) return false;
         ensureLanesExecuted();
-        if (completedLaneMask() != routedLaneMask()) return false;
+        if (completedLaneMask() != requiredLaneMask) return false;
         if (hasLedgerSettlement() && !systemFundsSettlement.completed)
             systemFundsSettlement.apply(accountBook.systemFunds());
         state.ownerObservedComplete = true;
@@ -1263,19 +1222,6 @@ public final class TradeSettlement
         state.collected = true;
     }
 
-    private SystemFundsChange mergeSystemFundsChanges() {
-        if (!systemFundsTrades) return EMPTY_TREASURY_DELTA;
-        SystemFundsChange aggregate = null;
-        int touchedLaneCount = Long.bitCount(requiredLaneMask);
-        for (int index = 0; index < touchedLaneCount; index++) {
-            SystemFundsChange delta = touchedLaneSystemFundsChanges[index];
-            if (aggregate == null) aggregate = delta;
-            else aggregate.merge(delta);
-        }
-        CoreGuards.rejectStateIf(aggregate == null, "matcher settlement event has no lane delta");
-        return aggregate;
-    }
-
     public void submitSystemFundsSettlement() {
         CoreGuards.rejectStateIf(
                 accountBook == null || changes == null || state.collected,
@@ -1302,7 +1248,7 @@ public final class TradeSettlement
             CoreGuards.rejectStateIf(
                     completed || (systemFundsTrades && systemFunds.hasChangedValues()),
                     "invalid Ledger financial scope");
-            if (systemFundsTrades) mergeSystemFundsChanges().apply(systemFunds);
+            if (systemFundsTrades) fundsDelta.apply(systemFunds);
             changes.appendFundsDelta(requiredLaneMask, funds);
             if (systemFundsTrades) systemFunds.appendFundsDelta(funds);
             funds.requireConserved(false);
@@ -1321,15 +1267,7 @@ public final class TradeSettlement
         }
     }
 
-    private int laneSlot(int laneId) {
-        long laneBit = 1L << laneId;
-        if ((requiredLaneMask & laneBit) == 0)
-            throw new IllegalStateException("matcher fact has no treasury slot for lane " + laneId);
-        return Long.bitCount(requiredLaneMask & (laneBit - 1));
-    }
-
     private void resetCompletions() {
-        state.observedCompletedLaneMask = 0;
         state.ownerObservedComplete = false;
         completedLanesMask = 0;
     }

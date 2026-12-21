@@ -13,22 +13,22 @@ import com.surprising.product.api.ProductLine;
 
 /** 为状态和 Lane 测试构造最小标的、订单及预留数据。这里可以直接拼运行时对象，不等于生产下单准入；共享标的原引用不应被测试改写，以免用例互相影响。 */
 public final class CoreStateTestFixtures {
+    /** 在独立线程验证账户访问被所有权检查拒绝，向测试线程传播断言失败。 */
+    public static void assertForeignThreadRejected(Runnable action) throws Exception {
+        var check =
+                new java.util.concurrent.FutureTask<Void>(
+                        () -> {
+                            org.assertj.core.api.Assertions.assertThatThrownBy(action::run)
+                                    .isInstanceOf(IllegalStateException.class)
+                                    .hasMessageContaining("bound to another thread");
+                        },
+                        null);
+        Thread.startVirtualThread(check);
+        check.get(3, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
     public static final com.surprising.aeron.config.LaneTopology DEFAULT_TOPOLOGY =
-            new com.surprising.aeron.config.LaneTopology(
-                    1,
-                    2,
-                    com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
-                    4096,
-                    4096,
-                    4096);
-    public static final com.surprising.aeron.config.LaneTopology SINGLE_LANE_TOPOLOGY =
-            new com.surprising.aeron.config.LaneTopology(
-                    1,
-                    1,
-                    com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
-                    4096,
-                    4096,
-                    4096);
+            new com.surprising.aeron.config.LaneTopology(4096, 4096, 4096);
 
     /** 核对冷用户的资产总额，缺失资产按零计；不执行余额变更。 */
     public static long totalUnits(

@@ -25,7 +25,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     @Getter private CoreMessage command;
     @Getter private CommandFingerprint fingerprint;
     @Getter private DecodedOrderCommand decodedCommand;
-    @Getter @Setter boolean crossShardCancellationStarted;
     @Getter boolean clusterIndependent;
     @Getter @Setter Order realtimeTakerOrder;
     private final OrderCheckState orderCheckState = new OrderCheckState();
@@ -429,7 +428,6 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         orderCheckState.sourceTrigger = null;
         matchingTasks.matchingLifecycle = MatchingTasks.MATCHING_ADMITTED;
         clearDeferredMatching();
-        crossShardCancellationStarted = false;
         clusterIndependent = false;
         settlementState.ledgerDispatchClosed = false;
         realtimeTakerOrder = null;

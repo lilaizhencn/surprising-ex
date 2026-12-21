@@ -61,7 +61,6 @@ class TradingCoreOwnerTest {
     @org.junit.jupiter.params.provider.EnumSource(
             value = ProductLine.class,
             names = {"SPOT", "LINEAR_PERPETUAL"})
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
     void ledgerCompletionResumesOrderedHeadWithoutAnotherMatcherNotification(ProductLine line)
             throws Exception {
         // 本用例进程内 Owner 测试辅助，结束时按原生命周期终止
@@ -171,7 +170,7 @@ class TradingCoreOwnerTest {
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = core.accountBook;
             assertThat(core.laneTopology().accountLaneId(1))
-                    .isNotEqualTo(core.laneTopology().accountLaneId(2));
+                    .isEqualTo(core.laneTopology().accountLaneId(2));
             // 本轮要优先结算的首条原成交请求
             var first =
                     command(
@@ -292,7 +291,6 @@ class TradingCoreOwnerTest {
      */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("ledgerPipelineCases")
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
     void ledgerSettlesIndependentCommandsBeforeOwnerRetiresTheFirstResponse(
             ProductLine line, boolean batchCommands) throws Exception {
         // 本用例进程内 Owner 测试辅助，结束时按原生命周期终止
@@ -684,7 +682,6 @@ class TradingCoreOwnerTest {
      */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("batchLedgerCompletionCases")
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
     void batchLedgerCompletionResumesOrderedHeadWithoutAnotherMatcherNotification(
             ProductLine line, CoreMessageType type) throws Exception {
         // 本用例进程内 Owner 测试辅助，结束时按原生命周期终止
@@ -868,7 +865,7 @@ class TradingCoreOwnerTest {
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = core.accountBook;
             assertThat(core.laneTopology().accountLaneId(1))
-                    .isNotEqualTo(core.laneTopology().accountLaneId(2));
+                    .isEqualTo(core.laneTopology().accountLaneId(2));
             // 本批原消息入队前已收到的响应数量
             int before = responses.size();
             service.acceptCommittedCommand(
@@ -1275,16 +1272,13 @@ class TradingCoreOwnerTest {
         }
     }
 
-    /** 阻塞用户所属 Lane，经会话入口入队预检并显式推进到查询挂起；放行前无响应，放行后取得 USDT 预留三百的只读结果，Owner 账户读取保护下交接代号不变。 */
+    /** 通过真实会话回调提交预检，核对响应内容、次数和查询清理。 */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void preflightQueryWaitsForLaneOnLoggedCallbacksWithoutOwnerAccountReads() throws Exception {
+    void preflightQueryReturnsOnceOnLoggedCallback() throws Exception {
         // 本用例进程内 Owner 测试辅助，结束时按原生命周期终止
         var service = service();
         // 模拟会话复制出的原响应字节清单，支持工作线程可见性
         var responses = new CopyOnWriteArrayList<byte[]>();
-        // 放行阻塞工作的门闩，各退出路径确保放行
-        var release = new java.util.concurrent.CountDownLatch(1);
         service.onStart(cluster(), null);
         try {
             assertThat(
@@ -1294,30 +1288,6 @@ class TradingCoreOwnerTest {
                     .isEqualTo(ResponseStatus.APPLIED);
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = service.state().accountBook;
-            // 通知测试线程被阻塞的 Lane、Matcher 或账本工作已经进入的门闩
-            var entered = new java.util.concurrent.CountDownLatch(1);
-            // 原用户一千零一所属账户 Lane 位图
-            long mask = accountBook.topology().accountLaneMask(1001);
-            assertThat(
-                            accountBook.dispatchAccountQuery(
-                                    mask, /* 实际执行阻塞或读取工作的用户所属账户 Lane */
-                                    lane -> {
-                                        entered.countDown();
-                                        try {
-                                            if (!release.await(5, TimeUnit.SECONDS))
-                                                throw new AssertionError("Lane release timeout");
-                                        } catch (
-                                                /* 当前被注入或捕获的原测试故障，按所在异常边界处理 */ InterruptedException
-                                                        failure) {
-                                            throw new AssertionError(failure);
-                                        }
-                                    }))
-                    .isTrue();
-            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            // 本次异步查询开始前原账户所有权交接代号
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
-                            accountBook);
             // 原用户买三份的预检意图
             var intent =
                     new PlaceOrderCommand(
@@ -1347,47 +1317,32 @@ class TradingCoreOwnerTest {
                                     1000,
                                     9),
                             TradingCommandCodec.encodePlaceOrder(intent));
-            try (
-            /* 只供测试发现 Owner 越界读取账户正文的原保护器 */ var guard = new OwnerAccountReadGuard(accountBook)) {
-                // 本次交回调的完整原消息字节
-                byte[] encoded = CoreMessageCodec.encode(request);
-                service.onSessionMessage(
-                        clientSession(responses),
-                        1000,
-                        new UnsafeBuffer(encoded),
-                        0,
-                        encoded.length,
-                        aeronHeader());
-                // 当前局部等待阶段的单调截止值，按该方法原代码独立或共用
-                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
-                while (!service.state().bookQueries.hasPendingQuery(request.header().commandId())
-                        && System.nanoTime() < deadline) service.pollCommands();
-                assertThat(
-                                service.state()
-                                        .bookQueries
-                                        .hasPendingQuery(request.header().commandId()))
-                        .isTrue();
-                assertThat(responses).isEmpty();
-                assertThat(release.getCount()).isOne();
-                release.countDown();
-                finishCommands(service);
-                assertThat(responses).hasSize(1);
-                // 本轮原业务响应或已编码响应消息，用来核对身份与终态
-                var response =
-                        CoreProtocol.decodeResponse(
-                                CoreMessageCodec.decode(responses.getFirst()).payloadUnsafe());
-                assertThat(response.status()).isEqualTo(ResponseStatus.OK);
-                assertThat(response.data())
-                        .isEqualTo(
-                                com.surprising.aeron.protocol.CoreOrderPreflightCodec.encode(
-                                        new com.surprising.aeron.protocol.CoreProtocolModels
-                                                .CoreOrderPreflightView("USDT", 300)));
-                assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(accountBook))
-                        .isEqualTo(handoff);
-                service.state().assertClusterCallbackComplete();
-            }
+            // 本次交回调的完整原消息字节
+            byte[] encoded = CoreMessageCodec.encode(request);
+            service.onSessionMessage(
+                    clientSession(responses),
+                    1000,
+                    new UnsafeBuffer(encoded),
+                    0,
+                    encoded.length,
+                    aeronHeader());
+            assertThat(responses).hasSize(1);
+            finishCommands(service);
+            assertThat(responses).hasSize(1);
+            // 本轮原业务响应或已编码响应消息，用来核对身份与终态
+            var response =
+                    CoreProtocol.decodeResponse(
+                            CoreMessageCodec.decode(responses.getFirst()).payloadUnsafe());
+            assertThat(response.status()).isEqualTo(ResponseStatus.OK);
+            assertThat(response.data())
+                    .isEqualTo(
+                            com.surprising.aeron.protocol.CoreOrderPreflightCodec.encode(
+                                    new com.surprising.aeron.protocol.CoreProtocolModels
+                                            .CoreOrderPreflightView("USDT", 300)));
+            assertThat(service.state().bookQueries.hasPendingQuery(request.header().commandId()))
+                    .isFalse();
+            assertThat(accountBook.currentLaneCommandScope()).isNull();
+            service.state().assertClusterCallbackComplete();
         } finally {
             service.onTerminate(null);
         }

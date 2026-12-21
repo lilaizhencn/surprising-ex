@@ -34,9 +34,6 @@ class CoreConfigurationTest {
         assertThat(loader.coreConfiguration().laneTopology())
                 .isEqualTo(
                         new LaneTopology(
-                                1,
-                                1,
-                                LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
                                 LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
                                 LaneTopology.DEFAULT_QUEUE_CAPACITY,
                                 LaneTopology.DEFAULT_QUEUE_CAPACITY));
@@ -52,14 +49,14 @@ class CoreConfigurationTest {
                             "--spring.config.location=" + yaml.toUri(),
                             "--surprising.aeron.product-line=SPOT",
                             "--surprising.aeron.hostnames=localhost",
-                            "--surprising.aeron.account-lanes=8"
+                            "--surprising.aeron.matcher-window-size=32"
                         });
         var coreConfig = loader.coreConfiguration();
         var topology = coreConfig.laneTopology();
         var runtimeConfiguration = loader.runtimeConfiguration();
         assertThat(runtimeConfiguration.matcherGroupSize()).isEqualTo(17);
         assertThat(runtimeConfiguration.laneInitialEntities()).isEqualTo(32);
-        assertThat(topology).isEqualTo(new LaneTopology(2, 8, 42, 32, 64, 128));
+        assertThat(topology).isEqualTo(new LaneTopology(32, 64, 128));
         var cluster = cluster();
         var egress = new ClusterServiceEgress();
         var service =
@@ -95,12 +92,10 @@ class CoreConfigurationTest {
                             "--spring.config.location=" + writeYaml().toUri(),
                             "--surprising.aeron.product-line=SPOT",
                             "--surprising.aeron.hostnames=localhost",
-                            "--surprising.aeron.matching-engines=4",
-                            "--surprising.aeron.account-lanes=16",
-                            "--surprising.aeron.account-lane-seed=99"
+                            "--surprising.aeron.matcher-window-size=128"
                         });
         assertThat(loader.coreConfiguration().laneTopology())
-                .isEqualTo(new LaneTopology(4, 16, 99, 32, 64, 128));
+                .isEqualTo(new LaneTopology(128, 64, 128));
     }
 
     /** 非二次幂队列容量必须在创建启动拓扑时拒绝，不能延迟到交易线程执行。 */
@@ -122,7 +117,7 @@ class CoreConfigurationTest {
     }
 
     /**
-     * 每条产品线恢复快照中的分片与路由种子，队列容量取显式部署拓扑，不重新读取节点属性。
+     * 六条产品线恢复单分区快照时使用部署节点的队列容量，业务哈希保持不变。
      *
      * @param product 本次恢复验证的独立产品线
      */
@@ -130,13 +125,9 @@ class CoreConfigurationTest {
     @EnumSource(ProductLine.class)
     void snapshotRoutingAndDeploymentCapacitiesAreRestoredExplicitly(ProductLine product) {
         // 显式传入的旧节点拓扑，账户与 Matcher 应同时使用它。
-        var topology = new LaneTopology(2, 4, 42, 32, 64, 128);
-        var deployment = new LaneTopology(4, 8, 99, 64, 128, 256);
-        var expected = new LaneTopology(2, 4, 42, 64, 128, 256);
+        var topology = new LaneTopology(32, 64, 128);
+        var deployment = new LaneTopology(64, 128, 256);
         var configuration = CoreRuntimeConfiguration.standalone();
-        // 暂存节点当前属性，确保测试结束后恢复，不影响其他产品线。
-        String previous = System.getProperty("surprising.aeron.account-lanes");
-        System.setProperty("surprising.aeron.account-lanes", "3");
         try (/* 首次启动显式拓扑的独立运行时。 */ var original = new TradingCore(product, topology)) {
             assertThat(original.accountBook().topology()).isSameAs(topology);
             // 捕获真实 Matcher 与账户的配对快照，随后按该快照恢复。
@@ -164,17 +155,15 @@ class CoreConfigurationTest {
             var restored =
                     com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.decode(
                             snapshot, product, configuration, deployment)) {
-                assertThat(restored.accountBook().topology()).isEqualTo(expected);
+                assertThat(restored.accountBook().topology()).isEqualTo(deployment);
                 assertThat(restored.stateHash()).isEqualTo(original.stateHash());
                 try (var again =
                         com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec.decode(
                                 restored.snapshot(102), product, configuration, deployment)) {
-                    assertThat(again.accountBook().topology()).isEqualTo(expected);
+                    assertThat(again.accountBook().topology()).isEqualTo(deployment);
                     assertThat(again.stateHash()).isEqualTo(original.stateHash());
                 }
             }
-        } finally {
-            restoreProperty("surprising.aeron.account-lanes", previous);
         }
     }
 
@@ -189,9 +178,6 @@ class CoreConfigurationTest {
                 """
                 surprising:
                   aeron:
-                    matching-engines: 2
-                    account-lanes: 4
-                    account-lane-seed: 42
                     matcher-window-size: 32
                     matching-completion-capacity: 64
                     account-lane-queue-capacity: 128
@@ -218,16 +204,5 @@ class CoreConfigurationTest {
                                             throw new AssertionError(
                                                     "unexpected Cluster API " + method.getName());
                                 });
-    }
-
-    /**
-     * 还原本测试临时改动的系统属性。
-     *
-     * @param key 需要还原的属性名
-     * @param previous 测试前原值，空表示原先没有该属性
-     */
-    private static void restoreProperty(String key, String previous) {
-        if (previous == null) System.clearProperty(key);
-        else System.setProperty(key, previous);
     }
 }

@@ -9,7 +9,6 @@ import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -17,7 +16,6 @@ import org.junit.jupiter.params.provider.EnumSource;
  * 六产品线分别验证非空内存快照恢复与后续命令重放：包含部分成交、批量下改撤、触发 OCO、幂等和继续成交。通过业务哈希、Matcher
  * 哈希及提交序号对照两实例；这里直接应用构造的尾部命令，不读取真实 Aeron Archive 日志，也不测试节点故障切换。
  */
-@ExtendWith(PipelinedExecutionExtension.class)
 class ProductRecoveryLifecycleTest {
 
     /**

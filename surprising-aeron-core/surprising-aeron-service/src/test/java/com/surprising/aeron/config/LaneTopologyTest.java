@@ -5,60 +5,30 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** 固定拓扑默认值、有限配置选择及给定非法输入的构造校验测试。 */
+/** 固定单分区路由及容量校验。 */
 class LaneTopologyTest {
-
-    /** 核对默认一个 Matcher、零独立风险线程、两个账户 Lane 及单分片掩码。 */
-    @Test
-    void productionDefaultsUseMatcherRiskAndAccountLanes() {
-        // 本例生产默认拓扑，用于核对实际数量或路由
-        LaneTopology topology =
-                com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
-
-        assertThat(topology.matchingEngineCount()).isEqualTo(1);
-        assertThat(topology.matcherShardMask()).isZero();
-        assertThat(topology.accountLaneCount()).isEqualTo(2);
-    }
-
-    /** 分别把账户数配置为二和八，核对实际拓扑读取，并在 finally 恢复原属性。 */
-    @Test
-    void accountLaneCountIsConfigurable() {
-        // 账户 Lane 数量配置的 JVM 属性名
-        String key = "surprising.aeron.account-lanes";
-        // 测试前该属性原值，finally 恢复或清除
-        String previous = System.getProperty(key);
-        try {
-            System.setProperty(key, "2");
-            assertThat(CoreConfiguration.standaloneLaneTopology().accountLaneCount()).isEqualTo(2);
-            System.setProperty(key, "8");
-            assertThat(CoreConfiguration.standaloneLaneTopology().accountLaneCount()).isEqualTo(8);
-        } finally {
-            if (previous == null) System.clearProperty(key);
-            else System.setProperty(key, previous);
-        }
-    }
-
-    /** 单 Matcher 下两个标的都路由零，重复用户路由保持一致且账户掩码只有一位；未验证多分片分布。 */
     @Test
     void stableIdsRouteDeterministically() {
-        // 本例生产默认拓扑，用于核对实际数量或路由
-        LaneTopology topology =
-                com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
+        var topology = CoreConfiguration.standaloneLaneTopology();
+        assertThat(topology.matchingEngineCount()).isOne();
+        assertThat(topology.accountLaneCount()).isOne();
 
         assertThat(topology.matcherShardId(101)).isZero();
         assertThat(topology.matcherShardId(202)).isZero();
-        assertThat(topology.accountLaneId(9_001)).isEqualTo(topology.accountLaneId(9_001));
-        assertThat(Long.bitCount(topology.accountLaneMask(9_001))).isEqualTo(1);
+        assertThat(topology.accountLaneId(Long.MAX_VALUE)).isZero();
+        assertThatThrownBy(() -> topology.accountLaneId(0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> topology.matcherShardId(-1))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
-    /** 分别验证 Matcher 或账户 Lane 数量不是二次幂时拒绝构造。 */
     @Test
-    void rejectsNonPowerOfTwoCounts() {
-        assertThatThrownBy(() ->
-                        new LaneTopology(3, 4, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4, 4, 4))
+    void invalidCapacitiesAreRejected() {
+        assertThatThrownBy(() -> new LaneTopology(3, 4, 4))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() ->
-                        new LaneTopology(4, 3, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 4, 4, 4))
+        assertThatThrownBy(() -> new LaneTopology(4, 3, 4))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LaneTopology(4, 4, 3))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -2,7 +2,6 @@ package com.surprising.aeron.service.settlement;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.core.AccountBook;
@@ -123,24 +122,17 @@ class SettlementChangesReuseTest {
         }
     }
 
-    /** 以四个 Lane 轮转一百次借还池化变化，检查每次所有 Lane 的旧订单和 pending 完成计数均已清空；仅验证复用结果，不当成分配基准。 */
+    /** 每次重新借用都必须清空上轮订单和待完成计数。 */
     @Test
-    void pooledChangesMoveBetweenLanesWithoutRetainingPreviousOrdersOrPendingCounts() {
-        // 池化缓冲跨 Lane 轮转用例使用的四账户 Lane 拓扑。
-        var topology = new LaneTopology(1, 4, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
-        try (/* 本用例独占并在退出时关闭的交易运行时。 */ var accountBook = new AccountBook(topology)) {
-            for (/* 当前借还变化缓冲的轮次。 */ int turn = 0; turn < 100; turn++) {
-                // 本用例持有的账户 Lane，或池轮转用例当前 Lane 数组下标。
-                int lane = turn % 4;
-                // 本次创建或借出的结算变化缓冲。
-                var changes = accountBook.acquireMatcherSettlementChanges(1L << lane);
-                for (/* 当前填充、核对终态项或检查 Lane 列的数组下标。 */ int i = 0; i < 4; i++) {
-                    assertThat(changes.laneDeltas[i].orders().isEmpty()).isTrue();
-                    assertThat(changes.laneDeltas[i].completedPending()).isZero();
-                }
-                changes.laneDeltas[lane].putOrder(
+    void pooledChangesClearPreviousOrdersAndPendingCounts() {
+        try (var accountBook = new AccountBook()) {
+            for (int turn = 0; turn < 100; turn++) {
+                var changes = accountBook.acquireMatcherSettlementChanges(1);
+                assertThat(changes.laneDeltas[0].orders().isEmpty()).isTrue();
+                assertThat(changes.laneDeltas[0].completedPending()).isZero();
+                changes.laneDeltas[0].putOrder(
                         turn + 1, CoreStateTestFixtures.order(turn + 1, 7, 0, 1, true));
-                changes.laneDeltas[lane].completedPending(3);
+                changes.laneDeltas[0].completedPending(3);
                 accountBook.releaseMatcherSettlementChanges(changes);
             }
         }

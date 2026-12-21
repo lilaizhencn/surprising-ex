@@ -9,7 +9,6 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.*;
 import com.surprising.aeron.service.market.MarkPrice;
 import com.surprising.aeron.service.matcher.*;
-import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.query.CoreQueryService;
 import com.surprising.aeron.service.result.*;
@@ -858,13 +857,10 @@ public final class TradingCore implements AutoCloseable {
         if (state.activated) return;
         CoreGuards.rejectStateIf(state.closed, "cannot activate closed core state");
         try {
-            for (int shardId = 0;
-                    shardId < matchingAdapter.topology().matchingEngineCount();
-                    shardId++) matchingAdapter.activateShard(shardId);
+            matchingAdapter.activateOnOwnerThread();
             bindOwner();
             completedOrderArchive.activate();
             accountBook.bindLedgerPositionOwner();
-            matchingAdapter.activate();
             commits.publication.activate();
             state.activated = true;
         } catch (RuntimeException | Error failure) {
@@ -1282,9 +1278,7 @@ public final class TradingCore implements AutoCloseable {
         }
         snapshots.inFlightMatcherSnapshot().set(null);
         try {
-            for (int shardId = 0;
-                    shardId < matchingAdapter.topology().matchingEngineCount();
-                    shardId++) matchingAdapter.closeShard(shardId);
+            matchingAdapter.close();
         } catch (RuntimeException | Error problem) {
             failure = shutdownFailure(failure, problem);
         }
@@ -1449,34 +1443,6 @@ public final class TradingCore implements AutoCloseable {
             throw new IllegalStateException("matcher command failed", failure);
         }
         if (!direct) context.publishMatcherResult(shardId, (OrderMatchingResult.Control) result);
-    }
-
-    public void executeCrossShardCancellations(
-            OrderCommand command, java.util.List<CancellationOrder> orders) {
-        var results = new java.util.ArrayList<OrderMatchingResult.Control>(orders.size());
-        boolean failed = false;
-        long timestamp = command.command().header().submittedAtEpochMillis();
-        for (var order : orders) {
-            if (failed) {
-                results.add(new OrderMatchingResult.Control(false, "NOT_SUBMITTED"));
-            } else {
-                var result =
-                        matchingAdapter.cancelControlOrder(
-                                timestamp, order.userId(), order.orderId(), order.symbolId());
-                results.add(result);
-                failed = !result.accepted();
-            }
-        }
-        var evidenced =
-                matchingAdapter.completeControlCancellations(
-                        command.sequence(),
-                        command.command().header().commandId(),
-                        timestamp,
-                        orders,
-                        results);
-        matchingFlow.publishMatchingCompletion(command.sequence(), evidenced);
-        command.matchingSubmitted();
-        matchingProgress.submissionCompleted(command);
     }
 
     public com.surprising.aeron.service.settlement.TradeSettlement prepareForMatching(

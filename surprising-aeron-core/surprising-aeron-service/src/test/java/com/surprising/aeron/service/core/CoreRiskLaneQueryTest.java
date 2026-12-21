@@ -18,7 +18,6 @@ import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -220,111 +219,69 @@ class CoreRiskLaneQueryTest {
         }
     }
 
-    /** 故意阻塞一个账户 Lane，提交风险和 ADL 查询后更新 Owner 行情与配置；旧查询必须使用提交时的事实，新查询才看到更新，Owner 提交时不应等待 Lane 完成。 */
+    /** 已提交的风险和 ADL 查询使用提交时的价格与配置。 */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void queryFixesPriceAndConfigurationBeforeOwnerUpdatesThemAndDoesNotWaitForLane()
-            throws Exception {
+    void queryFixesPriceAndConfigurationBeforeOwnerUpdatesThem() throws Exception {
         // 包含多币对、多空及全仓逐仓持仓的业务参照状态。
         var state = positionedState(ProductLine.LINEAR_PERPETUAL);
-        // 控制被阻塞 Lane 何时继续的闩锁，finally 中也释放以避免测试遗留阻塞线程。
-        var release = new CountDownLatch(1);
         try (var core = initial(state)) {
             // Owner 更新市场事实前从检查点查询的旧风险结果，已提交查询必须返回这一版。
             var expectedRisk = new RuntimeTestStateTransitions().riskSnapshots(state, 0);
             // Owner 更新市场事实前的 ADL 候选参照，不能受到随后配置原位更新的影响。
             var expectedAdl = new RuntimeTestStateTransitions().adlCandidates(state, "USDT", 10);
             core.activate();
-            // 查询前的 Lane 所有权交接代次，查询后不应发生变化。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
-                            core.accountBook);
-            // 确认目标账户 Lane 已进入阻塞回调的闩锁。
-            var entered = new CountDownLatch(1);
-            // 用户 1 所属账户 Lane 的位掩码，只阻塞需要检查的 Lane。
-            long mask = core.accountBook.topology().accountLaneMask(1);
-            assertThat(
-                            core.accountBook.dispatchAccountQuery(
-                                    mask, /* 被调度到的目标账户 Lane，本用例用该回调等待闩锁以制造延迟。 */
-                                    lane -> {
-                                        entered.countDown();
-                                        try {
-                                            if (!release.await(5, TimeUnit.SECONDS))
-                                                throw new AssertionError("blocked Lane timeout");
-                                        } catch (
-                                                /* 阻塞 Lane 等待闩锁时收到的中断，包装为断言失败让测试及时报错。 */ InterruptedException
-                                                        failure) {
-                                            throw new AssertionError(failure);
-                                        }
-                                    }))
-                    .isTrue();
-            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            try (
-            /* 临时禁止 Owner 越界读取账户表的哨兵，离开作用域时恢复原表。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
-                // Lane 尚未释放时提交的全局风险查询，应该已经固定旧行情与配置。
-                var riskRequest = message(core, CoreMessageType.RISK_STATE_QUERY, 0, new byte[0]);
-                // 同样在 Lane 阻塞期间提交的 ADL 查询，必须保留自己的旧市场事实。
-                var adlRequest =
-                        message(
-                                core,
-                                CoreMessageType.ADL_CANDIDATE_QUERY,
-                                0,
-                                CoreAdlQueryCodec.encodeQuery("USDT", 10));
-                assertThat(core.apply(riskRequest).resultCode())
-                        .isEqualTo(CoreResultCode.MATCHING_PENDING);
-                assertThat(core.apply(adlRequest).resultCode())
-                        .isEqualTo(CoreResultCode.MATCHING_PENDING);
-                // 风险查询在异步结果表里的序号，用于后续单次领取结果。
-                var riskId = riskRequest.header().commandId();
-                // ADL 查询在异步结果表里的序号，与风险查询分开领取。
-                var adlId = adlRequest.header().commandId();
-                assertThat(core.bookQueries.takeQueryResult(riskId)).isNull();
-                assertThat(core.bookQueries.takeQueryResult(adlId)).isNull();
-                // 修改Owner拥有的市场事实，不进入Lane或触碰账户。配置规范对象本身会原位更新。
-                for (String name : state.instruments().keySet()) {
-                    // 运行时中由 Owner 持有的币对规范对象，配置更新会直接改写该对象。
-                    var instrument = core.accountBook.instrument(name);
-                    instrument.updateConfiguration(
-                            instrument(ProductLine.LINEAR_PERPETUAL, name, 60_000));
-                    // 当前币对的运行时整数编号，写入新标记价时用于定位。
-                    int symbol = core.identities.findSymbolId(name);
-                    core.accountBook.putMarkPrice(
-                            new MarkPrice(symbol, instrument, 120, 100, 100, 2, TIME));
-                }
-                assertThat(release.getCount()).isOne();
-                release.countDown();
-                assertThat(await(core, riskRequest, riskId).data())
-                        .isEqualTo(CoreRiskQueryCodec.encode(expectedRisk));
-                assertThat(await(core, adlRequest, adlId).data())
-                        .isEqualTo(CoreAdlQueryCodec.encodeCandidates(expectedAdl));
-                // 旧查询都完成之后再发起的新风险查询结果，应反映新价格与维持保证金配置。
-                var fresh =
-                        CoreRiskQueryCodec.decode(
-                                query(core, CoreMessageType.RISK_STATE_QUERY, 0, new byte[0])
-                                        .data());
-                assertThat(fresh)
-                        .allSatisfy(/* 新查询结果中正在检查或筛选的风险行，应使用更新后的行情事实。 */ row -> {
-                            assertThat(row.markPriceTicks()).isEqualTo(120);
-                            assertThat(row.priceSequence()).isEqualTo(2);
-                        });
-                assertThat(fresh).isNotEqualTo(expectedRisk);
-                assertThat(
-                                fresh.stream()
-                                        .filter(/* 新查询结果中正在检查或筛选的风险行，应使用更新后的行情事实。 */ row ->
-                                                row.userId() == 1 && row.instrumentId().equals("1"))
-                                        .findFirst()
-                                        .orElseThrow()
-                                        .maintenanceMarginUnits())
-                        .isEqualTo(72);
-                assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(core.accountBook))
-                        .isEqualTo(handoff);
+            var riskRequest = message(core, CoreMessageType.RISK_STATE_QUERY, 0, new byte[0]);
+            var adlRequest =
+                    message(
+                            core,
+                            CoreMessageType.ADL_CANDIDATE_QUERY,
+                            0,
+                            CoreAdlQueryCodec.encodeQuery("USDT", 10));
+            assertThat(core.apply(riskRequest).resultCode())
+                    .isEqualTo(CoreResultCode.MATCHING_PENDING);
+            assertThat(core.apply(adlRequest).resultCode())
+                    .isEqualTo(CoreResultCode.MATCHING_PENDING);
+            // 风险查询在异步结果表里的序号，用于后续单次领取结果。
+            var riskId = riskRequest.header().commandId();
+            // ADL 查询在异步结果表里的序号，与风险查询分开领取。
+            var adlId = adlRequest.header().commandId();
+            assertThat(core.bookQueries.hasPendingQuery(riskId)).isTrue();
+            assertThat(core.bookQueries.hasPendingQuery(adlId)).isTrue();
+            // 修改Owner拥有的市场事实，不进入Lane或触碰账户。配置规范对象本身会原位更新。
+            for (String name : state.instruments().keySet()) {
+                // 运行时中由 Owner 持有的币对规范对象，配置更新会直接改写该对象。
+                var instrument = core.accountBook.instrument(name);
+                instrument.updateConfiguration(
+                        instrument(ProductLine.LINEAR_PERPETUAL, name, 60_000));
+                // 当前币对的运行时整数编号，写入新标记价时用于定位。
+                int symbol = core.identities.findSymbolId(name);
+                core.accountBook.putMarkPrice(
+                        new MarkPrice(symbol, instrument, 120, 100, 100, 2, TIME));
             }
+            assertThat(await(core, riskRequest, riskId).data())
+                    .isEqualTo(CoreRiskQueryCodec.encode(expectedRisk));
+            assertThat(await(core, adlRequest, adlId).data())
+                    .isEqualTo(CoreAdlQueryCodec.encodeCandidates(expectedAdl));
+            // 旧查询都完成之后再发起的新风险查询结果，应反映新价格与维持保证金配置。
+            var fresh =
+                    CoreRiskQueryCodec.decode(
+                            query(core, CoreMessageType.RISK_STATE_QUERY, 0, new byte[0]).data());
+            assertThat(fresh)
+                    .allSatisfy(/* 新查询结果中正在检查或筛选的风险行，应使用更新后的行情事实。 */ row -> {
+                        assertThat(row.markPriceTicks()).isEqualTo(120);
+                        assertThat(row.priceSequence()).isEqualTo(2);
+                    });
+            assertThat(fresh).isNotEqualTo(expectedRisk);
+            assertThat(
+                            fresh.stream()
+                                    .filter(/* 新查询结果中正在检查或筛选的风险行，应使用更新后的行情事实。 */ row ->
+                                            row.userId() == 1 && row.instrumentId().equals("1"))
+                                    .findFirst()
+                                    .orElseThrow()
+                                    .maintenanceMarginUnits())
+                    .isEqualTo(72);
+            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
             core.assertClusterCallbackComplete();
-        } finally {
-            release.countDown();
         }
     }
 

@@ -92,8 +92,6 @@ start_node() {
     -Dsurprising.aeron.hostnames=127.0.0.1
     -Dsurprising.aeron.egress-hostname=127.0.0.1
     -Dsurprising.aeron.node-id=0
-    "-Dsurprising.aeron.account-lanes=${AERON_BASELINE_ACCOUNT_LANES}"
-    "-Dsurprising.aeron.matching-engines=${AERON_BASELINE_MATCHING_ENGINES}"
     "-Dsurprising.aeron.owner-command-window=${AERON_BASELINE_WINDOW}"
     -Dsurprising.aeron.owner-input-batch-size=64
     "-Dsurprising.aeron.core.threading-mode=${AERON_BASELINE_THREADING_MODE:-DEDICATED}"
@@ -208,9 +206,7 @@ run_local_jmh_case() {
 --add-exports=java.base/jdk.internal.misc=ALL-UNNAMED \
 --add-opens=java.base/java.util.zip=ALL-UNNAMED \
 --enable-native-access=ALL-UNNAMED -Xms${POPULATION_HEAP} -Xmx${POPULATION_HEAP} \
--XX:+UseG1GC -XX:+AlwaysPreTouch -XX:+DisableExplicitGC \
--Dsurprising.aeron.account-lanes=${AERON_BASELINE_ACCOUNT_LANES} \
--Dsurprising.aeron.matching-engines=${AERON_BASELINE_MATCHING_ENGINES}"
+-XX:+UseG1GC -XX:+AlwaysPreTouch -XX:+DisableExplicitGC"
   local -a jmh_args=("^${benchmark}$" "$@"
     -wi "${POPULATION_WARMUP_ITERATIONS}" -w "${POPULATION_ITERATION_SECONDS}s"
     -i "${POPULATION_MEASUREMENT_ITERATIONS}" -r "${POPULATION_ITERATION_SECONDS}s"
@@ -286,11 +282,11 @@ run_dense_book() {
   # level, preserving the resident order count without snapshot restore noise.
   run_local_jmh_case dense-book-population \
     com.surprising.aeron.service.core.LinearPerpetualCoreBenchmark.denseResidentBookAsyncPlaceCancel \
-    -p accountLanes=${AERON_BASELINE_ACCOUNT_LANES} -p priceLevels="${BOOK_PRICE_LEVELS}" \
+    -p priceLevels="${BOOK_PRICE_LEVELS}" \
     -p ordersPerLevel="${BOOK_ORDERS_PER_LEVEL}"
   run_local_jmh_case dense-level-fill \
     com.surprising.aeron.service.core.LinearPerpetualCoreBenchmark.deepFillBurst256 \
-    -p accountLanes=${AERON_BASELINE_ACCOUNT_LANES} -p makerDepth=128 -p maxInFlight=256
+    -p makerDepth=128 -p maxInFlight=256
 }
 
 run_stable_positions() {
@@ -298,16 +294,15 @@ run_stable_positions() {
   # the correctness gate requires that the complete scan produces no liquidation.
   run_local_jmh_case stable-position-risk-scan \
     com.surprising.aeron.service.core.LinearPerpetualCoreBenchmark.stablePositionRiskScan \
-    -p accountLanes=${AERON_BASELINE_ACCOUNT_LANES} -p positionUsers=10000
+    -p positionUsers=10000
 }
 
 run_risk_storm() {
   run_local_jmh_case risk-scan-10000 \
     com.surprising.aeron.service.core.LinearPerpetualCoreBenchmark.riskScanLanePublishedCommit \
-    -p accountLanes=${AERON_BASELINE_ACCOUNT_LANES} -p riskUsers=10000
+    -p riskUsers=10000
   run_local_jmh_case liquidation-batch-1000 \
-    com.surprising.aeron.service.core.LinearPerpetualCoreBenchmark.liquidationBurst1000 \
-    -p accountLanes=${AERON_BASELINE_ACCOUNT_LANES}
+    com.surprising.aeron.service.core.LinearPerpetualCoreBenchmark.liquidationBurst1000
 }
 
 case "${MODE}" in

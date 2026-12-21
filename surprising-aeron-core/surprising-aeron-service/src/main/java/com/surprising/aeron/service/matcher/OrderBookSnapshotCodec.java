@@ -47,7 +47,8 @@ public final class OrderBookSnapshotCodec {
                 output.writeInt(ProductLineWireCode.encode(snapshot.productLine()));
                 output.writeInt(snapshot.topology().matchingEngineCount());
                 output.writeInt(snapshot.topology().accountLaneCount());
-                output.writeLong(snapshot.topology().accountLaneSeed());
+                // 保留单分区快照原有字段宽度和默认种子，保证编码稳定。
+                output.writeLong(0x6a09e667f3bcc909L);
                 output.writeLong(snapshot.snapshotId());
                 output.writeLong(snapshot.coreSequence());
                 output.writeLong(snapshot.matcherSequence());
@@ -115,14 +116,10 @@ public final class OrderBookSnapshotCodec {
             if (version != VERSION)
                 throw new ProtocolException("unsupported matcher snapshot version: " + version);
             ProductLine productLine = ProductLineWireCode.decode(input.readInt());
-            LaneTopology topology =
-                    new LaneTopology(
-                            input.readInt(),
-                            input.readInt(),
-                            input.readLong(),
-                            deploymentTopology.matcherWindowSize(),
-                            deploymentTopology.matchingCompletionCapacity(),
-                            deploymentTopology.accountLaneQueueCapacity());
+            if (input.readInt() != 1 || input.readInt() != 1)
+                throw new ProtocolException("multi-partition matcher snapshots are unsupported");
+            input.readLong(); // 单分区的旧路由种子不影响归属。
+            LaneTopology topology = deploymentTopology;
             long snapshotId = input.readLong();
             long coreSequence = input.readLong();
             long matcherSequence = input.readLong();

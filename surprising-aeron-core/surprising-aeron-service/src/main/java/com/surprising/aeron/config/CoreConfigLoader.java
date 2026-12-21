@@ -86,11 +86,6 @@ public final class CoreConfigLoader {
 
     public CoreConfiguration coreConfiguration() {
         CoreConfiguration cfg = new CoreConfiguration();
-        cfg.setMatchingEngines(
-                getInt("surprising.aeron.matching-engines", cfg.getMatchingEngines()));
-        cfg.setAccountLanes(getInt("surprising.aeron.account-lanes", cfg.getAccountLanes()));
-        cfg.setAccountLaneSeed(
-                getLong("surprising.aeron.account-lane-seed", cfg.getAccountLaneSeed()));
         cfg.setMatcherWindowSize(
                 getInt("surprising.aeron.matcher-window-size", cfg.getMatcherWindowSize()));
         cfg.setMatchingCompletionCapacity(

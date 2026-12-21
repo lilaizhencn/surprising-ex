@@ -27,7 +27,6 @@ import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
@@ -84,7 +83,7 @@ class CoreAlgoLaneQueryTest {
     /** 当前测试实例的消息来源序号，每构造一个查询递增一次。 */
     private long sequence;
 
-    /** 用冷投影结果核对跨 Lane 父单查询，验证用户、币对、截止时间和条数筛选；已终态子订单虽无活跃路由，成交量仍参与父单汇总，查询不改变账户交接次数和业务状态。 */
+    /** 用冷投影结果核对多用户父单查询，验证用户、币对、截止时间和条数筛选；已终态子订单虽无活跃路由，成交量仍参与父单汇总，查询不改变账户交接次数和业务状态。 */
     @Test
     void queriesIncludeRetainedChildrenAndKeepGlobalDueOrderAcrossLanes() throws Exception {
         // 包含两个用户、三个算法父单及保留子订单的测试业务状态。
@@ -224,55 +223,21 @@ class CoreAlgoLaneQueryTest {
         }
     }
 
-    /** 在 PIPELINED 模式实际阻塞用户 1 的账户 Lane；Owner 先返回待完成状态，放行 Lane 后取得排序后的父单页，并检查结果与查询关联只消费一次。 */
+    /** 验证父单页排序和结果只能领取一次。 */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-    void ownerCanReturnWhileAnAlgoLaneIsBlockedAndConsumesPageExactlyOnce() throws Exception {
-        // 控制慢 Lane 放行的门闩，正常结束或失败退出都要释放。
-        var release = new CountDownLatch(1);
+    void consumesSortedAlgoPageExactlyOnce() throws Exception {
         try (
         /* 本用例激活的在线核心，查询结果必须通过所属 Lane 返回，结束时释放工作资源。 */ var core = initial(preparedState(false))) {
             core.activate();
-            // 确认阻塞回调已经进入所属账户 Lane 的门闩，避免阻塞尚未发生就发送查询。
-            var entered = new CountDownLatch(1);
-            assertThat(
-                            core.accountBook.dispatchAccountQuery(
-                                    core.accountBook
-                                            .topology()
-                                            .accountLaneMask(
-                                                    1), /* 用户 1 所属的账户 Lane，在此回调里等待放行以构造真实慢消费者。 */
-                                    lane -> {
-                                        entered.countDown();
-                                        try {
-                                            if (!release.await(5, TimeUnit.SECONDS))
-                                                throw new AssertionError("blocked Lane timeout");
-                                        } catch (
-                                                /* 阻塞回调等待时收到的中断，保留原因并使测试失败。 */ InterruptedException
-                                                        failure) {
-                                            throw new AssertionError(failure);
-                                        }
-                                    }))
-                    .isTrue();
-            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询只能在所属 Lane 读取。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
-                // 慢 Lane 尚未放行时提交的父单查询，用来检查 Owner 可先返回。
-                var request = message(CoreAlgoOrderCodec.encodeQuery(0, 0, "", 0, 10));
-                assertThat(core.apply(request).resultCode())
-                        .isEqualTo(CoreResultCode.MATCHING_PENDING);
-                // 本次父单查询的内部编号，用来检查未完成、首次消费和关联清理。
-                var id = request.header().commandId();
-                assertThat(core.bookQueries.takeQueryResult(id)).isNull();
-                assertThat(release.getCount()).isOne();
-                release.countDown();
-                assertThat(CoreAlgoOrderCodec.decodeList(await(core, request, id).data()))
-                        .extracting(CoreAlgoOrderView::algoOrderId)
-                        .containsExactly(502L, 501L, 503L);
-            }
+            var request = message(CoreAlgoOrderCodec.encodeQuery(0, 0, "", 0, 10));
+            assertThat(core.apply(request).resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
+            // 本次父单查询的内部编号，用来检查未完成、首次消费和关联清理。
+            var id = request.header().commandId();
+            assertThat(core.bookQueries.hasPendingQuery(id)).isTrue();
+            assertThat(CoreAlgoOrderCodec.decodeList(await(core, request, id).data()))
+                    .extracting(CoreAlgoOrderView::algoOrderId)
+                    .containsExactly(502L, 501L, 503L);
             core.assertClusterCallbackComplete();
-        } finally {
-            release.countDown();
         }
     }
 

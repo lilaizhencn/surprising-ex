@@ -18,8 +18,7 @@ class SurprisingCoreApplicationTest {
                 CoreConfigLoader.load(
                         new String[] {
                             "--surprising.aeron.product-line=" + product.name(),
-                            "--surprising.aeron.hostnames=localhost",
-                            "--surprising.aeron.account-lanes=4"
+                            "--surprising.aeron.hostnames=localhost"
                         });
         var coreConfig = loader.coreConfiguration();
         var clusterTopology = coreConfig.clusterTopology();
@@ -37,7 +36,7 @@ class SurprisingCoreApplicationTest {
         var lifecycle =
                 new AeronCoreLifecycle(clusterTopology, service, loader.transportConfiguration());
         assertThat(clusterTopology.productLine()).isEqualTo(product);
-        assertThat(laneTopology.accountLaneCount()).isEqualTo(4);
+        assertThat(laneTopology.accountLaneCount()).isOne();
         assertThat(lifecycle).isNotNull();
         lifecycle.destroy();
     }

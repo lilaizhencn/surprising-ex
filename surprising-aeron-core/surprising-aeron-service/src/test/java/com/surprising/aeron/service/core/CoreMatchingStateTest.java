@@ -411,11 +411,9 @@ class CoreMatchingStateTest {
         }
     }
 
-    /**
-     * 不同账户 Lane 的 IOC 买五份实际成交两份，在途时不推进已提交 Core 序号；完成后未用计价资金释放、买到两份 BTC，客户编号终态保留，两侧应用/提交指标达到同一投影序号。
-     */
+    /** 两个用户的 IOC 买五份实际成交两份，在途时不推进已提交 Core 序号；完成后未用计价资金释放、买到两份 BTC，客户编号终态保留，两侧应用/提交指标达到同一投影序号。 */
     @Test
-    void crossLaneIocPartialFillCommitsBothOwnersAndReleasesUnusedFunds() {
+    void iocPartialFillCommitsBothOwnersAndReleasesUnusedFunds() {
         try (/* 本用例独立创建并在结束时关闭的产品线交易运行时。 */ TradingCore state = new TradingCore(ProductLine.SPOT)) {
             applyInstrument(state);
             apply(
@@ -506,9 +504,9 @@ class CoreMatchingStateTest {
                     .isEqualTo(2);
             // 挂单用户按当前拓扑路由到的账户 Lane。
             int makerLane = state.accountBook.topology().accountLaneId(7);
-            // 主动用户按当前拓扑路由到的另一账户 Lane。
+            // 主动用户按当前拓扑路由到的账户分区。
             int takerLane = state.accountBook.topology().accountLaneId(9);
-            assertThat(makerLane).isNotEqualTo(takerLane);
+            assertThat(makerLane).isEqualTo(takerLane);
             // 完成后读取的 Lane 应用与提交水位指标。
             CoreLaneMetricsView metrics =
                     com.surprising.aeron.protocol.CoreLaneMetricsCodec.decode(

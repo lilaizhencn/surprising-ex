@@ -51,7 +51,7 @@ class CorePerpetualFinancialMatrixTest {
     /** 第一做市用户二百零二，通常作为对向持仓或挂单方。 */
     private static final long MAKER_ID = 202;
 
-    /** 第二做市用户二百零三，供跨 Lane 和多个 ADL 候选测试。 */
+    /** 第二做市用户二百零三，用于多用户资金和 ADL 候选测试。 */
     private static final long SECOND_MAKER_ID = 203;
 
     /** 本矩阵默认数字标的文本一。 */
@@ -212,9 +212,9 @@ class CorePerpetualFinancialMatrixTest {
     /** 复用现有业务转换的冷状态辅助；用于入口一致性对照，不是独立财务公式实现。 */
     private final RuntimeTestStateTransitions reducer = new RuntimeTestStateTransitions();
 
-    /** 为默认正向全仓组合建立分属不同账户 Lane 的对向持仓，直接应用资金费并比较支付事实、完整物化状态和哈希；本用例未启动账户或账本工作线程。 */
+    /** 为默认正向全仓组合建立两个用户的对向持仓，直接应用资金费并比较支付事实、完整物化状态和哈希；本用例未启动账户或账本工作线程。 */
     @Test
-    void crossLaneFundingReturnsOwnerContributionsBeforeSequencerSystemFundsApply() {
+    void multiUserFundingReturnsOwnerContributionsBeforeSequencerSystemFundsApply() {
         // 当前执行的永续类型与保证金模式组合
         Variant variant = VARIANTS.getFirst();
         // 本场景建立的原冷状态，作为后续业务转换或资金行基线
@@ -239,19 +239,12 @@ class CorePerpetualFinancialMatrixTest {
                 reducer.applyFundingWithFacts(marked, command);
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         IdIndex identities = new IdIndex();
-        var twoLanes =
-                new com.surprising.aeron.config.LaneTopology(
-                        1,
-                        2,
-                        com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
-                        4096,
-                        4096,
-                        4096);
+        var topology = new com.surprising.aeron.config.LaneTopology(4096, 4096, 4096);
         try (
         /* 本次验证直接转换或异步控制使用的投影运行时 */ AccountBook accountBook =
-                SnapshotLoader.loadSnapshot(marked, identities, twoLanes)) {
+                SnapshotLoader.loadSnapshot(marked, identities, topology)) {
             assertThat(accountBook.topology().accountLaneId(USER_ID))
-                    .isNotEqualTo(accountBook.topology().accountLaneId(SECOND_MAKER_ID));
+                    .isEqualTo(accountBook.topology().accountLaneId(SECOND_MAKER_ID));
             // 直接资金费处理返回的支付事实和进度，不是另一个运行时快照
             FundingSettlementService.FundingResult actual =
                     RuntimePerpetualFundingFixture.applyRuntime(
@@ -271,7 +264,7 @@ class CorePerpetualFinancialMatrixTest {
      */
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("adlVariants")
-    void crossLaneAdlMutatesOnlyTheTargetAndLiquidationOwners(Variant variant) {
+    void multiUserAdlMutatesOnlyTheTargetAndLiquidationOwners(Variant variant) {
         // 本场景建立的原冷状态，作为后续业务转换或资金行基线
         TradingCoreState opening = adlSetup(variant);
         // 应用本场景标记价和风险扫描后的冷状态，保留价格序列和强平计划
@@ -338,15 +331,13 @@ class CorePerpetualFinancialMatrixTest {
     }
 
     /**
-     * 四种永续组合分别用单 Lane 和双 Lane 推进资金费并与冷结果比较，覆盖同 Lane 及跨 Lane 收付抵消；随后确认 Owner 不能直接读取财库资金费余额。
+     * 四种永续组合 推进资金费并与冷结果比较，覆盖多用户 收付抵消；随后确认 Owner 不能直接读取财库资金费余额。
      *
      * @param variant 本次正反向永续、全仓逐仓及资产单位的测试组合
-     * @param accountLaneCount 本场景账户 Lane 数量
      */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.MethodSource("accountLaneVariants")
-    void fundingRunsOnOriginalSystemLedgerWithoutOwnerMoneyAccess(
-            Variant variant, int accountLaneCount) {
+    @org.junit.jupiter.params.provider.MethodSource("adlVariants")
+    void fundingRunsOnOriginalSystemLedgerWithoutOwnerMoneyAccess(Variant variant) {
         // 本场景建立的原冷状态，作为后续业务转换或资金行基线
         TradingCoreState opening =
                 withPosition(
@@ -369,15 +360,11 @@ class CorePerpetualFinancialMatrixTest {
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         var topology =
                 new LaneTopology(
-                        1,
-                        accountLaneCount,
-                        LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
                         LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        assertThat(topology.accountLaneId(USER_ID) == topology.accountLaneId(SECOND_MAKER_ID))
-                .as("funding payer and receiver share a lane only in the single-lane fixture")
-                .isEqualTo(accountLaneCount == 1);
+        assertThat(topology.accountLaneId(USER_ID))
+                .isEqualTo(topology.accountLaneId(SECOND_MAKER_ID));
         var identities = new IdIndex(topology);
         try (
         /* 本次验证直接转换或异步控制使用的投影运行时 */ var accountBook =
@@ -410,9 +397,8 @@ class CorePerpetualFinancialMatrixTest {
 
     /** 邮箱满时反复轮询不重复扣资金费；完成后复用同一工作处理空页，旧明细仍是独立结果。 */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.MethodSource("accountLaneVariants")
-    void fundingRetriesFullLedgerAndReusesCompletedWorkForAnEmptyPage(
-            Variant variant, int accountLaneCount) {
+    @org.junit.jupiter.params.provider.MethodSource("adlVariants")
+    void fundingRetriesFullLedgerAndReusesCompletedWorkForAnEmptyPage(Variant variant) {
         var opening =
                 withPosition(
                         variant, USER_ID, QUANTITY, ENTRY_PRICE, DEFAULT_WALLET, POSITION_MARGIN);
@@ -430,9 +416,6 @@ class CorePerpetualFinancialMatrixTest {
         var expected = reducer.applyFundingWithFacts(marked, command);
         var topology =
                 new LaneTopology(
-                        1,
-                        accountLaneCount,
-                        LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
                         LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY);
@@ -472,15 +455,13 @@ class CorePerpetualFinancialMatrixTest {
     }
 
     /**
-     * 四种永续组合分别用单 Lane 和双 Lane 推进强平执行、保险注资、保险确认及 ADL，每步提交后都与冷转换完整状态比较，并检查账户 Lane 健康。
+     * 四种永续组合 推进强平执行、保险注资、保险确认及 ADL，每步提交后都与冷转换完整状态比较，并检查账户 Lane 健康。
      *
      * @param variant 本次正反向永续、全仓逐仓及资产单位的测试组合
-     * @param accountLaneCount 账户 Lane 数量，单 Lane 验证同 Lane 减仓，双 Lane 验证跨 Lane 交接
      */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.MethodSource("accountLaneVariants")
-    void liquidationInsuranceAndAdlUseOriginalSystemLedgerAcrossAccountLanes(
-            Variant variant, int accountLaneCount) {
+    @org.junit.jupiter.params.provider.MethodSource("adlVariants")
+    void liquidationInsuranceAndAdlUseOriginalSystemLedgerAcrossAccounts(Variant variant) {
         // 应用本场景标记价和风险扫描后的冷状态，保留价格序列和强平计划
         TradingCoreState marked = mark(adlSetup(variant), variant, 1, 1);
         // 本场景强平计划一的执行命令，采用原触发序列和固定执行价
@@ -490,15 +471,11 @@ class CorePerpetualFinancialMatrixTest {
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         var topology =
                 new LaneTopology(
-                        1,
-                        accountLaneCount,
-                        LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
                         LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        assertThat(topology.accountLaneId(USER_ID) == topology.accountLaneId(SECOND_MAKER_ID))
-                .as("ADL source and target share a lane only in the single-lane fixture")
-                .isEqualTo(accountLaneCount == 1);
+        assertThat(topology.accountLaneId(USER_ID))
+                .isEqualTo(topology.accountLaneId(SECOND_MAKER_ID));
         var identities = new IdIndex(topology);
         try (
         /* 本次验证直接转换或异步控制使用的投影运行时 */ var accountBook =
@@ -560,10 +537,10 @@ class CorePerpetualFinancialMatrixTest {
         }
     }
 
-    /** 四种永续组合分别在同 Lane、跨 Lane 批量强平两个账户，核对原批费率、实际费用上限和完整账本结果。 */
+    /** 四种永续组合 批量强平两个账户，核对原批费率、实际费用上限和完整账本结果。 */
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.MethodSource("accountLaneVariants")
-    void batchLiquidationKeepsNonzeroFeeAcrossAccountLanes(Variant variant, int accountLaneCount) {
+    @org.junit.jupiter.params.provider.MethodSource("adlVariants")
+    void batchLiquidationKeepsNonzeroFeeAcrossAccounts(Variant variant) {
         var opening = withPosition(variant, USER_ID, QUANTITY, ENTRY_PRICE, 180, POSITION_MARGIN);
         opening =
                 withPosition(
@@ -604,14 +581,11 @@ class CorePerpetualFinancialMatrixTest {
                                     batch.liquidationFeeRatePpm()));
         var topology =
                 new LaneTopology(
-                        1,
-                        accountLaneCount,
-                        LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
                         LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY,
                         LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        assertThat(topology.accountLaneId(USER_ID) == topology.accountLaneId(SECOND_MAKER_ID))
-                .isEqualTo(accountLaneCount == 1);
+        assertThat(topology.accountLaneId(USER_ID))
+                .isEqualTo(topology.accountLaneId(SECOND_MAKER_ID));
         var identities = new IdIndex(topology);
         try (var accountBook = SnapshotLoader.loadSnapshot(marked, identities, topology)) {
             accountBook.bindLedgerPositionOwner();
@@ -648,17 +622,6 @@ class CorePerpetualFinancialMatrixTest {
     /** 返回正反向永续与全仓逐仓的四种组合，供账本和 ADL 参数化测试使用。 */
     static java.util.stream.Stream<Variant> adlVariants() {
         return VARIANTS.stream();
-    }
-
-    /** 四种合约及保证金组合分别覆盖源、目标同 Lane 和跨 Lane 的原账本交接。 */
-    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments>
-            accountLaneVariants() {
-        return VARIANTS.stream()
-                .flatMap(variant ->
-                        java.util.stream.Stream.of(1, 2)
-                                .map(laneCount ->
-                                        org.junit.jupiter.params.provider.Arguments.of(
-                                                variant, laneCount)));
     }
 
     /** 构建全部矩阵行，检查四种组合各十八场景的七十二个固定键没有遗漏、额外项或重复。名称虽含 failingFirst，当前断言目标仍是清单全部满足。 */

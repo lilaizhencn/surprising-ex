@@ -18,15 +18,12 @@ import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Timeout;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 @Timeout(15)
 class AccountControlTaskResultTest {
-    /** 同一续步跨真实 Lane 反复使用，检查布尔结果、超出装箱缓存的资产编号及 Owner 发布时机。 */
-    @ParameterizedTest
-    @ValueSource(ints = {1, 4})
-    void reusedTaskPublishesOnlyAfterReceiptAndRetainsPrimitiveResults(int lanes) {
+    /** 验证复用时的结果和发布时机。 */
+    @org.junit.jupiter.api.Test
+    void reusedTaskPublishesOnlyAfterReceiptAndRetainsPrimitiveResults() {
         var product = ProductLine.LINEAR_PERPETUAL;
         var instrument =
                 CoreInstrument.from(
@@ -92,8 +89,7 @@ class AccountControlTaskResultTest {
         var ids = new IdIndex();
         for (int i = 0; i < 256; i++) ids.assetId("ASSET" + i);
         try (var accountBook =
-                SnapshotLoader.loadSnapshot(
-                        initial, ids, new LaneTopology(1, lanes, 42, 32, 64, 128))) {
+                SnapshotLoader.loadSnapshot(initial, ids, new LaneTopology(32, 64, 128))) {
             assertThat(ids.assetId("USDT")).isGreaterThan(127);
 
             var task = new AccountCommandService();

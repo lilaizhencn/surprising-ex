@@ -3,7 +3,7 @@ package com.surprising.aeron.service.account;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.AccountLaneQueryTestSupport;
+import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import java.lang.reflect.Field;
 import org.junit.jupiter.api.Test;
@@ -120,9 +120,9 @@ class LaneClientIdentitiesTest {
         }
     }
 
-    /** 启动 Lane 后要求 Owner 直接访问身份行失败；通过查询边界取得旧文本，再让 Lane 回收旧身份，已经返回的文本仍可安全保留。 */
+    /** 外部线程不能读写身份，Owner 回收复用身份行后旧文本保持不变。 */
     @Test
-    void activeOwnerCannotReadOrMutateIdentityRowsAndDelayedReadersKeepOwnedNames() {
+    void foreignThreadCannotAccessIdentityRowsAndDelayedReadersKeepOwnedNames() throws Exception {
         // 被验证冷绑定与 Lane 路由规则的运行时身份字典。
         var identities = new IdIndex();
         try (/* 当前测试使用的目标运行时，作用域结束关闭账户工作资源。 */ var accountBook = new AccountBook()) {
@@ -135,22 +135,15 @@ class LaneClientIdentitiesTest {
                                     7,
                                     "retained-name"));
 
-            assertThatThrownBy(() -> identities.findClientKeyValue(7, "retained-name"))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining("bound to another thread");
-            assertThatThrownBy(() -> identities.clientOrderId(7, key))
-                    .isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() ->
-                            IdIndex.clientKeyValue(
-                                    identities.prepareClientKeyInLane(
-                                            accountBook.accountLane(accountBook.accountLaneId(7)),
-                                            7,
-                                            "foreign-write")))
-                    .isInstanceOf(IllegalStateException.class);
-            // 查询边界返回并由测试保留的旧客户号文本，后续行复用不能改变它。
-            String name =
-                    AccountLaneQueryTestSupport.read(
-                            accountBook, 7, () -> identities.clientOrderId(7, key));
+            CoreStateTestFixtures.assertForeignThreadRejected(
+                    () -> identities.findClientKeyValue(7, "retained-name"));
+            CoreStateTestFixtures.assertForeignThreadRejected(
+                    () -> identities.clientOrderId(7, key));
+            var partition = accountBook.accountLane(accountBook.accountLaneId(7));
+            CoreStateTestFixtures.assertForeignThreadRejected(
+                    () -> identities.prepareClientKeyInLane(partition, 7, "foreign-write"));
+            String name = identities.clientOrderId(7, key);
+            assertThat(name).isEqualTo("retained-name");
             accountBook.dispatchControlLanes(
                     accountBook
                             .topology()
@@ -163,15 +156,10 @@ class LaneClientIdentitiesTest {
                         identities.prepareClientKeyInLane(lane, 7, "next-name");
                         return null;
                     });
-            await(accountBook);
+            assertThat(accountBook.pollControlLanes()).isTrue();
             assertThat(name).isEqualTo("retained-name");
             assertThat(identities.clientIdentityCount()).isOne();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    7,
-                                    () -> identities.findClientKeyValue(7, "retained-name")))
-                    .isZero();
+            assertThat(identities.findClientKeyValue(7, "retained-name")).isZero();
             try (/* 用来检查活跃状态下不允许冷重绑定的另一个独立运行时。 */ var otherRuntime = new AccountBook()) {
                 assertThatThrownBy(() -> identities.bindClientLanes(otherRuntime))
                         .isInstanceOf(IllegalStateException.class);
@@ -179,79 +167,25 @@ class LaneClientIdentitiesTest {
         }
     }
 
-    /** 在两个 Lane 导入相同数值键并发访问各自身份，用门闩证明独立推进，同时拒绝同编号但不属于运行时的外来 Lane 对象。 */
+    /** 同键冲突不能覆盖其他用户的身份，也不能使用外来账户表。 */
     @Test
-    void equalNumericKeysOnDifferentLanesRemainIndependentAndForeignLaneObjectsAreRejected() {
-        // 被验证冷绑定与 Lane 路由规则的运行时身份字典。
+    void sharedPartitionRejectsConflictingKeysAndForeignTables() {
         var identities = new IdIndex();
-        try (/* 当前测试使用的目标运行时，作用域结束关闭账户工作资源。 */ var accountBook = new AccountBook()) {
-            identities.bindClientLanes(accountBook);
-            // 第一个测试用户编号，作为不同 Lane 路由的参照。
-            // 逐步调整直到与第一用户落到不同 Lane 的用户编号。
-            long firstUser = 7, secondUser = 8;
-            while (accountBook.topology().accountLaneId(secondUser)
-                    == accountBook.topology().accountLaneId(firstUser)) secondUser++;
-            // 为并发回调固定下来的第二用户编号。
-            long otherUser = secondUser;
-            // 运行时真实持有的第一用户账户 Lane。
-            var firstLane =
-                    accountBook.accountLane(accountBook.topology().accountLaneId(firstUser));
-            // 运行时真实持有的第二用户账户 Lane。
-            var secondLane =
-                    accountBook.accountLane(accountBook.topology().accountLaneId(secondUser));
-            // 用实际准备入口传相同数值键模拟少见碰撞，不改变生产哈希算法。
-            firstLane.clientIdentities.prepare(19, firstUser, "first-name", false);
-            secondLane.clientIdentities.prepare(19, secondUser, "second-name", false);
-            assertThat(identities.clientOrderId(firstUser, 19)).isEqualTo("first-name");
-            assertThat(identities.clientOrderId(otherUser, 19)).isEqualTo("second-name");
-            identities.releaseClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(firstUser)), firstUser, 19);
-            assertThat(identities.clientOrderId(otherUser, 19)).isEqualTo("second-name");
-            assertThat(identities.clientIdentityCount()).isOne();
+        try (var book = new AccountBook()) {
+            identities.bindClientLanes(book);
+            var lane = book.accountLane(0);
+            lane.clientIdentities.prepare(19, 7, "first-name", false);
+            assertThatThrownBy(() -> lane.clientIdentities.prepare(19, 9, "second-name", false))
+                    .isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() ->
                             identities.prepareClientKeyInLane(
-                                    new AccountPartition(secondLane.laneId(), 16),
-                                    otherUser,
-                                    "foreign"))
+                                    new AccountPartition(0, 16), 9, "foreign"))
                     .isInstanceOf(IllegalStateException.class);
-
-            // 计数为二的并发门闩，两条 Lane 都进入后才继续，检查互不阻塞。
-            var entered = new java.util.concurrent.CountDownLatch(2);
-            accountBook.dispatchControlLanes(
-                    (1L << firstLane.laneId())
-                            | (1L << secondLane.laneId()), /* 本次控制回调正在执行的实际 Lane 编号。 */
-                    laneId -> {
-                        // 当前控制回调实际拥有的账户 Lane。
-                        var lane = accountBook.currentLaneCommandScope();
-                        // 当前控制回调是否属于第一用户的 Lane。
-                        boolean first = laneId == firstLane.laneId();
-                        // 本 Lane 对应的用户编号，用来核对同数值身份键的归属。
-                        long uid = first ? firstUser : otherUser;
-                        // 当前 Lane 应独立读取和准备的客户号文本。
-                        String name = first ? "first-name" : "second-name";
-                        lane.clientIdentities.prepare(19, uid, name, true);
-                        entered.countDown();
-                        try {
-                            if (!entered.await(3, java.util.concurrent.TimeUnit.SECONDS))
-                                throw new AssertionError(
-                                        "the other Lane did not progress independently");
-                        } catch (
-                                /* 等待另一 Lane 进入时发生的中断，转为断言失败保留原原因。 */ InterruptedException
-                                        failure) {
-                            throw new AssertionError(failure);
-                        }
-                        assertThat(identities.clientOrderId(uid, 19)).isEqualTo(name);
-                        identities.releaseClientKeyInLane(lane, uid, 19);
-                        return null;
-                    });
-            await(accountBook);
+            assertThat(identities.clientOrderId(7, 19)).isEqualTo("first-name");
+            identities.releaseClientKeyInLane(lane, 7, 19);
+            lane.clientIdentities.prepare(19, 9, "second-name", false);
+            assertThat(identities.clientOrderId(9, 19)).isEqualTo("second-name");
             assertThat(identities.clientIdentityCount()).isOne();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    otherUser,
-                                    () -> identities.clientOrderId(otherUser, 19)))
-                    .isEqualTo("second-name");
         }
     }
 
@@ -266,20 +200,5 @@ class LaneClientIdentitiesTest {
         Field field = value.getClass().getDeclaredField(name);
         field.setAccessible(true);
         return field.get(value);
-    }
-
-    /**
-     * 轮询当前运行时的控制 Lane 完成结果，等待上限五秒，超时直接令测试失败。
-     *
-     * @param runtime 要等待控制 Lane 全部完成的运行时
-     */
-    private static void await(AccountBook accountBook) {
-        // 控制 Lane 轮询允许等待的单调时钟截止时间，单位为纳秒。
-        long deadline = System.nanoTime() + 5_000_000_000L;
-        while (!accountBook.pollControlLanes()) {
-            if (System.nanoTime() > deadline)
-                throw new AssertionError("client identity command timed out");
-            Thread.onSpinWait();
-        }
     }
 }

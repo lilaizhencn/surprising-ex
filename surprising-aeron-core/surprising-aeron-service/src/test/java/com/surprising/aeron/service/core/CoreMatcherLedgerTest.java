@@ -26,7 +26,6 @@ class CoreMatcherLedgerTest {
      * 删除回执已收集而旧路由尚未退休，要求运行时和响应读取都以删除结果为准；并未人为阻塞真实 Lane 来制造该窗口。
      */
     @Test
-    @org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
     void collectedOrderDeletionWinsBeforeOldActiveRouteIsRetired() throws Exception {
         try (
         /* 本场景创建并在结束时关闭的 U 本位永续运行时。 */ var state = new TradingCore(ProductLine.LINEAR_PERPETUAL)) {

@@ -45,17 +45,10 @@ class AccountBookTest {
 
     @Test
     void metadataRoutesUseFrozenTerminalAndUnindexedOrderIdentitiesAndSurviveScratchReuse() {
-        var topology =
-                new com.surprising.aeron.config.LaneTopology(
-                        1,
-                        2,
-                        com.surprising.aeron.config.LaneTopology.DEFAULT_ACCOUNT_LANE_SEED,
-                        4096,
-                        4096,
-                        4096);
+        var topology = new com.surprising.aeron.config.LaneTopology(4096, 4096, 4096);
         try (var state = new AccountBook(topology)) {
             long second = 8;
-            while (topology.accountLaneId(second) == topology.accountLaneId(7)) second++;
+
             state.putUser(new UserAccount(7));
             state.putUser(new UserAccount(second));
             state.putOrder(CoreStateTestFixtures.order(11, 7, 0, 10, true));
@@ -172,16 +165,15 @@ class AccountBookTest {
         }
     }
 
-    /** 用两个实际账户 Lane 原订单盖原时间/日志位置，保护表禁止 Owner get/put；收集后复用同事件只改指定订单，再用不带元数据的事件检查旧盖章列表没有串入后续。 */
+    /** 用两个用户的订单盖原时间/日志位置，保护表禁止 Owner get/put；收集后复用同事件只改指定订单，再用不带元数据的事件检查旧盖章列表没有串入后续。 */
     @Test
     void commitEventStampsOnLanesPublishesOnOwnerAndClearsReusedMetadata() throws Exception {
         // 当前夹具固定 Lane 数、容量与用户路由拓扑
-        var topology = new LaneTopology(1, 2, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
+        var topology = new LaneTopology(16, 16, 16);
         try (/* 当前被测原运行时，冷对象或按用例启动实际账户工作资源 */ var state = new AccountBook(topology)) {
-            // 从八开始寻找、确保与用户七不同 Lane 的第二用户
             long second = 8;
-            while (topology.accountLaneId(second) == topology.accountLaneId(7)) second++;
-            for (long /* 当前为不同 Lane 初始化的原用户 ID */ user : new long[] {7, second}) {
+
+            for (long /* 当前用户 ID */ user : new long[] {7, second}) {
                 state.putUser(new UserAccount(user));
                 state.putBalance(new AccountBalance(user, 3, 1000, 0));
             }
@@ -300,37 +292,27 @@ class AccountBookTest {
         }
     }
 
-    /** 两真实 Lane 各增两次修订，工作已执行但 Owner 未收回执时全局仍十；poll 收齐后才变十四。 */
+    /** 内联执行后，收取回执时才发布修订。 */
     @Test
-    void controlLanesPublishRevisionDeltasOnlyWhenOwnerCollects() throws Exception {
-        // 当前夹具固定 Lane 数、容量与用户路由拓扑
-        var topology = new LaneTopology(1, 2, LaneTopology.DEFAULT_ACCOUNT_LANE_SEED, 16, 16, 16);
-        try (/* 当前被测原运行时，冷对象或按用例启动实际账户工作资源 */ var state = new AccountBook(topology)) {
+    void controlLanesPublishRevisionDeltasOnlyWhenOwnerCollects() {
+        try (var state = new AccountBook()) {
             state.setMetadata(com.surprising.product.api.ProductLine.SPOT, 10);
-
-            // 通知两 Lane 已执行的门闩，或检查被拒绝内联回调没有执行的原子计数
-            var executed = new java.util.concurrent.CountDownLatch(2);
+            assertThatThrownBy(() -> state.dispatchControlLanes(3, id -> true))
+                    .isInstanceOf(IllegalStateException.class);
             state.dispatchControlLanes(
-                    3, /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */
+                    1,
                     id -> {
                         state.accountLanes[id].assertOwner();
                         state.incrementCommandRevision();
                         state.incrementCommandRevision();
-                        executed.countDown();
                         return true;
                     });
-            assertThat(executed.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
             assertThat(state.revision()).isEqualTo(10);
-            // 当前回执、回滚或控制收集阶段的五秒单调截止值
-            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            while (!state.pollControlLanes()) {
-                if (System.nanoTime() > deadline)
-                    throw new AssertionError("control completion timed out");
-                Thread.onSpinWait();
-            }
-            assertThat(state.revision()).isEqualTo(14);
+            assertThat(state.pollControlLanes()).isTrue();
+            assertThat(state.revision()).isEqualTo(12);
             assertThat(state.controlLaneResult(0)).isEqualTo(true);
-            assertThat(state.controlLaneResult(1)).isEqualTo(true);
+            assertThatThrownBy(() -> state.controlLaneResult(1))
+                    .isInstanceOf(IllegalStateException.class);
         }
     }
 
@@ -916,15 +898,15 @@ class AccountBookTest {
 
     /** 构造两归属 Lane 的冷预留后故意删后 Lane 正文，批次完成预检查应在任何早 Lane 修改前拒绝；比较原预留、资金、两套 Owner 索引、修订及本地哈希不变。 */
     @Test
-    void pendingReservationBatchRejectsLaterLaneBeforeEarlierLaneDrifts() throws Exception {
-        // 准备分别归属两个冷账户 Lane 的原 pending 预留。
+    void pendingReservationBatchRejectsInvalidSecondOrderBeforeChangingFirst() throws Exception {
+        // 准备两个用户的待处理预留。
         // 当前夹具固定 Lane 数、容量与用户路由拓扑
         LaneTopology topology =
                 com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
         // 按拓扑固定归属于零号 Lane 的原用户
         long firstUser = userForLane(topology, 0);
-        // 按拓扑固定归属于一号 Lane 的原用户
-        long laterUser = userForLane(topology, 1);
+        // 第二个用户
+        long laterUser = 2;
         // 当前被测原运行时，冷对象或按用例启动实际账户工作资源
         AccountBook state = new AccountBook(topology);
         state.putUser(new UserAccount(firstUser));
@@ -953,7 +935,7 @@ class AccountBookTest {
                         accountLaneState(state, topology.accountLaneId(laterUser)))
                 .remove(12);
 
-        // 故意删后 Lane 原正文，使批次预检查在该 Lane 失败。
+        // 删除第二张订单的预留，验证批次预检查失败时第一张订单不变。
         assertThatThrownBy(() -> state.pendingReservations().completePendingReservations(4))
                 .isInstanceOf(IllegalStateException.class);
 
@@ -1160,8 +1142,7 @@ class AccountBookTest {
         // 当前被测原运行时，冷对象或按用例启动实际账户工作资源
         AccountBook state =
                 new AccountBook(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures
-                                .SINGLE_LANE_TOPOLOGY);
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY);
         state.putUser(new UserAccount(7));
         state.putBalance(new AccountBalance(7, 3, 1_000, 0));
 
@@ -1172,7 +1153,7 @@ class AccountBookTest {
                     .isEqualTo(
                             1L
                                     << com.surprising.aeron.service.core.CoreStateTestFixtures
-                                            .SINGLE_LANE_TOPOLOGY
+                                            .DEFAULT_TOPOLOGY
                                             .accountLaneId(7));
             state.readFence(7, 1);
 
@@ -1207,7 +1188,7 @@ class AccountBookTest {
         }
     }
 
-    /** 两真实 Lane 的原阶段调用完成后，applied 和 committed 均为一，再检查用户读取围栏可满足；不在此单独计数实际任务次数。 */
+    /** 两个用户的变更提交后，applied 和 committed 均为一，再检查用户读取围栏可满足；不在此单独计数实际任务次数。 */
     @Test
     void laneApplyPublishesCommittedWatermarkInTheSameOwnerTask() {
         // 当前夹具固定 Lane 数、容量与用户路由拓扑
@@ -1216,20 +1197,20 @@ class AccountBookTest {
         // 当前被测原运行时，冷对象或按用例启动实际账户工作资源
         AccountBook state = new AccountBook(topology);
         // 固定路由到零号 Lane 的原用户
-        long laneZeroUser = userForLane(topology, 0);
-        // 固定路由到一号 Lane 的原用户
-        long laneOneUser = userForLane(topology, 1);
-        state.putUser(new UserAccount(laneZeroUser));
-        state.putUser(new UserAccount(laneOneUser));
+        long firstUser = userForLane(topology, 0);
+        // 第二个用户
+        long secondUser = 2;
+        state.putUser(new UserAccount(firstUser));
+        state.putUser(new UserAccount(secondUser));
 
         try {
-            stageLaneMutation(state, 1, java.util.List.of(laneZeroUser, laneOneUser));
+            stageLaneMutation(state, 1, java.util.List.of(firstUser, secondUser));
 
             assertThat(laneValues(state, 0).appliedSequence()).isEqualTo(1);
-            assertThat(laneValues(state, 1).appliedSequence()).isEqualTo(1);
+
             assertThat(laneValues(state, 0).committedSequence()).isEqualTo(1);
-            assertThat(laneValues(state, 1).committedSequence()).isEqualTo(1);
-            state.readFence(laneZeroUser, 1);
+            state.readFence(secondUser, 1);
+            state.readFence(firstUser, 1);
         } finally {
             state.close();
         }
@@ -1320,25 +1301,23 @@ class AccountBookTest {
         // 当前被测原运行时，冷对象或按用例启动实际账户工作资源
         AccountBook state = new AccountBook(topology);
         // 固定路由到零号 Lane 的原用户
-        long laneZeroUser = userForLane(topology, 0);
-        // 固定路由到一号 Lane 的原用户
-        long laneOneUser = userForLane(topology, 1);
-        state.putUser(new UserAccount(laneZeroUser));
-        state.putUser(new UserAccount(laneOneUser));
+        long firstUser = userForLane(topology, 0);
+        // 第二个用户
+        long secondUser = 2;
+        state.putUser(new UserAccount(firstUser));
+        state.putUser(new UserAccount(secondUser));
 
         try {
-            stageLaneMutation(state, 2, java.util.List.of(laneZeroUser));
+            stageLaneMutation(state, 2, java.util.List.of(firstUser));
             state.clearChangedKeys();
-            stageLaneMutation(state, 1, java.util.List.of(laneOneUser));
-            state.clearChangedKeys();
+
             // 较早原序号组合应用失败前各 Lane 数字对照
             LaneValues[] beforeFailure = laneValues(state);
             // 较早原序号失败前全局修订
             long revisionBeforeFailure = state.revision();
 
             assertThatThrownBy(() ->
-                            stageLaneMutation(
-                                    state, 1, java.util.List.of(laneZeroUser, laneOneUser)))
+                            stageLaneMutation(state, 1, java.util.List.of(firstUser, secondUser)))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("out of order");
             // 原无序应用拒绝后再读的 Lane 数字对照，恢复用例中为零号 Lane 对照
@@ -1361,10 +1340,10 @@ class AccountBookTest {
             assertThat(state.revision()).isEqualTo(revisionBeforeFailure);
             assertThat(state.changedUsers.isEmpty()).isTrue();
             state.dispatchControlLanes(
-                    topology.accountLaneMask(laneOneUser), /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */
+                    topology.accountLaneMask(secondUser), /* 当前 Lane 遍历下标或实际控制回调提供的所属 Lane 下标 */
                     id -> "apply-reclaimed");
             awaitControlLanes(state);
-            assertThat(state.controlLaneResult(topology.accountLaneId(laneOneUser)))
+            assertThat(state.controlLaneResult(topology.accountLaneId(secondUser)))
                     .isEqualTo("apply-reclaimed");
         } finally {
             state.close();
@@ -1432,7 +1411,7 @@ class AccountBookTest {
         }
     }
 
-    /** 故意把零号 Lane 用户放进一号快照，恢复整组之前必须检查路由拒绝，先前零号 Lane 的水位与本地状态哈希不被部分回退。 */
+    /** 故意篡改快照分区编号，恢复整组之前必须检查路由拒绝，先前零号 Lane 的水位与本地状态哈希不被部分回退。 */
     @Test
     void invalidSnapshotSetDoesNotPartiallyRestoreEarlierLanes() {
         // 当前夹具固定 Lane 数、容量与用户路由拓扑
@@ -1447,30 +1426,27 @@ class AccountBookTest {
         // 同一原围栏捕获的全部账户 Lane 快照列表
         java.util.List<AccountLaneSnapshot> snapshots = state.accountLaneSnapshots(1, global);
         // 固定路由到零号 Lane 的原用户
-        long laneZeroUser = userForLane(topology, 0);
-        state.putUser(new UserAccount(laneZeroUser));
-        stageLaneMutation(state, 2, java.util.List.of(laneZeroUser));
+        long firstUser = userForLane(topology, 0);
+        state.putUser(new UserAccount(firstUser));
+        stageLaneMutation(state, 2, java.util.List.of(firstUser));
         // 坏快照组恢复前零号 Lane 原数字对照
         LaneValues beforeRestore = laneValues(state, 0);
 
-        // 把另一 Lane 用户塞入一号快照的故障候选快照列表
-        java.util.List<AccountLaneSnapshot> invalid = new java.util.ArrayList<>(snapshots);
-        // 用于替换一号快照的原项，其余字段沿用，只改用户清单
-        AccountLaneSnapshot corrupted = snapshots.get(1);
-        invalid.set(
-                1,
-                new AccountLaneSnapshot(
-                        corrupted.laneId(),
-                        corrupted.revision(),
-                        corrupted.appliedSequence(),
-                        corrupted.committedSequence(),
-                        corrupted.localStateHash(),
-                        corrupted.localFundsHash(),
-                        java.util.List.of(laneZeroUser)));
+        var corrupted = snapshots.getFirst();
+        var invalid =
+                java.util.List.of(
+                        new AccountLaneSnapshot(
+                                1,
+                                corrupted.revision(),
+                                corrupted.appliedSequence(),
+                                corrupted.committedSequence(),
+                                corrupted.localStateHash(),
+                                corrupted.localFundsHash(),
+                                java.util.List.of(firstUser)));
 
         assertThatThrownBy(() -> state.restoreAccountLaneSnapshots(invalid, 1, global))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("incorrectly routed user");
+                .hasMessageContaining("invalid account lane snapshot manifest");
         // 原无序应用拒绝后再读的 Lane 数字对照，恢复用例中为零号 Lane 对照
         LaneValues afterFailure = laneValues(state, 0);
         assertThat(afterFailure.appliedSequence()).isEqualTo(beforeRestore.appliedSequence());

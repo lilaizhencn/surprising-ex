@@ -23,7 +23,6 @@ import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.AccountLaneQueryTestSupport;
 import com.surprising.aeron.service.core.CoreFaults;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import com.surprising.aeron.service.core.PipelinedExecutionExtension;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.market.MarkPrice;
@@ -45,7 +44,6 @@ import org.junit.jupiter.api.Test;
  * 现货和 U 本位永续批量订单的综合回归场景：覆盖单项顺序、资金与预留、幂等、账户所有权、故障保留及部分恢复重放。JUnit 扩展把执行模式设为
  * PIPELINED，个别参数仅切换完成辅助方式。各测试注释只说明实际断言，故障状态中的账户事实不当作已提交终态。
  */
-@org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
 class CoreOrderedOrderBatchTest {
 
     /** 先让只挂单因会成交而被拒，再撤该终态订单；检查单项报找不到订单、无预留残留、资金恢复且仍可快照。 */
@@ -513,14 +511,11 @@ class CoreOrderedOrderBatchTest {
     }
 
     /**
-     * 临时使用两个账户 Lane，确认四项下单实际走流水批次，检查双方资产、全部成交订单及预留退休，并按参数决定是否再做恢复比较，最后还原原 Lane 配置。
+     * 确认四项下单实际走流水批次，检查双方资产、全部成交订单及预留退休，并按参数决定是否再做恢复比较。
      *
      * @param recovery 是否在同一业务场景结束后追加快照恢复比较
      */
     private void verifySharedMakerBatch(boolean recovery) throws Exception {
-        // 进入共享 maker 场景前的全局账户 Lane 配置，finally 按原值恢复
-        String priorLanes = System.getProperty("surprising.aeron.account-lanes");
-        System.setProperty("surprising.aeron.account-lanes", "2");
         try (
         /* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ TradingCore state =
                 new TradingCore(ProductLine.SPOT)) {
@@ -584,9 +579,6 @@ class CoreOrderedOrderBatchTest {
                     assertThat(restored.tradingState().businessStateHash())
                             .isEqualTo(trading.businessStateHash());
                 }
-        } finally {
-            if (priorLanes == null) System.clearProperty("surprising.aeron.account-lanes");
-            else System.setProperty("surprising.aeron.account-lanes", priorLanes);
         }
     }
 
@@ -2155,15 +2147,15 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /** 两个用户在不同 Lane 挂单，用对方已占订单号作替换号；检查准入以全局重复订单号拒绝、没有执行明细，两张原单和各自冻结均保留。 */
+    /** 两个用户在同一分区挂单，用对方已占订单号作替换号；检查准入以全局重复订单号拒绝、没有执行明细，两张原单和各自冻结均保留。 */
     @Test
-    void amendBatchRejectsReplacementIdOnAnotherLaneBeforeCancelingOriginal() {
+    void amendBatchRejectsAnotherUsersReplacementIdBeforeCancelingOriginal() {
         try (/* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ var state = new TradingCore(ProductLine.SPOT)) {
             applySpotInstrument(state);
             applyBalance(state, 1001, 10_000);
             applyBalance(state, 1002, 10_000, 2);
             assertThat(state.accountBook().topology().accountLaneId(1001))
-                    .isNotEqualTo(state.accountBook().topology().accountLaneId(1002));
+                    .isEqualTo(state.accountBook().topology().accountLaneId(1002));
             for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < 2; index++) {
                 // 当前轮给另一用户创建的订单编号
                 // 当前需要核对资产或订单的参与账户用户编号
@@ -2417,14 +2409,9 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /**
-     * 暂用两个账户 Lane，给订单、预留、用户、持仓和余额表安装只禁止 Owner get 的守卫；检查成功、资金拒绝、跨账户重复号及客户键清理，最后复制守卫中的新值回原表并还原全局配置。
-     */
+    /** 给订单、预留、用户、持仓和余额表安装只禁止 Owner get 的守卫；检查成功、资金拒绝、跨账户重复号及客户键清理，最后复制守卫中的新值回原表。 */
     @Test
     void sequentialPlaceBatchAdmitsAndRejectsFromLanesWithoutOwnerAccountReads() throws Exception {
-        // 进入场景前的全局账户 Lane 配置，finally 恢复
-        String previous = System.getProperty("surprising.aeron.account-lanes");
-        System.setProperty("surprising.aeron.account-lanes", "2");
         try (/* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ var state = new TradingCore(ProductLine.SPOT)) {
             applySpotInstrument(state);
             applyBalance(state, 1001, 1_000, 1);
@@ -2609,9 +2596,6 @@ class CoreOrderedOrderBatchTest {
                                                                 lane, 1001, "all-rejected")
                                             });
             assertThat(clientKeys).containsExactly(0, 0);
-        } finally {
-            if (previous == null) System.clearProperty("surprising.aeron.account-lanes");
-            else System.setProperty("surprising.aeron.account-lanes", previous);
         }
     }
 

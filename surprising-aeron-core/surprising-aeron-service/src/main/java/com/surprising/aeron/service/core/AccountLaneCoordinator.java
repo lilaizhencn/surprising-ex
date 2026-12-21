@@ -76,17 +76,8 @@ final class AccountLaneCoordinator {
         book.assertOwner();
         CoreGuards.rejectStateIf(
                 Thread.currentThread() != book.owner, "account query producer must be Owner");
-        long validMask =
-                book.accountLanes.length == Long.SIZE ? -1L : (1L << book.accountLanes.length) - 1;
-        CoreGuards.rejectIf(
-                query == null || laneMask == 0 || (laneMask & ~validMask) != 0,
-                "invalid account query dispatch");
-        long lanes = laneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            query.execute(book.accountLanes[laneId]);
-        }
+        CoreGuards.rejectIf(query == null || laneMask != 1L, "invalid account query dispatch");
+        query.execute(book.accountLanes[0]);
         return true;
     }
 

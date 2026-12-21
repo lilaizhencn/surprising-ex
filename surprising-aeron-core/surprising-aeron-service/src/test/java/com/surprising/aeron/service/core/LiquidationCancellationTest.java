@@ -7,60 +7,23 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.order.CoreTestCompletion;
 import com.surprising.product.api.ProductLine;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.ResourceLock;
-import org.junit.jupiter.api.parallel.Resources;
 
-/**
- * 在线性永续的流水执行模式下，构造两个 Matcher 分片上的待强平账户并阻塞其中一个，验证跨分片撤单先返回等待、Owner
- * 无需直接读取账户即可推进，再检查撤单终态；可选从执行前快照重放并比较业务哈希和用户状态。
- */
-@org.junit.jupiter.api.extension.ExtendWith(PipelinedExecutionExtension.class)
-class CrossShardCancellationTest {
+/** 两个品种的强平撤单共享撮合引擎，恢复重放后资金和哈希必须一致。 */
+class LiquidationCancellationTest {
     /** 整个测试使用的固定 Cluster 毫秒业务时间。 */
     private static final long TIME = 1_700_000_000_000L;
 
     /** 当前测试实例生成请求的单调源序号，同时作为 UUID 低半部。 */
     private long sequence;
 
-    /** 执行带快照重放分支的跨分片强平撤单场景，检查两笔挂单都撤销，恢复后同一批次得到相同业务哈希和用户状态；没有在此另写独立资金守恒公式。 */
-    @Test
-    @ResourceLock(Resources.SYSTEM_PROPERTIES)
-    void liquidationCancellationPollsBlockedShardAndRecoversTheSameFunds() throws Exception {
-        verifyLiquidationCancellation(true);
-    }
-
-    /** 跳过快照与恢复分支，仍用账户表 get 守卫覆盖强平等待及推进，验证两个分片挂单都撤销。 */
-    @Test
-    @ResourceLock(Resources.SYSTEM_PROPERTIES)
-    void liquidationCancellationPollsBlockedShardWithoutSnapshotOrOwnerAccountReads()
-            throws Exception {
-        verifyLiquidationCancellation(false);
-    }
-
-    /**
-     * 临时配置两个 Matcher，建立两个风险账户并得到两项强平工作；阻塞一分片后提交强平批次，要求返回 MATCHING_PENDING
-     * 且跨分片撤单已开始，再放行并收齐终态。可选恢复执行前快照后重放比较结果，finally 放行门闩并恢复配置。
-     *
-     * @param recovery 是否在执行前保存快照并在执行后恢复重放同一强平批次
-     */
-    private void verifyLiquidationCancellation(boolean recovery) throws Exception {
-        // 本轮临时调整的 Matcher 分片数系统属性名。
-        String property = "surprising.aeron.matching-engines";
-        // 原系统属性值，退出时恢复或清除。
-        String previous = System.getProperty(property);
-        System.setProperty(property, "2");
-        // 放行被阻塞 Matcher 的门闩，finally 兜底释放。
-        var release = new CountDownLatch(1);
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void verifyLiquidationCancellation(boolean recovery) throws Exception {
         try (
         /* 本次线性永续测试运行时，退出 try 时关闭。 */ var state = new TradingCore(ProductLine.LINEAR_PERPETUAL)) {
             // 第一组账户和挂单的品种字符串。
             String first = "37";
-            // 第二组品种字符串，要求路由不同分片；追加 X 仅是原有搜索分支，数字品种解析不接受此前缀。
             String second = "38";
-            while (state.matchingAdapter().matcherShardId(first)
-                    == state.matchingAdapter().matcherShardId(second)) second = "X" + second;
             register(state, first);
             register(state, second);
             seed(state, first, 1, 1000);
@@ -113,10 +76,6 @@ class CrossShardCancellationTest {
                     assertThat(restored.tradingState().users())
                             .isEqualTo(state.tradingState().users());
                 }
-        } finally {
-            release.countDown();
-            if (previous == null) System.clearProperty(property);
-            else System.setProperty(property, previous);
         }
     }
 
