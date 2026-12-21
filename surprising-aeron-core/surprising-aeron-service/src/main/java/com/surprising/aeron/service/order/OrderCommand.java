@@ -51,7 +51,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         static final byte MATCHING_DEFERRED = 1;
         static final byte MATCHING_SUBMITTED = 2;
         static final byte MATCHER_DONE = 3;
-        static final byte LANES_DONE = 4;
+        static final byte ACCOUNT_DONE = 4;
         static final byte COMMITTED = 5;
         byte matchingLifecycle;
         int cachedMatcherShard = -1;
@@ -74,8 +74,8 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
     static final class SettlementState {
         TradeSettlement settlementContinuation;
         TradeSettlementPlan settlementPlan;
-        long expectedLaneMask;
-        long completedLaneMask;
+        boolean accountRequired;
+        boolean accountCommitted;
         boolean ledgerDispatchClosed;
         boolean pipelinedSettlementCounted;
         final LaneResultTarget laneResultTarget = new LaneResultTarget();
@@ -88,7 +88,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         java.util.function.BooleanSupplier controlWork;
         boolean controlPending;
         boolean controlAccountsCommitted;
-        com.surprising.aeron.service.core.change.AccountPartitionCommit commitEvent;
+        com.surprising.aeron.service.core.change.AccountCommit commitEvent;
         byte[] resultData;
         PrimitiveLongChangeSet commitChangedUserIds = new PrimitiveLongChangeSet();
         PrimitiveLongChangeSet commitChangedOrderIds = new PrimitiveLongChangeSet();
@@ -126,12 +126,11 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         commitControl.controlWork = controlWork;
     }
 
-    public com.surprising.aeron.service.core.change.AccountPartitionCommit commitEvent() {
+    public com.surprising.aeron.service.core.change.AccountCommit commitEvent() {
         return commitControl.commitEvent;
     }
 
-    public void commitEvent(
-            com.surprising.aeron.service.core.change.AccountPartitionCommit commitEvent) {
+    public void commitEvent(com.surprising.aeron.service.core.change.AccountCommit commitEvent) {
         commitControl.commitEvent = commitEvent;
     }
 
@@ -159,12 +158,12 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         commitControl.resultData = resultData;
     }
 
-    public long expectedLaneMask() {
-        return settlementState.expectedLaneMask;
+    public boolean accountRequired() {
+        return settlementState.accountRequired;
     }
 
-    public long completedLaneMask() {
-        return settlementState.completedLaneMask;
+    public boolean accountCommitted() {
+        return settlementState.accountCommitted;
     }
 
     public OrderMatchingResult matchingResult() {
@@ -578,7 +577,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
             case MatchingTasks.MATCHING_DEFERRED -> "DEFERRED";
             case MatchingTasks.MATCHING_SUBMITTED -> "SUBMITTED";
             case MatchingTasks.MATCHER_DONE -> "MatchingTasks.MATCHER_DONE";
-            case MatchingTasks.LANES_DONE -> "MatchingTasks.LANES_DONE";
+            case MatchingTasks.ACCOUNT_DONE -> "MatchingTasks.ACCOUNT_DONE";
             case MatchingTasks.COMMITTED -> "MatchingTasks.COMMITTED";
             default -> "UNKNOWN";
         };
@@ -837,15 +836,14 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         return matchingTasks.matchingRejection;
     }
 
-    public void result(OrderMatchingResult result, long expectedMask, long validLaneMask) {
+    public void result(OrderMatchingResult result, boolean accountRequired) {
         CoreGuards.rejectStateIf(
                 result == null
                         || result.nativeCoreSequence() != coreSequence
-                        || (expectedMask & ~validLaneMask) != 0
                         || matchingTasks.matchingResult != null,
-                "invalid immutable matching result fanout");
+                "invalid immutable matching result");
         matchingTasks.matchingResult = result;
-        settlementState.expectedLaneMask = expectedMask;
+        settlementState.accountRequired = accountRequired;
         matchingTasks.matchingLifecycle = MatchingTasks.MATCHER_DONE;
     }
 
@@ -853,38 +851,26 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         matchingTasks.completedMatchingResult = null;
     }
 
-    public void includeControlLanes(long laneMask, long validLaneMask) {
+    public void requireAccountCommit() {
         CoreGuards.rejectStateIf(
-                matchingTasks.matchingResult == null
-                        || settlementState.completedLaneMask != 0
-                        || (laneMask & ~validLaneMask) != 0,
-                "invalid synchronous control lane participants");
-        settlementState.expectedLaneMask |= laneMask;
+                matchingTasks.matchingResult == null || settlementState.accountCommitted,
+                "invalid control account commit");
+        settlementState.accountRequired = true;
     }
 
-    public void completeLanes(long laneMask) {
-        if (matchingTasks.matchingResult == null
-                || (laneMask & ~settlementState.expectedLaneMask) != 0
-                || (settlementState.completedLaneMask & laneMask) != 0) {
-            throw new IllegalStateException(
-                    "duplicate or unexpected account lane completion"
-                            + " laneMask="
-                            + laneMask
-                            + " expected="
-                            + settlementState.expectedLaneMask
-                            + " completed="
-                            + settlementState.completedLaneMask);
-        }
-        settlementState.completedLaneMask |= laneMask;
-        if (matchingTasks.matchingResult != null
-                && settlementState.completedLaneMask == settlementState.expectedLaneMask) {
-            matchingTasks.matchingLifecycle = MatchingTasks.LANES_DONE;
-        }
+    public void completeAccountCommit() {
+        CoreGuards.rejectStateIf(
+                matchingTasks.matchingResult == null
+                        || !settlementState.accountRequired
+                        || settlementState.accountCommitted,
+                "duplicate or unexpected account completion");
+        settlementState.accountCommitted = true;
+        matchingTasks.matchingLifecycle = MatchingTasks.ACCOUNT_DONE;
     }
 
     public boolean complete() {
         return matchingTasks.matchingResult != null
-                && settlementState.completedLaneMask == settlementState.expectedLaneMask;
+                && settlementState.accountCommitted == settlementState.accountRequired;
     }
 
     void clear() {
@@ -898,8 +884,8 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         commitControl.commitEvent = null;
         commitControl.resultData = null;
         claimed = false;
-        settlementState.expectedLaneMask = 0;
-        settlementState.completedLaneMask = 0;
+        settlementState.accountRequired = false;
+        settlementState.accountCommitted = false;
         matchingTasks.completedMatchingResult = null;
         matchingTasks.matchingResult = null;
         matchingTasks.submittedMatcherShard = -1;

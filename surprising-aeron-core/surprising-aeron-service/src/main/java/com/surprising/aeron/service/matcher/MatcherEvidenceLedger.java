@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.settlement.TradeSettlement;
@@ -13,13 +13,13 @@ import java.util.*;
 final class MatcherEvidenceLedger {
     private static final int CACHE_LINE_LONGS = 16;
     private static final VarHandle LONGS = MethodHandles.arrayElementVarHandle(long[].class);
-    private final LaneTopology topology;
+    private final CoreCapacities topology;
     private final int shardCount;
     private final long[] issuedSequences;
     private final long[] shardSequences;
     private final long[] shardNativeSequences;
 
-    MatcherEvidenceLedger(LaneTopology topology) {
+    MatcherEvidenceLedger(CoreCapacities topology) {
         CoreGuards.rejectIf(topology == null, "matcher topology is required");
         this.topology = topology;
         this.shardCount = topology.matchingEngineCount() + 1;
@@ -29,7 +29,8 @@ final class MatcherEvidenceLedger {
         this.issuedSequences = new long[paddedLength];
     }
 
-    MatcherEvidenceLedger(LaneTopology topology, long sequenceFloor, List<ShardProgress> progress) {
+    MatcherEvidenceLedger(
+            CoreCapacities topology, long sequenceFloor, List<ShardProgress> progress) {
         CoreGuards.rejectIf(
                 topology == null
                         || sequenceFloor < 0

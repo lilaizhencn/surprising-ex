@@ -25,18 +25,18 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SnapshotLoader {
     public static AccountBook loadSnapshot(TradingCoreState source, IdIndex identities) {
-        return loadSnapshot(source, identities, CoreConfiguration.standaloneLaneTopology());
+        return loadSnapshot(source, identities, CoreConfiguration.standaloneCapacities());
     }
 
     public static AccountBook loadSnapshot(
-            TradingCoreState source, IdIndex identities, LaneTopology topology) {
+            TradingCoreState source, IdIndex identities, CoreCapacities topology) {
         return loadSnapshot(source, identities, topology, CoreRuntimeConfiguration.standalone());
     }
 
     public static AccountBook loadSnapshot(
             TradingCoreState source,
             IdIndex identities,
-            LaneTopology topology,
+            CoreCapacities topology,
             CoreRuntimeConfiguration configuration) {
         CoreGuards.rejectIf(
                 source == null || identities == null, "source and identities are required");
@@ -262,7 +262,7 @@ public final class SnapshotLoader {
                                 orderId);
                 });
         validateClientIndex(source, accountBook, identities);
-        PositionUserIndex positionUserIndex = new PositionUserIndex(source, topology);
+        PositionUserIndex positionUserIndex = new PositionUserIndex(source);
         OpenInterestIndex openInterestIndex = new OpenInterestIndex(source);
         TriggerOrderIndex triggerOrderIndex = new TriggerOrderIndex(source);
         AlgoOrderIndex algoOrderIndex = new AlgoOrderIndex(source);

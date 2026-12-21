@@ -6,7 +6,7 @@ import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.PlaceOrderCommand;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderFundsReservation;
@@ -57,7 +57,7 @@ class OrderSlotReuseTest {
     @Test
     void authoritativeOrderWaitsForResponseRetirementBeforeReinitialization() {
         // 当前线程持有的独立账户 Lane，直接控制回收水位。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 最初由 Lane 准备的可回收权威订单对象。
         var first =
@@ -100,7 +100,7 @@ class OrderSlotReuseTest {
     @Test
     void reservationReuseWaitsForItsOrderFenceAndKeepsIndependentValuesStable() {
         // 当前线程持有的独立账户 Lane，直接控制回收水位。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 最初由 Lane 准备的可回收权威订单对象。
         var first =

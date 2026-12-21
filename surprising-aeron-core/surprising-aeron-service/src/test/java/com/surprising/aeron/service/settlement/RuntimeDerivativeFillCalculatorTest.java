@@ -58,7 +58,7 @@ class RuntimeDerivativeFillCalculatorTest {
         var systemFunds = new SystemFundsChange();
         DerivativeTradeSettlementService.apply(
                 accountBook,
-                accountBook.accountLaneForUser(order.userId()),
+                accountBook.accountsForUser(order.userId()),
                 identities,
                 instrument,
                 order,
@@ -119,7 +119,7 @@ class RuntimeDerivativeFillCalculatorTest {
             DerivativeTradeSettlementService.begin(
                     cursor,
                     batched,
-                    batched.accountLaneForUser(7),
+                    batched.accountsForUser(7),
                     instrument,
                     batched.order(11),
                     key,
@@ -133,7 +133,7 @@ class RuntimeDerivativeFillCalculatorTest {
                 for (long /* 当前四笔成交序列中的实际价格刻度。 */ price : new long[] {111, 109, 113, 107}) {
                     DerivativeTradeSettlementService.apply(
                             sequential,
-                            sequential.accountLaneForUser(7),
+                            sequential.accountsForUser(7),
                             identities,
                             instrument,
                             sequential.order(11),
@@ -151,7 +151,7 @@ class RuntimeDerivativeFillCalculatorTest {
                 assertThat(RuntimeSnapshotBuilder.capture(batched, 1))
                         .as("intermediate scalar state must not escape")
                         .isEqualTo(before);
-                cursor.publish(batched, batched.accountLaneForUser(7), key, null);
+                cursor.publish(batched, batched.accountsForUser(7), key, null);
             } finally {
                 cursor.clear();
             }
@@ -196,7 +196,7 @@ class RuntimeDerivativeFillCalculatorTest {
             DerivativeTradeSettlementService.begin(
                     cursor,
                     accountBook,
-                    accountBook.accountLaneForUser(7),
+                    accountBook.accountsForUser(7),
                     instrument,
                     accountBook.order(11),
                     key,
@@ -215,7 +215,7 @@ class RuntimeDerivativeFillCalculatorTest {
             DerivativeTradeSettlementService.begin(
                     cursor,
                     accountBook,
-                    accountBook.accountLaneForUser(7),
+                    accountBook.accountsForUser(7),
                     instrument,
                     accountBook.order(11),
                     key,
@@ -225,7 +225,7 @@ class RuntimeDerivativeFillCalculatorTest {
                     999);
             try {
                 cursor.applyNext(100, 2, true, new SystemFundsChange());
-                cursor.publish(accountBook, accountBook.accountLaneForUser(7), key, null);
+                cursor.publish(accountBook, accountBook.accountsForUser(7), key, null);
             } finally {
                 cursor.clear();
             }

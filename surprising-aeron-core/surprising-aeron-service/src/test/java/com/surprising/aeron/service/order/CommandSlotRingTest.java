@@ -10,12 +10,10 @@ import com.surprising.aeron.support.collection.PrimitiveLongChangeSet;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
-/**
- * 验证固定命令槽池的 Matcher 路由、Lane 位确认、普通结果首项保留、拒绝原因及挂起提交缓冲所有权。资金数据是用于容器转交的人工 posting，不执行真实账户扣减或财库守恒校验。
- */
+/** 验证固定命令槽池的 Matcher 路由、账户确认、普通结果首项保留、拒绝原因及挂起提交缓冲所有权。资金数据是用于容器转交的人工 posting，不执行真实账户扣减或财库守恒校验。 */
 class CommandSlotRingTest {
 
-    /** 即使 Lane 位已收齐，Matcher 路由未释放仍不能回收；错误分片释放拒绝，正确释放后相同低位新序号的路由必须为负一。 */
+    /** 即使 账户已收齐，Matcher 路由未释放仍不能回收；错误分片释放拒绝，正确释放后相同低位新序号的路由必须为负一。 */
     @Test
     void matcherRouteMustBeConsumedBeforeTheSequenceSlotCanBeReused() {
         // 当前固定容量命令槽池。
@@ -24,8 +22,8 @@ class CommandSlotRingTest {
         var context = ring.claim(1);
         context.claimMatcherSubmission(0);
         context.result(
-                new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(1), 1, 1);
-        context.completeLanes(1);
+                new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(1), true);
+        context.completeAccountCommit();
         assertThatThrownBy(() -> ring.release(1)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> context.releaseMatcherSubmission(1))
                 .isInstanceOf(IllegalStateException.class);
@@ -63,33 +61,22 @@ class CommandSlotRingTest {
         assertThat(builder.changedOrderIds()).containsExactly(202L);
     }
 
-    /** 要求先绑定事实才能加控制 Lane，只能并入合法位；确认控制位后原 Matcher 位仍需完成，重复/意外位及完成后再扩参与集合都被拒绝。 */
     @Test
-    void synchronousControlLanesCannotEraseMatcherParticipantsOrWeakenAckValidation() {
-        // 当前固定容量命令槽池。
-        var ring = new OrderCommandQueue.Pool(4);
-        // 当前已占用的命令槽。
-        var context = ring.claim(1);
-        assertThatThrownBy(() -> context.includeControlLanes(2, 15))
-                .isInstanceOf(IllegalStateException.class);
+    void controlChangesRequireAResultAndCannotReopenACommittedAccount() {
+        var context = new OrderCommandQueue.Pool(4).claim(1);
+        assertThatThrownBy(context::requireAccountCommit).isInstanceOf(IllegalStateException.class);
         context.result(
                 new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(1),
-                1,
-                15);
-        context.includeControlLanes(2, 15);
-        assertThat(context.expectedLaneMask()).isEqualTo(3);
-        assertThatThrownBy(() -> context.includeControlLanes(16, 15))
-                .isInstanceOf(IllegalStateException.class);
-        context.completeLanes(2);
-        assertThat(context.complete()).isFalse();
-        assertThatThrownBy(() -> context.completeLanes(2))
-                .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> context.completeLanes(4))
-                .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> context.includeControlLanes(4, 15))
-                .isInstanceOf(IllegalStateException.class);
-        context.completeLanes(1);
+                false);
         assertThat(context.complete()).isTrue();
+        context.requireAccountCommit();
+        assertThat(context.complete()).isFalse();
+        assertThat(context.accountRequired()).isTrue();
+        context.completeAccountCommit();
+        assertThat(context.complete()).isTrue();
+        assertThatThrownBy(context::completeAccountCommit)
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(context::requireAccountCommit).isInstanceOf(IllegalStateException.class);
     }
 
     /** 反射检查 OrderCommand 的直接声明字段里没有类型恰好为 CompletableFuture 的字段；不递归检查子对象或所有分配行为。 */
@@ -103,24 +90,20 @@ class CommandSlotRingTest {
                 .isFalse();
     }
 
-    /** 人工绑定两个非相邻 Lane 位，部分确认不完成、全部确认才可释放，检查掩码与原事实引用和池计数/峰值；释放后字段清空由实现执行，本项未再单独断言旧引用为空。 */
     @Test
-    void aggregatesExactlyOneAckPerExpectedLaneAndReleasesTheResultReference() {
+    void acceptsOneAccountCommitAndReleasesTheResultReference() {
         // 当前固定容量命令槽池。
         OrderCommandQueue.Pool ring = new OrderCommandQueue.Pool(4);
         // 当前已占用的命令槽。
         OrderCommand context = ring.claim(1);
-        // 人工撮合事实，绑定同一 Core 序号后用于 Lane 确认。
+        // 人工撮合事实，绑定同一 Core 序号后用于 账户确认。
         OrderMatchingResult.Control result =
                 new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(1);
-        context.result(result, 0b101, 0b1111);
-
-        context.completeLanes(0b001);
+        context.result(result, true);
         assertThat(context.complete()).isFalse();
-        context.completeLanes(0b100);
-
+        context.completeAccountCommit();
         assertThat(context.complete()).isTrue();
-        assertThat(context.completedLaneMask()).isEqualTo(0b101);
+        assertThat(context.accountCommitted()).isTrue();
         assertThat(context.matchingResult()).isSameAs(result);
         ring.release(1);
         assertThat(ring.inFlight()).isZero();
@@ -150,26 +133,25 @@ class CommandSlotRingTest {
         ring.discard(3);
     }
 
-    /** 确认一个预期位后，重复该位、意外位和超拓扑位都要求拒绝。 */
     @Test
-    void failsClosedForDuplicateUnexpectedOrOutOfRangeAck() {
-        // 当前已占用的命令槽。
-        OrderCommand context = new OrderCommandQueue.Pool(4).claim(1);
-        // 人工撮合事实，绑定同一 Core 序号后用于 Lane 确认。
-        OrderMatchingResult.Control result =
-                new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(1);
-        context.result(result, 0b11, 0b1111);
-        context.completeLanes(0b01);
-
-        assertThatThrownBy(() -> context.completeLanes(0b01))
+    void rejectsUnexpectedDuplicateAndOutOfSequenceCompletions() {
+        var context = new OrderCommandQueue.Pool(4).claim(1);
+        var result = new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(2);
+        assertThatThrownBy(context::completeAccountCommit)
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> context.result(result, true))
+                .isInstanceOf(IllegalStateException.class);
+        context.result(
+                new OrderMatchingResult.Control(true, "ACCEPTED").withCoreSequenceInPlace(1),
+                false);
+        assertThatThrownBy(context::completeAccountCommit)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("unexpected");
+        context.requireAccountCommit();
+        context.completeAccountCommit();
+        assertThatThrownBy(context::completeAccountCommit)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("duplicate");
-        assertThatThrownBy(() -> context.completeLanes(0b100))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("unexpected");
-        assertThatThrownBy(() -> context.completeLanes(0b1_0000))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("unexpected");
     }
 
     /** 在槽内首次保存撮合拒绝码并读取，第二个拒绝原因不能覆盖，最后丢弃槽。 */

@@ -3,7 +3,7 @@ package com.surprising.aeron.service.position;
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.support.collection.ImmutableLongArrayList;
@@ -253,7 +253,7 @@ public final class Position {
         private CloseCapacity() {}
 
         public static List<Long> conflictsFor(
-                AccountPartition lane,
+                AccountState lane,
                 long userId,
                 int symbolId,
                 long positionKey,

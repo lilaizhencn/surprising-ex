@@ -10,10 +10,10 @@ import org.eclipse.collections.api.block.procedure.primitive.LongProcedure;
 import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
-/** 一个账户分片的客户订单身份行表、正向客户订单映射及订单到客户别名的反向索引。跨线程监控只读发布数量，不直接读取行表。 */
+/** 账户的客户订单身份行表、正向客户订单映射及订单到客户别名的反向索引。跨线程监控只读发布数量，不直接读取行表。 */
 @Accessors(fluent = true, chain = false)
 public final class ClientOrderIdRegistry {
-    @lombok.NonNull private final AccountPartition lane;
+    @lombok.NonNull private final AccountState lane;
     final LongObjectHashMap<Long2LongHashMap> clientOrderIndex;
     @Getter final OrderKeyIndex clientKeysByOrderId = new OrderKeyIndex();
     private final Long2LongHashMap rowsByKey = new Long2LongHashMap(16, 0.65f, 0);
@@ -32,11 +32,11 @@ public final class ClientOrderIdRegistry {
     private long unlinkingOrderId;
     private final LongProcedure unlinkClientOrder = this::unlinkClientOrder;
 
-    public ClientOrderIdRegistry(AccountPartition lane) {
+    public ClientOrderIdRegistry(AccountState lane) {
         this(lane, 16);
     }
 
-    public ClientOrderIdRegistry(AccountPartition lane, int initialEntityCapacity) {
+    public ClientOrderIdRegistry(AccountState lane, int initialEntityCapacity) {
         this.lane = java.util.Objects.requireNonNull(lane, "lane");
         this.clientOrderIndex = new LongObjectHashMap<>(initialEntityCapacity);
     }
@@ -169,7 +169,7 @@ public final class ClientOrderIdRegistry {
         publishedCount--;
     }
 
-    /** 账户分片拥有的订单到客户身份别名反向索引。 */
+    /** 账户拥有的订单到客户身份别名反向索引。 */
     public static final class OrderKeyIndex {
         private final Long2LongHashMap single = new Long2LongHashMap(-1);
         private final Long2ObjectHashMap<LongHashSet> multiple = new Long2ObjectHashMap<>();

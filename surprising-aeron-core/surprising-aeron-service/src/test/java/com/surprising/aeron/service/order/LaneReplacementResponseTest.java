@@ -56,7 +56,7 @@ class LaneReplacementResponseTest {
             runtime.setMetadata(ProductLine.LINEAR_PERPETUAL, 0);
             runtime.putOrder(order(11, false));
             // 用户七所属的权威账户 Lane
-            var lane = runtime.accountLaneForUser(7);
+            var lane = runtime.accountsForUser(7);
             // 当前可复用的单笔或改单 Lane 结果目标
             var target = new OrderCommand.LaneResultTarget();
             // 当前测试响应槽分配器
@@ -64,7 +64,7 @@ class LaneReplacementResponseTest {
             target.bind(11, 12, 槽池);
             com.surprising.aeron.service.order.OrderResultTarget.capture(
                     target,
-                    new com.surprising.aeron.service.core.change.AccountPartitionCommit.Delta(),
+                    new com.surprising.aeron.service.core.change.AccountCommit.Delta(),
                     identities,
                     lane);
             assertThat(target.resultPrepared(0)).isTrue();
@@ -82,7 +82,7 @@ class LaneReplacementResponseTest {
             target.resultOrder(0, order(11, true), "1");
             com.surprising.aeron.service.order.OrderResultTarget.capture(
                     target,
-                    new com.surprising.aeron.service.core.change.AccountPartitionCommit.Delta(),
+                    new com.surprising.aeron.service.core.change.AccountCommit.Delta(),
                     identities,
                     lane);
             view =

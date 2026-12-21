@@ -46,8 +46,7 @@ public final class DirectOrderCommand {
     @Getter(value = AccessLevel.PACKAGE)
     private CoreResultCode resultCode;
 
-    @Getter @Setter
-    private com.surprising.aeron.service.core.change.AccountPartitionCommit commitEvent;
+    @Getter @Setter private com.surprising.aeron.service.core.change.AccountCommit commitEvent;
 
     @Getter private boolean finalizationPrepared;
     private final FundingControlContinuation fundingControl = new FundingControlContinuation();
@@ -220,9 +219,7 @@ public final class DirectOrderCommand {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareMutation(
                 userId, mutation, triggerOrderId, arg1, arg2, arg3, flag, text);
-        owner.accountBook()
-                .dispatchControlLanes(
-                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        owner.accountBook().dispatchControl(triggerControl);
         controlWork = triggerControl;
     }
 
@@ -235,9 +232,7 @@ public final class DirectOrderCommand {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareTriggerUpsert(
                 userId, trigger, symbolId, positionKey, instrumentSettled);
-        owner.accountBook()
-                .dispatchControlLanes(
-                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        owner.accountBook().dispatchControl(triggerControl);
         controlWork = triggerControl;
     }
 
@@ -252,9 +247,7 @@ public final class DirectOrderCommand {
         triggerControl.prepareTriggerUpsert(
                 userId, first, symbolId, positionKey, instrumentSettled);
         triggerControl.secondTrigger = second;
-        owner.accountBook()
-                .dispatchControlLanes(
-                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        owner.accountBook().dispatchControl(triggerControl);
         controlWork = triggerControl;
     }
 
@@ -262,9 +255,7 @@ public final class DirectOrderCommand {
             long userId, CoreAlgoOrderCommand algo, int symbolId, long clusterTimestamp) {
         CoreGuards.rejectStateIf(controlWork != null, "command already has pending work");
         triggerControl.prepareAlgoUpsert(userId, algo, symbolId, clusterTimestamp);
-        owner.accountBook()
-                .dispatchControlLanes(
-                        1L << owner.accountBook().topology().accountLaneId(userId), triggerControl);
+        owner.accountBook().dispatchControl(triggerControl);
         controlWork = triggerControl;
     }
 
@@ -428,7 +419,8 @@ public final class DirectOrderCommand {
     }
 
     /** 触发单和算法单直接命令共用的固定槽：账户 Lane 执行变更，Owner 再轮询并收集结果。 */
-    private final class TriggerControlContinuation implements BooleanSupplier, IntFunction<Object> {
+    private final class TriggerControlContinuation
+            implements BooleanSupplier, java.util.function.Supplier<Object> {
         private static final byte MUTATION = 1;
         private static final byte TRIGGER_UPSERT = 2;
         private static final byte ALGO_UPSERT = 3;
@@ -502,7 +494,7 @@ public final class DirectOrderCommand {
         }
 
         @Override
-        public Object apply(int ignoredLaneId) {
+        public Object get() {
             var accountBook = owner.accountBook();
             return switch (kind) {
                 case MUTATION ->
@@ -572,11 +564,8 @@ public final class DirectOrderCommand {
 
         @Override
         public boolean getAsBoolean() {
-            if (!owner.accountBook().pollControlLanes()) return false;
-            Object result =
-                    owner.accountBook()
-                            .controlLaneResult(
-                                    owner.accountBook().topology().accountLaneId(userId));
+            if (!owner.accountBook().pollControl()) return false;
+            Object result = owner.accountBook().controlResult();
             if (kind == MUTATION) {
                 if (Boolean.TRUE.equals(result)) owner.requestCommitPublication();
             } else if (kind == TRIGGER_UPSERT) {

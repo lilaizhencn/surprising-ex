@@ -10,17 +10,17 @@ import lombok.Setter;
 /** 接收 surprising.aeron 下的启动配置，并把它们组装成一个节点可直接使用的配置对象。 */
 @Getter
 public class CoreConfiguration {
-    @Setter private int matcherWindowSize = LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE;
-    @Setter private int matchingCompletionCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
-    @Setter private int accountLaneQueueCapacity = LaneTopology.DEFAULT_QUEUE_CAPACITY;
+    @Setter private int matcherWindowSize = CoreCapacities.DEFAULT_MATCHER_WINDOW_SIZE;
+    @Setter private int matchingCompletionCapacity = CoreCapacities.DEFAULT_QUEUE_CAPACITY;
+    @Setter private int accountLaneQueueCapacity = CoreCapacities.DEFAULT_QUEUE_CAPACITY;
 
-    public LaneTopology laneTopology() {
-        return new LaneTopology(
+    public CoreCapacities coreCapacities() {
+        return new CoreCapacities(
                 matcherWindowSize, matchingCompletionCapacity, accountLaneQueueCapacity);
     }
 
-    public static LaneTopology standaloneLaneTopology() {
-        return CoreConfigLoader.fromSystemProperties().coreConfiguration().laneTopology();
+    public static CoreCapacities standaloneCapacities() {
+        return CoreConfigLoader.fromSystemProperties().coreConfiguration().coreCapacities();
     }
 
     private String productLine;

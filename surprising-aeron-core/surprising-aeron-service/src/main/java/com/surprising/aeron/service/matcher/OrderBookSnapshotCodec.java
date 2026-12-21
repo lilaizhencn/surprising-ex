@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
@@ -95,7 +95,7 @@ public final class OrderBookSnapshotCodec {
         }
     }
 
-    public static OrderBookSnapshot decode(byte[] encoded, LaneTopology deploymentTopology) {
+    public static OrderBookSnapshot decode(byte[] encoded, CoreCapacities deploymentTopology) {
         if (encoded != null && encoded.length > HARD_MAX_SNAPSHOT_BYTES) {
             throw new ProtocolException("matcher snapshot exceeds maximum size");
         }
@@ -119,7 +119,7 @@ public final class OrderBookSnapshotCodec {
             if (input.readInt() != 1 || input.readInt() != 1)
                 throw new ProtocolException("multi-partition matcher snapshots are unsupported");
             input.readLong(); // 单分区的旧路由种子不影响归属。
-            LaneTopology topology = deploymentTopology;
+            CoreCapacities topology = deploymentTopology;
             long snapshotId = input.readLong();
             long coreSequence = input.readLong();
             long matcherSequence = input.readLong();

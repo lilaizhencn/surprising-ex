@@ -7,25 +7,20 @@ import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
-/** 一次风险快照或 ADL 候选查询的线程交接对象：Owner 固定市场输入，Ledger 选择有界路由，各账户 Lane 读取自己的状态，最后完成的 Lane 合并并编码响应。 */
+/** 按已捕获的市场输入查询风险快照或 ADL 候选。 */
 final class RiskAccountQuery
         extends java.util.concurrent.CompletableFuture<CoreQueryService.QueryResult>
-        implements AccountLaneCommand, Function<AccountPartition, Void> {
+        implements AccountTask, Function<AccountState, Void> {
     private final TradingCore owner;
     private final long commandCount, requestedUser;
-    private long laneMask;
     private long[] users, positionKeys;
-    private boolean accountsDispatched;
     private final String asset;
     private final int limit;
     private final MarketInputs markets;
-    private final List<ArrayList<CoreRiskSnapshotView>> riskResults;
-    private final List<ArrayList<CoreAdlCandidateView>> adlResults;
-    private final CoreResultCode[] failures;
-    private final AtomicLong completedLaneMask = new AtomicLong();
+    private final ArrayList<CoreRiskSnapshotView> riskResults;
+    private final ArrayList<CoreAdlCandidateView> adlResults;
 
     static RiskAccountQuery prepare(TradingCore owner, CoreMessage message) {
         String asset = null;
@@ -60,14 +55,8 @@ final class RiskAccountQuery
         this.asset = asset;
         this.limit = limit;
         this.markets = markets;
-        int count = owner.accountBook().topology().accountLaneCount();
-        failures = new CoreResultCode[count];
-        riskResults = new ArrayList<>(count);
-        adlResults = new ArrayList<>(count);
-        for (int lane = 0; lane < count; lane++) {
-            riskResults.add(new ArrayList<>());
-            adlResults.add(new ArrayList<>(Math.min(limit, 64)));
-        }
+        riskResults = new ArrayList<>();
+        adlResults = new ArrayList<>(Math.min(limit, 64));
         resolveRoutes();
     }
 
@@ -91,9 +80,8 @@ final class RiskAccountQuery
                                     route.userId(), route.instrumentId(), route.positionSide());
                 }
             }
-            for (long user : users)
-                laneMask |= owner.accountBook().topology().accountLaneMask(user);
-            if (laneMask == 0) complete(CoreQueryService.QueryResult.encoded(completedResponse()));
+            if (users.length == 0)
+                complete(CoreQueryService.QueryResult.encoded(completedResponse()));
         } catch (QueryTooLargeException failure) {
             failRoutes(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
         } catch (IllegalArgumentException failure) {
@@ -105,31 +93,12 @@ final class RiskAccountQuery
         complete(CoreQueryService.QueryResult.encoded(rejected(code)));
     }
 
-    boolean dispatchAccounts() {
-        if (accountsDispatched) return true;
-        accountsDispatched = isDone() || owner.accountBook().dispatchAccountQuery(laneMask, this);
-        return accountsDispatched;
-    }
-
     @Override
-    public void execute(AccountPartition lane) {
-        try {
-            owner.accountBook().readAccountLane(lane, this);
-        } catch (QueryTooLargeException failure) {
-            failures[lane.laneId()] = CoreResultCode.QUERY_RESPONSE_TOO_LARGE;
-        } catch (IllegalArgumentException failure) {
-            failures[lane.laneId()] = CoreResultCode.INVALID_COMMAND;
-        }
-        long bit = 1L << lane.laneId();
-        long previous, complete;
-        do {
-            previous = completedLaneMask.get();
-            complete = previous | bit;
-            CoreGuards.rejectStateIf((previous & bit) != 0, "risk query Lane completed twice");
-        } while (!completedLaneMask.compareAndSet(previous, complete));
-        if (complete != laneMask) return;
+    public void execute(AccountState lane) {
+        if (isDone()) return;
         CoreResponse response;
         try {
+            owner.accountBook().readAccountLane(lane, this);
             response = completedResponse();
         } catch (QueryTooLargeException failure) {
             response = rejected(CoreResultCode.QUERY_RESPONSE_TOO_LARGE);
@@ -140,12 +109,12 @@ final class RiskAccountQuery
     }
 
     @Override
-    public Void apply(AccountPartition lane) {
-        var topology = owner.accountBook().topology();
+    public Void apply(AccountState lane) {
+
         if (positionKeys == null) {
-            var result = riskResults.get(lane.laneId());
+            var result = riskResults;
             for (long user : users) {
-                if (topology.accountLaneId(user) != lane.laneId()) continue;
+                AccountBook.requireUserId(user);
                 var rows =
                         RiskQueries.userSnapshots(
                                 owner.accountBook(), owner.identities(), user, markets);
@@ -154,9 +123,9 @@ final class RiskAccountQuery
                 result.addAll(rows);
             }
         } else {
-            var result = adlResults.get(lane.laneId());
+            var result = adlResults;
             for (int index = 0; index < users.length; index++) {
-                if (topology.accountLaneId(users[index]) != lane.laneId()) continue;
+                AccountBook.requireUserId(users[index]);
                 var candidate =
                         RiskQueries.adlCandidate(
                                 owner.accountBook(),
@@ -172,24 +141,16 @@ final class RiskAccountQuery
     }
 
     CoreResponse completedResponse() {
-        for (CoreResultCode failure : failures) if (failure != null) return rejected(failure);
         byte[] encoded;
         if (positionKeys == null) {
-            int count = 0;
-            for (var rows : riskResults) count = Math.addExact(count, rows.size());
-            if (count > OperationalQueries.MAX_QUERY_ENTITIES) throw new QueryTooLargeException();
-            var result = new ArrayList<CoreRiskSnapshotView>(count);
-            for (var rows : riskResults) result.addAll(rows);
+            var result = riskResults;
             result.sort(
                     Comparator.comparingLong(CoreRiskSnapshotView::userId)
                             .thenComparing(CoreRiskSnapshotView::instrumentId)
                             // 用户及币对相同时用于比较持仓腿枚举顺序的风险快照项。
                             .thenComparingInt(value -> value.positionSide().ordinal()));
             encoded = CoreRiskQueryCodec.encode(result);
-        } else
-            encoded =
-                    CoreAdlQueryCodec.encodeCandidates(
-                            RiskQueries.mergeAdlCandidates(adlResults, limit));
+        } else encoded = CoreAdlQueryCodec.encodeCandidates(adlResults);
         return new CoreResponse(ResponseStatus.OK, commandCount, encoded);
     }
 

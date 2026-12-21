@@ -21,8 +21,8 @@ public final class IdIndex {
 
     private LookupScratch lookupScratch() {
         if (Thread.currentThread() == owner) return ownerLookupScratch;
-        AccountPartition lane =
-                clientRuntime == null ? null : clientRuntime.currentLaneCommandScope();
+        AccountState lane =
+                clientRuntime == null ? null : clientRuntime.currentAccountCommandScope();
         return lane == null ? new LookupScratch() : lane.identityLookupScratch();
     }
 
@@ -74,16 +74,6 @@ public final class IdIndex {
     private final org.eclipse.collections.impl.map.mutable.primitive.IntIntHashMap symbolIds =
             new org.eclipse.collections.impl.map.mutable.primitive.IntIntHashMap();
     private volatile String[] symbols = new String[16];
-    private LaneTopology clientTopology;
-
-    public IdIndex() {
-        this(CoreConfiguration.standaloneLaneTopology());
-    }
-
-    public IdIndex(LaneTopology topology) {
-        clientTopology = java.util.Objects.requireNonNull(topology, "topology");
-    }
-
     private AccountBook clientRuntime;
 
     public void bindClientLanes(AccountBook accountBook) {
@@ -91,25 +81,22 @@ public final class IdIndex {
         java.util.Objects.requireNonNull(accountBook, "runtime");
         CoreGuards.rejectStateIf(
                 clientRuntime != null, "client identities require one passive runtime binding");
-        clientTopology = accountBook.topology();
         clientRuntime = accountBook;
     }
 
-    private AccountPartition clientLane(long userId) {
+    private AccountState clientLane(long userId) {
         CoreGuards.rejectStateIf(clientRuntime == null, "client identity requires a runtime");
-        return clientRuntime.accountLaneForUserReadOnly(userId);
+        return clientRuntime.readableAccountsForUser(userId);
     }
 
     private ClientOrderIdRegistry clientTable(long userId) {
         return clientLane(userId).clientIdentities();
     }
 
-    private ClientOrderIdRegistry clientTable(AccountPartition lane, long userId) {
+    private ClientOrderIdRegistry clientTable(AccountState lane, long userId) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(
-                lane.laneId() != clientTopology.accountLaneId(userId)
-                        || clientRuntime == null
-                        || clientRuntime.accountLane(lane.laneId()) != lane,
+                clientRuntime == null || clientRuntime.readableAccountsForUser(userId) != lane,
                 "client identity crossed account Lane");
         return lane.clientIdentities();
     }
@@ -161,7 +148,7 @@ public final class IdIndex {
         return positionEntry(lookupScratch(), key);
     }
 
-    private PositionEntry positionEntry(AccountPartition lane, long key) {
+    private PositionEntry positionEntry(AccountState lane, long key) {
         return positionEntry(lane.identityLookupScratch(), key);
     }
 
@@ -308,7 +295,7 @@ public final class IdIndex {
         return key;
     }
 
-    public long prepareClientKeyInLane(AccountPartition lane, long userId, String clientOrderId) {
+    public long prepareClientKeyInLane(AccountState lane, long userId, String clientOrderId) {
         ClientOrderIdRegistry table = clientTable(lane, userId);
         long key = clientKeyOrZero(userId, clientOrderId);
         if (key == 0) return 0;
@@ -322,7 +309,7 @@ public final class IdIndex {
     }
 
     public void rollbackClientKeyInLane(
-            AccountPartition lane, long userId, String clientOrderId, long preparedKey) {
+            AccountState lane, long userId, String clientOrderId, long preparedKey) {
         ClientOrderIdRegistry table = clientTable(lane, userId);
         if (preparedKey != 0) table.rollback(clientKeyValue(preparedKey), userId, clientOrderId);
     }
@@ -332,12 +319,10 @@ public final class IdIndex {
     }
 
     public long findPositionKeyValueInLane(
-            AccountPartition lane, long userId, CoreInstrument instrument, CorePositionSide side) {
+            AccountState lane, long userId, CoreInstrument instrument, CorePositionSide side) {
         lane.assertOwner();
         CoreGuards.rejectStateIf(
-                lane.laneId() != clientTopology.accountLaneId(userId)
-                        || instrument == null
-                        || side == null,
+                userId <= 0 || lane.laneId() != 0 || instrument == null || side == null,
                 "position identity crossed account Lane");
         long key = positionIdentityKey(userId, instrument.instrumentId(), side);
         PositionEntry entry = positionEntry(lane, key);
@@ -351,7 +336,7 @@ public final class IdIndex {
         return table.find(key, userId, clientOrderId);
     }
 
-    public long findClientKeyValueInLane(AccountPartition lane, long userId, String clientOrderId) {
+    public long findClientKeyValueInLane(AccountState lane, long userId, String clientOrderId) {
         ClientOrderIdRegistry table = clientTable(lane, userId);
         long key = clientKeyOrZero(userId, clientOrderId);
         return key == 0 ? 0 : table.find(key, userId, clientOrderId);
@@ -363,7 +348,7 @@ public final class IdIndex {
         return table.name(clientKey, userId);
     }
 
-    public void releaseClientKeyInLane(AccountPartition lane, long userId, long clientKey) {
+    public void releaseClientKeyInLane(AccountState lane, long userId, long clientKey) {
         clientTable(lane, userId).release(clientKey, userId);
     }
 
@@ -427,14 +412,11 @@ public final class IdIndex {
     }
 
     public long retainPositionInLane(
-            AccountPartition lane,
-            long key,
-            long userId,
-            String instrumentId,
-            CorePositionSide side) {
+            AccountState lane, long key, long userId, String instrumentId, CorePositionSide side) {
         lane.assertOwner();
         CoreGuards.rejectIf(
-                clientTopology.accountLaneId(userId) != lane.laneId()
+                userId <= 0
+                        || lane.laneId() != 0
                         || CoreGuards.isBlank(instrumentId)
                         || side == null,
                 "position identity belongs to another Lane");
@@ -550,12 +532,11 @@ public final class IdIndex {
         return key;
     }
 
-    public long preparedPositionKey(AccountPartition lane, Order order) {
+    public long preparedPositionKey(AccountState lane, Order order) {
         lane.assertOwner();
         long userId = order.userId();
         CoreGuards.rejectStateIf(
-                lane.laneId() != clientTopology.accountLaneId(userId),
-                "position identity crossed account Lane");
+                userId <= 0 || lane.laneId() != 0, "position identity crossed account Lane");
         long key = order.positionIdentityKey();
         PositionEntry entry = positionEntry(lane, key);
         CoreGuards.rejectStateIf(
@@ -596,13 +577,9 @@ public final class IdIndex {
 
     public int clientIdentityCount() {
         assertOwner();
-        int count = 0;
-        if (clientRuntime == null) return 0;
-        for (int laneIndex = 0; laneIndex < clientRuntime.accountLaneCount(); laneIndex++) {
-            AccountPartition lane = clientRuntime.accountLane(laneIndex);
-            count = Math.addExact(count, lane.clientIdentities().publishedCount());
-        }
-        return count;
+        return clientRuntime == null
+                ? 0
+                : clientRuntime.accounts().clientIdentities().publishedCount();
     }
 
     public void releasePositionKey(long positionKey) {

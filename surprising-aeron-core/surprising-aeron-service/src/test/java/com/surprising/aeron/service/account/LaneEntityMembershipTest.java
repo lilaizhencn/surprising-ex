@@ -22,7 +22,8 @@ class LaneEntityMembershipTest {
             state.putOrder(CoreStateTestFixtures.order(Long.MAX_VALUE, 8, 1, 2));
             state.putReservation(CoreStateTestFixtures.reservation(Long.MAX_VALUE, 8, 3, 17));
             // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
-            var lane = state.onLane(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
+            var lane =
+                    state.withUserAccount(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
             // 用户七的活跃订单编号集合，核对原成员与回滚后的成员。
             var orders = lane.orderCheckOrderIndex.activeOrderIdsByUser.get(7);
             // 用户七的预留编号集合或导出副本，分别用于底层复用和成员断言。
@@ -82,9 +83,10 @@ class LaneEntityMembershipTest {
                 state.putReservation(CoreStateTestFixtures.reservation(id, 7, 3, 5));
             }
             // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
-            var lane = state.onLane(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
+            var lane =
+                    state.withUserAccount(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
             state.clearChangedKeys();
-            state.onLane(
+            state.withUserAccount(
                     7L, /* 执行待回滚修改的 Lane 回调参数，本测试通过外层 state 发起操作，不读取此参数。 */
                     current -> {
                         state.replaceOrder(
@@ -137,7 +139,8 @@ class LaneEntityMembershipTest {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
             state.putUser(new UserAccount(7));
             // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
-            var lane = state.onLane(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
+            var lane =
+                    state.withUserAccount(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
             AccountBook.putClientOrderIndex(lane, 7, 91, 11);
             // 用户七客户身份键到订单编号的原语映射表。
             var clients = lane.clientIdentities.clientOrderIndex.get(7);
@@ -156,7 +159,7 @@ class LaneEntityMembershipTest {
     void pendingSequenceAndClientTablesSurviveUniqueIdChurnWithoutLosingLiveEntries()
             throws Exception {
         // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 始终保留、金额为十三的预留权威记录。
         var held = CoreStateTestFixtures.reservation(1, 7, 3, 13);
@@ -211,7 +214,8 @@ class LaneEntityMembershipTest {
         try (/* 本场景独立的交易运行时，测试结束时自动关闭工作资源。 */ var state = new AccountBook()) {
             state.putUser(new UserAccount(7));
             // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
-            var lane = state.onLane(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
+            var lane =
+                    state.withUserAccount(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
             AccountBook.putClientOrderIndex(lane, 7, 91, 11);
             AccountBook.putClientOrderIndex(lane, 7, 92, 12);
             state.clearChangedKeys();
@@ -245,7 +249,8 @@ class LaneEntityMembershipTest {
             state.putUser(new UserAccount(7));
             state.putPosition(11, position(7, 1, 10));
             // 用户七实际所属的账户 Lane，检查其权威表和成员索引。
-            var lane = state.onLane(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
+            var lane =
+                    state.withUserAccount(7L, /* onLane 回调收到的所属 Lane，这里原样返回以便断言。 */ value -> value);
             // 用户全部持仓键集合，包含仍保留的零仓位记录。
             var all = lane.orderCheckOrderIndex.positionKeysByUser.get(7);
             // 合约一按用户分组的非零持仓键索引。

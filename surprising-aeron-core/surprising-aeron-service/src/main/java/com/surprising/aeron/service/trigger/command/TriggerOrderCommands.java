@@ -4,6 +4,7 @@ import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.InstrumentId;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.index.TriggerOrderIndex;
 import com.surprising.aeron.service.order.*;
@@ -327,16 +328,12 @@ public final class TriggerOrderCommands {
         private void submitMutation(long userId) {
             reusableMutation.userId = userId;
             pending = reusableMutation;
-            owner.accountBook()
-                    .dispatchControlLanes(
-                            1L << owner.accountBook().topology().accountLaneId(userId),
-                            reusableMutation);
+            owner.accountBook().dispatchControl(reusableMutation);
         }
 
         /** 扫描页复用的账户任务：同一对象分别承担 Lane 操作和 Owner 完成轮询，使用前明确准备一种任务。 */
         private final class ScanMutation
-                implements java.util.function.BooleanSupplier,
-                        java.util.function.IntFunction<Object> {
+                implements java.util.function.BooleanSupplier, java.util.function.Supplier<Object> {
             private static final byte EXPIRE = 1, TRAILING = 2, SIBLINGS = 3;
             private byte kind;
             private long userId, triggerId, arg1, arg2, arg3, cursor, next;
@@ -446,17 +443,14 @@ public final class TriggerOrderCommands {
             }
 
             @Override
-            public Object apply(int ignoredLaneId) {
+            public Object get() {
                 return applyMutation();
             }
 
             @Override
             public boolean getAsBoolean() {
-                if (!owner.accountBook().pollControlLanes()) return false;
-                Object result =
-                        owner.accountBook()
-                                .controlLaneResult(
-                                        owner.accountBook().topology().accountLaneId(userId));
+                if (!owner.accountBook().pollControl()) return false;
+                Object result = owner.accountBook().controlResult();
                 if (Boolean.TRUE.equals(result)) owner.requestCommitPublication();
                 if (kind == SIBLINGS) finishSiblings();
                 return true;
@@ -829,11 +823,10 @@ public final class TriggerOrderCommands {
 
     /** 触发子单准入的复用续步：必要时先查询唯一账本，再派发所属账户 Lane 完成触发认领和冻结，Owner 收集回执后交撮合。 */
     private final class TriggerExecutionContinuation
-            implements java.util.function.BooleanSupplier, java.util.function.IntFunction<Object> {
+            implements java.util.function.BooleanSupplier, java.util.function.Supplier<Object> {
         private com.surprising.aeron.model.CoreTriggerOrderState trigger;
         private long triggerId, triggerSequence, price, triggeredAt, childSequence, childOrderId;
         private UUID commandId;
-        private int laneId;
         private int baseAssetId, quoteAssetId, settleAssetId;
         private com.surprising.aeron.service.order.OrderCheckService.Context decision;
         private long openInterest;
@@ -879,12 +872,12 @@ public final class TriggerOrderCommands {
                     cancelOco
                             ? owner.triggerOrderIndex().ocoSiblingsDescending(route)
                             : it.unimi.dsi.fastutil.longs.LongSortedSets.EMPTY_SET;
-            laneId = owner.accountBook().topology().accountLaneId(route.userId());
+            AccountBook.requireUserId(route.userId());
             return this;
         }
 
         @Override
-        public Object apply(int ignoredLaneId) {
+        public Object get() {
             trigger =
                     executableTrigger(
                             owner.accountBook().triggerOrder(triggerId),
@@ -974,11 +967,11 @@ public final class TriggerOrderCommands {
         @Override
         public boolean getAsBoolean() {
             if (!accountDispatched) {
-                owner.accountBook().dispatchControlLanes(1L << laneId, this);
+                owner.accountBook().dispatchControl(this);
                 accountDispatched = true;
             }
-            if (!owner.accountBook().pollControlLanes()) return false;
-            var result = owner.accountBook().controlLaneResult(laneId);
+            if (!owner.accountBook().pollControl()) return false;
+            var result = owner.accountBook().controlResult();
             owner.requestCommitPublication();
             if (result != null) {
                 var receipt = (com.surprising.aeron.service.order.Order) result;

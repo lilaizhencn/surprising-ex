@@ -47,7 +47,7 @@ class RuntimeIndexedChangeBufferTest {
         prepared.setAccessible(true);
         for (/* 当前源缓冲交接和 Owner 清理的轮次。 */ int round = 0; round < 3; round++) {
             for (/* 本次填充或核对的连续业务键下标。 */ int i = 0; i < 100; i++) lane.put(i, "value");
-            owner.adopt(0, lane);
+            owner.adopt(lane);
             assertThat(lane.isEmpty()).isTrue();
             assertThat((Object[]) prepared.get(lane)).isEmpty();
             for (/* 本次填充或核对的连续业务键下标。 */ int i = 0; i < 100; i++)

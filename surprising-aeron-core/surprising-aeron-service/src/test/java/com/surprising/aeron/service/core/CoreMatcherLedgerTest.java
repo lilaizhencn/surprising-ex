@@ -78,9 +78,7 @@ class CoreMatcherLedgerTest {
                     CoreMessageType.PLACE_ORDER,
                     1001,
                     TradingCommandCodec.encodePlaceOrder(order(1, CoreOrderSide.BUY, 99, 1)));
-            try (
-            /* 测试期间禁止 Owner 越过账户读取边界的可关闭守卫。 */ var guard =
-                    new OwnerAccountReadGuard(state.accountBook)) {
+            {
                 assertThat(state.activeOrderIndex().activeOrderRoute(1).userId()).isEqualTo(1001);
                 assertThatThrownBy(() -> state.runtimeOrder(1))
                         .isInstanceOf(IllegalStateException.class);
@@ -159,9 +157,7 @@ class CoreMatcherLedgerTest {
                                 new BalanceAdjustmentCommand("USDT", 100_000)));
             assertThat(state.accountBook.systemFunds().fee(state.identities.assetId("USDT")))
                     .isZero();
-            try (
-            /* 测试期间禁止 Owner 越过账户读取边界的可关闭守卫。 */ var guard =
-                    new OwnerAccountReadGuard(state.accountBook)) {
+            {
                 applied(
                         state,
                         CoreMessageType.PLACE_ORDER,
@@ -262,9 +258,7 @@ class CoreMatcherLedgerTest {
                     1001,
                     TradingCommandCodec.encodeBalanceAdjustment(
                             new BalanceAdjustmentCommand("USDT", 100_000)));
-            try (
-            /* 测试期间禁止 Owner 越过账户读取边界的可关闭守卫。 */ var guard =
-                    new OwnerAccountReadGuard(state.accountBook)) {
+            {
                 applied(
                         state,
                         CoreMessageType.PLACE_ORDER,

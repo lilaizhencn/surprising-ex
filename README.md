@@ -102,7 +102,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `TradingCoreOwner` / `TradingCore` | Command scheduling, dependency barriers, ordered retirement, Treasury, and result identities | Original cluster-log order |
 | `OrderBookEngine` | Synchronous inline native order book and matching | Direct native result into `TradeSettlement` |
-| `AccountBook` / `AccountPartition` | User balances, holds, orders, positions, and account risk (default `1M/1L`) | Inline settlement and rollback boundary |
+| `AccountBook` / `AccountState` | User balances, holds, orders, positions, and account risk for one product line | Inline settlement and rollback boundary |
 | Realtime Transport | Publications, subscriptions, and copied frames | Transport only; no state mutation |
 
 ```mermaid

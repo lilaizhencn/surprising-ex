@@ -12,19 +12,17 @@ class RuntimeExecutionScopeTest {
     @Test
     void nestedScopeCannotOverwriteTheOwnerScope() {
         try (var book = new AccountBook()) {
-            book.dispatchControlLanes(
-                    1,
-                    id -> {
-                        var lane = book.currentLaneCommandScope();
-                        assertThat(lane).isSameAs(book.accountLane(0));
-                        assertThatThrownBy(() -> book.inLaneCommandScope(lane, ignored -> null))
-                                .isInstanceOf(IllegalStateException.class);
-                        assertThat(book.currentLaneCommandScope()).isSameAs(lane);
-                        return id;
-                    });
-            assertThat(book.pollControlLanes()).isTrue();
-            assertThat(book.controlLaneResult(0)).isEqualTo(0);
-            assertThat(book.currentLaneCommandScope()).isNull();
+            book.dispatchControl(() -> {
+                var lane = book.currentAccountCommandScope();
+                assertThat(lane).isSameAs(book.accounts());
+                assertThatThrownBy(() -> book.inAccountCommandScope(lane, ignored -> null))
+                        .isInstanceOf(IllegalStateException.class);
+                assertThat(book.currentAccountCommandScope()).isSameAs(lane);
+                return 0;
+            });
+            assertThat(book.pollControl()).isTrue();
+            assertThat(book.controlResult()).isEqualTo(0);
+            assertThat(book.currentAccountCommandScope()).isNull();
         }
     }
 
@@ -34,18 +32,19 @@ class RuntimeExecutionScopeTest {
         try (
         /* 当前生产拓扑的测试运行时，用例退出时自动关闭 */ var accountBook =
                 new AccountBook(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
+                        com.surprising.aeron.service.core.CoreStateTestFixtures
+                                .DEFAULT_CAPACITIES)) {
             // 把普通读取线程的断言异常带回 Owner 测试线程的原子槽
             var failure = new AtomicReference<Throwable>();
-            accountBook.inLaneCommandScope(
-                    accountBook.accountLane(0), /* Owner 当前临时作用域所属 Lane，用于核对退出前没有被其他线程覆盖 */
+            accountBook.inAccountCommandScope(
+                    accountBook.accounts(), /* Owner 当前临时作用域所属 Lane，用于核对退出前没有被其他线程覆盖 */
                     lane -> {
                         // 在 Owner 作用域仍活跃时创建的普通平台线程，不应继承任何业务权限
                         Thread reader =
                                 Thread.ofPlatform()
                                         .start(() -> {
                                             try {
-                                                assertThat(accountBook.currentLaneCommandScope())
+                                                assertThat(accountBook.currentAccountCommandScope())
                                                         .isNull();
                                                 assertThat(
                                                                 accountBook
@@ -54,7 +53,7 @@ class RuntimeExecutionScopeTest {
                                                 assertThatThrownBy(accountBook::assertOwner)
                                                         .isInstanceOf(IllegalStateException.class);
                                                 assertThatThrownBy(() ->
-                                                                accountBook.inLaneCommandScope(
+                                                                accountBook.inAccountCommandScope(
                                                                         lane, /* 当前控制 Lane 或试图进入的另一 Lane，本回调不读取业务正文 */
                                                                         ignored -> null))
                                                         .isInstanceOf(IllegalStateException.class);
@@ -70,11 +69,11 @@ class RuntimeExecutionScopeTest {
                             throw new AssertionError(interrupted);
                         }
                         assertThat(reader.isAlive()).isFalse();
-                        assertThat(accountBook.currentLaneCommandScope()).isSameAs(lane);
+                        assertThat(accountBook.currentAccountCommandScope()).isSameAs(lane);
                         return null;
                     });
             assertThat(failure.get()).isNull();
-            assertThat(accountBook.currentLaneCommandScope()).isNull();
+            assertThat(accountBook.currentAccountCommandScope()).isNull();
         }
     }
 }

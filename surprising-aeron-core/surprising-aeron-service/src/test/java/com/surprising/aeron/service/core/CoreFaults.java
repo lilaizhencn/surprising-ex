@@ -8,34 +8,28 @@ import java.util.function.Consumer;
 
 /**
  * 测试专用的真实提交故障注入入口。测试 JVM 先登记目标
- * Core，插桩到达相应业务边界时一次取出位图或结算后断言，直接破坏真实提交前提，让生产故障分支处理。它不替换生产资金算法；容器和观察者属于测试 JVM，全局访问未作并发保护。
+ * Core，插桩到达相应业务边界时一次取出账户提交标记或结算后断言，直接破坏真实提交前提，让生产故障分支处理。它不替换生产资金算法；容器和观察者属于测试 JVM，全局访问未作并发保护。
  */
 public final class CoreFaults {
-    /** 按 Core 对象身份保存的一次性待注入 Lane 位图，真实边界取走后移除。 */
-    private static final Map<Object, Long> laneMasks = new IdentityHashMap<>();
+    /** 按 Core 对象身份保存的一次性待注入账户提交标记，真实边界取走后移除。 */
+    private static final Map<Object, Boolean> accountRequirements = new IdentityHashMap<>();
 
-    /** 按 Core 对象身份保存的一次性结算后断言，实际运行后翻转提交位图。 */
+    /** 按 Core 对象身份保存的一次性结算后断言，实际运行后翻转账户提交标记。 */
     private static final Map<Object, Runnable> settlements = new IdentityHashMap<>();
 
     /** 可空激活观察者，每次观察都会通知，直到调用方替换或清空。 */
     private static Consumer<TradingCore> activation;
 
-    /**
-     * 要求测试插桩已安装，再按 Core 对象身份登记下一次账户上下文建立后要覆盖的参与位图。
-     *
-     * @param state 要登记故障或读取激活标记的目标 Core 运行时
-     * @param mask 下一次边界要覆盖的参与账户位图，可故意设置为错误值
-     */
-    public static void laneMask(TradingCore state, long mask) {
+    public static void accountRequired(TradingCore state, boolean required) {
         requireAgent();
-        laneMasks.put(state, mask);
+        accountRequirements.put(state, required);
     }
 
     /**
-     * 要求插桩存在，按 Core 对象登记结算后断言；真实边界会取走执行，再翻转参与位图制造最终校验失败。传空时该次边界不执行注入。
+     * 要求插桩存在，按 Core 对象登记结算后断言；真实边界会取走执行，再翻转账户提交标记制造最终校验失败。传空时该次边界不执行注入。
      *
      * @param state 要登记故障或读取激活标记的目标 Core 运行时
-     * @param assertion 真实结算完成后先执行的断言，非空时随后破坏最终位图
+     * @param assertion 真实结算完成后先执行的断言，非空时随后破坏账户提交标记
      */
     public static void afterSettlement(TradingCore state, Runnable assertion) {
         requireAgent();
@@ -61,30 +55,17 @@ public final class CoreFaults {
         if (activation != null) activation.accept((TradingCore) candidate);
     }
 
-    /**
-     * 按插桩执行器的 owner 找到并移除待注入位图，存在时直接覆盖批次 actualLaneMask，让真实最终校验遇到错误输入。
-     *
-     * @param state 插桩传入的批次执行器对象，借其 owner 字段找到原 Core
-     * @param batch 真实边界正在处理的批次对象，含 actualLaneMask 字段
-     */
     public static void afterLaneContext(Object state, Object batch) {
-        // 为当前 Core 登记并在此边界取走的可空故障位图
-        Long mask = laneMasks.remove(get(state, "owner"));
-        if (mask != null) set(batch, "actualLaneMask", mask);
+        Boolean required = accountRequirements.remove(get(state, "owner"));
+        if (required != null) set(batch, "accountRequired", required);
     }
 
-    /**
-     * 按执行器 owner 取走一次性断言，空则结束；先运行断言，再把实际账户位图最低位翻转，制造结算已发生后的提交失败。
-     *
-     * @param state 插桩传入的批次执行器对象，借其 owner 字段找到原 Core
-     * @param batch 真实边界正在处理的批次对象，含 actualLaneMask 字段
-     */
     public static void afterSettlement(Object state, Object batch) {
         // 为当前 Core 登记并取走的结算后断言，空则不注入
         Runnable assertion = settlements.remove(get(state, "owner"));
         if (assertion == null) return;
         assertion.run();
-        set(batch, "actualLaneMask", (long) get(batch, "actualLaneMask") ^ 1L);
+        set(batch, "accountRequired", !(boolean) get(batch, "accountRequired"));
     }
 
     /**

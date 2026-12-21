@@ -14,7 +14,7 @@ import com.surprising.aeron.service.trigger.command.TriggerOrderCommands;
 
 /** Owner 按协议消息类型寻找对应业务入口的分发表，覆盖余额、配置、风险和条件单等直接命令。 */
 public final class DirectCommandDispatcher
-        implements java.util.function.IntFunction<Object>, java.util.function.BooleanSupplier {
+        implements java.util.function.Supplier<Object>, java.util.function.BooleanSupplier {
     private final TradingCore owner;
     private final TriggerOrderCommands triggers;
     private UpsertFeePolicyCommand pendingFeePolicy;
@@ -222,7 +222,7 @@ public final class DirectCommandDispatcher
         CoreGuards.rejectStateIf(pendingFeePolicy != null, "fee policy command is still pending");
         pendingFeePolicy = command;
         try {
-            owner.accountBook().dispatchControlLanes(1L, this);
+            owner.accountBook().dispatchControl(this);
         } catch (RuntimeException | Error failure) {
             pendingFeePolicy = null;
             throw failure;
@@ -252,10 +252,9 @@ public final class DirectCommandDispatcher
     }
 
     @Override
-    public Object apply(int laneId) {
+    public Object get() {
         CoreGuards.rejectStateIf(
-                laneId != 0 || pendingFeePolicy == null,
-                "fee policy reached the wrong configuration Lane");
+                pendingFeePolicy == null, "fee policy reached the wrong configuration Lane");
         owner.accountBook().upsertFeePolicy(pendingFeePolicy);
         return null;
     }
@@ -263,7 +262,7 @@ public final class DirectCommandDispatcher
     @Override
     public boolean getAsBoolean() {
         try {
-            if (!owner.accountBook().pollControlLanes()) return false;
+            if (!owner.accountBook().pollControl()) return false;
         } catch (RuntimeException | Error failure) {
             pendingFeePolicy = null;
             throw failure;

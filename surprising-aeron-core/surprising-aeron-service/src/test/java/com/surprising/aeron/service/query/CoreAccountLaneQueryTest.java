@@ -7,10 +7,9 @@ import com.surprising.aeron.model.CoreOrderState;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.core.OwnerAccountReadGuard;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -52,18 +51,15 @@ class CoreAccountLaneQueryTest {
                 // 冷运行时中用户 1 的完整查询结果，提供详情编码和状态哈希的参照。
                 var user =
                         StateQueries.userState(
-                                expected, expected.accountLaneForUser(1), identities, 1, false);
+                                expected, expected.accountsForUser(1), identities, 1, false);
                 // 冷运行时中用户 7 的订单 200 查询结果，详情、哈希和客户端查询均应与它一致。
                 var order =
                         StateQueries.orderState(
-                                expected, expected.accountLaneForUser(7), identities, 200, false);
-                // 查询开始前账户所有权交接计数，查询完成后必须不变。
-                long handoff =
-                        com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                                expected, expected.accountsForUser(7), identities, 200, false);
+                Thread handoff =
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                 core.accountBook());
-                try (
-                /* 阻止 Owner 越界读取活动账户的测试守卫，查询数据应从所属 Lane 返回。 */ var guard =
-                        new OwnerAccountReadGuard(core.accountBook())) {
+                {
                     assertThat(query(core, CoreMessageType.USER_STATE_QUERY, 1, new byte[0]).data())
                             .isEqualTo(CoreStateQueryCodec.encodeUserState(user.view()));
                     assertThat(
@@ -77,7 +73,7 @@ class CoreAccountLaneQueryTest {
                             .isEqualTo(
                                     StateQueries.userState(
                                                     expected,
-                                                    expected.accountLaneForUser(1),
+                                                    expected.accountsForUser(1),
                                                     identities,
                                                     1,
                                                     true)
@@ -102,7 +98,7 @@ class CoreAccountLaneQueryTest {
                             .isEqualTo(
                                     StateQueries.orderState(
                                                     expected,
-                                                    expected.accountLaneForUser(7),
+                                                    expected.accountsForUser(7),
                                                     identities,
                                                     200,
                                                     true)
@@ -118,8 +114,8 @@ class CoreAccountLaneQueryTest {
                             .isEqualTo(CoreStateQueryCodec.encodeOrderState(order.view()));
                 }
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(core.accountBook()))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(core.accountBook()))
                         .isEqualTo(handoff);
                 core.assertClusterCallbackComplete();
             }
@@ -129,13 +125,9 @@ class CoreAccountLaneQueryTest {
     /** 核对跨用户挂单按订单编号降序返回，游标取上一编号之前的订单；用户筛选和空页也保持原协议，查询不触发账户所有权交接。 */
     @Test
     void openOrderPagesAreEncodedByTheirLanesAndKeepGlobalCursorOrder() throws Exception {
-        try (
-                /* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core =
-                        prepared(); /* 阻止 Owner 越界读取活动账户的测试守卫，查询数据应从所属 Lane 返回。 */
-                var guard = new OwnerAccountReadGuard(core.accountBook())) {
-            // 查询开始前账户所有权交接计数，查询完成后必须不变。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+        try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = prepared(); ) {
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook());
             // 不限定用户的币对 1 挂单页，应按订单编号降序包含 202 和 200。
             var all =
@@ -180,7 +172,7 @@ class CoreAccountLaneQueryTest {
                                     new CoreOpenOrdersQuery("1", 0, 10)));
             assertThat(CoreStateQueryCodec.decodeOpenOrders(empty.data()).orders()).isEmpty();
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook()))
                     .isEqualTo(handoff);
             core.assertClusterCallbackComplete();
@@ -260,9 +252,7 @@ class CoreAccountLaneQueryTest {
         try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = initial(state)) {
             core.activate();
             assertThat(core.activeOrderIndex().activeOrderRoute(991)).isNull();
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询数据应从所属 Lane 返回。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook())) {
+            {
                 // 只携带订单编号、不指定用户的终态订单查询响应。
                 var response =
                         query(
@@ -283,10 +273,7 @@ class CoreAccountLaneQueryTest {
     /** 不存在实体的详情返回 ENTITY_NOT_FOUND，缺失哈希返回零，畸形订单载荷返回 INVALID_COMMAND；随后合法用户查询仍成功。 */
     @Test
     void missingAndMalformedQueriesPreserveTheirCodesAndDoNotPoisonLane() throws Exception {
-        try (
-                /* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core =
-                        prepared(); /* 阻止 Owner 越界读取活动账户的测试守卫，查询数据应从所属 Lane 返回。 */
-                var guard = new OwnerAccountReadGuard(core.accountBook())) {
+        try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = prepared(); ) {
             assertThat(query(core, CoreMessageType.USER_STATE_QUERY, 99, new byte[0]).resultCode())
                     .isEqualTo(CoreResultCode.ENTITY_NOT_FOUND);
             assertThat(
@@ -381,9 +368,7 @@ class CoreAccountLaneQueryTest {
                         java.util.Map.of());
         try (/* 本用例持有的核心运行时，通过其正常命令或异步查询读取结果，结束时关闭。 */ var core = initial(state)) {
             core.activate();
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询数据应从所属 Lane 返回。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook())) {
+            {
                 assertThat(
                                 query(core, CoreMessageType.USER_STATE_QUERY, 1, new byte[0])
                                         .resultCode())
@@ -420,13 +405,10 @@ class CoreAccountLaneQueryTest {
             long key = core.identities().findPositionKeyValue(1, instrument, CorePositionSide.NET);
             // 合约 1 的运行时稠密编号，写入风险快照时与持仓身份一致。
             int symbolId = core.identities().findSymbolId("1");
-            // 用户 1 所属账户 Lane 的位集合，控制写入和读取回调都投递到它。
-            long mask = core.accountBook().topology().accountLaneMask(1);
-            // 从单 Lane 位集合取出的 Lane 编号，用于找到测试要监测的账户分区。
-            int laneId = Long.numberOfTrailingZeros(mask);
+            int laneId = 0;
             var lane = core.accountBook().accountLane(laneId);
             // 账户 Lane 的权威持仓表字段，用于暂时替换成带 get 计数的测试 Map。
-            var positionsField = AccountPartition.class.getDeclaredField("positions");
+            var positionsField = AccountState.class.getDeclaredField("positions");
             positionsField.setAccessible(true);
             // 替换前的原持仓表，finally 中恢复，防止测试监测对象逃出用例。
             @SuppressWarnings("unchecked")
@@ -455,28 +437,26 @@ class CoreAccountLaneQueryTest {
             positionsField.set(lane, guarded);
             try {
                 com.surprising.aeron.service.core.CoreStateTestFixtures.assertForeignThreadRejected(
-                        () -> core.accountBook().dispatchAccountQuery(mask, ignored -> {}));
+                        () -> core.accountBook().executeAccountQuery(ignored -> {}));
                 core.accountBook()
-                        .dispatchControlLanes(
-                                mask, /* 控制任务传入的 Lane 参数，实际通过运行时入口写入再移除风险快照，留下待收集变化。 */
-                                ignored -> {
-                                    core.accountBook()
-                                            .putRiskSnapshot(
-                                                    key,
-                                                    new com.surprising.aeron.service.risk
-                                                            .RiskMarginCalculator.Snapshot(
-                                                            1,
-                                                            symbolId,
-                                                            CorePositionSide.NET,
-                                                            1,
-                                                            100,
-                                                            0,
-                                                            1,
-                                                            1));
-                                    com.surprising.aeron.service.core.CoreStateTestFixtures
-                                            .deleteRiskSnapshot(core.accountBook(), key);
-                                    return null;
-                                });
+                        .dispatchControl(() -> {
+                            core.accountBook()
+                                    .putRiskSnapshot(
+                                            key,
+                                            new com.surprising.aeron.service.risk
+                                                    .RiskMarginCalculator.Snapshot(
+                                                    1,
+                                                    symbolId,
+                                                    CorePositionSide.NET,
+                                                    1,
+                                                    100,
+                                                    0,
+                                                    1,
+                                                    1));
+                            com.surprising.aeron.service.core.CoreStateTestFixtures
+                                    .deleteRiskSnapshot(core.accountBook(), key);
+                            return null;
+                        });
                 reading.set(true);
                 try {
                     assertThat(
@@ -501,9 +481,9 @@ class CoreAccountLaneQueryTest {
                 } finally {
                     reading.set(false);
                 }
-                assertThat(core.accountBook().currentLaneCommandScope()).isNull();
+                assertThat(core.accountBook().currentAccountCommandScope()).isNull();
                 assertThat(proofReads).hasValue(0);
-                assertThat(core.accountBook().pollControlLanes()).isTrue();
+                assertThat(core.accountBook().pollControl()).isTrue();
                 core.accountBook().clearCommittedChanges(core.identities());
             } finally {
                 positionsField.set(lane, original);

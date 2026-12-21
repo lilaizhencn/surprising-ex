@@ -6,7 +6,7 @@ import com.surprising.aeron.model.CoreStateModels.AssetBalance;
 import com.surprising.aeron.model.InstrumentId;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.ReservationKind;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.settlement.TradeSettlementPlan;
 import lombok.Getter;
@@ -411,7 +411,7 @@ public final class OrderFundsReservation {
 
         private void completeBatchRemainder(long sequence, PendingBatch batch) {
             int completed =
-                    owner.onLane(
+                    owner.withUserAccount(
                             batch.userId,
                             lane -> {
                                 int count = 0;
@@ -480,7 +480,7 @@ public final class OrderFundsReservation {
                     "pending reservation counters are inconsistent");
             requirePendingReservationIndex(orderId, coreSequence, userId);
             OrderFundsReservation reservation =
-                    owner.onLane(
+                    owner.withUserAccount(
                             userId,
                             accountLane -> {
                                 OrderFundsReservation currentReservation =
@@ -539,7 +539,6 @@ public final class OrderFundsReservation {
             }
             int remainingPendingReservations = totalPendingReservations;
             OrderFundsReservation[] reservations = new OrderFundsReservation[pending.length];
-            long selectedLanes = 0;
             for (int index = 0; index < pending.length; index++) {
                 long orderId = pending[index];
                 long userId = userIds[index];
@@ -550,7 +549,7 @@ public final class OrderFundsReservation {
                 owner.accountRollback().captureReservationBefore(orderId);
                 requirePendingReservationIndex(orderId, coreSequence, userId);
                 reservations[index] =
-                        owner.onLane(
+                        owner.withUserAccount(
                                 userId,
                                 lane -> {
                                     OrderFundsReservation reservation = lane.reservation(orderId);
@@ -572,25 +571,18 @@ public final class OrderFundsReservation {
                 CoreGuards.rejectStateIf(
                         remainingPendingReservations < 0,
                         "pending reservation counters are inconsistent");
-                selectedLanes |= owner.topology().accountLaneMask(userId);
             }
-            while (selectedLanes != 0) {
-                int laneId = Long.numberOfTrailingZeros(selectedLanes);
-                selectedLanes &= selectedLanes - 1;
-                owner.onLane(
-                        laneId,
-                        lane -> {
-                            for (int index = 0; index < pending.length; index++) {
-                                long userId = userIds[index];
-                                if (owner.topology().accountLaneId(userId) != laneId) continue;
-                                lane.completePendingReservation(pending[index], coreSequence);
-                                owner.accountRollback()
-                                        .captureBalanceAfter(
-                                                lane, userId, reservations[index].assetId());
-                            }
-                            lane.recordSettlementOperation();
-                            return null;
-                        });
+            if (pending.length != 0) {
+                owner.withAccounts(lane -> {
+                    for (int index = 0; index < pending.length; index++) {
+                        long userId = userIds[index];
+                        lane.completePendingReservation(pending[index], coreSequence);
+                        owner.accountRollback()
+                                .captureBalanceAfter(lane, userId, reservations[index].assetId());
+                    }
+                    lane.recordSettlementOperation();
+                    return null;
+                });
             }
             for (int index = 0; index < pending.length; index++) {
                 long orderId = pending[index];
@@ -660,10 +652,10 @@ public final class OrderFundsReservation {
 
         public boolean pendingReservation(long orderId, long userId) {
             owner.assertOwner();
-            AccountPartition scoped = owner.currentLaneCommandScope();
+            AccountState scoped = owner.currentAccountCommandScope();
             if (scoped != null) {
                 CoreGuards.rejectStateIf(
-                        scoped.laneId() != owner.topology().accountLaneId(userId),
+                        scoped != owner.readableAccountsForUser(userId),
                         "pending reservation query crossed its owner lane");
                 return scoped.pendingReservation(orderId);
             }
@@ -680,17 +672,15 @@ public final class OrderFundsReservation {
 
         public long pendingReservedUnits(long userId, int assetId) {
             owner.assertOwner();
-            return owner.onLaneReadOnly(
-                    owner.topology().accountLaneId(userId),
-                    lane -> lane.pendingReservedUnits(userId, assetId));
+            return owner.readableAccountsForUser(userId).pendingReservedUnits(userId, assetId);
         }
 
         public int pendingReservationCount(long userId) {
             owner.assertOwner();
-            AccountPartition scoped = owner.currentLaneCommandScope();
+            AccountState scoped = owner.currentAccountCommandScope();
             if (scoped != null) {
                 CoreGuards.rejectStateIf(
-                        scoped.laneId() != owner.topology().accountLaneId(userId),
+                        scoped != owner.readableAccountsForUser(userId),
                         "pending reservation count crossed its owner lane");
                 return scoped.pendingReservationCount(userId);
             }
@@ -703,15 +693,7 @@ public final class OrderFundsReservation {
         }
 
         public void assertPendingReservationCounts() {
-            int lanePendingReservations = 0;
-            for (int laneId = 0; laneId < owner.accountLaneCount(); laneId++) {
-                int currentLaneId = laneId;
-                lanePendingReservations =
-                        Math.addExact(
-                                lanePendingReservations,
-                                owner.onLane(
-                                        currentLaneId, AccountPartition::pendingReservationCount));
-            }
+            int lanePendingReservations = owner.withAccounts(AccountState::pendingReservationCount);
             if (lanePendingReservations != totalPendingReservations) {
                 throw new IllegalStateException(
                         "pending reservation counters differ from account lanes, lane="

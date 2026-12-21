@@ -97,7 +97,7 @@ public final class ContractExpirySettlementService {
 
     /** 由命令槽持有的一页在线结算工作。Owner 推进阶段，账户 Lane 只写自己的账户，账本只写财库与进度。对象和缓冲可以重用，使用前必须满足继承的回收条件，不能保留跨代页面引用。 */
     public static final class SettlementWork extends SystemLedgerCommand
-            implements java.util.function.IntFunction<Object> {
+            implements java.util.function.Supplier<Object> {
         /** Owner 轮询所处的执行或等待位置。 */
         private enum Phase {
             CANCEL,
@@ -124,17 +124,14 @@ public final class ContractExpirySettlementService {
         private boolean moreOrders;
         private AccountExposureIndex.Page userPage;
         private Iterable<Long> indexedUserIds;
-        private final LongArrayList[] usersByLane;
-        private final ArrayList<CancellationOrder>[] ordersByLane;
-        private long orderLaneMask;
-        private long userLaneMask;
+        private final LongArrayList users = new LongArrayList();
         private Phase phase;
-        private List<UserSettlement>[] prepared;
+        private List<UserSettlement> prepared;
         private CoreSettlementProgressView result;
         private FinancialPhase financialPhase;
         private boolean budgetSufficient;
         private long requiredInsurance, nextOrderCursor;
-        private long[] clearingByLane;
+        private long clearing;
 
         private SettlementWork(
                 SettleInstrumentCommand command,
@@ -146,10 +143,6 @@ public final class ContractExpirySettlementService {
                 List<CancellationOrder> selectedOrders,
                 boolean moreOrders,
                 Iterable<Long> indexedUserIds) {
-            int laneCount = accountBook.topology().accountLaneCount();
-            this.usersByLane = new LongArrayList[laneCount];
-            for (int lane = 0; lane < laneCount; lane++) usersByLane[lane] = new LongArrayList();
-            this.ordersByLane = newLaneOrderGroups(laneCount);
             reset(
                     command,
                     accountBook,
@@ -172,23 +165,10 @@ public final class ContractExpirySettlementService {
             this.selectedOrders = List.of();
             this.moreOrders = false;
             this.userPage = null;
-            this.usersByLane = new LongArrayList[accountBook.topology().accountLaneCount()];
-            for (int lane = 0; lane < usersByLane.length; lane++)
-                usersByLane[lane] = new LongArrayList();
-            this.ordersByLane =
-                    (ArrayList<CancellationOrder>[])
-                            new ArrayList<?>[accountBook.topology().accountLaneCount()];
-            this.orderLaneMask = this.userLaneMask = 0;
             this.phase = Phase.DONE;
             this.result = result;
         }
 
-        @SuppressWarnings("unchecked")
-        private static ArrayList<CancellationOrder>[] newLaneOrderGroups(int laneCount) {
-            return (ArrayList<CancellationOrder>[]) new ArrayList<?>[laneCount];
-        }
-
-        @SuppressWarnings("unchecked")
         private SettlementWork reset(
                 SettleInstrumentCommand command,
                 AccountBook accountBook,
@@ -200,9 +180,6 @@ public final class ContractExpirySettlementService {
                 boolean moreOrders,
                 Iterable<Long> indexedUserIds) {
             initializeLedgerCommand(accountBook);
-            CoreGuards.rejectStateIf(
-                    usersByLane.length != accountBook.topology().accountLaneCount(),
-                    "settlement continuation lane topology changed");
             this.command = command;
             this.instrument = instrument;
             this.kernel = kernel;
@@ -212,23 +189,11 @@ public final class ContractExpirySettlementService {
             this.moreOrders = moreOrders;
             this.userPage = null;
             this.indexedUserIds = indexedUserIds;
-            for (LongArrayList users : usersByLane) users.clear();
-            for (ArrayList<CancellationOrder> orders : ordersByLane)
-                if (orders != null) orders.clear();
-            for (CancellationOrder order : selectedOrders) {
-                if (order == null) continue;
-                int lane = accountBook.topology().accountLaneId(order.userId());
-                ArrayList<CancellationOrder> group = ordersByLane[lane];
-                if (group == null) ordersByLane[lane] = group = new ArrayList<>();
-                group.add(order);
-            }
-            this.orderLaneMask = laneMask(ordersByLane);
-            this.userLaneMask = laneMask(usersByLane);
-            if (prepared == null || prepared.length != usersByLane.length)
-                prepared = (List<UserSettlement>[]) new List<?>[usersByLane.length];
-            else Arrays.fill(prepared, null);
-            if (clearingByLane == null) clearingByLane = new long[usersByLane.length];
-            else Arrays.fill(clearingByLane, 0);
+            users.clear();
+            for (CancellationOrder order : selectedOrders)
+                if (order != null) AccountBook.requireUserId(order.userId());
+            prepared = null;
+            clearing = 0;
             budgetSufficient = false;
             requiredInsurance = nextOrderCursor = 0;
             financialPhase = null;
@@ -245,9 +210,10 @@ public final class ContractExpirySettlementService {
                             : AccountExposureIndex.Page.select(
                                     indexedUserIds, command.cursorUserId(), command.maxUsers());
             List<Long> selectedUserIds = userPage == null ? List.of() : userPage.userIds();
-            for (long user : selectedUserIds)
-                usersByLane[accountBook.topology().accountLaneId(user)].add(user);
-            userLaneMask = laneMask(usersByLane);
+            for (long user : selectedUserIds) {
+                AccountBook.requireUserId(user);
+                users.add(user);
+            }
             indexedUserIds = null;
         }
 
@@ -265,12 +231,9 @@ public final class ContractExpirySettlementService {
             this.selectedOrders = List.of();
             this.userPage = null;
             this.moreOrders = false;
-            this.orderLaneMask = this.userLaneMask = 0;
             indexedUserIds = null;
-            for (LongArrayList users : usersByLane) users.clear();
-            for (ArrayList<CancellationOrder> orders : ordersByLane)
-                if (orders != null) orders.clear();
-            if (prepared != null) Arrays.fill(prepared, null);
+            users.clear();
+            prepared = null;
             this.result = result;
             this.phase = Phase.DONE;
             return this;
@@ -285,10 +248,8 @@ public final class ContractExpirySettlementService {
             userPage = null;
             result = null;
             phase = Phase.DONE;
-            for (LongArrayList users : usersByLane) users.clear();
-            for (ArrayList<CancellationOrder> orders : ordersByLane)
-                if (orders != null) orders.clear();
-            if (prepared != null) Arrays.fill(prepared, null);
+            users.clear();
+            prepared = null;
         }
 
         static SettlementWork completed(
@@ -302,11 +263,11 @@ public final class ContractExpirySettlementService {
             switch (phase) {
                 case CANCEL -> {
                     phase = Phase.CANCEL_WAIT;
-                    accountBook.dispatchControlLanes(orderLaneMask, this);
+                    accountBook.dispatchControl(this);
                     return false;
                 }
                 case CANCEL_WAIT -> {
-                    if (orderLaneMask != 0 && !accountBook.pollControlLanes()) return false;
+                    if (!selectedOrders.isEmpty() && !accountBook.pollControl()) return false;
                     if (moreOrders) {
                         nextOrderCursor =
                                 selectedOrders.isEmpty()
@@ -316,17 +277,17 @@ public final class ContractExpirySettlementService {
                         phase = Phase.FINAL_WAIT;
                         return false;
                     }
-                    if (userLaneMask == 0) {
+                    if (users.isEmpty()) {
                         financialPhase = FinancialPhase.FINAL;
                         phase = Phase.FINAL_WAIT;
                         return false;
                     }
                     phase = Phase.PREPARE_WAIT;
-                    accountBook.dispatchControlLanes(userLaneMask, this);
+                    accountBook.dispatchControl(this);
                     return false;
                 }
                 case PREPARE_WAIT -> {
-                    if (!accountBook.pollControlLanes()) return false;
+                    if (!accountBook.pollControl()) return false;
                     financialPhase = FinancialPhase.INSURANCE;
                     phase = Phase.BUDGET_WAIT;
                     return false;
@@ -352,11 +313,11 @@ public final class ContractExpirySettlementService {
                         return true;
                     }
                     phase = Phase.APPLY_WAIT;
-                    accountBook.dispatchControlLanes(userLaneMask, this);
+                    accountBook.dispatchControl(this);
                     return false;
                 }
                 case APPLY_WAIT -> {
-                    if (!accountBook.pollControlLanes()) return false;
+                    if (!accountBook.pollControl()) return false;
                     financialPhase = FinancialPhase.FINAL;
                     phase = Phase.FINAL_WAIT;
                     return false;
@@ -397,20 +358,20 @@ public final class ContractExpirySettlementService {
         }
 
         @Override
-        public Object apply(int lane) {
+        public Object get() {
             switch (phase) {
-                case CANCEL_WAIT -> cancelOrdersOnLane(accountBook, ordersByLane[lane]);
+                case CANCEL_WAIT -> cancelOrdersOnLane(accountBook, selectedOrders);
                 case PREPARE_WAIT ->
-                        prepared[lane] =
+                        prepared =
                                 prepareLane(
                                         accountBook,
                                         instrument,
                                         kernel,
                                         command,
-                                        usersByLane[lane],
+                                        users,
                                         symbolId,
                                         assetId);
-                case APPLY_WAIT -> clearingByLane[lane] = applyLane(accountBook, prepared[lane]);
+                case APPLY_WAIT -> clearing = applyLane(accountBook, prepared);
                 default ->
                         throw new IllegalStateException(
                                 "settlement lane operation outside dispatch phase");
@@ -449,11 +410,9 @@ public final class ContractExpirySettlementService {
             }
             if (financialPhase == FinancialPhase.INSURANCE) {
                 requiredInsurance = 0;
-                for (List<UserSettlement> plans : prepared) {
-                    if (plans == null) continue;
-                    for (UserSettlement plan : plans)
+                if (prepared != null)
+                    for (UserSettlement plan : prepared)
                         requiredInsurance = Math.addExact(requiredInsurance, plan.insurance());
-                }
                 budgetSufficient = requiredInsurance <= ledger.insurance(assetId);
                 if (!budgetSufficient) {
                     long cursor = command.cursorUserId();
@@ -474,14 +433,7 @@ public final class ContractExpirySettlementService {
                 }
                 return;
             }
-            long clearing = 0;
-            boolean accountsSettled = false;
-            for (int lane = 0; lane < prepared.length; lane++) {
-                if (prepared[lane] == null || prepared[lane].isEmpty()) continue;
-                clearing = Math.addExact(clearing, clearingByLane[lane]);
-                accountsSettled = true;
-            }
-            if (accountsSettled)
+            if (prepared != null && !prepared.isEmpty())
                 ledger.setClearingPnl(
                         assetId, Math.addExact(ledger.clearingPnl(assetId), clearing));
             boolean complete = userPage.complete() || userPage.userIds().isEmpty();
@@ -603,26 +555,11 @@ public final class ContractExpirySettlementService {
     static void cancelOrdersOnLane(AccountBook accountBook, Collection<CancellationOrder> orders) {
         if (orders == null || orders.isEmpty()) return;
         for (var order : orders) {
-            if (!accountBook.currentLaneOwns(order.userId())) continue;
+            if (order == null) continue;
             OrderFundsReservation reservation = accountBook.reservation(order.orderId());
             CoreGuards.rejectStateIf(reservation == null, "settlement reservation is missing");
             accountBook.cancelOrder(order.orderId(), order.userId(), reservation.reservedUnits());
         }
-    }
-
-    static long laneMask(LongArrayList[] groups) {
-        long mask = 0;
-        for (int lane = 0; lane < groups.length; lane++)
-            if (!groups[lane].isEmpty()) mask |= 1L << lane;
-        return mask;
-    }
-
-    static long laneMask(ArrayList<CancellationOrder>[] groups) {
-        long mask = 0;
-        for (int lane = 0; lane < groups.length; lane++) {
-            if (groups[lane] != null && !groups[lane].isEmpty()) mask |= 1L << lane;
-        }
-        return mask;
     }
 
     static CoreInstrument requireInstrument(

@@ -2,11 +2,11 @@ package com.surprising.aeron.service.liquidation;
 
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.risk.RiskScanner;
 import org.eclipse.collections.impl.map.mutable.primitive.*;
 
-/** 强平状态在 AccountPartition 中的活动索引维护操作。 */
+/** 强平状态在 AccountState 中的活动索引维护操作。 */
 public final class LiquidationIndexOps {
     private LiquidationIndexOps() {}
 
@@ -16,7 +16,7 @@ public final class LiquidationIndexOps {
     }
 
     public static void indexActiveLiquidation(
-            AccountPartition lane, RiskScanner.LiquidationOrder liquidation) {
+            AccountState lane, RiskScanner.LiquidationOrder liquidation) {
         if (!active(liquidation)) return;
         IntObjectHashMap<LongObjectHashMap<Long>> bySymbol =
                 lane.activeLiquidations(liquidation.userId());
@@ -37,7 +37,7 @@ public final class LiquidationIndexOps {
     }
 
     public static void removeActiveLiquidation(
-            AccountPartition lane, RiskScanner.LiquidationOrder liquidation) {
+            AccountState lane, RiskScanner.LiquidationOrder liquidation) {
         if (!active(liquidation)) return;
         IntObjectHashMap<LongObjectHashMap<Long>> bySymbol =
                 lane.activeLiquidations(liquidation.userId());

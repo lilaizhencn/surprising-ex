@@ -32,7 +32,7 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        CoreConfiguration.standaloneLaneTopology(),
+                        CoreConfiguration.standaloneCapacities(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
         Cluster cluster = cluster(waiting);
@@ -89,7 +89,7 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        CoreConfiguration.standaloneLaneTopology(),
+                        CoreConfiguration.standaloneCapacities(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
         Cluster cluster = cluster(new CountDownLatch(1));
@@ -118,7 +118,7 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        CoreConfiguration.standaloneLaneTopology(),
+                        CoreConfiguration.standaloneCapacities(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
         set(service, "failure", new IllegalStateException("stopped Owner"));
@@ -153,7 +153,7 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        CoreConfiguration.standaloneLaneTopology(),
+                        CoreConfiguration.standaloneCapacities(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
         try {
@@ -196,7 +196,7 @@ class TradingOwnerInputReuseTest {
                 new AeronClusterEventHandler(
                         ProductLine.SPOT,
                         egress,
-                        CoreConfiguration.standaloneLaneTopology(),
+                        CoreConfiguration.standaloneCapacities(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
         long[] received = {0};

@@ -285,9 +285,9 @@ class LaneOrderCheckReuseTest {
     }
 
     /** 创建由当前线程持有且已登记用户七和八的测试 Lane。 */
-    private static AccountPartition lane() {
+    private static AccountState lane() {
         // 已绑定当前线程、登记两个用户的测试 Lane。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         lane.registerUser(7);
         lane.registerUser(8);
@@ -349,7 +349,7 @@ class LaneOrderCheckReuseTest {
      * @param count 预期持仓腿及保证金模式订单条数
      */
     private static void summary(
-            AccountPartition lane,
+            AccountState lane,
             long user,
             int symbol,
             CorePositionSide position,

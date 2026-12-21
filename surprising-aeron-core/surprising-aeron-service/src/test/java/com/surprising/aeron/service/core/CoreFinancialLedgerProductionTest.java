@@ -199,9 +199,8 @@ class CoreFinancialLedgerProductionTest {
                             (/* 冷对照回调实际操作的账户运行时 */ runtime, /* 与冷对照运行时配套的身份注册表 */ identities) ->
                                     RuntimeDerivativeLiquidationFixture.applyExecutionRuntime(
                                             execute, List.of(), runtime, identities));
-            // 执行前的账户所有权交接轮次，执行后要求不变
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook);
             appliedWithGuard(
                     core,
@@ -210,7 +209,7 @@ class CoreFinancialLedgerProductionTest {
                     TradingCommandCodec.encodeExecuteLiquidation(execute),
                     TIME);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook))
                     .isEqualTo(handoff);
             assertThat(core.tradingState()).isEqualTo(expected);
@@ -337,9 +336,8 @@ class CoreFinancialLedgerProductionTest {
                             (/* 冷对照回调实际操作的账户运行时 */ runtime, /* 与冷对照运行时配套的身份注册表 */ identities) ->
                                     RuntimeTestStateTransitions.applyLifecycleSettlement(
                                             opening, settlement, null, null, runtime, identities));
-            // 执行前的账户所有权交接轮次，执行后要求不变
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook);
             appliedWithGuard(
                     core,
@@ -348,7 +346,7 @@ class CoreFinancialLedgerProductionTest {
                     TradingCommandCodec.encodeSettleInstrument(settlement),
                     TIME + 2_000);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook))
                     .isEqualTo(handoff);
             assertThat(core.tradingState()).isEqualTo(expected);
@@ -487,8 +485,7 @@ class CoreFinancialLedgerProductionTest {
     private CoreResponse appliedWithGuard(
             TradingCore core, CoreMessageType type, long user, byte[] payload, long timestamp)
             throws Exception {
-        try (
-        /* 已有 Owner 账户读取守卫，只包住本次真实执行 */ var guard = new OwnerAccountReadGuard(core.accountBook)) {
+        {
             return applied(core, type, user, payload, timestamp);
         }
     }

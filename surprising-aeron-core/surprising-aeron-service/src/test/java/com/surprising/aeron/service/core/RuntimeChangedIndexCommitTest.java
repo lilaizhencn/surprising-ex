@@ -152,7 +152,7 @@ class RuntimeChangedIndexCommitTest {
 
         assertThat(
                         accountBook
-                                .onLane(
+                                .withUserAccount(
                                         7L,
                                         lane ->
                                                 lane.orderCheckSummary(
@@ -221,44 +221,34 @@ class RuntimeChangedIndexCommitTest {
         RiskMarginCalculator.Snapshot risk =
                 new RiskMarginCalculator.Snapshot(
                         userId, symbolId, CorePositionSide.NET, 9, 1_000, 20, 100, 100_000);
-        accountBook.dispatchControlLanes(
-                accountBook.topology().accountLaneMask(userId), /* 实际执行此控制工作的所属 Lane，闭包按原用户与键操作 */
-                ignored -> {
-                    accountBook.putRiskSnapshot(positionKey, risk);
-                    return null;
-                });
-        assertThat(accountBook.pollControlLanes()).isTrue();
+        accountBook.dispatchControl(() -> {
+            accountBook.putRiskSnapshot(positionKey, risk);
+            return null;
+        });
+        assertThat(accountBook.pollControl()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
 
-        assertThat(
-                        AccountLaneQueryTestSupport.read(
-                                accountBook, userId, () -> accountBook.riskSnapshot(positionKey)))
-                .isEqualTo(risk);
+        assertThat(accountBook.riskSnapshot(positionKey)).isEqualTo(risk);
 
         accountBook.clearChangedKeys();
-        accountBook.dispatchControlLanes(
-                accountBook.topology().accountLaneMask(userId), /* 实际执行此控制工作的所属 Lane，闭包按原用户与键操作 */
-                ignored -> {
-                    com.surprising.aeron.service.core.CoreStateTestFixtures.deleteRiskSnapshot(
-                            accountBook, positionKey);
-                    com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
-                            accountBook, positionKey, userId);
-                    return null;
-                });
-        assertThat(accountBook.pollControlLanes()).isTrue();
+        accountBook.dispatchControl(() -> {
+            com.surprising.aeron.service.core.CoreStateTestFixtures.deleteRiskSnapshot(
+                    accountBook, positionKey);
+            com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
+                    accountBook, positionKey, userId);
+            return null;
+        });
+        assertThat(accountBook.pollControl()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
         accountBook.clearCommittedChanges(identities);
 
-        assertThat(
-                        AccountLaneQueryTestSupport.read(
-                                accountBook, userId, () -> accountBook.riskSnapshot(positionKey)))
-                .isNull();
+        assertThat(accountBook.riskSnapshot(positionKey)).isNull();
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> identities.preparedPositionKey(userId, "1:NET"))
                 .isInstanceOf(IllegalStateException.class);
@@ -301,57 +291,47 @@ class RuntimeChangedIndexCommitTest {
         // 四项可断言索引及共同事实应用入口组成的测试记录
         IndexSet indexes = indexes(initial, identities);
 
-        accountBook.dispatchControlLanes(
-                accountBook.topology().accountLaneMask(userId), /* 实际执行此控制工作的所属 Lane，闭包按原用户与键操作 */
-                ignored -> {
-                    accountBook.putLiquidation(planned);
-                    return null;
-                });
-        assertThat(accountBook.pollControlLanes()).isTrue();
+        accountBook.dispatchControl(() -> {
+            accountBook.putLiquidation(planned);
+            return null;
+        });
+        assertThat(accountBook.pollControl()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
 
-        assertThat(
-                        AccountLaneQueryTestSupport.read(
-                                accountBook, userId, () -> accountBook.liquidation(1)))
-                .isEqualTo(planned);
+        assertThat(accountBook.liquidation(1)).isEqualTo(planned);
         assertThat(indexes.liquidations.activeIds()).containsExactly(1L);
 
         accountBook.clearChangedKeys();
-        accountBook.dispatchControlLanes(
-                accountBook.topology().accountLaneMask(userId), /* 实际执行此控制工作的所属 Lane，闭包按原用户与键操作 */
-                ignored -> {
-                    accountBook.replaceLiquidation(
-                            new RiskScanner.LiquidationOrder(
-                                    1,
-                                    userId,
-                                    symbolId,
-                                    CoreMarginMode.CROSS,
-                                    CorePositionSide.NET,
-                                    CoreStateTestFixtures.runtimeInstrument(),
-                                    9,
-                                    2,
-                                    2,
-                                    0,
-                                    0,
-                                    0,
-                                    0,
-                                    CoreLiquidationState.Status.CANCELED,
-                                    0));
-                    return null;
-                });
-        assertThat(accountBook.pollControlLanes()).isTrue();
+        accountBook.dispatchControl(() -> {
+            accountBook.replaceLiquidation(
+                    new RiskScanner.LiquidationOrder(
+                            1,
+                            userId,
+                            symbolId,
+                            CoreMarginMode.CROSS,
+                            CorePositionSide.NET,
+                            CoreStateTestFixtures.runtimeInstrument(),
+                            9,
+                            2,
+                            2,
+                            0,
+                            0,
+                            0,
+                            0,
+                            CoreLiquidationState.Status.CANCELED,
+                            0));
+            return null;
+        });
+        assertThat(accountBook.pollControl()).isTrue();
         accountBook.bindFactIndexes(indexes.coordinator, identities);
         accountBook.applyLedgerControlPositions(
                 new com.surprising.aeron.service.core.index.BizIndex.PositionUndo());
         accountBook.applyChangedIndexes();
 
-        assertThat(
-                        AccountLaneQueryTestSupport.read(
-                                        accountBook, userId, () -> accountBook.liquidation(1))
-                                .status())
+        assertThat(accountBook.liquidation(1).status())
                 .isEqualTo(CoreLiquidationState.Status.CANCELED);
         assertThat(indexes.liquidations.activeIds()).isEmpty();
         accountBook.close();

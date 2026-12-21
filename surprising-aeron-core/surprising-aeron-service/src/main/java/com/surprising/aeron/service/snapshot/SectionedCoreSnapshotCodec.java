@@ -45,7 +45,7 @@ public final class SectionedCoreSnapshotCodec {
             byte[] snapshot,
             ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+            com.surprising.aeron.config.CoreCapacities deploymentTopology) {
         return recovery(snapshot, configuration.snapshot().maxBytes())
                 .decode(expectedProductLine, configuration, deploymentTopology);
     }
@@ -54,7 +54,7 @@ public final class SectionedCoreSnapshotCodec {
             byte[] snapshot,
             ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+            com.surprising.aeron.config.CoreCapacities deploymentTopology) {
         return recovery(snapshot, configuration.snapshot().maxBytes())
                 .decodePassive(expectedProductLine, configuration, deploymentTopology);
     }

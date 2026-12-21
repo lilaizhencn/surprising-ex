@@ -36,24 +36,19 @@ public final class AccountTransactionRollback {
             new PatchReservationBefore(null, false);
 
     public void captureUserBefore(long userId) {
-        state.accountLaneId(userId);
+        AccountBook.requireUserId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
         StateChangeBuffer.Users captured = patchUsersBefore;
         if (!captured.containsKey(userId)) captured.captureBefore(userId, state.user(userId));
     }
 
     public void captureBatchOrderCheckBefore(
-            long userId,
-            UserAccount userBefore,
-            Order[] admittedOrders,
-            int itemCount,
-            int laneId) {
+            long userId, UserAccount userBefore, Order[] admittedOrders, int itemCount) {
         CoreGuards.rejectIf(
                 userId <= 0
                         || admittedOrders == null
                         || itemCount <= 0
-                        || itemCount > admittedOrders.length
-                        || laneId != 0,
+                        || itemCount > admittedOrders.length,
                 "invalid batch admission before-image");
         StateChangeBuffer.Users userCaptures = patchUsersBefore;
         if (!userCaptures.containsKey(userId)) userCaptures.put(userId, userBefore);
@@ -72,9 +67,9 @@ public final class AccountTransactionRollback {
         }
     }
 
-    public void restoreLane(AccountPartition lane) {
+    public void restoreLane(AccountState lane) {
         lane.assertOwner();
-        CoreGuards.rejectStateIf(lane != state.accountLane(0), "invalid rollback account lane");
+        CoreGuards.rejectStateIf(lane != state.accounts(), "invalid rollback account lane");
         ClientOrderCaptures clients = patchClientOrdersBefore;
         for (int index = 0; index < clients.size(); index++) {
             long userId = clients.userId(index);
@@ -203,16 +198,16 @@ public final class AccountTransactionRollback {
     }
 
     public void captureBalanceBefore(long userId, int assetId) {
-        state.accountLaneId(userId);
+        AccountBook.requireUserId(userId);
         TradeSettlementChanges changes = state.currentMatcherSettlementChangesScope();
         BalancePatches captured = changes == null ? patchBalancesBefore : changes.balancePatch();
         if (captured.contains(userId, assetId)) return;
-        AccountPartition scoped = state.currentLaneCommandScope();
+        AccountState scoped = state.currentAccountCommandScope();
         if (scoped != null) {
             captureBalanceBefore(scoped, captured, userId, assetId);
             return;
         }
-        state.onLane(
+        state.withUserAccount(
                 userId,
                 lane -> {
                     captureBalanceBefore(lane, captured, userId, assetId);
@@ -221,20 +216,20 @@ public final class AccountTransactionRollback {
     }
 
     public static void captureBalanceBefore(
-            AccountPartition lane, BalancePatches captured, long userId, int assetId) {
+            AccountState lane, BalancePatches captured, long userId, int assetId) {
         IntObjectHashMap<AccountBalance> balances = lane.balances.get(userId);
         AccountBalance balance = balances == null ? null : balances.get(assetId);
         captured.add(userId, assetId, balance, lane.pendingReservedUnits(userId, assetId));
     }
 
-    public void captureBalanceBefore(AccountPartition lane, long userId, int assetId) {
+    public void captureBalanceBefore(AccountState lane, long userId, int assetId) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges;
         BalancePatches captured = changes == null ? patchBalancesBefore : changes.balancePatch();
         if (!captured.contains(userId, assetId))
             captureBalanceBefore(lane, captured, userId, assetId);
     }
 
-    public void captureBalanceAfter(AccountPartition lane, long userId, int assetId) {
+    public void captureBalanceAfter(AccountState lane, long userId, int assetId) {
         TradeSettlementChanges changes = lane.matcherSettlementChanges;
         BalancePatches captured = changes == null ? patchBalancesBefore : changes.balancePatch();
         IntObjectHashMap<AccountBalance> balances = lane.balances.get(userId);
@@ -257,7 +252,7 @@ public final class AccountTransactionRollback {
     }
 
     public void captureOrderMetadataBefore(Order order) {
-        state.accountLaneId(order.userId());
+        AccountBook.requireUserId(order.userId());
         var captured = patchOrdersBefore;
         var before = captured.get(order.orderId());
         if (!captured.containsKey(order.orderId()))
@@ -304,7 +299,7 @@ public final class AccountTransactionRollback {
     }
 
     public void captureClientOrderBefore(long userId, long clientKey) {
-        state.accountLaneId(userId);
+        AccountBook.requireUserId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
         ClientOrderCaptures captured = patchClientOrdersBefore;
         if (!captured.contains(userId, clientKey)) {
@@ -313,7 +308,7 @@ public final class AccountTransactionRollback {
     }
 
     public void captureTriggerOrderBefore(long triggerOrderId, long userId) {
-        state.accountLaneId(userId);
+        AccountBook.requireUserId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
         LongCaptures<CoreTriggerOrderState> captured = patchTriggersBefore;
         if (!captured.containsKey(triggerOrderId))
@@ -321,12 +316,12 @@ public final class AccountTransactionRollback {
     }
 
     public void captureRiskSnapshotBefore(long positionKey, long userId) {
-        state.accountLaneId(userId);
+        AccountBook.requireUserId(userId);
         if (state.currentMatcherSettlementChangesScope() != null) return;
         LongCaptures<RiskMarginCalculator.Snapshot> captured = patchRiskSnapshotsBefore;
         if (!captured.containsKey(positionKey)) {
             RiskMarginCalculator.Snapshot before =
-                    state.onLane(userId, lane -> lane.cold.riskSnapshots.get(positionKey));
+                    state.withUserAccount(userId, lane -> lane.cold.riskSnapshots.get(positionKey));
             captured.put(positionKey, before);
         }
     }
@@ -643,7 +638,7 @@ public final class AccountTransactionRollback {
         }
     }
 
-    /** 一个分片、一个命令的 long 键前值捕获缓冲。按首次捕获顺序保存键和值引用，另用带代次的索引定位。 */
+    /** 单个命令的 long 键前值捕获缓冲。按首次捕获顺序保存键和值引用，另用带代次的索引定位。 */
     static final class LongCaptures<V> {
         private long[] keys = new long[8];
         private Object[] values = new Object[8];

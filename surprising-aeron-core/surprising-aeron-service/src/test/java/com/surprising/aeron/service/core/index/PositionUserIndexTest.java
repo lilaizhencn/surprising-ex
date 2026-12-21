@@ -3,7 +3,7 @@ package com.surprising.aeron.service.core.index;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
@@ -217,10 +217,10 @@ class PositionUserIndexTest {
                         java.util.Map.of(),
                         java.util.Map.of());
         // 生产默认账户 Lane 拓扑，索引分组和期望用户筛选必须一致。
-        LaneTopology topology =
-                com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
+        CoreCapacities topology =
+                com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_CAPACITIES;
         // 本用例操作的索引，成员场景用 PositionUserIndex，总量场景用 OpenInterestIndex。
-        PositionUserIndex index = new PositionUserIndex(state, topology);
+        PositionUserIndex index = new PositionUserIndex(state);
 
         assertThat(index.higherUserId("1", 7)).isEqualTo(11L);
         assertThat(index.higherUserId("1", 11)).isZero();
@@ -229,22 +229,7 @@ class PositionUserIndexTest {
                 new Position.IndexValue(7, "1", "USDT", CorePositionSide.NET, 1),
                 new Position.IndexValue(7, "1", "USDT", CorePositionSide.NET, 9));
         assertThat(index.usersAfter("1", 0)).containsExactly(2L, 7L, 11L);
-        for (
-                /* 当前核对后继用户的账户 Lane 下标。 */ int laneId = 0;
-                laneId < topology.accountLaneCount();
-                laneId++) {
-            // 供流式筛选回调固定使用的本轮 Lane 编号。
-            int expectedLane = laneId;
-            // 业务状态中属于当前 Lane 的最小用户编号，若没有用户则为 0。
-            long expected =
-                    state.users().keySet().stream()
-                            .filter(/* 当前筛选的业务用户编号，根据拓扑判断是否属于目标 Lane。 */ userId ->
-                                    topology.accountLaneId(userId) == expectedLane)
-                            .mapToLong(Long::longValue)
-                            .min()
-                            .orElse(0);
-            assertThat(index.higherUserId("1", laneId, 0)).isEqualTo(expected);
-        }
+        assertThat(index.higherUserId("1", 0)).isEqualTo(2L);
     }
 
     /** 一个用户含有仓和空仓记录，另一个只有有仓记录；检查全局和单用户路由都把空仓算入规模上限，不存在用户仍保留查询用户编号。 */

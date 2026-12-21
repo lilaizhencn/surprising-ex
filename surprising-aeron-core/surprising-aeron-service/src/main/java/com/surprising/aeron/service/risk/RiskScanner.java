@@ -14,7 +14,6 @@ import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
 import com.surprising.aeron.support.math.*;
 import com.surprising.instrument.api.math.PerpetualContractMath;
-import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -27,17 +26,17 @@ public final class RiskScanner {
     private final PositionUserIndex positionUsers;
     private int budget;
     private int remaining;
-    private final RiskLaneProgress[] inputs;
-    private final Page[] results;
-    private final int[] allocations;
-    private final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[] userPages;
+    private RiskLaneProgress input;
+    private Page result;
+    private final org.eclipse.collections.impl.list.mutable.primitive.LongArrayList userPage =
+            new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList(9);
     private int sliceBudget;
     private RiskScanner.State initial;
     private CoreInstrument instrument;
     private MarkPrice mark;
     private int settleAssetId;
-    private long laneMask, creationMask, nextLiquidationId;
-    private int nextLane, work;
+    private long nextLiquidationId;
+    private int work;
     private int phase;
 
     public RiskScanner(
@@ -55,14 +54,6 @@ public final class RiskScanner {
         this.accountBook = accountBook;
         this.identities = identities;
         this.positionUsers = positionUsers;
-        int lanes = accountBook.topology().accountLaneCount();
-        inputs = new RiskLaneProgress[lanes];
-        results = new Page[lanes];
-        allocations = new int[lanes];
-        userPages = new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList[lanes];
-        for (int lane = 0; lane < lanes; lane++)
-            userPages[lane] =
-                    new org.eclipse.collections.impl.list.mutable.primitive.LongArrayList(9);
         resetForCommand(maxWork);
     }
 
@@ -85,8 +76,10 @@ public final class RiskScanner {
         instrument = null;
         mark = null;
         settleAssetId = 0;
-        laneMask = creationMask = nextLiquidationId = 0;
-        nextLane = work = 0;
+        input = null;
+        result = null;
+        nextLiquidationId = 0;
+        work = 0;
         phase = 0;
     }
 
@@ -109,37 +102,32 @@ public final class RiskScanner {
             }
             prepare(selected, Math.min(8, remaining));
             accountBook.publishRiskPositionInputs();
-            prepareRoutes();
-            if (laneMask != 0)
-                accountBook.dispatchRiskLanes(
-                        laneMask,
-                        lane ->
-                                scan(
-                                        accountBook,
-                                        lane,
-                                        inputs[lane],
-                                        userPages[lane],
-                                        instrument,
-                                        mark,
-                                        settleAssetId,
-                                        initial.symbolId(),
-                                        allocations[lane],
-                                        identities));
+            preparePage();
+            if (!input.complete())
+                accountBook.dispatchRisk(() ->
+                        scan(
+                                accountBook,
+                                input,
+                                userPage,
+                                instrument,
+                                mark,
+                                settleAssetId,
+                                initial.symbolId(),
+                                sliceBudget,
+                                identities));
             phase = 1;
         }
-        if (laneMask != 0 && !accountBook.pollControlLanes()) return false;
+        if (!input.complete() && !accountBook.pollControl()) return false;
         if (phase == 1) {
-            for (int lane = 0; lane < inputs.length; lane++)
-                if ((laneMask & (1L << lane)) != 0)
-                    results[lane] = (Page) accountBook.controlLaneResult(lane);
-            assignLiquidationIds();
-            if (creationMask != 0) {
-                accountBook.dispatchRiskLanes(
-                        creationMask,
-                        lane -> {
-                            results[lane].creations().apply(accountBook);
-                            return null;
-                        });
+            result = input.complete() ? null : (Page) accountBook.controlResult();
+            work = result == null ? 1 : Math.max(1, result.workUnits());
+            nextLiquidationId = accountBook.nextLiquidationId();
+            if (result != null && result.creations().size() != 0) {
+                nextLiquidationId = result.creations().assign(nextLiquidationId);
+                accountBook.dispatchRisk(() -> {
+                    result.creations().apply(accountBook);
+                    return null;
+                });
                 phase = 2;
                 return false;
             }
@@ -172,81 +160,29 @@ public final class RiskScanner {
         this.sliceBudget = sliceBudget;
     }
 
-    private void prepareRoutes() {
-        List<RiskLaneProgress> cursors = initial.laneProgress();
+    private void preparePage() {
+        var cursors = initial.laneProgress();
         CoreGuards.rejectStateIf(
-                !cursors.isEmpty() && cursors.size() != inputs.length,
-                "risk scan Lane topology differs");
-        laneMask = creationMask = 0;
-        work = 0;
-        int participants = 0;
-        for (int lane = 0; lane < inputs.length; lane++) {
-            RiskLaneProgress cursor =
-                    cursors.isEmpty()
-                            ? new RiskLaneProgress(
-                                    0, initial.riskComplete(), 0, 0, "-", 0, 0, 0, 0, 0)
-                            : cursors.get(lane);
-            var page = userPages[lane];
-            page.clear();
-            long next =
-                    positionUsers.higherUserId(
-                            instrument.instrumentId(), lane, cursor.lastUserId());
-            for (int count = 0; next != 0 && count <= sliceBudget; count++) {
-                page.add(next);
-                next = positionUsers.higherUserId(instrument.instrumentId(), lane, next);
-            }
-            if (!cursor.complete() && cursor.userId() == 0 && page.isEmpty())
-                cursor = new RiskLaneProgress(cursor.lastUserId(), true, 0, 0, "-", 0, 0, 0, 0, 0);
-            inputs[lane] = cursor;
-            results[lane] = null;
-            allocations[lane] = 0;
-            if (!cursor.complete()) participants++;
+                cursors.size() > 1 || initial.accountLaneId() != 0, "invalid risk scan cursor");
+        input =
+                cursors.isEmpty()
+                        ? new RiskLaneProgress(0, initial.riskComplete(), 0, 0, "-", 0, 0, 0, 0, 0)
+                        : cursors.getFirst();
+        userPage.clear();
+        long next = positionUsers.higherUserId(instrument.instrumentId(), input.lastUserId());
+        for (int count = 0; next != 0 && count <= sliceBudget; count++) {
+            userPage.add(next);
+            next = positionUsers.higherUserId(instrument.instrumentId(), next);
         }
-        if (participants == 0) {
-            nextLane = initial.accountLaneId();
-            return;
-        }
-        int selectedCount = Math.min(participants, sliceBudget);
-        int assigned = 0;
-        nextLane = initial.accountLaneId();
-        for (int offset = 0; offset < inputs.length && assigned < selectedCount; offset++) {
-            int lane = (initial.accountLaneId() + offset) % inputs.length;
-            if (inputs[lane].complete()) continue;
-            allocations[lane] =
-                    sliceBudget / selectedCount + (assigned < sliceBudget % selectedCount ? 1 : 0);
-            laneMask |= 1L << lane;
-            nextLane = (lane + 1) % inputs.length;
-            assigned++;
-        }
-    }
-
-    private void assignLiquidationIds() {
-        nextLiquidationId = accountBook.nextLiquidationId();
-        if (laneMask == 0) work = 1;
-        for (int lane = 0; lane < results.length; lane++) {
-            if ((laneMask & (1L << lane)) == 0) continue;
-            Page result = results[lane];
-            work += Math.max(1, result.workUnits());
-            if (result.creations().size() == 0) continue;
-            nextLiquidationId = result.creations().assign(nextLiquidationId);
-            creationMask |= 1L << lane;
-        }
+        if (!input.complete() && input.userId() == 0 && userPage.isEmpty())
+            input = new RiskLaneProgress(input.lastUserId(), true, 0, 0, "-", 0, 0, 0, 0, 0);
     }
 
     private void finish() {
-        List<RiskLaneProgress> cursors = new ArrayList<>(inputs.length);
-        boolean complete = true;
-        for (int lane = 0; lane < inputs.length; lane++) {
-            Page page = results[lane];
-            RiskLaneProgress cursor = page == null ? inputs[lane] : page.progress();
-            cursors.add(cursor);
-            complete &= cursor.complete();
-        }
+        var cursor = result == null ? input : result.progress();
+        boolean complete = cursor.complete();
         if (nextLiquidationId != accountBook.nextLiquidationId())
             accountBook.setNextLiquidationId(nextLiquidationId);
-        if (complete) nextLane = inputs.length - 1;
-        if (!complete)
-            while (cursors.get(nextLane).complete()) nextLane = (nextLane + 1) % inputs.length;
         long scheduledRevision = Math.incrementExact(accountBook.revision());
         RiskScanner.State next;
         if (complete && initial.scanStartPriceSequence() != initial.priceSequence()) {
@@ -272,7 +208,7 @@ public final class RiskScanner {
             next =
                     new RiskScanner.State(
                             initial.symbolId(),
-                            nextLane,
+                            0,
                             initial.priceSequence(),
                             initial.scanStartPriceSequence(),
                             complete,
@@ -286,14 +222,13 @@ public final class RiskScanner {
                             initial.triggerOcoOrderId(),
                             initial.triggerOcoCursor(),
                             scheduledRevision,
-                            cursors);
+                            List.of(cursor));
         }
         accountBook.putRiskScan(next);
     }
 
     static Page scan(
             AccountBook accountBook,
-            int laneId,
             RiskLaneProgress initial,
             LongArrayList indexedUserIds,
             CoreInstrument changedInstrument,
@@ -336,7 +271,6 @@ public final class RiskScanner {
             UserPage page =
                     processUser(
                             accountBook,
-                            laneId,
                             progress,
                             user,
                             changedInstrument,
@@ -358,7 +292,6 @@ public final class RiskScanner {
 
     private static UserPage processUser(
             AccountBook accountBook,
-            int laneId,
             RiskLaneProgress scan,
             UserAccount user,
             CoreInstrument changedInstrument,
@@ -376,7 +309,7 @@ public final class RiskScanner {
         long isolatedMargin = scan.isolatedMarginUnits();
         long isolatedReservation = scan.isolatedReservationUnits();
         long wallet = Long.MIN_VALUE;
-        PositionRiskScratch positionRisk = accountBook.accountLane(laneId).positionRiskScratch();
+        PositionRiskScratch positionRisk = accountBook.accounts().positionRiskScratch();
         // 同一条常驻 Lane 线程可能在旧扫描失效后继续处理新价格。
         // 把小型行情缓存绑定到当前市场修订，避免继续使用旧标记价。
         positionRisk.scanMarketRevision = accountBook.marketRevision();
@@ -761,7 +694,7 @@ public final class RiskScanner {
         return new Page(result, workUnits, creations);
     }
 
-    /** 一个账户 Lane 本批扫描的回执，Owner 收集后提交各 Lane 游标，并按固定顺序给新增强平需求分配编号。 */
+    /** 本批扫描回执。Owner 提交游标并按顺序为新增强平需求分配编号。 */
     record Page(RiskLaneProgress progress, int workUnits, RiskScanner.LiquidationBatch creations) {}
 
     /** 单个用户在本批内的估值进度及工作量，用来区分用户已经算完与预算耗尽后还要继续两种情况。 */

@@ -15,14 +15,13 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 
 @Accessors(fluent = true, chain = false)
-public final class PlaceOrderCheckEvent extends OrderCheckEvent implements AccountLaneCommand {
+public final class PlaceOrderCheckEvent extends OrderCheckEvent implements AccountTask {
     @Getter private long coreSequence;
     private long timestamp, position;
     @Getter private long userId;
     private UUID commandId;
     private SystemFunds.SettlementStatus settlementStatus;
     @Getter private int assetId;
-    @Getter private int laneId;
     private AccountBook accountBook;
     private IdIndex identities;
     private com.surprising.aeron.service.market.MarkPrice decisionMark;
@@ -50,7 +49,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
             UUID commandId,
             SystemFunds.SettlementStatus settlementStatus,
             int assetId,
-            int laneId,
             AccountBook accountBook,
             IdIndex identities,
             long timestamp,
@@ -65,7 +63,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                         || symbolId() < 0
                         || assetId < 0
                         || settlementStatus == null
-                        || laneId < 0
                         || accountBook == null,
                 "invalid place admission event");
         this.coreSequence = coreSequence;
@@ -77,7 +74,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         this.settlementStatus = settlementStatus;
         this.identities = identities;
         this.assetId = assetId;
-        this.laneId = laneId;
         this.accountBook = accountBook;
         rejection = null;
         closeCapacityCancellations = List.of();
@@ -102,13 +98,13 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         matcherConsumed = false;
     }
 
-    public void execute(AccountPartition lane) {
+    public void execute(AccountState lane) {
         CoreGuards.rejectStateIf(
-                lane.laneId() != accountBook.topology().accountLaneId(userId),
+                lane != accountBook.accountsForUser(userId),
                 "place admission reached the wrong Account Lane");
         long preparedClientKey = 0;
         try {
-            accountBook.enterLaneCommandScope(lane);
+            accountBook.enterAccountCommandScope(lane);
             try {
                 boolean lifecycleSettled = settlementStatus.lifecycleSettled();
                 boolean fundingInProgress = settlementStatus.fundingInProgress();
@@ -183,7 +179,7 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                         timestamp,
                         position);
             } finally {
-                accountBook.exitLaneCommandScope(lane);
+                accountBook.exitAccountCommandScope(lane);
             }
         } catch (CoreStateRejectedException
                 | ArithmeticException
@@ -207,7 +203,6 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
         decisionTimestamp = 0;
         coreSequence = 0;
         userId = 0;
-        laneId = 0;
         matcherConsumed = false;
     }
 

@@ -4,7 +4,7 @@ import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreStateModels.CoreFeePolicyState;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.fee.FeePolicyBook;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.market.MarkPrice;
@@ -143,30 +143,30 @@ final class AccountMarketCatalog {
     long pendingTransferUser(long transferId) {
         book.assertOwner();
         CoreGuards.rejectStateIf(
-                book.currentLaneCommandScope() != null, "transfer routing belongs to Owner");
+                book.currentAccountCommandScope() != null, "transfer routing belongs to Owner");
         return book.systemFunds.pendingTransferUser(transferId);
     }
 
     TransferFundsCommand pendingTransfer(long transferId) {
         book.assertOwner();
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         if (lane != null) return lane.pendingTransfer(transferId);
         long userId = pendingTransferUser(transferId);
         return userId == 0
                 ? null
-                : book.accountLaneForUserReadOnly(userId).pendingTransfer(transferId);
+                : book.readableAccountsForUser(userId).pendingTransfer(transferId);
     }
 
     Map<Long, TransferFundsCommand> pendingTransfersSnapshot() {
         book.assertOwner();
         TreeMap<Long, TransferFundsCommand> values = new TreeMap<>();
-        book.accountLane.forEachPendingTransfer(values::put);
+        book.accounts.forEachPendingTransfer(values::put);
         return Collections.unmodifiableMap(values);
     }
 
     SystemFunds.PendingTransferRoutes pendingTransferRoutes(int limit) {
         book.assertOwner();
-        return book.systemFunds.pendingTransferRoutes(limit, book.topology::accountLaneMask);
+        return book.systemFunds.pendingTransferRoutes(limit);
     }
 
     void completePendingTransferPage(SystemFunds.PendingTransferRoutes page) {
@@ -186,10 +186,10 @@ final class AccountMarketCatalog {
                                         || entry.getKey() != entry.getValue().transferId()))
             throw new IllegalArgumentException("invalid pending transfer snapshot");
         book.systemFunds.clearPendingTransfers();
-        book.accountLane.clearPendingTransferValues();
+        book.accounts.clearPendingTransferValues();
         restored.forEach((id, transfer) -> {
             book.systemFunds.restorePendingTransferRoute(id, transfer.sourceUserId());
-            book.accountLaneForUserReadOnly(transfer.sourceUserId())
+            book.readableAccountsForUser(transfer.sourceUserId())
                     .storePendingTransfer(id, transfer);
         });
     }
@@ -213,16 +213,16 @@ final class AccountMarketCatalog {
         book.assertOwner();
         book.rejectUnsupportedOrderBatchMutation("pending-transfer state");
         CoreGuards.rejectIf(transfer == null, "pending transfer is required");
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         if (lane == null) {
             if (!hasPendingTransferCapacity())
                 throw new CoreStateRejectedException(
                         "PENDING_TRANSFER_CAPACITY_FULL",
                         "pending transfer runtime capacity is full");
-            lane = book.accountLaneForUserReadOnly(transfer.sourceUserId());
+            lane = book.readableAccountsForUser(transfer.sourceUserId());
         }
         CoreGuards.rejectIf(
-                lane.laneId() != book.topology.accountLaneId(transfer.sourceUserId())
+                lane != book.readableAccountsForUser(transfer.sourceUserId())
                         || lane.hasPendingTransfer(transfer.transferId()),
                 "pending transfer already exists or reached the wrong Lane");
         lane.storePendingTransfer(transfer.transferId(), transfer);
@@ -232,17 +232,17 @@ final class AccountMarketCatalog {
     boolean removePendingTransfer(long transferId, long userId) {
         book.assertOwner();
         book.rejectUnsupportedOrderBatchMutation("pending-transfer state");
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         if (lane == null) {
             long routed = pendingTransferUser(transferId);
             if (routed == 0) return false;
             if (routed != userId)
                 throw new CoreStateRejectedException(
                         "IDEMPOTENCY_CONFLICT", "transfer belongs to another user");
-            lane = book.accountLaneForUserReadOnly(userId);
+            lane = book.readableAccountsForUser(userId);
         }
         CoreGuards.rejectStateIf(
-                lane.laneId() != book.topology.accountLaneId(userId),
+                lane != book.readableAccountsForUser(userId),
                 "transfer completion crossed Account Lane");
         TransferFundsCommand current = lane.pendingTransfer(transferId);
         if (current == null) return false;
@@ -292,16 +292,14 @@ final class AccountMarketCatalog {
                 .values()
                 .forEach(instrument ->
                         book.instruments.put(instrument.instrumentIdValue(), instrument));
-        book.onLane(
-                0,
-                lane -> {
-                    lane.clearLeverageValues();
-                    lane.clearLeverageKeys();
-                    lane.clearAlgoOrderValues();
-                    lane.clearTriggerOrderValues();
-                    lane.clearTriggerIds();
-                    return null;
-                });
+        book.withAccounts(lane -> {
+            lane.clearLeverageValues();
+            lane.clearLeverageKeys();
+            lane.clearAlgoOrderValues();
+            lane.clearTriggerOrderValues();
+            lane.clearTriggerIds();
+            return null;
+        });
         source.leverages().forEach(book::putLeverage);
         source.algoOrders().values().forEach(book::putAlgoOrder);
         book.cancelAllAfterTimers.clear();

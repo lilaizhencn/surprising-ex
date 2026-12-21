@@ -95,8 +95,7 @@ class CoreOrderCheckInputOwnershipTest {
                         }
                     };
             totals.set(core.openInterestIndex(), guarded);
-            try (
-            /* 禁止 Owner 跨线程读取账户的保护器 */ var guard = new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 // 订单预检查询命令
                 var request =
                         message(

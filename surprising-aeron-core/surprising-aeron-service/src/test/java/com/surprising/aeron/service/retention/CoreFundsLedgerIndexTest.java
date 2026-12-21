@@ -38,7 +38,7 @@ class CoreFundsLedgerIndexTest {
         // 与源独立的目标产品，现货转永续，其余转现货
         ProductLine destination =
                 product == ProductLine.SPOT ? ProductLine.LINEAR_PERPETUAL : ProductLine.SPOT;
-        try (var source = new TradingCore(product, CoreStateTestFixtures.DEFAULT_TOPOLOGY);
+        try (var source = new TradingCore(product, CoreStateTestFixtures.DEFAULT_CAPACITIES);
                 var target = new TradingCore(destination)) {
             // 源端最初加两千的余额命令
             var deposit =
@@ -127,8 +127,8 @@ class CoreFundsLedgerIndexTest {
             assertThat(apply(source, changedPayload).resultCode())
                     .isEqualTo(CoreResultCode.IDEMPOTENCY_CONFLICT);
             long anotherUser = 9;
-            assertThat(source.accountBook().accountLaneId(anotherUser))
-                    .isEqualTo(source.accountBook().accountLaneId(7));
+            assertThat(source.accountBook().readableAccountsForUser(anotherUser))
+                    .isSameAs(source.accountBook().readableAccountsForUser(7));
             // 原余额命令的完整协议头
             var header = deposit.header();
             // 原 UUID 与载荷不变、但改用户的冲突请求

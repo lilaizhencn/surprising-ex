@@ -45,7 +45,7 @@ public final class TradingCoreOwner {
     }
 
     private final ProductLine productLine;
-    private final LaneTopology startupTopology;
+    private final CoreCapacities startupTopology;
     private TradingCore state;
     private OwnerLogContext logContext;
     private final TradingCore.MatchingCommitHandler matchingCommitHandler;
@@ -56,7 +56,7 @@ public final class TradingCoreOwner {
         this(
                 productLine,
                 responseSink,
-                CoreConfiguration.standaloneLaneTopology(),
+                CoreConfiguration.standaloneCapacities(),
                 CoreRuntimeConfiguration.standalone(),
                 RealtimeConfiguration.standalone());
     }
@@ -64,7 +64,7 @@ public final class TradingCoreOwner {
     public TradingCoreOwner(
             ProductLine productLine,
             ResponseSink responseSink,
-            LaneTopology startupTopology,
+            CoreCapacities startupTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration) {
         this(
@@ -79,7 +79,7 @@ public final class TradingCoreOwner {
     public TradingCoreOwner(
             ProductLine productLine,
             ResponseSink responseSink,
-            LaneTopology startupTopology,
+            CoreCapacities startupTopology,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
             com.surprising.aeron.service.export.CoreProjectionExportConfiguration
@@ -403,8 +403,8 @@ public final class TradingCoreOwner {
                         : ingressHead.command().header().messageType()
                                 + "/"
                                 + ingressHead.command().header().commandId())
-                + " controlLanes="
-                + state.accountBook.controlLaneDiagnostics()
+                + " control="
+                + state.accountBook.controlDiagnostics()
                 + " completionAvailable="
                 + ownerCompletionAvailable()
                 + " localMatchingWork="
@@ -517,7 +517,7 @@ public final class TradingCoreOwner {
     }
 
     boolean ownerCompletionAvailable() {
-        return state != null && state.hasCompletedLaneCommit();
+        return state != null && state.hasCompletedAccountCommit();
     }
 
     public int pollCommands() {

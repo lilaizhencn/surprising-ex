@@ -24,10 +24,10 @@ final class AccountOrderOperations {
         book.accountRollback.captureUserBefore(userId);
         book.accountRollback.captureOrderBefore(orderId);
         book.accountRollback.captureReservationBefore(orderId);
-        AccountPartition scoped = book.currentLaneCommandScope();
+        AccountState scoped = book.currentAccountCommandScope();
         Order terminalOrder =
                 scoped == null
-                        ? book.onLane(
+                        ? book.withUserAccount(
                                 userId,
                                 lane -> cancelOrderInOwnerLane(lane, orderId, userId, releaseUnits))
                         : cancelOrderInOwnerLane(scoped, orderId, userId, releaseUnits);
@@ -41,9 +41,9 @@ final class AccountOrderOperations {
     }
 
     private Order cancelOrderInOwnerLane(
-            AccountPartition lane, long orderId, long userId, long releaseUnits) {
+            AccountState lane, long orderId, long userId, long releaseUnits) {
         CoreGuards.rejectStateIf(
-                lane.laneId() != book.topology.accountLaneId(userId),
+                lane != book.readableAccountsForUser(userId),
                 "terminal order release crossed its owner Lane");
         Order order = lane.order(orderId);
         OrderFundsReservation reservation = lane.reservation(orderId);
@@ -59,7 +59,7 @@ final class AccountOrderOperations {
         book.accountRollback.captureBalanceBefore(userId, reservation.assetId());
         balance.release(releaseUnits);
         if (book.currentMatcherSettlementChangesScope() != null
-                && book.currentLaneCommandScope() == lane) {
+                && book.currentAccountCommandScope() == lane) {
             long previousReserved = reservation.reservedUnits();
             reservation.releaseInPlace(releaseUnits);
             lane.updatePendingReservationInPlace(reservation, previousReserved);
@@ -88,30 +88,30 @@ final class AccountOrderOperations {
         return terminalOrder;
     }
 
-    void cancelOrderInLane(AccountPartition lane, long userId, long orderId) {
+    void cancelOrderInLane(AccountState lane, long userId, long orderId) {
         cancelOrderInLane(lane, userId, orderId, -1, -1);
     }
 
     void cancelOrderInLane(
-            AccountPartition lane, long userId, Order order, long timestamp, long position) {
+            AccountState lane, long userId, Order order, long timestamp, long position) {
         releaseOrderToTerminalInLane(
                 lane, userId, order, null, timestamp, position, CoreOrderStatus.CANCELED);
     }
 
     void cancelOrderInLane(
-            AccountPartition lane, long userId, long orderId, long timestamp, long position) {
+            AccountState lane, long userId, long orderId, long timestamp, long position) {
         releaseOrderToTerminalInLane(
                 lane, userId, orderId, timestamp, position, CoreOrderStatus.CANCELED);
     }
 
     void rejectOrderInLane(
-            AccountPartition lane, long userId, long orderId, long timestamp, long position) {
+            AccountState lane, long userId, long orderId, long timestamp, long position) {
         releaseOrderToTerminalInLane(
                 lane, userId, orderId, timestamp, position, CoreOrderStatus.REJECTED);
     }
 
     private void releaseOrderToTerminalInLane(
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             long orderId,
             long timestamp,
@@ -122,14 +122,14 @@ final class AccountOrderOperations {
     }
 
     private void releaseOrderToTerminalInLane(
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             Order order,
             OrderFundsReservation preparedReservation,
             long timestamp,
             long position,
             CoreOrderStatus status) {
-        book.requireLaneAccess(lane, userId);
+        book.requireAccountAccessForState(lane, userId);
         CoreGuards.rejectStateIf(
                 lane.matcherSettlementChanges() == null,
                 "terminal order requires its settlement Lane");
@@ -158,12 +158,12 @@ final class AccountOrderOperations {
         book.advanceUserRevision(lane, userId);
     }
 
-    long releaseTerminalReservationInLane(AccountPartition lane, long orderId) {
+    long releaseTerminalReservationInLane(AccountState lane, long orderId) {
         return releaseTerminalReservationInLane(lane, orderId, null, null);
     }
 
     long releaseTerminalReservationInLane(
-            AccountPartition lane, Order preparedOrder, OrderFundsReservation preparedReservation) {
+            AccountState lane, Order preparedOrder, OrderFundsReservation preparedReservation) {
         return releaseTerminalReservationInLane(
                 lane,
                 preparedOrder == null ? 0 : preparedOrder.orderId(),
@@ -172,7 +172,7 @@ final class AccountOrderOperations {
     }
 
     long releaseTerminalReservationInLane(
-            AccountPartition lane,
+            AccountState lane,
             long orderId,
             Order preparedOrder,
             OrderFundsReservation preparedReservation) {
@@ -229,17 +229,17 @@ final class AccountOrderOperations {
         book.accountRollback.captureReservationBefore(orderId);
         book.accountRollback.captureBalanceBefore(userId, assetId);
         if (clientKey != 0) book.accountRollback.captureClientOrderBefore(userId, clientKey);
-        AccountPartition scoped = book.currentLaneCommandScope();
+        AccountState scoped = book.currentAccountCommandScope();
         if (scoped != null)
             reserveOrderInLane(scoped, order, reservation, clientKey, reservedUnits);
         else
-            book.onLane(
+            book.withUserAccount(
                     userId,
                     lane -> {
                         reserveOrderInLane(lane, order, reservation, clientKey, reservedUnits);
                         return null;
                     });
-        if (book.currentLaneCommandScope() == null) {
+        if (book.currentAccountCommandScope() == null) {
             book.changedOrder(orderId, order);
             book.markReservationChanged(orderId);
             book.markUserChanged(userId);
@@ -251,7 +251,7 @@ final class AccountOrderOperations {
     }
 
     private void reserveOrderInLane(
-            AccountPartition lane,
+            AccountState lane,
             Order order,
             OrderFundsReservation reservation,
             long clientKey,
@@ -260,8 +260,7 @@ final class AccountOrderOperations {
         long userId = order.userId(), orderId = order.orderId();
         int assetId = reservation.assetId();
         CoreGuards.rejectStateIf(
-                lane.laneId() != book.topology.accountLaneId(userId),
-                "reservation crossed Account Lane");
+                lane != book.readableAccountsForUser(userId), "reservation crossed Account Lane");
         Long2LongHashMap userClientOrders = lane.userClientOrders(userId);
         if (clientKey != 0 && userClientOrders != null && userClientOrders.containsKey(clientKey))
             throw new IllegalArgumentException("runtime client order already exists: " + clientKey);
@@ -323,7 +322,7 @@ final class AccountOrderOperations {
     }
 
     void placeOrderInLane(
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             ResolvedPlaceOrder command,
             UUID commandId,
@@ -337,8 +336,8 @@ final class AccountOrderOperations {
             long position) {
         if (lane == null
                 || !(lane.commandScopeActive()
-                        || Thread.currentThread() == book.owner && book.ownerLaneScope == lane)
-                || lane.laneId() != book.topology.accountLaneId(userId)
+                        || Thread.currentThread() == book.owner && book.ownerAccountScope == lane)
+                || lane != book.readableAccountsForUser(userId)
                 || command == null
                 || commandId == null
                 || userId <= 0
@@ -447,9 +446,9 @@ final class AccountOrderOperations {
             int assetId,
             boolean lifecycleSettled,
             boolean fundingInProgress) {
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         CoreGuards.rejectStateIf(
-                lane == null || lane.laneId() != book.topology.accountLaneId(userId),
+                lane == null || lane != book.readableAccountsForUser(userId),
                 "trigger child requires its Account Lane");
         long positionKey =
                 identities.findPositionKeyValueInLane(
@@ -468,7 +467,7 @@ final class AccountOrderOperations {
         placePreparedOrder(
                 userId, command, commandId, required, clientKey, command.symbolId(), assetId);
         lane.markPendingReservation(command.orderId(), coreSequence);
-        Order receipt = book.laneDelta(lane.laneId()).orders().get(command.orderId());
+        Order receipt = book.laneDelta(lane).orders().get(command.orderId());
         CoreGuards.rejectStateIf(receipt == null, "trigger admission receipt is missing");
         return receipt.copyIntoCommandSlot(null);
     }

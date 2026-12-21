@@ -3,7 +3,7 @@ package com.surprising.aeron.service.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
+import com.surprising.aeron.service.core.change.AccountCommit;
 import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +15,7 @@ class LaneTerminalSummaryTest {
         // 接收测试发布结果的独立冷运行时，不启动账户线程
         var state = new AccountBook();
         // 本测试反复准备发布和清空的 Lane 变化缓冲
-        var changes = new AccountPartitionCommit.Delta();
+        var changes = new AccountCommit.Delta();
         // 偶数取消订单应触发的终态 ID 列表
         var expected = new ArrayList<Long>();
         for (/* 四十个测试订单的当前订单号 */ long id = 1; id <= 40; id++) {
@@ -32,7 +32,6 @@ class LaneTerminalSummaryTest {
         var actual = new ArrayList<Long>();
         changes.commitTerminalToOwner(
                 state,
-                0,
                 (/* 终态回调提供的订单号，本用例只收集它 */ orderId, /* 终态回调提供的原用户，本用例不另作断言 */
                         userId,
                         /* 终态回调提供的原客户端单号，本用例不另作断言 */ clientOrderId) -> actual.add(orderId),
@@ -46,7 +45,6 @@ class LaneTerminalSummaryTest {
         actual.clear();
         changes.commitTerminalToOwner(
                 state,
-                0,
                 (/* 终态回调提供的订单号，本用例只收集它 */ orderId, /* 终态回调提供的原用户，本用例不另作断言 */
                         userId,
                         /* 终态回调提供的原客户端单号，本用例不另作断言 */ clientOrderId) -> actual.add(orderId),
@@ -61,7 +59,7 @@ class LaneTerminalSummaryTest {
         // 接收测试发布结果的独立冷运行时，不启动账户线程
         var state = new AccountBook();
         // 本测试反复准备发布和清空的 Lane 变化缓冲
-        var changes = new AccountPartitionCommit.Delta();
+        var changes = new AccountCommit.Delta();
         // 本轮终态回调记录的 ID 列表，每轮使用前清空
         var retained = new ArrayList<Long>();
         // 固定终态接收回调，只记录订单 ID
@@ -82,7 +80,7 @@ class LaneTerminalSummaryTest {
             changes.putOrder(11, open.withStatus(status, 2, -1, -1));
             changes.preparePublication();
             retained.clear();
-            changes.commitTerminalToOwner(state, 0, sink, null, null);
+            changes.commitTerminalToOwner(state, sink, null, null);
             if (status.terminal()) assertThat(retained).containsExactly(11L);
             else assertThat(retained).isEmpty();
             if (state.order(11) != null) {
@@ -94,7 +92,7 @@ class LaneTerminalSummaryTest {
         changes.putOrder(11, null);
         changes.preparePublication();
         retained.clear();
-        changes.commitTerminalToOwner(state, 0, sink, null, null);
+        changes.commitTerminalToOwner(state, sink, null, null);
         assertThat(retained).isEmpty();
         assertThat(state.order(11)).isNull();
     }
@@ -105,7 +103,7 @@ class LaneTerminalSummaryTest {
         // 接收测试发布结果的独立冷运行时，不启动账户线程
         var state = new AccountBook();
         // 本测试反复准备发布和清空的 Lane 变化缓冲
-        var changes = new AccountPartitionCommit.Delta();
+        var changes = new AccountCommit.Delta();
         changes.putOrder(
                 11,
                 CoreStateTestFixtures.order(11, 7, 5, 10)
@@ -115,7 +113,6 @@ class LaneTerminalSummaryTest {
         var retained = new ArrayList<Long>();
         changes.commitTerminalToOwner(
                 state,
-                0,
                 (/* 终态回调提供的订单号，本用例只收集它 */ orderId, /* 终态回调提供的原用户，本用例不另作断言 */
                         userId,
                         /* 终态回调提供的原客户端单号，本用例不另作断言 */ clientOrderId) -> retained.add(orderId),

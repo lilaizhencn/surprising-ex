@@ -16,8 +16,7 @@ public final class IdentityTestContents {
         Map<List<Object>, Long> clients = new HashMap<>();
         AccountBook accountBook = field(identities, "clientRuntime");
         if (accountBook != null) {
-            for (int lane = 0; lane < accountBook.accountLaneCount(); lane++)
-                clients(accountBook.accountLane(lane).clientIdentities(), clients);
+            clients(accountBook.accounts().clientIdentities(), clients);
         } else {
             LongObjectHashMap<ClientOrderIdRegistry> tables = field(identities, "unboundClients");
             if (tables != null) tables.forEachValue(table -> clients(table, clients));

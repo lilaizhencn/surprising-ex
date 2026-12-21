@@ -195,15 +195,12 @@ class SystemLedgerControlTest {
                     .hasMessage("Ledger financial scope is incomplete");
             assertThatThrownBy(reservation::commitScope)
                     .hasMessage("Ledger financial scope is incomplete");
-            accountBook.dispatchControlLanes(
-                    1, /* 占位任务或故意拒绝的控制回调收到的入参，本测试不读取其业务内容。 */
-                    ignored -> {
-                        throw new CoreStateRejectedException(
-                                "ACCOUNT_REJECTED", "account settlement rejected");
-                    });
+            accountBook.dispatchControl(() -> {
+                throw new CoreStateRejectedException(
+                        "ACCOUNT_REJECTED", "account settlement rejected");
+            });
             assertThatThrownBy(() ->
-                            LedgerControlTestSupport.await(
-                                    accountBook, accountBook::pollControlLanes))
+                            LedgerControlTestSupport.await(accountBook, accountBook::pollControl))
                     .isInstanceOf(CoreStateRejectedException.class);
             LedgerControlTestSupport.await(accountBook, accountBook.beginCommandRollback(0, 1));
             assertThat(accountBook.systemFundsForQuery(identities).insuranceBalances())

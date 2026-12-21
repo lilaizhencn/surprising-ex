@@ -3,7 +3,7 @@ package com.surprising.aeron.service.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.CancelOrderCommand;
@@ -408,7 +408,7 @@ class RuntimeCommitRecoveryTest {
             AtomicReference<TradingCore> published = new AtomicReference<>(original);
             // 用户清单已改且 Lane 摘要/外层 CRC 保持相符的坏快照
             byte[] corruptLaneManifest =
-                    mutateLaneUserPreservingDigest(snapshot, original.laneTopology());
+                    mutateLaneUserPreservingDigest(snapshot, original.coreCapacities());
             // 仅破坏载荷、不维护外层 CRC 的坏快照
             byte[] corruptChecksum = snapshot.clone();
             corruptChecksum[
@@ -778,14 +778,13 @@ class RuntimeCommitRecoveryTest {
                                                     current.nextCancelOrderId(),
                                                     1)));
                 }
-                // 原强平页执行前账户所有权交接代号
-                long handoffBefore =
-                        com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                Thread handoffBefore =
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                 uninterrupted.state().accountBook);
                 replayClustered(uninterrupted, List.of(executeLiquidation));
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(uninterrupted.state().accountBook))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(uninterrupted.state().accountBook))
                         .isEqualTo(handoffBefore);
                 current = liquidation(uninterrupted.state(), planned.liquidationId());
             }
@@ -853,15 +852,15 @@ class RuntimeCommitRecoveryTest {
                                         planned.liquidationId()))
                         .isEqualTo(25);
                 // 部分保险确认前的原账户交接代号，执行不得接管其他 Lane
-                long insuranceHandoff =
-                        com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                Thread insuranceHandoff =
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                 uninterrupted.state().accountBook);
                 // 原入口执行部分保险确认的响应
                 ReplayResult partialReference =
                         replayClustered(uninterrupted, List.of(partialInsurance.getLast()));
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(uninterrupted.state().accountBook))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(uninterrupted.state().accountBook))
                         .as("insurance resolution must not take Lane ownership")
                         .isEqualTo(insuranceHandoff);
                 // 保险前恢复入口执行相同确认的响应
@@ -916,10 +915,9 @@ class RuntimeCommitRecoveryTest {
                                     ProductLine.LINEAR_PERPETUAL, afterInsurance)) {
                         // 错误目标 ADL 前保存的完整冷状态
                         var beforeRejected = rejectedState.tradingState();
-                        // 错误目标 ADL 前的原账户所有权交接代号
-                        long handoff =
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(rejectedState.accountBook);
+                        Thread handoff =
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(rejectedState.accountBook);
                         // 将 ADL 预期价格改成一百零一的目标冲突消息
                         var invalid =
                                 operationsCommand(
@@ -944,8 +942,8 @@ class RuntimeCommitRecoveryTest {
                         assertThat(rejected.resultCode())
                                 .isEqualTo(CoreResultCode.ADL_POSITION_CONFLICT);
                         assertThat(
-                                        com.surprising.aeron.service.core.AccountLaneTestAccess
-                                                .handoffEpoch(rejectedState.accountBook))
+                                        com.surprising.aeron.service.core.CoreStateTestFixtures
+                                                .accountOwner(rejectedState.accountBook))
                                 .isEqualTo(handoff);
                         assertThat(rejectedState.tradingState())
                                 .as("all participating Lanes roll back on target rejection")
@@ -974,14 +972,14 @@ class RuntimeCommitRecoveryTest {
                     // 正确 ADL 前本夹具口径经济权益，减仓不应凭空改变它
                     long beforeAdlEconomic = economicEquityUsdt(uninterrupted.state());
                     // 正确 ADL 前原账户交接代号
-                    long adlHandoff =
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                    Thread adlHandoff =
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     uninterrupted.state().accountBook);
                     // 原入口执行正确 ADL 的响应清单
                     ReplayResult adlReference = replayClustered(uninterrupted, List.of(adl));
                     assertThat(
-                                    com.surprising.aeron.service.core.AccountLaneTestAccess
-                                            .handoffEpoch(uninterrupted.state().accountBook))
+                                    com.surprising.aeron.service.core.CoreStateTestFixtures
+                                            .accountOwner(uninterrupted.state().accountBook))
                             .as("ADL target and liquidation remain on their own Lanes")
                             .isEqualTo(adlHandoff);
                     // 保险前恢复并已继续保险的入口执行同一 ADL 响应
@@ -2412,7 +2410,7 @@ class RuntimeCommitRecoveryTest {
      * @param source 待修改的原快照字节；来源构造辅助中为原来源枚举
      * @param topology 原快照账户拓扑，用来选同 Lane 的替换用户
      */
-    private static byte[] mutateLaneUserPreservingDigest(byte[] source, LaneTopology topology) {
+    private static byte[] mutateLaneUserPreservingDigest(byte[] source, CoreCapacities topology) {
         // 本测试复制并故意改坏的快照字节
         byte[] mutated = source.clone();
         // 当前快照的小端读取缓冲，模拟会话内为原响应 DirectBuffer
@@ -2446,9 +2444,7 @@ class RuntimeCommitRecoveryTest {
                     long originalUser = buffer.getLong(lastUserOffset);
                     // 仍属于原 Lane、按序且不等于夹具用户的新用户 ID
                     long replacement = Math.max(originalUser + 1, previousUser + 1);
-                    while (topology.accountLaneId(replacement) != laneId
-                            || replacement == 11
-                            || replacement == 22) {
+                    while (replacement == 11 || replacement == 22) {
                         replacement++;
                     }
                     buffer.putLong(lastUserOffset, replacement);

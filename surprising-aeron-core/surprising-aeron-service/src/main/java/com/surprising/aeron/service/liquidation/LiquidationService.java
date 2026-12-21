@@ -39,9 +39,8 @@ public final class LiquidationService {
                 "invalid liquidation account stage");
         accountBook.assertOwner();
         ExecutionWork work = reuse == null || !reuse.reusable() ? new ExecutionWork() : reuse;
-        long laneMask =
-                work.prepare(command, canceledOrders, nextCursorOrderId, accountBook, identities);
-        accountBook.dispatchControlLanes(laneMask, work);
+        work.prepare(command, canceledOrders, nextCursorOrderId, accountBook, identities);
+        accountBook.dispatchControl(work);
         return work;
     }
 
@@ -49,17 +48,16 @@ public final class LiquidationService {
      * Matcher 撤单前的账户前置检查，随命令槽复用数组。Owner 准备动作路由，所属 Lane 读取强平、持仓和风险事实并写结果字节。Owner
      * 收到完成位后才可选择要撤单的动作，回收时释放本次引用。
      */
-    public static final class ExecutionCheck implements java.util.function.IntFunction<Object> {
+    public static final class ExecutionCheck implements java.util.function.Supplier<Object> {
         private static final byte CHECK_LANE = 0, EXECUTABLE = 1, OBSOLETE = 2, STALE_PRICE = 3;
         private RiskScanner.LiquidationOrder[] liquidations = new RiskScanner.LiquidationOrder[4];
-        private int[] laneIds = new int[4];
         private ExecuteLiquidationCommand singleCommand;
         private ExecuteLiquidationBatchCommand batchCommand;
         private IdIndex identities;
         private byte[] results = new byte[4];
         private AccountBook accountBook;
         private int count;
-        private long laneMask;
+        private boolean needsCheck;
         private boolean dispatched, done;
 
         public void prepare(
@@ -88,25 +86,23 @@ public final class LiquidationService {
             if (count > results.length) {
                 int capacity = Math.max(count, Math.multiplyExact(results.length, 2));
                 liquidations = new RiskScanner.LiquidationOrder[capacity];
-                laneIds = new int[capacity];
                 results = new byte[capacity];
             }
             this.accountBook = accountBook;
             this.identities = identities;
             this.count = count;
-            laneMask = 0;
+            needsCheck = false;
             dispatched = done = false;
         }
 
         private void prepareAction(int index, long liquidationId) {
             results[index] = OBSOLETE;
-            laneIds[index] = -1;
             var route = accountBook.liquidationRoute(liquidationId);
             long userId = route == null ? 0 : route.userId();
             if (userId == 0) return;
-            laneIds[index] = accountBook.topology().accountLaneId(userId);
+            AccountBook.requireUserId(userId);
+            needsCheck = true;
             results[index] = CHECK_LANE;
-            laneMask |= 1L << laneIds[index];
         }
 
         public boolean prepared() {
@@ -116,23 +112,23 @@ public final class LiquidationService {
         public boolean poll() {
             if (done) return true;
             accountBook.assertOwner();
-            if (laneMask == 0) {
+            if (!needsCheck) {
                 done = true;
                 return true;
             }
             if (!dispatched) {
-                accountBook.dispatchControlLanes(laneMask, this);
+                accountBook.dispatchControl(this);
                 dispatched = true;
             }
-            if (!accountBook.pollControlLanes()) return false;
+            if (!accountBook.pollControl()) return false;
             done = true;
             return true;
         }
 
         @Override
-        public Object apply(int laneId) {
+        public Object get() {
             for (int index = 0; index < count; index++) {
-                if (laneIds[index] != laneId || results[index] != CHECK_LANE) continue;
+                if (results[index] != CHECK_LANE) continue;
                 if (singleCommand != null) {
                     checkAction(
                             index,
@@ -190,7 +186,7 @@ public final class LiquidationService {
             }
             long positionKey =
                     identities.findPositionKeyValueInLane(
-                            accountBook.currentLaneCommandScope(),
+                            accountBook.currentAccountCommandScope(),
                             value.userId(),
                             instrument,
                             value.positionSide());
@@ -232,7 +228,7 @@ public final class LiquidationService {
             accountBook = null;
             identities = null;
             count = 0;
-            laneMask = 0;
+            needsCheck = false;
             dispatched = done = false;
         }
     }
@@ -258,41 +254,35 @@ public final class LiquidationService {
                 "invalid liquidation execution batch");
         accountBook.assertOwner();
         BatchExecutionStage[] stages = new BatchExecutionStage[requests.size()];
-        long laneMask = 0;
-        int[] laneIds = new int[requests.size()];
         for (int index = 0; index < requests.size(); index++) {
             var route = accountBook.liquidationRoute(requests.get(index).action().liquidationId());
             if (route == null)
                 throw new CoreStateRejectedException(
                         "LIQUIDATION_NOT_FOUND", "liquidation route is missing");
-            laneIds[index] = accountBook.topology().accountLaneId(route.userId());
-            laneMask |= 1L << laneIds[index];
+            AccountBook.requireUserId(route.userId());
         }
-        accountBook.dispatchControlLanes(
-                laneMask,
-                lane -> {
-                    for (int index = 0; index < stages.length; index++) {
-                        if (laneIds[index] != lane) continue;
-                        var request = requests.get(index);
-                        var action = request.action();
-                        stages[index] = new BatchExecutionStage();
-                        stages[index].execute(
-                                action.liquidationId(),
-                                action.triggerPriceSequence(),
-                                action.executionPriceTicks(),
-                                liquidationFeeRatePpm,
-                                action.cursorOrderId(),
-                                request.canceledOrders(),
-                                request.nextCursorOrderId(),
-                                accountBook,
-                                identities);
-                    }
-                    return null;
-                });
+        accountBook.dispatchControl(() -> {
+            for (int index = 0; index < stages.length; index++) {
+                var request = requests.get(index);
+                var action = request.action();
+                stages[index] = new BatchExecutionStage();
+                stages[index].execute(
+                        action.liquidationId(),
+                        action.triggerPriceSequence(),
+                        action.executionPriceTicks(),
+                        liquidationFeeRatePpm,
+                        action.cursorOrderId(),
+                        request.canceledOrders(),
+                        request.nextCursorOrderId(),
+                        accountBook,
+                        identities);
+            }
+            return null;
+        });
         return new BatchFinancialWork(accountBook, stages);
     }
 
-    /** 一批独立强平账户步骤的资金交接续步。各 Lane 各写自己的结果，Owner 收集后把资金差额交账本逐项应用，账本完成后才一次提交本批全局修订号。 */
+    /** 一批独立强平账户步骤的资金交接续步。Owner 收集账户结果后把资金差额交账本逐项应用，账本完成后才一次提交本批全局修订号。 */
     private static final class BatchFinancialWork extends SystemLedgerCommand
             implements java.util.function.BooleanSupplier {
         private final BatchExecutionStage[] stages;
@@ -306,7 +296,7 @@ public final class LiquidationService {
         @Override
         public boolean getAsBoolean() {
             if (done) return true;
-            if (!accountBook.pollControlLanes()) return false;
+            if (!accountBook.pollControl()) return false;
             long revisionDelta = 0;
             for (int index = 0; index < stages.length; index++) {
                 BatchExecutionStage stage = stages[index];
@@ -387,7 +377,7 @@ public final class LiquidationService {
                             ? null
                             : accountBook.instrument(
                                     identities.instrumentId(liquidation.symbolId()));
-            AccountPartition scoped = accountBook.currentLaneCommandScope();
+            AccountState scoped = accountBook.currentAccountCommandScope();
             long positionKey =
                     instrument == null
                             ? 0
@@ -595,7 +585,7 @@ public final class LiquidationService {
                             nextStatus,
                             collectedFee));
             accountBook.advanceUserRevision(liquidation.userId());
-            // 所属 Lane 保存实际两项金额，Owner 收齐账户完成位后交原账本消费。
+            // 账户操作完成后由账本消费两项实际金额。
             this.insuranceDelta = insuranceDelta;
             this.deficitUnits = uncovered;
             this.liquidated = true;
@@ -613,7 +603,7 @@ public final class LiquidationService {
 
     /** 单笔强平命令槽的可复用续步：派发账户步骤，Owner 收集账户资金回执后派发账本，等账本完成才增加全局修订号。 */
     public static final class ExecutionWork extends SystemLedgerCommand
-            implements java.util.function.BooleanSupplier, java.util.function.IntFunction<Object> {
+            implements java.util.function.BooleanSupplier, java.util.function.Supplier<Object> {
         private BatchExecutionStage stage;
         private ExecuteLiquidationCommand command;
         private Collection<CancellationOrder> canceledOrders;
@@ -621,7 +611,7 @@ public final class LiquidationService {
         private IdIndex identities;
         private boolean done;
 
-        private long prepare(
+        private void prepare(
                 ExecuteLiquidationCommand command,
                 Collection<CancellationOrder> canceledOrders,
                 long nextCursorOrderId,
@@ -638,11 +628,11 @@ public final class LiquidationService {
                             ? accountBook.liquidation(command.liquidationId()).userId()
                             : route.userId();
             this.done = false;
-            return accountBook.topology().accountLaneMask(userId);
+            AccountBook.requireUserId(userId);
         }
 
         @Override
-        public Object apply(int ignored) {
+        public Object get() {
             if (stage == null) stage = new BatchExecutionStage();
             stage.execute(
                     command.liquidationId(),
@@ -660,7 +650,7 @@ public final class LiquidationService {
         @Override
         public boolean getAsBoolean() {
             if (done) return true;
-            if (!accountBook.pollControlLanes()) return false;
+            if (!accountBook.pollControl()) return false;
             if (stage.liquidated)
                 accountBook.recordUserSettlementChanges(
                         stage.userId, stage.assetId, stage.positionKey);
@@ -776,7 +766,7 @@ public final class LiquidationService {
 
     /** 命令槽复用的强平补亏续步，按索赔读取、账本预算及记账、源账户更新的顺序推进。 */
     public static final class ResolutionWork extends SystemLedgerCommand
-            implements java.util.function.BooleanSupplier, java.util.function.IntFunction<Object> {
+            implements java.util.function.BooleanSupplier, java.util.function.Supplier<Object> {
         private ResolveLiquidationCommand command;
         private RiskScanner.LiquidationOrder liquidation, nextLiquidation;
         private int assetId;
@@ -784,7 +774,6 @@ public final class LiquidationService {
         private long sourceUserId;
         private boolean capturingClaims;
         private long[] claimIds = new long[4];
-        private int[] claimLanes = new int[4];
         private RiskScanner.LiquidationOrder[] claimReceipts = new RiskScanner.LiquidationOrder[4];
         private int claimCount;
 
@@ -800,7 +789,7 @@ public final class LiquidationService {
 
         private void prepareClaimReads(Iterable<Long> candidateIds, IdIndex identities) {
             claimCount = 0;
-            long readMask = accountBook.topology().accountLaneMask(sourceUserId);
+            AccountBook.requireUserId(sourceUserId);
             if (command.resolution() == ResolveLiquidationCommand.Resolution.INSURANCE) {
                 for (long id : candidateIds) {
                     var route = accountBook.liquidationRoute(id);
@@ -811,18 +800,15 @@ public final class LiquidationService {
                     if (claimCount == claimIds.length) {
                         int capacity = Math.multiplyExact(claimCount, 2);
                         claimIds = java.util.Arrays.copyOf(claimIds, capacity);
-                        claimLanes = java.util.Arrays.copyOf(claimLanes, capacity);
                         claimReceipts = java.util.Arrays.copyOf(claimReceipts, capacity);
                     }
-                    int laneId = accountBook.topology().accountLaneId(route.userId());
+                    AccountBook.requireUserId(route.userId());
                     claimIds[claimCount] = id;
-                    claimLanes[claimCount] = laneId;
                     claimReceipts[claimCount++] = null;
-                    readMask |= 1L << laneId;
                 }
             }
             capturingClaims = true;
-            accountBook.dispatchControlLanes(readMask, this);
+            accountBook.dispatchControl(this);
         }
 
         @Override
@@ -909,16 +895,14 @@ public final class LiquidationService {
         }
 
         @Override
-        public Object apply(int laneId) {
+        public Object get() {
             if (capturingClaims) {
-                if (accountBook.currentLaneOwns(sourceUserId)) {
-                    liquidation = accountBook.liquidation(command.liquidationId());
-                    if (liquidation == null)
-                        throw new CoreStateRejectedException(
-                                "LIQUIDATION_NOT_FOUND", "liquidation plan does not exist");
-                }
+                accountBook.requireAccountAccess(sourceUserId);
+                liquidation = accountBook.liquidation(command.liquidationId());
+                if (liquidation == null)
+                    throw new CoreStateRejectedException(
+                            "LIQUIDATION_NOT_FOUND", "liquidation plan does not exist");
                 for (int index = 0; index < claimCount; index++) {
-                    if (claimLanes[index] != laneId) continue;
                     var value = accountBook.liquidation(claimIds[index]);
                     if (value != null
                             && value.status() == CoreLiquidationState.Status.INSURANCE_REQUIRED)
@@ -934,17 +918,16 @@ public final class LiquidationService {
         public boolean getAsBoolean() {
             if (done) return true;
             if (capturingClaims) {
-                if (!accountBook.pollControlLanes()) return false;
+                if (!accountBook.pollControl()) return false;
                 capturingClaims = false;
             }
             if (!accountsDispatched) {
                 accountBook.dispatchLedgerCommand(this);
                 requireLedgerAccepted();
-                accountBook.dispatchControlLanes(
-                        accountBook.topology().accountLaneMask(sourceUserId), this);
+                accountBook.dispatchControl(this);
                 accountsDispatched = true;
             }
-            if (!accountBook.pollControlLanes()) return false;
+            if (!accountBook.pollControl()) return false;
             finish();
             return true;
         }

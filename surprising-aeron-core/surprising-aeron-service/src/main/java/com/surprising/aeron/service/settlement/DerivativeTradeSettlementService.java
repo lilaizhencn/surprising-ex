@@ -23,11 +23,10 @@ import org.eclipse.collections.impl.map.mutable.primitive.*;
 /** 下单步骤 4.4 的衍生品结算入口。构造约定：只提供静态结算入口，不允许单独创建工具实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class DerivativeTradeSettlementService {
-    static void applyLane(
+    static void apply(
             long takerOrderId,
             TradeSettlementPlan plan,
-            AccountPartition lane,
-            int laneId,
+            AccountState lane,
             AccountBook accountBook,
             IdIndex identities,
             CoreInstrument instrument,
@@ -36,10 +35,7 @@ public final class DerivativeTradeSettlementService {
             long commitTimestamp,
             long commitPosition) {
         CoreGuards.rejectIf(
-                plan == null
-                        || systemFundsChange == null
-                        || laneId < 0
-                        || laneId >= accountBook.topology().accountLaneCount(),
+                plan == null || systemFundsChange == null || lane != accountBook.accounts(),
                 "invalid perpetual matcher settlement plan");
         Order localTaker = lane.order(takerOrderId);
         if (plan.tradeCount() <= 1) {
@@ -47,7 +43,6 @@ public final class DerivativeTradeSettlementService {
                     takerOrderId,
                     plan,
                     lane,
-                    laneId,
                     accountBook,
                     identities,
                     instrument,
@@ -60,7 +55,6 @@ public final class DerivativeTradeSettlementService {
                     takerOrderId,
                     plan,
                     lane,
-                    laneId,
                     accountBook,
                     identities,
                     instrument,
@@ -80,8 +74,7 @@ public final class DerivativeTradeSettlementService {
     private static void applyLaneDirect(
             long takerOrderId,
             TradeSettlementPlan plan,
-            AccountPartition lane,
-            int laneId,
+            AccountState lane,
             AccountBook accountBook,
             IdIndex identities,
             CoreInstrument instrument,
@@ -90,12 +83,9 @@ public final class DerivativeTradeSettlementService {
             long commitTimestamp,
             long commitPosition) {
         Order localTaker = lane.order(takerOrderId);
-        for (int index = plan.firstMatcherEvent(laneId);
-                index >= 0;
-                index = plan.nextMatcherEvent(index, laneId)) {
+        for (int index = 0; index < plan.matcherEventCount(); index++) {
             MatcherEvent match = plan.matcherEvent(index);
-            if (match.eventType() != MatcherEventType.TRADE
-                    || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
+            if (match.eventType() != MatcherEventType.TRADE) continue;
             if (localTaker != null) {
                 localTaker = TradeSettlement.requireOpen(lane, takerOrderId);
                 applyFill(
@@ -141,8 +131,7 @@ public final class DerivativeTradeSettlementService {
     private static void applyLaneAccumulated(
             long takerOrderId,
             TradeSettlementPlan plan,
-            AccountPartition lane,
-            int laneId,
+            AccountState lane,
             AccountBook accountBook,
             IdIndex identities,
             CoreInstrument instrument,
@@ -161,12 +150,9 @@ public final class DerivativeTradeSettlementService {
                 commitTimestamp,
                 commitPosition);
         try {
-            for (int index = plan.firstMatcherEvent(laneId);
-                    index >= 0;
-                    index = plan.nextMatcherEvent(index, laneId)) {
+            for (int index = 0; index < plan.matcherEventCount(); index++) {
                 MatcherEvent match = plan.matcherEvent(index);
-                if (match.eventType() != MatcherEventType.TRADE
-                        || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
+                if (match.eventType() != MatcherEventType.TRADE) continue;
                 if (localTaker != null) {
                     accumulator.apply(
                             takerOrderId, true, match.price(), match.size(), systemFundsChange);
@@ -191,7 +177,7 @@ public final class DerivativeTradeSettlementService {
         private final LongLongHashMap isolatedLeverageByUser = new LongLongHashMap();
         private final java.util.ArrayDeque<FillCursor> free = new java.util.ArrayDeque<>();
         private AccountBook accountBook;
-        private AccountPartition lane;
+        private AccountState lane;
         private IdIndex identities;
         private CoreInstrument instrument;
         private int settleAssetId;
@@ -200,7 +186,7 @@ public final class DerivativeTradeSettlementService {
 
         void reset(
                 AccountBook accountBook,
-                AccountPartition lane,
+                AccountState lane,
                 IdIndex identities,
                 CoreInstrument instrument,
                 int settleAssetId,
@@ -304,7 +290,7 @@ public final class DerivativeTradeSettlementService {
 
     private static void applyFill(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             IdIndex identities,
             CoreInstrument instrument,
             Order order,
@@ -342,7 +328,7 @@ public final class DerivativeTradeSettlementService {
 
     static void apply(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             IdIndex identities,
             CoreInstrument instrument,
             Order order,
@@ -394,7 +380,7 @@ public final class DerivativeTradeSettlementService {
             throw new IllegalStateException("runtime position owner mismatch: " + positionKey);
         MarkPrice riskMark = accountBook.markPrice(lane, order.symbolId());
         if (instrument.contractType().isOption()) OptionTradingRules.requireRiskMark(riskMark);
-        accountBook.requireLaneAccess(lane, order.userId());
+        accountBook.requireAccountAccessForState(lane, order.userId());
         FillCursor cursor = lane.singleFillCursor();
         try {
             cursor.reset(
@@ -508,7 +494,7 @@ public final class DerivativeTradeSettlementService {
 
         Order publish(
                 AccountBook accountBook,
-                AccountPartition lane,
+                AccountState lane,
                 long positionKey,
                 SystemFundsChange systemFunds) {
             if (fills == 0) return null;
@@ -572,7 +558,7 @@ public final class DerivativeTradeSettlementService {
     static void begin(
             FillCursor cursor,
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             CoreInstrument instrument,
             Order order,
             long positionKey,

@@ -143,7 +143,7 @@ public final class RuntimeSpotMatchFixture {
             SystemFundsChange systemFundsChange) {
         return SpotTradeSettlementService.applyFill(
                 accountBook,
-                accountBook.accountLaneForUser(order.userId()),
+                accountBook.accountsForUser(order.userId()),
                 instrument,
                 order,
                 fillPriceTicks,

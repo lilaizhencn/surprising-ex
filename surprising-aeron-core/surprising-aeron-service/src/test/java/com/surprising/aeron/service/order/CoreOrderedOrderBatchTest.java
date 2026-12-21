@@ -20,7 +20,6 @@ import com.surprising.aeron.protocol.RegisterInstrumentCommand;
 import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.aeron.protocol.TradingOrderBatchCodec;
 import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.AccountLaneQueryTestSupport;
 import com.surprising.aeron.service.core.CoreFaults;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.core.TradingCore;
@@ -265,10 +264,8 @@ class CoreOrderedOrderBatchTest {
                             TradingOrderBatchCodec.encodePlaceOrderBatch(
                                     new PlaceOrderBatchCommand(
                                             List.of(place(85_001, "funds-original", 1_000))))));
-
-            // 继续准入前记录的账户所有权交接代数，完成后核对没有临时借走 Lane
-            long handoffBefore =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoffBefore =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             state.accountBook());
             // 资金不足而预期被拒绝的改单消息
             CoreMessage rejectedCommand =
@@ -302,7 +299,7 @@ class CoreOrderedOrderBatchTest {
             assertThat(state.tradingState().orders().get(85_002L)).isNull();
 
             handoffBefore =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             state.accountBook());
             // 降价后能够复用原冻结资金的改单消息
             CoreMessage appliedCommand =
@@ -328,8 +325,8 @@ class CoreOrderedOrderBatchTest {
                             : drainBatch(state, appliedCommand);
             if (asynchronous)
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(state.accountBook()))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(state.accountBook()))
                         .as("amend preflight and reservation stay on the permanent Lane")
                         .isEqualTo(handoffBefore);
             assertThat(TradingOrderBatchCodec.firstNonAppliedItem(applied, 1)).isEqualTo(-1);
@@ -619,9 +616,8 @@ class CoreOrderedOrderBatchTest {
                             4,
                             TradingOrderBatchCodec.encodePlaceOrderBatch(
                                     new PlaceOrderBatchCommand(List.of(sell, buy))));
-            // 继续准入前记录的账户所有权交接代数，完成后核对没有临时借走 Lane
-            long handoffBefore =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoffBefore =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             state.accountBook());
             // 当前已收到或由完成回调交出的 Core 响应
             CoreResponse response =
@@ -630,8 +626,8 @@ class CoreOrderedOrderBatchTest {
                             : drainBatch(state, batch);
             if (asynchronous)
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(state.accountBook()))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(state.accountBook()))
                         .as("sequential admission must not borrow Lane ownership")
                         .isEqualTo(handoffBefore);
             assertThat(TradingOrderBatchCodec.firstNonAppliedItem(response, 2)).isEqualTo(-1);
@@ -655,7 +651,7 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /** 真实现货成交后用既有故障钩子破坏最终 Lane 位图，检查已发生账户变化保留而提交水位不前进；故障前快照重放后得到同样资金和挂单。 */
+    /** 真实现货成交后用既有故障钩子破坏账户提交标记，检查已发生账户变化保留而提交水位不前进；故障前快照重放后得到同样资金和挂单。 */
     @Test
     void spotPipelinedFatalAfterFillPreservesFundsAndRecoversBySnapshotReplay() throws Exception {
         try (
@@ -719,32 +715,11 @@ class CoreOrderedOrderBatchTest {
             IdIndex identities = field(state, "identities");
             // 字典解析出的 USDT 资产编号
             int quote = identities.assetId("USDT");
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> accountBook.balance(1001, quote).availableUnits()))
-                    .isEqualTo(8_100);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> accountBook.balance(1001, quote).lockedUnits()))
-                    .isEqualTo(900);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1002,
-                                    () -> accountBook.balance(1002, quote).availableUnits()))
-                    .isEqualTo(1_000);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(84_000)))
-                    .isNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(84_001)))
-                    .isNull();
+            assertThat(accountBook.balance(1001, quote).availableUnits()).isEqualTo(8_100);
+            assertThat(accountBook.balance(1001, quote).lockedUnits()).isEqualTo(900);
+            assertThat(accountBook.balance(1002, quote).availableUnits()).isEqualTo(1_000);
+            assertThat(accountBook.order(84_000)).isNull();
+            assertThat(accountBook.order(84_001)).isNull();
             assertThatThrownBy(() -> state.apply(message)).isSameAs(divergence);
             try (
             /* 由场景保存的快照恢复出的独立 Core，资源结束时关闭 */ TradingCore restored =
@@ -1881,10 +1856,7 @@ class CoreOrderedOrderBatchTest {
                         .isNull();
                 Thread.onSpinWait();
             }
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(11_004)))
-                    .isNotNull();
+            assertThat(accountBook.order(11_004)).isNotNull();
             // 等第二项已经准入并交给 Matcher 后再注入分歧。
             // 过早标记故障可能挡住该项预留，使后面的断言失去场景前提。
             assertThat(awaitMatching(state, fatalSequence).accepted()).isTrue();
@@ -1914,42 +1886,13 @@ class CoreOrderedOrderBatchTest {
             assertThatThrownBy(() -> state.apply(probe(UUID.randomUUID(), 4))).isSameAs(divergence);
             assertThat(CoreTestCompletion.takeMatchingResult(state, fatalSequence)).isNull();
             assertThat(claimedContext.hasMatchingCompletion()).isFalse();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(11_004)))
-                    .isNotNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.reservation(11_004)))
-                    .isNotNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.reservation(11_005)))
-                    .isNotNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> accountBook.reservation(11_004).assetId()))
-                    .isEqualTo(quoteAssetId);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> accountBook.reservation(11_005).assetId()))
-                    .isEqualTo(quoteAssetId);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> accountBook.reservation(11_004).totalReservedUnits()))
-                    .isEqualTo(1_000L);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> accountBook.reservation(11_005).totalReservedUnits()))
-                    .isEqualTo(1_000L);
+            assertThat(accountBook.order(11_004)).isNotNull();
+            assertThat(accountBook.reservation(11_004)).isNotNull();
+            assertThat(accountBook.reservation(11_005)).isNotNull();
+            assertThat(accountBook.reservation(11_004).assetId()).isEqualTo(quoteAssetId);
+            assertThat(accountBook.reservation(11_005).assetId()).isEqualTo(quoteAssetId);
+            assertThat(accountBook.reservation(11_004).totalReservedUnits()).isEqualTo(1_000L);
+            assertThat(accountBook.reservation(11_005).totalReservedUnits()).isEqualTo(1_000L);
             assertThat(state.commandResults()).doesNotContainKey(fatalId);
             assertThat(state.pendingMatching().get(fatalSequence)).isNotNull();
             assertThat(state.pendingMatching().size()).isOne();
@@ -1958,12 +1901,7 @@ class CoreOrderedOrderBatchTest {
             assertThat((long[]) field(state.commits, "appliedMatcherSequences"))
                     .containsExactly(matcherAfterFirst);
             assertThat(state.committedCoreSequence()).isEqualTo(committedBeforeFatal);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () -> identities.findClientKeyValue(1001, "fatal-fourth")))
-                    .isNotZero();
+            assertThat(identities.findClientKeyValue(1001, "fatal-fourth")).isNotZero();
         }
     }
 
@@ -2154,8 +2092,8 @@ class CoreOrderedOrderBatchTest {
             applySpotInstrument(state);
             applyBalance(state, 1001, 10_000);
             applyBalance(state, 1002, 10_000, 2);
-            assertThat(state.accountBook().topology().accountLaneId(1001))
-                    .isEqualTo(state.accountBook().topology().accountLaneId(1002));
+            assertThat(state.accountBook().readableAccountsForUser(1001))
+                    .isSameAs(state.accountBook().readableAccountsForUser(1002));
             for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < 2; index++) {
                 // 当前轮给另一用户创建的订单编号
                 // 当前需要核对资产或订单的参与账户用户编号
@@ -2230,7 +2168,7 @@ class CoreOrderedOrderBatchTest {
                                     new PlaceOrderBatchCommand(
                                             List.of(place(13_221, "final-original", 1_000))))));
             state.activate();
-            var lane = state.accountBook().accountLane(0);
+            var lane = state.accountBook().accounts();
             var table = lane.getClass().getDeclaredField("orders");
             table.setAccessible(true);
             @SuppressWarnings("unchecked")
@@ -2345,9 +2283,8 @@ class CoreOrderedOrderBatchTest {
                                                             1)))),
                             1002));
             state.activate();
-            // 执行本场景前的账户所有权交接代数，后续准入和结算不应增加
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             state.accountBook());
             // 当前已收到或由完成回调交出的 Core 响应
             var response =
@@ -2374,7 +2311,7 @@ class CoreOrderedOrderBatchTest {
                                                                     1))))));
             assertThat(TradingOrderBatchCodec.firstNonAppliedItem(response, 2)).isEqualTo(-1);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     state.accountBook()))
                     .isEqualTo(handoff);
             // 完成阶段导出的业务状态，供余额、预留及订单断言读取
@@ -2416,7 +2353,7 @@ class CoreOrderedOrderBatchTest {
                                                             1)))),
                             1002));
             state.activate();
-            var partition = state.accountBook().accountLane(0);
+            var partition = state.accountBook().accounts();
             String[] names = {"orders", "reservations", "users", "positions", "balances"};
             Object[] originals = new Object[names.length];
             try {
@@ -2426,9 +2363,8 @@ class CoreOrderedOrderBatchTest {
                     originals[index] = table.get(partition);
                     table.set(partition, ownerReadGuard(originals[index], Thread.currentThread()));
                 }
-                // 执行本场景前的账户所有权交接代数，后续准入和结算不应增加
-                long handoff =
-                        com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                Thread handoff =
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                 state.accountBook());
                 // 当前已收到或由完成回调交出的 Core 响应
                 var response =
@@ -2501,8 +2437,8 @@ class CoreOrderedOrderBatchTest {
                                 CoreResultCode.DUPLICATE_ORDER_ID,
                                 CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE);
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(state.accountBook()))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(state.accountBook()))
                         .isEqualTo(handoff);
             } finally {
                 for (/* 当前订单项、分片或账户表的遍历下标 */ int index = 0; index < names.length; index++) {
@@ -2552,20 +2488,17 @@ class CoreOrderedOrderBatchTest {
             assertThat(trading.users().get(1001L).reservations())
                     .containsOnlyKeys(98_201L, 98_203L);
             assertThat(trading.orders().get(98_200L).userId()).isEqualTo(1002);
-            int laneId = state.accountBook().topology().accountLaneId(1001);
             long[] clientKeys =
                     state.accountBook()
-                            .onLane(
-                                    laneId,
-                                    lane ->
-                                            new long[] {
-                                                state.identities()
-                                                        .findClientKeyValueInLane(
-                                                                lane, 1001, "lane-unaffordable"),
-                                                state.identities()
-                                                        .findClientKeyValueInLane(
-                                                                lane, 1001, "all-rejected")
-                                            });
+                            .withAccounts(lane ->
+                                    new long[] {
+                                        state.identities()
+                                                .findClientKeyValueInLane(
+                                                        lane, 1001, "lane-unaffordable"),
+                                        state.identities()
+                                                .findClientKeyValueInLane(
+                                                        lane, 1001, "all-rejected")
+                                    });
             assertThat(clientKeys).containsExactly(0, 0);
         }
     }
@@ -2655,7 +2588,7 @@ class CoreOrderedOrderBatchTest {
             TradingCoreState before = state.tradingState();
             // 入口校验之前的应用命令计数，拒绝后应保持不变
             long appliedBefore = state.appliedCommandCount();
-            var lane = state.accountBook().accountLane(0);
+            var lane = state.accountBook().accounts();
             var ordersField = lane.getClass().getDeclaredField("orders");
             ordersField.setAccessible(true);
             Object originalTable = ordersField.get(lane);
@@ -2948,17 +2881,9 @@ class CoreOrderedOrderBatchTest {
         // USDT 资产编号，供账户合法读取及预留资产断言
         int quoteAssetId = identities.assetId("USDT");
         // 中断批次开始前的可用报价币数量
-        long availableBefore =
-                AccountLaneQueryTestSupport.read(
-                        accountBook,
-                        1001,
-                        () -> accountBook.balance(1001, quoteAssetId).availableUnits());
+        long availableBefore = accountBook.balance(1001, quoteAssetId).availableUnits();
         // 中断批次开始前的冻结报价币数量
-        long lockedBefore =
-                AccountLaneQueryTestSupport.read(
-                        accountBook,
-                        1001,
-                        () -> accountBook.balance(1001, quoteAssetId).lockedUnits());
+        long lockedBefore = accountBook.balance(1001, quoteAssetId).lockedUnits();
         // 执行当前批次前的运行时业务修订
         long revisionBefore = accountBook.revision();
         // 批次开始前的持仓身份检查点，现货场景关闭后不应改变
@@ -2993,10 +2918,7 @@ class CoreOrderedOrderBatchTest {
             assertThat(state.commits.completeMatching(sequence, firstResult, 2_000, 3)).isNull();
             Thread.onSpinWait();
         }
-        assertThat(
-                        AccountLaneQueryTestSupport.read(
-                                accountBook, 1001, () -> accountBook.order(15_001)))
-                .isNotNull();
+        assertThat(accountBook.order(15_001)).isNotNull();
         assertThat(state.snapshotHasPendingCommands()).isTrue();
 
         state.close();
@@ -3058,9 +2980,10 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /** 用测试钩子破坏最终参与账户位图，检查报致命故障且已应用订单和修订保留；未完成工作阻止状态哈希、发布与提交水位不前进，后续命令持续返回同一故障。 */
+    /** 用测试钩子破坏最终账户提交标记，检查报致命故障且已应用订单和修订保留；未完成工作阻止状态哈希、发布与提交水位不前进，后续命令持续返回同一故障。 */
     @Test
-    void finalLaneMaskFailureStopsWithoutRollingBackObservedMatcherFact() throws Exception {
+    void finalAccountRequirementFailureStopsWithoutRollingBackObservedMatcherFact()
+            throws Exception {
         try (
         /* 本场景独立 Core 运行时，资源结束或 finally 中关闭 */ TradingCore state =
                 new TradingCore(ProductLine.SPOT)) {
@@ -3084,10 +3007,14 @@ class CoreOrderedOrderBatchTest {
                             2,
                             TradingOrderBatchCodec.encodePlaceOrderBatch(
                                     new PlaceOrderBatchCommand(
-                                            List.of(place(15_201, "lane-mask-fault", 1_000)))));
+                                            List.of(
+                                                    place(
+                                                            15_201,
+                                                            "account-commit-fault",
+                                                            1_000)))));
 
             assertThat(state.apply(batch).resultCode()).isEqualTo(CoreResultCode.MATCHING_PENDING);
-            CoreFaults.laneMask(state, 0);
+            CoreFaults.accountRequired(state, false);
             // 当前待完成命令的完整 Core 序号
             long sequence = state.matchingSequence(commandId);
             // 本轮捕获的执行失败，用于核对故障类型及未提交状态
@@ -3097,10 +3024,7 @@ class CoreOrderedOrderBatchTest {
                                     state, sequence, awaitMatching(state, sequence), 2_000, 3));
 
             assertThat(failure).isInstanceOf(FatalMatchingDivergenceException.class);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(15_201)))
-                    .isNotNull();
+            assertThat(accountBook.order(15_201)).isNotNull();
             assertThat(accountBook.revision()).isGreaterThan(revisionBefore);
             assertThatThrownBy(state::stateHash)
                     .hasMessageContaining("unfinished reservation or patch work");
@@ -3114,7 +3038,7 @@ class CoreOrderedOrderBatchTest {
         }
     }
 
-    /** 真实永续成交后先断言双方持仓，再翻转最终 Lane 位图制造故障；检查持仓及身份分配保留、已成交订单和预留退休，但提交发布水位不前进并拒绝继续写。此用例不实际执行快照重放。 */
+    /** 真实永续成交后先断言双方持仓，再翻转账户提交标记制造故障；检查持仓及身份分配保留、已成交订单和预留退休，但提交发布水位不前进并拒绝继续写。此用例不实际执行快照重放。 */
     @Test
     void pipelinedFatalAfterRealFillKeepsAppliedLaneStateForSnapshotLogRecovery() throws Exception {
         try (
@@ -3218,41 +3142,13 @@ class CoreOrderedOrderBatchTest {
             Long makerPositionKey = identities.preparedPositionKey(1002, "1");
             assertThat(takerPositionKey).isNotNull();
             assertThat(makerPositionKey).isNotNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1001,
-                                    () ->
-                                            accountBook
-                                                    .position(takerPositionKey)
-                                                    .signedQuantitySteps()))
-                    .isEqualTo(1);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    1002,
-                                    () ->
-                                            accountBook
-                                                    .position(makerPositionKey)
-                                                    .signedQuantitySteps()))
-                    .isEqualTo(-1);
+            assertThat(accountBook.position(takerPositionKey).signedQuantitySteps()).isEqualTo(1);
+            assertThat(accountBook.position(makerPositionKey).signedQuantitySteps()).isEqualTo(-1);
             assertThat(identities.positionCheckpoint()).isGreaterThan(positionCheckpointBefore);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(15_301)))
-                    .isNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.order(15_302)))
-                    .isNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.reservation(15_301)))
-                    .isNull();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 1001, () -> accountBook.reservation(15_302)))
-                    .isNull();
+            assertThat(accountBook.order(15_301)).isNull();
+            assertThat(accountBook.order(15_302)).isNull();
+            assertThat(accountBook.reservation(15_301)).isNull();
+            assertThat(accountBook.reservation(15_302)).isNull();
             assertThat(state.realtimeExportSequence()).isEqualTo(projectionBefore);
             assertThat(state.committedCoreSequence()).isEqualTo(committedBefore);
             assertThat(CoreTestCompletion.takeMatchingResult(state, sequence)).isNull();
@@ -3454,9 +3350,8 @@ class CoreOrderedOrderBatchTest {
                                             List.of(
                                                     postOnly,
                                                     place(97_002, "reject-funds", 1000)))));
-            // 执行本场景前的账户所有权交接代数，后续准入和结算不应增加
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             state.accountBook());
             // 两项均拒绝但整批已完成的 Core 响应
             var result = CoreTestCompletion.applyAsynchronously(state, message);
@@ -3471,7 +3366,7 @@ class CoreOrderedOrderBatchTest {
                             CoreResultCode.MATCHING_REJECTED,
                             CoreResultCode.INSUFFICIENT_AVAILABLE_BALANCE);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     state.accountBook()))
                     .isEqualTo(handoff);
             // 两种拒绝全部完成后导出的请求用户状态

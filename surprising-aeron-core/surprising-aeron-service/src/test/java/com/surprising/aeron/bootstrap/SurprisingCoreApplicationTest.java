@@ -22,13 +22,13 @@ class SurprisingCoreApplicationTest {
                         });
         var coreConfig = loader.coreConfiguration();
         var clusterTopology = coreConfig.clusterTopology();
-        var laneTopology = coreConfig.laneTopology();
+        var coreCapacities = coreConfig.coreCapacities();
         var egress = new ClusterServiceEgress();
         var service =
                 new AeronClusterEventHandler(
                         clusterTopology,
                         egress,
-                        laneTopology,
+                        coreCapacities,
                         loader.runtimeConfiguration(),
                         loader.realtimeConfiguration(),
                         java.util.List.of(),
@@ -36,7 +36,7 @@ class SurprisingCoreApplicationTest {
         var lifecycle =
                 new AeronCoreLifecycle(clusterTopology, service, loader.transportConfiguration());
         assertThat(clusterTopology.productLine()).isEqualTo(product);
-        assertThat(laneTopology.accountLaneCount()).isOne();
+        assertThat(coreCapacities.accountLaneCount()).isOne();
         assertThat(lifecycle).isNotNull();
         lifecycle.destroy();
     }

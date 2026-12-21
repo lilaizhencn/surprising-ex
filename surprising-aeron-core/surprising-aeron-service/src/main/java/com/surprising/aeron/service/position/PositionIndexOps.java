@@ -1,15 +1,15 @@
 package com.surprising.aeron.service.position;
 
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 
-/** 持仓在 AccountPartition 内部的标的与用户暴露索引操作。 */
+/** 持仓在 AccountState 内部的标的与用户暴露索引操作。 */
 public final class PositionIndexOps {
     private PositionIndexOps() {}
 
     public static void replacePositionIndexes(
-            AccountPartition lane, long positionKey, Position previous, Position replacement) {
+            AccountState lane, long positionKey, Position previous, Position replacement) {
         if (previous == null) {
             indexPosition(lane, positionKey, replacement);
             return;
@@ -23,13 +23,12 @@ public final class PositionIndexOps {
         indexOpenPosition(lane, positionKey, replacement);
     }
 
-    public static void indexPosition(AccountPartition lane, long positionKey, Position position) {
+    public static void indexPosition(AccountState lane, long positionKey, Position position) {
         lane.indexPositionKey(position.userId(), positionKey);
         indexOpenPosition(lane, positionKey, position);
     }
 
-    public static void indexOpenPosition(
-            AccountPartition lane, long positionKey, Position position) {
+    public static void indexOpenPosition(AccountState lane, long positionKey, Position position) {
         if (position.signedQuantitySteps() == 0) return;
         LongObjectHashMap<LongArrayList> byUser = lane.symbolPositionKeys(position.symbolId());
         if (byUser == null) {
@@ -45,13 +44,13 @@ public final class PositionIndexOps {
         if (index < 0) keys.addAtIndex(-index - 1, positionKey);
     }
 
-    public static void unindexPosition(AccountPartition lane, long positionKey, Position position) {
+    public static void unindexPosition(AccountState lane, long positionKey, Position position) {
         lane.unindexPositionKey(position.userId(), positionKey);
         unindexOpenPosition(lane, positionKey, position);
     }
 
     public static void unindexOpenPosition(
-            AccountPartition lane, long positionKey, long userId, int symbolId) {
+            AccountState lane, long positionKey, long userId, int symbolId) {
         LongObjectHashMap<LongArrayList> byUser = lane.symbolPositionKeys(symbolId);
         LongArrayList keys = byUser == null ? null : byUser.get(userId);
         if (keys == null) return;
@@ -62,8 +61,7 @@ public final class PositionIndexOps {
         if (byUser.isEmpty()) lane.removeSymbolPositionKeys(symbolId);
     }
 
-    public static void unindexOpenPosition(
-            AccountPartition lane, long positionKey, Position position) {
+    public static void unindexOpenPosition(AccountState lane, long positionKey, Position position) {
         if (position.signedQuantitySteps() == 0) return;
         unindexOpenPosition(lane, positionKey, position.userId(), position.symbolId());
     }

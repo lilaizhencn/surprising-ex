@@ -11,7 +11,7 @@ import lombok.Getter;
 import lombok.experimental.Accessors;
 
 @Accessors(fluent = true, chain = false)
-public final class PlaceBatchCheckEvent implements AccountLaneCommand {
+public final class PlaceBatchCheckEvent implements AccountTask {
     @Getter private long coreSequence;
     private long timestamp, position;
     @Getter private long userId;
@@ -22,7 +22,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
     @Getter private Order[] admittedOrders;
     @Getter private int itemCount;
     private int admittedCount;
-    private int laneId;
     private int matcherShard;
     private AccountBook accountBook;
     private TradeSettlementChanges changes;
@@ -40,7 +39,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
             long[] clientKeys,
             Order[] admittedOrders,
             int itemCount,
-            int laneId,
             int matcherShard,
             AccountBook accountBook,
             TradeSettlementChanges changes,
@@ -62,7 +60,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
                 || itemCount > orders.length
                 || itemCount > clientKeys.length
                 || itemCount > admittedOrders.length
-                || laneId < 0
                 || matcherShard < 0
                 || accountBook == null
                 || matcherShard >= accountBook.topology().matchingEngineCount()
@@ -79,7 +76,6 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         this.clientKeys = clientKeys;
         this.admittedOrders = admittedOrders;
         this.itemCount = itemCount;
-        this.laneId = laneId;
         this.matcherShard = matcherShard;
         this.accountBook = accountBook;
         this.changes = changes;
@@ -90,9 +86,9 @@ public final class PlaceBatchCheckEvent implements AccountLaneCommand {
         return this;
     }
 
-    public void execute(AccountPartition lane) {
+    public void execute(AccountState lane) {
         CoreGuards.rejectStateIf(
-                lane.laneId() != laneId || laneId != accountBook.topology().accountLaneId(userId),
+                lane != accountBook.accountsForUser(userId),
                 "place batch admission reached the wrong Account Lane");
         UserAccount currentUser = lane.user(userId);
         userBefore =

@@ -101,16 +101,16 @@ class RuntimeStateQueryServiceTest {
         // 在该用户所属 Lane 内组装的完整用户查询结果。
         var user =
                 StateQueries.userState(
-                        accountBook, accountBook.accountLaneForUser(1001), identities, 1001, false);
+                        accountBook, accountBook.accountsForUser(1001), identities, 1001, false);
         // 按 Core 订单编号 71 直接查询的订单结果。
         var order =
                 StateQueries.orderState(
-                        accountBook, accountBook.accountLaneForUser(1001), identities, 71, false);
+                        accountBook, accountBook.accountsForUser(1001), identities, 71, false);
         // 按用户及客户端标识查询的结果，应与直接订单编号查询完全相同。
         var clientOrder =
                 StateQueries.clientOrderState(
                         accountBook,
-                        accountBook.accountLaneForUser(1001),
+                        accountBook.accountsForUser(1001),
                         identities,
                         1001,
                         "client-71");
@@ -119,7 +119,7 @@ class RuntimeStateQueryServiceTest {
         assertThat(
                         StateQueries.userState(
                                         accountBook,
-                                        accountBook.accountLaneForUser(1001),
+                                        accountBook.accountsForUser(1001),
                                         identities,
                                         1001,
                                         true)
@@ -133,7 +133,7 @@ class RuntimeStateQueryServiceTest {
         assertThat(order.found()).isTrue();
         var orderHash =
                 StateQueries.orderState(
-                        accountBook, accountBook.accountLaneForUser(1001), identities, 71, true);
+                        accountBook, accountBook.accountsForUser(1001), identities, 71, true);
         assertThat(orderHash.stateHash()).isEqualTo(2_473_578_025_272_220_416L);
         assertThat(orderHash.view()).isNull();
         assertThat(order.stateHash()).isZero();
@@ -155,7 +155,7 @@ class RuntimeStateQueryServiceTest {
         var result =
                 StateQueries.clientOrderState(
                         accountBook,
-                        accountBook.accountLaneForUser(1001),
+                        accountBook.accountsForUser(1001),
                         identities,
                         1001,
                         "missing");
@@ -186,7 +186,7 @@ class RuntimeStateQueryServiceTest {
         assertThat(
                         StateQueries.userState(
                                         accountBook,
-                                        accountBook.accountLaneForUser(1001),
+                                        accountBook.accountsForUser(1001),
                                         identities,
                                         1001,
                                         false)

@@ -196,29 +196,6 @@ public final class RiskQueries {
         if (candidates.size() > limit) candidates.removeLast();
     }
 
-    public static List<CoreAdlCandidateView> mergeAdlCandidates(
-            List<? extends List<CoreAdlCandidateView>> laneCandidates, int limit) {
-        int[] cursors = new int[laneCandidates.size()];
-        ArrayList<CoreAdlCandidateView> result = new ArrayList<>(limit);
-        while (result.size() < limit) {
-            int bestLane = -1;
-            CoreAdlCandidateView best = null;
-            for (int laneId = 0; laneId < laneCandidates.size(); laneId++) {
-                List<CoreAdlCandidateView> lane = laneCandidates.get(laneId);
-                if (cursors[laneId] >= lane.size()) continue;
-                CoreAdlCandidateView candidate = lane.get(cursors[laneId]);
-                if (best == null || ADL_ORDER.compare(candidate, best) < 0) {
-                    best = candidate;
-                    bestLane = laneId;
-                }
-            }
-            if (bestLane < 0) break;
-            result.add(best);
-            cursors[bestLane]++;
-        }
-        return List.copyOf(result);
-    }
-
     private static long crossWalletBalance(
             AccountBook accountBook,
             IdIndex identities,

@@ -25,7 +25,7 @@ public final class SectionedCoreSnapshotParser {
     static Components parse(
             byte[][] payloads,
             ProductLine expectedProductLine,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+            com.surprising.aeron.config.CoreCapacities deploymentTopology) {
         HeaderManifest manifest =
                 SectionedCoreSnapshotValidation.parseHeader(payloads[0], expectedProductLine);
         Map<TradingCore.SourceKey, Long> sourceSequences = parseSources(payloads[1]);
@@ -43,8 +43,7 @@ public final class SectionedCoreSnapshotParser {
         }
         List<AccountLaneSnapshot> accountLanes = new ArrayList<>(laneSectionCount);
         for (int index = 0; index < laneSectionCount; index++) {
-            accountLanes.add(
-                    parseAccountLane(payloads[8 + index], matcherSnapshot.topology(), index));
+            accountLanes.add(parseAccountLane(payloads[8 + index], index));
         }
         SectionedCoreSnapshotValidation.validateAccountLanes(manifest, accountLanes);
         SectionedCoreSnapshotValidation.validatePairing(
@@ -74,8 +73,7 @@ public final class SectionedCoreSnapshotParser {
                 checksum);
     }
 
-    private static AccountLaneSnapshot parseAccountLane(
-            byte[] payload, com.surprising.aeron.config.LaneTopology topology, int expectedLaneId) {
+    private static AccountLaneSnapshot parseAccountLane(byte[] payload, int expectedLaneId) {
         ByteBuffer lane = wrap(payload);
         if (lane.remaining() < Integer.BYTES * 2 + Long.BYTES * 5) {
             throw new ProtocolException("truncated account lane section");
@@ -95,7 +93,7 @@ public final class SectionedCoreSnapshotParser {
         List<Long> userIds = new ArrayList<>(userCount);
         for (int index = 0; index < userCount; index++) {
             long userId = lane.getLong();
-            if (topology.accountLaneId(userId) != laneId) {
+            if (userId <= 0) {
                 throw new ProtocolException("account lane user route mismatch");
             }
             userIds.add(userId);

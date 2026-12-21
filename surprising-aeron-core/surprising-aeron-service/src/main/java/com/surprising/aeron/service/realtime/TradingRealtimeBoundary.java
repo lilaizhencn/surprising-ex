@@ -796,7 +796,7 @@ public final class TradingRealtimeBoundary implements AutoCloseable {
         /** 用户标的保证金模式键及其当时杠杆值。 */
         public record LeverageValue(CoreLeverageKey key, long value) {}
 
-        public static UserSnapshot capture(AccountPartition lane, long userId) {
+        public static UserSnapshot capture(AccountState lane, long userId) {
             lane.assertOwner();
             var balances = lane.userBalances(userId);
             var orderIds = lane.activeOrderIds(userId);

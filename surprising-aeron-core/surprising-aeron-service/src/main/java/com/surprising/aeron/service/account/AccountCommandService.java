@@ -19,13 +19,11 @@ import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Accessors;
 
-/**
- * 账户设置、资金划转与保证金变更命令服务（合并原 AccountControlTask、DerivativeAccountCommandProcessor 与
- * ControlLaneDispatcher）。
- */
+/** 处理账户设置、资金划转与保证金变更，在收取结果时发布修订。 */
 @NoArgsConstructor
 @Accessors(fluent = true, chain = false)
-public final class AccountCommandService implements IntFunction<Object>, BooleanSupplier {
+public final class AccountCommandService
+        implements java.util.function.Supplier<Object>, BooleanSupplier {
     private static final byte KIND_BALANCE = 1;
     private static final byte KIND_TRANSFER_OUT = 2;
     private static final byte KIND_TRANSFER_COMPLETE = 3;
@@ -41,7 +39,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     private int assetId;
     private long deltaUnits;
     private TransferFundsCommand transferCommand;
-    private boolean changedOnLane;
+    private boolean accountChanged;
     private long transferId;
     private boolean transferRemoved;
     private CoreLeverageKey leverageKey;
@@ -71,7 +69,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         this.assetId = identities.assetId(AssetBalance.normalizeAsset(asset));
         this.deltaUnits = deltaUnits;
         this.nextRevision = Math.incrementExact(accountBook.revision());
-        accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
+        accountBook.dispatchControl(this);
         return this;
     }
 
@@ -98,7 +96,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         this.userId = userId;
         this.transferCommand = command;
         this.assetId = identities.assetId(command.asset());
-        accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
+        accountBook.dispatchControl(this);
         return this;
     }
 
@@ -118,8 +116,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         this.userId = userId;
         this.transferId = transferId;
         this.completed = routed == 0;
-        if (!this.completed)
-            accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
+        if (!this.completed) accountBook.dispatchControl(this);
         return this;
     }
 
@@ -134,7 +131,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         this.leverageKey = leverageKey(accountBook, identities, userId, command);
         this.leverageCommand = command;
         this.symbolId = identities.symbolId(leverageKey.instrumentId());
-        accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
+        accountBook.dispatchControl(this);
         return this;
     }
 
@@ -149,7 +146,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         this.accountBook = accountBook;
         this.userId = userId;
         this.positionModeCommand = command;
-        accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
+        accountBook.dispatchControl(this);
         return this;
     }
 
@@ -165,7 +162,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         this.userId = userId;
         this.positionMarginCommand = command;
         this.nextRevision = Math.incrementExact(accountBook.revision());
-        accountBook.dispatchControlLanes(accountBook.topology().accountLaneMask(userId), this);
+        accountBook.dispatchControl(this);
         return this;
     }
 
@@ -179,7 +176,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         assetId = 0;
         deltaUnits = 0;
         transferCommand = null;
-        changedOnLane = false;
+        accountChanged = false;
         transferId = 0;
         transferRemoved = false;
         leverageKey = null;
@@ -191,7 +188,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     }
 
     @Override
-    public Object apply(int laneId) {
+    public Object get() {
         return switch (kind) {
             case KIND_BALANCE -> {
                 adjustAccountBalance(accountBook, userId, assetId, deltaUnits);
@@ -206,7 +203,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                             accountBook, userId, assetId, transferCommand.amountUnits());
                     accountBook.putPendingTransfer(transfer);
                     accountBook.incrementCommandRevision();
-                    changedOnLane = true;
+                    accountChanged = true;
                 }
                 yield null;
             }
@@ -215,10 +212,10 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 yield null;
             }
             case KIND_LEVERAGE -> {
-                changedOnLane =
+                accountChanged =
                         updateAccountLeverage(
                                 accountBook,
-                                accountBook.accountLane(laneId),
+                                accountBook.accountsForUser(leverageKey.userId()),
                                 leverageKey,
                                 symbolId,
                                 leverageCommand.leveragePpm(),
@@ -226,7 +223,8 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 yield null;
             }
             case KIND_POSITION_MODE -> {
-                changedOnLane = updateAccountPositionMode(accountBook, userId, positionModeCommand);
+                accountChanged =
+                        updateAccountPositionMode(accountBook, userId, positionModeCommand);
                 yield null;
             }
             case KIND_POSITION_MARGIN -> {
@@ -244,7 +242,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
     public boolean getAsBoolean() {
         accountBook.assertOwner();
         if (completed) return true;
-        if (!accountBook.pollControlLanes()) return false;
+        if (!accountBook.pollControl()) return false;
         switch (kind) {
             case KIND_BALANCE -> {
                 accountBook.markBalanceChanged(userId);
@@ -261,7 +259,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 stateChanged = true;
             }
             case KIND_LEVERAGE -> {
-                if (changedOnLane) {
+                if (accountChanged) {
                     accountBook.recordLeverageChange(leverageKey, leverageCommand.leveragePpm());
                     accountBook.setMetadata(
                             accountBook.productLine(), Math.incrementExact(accountBook.revision()));
@@ -269,7 +267,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
                 }
             }
             case KIND_POSITION_MODE -> {
-                if (changedOnLane) {
+                if (accountChanged) {
                     accountBook.markUserChanged(userId);
                     accountBook.setMetadata(
                             accountBook.productLine(), Math.incrementExact(accountBook.revision()));
@@ -425,7 +423,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
 
     static boolean updateAccountLeverage(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             CoreLeverageKey key,
             int symbolId,
             long leveragePpm,
@@ -447,7 +445,7 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             CoreLeverageKey key,
             int symbolId,
             long leveragePpm,
-            AccountPartition lane) {
+            AccountState lane) {
         if (key.marginMode()
                 != com.surprising.aeron.protocol.CoreProtocolModels.CoreMarginMode.CROSS)
             throw new CoreStateRejectedException(
@@ -649,12 +647,12 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         private DirectCommandDispatcher.OperationType operationType;
 
         public boolean active() {
-            AccountPartition lane = owner.currentLaneCommandScope();
+            AccountState lane = owner.currentAccountCommandScope();
             return executing && lane != null;
         }
 
         public void recordRevisionDelta() {
-            AccountPartition lane = owner.currentLaneCommandScope();
+            AccountState lane = owner.currentAccountCommandScope();
             CoreGuards.rejectStateIf(
                     lane == null || !executing, "account revision must belong to its control Lane");
             revisionDelta = Math.incrementExact(revisionDelta);
@@ -670,13 +668,11 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
         }
 
         public void dispatch(
-                long laneMask,
                 DirectCommandDispatcher.OperationType type,
-                IntFunction<Object> operation) {
+                java.util.function.Supplier<Object> operation) {
             owner.assertOwner();
             CoreGuards.rejectStateIf(
-                    pending || laneMask != 1L || operation == null || type == null,
-                    "invalid control Lane dispatch");
+                    pending || operation == null || type == null, "invalid control Lane dispatch");
             result = null;
             rejection = null;
             revisionDelta = 0;
@@ -684,15 +680,19 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             pending = true;
             executing = true;
             try {
-                result =
-                        owner.inLaneCommandScope(
-                                owner.accountLane(0), ignored -> operation.apply(0));
+                var accounts = owner.accounts();
+                owner.enterAccountCommandScope(accounts);
+                try {
+                    result = operation.get();
+                } finally {
+                    owner.exitAccountCommandScope(accounts);
+                }
             } catch (CoreStateRejectedException
                     | ArithmeticException
                     | IllegalArgumentException failure) {
                 rejection = failure;
             } finally {
-                owner.laneDelta(0).freezeControlValues();
+                owner.freezeControlValues();
                 executing = false;
             }
         }
@@ -704,17 +704,16 @@ public final class AccountCommandService implements IntFunction<Object>, Boolean
             RuntimeException failure = rejection;
             rejection = null;
             if (failure != null) throw failure;
-            owner.flushPublishedChanges(0);
+            owner.flushPublishedChanges();
             if (revisionDelta != 0)
                 owner.setMetadata(
                         owner.productLine(), Math.addExact(owner.revision(), revisionDelta));
             return true;
         }
 
-        public Object result(int laneId) {
+        public Object result() {
             owner.assertOwner();
-            CoreGuards.rejectStateIf(
-                    operationType == null || laneId != 0 || pending, "Lane result is not ready");
+            CoreGuards.rejectStateIf(operationType == null || pending, "Lane result is not ready");
             return result;
         }
     }

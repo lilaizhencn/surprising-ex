@@ -278,7 +278,11 @@ class ProductionSourceBoundaryTest {
                                         + "com/surprising/aeron/service/query/StateQueries.java"));
         var source = fullSource.substring(fullSource.indexOf("public final class StateQueries"));
         assertThat(source)
-                .doesNotContain("currentLaneCommandScope", "accountLaneForUser", "onLane(");
+                .doesNotContain(
+                        "currentAccountCommandScope",
+                        "accountsForUser",
+                        "withUserAccount(",
+                        "withAccounts(");
         // 在账户查询正文中匹配指定 runtime 读取调用及首参的正则游标
         var reads =
                 Pattern.compile(

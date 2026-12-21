@@ -23,9 +23,7 @@ class OwnerPositionRetirementTest {
     @Test
     void deletingRiskOnlyKeepsPositionIdentityThenActualPositionDeletionReleasesIt()
             throws Exception {
-        try (
-                /* 本场景自动关闭的持仓退休夹具 */ var fixture = new Fixture(); /* 禁止 Owner 直接读账户状态的保护器 */
-                var guard = new OwnerAccountReadGuard(fixture.accountBook)) {
+        try (/* 本场景自动关闭的持仓退休夹具 */ var fixture = new Fixture(); ) {
             fixture.applyLane(() -> {
                 com.surprising.aeron.service.core.CoreStateTestFixtures.deleteRiskSnapshot(
                         fixture.accountBook, fixture.key);
@@ -48,9 +46,7 @@ class OwnerPositionRetirementTest {
     /** 先删除持仓但保留风险记录，身份继续存在；后续提交再删除风险，身份才能退休。 */
     @Test
     void riskDeletionReleasesIdentityWhenPositionWasDeletedInPreviousCommit() throws Exception {
-        try (
-                /* 本场景自动关闭的持仓退休夹具 */ var fixture = new Fixture(); /* 禁止 Owner 直接读账户状态的保护器 */
-                var guard = new OwnerAccountReadGuard(fixture.accountBook)) {
+        try (/* 本场景自动关闭的持仓退休夹具 */ var fixture = new Fixture(); ) {
             fixture.applyLane(() -> {
                 com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
                         fixture.accountBook, fixture.key, 7);
@@ -73,9 +69,7 @@ class OwnerPositionRetirementTest {
     /** 同一次 Lane 操作内删除持仓和风险后重新放回持仓，完成证明必须反映重新开仓；最终再删持仓才释放身份。 */
     @Test
     void riskRemovalProofReflectsReopenedPositionAtLaneCompletion() throws Exception {
-        try (
-                /* 本场景自动关闭的持仓退休夹具 */ var fixture = new Fixture(); /* 禁止 Owner 直接读账户状态的保护器 */
-                var guard = new OwnerAccountReadGuard(fixture.accountBook)) {
+        try (/* 本场景自动关闭的持仓退休夹具 */ var fixture = new Fixture(); ) {
             fixture.applyLane(() -> {
                 com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
                         fixture.accountBook, fixture.key, 7);
@@ -201,12 +195,10 @@ class OwnerPositionRetirementTest {
          * @param mutation 必须在所属 Lane 执行的测试状态变化
          */
         void applyLane(java.util.function.Supplier<Object> mutation) {
-            accountBook.dispatchControlLanes(
-                    accountBook.topology().accountLaneMask(7), /* 控制任务传入的 Lane 编号，夹具闭包已经固定目标用户 */
-                    ignored -> mutation.get());
+            accountBook.dispatchControl(() -> mutation.get());
             // 等待控制 Lane 完成的五秒单调截止时间
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-            while (!accountBook.pollControlLanes()) {
+            while (!accountBook.pollControl()) {
                 if (System.nanoTime() >= deadline)
                     throw new AssertionError("Lane deletion timeout");
                 Thread.onSpinWait();

@@ -2,7 +2,7 @@ package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.protocol.CoreGuards;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -17,7 +17,7 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** 下单步骤 4.2–4.6 的可复用结算事件；ready 还等待发布方交出租约，清理前须交出 changes。 */
 
-/** 下单步骤 4.2：Matcher 根据原生成交事实构建受影响订单和账户 Lane 路由。数组、事件和准入引用受在途槽租约约束，不能当成永久快照。 */
+/** 下单步骤 4.2：Matcher 根据原生成交事实构建受影响订单列表。数组、事件和准入引用受在途槽租约约束，不能当成永久快照。 */
 @Accessors(fluent = true, chain = false)
 public final class TradeSettlementPlan {
     @Getter(value = AccessLevel.PACKAGE)
@@ -32,7 +32,6 @@ public final class TradeSettlementPlan {
     @Getter private long coreSequence;
     @Getter private long takerOrderId;
     @Getter private long activeUserId;
-    @Getter private long requiredLaneMask;
     private long[] orderIds;
     @Getter private int orderCount;
     private List<MatcherEvent> matcherEvents;
@@ -40,10 +39,6 @@ public final class TradeSettlementPlan {
     private long[] preCancellationOrderIds;
     private int preCancellationSize;
     private long[] preCancellationStorage;
-    private int[] makerLaneHeads;
-    private int[] makerLaneNext;
-    private int takerLaneId = -1;
-    private boolean laneEventsIndexed;
     private static final long[] NO_ORDERS = new long[0];
 
     @Getter(value = AccessLevel.PACKAGE)
@@ -66,10 +61,8 @@ public final class TradeSettlementPlan {
         preCancellationOrderIds = NO_ORDERS;
         preCancellationSize = 0;
         rejectedTaker = false;
-        laneEventsIndexed = false;
         orderCount = tradeCount = 0;
         admittedTaker = null;
-        takerLaneId = -1;
         directTakerSide = null;
         directTakerSymbolId = 0;
         directTakerInstrument = null;
@@ -146,8 +139,6 @@ public final class TradeSettlementPlan {
         directTakerInstrument = takerInstrument;
         takerOrderId = orderId;
         activeUserId = userId;
-        takerLaneId = accountBook.topology().accountLaneId(activeUserId);
-        requiredLaneMask = accountBook.topology().accountLaneMask(activeUserId);
         matcherEvents = result.events();
         int eventCount = matcherEvents.size();
         if (eventCount == 0) {
@@ -178,7 +169,6 @@ public final class TradeSettlementPlan {
                 remaining = Math.subtractExact(remaining, event.size());
                 CoreGuards.rejectStateIf(remaining < 0, "fill exceeds admitted taker quantity");
                 count = addUniqueLinear(orderIds, count, event.matchedOrderId());
-                requiredLaneMask |= accountBook.topology().accountLaneMask(event.matchedOrderUid());
                 tradeCount++;
             }
             orderCount = count;
@@ -204,11 +194,9 @@ public final class TradeSettlementPlan {
                 remaining = Math.subtractExact(remaining, event.size());
                 CoreGuards.rejectStateIf(remaining < 0, "fill exceeds admitted taker quantity");
                 orderCount = addUnique(keys, orderIds, orderCount, event.matchedOrderId());
-                requiredLaneMask |= accountBook.topology().accountLaneMask(event.matchedOrderUid());
                 tradeCount++;
             }
             rejectTaker(!TradeSettlement.nativeAccepted(result));
-            indexLaneEvents(accountBook);
         } finally {
             keys.clear();
         }
@@ -246,22 +234,19 @@ public final class TradeSettlementPlan {
         coreSequence = sequence;
         takerOrderId = orderId;
         activeUserId = userId;
-        takerLaneId = accountBook.topology().accountLaneId(activeUserId);
         rejectedTaker = !accepted;
-        requiredLaneMask = accountBook.topology().accountLaneMask(activeUserId);
         orderCount = accepted ? 1 : 0;
         if (orderCount != 0) orderIds[0] = orderId;
     }
 
-    void prepareRejectedDirect(long sequence, long userId, long orderId, long laneMask) {
+    void prepareRejectedDirect(long sequence, long userId, long orderId) {
         CoreGuards.rejectIf(
-                sequence <= 0 || userId <= 0 || orderId <= 0 || laneMask == 0,
+                sequence <= 0 || userId <= 0 || orderId <= 0,
                 "invalid rejected direct matcher fact");
         clearReferences();
         coreSequence = sequence;
         takerOrderId = orderId;
         activeUserId = userId;
-        requiredLaneMask = laneMask;
         rejectedTaker = true;
         orderCount = tradeCount = 0;
     }
@@ -274,25 +259,20 @@ public final class TradeSettlementPlan {
     }
 
     void validateDirectLane(
-            AccountPartition lane,
+            AccountState lane,
             AccountBook accountBook,
             IdIndex identities,
             CoreInstrument instrument) {
         if (directTakerSide == null) return;
-        if (accountBook.topology().accountLaneId(activeUserId) == lane.laneId()) {
+        {
             Order taker = lane.order(takerOrderId);
             requireDirectOrder(taker, activeUserId, directTakerSide);
             if (tradeCount != 0)
                 accountBook.retainDirectPositionIdentity(lane, identities, instrument, taker);
         }
-        for (int index = firstMatcherEvent(lane.laneId());
-                index >= 0;
-                index = nextMatcherEvent(index, lane.laneId())) {
+        for (int index = 0; index < matcherEvents.size(); index++) {
             MatcherEvent event = matcherEvents.get(index);
-            if (event.eventType() != MatcherEventType.TRADE
-                    || !matcherEventTouchesLane(index, lane.laneId(), accountBook)
-                    || accountBook.topology().accountLaneId(event.matchedOrderUid())
-                            != lane.laneId()) continue;
+            if (event.eventType() != MatcherEventType.TRADE) continue;
             Order maker = lane.order(event.matchedOrderId());
             requireDirectOrder(
                     maker,
@@ -390,42 +370,5 @@ public final class TradeSettlementPlan {
 
     long preCancellationOrderId(int index) {
         return preCancellationOrderIds[index];
-    }
-
-    private TradeSettlementPlan indexLaneEvents(AccountBook accountBook) {
-        // 深度成交时各 maker Lane 只沿自己的事件链读取， taker Lane 仍保留原事件顺序，不复制成交事件。
-        if (matcherEvents.size() < 8 || Long.bitCount(requiredLaneMask) < 2) return this;
-        laneEventsIndexed = true;
-        if (makerLaneHeads == null
-                || makerLaneHeads.length != accountBook.topology().accountLaneCount())
-            makerLaneHeads = new int[accountBook.topology().accountLaneCount()];
-        if (makerLaneNext == null || makerLaneNext.length < matcherEvents.size())
-            makerLaneNext = new int[matcherEvents.size()];
-        java.util.Arrays.fill(makerLaneHeads, -1);
-        for (int index = matcherEvents.size() - 1; index >= 0; index--) {
-            MatcherEvent event = matcherEvents.get(index);
-            if (event.eventType() != MatcherEventType.TRADE) continue;
-            int lane = accountBook.topology().accountLaneId(event.matchedOrderUid());
-            makerLaneNext[index] = makerLaneHeads[lane];
-            makerLaneHeads[lane] = index;
-        }
-        return this;
-    }
-
-    int firstMatcherEvent(int laneId) {
-        if (laneEventsIndexed && laneId != takerLaneId) return makerLaneHeads[laneId];
-        return matcherEvents.isEmpty() ? -1 : 0;
-    }
-
-    int nextMatcherEvent(int index, int laneId) {
-        if (laneEventsIndexed && laneId != takerLaneId) return makerLaneNext[index];
-        return index + 1 < matcherEvents.size() ? index + 1 : -1;
-    }
-
-    public boolean matcherEventTouchesLane(int index, int laneId, AccountBook accountBook) {
-        if (laneEventsIndexed && laneId != takerLaneId) return true;
-        MatcherEvent event = matcherEvents.get(index);
-        return takerLaneId == laneId
-                || accountBook.topology().accountLaneId(event.matchedOrderUid()) == laneId;
     }
 }

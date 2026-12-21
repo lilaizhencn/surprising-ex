@@ -31,12 +31,12 @@ class CoreConfigurationTest {
                             "--surprising.aeron.product-line=SPOT",
                             "--surprising.aeron.hostnames=localhost"
                         });
-        assertThat(loader.coreConfiguration().laneTopology())
+        assertThat(loader.coreConfiguration().coreCapacities())
                 .isEqualTo(
-                        new LaneTopology(
-                                LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
-                                LaneTopology.DEFAULT_QUEUE_CAPACITY,
-                                LaneTopology.DEFAULT_QUEUE_CAPACITY));
+                        new CoreCapacities(
+                                CoreCapacities.DEFAULT_MATCHER_WINDOW_SIZE,
+                                CoreCapacities.DEFAULT_QUEUE_CAPACITY,
+                                CoreCapacities.DEFAULT_QUEUE_CAPACITY));
     }
 
     /** 命令行覆盖 YAML，真实 Owner 的账户、Matcher 及快照应共用绑定后的拓扑。 */
@@ -52,11 +52,11 @@ class CoreConfigurationTest {
                             "--surprising.aeron.matcher-window-size=32"
                         });
         var coreConfig = loader.coreConfiguration();
-        var topology = coreConfig.laneTopology();
+        var topology = coreConfig.coreCapacities();
         var runtimeConfiguration = loader.runtimeConfiguration();
         assertThat(runtimeConfiguration.matcherGroupSize()).isEqualTo(17);
         assertThat(runtimeConfiguration.laneInitialEntities()).isEqualTo(32);
-        assertThat(topology).isEqualTo(new LaneTopology(32, 64, 128));
+        assertThat(topology).isEqualTo(new CoreCapacities(32, 64, 128));
         var cluster = cluster();
         var egress = new ClusterServiceEgress();
         var service =
@@ -94,8 +94,8 @@ class CoreConfigurationTest {
                             "--surprising.aeron.hostnames=localhost",
                             "--surprising.aeron.matcher-window-size=128"
                         });
-        assertThat(loader.coreConfiguration().laneTopology())
-                .isEqualTo(new LaneTopology(128, 64, 128));
+        assertThat(loader.coreConfiguration().coreCapacities())
+                .isEqualTo(new CoreCapacities(128, 64, 128));
     }
 
     /** 非二次幂队列容量必须在创建启动拓扑时拒绝，不能延迟到交易线程执行。 */
@@ -111,7 +111,7 @@ class CoreConfigurationTest {
                                             "--surprising.aeron.account-lane-queue-capacity=3"
                                         })
                                 .coreConfiguration()
-                                .laneTopology())
+                                .coreCapacities())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("accountLaneQueueCapacity");
     }
@@ -125,8 +125,8 @@ class CoreConfigurationTest {
     @EnumSource(ProductLine.class)
     void snapshotRoutingAndDeploymentCapacitiesAreRestoredExplicitly(ProductLine product) {
         // 显式传入的旧节点拓扑，账户与 Matcher 应同时使用它。
-        var topology = new LaneTopology(32, 64, 128);
-        var deployment = new LaneTopology(64, 128, 256);
+        var topology = new CoreCapacities(32, 64, 128);
+        var deployment = new CoreCapacities(64, 128, 256);
         var configuration = CoreRuntimeConfiguration.standalone();
         try (/* 首次启动显式拓扑的独立运行时。 */ var original = new TradingCore(product, topology)) {
             assertThat(original.accountBook().topology()).isSameAs(topology);

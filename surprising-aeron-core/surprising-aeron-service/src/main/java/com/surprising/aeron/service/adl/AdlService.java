@@ -48,14 +48,13 @@ public final class AdlService {
                 positionKey,
                 identities.assetId(instrument.settleAsset()));
         work.fundingInProgress = accountBook.systemFunds().fundingProgress(symbolId) != null;
-        accountBook.dispatchControlLanes(
-                accountBook.topology().accountLaneMask(route.userId()), work);
+        accountBook.dispatchControl(work);
         return work;
     }
 
     /** 命令槽可复用的 ADL 续步，按源账户校验、目标账户减仓、源强平补亏、账本记账的顺序推进。 */
     public static final class AdlWork extends SystemLedgerCommand
-            implements java.util.function.BooleanSupplier, java.util.function.IntFunction<Object> {
+            implements java.util.function.BooleanSupplier, java.util.function.Supplier<Object> {
         private ExecuteAdlCommand command;
         private RiskScanner.LiquidationOrder liquidation;
         private CoreInstrument instrument;
@@ -68,7 +67,6 @@ public final class AdlService {
         private enum Phase {
             CAPTURE,
             TARGET,
-            SOURCE,
             ACCOUNTS,
             DONE
         }
@@ -95,7 +93,7 @@ public final class AdlService {
         }
 
         @Override
-        public Object apply(int ignored) {
+        public Object get() {
             switch (phase) {
                 case CAPTURE -> {
                     liquidation = accountBook.liquidation(command.liquidationId());
@@ -115,23 +113,18 @@ public final class AdlService {
                                 "INVALID_COMMAND", "ADL command does not match liquidation");
                 }
                 case TARGET -> {
-                    if (accountBook.currentLaneOwns(command.targetUserId()))
-                        clearingUnits =
-                                applyAdlTarget(
-                                        command,
-                                        accountBook,
-                                        liquidation,
-                                        instrument,
-                                        mark,
-                                        positionKey,
-                                        settleAssetId);
-                    if (accountBook.currentLaneOwns(liquidation.userId())
-                            && accountBook.currentLaneOwns(command.targetUserId()))
-                        completeAdlLiquidation(command, accountBook);
-                }
-                case SOURCE -> {
-                    if (accountBook.currentLaneOwns(liquidation.userId()))
-                        completeAdlLiquidation(command, accountBook);
+                    accountBook.requireAccountAccess(command.targetUserId());
+                    clearingUnits =
+                            applyAdlTarget(
+                                    command,
+                                    accountBook,
+                                    liquidation,
+                                    instrument,
+                                    mark,
+                                    positionKey,
+                                    settleAssetId);
+                    accountBook.requireAccountAccess(liquidation.userId());
+                    completeAdlLiquidation(command, accountBook);
                 }
                 default ->
                         throw new IllegalStateException(
@@ -144,25 +137,13 @@ public final class AdlService {
         public boolean getAsBoolean() {
             if (phase == Phase.DONE) return true;
             if (phase == Phase.CAPTURE) {
-                if (!accountBook.pollControlLanes()) return false;
+                if (!accountBook.pollControl()) return false;
                 phase = Phase.TARGET;
-                accountBook.dispatchControlLanes(
-                        accountBook.topology().accountLaneMask(command.targetUserId()), this);
+                accountBook.dispatchControl(this);
                 return false;
             }
             if (phase == Phase.TARGET) {
-                if (!accountBook.pollControlLanes()) return false;
-                long sourceLaneMask = accountBook.topology().accountLaneMask(liquidation.userId());
-                if (accountBook.topology().accountLaneMask(command.targetUserId())
-                        != sourceLaneMask) {
-                    phase = Phase.SOURCE;
-                    accountBook.dispatchControlLanes(sourceLaneMask, this);
-                    return false;
-                }
-                phase = Phase.ACCOUNTS;
-            }
-            if (phase == Phase.SOURCE) {
-                if (!accountBook.pollControlLanes()) return false;
+                if (!accountBook.pollControl()) return false;
                 phase = Phase.ACCOUNTS;
             }
             if (phase == Phase.ACCOUNTS) {

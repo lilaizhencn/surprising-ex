@@ -88,7 +88,6 @@ public final class TradingCore implements AutoCloseable {
         CoreMessage decodedIngressMessage;
         DecodedOrderCommand decodedIngressCommand;
         CommandFingerprint preparedIngressFingerprint;
-        long preparedRouteUserLaneBit;
         int preparedRouteMatcherShard = -1;
         TradingCoreState cachedTradingState;
         long cachedRevision = Long.MIN_VALUE;
@@ -163,10 +162,6 @@ public final class TradingCore implements AutoCloseable {
 
     public boolean clusterPipelineOrderCheck() {
         return state.clusterPipelineOrderCheck;
-    }
-
-    public long preparedRouteUserLaneBit() {
-        return state.preparedRouteUserLaneBit;
     }
 
     public int preparedRouteMatcherShard() {
@@ -293,20 +288,20 @@ public final class TradingCore implements AutoCloseable {
     }
 
     public TradingCore(ProductLine productLine) {
-        this(productLine, CoreConfiguration.standaloneLaneTopology());
+        this(productLine, CoreConfiguration.standaloneCapacities());
     }
 
     public TradingCore(ProductLine productLine, CoreRuntimeConfiguration configuration) {
-        this(productLine, CoreConfiguration.standaloneLaneTopology(), configuration);
+        this(productLine, CoreConfiguration.standaloneCapacities(), configuration);
     }
 
-    public TradingCore(ProductLine productLine, LaneTopology startupTopology) {
+    public TradingCore(ProductLine productLine, CoreCapacities startupTopology) {
         this(productLine, startupTopology, CoreRuntimeConfiguration.standalone());
     }
 
     public TradingCore(
             ProductLine productLine,
-            LaneTopology startupTopology,
+            CoreCapacities startupTopology,
             CoreRuntimeConfiguration configuration) {
         this(
                 productLine,
@@ -348,7 +343,7 @@ public final class TradingCore implements AutoCloseable {
                 restoredFeePolicies,
                 restoredPendingTransfers,
                 matcherSnapshot == null
-                        ? CoreConfiguration.standaloneLaneTopology()
+                        ? CoreConfiguration.standaloneCapacities()
                         : matcherSnapshot.topology(),
                 CoreRuntimeConfiguration.standalone());
     }
@@ -366,7 +361,7 @@ public final class TradingCore implements AutoCloseable {
                     restoredFeePolicies,
             Map<Long, com.surprising.aeron.protocol.CoreProtocolModels.TransferFundsCommand>
                     restoredPendingTransfers,
-            LaneTopology startupTopology,
+            CoreCapacities startupTopology,
             CoreRuntimeConfiguration configuration) {
         java.util.Objects.requireNonNull(configuration);
         this.productLine = productLine;
@@ -379,7 +374,7 @@ public final class TradingCore implements AutoCloseable {
                         restoredFeePolicies,
                         restoredPendingTransfers);
         var topology = matcherSnapshot == null ? startupTopology : matcherSnapshot.topology();
-        this.identities = new IdIndex(topology);
+        this.identities = new IdIndex();
         this.accountBook =
                 com.surprising.aeron.service.snapshot.state.SnapshotLoader.loadSnapshot(
                         snapshotState, identities, topology, configuration);
@@ -405,8 +400,7 @@ public final class TradingCore implements AutoCloseable {
                 new OrderCommandQueue(
                         Math.min(
                                 configuration.maxPendingMatching(),
-                                adapter.topology().matcherWindowSize()),
-                        adapter.topology().matchingEngineCount());
+                                adapter.topology().matcherWindowSize()));
         this.configuration = configuration;
         this.orderChecks = new OrderCheckService(this);
         this.triggers = new TriggerOrderCommands(this);
@@ -783,7 +777,7 @@ public final class TradingCore implements AutoCloseable {
                         commandId.getMostSignificantBits(), commandId.getLeastSignificantBits());
     }
 
-    boolean hasCompletedLaneCommit() {
+    boolean hasCompletedAccountCommit() {
         var directCommit = directCommand.commitEvent();
         if (directCommit != null && directCommit.complete()) return true;
         OrderCommand pending = pendingMatching.head();
@@ -796,7 +790,7 @@ public final class TradingCore implements AutoCloseable {
         if (batch.itemSettlementEvent() != null && batch.itemSettlementEvent().complete())
             return true;
         if (batch.settlementEvent() != null && batch.settlementEvent().complete()) return true;
-        return batch.laneCommitEvent() != null && batch.laneCommitEvent().complete();
+        return batch.accountCommitEvent() != null && batch.accountCommitEvent().complete();
     }
 
     @FunctionalInterface
@@ -837,7 +831,7 @@ public final class TradingCore implements AutoCloseable {
         return encoder.finish();
     }
 
-    LaneTopology laneTopology() {
+    CoreCapacities coreCapacities() {
         return matchingAdapter.topology();
     }
 
@@ -958,7 +952,7 @@ public final class TradingCore implements AutoCloseable {
     public static TradingCore fromSnapshot(
             ProductLine productLine, byte[] snapshot, CoreRuntimeConfiguration configuration) {
         return SectionedCoreSnapshotCodec.decode(
-                snapshot, productLine, configuration, CoreConfiguration.standaloneLaneTopology());
+                snapshot, productLine, configuration, CoreConfiguration.standaloneCapacities());
     }
 
     public static CoreSnapshotManifest inspectSnapshot(ProductLine productLine, byte[] snapshot) {

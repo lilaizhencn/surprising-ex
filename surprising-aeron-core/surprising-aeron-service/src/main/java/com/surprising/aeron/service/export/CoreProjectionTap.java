@@ -406,26 +406,14 @@ public final class CoreProjectionTap {
         var accountBook = state.accountBook();
         var users = new ArrayList<BeforeDeliveryBalance>();
         int symbolId = instrument.instrumentIdValue();
-        for (int laneId = 0; laneId < accountBook.accountLaneCount(); laneId++) {
-            accountBook.onLaneReadOnly(
-                    laneId,
-                    lane -> {
-                        lane.forEachPositionValue(position -> {
-                            if (position.symbolId() != symbolId
-                                    || position.signedQuantitySteps() == 0) return;
-                            var b =
-                                    assetId == null
-                                            ? null
-                                            : accountBook.balance(position.userId(), assetId);
-                            long total =
-                                    b == null
-                                            ? 0L
-                                            : Math.addExact(b.availableUnits(), b.lockedUnits());
-                            users.add(new BeforeDeliveryBalance(position.userId(), asset, total));
-                        });
-                        return null;
-                    });
-        }
+        var lane = accountBook.accounts();
+        lane.forEachPositionValue(position -> {
+            if (position.symbolId() != symbolId || position.signedQuantitySteps() == 0) return;
+            var b = assetId == null ? null : accountBook.balance(position.userId(), assetId);
+            long total = b == null ? 0L : Math.addExact(b.availableUnits(), b.lockedUnits());
+            users.add(new BeforeDeliveryBalance(position.userId(), asset, total));
+        });
+
         return List.copyOf(users);
     }
 }

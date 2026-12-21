@@ -879,7 +879,7 @@ public final class OrderCheckService {
         CoreGuards.rejectIf(
                 accountBook == null || identities == null || order == null || userId <= 0,
                 "invalid runtime order admission input");
-        AccountPartition lane = accountBook.accountLaneForUser(userId);
+        AccountState lane = accountBook.accountsForUser(userId);
         int symbolId = identities.symbolId(order.instrumentId());
         long clientKey = identities.findClientKeyValue(userId, order.clientOrderId());
         long positionKey =
@@ -902,7 +902,7 @@ public final class OrderCheckService {
 
     public static long requiredReservationPrepared(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             ResolvedPlaceOrder order,
             long openInterestSteps,
@@ -929,7 +929,7 @@ public final class OrderCheckService {
 
     public static long requiredReplacementReservationPrepared(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             ResolvedPlaceOrder order,
             long openInterestSteps,
@@ -954,7 +954,7 @@ public final class OrderCheckService {
 
     public static long requiredReservationForQuery(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             ResolvedPlaceOrder order,
             long openInterestSteps,
@@ -964,7 +964,7 @@ public final class OrderCheckService {
             com.surprising.aeron.service.treasury.SystemFunds.SettlementStatus settlementStatus) {
         CoreGuards.rejectStateIf(
                 lane == null
-                        || accountBook.topology().accountLaneId(userId) != lane.laneId()
+                        || lane != accountBook.readableAccountsForUser(userId)
                         || order == null
                         || settlementStatus == null,
                 "preflight query requires its owning Lane scope");
@@ -985,7 +985,7 @@ public final class OrderCheckService {
 
     private static long requiredReservation(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             long userId,
             ResolvedPlaceOrder order,
             long openInterestSteps,
@@ -1238,10 +1238,7 @@ public final class OrderCheckService {
     }
 
     private static long effectiveLeverage(
-            AccountPartition lane,
-            CoreInstrument instrument,
-            ResolvedPlaceOrder order,
-            long userId) {
+            AccountState lane, CoreInstrument instrument, ResolvedPlaceOrder order, long userId) {
         if (!instrument.contractType().productLine().isDerivative()
                 || instrument.contractType().isOption()) return 0;
         if (lane.leverageValuesEmpty()) return instrument.maxLeveragePpm();

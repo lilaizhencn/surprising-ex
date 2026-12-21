@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.core;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.protocol.CoreGuards;
@@ -24,53 +24,53 @@ final class AccountSnapshotViews {
 
     Map<CoreLeverageKey, Long> leveragesForRuntime() {
         book.assertOwner();
-        return book.accountLane.leveragesSnapshot();
+        return book.accounts.leveragesSnapshot();
     }
 
     Map<Long, CoreAlgoOrderState> algoOrdersForRuntime() {
         book.assertOwner();
         TreeMap<Long, CoreAlgoOrderState> values = new TreeMap<>();
-        book.accountLane.forEachAlgoOrder(values::put);
+        book.accounts.forEachAlgoOrder(values::put);
         return values;
     }
 
     Map<Long, CoreTriggerOrderState> triggerOrdersForRuntime() {
         book.assertOwner();
         TreeMap<Long, CoreTriggerOrderState> values = new TreeMap<>();
-        book.accountLane.forEachTriggerOrder(values::put);
+        book.accounts.forEachTriggerOrder(values::put);
         return values;
     }
 
     LongObjectHashMap<UserAccount> usersForSnapshot() {
-        return book.accountLane.usersSnapshot();
+        return book.accounts.usersSnapshot();
     }
 
     LongObjectHashMap<IntObjectHashMap<AccountBalance>> balancesForSnapshot() {
-        return book.accountLane.balancesSnapshot();
+        return book.accounts.balancesSnapshot();
     }
 
     LongObjectHashMap<Order> ordersForSnapshot() {
         LongObjectHashMap<Order> values = new LongObjectHashMap<>();
-        book.accountLane.forEachOrder(values::put);
+        book.accounts.forEachOrder(values::put);
         return values;
     }
 
     LongObjectHashMap<OrderFundsReservation> reservationsForSnapshot() {
         LongObjectHashMap<OrderFundsReservation> values = new LongObjectHashMap<>();
-        book.accountLane.forEachReservation(values::put);
+        book.accounts.forEachReservation(values::put);
         return values;
     }
 
     LongObjectHashMap<LongLongHashMap> clientOrderIndexForSnapshot() {
-        return book.accountLane.clientOrdersSnapshot();
+        return book.accounts.clientOrdersSnapshot();
     }
 
     LongObjectHashMap<Position> positionsForSnapshot() {
-        return book.accountLane.positionsSnapshot();
+        return book.accounts.positionsSnapshot();
     }
 
     LongObjectHashMap<RiskScanner.LiquidationOrder> liquidationsForSnapshot() {
-        return book.accountLane.liquidationsSnapshot();
+        return book.accounts.liquidationsSnapshot();
     }
 
     IntObjectHashMap<MarkPrice> markPricesForSnapshot() {
@@ -78,7 +78,7 @@ final class AccountSnapshotViews {
     }
 
     LongObjectHashMap<RiskMarginCalculator.Snapshot> riskSnapshotsForSnapshot() {
-        return book.accountLane.riskSnapshotsSnapshot();
+        return book.accounts.riskSnapshotsSnapshot();
     }
 
     IntObjectHashMap<RiskScanner.State> riskScansForSnapshot() {
@@ -92,8 +92,8 @@ final class AccountSnapshotViews {
                 globalState == null || globalState.productLine() != book.productLine,
                 "global snapshot state is required");
         book.pendingReservations.assertPendingReservationCounts();
-        AccountLaneSnapshot snapshot = book.onLane(0, lane -> lane.snapshot(fenceSequence));
-        AccountPartition lane = book.accountLane;
+        AccountLaneSnapshot snapshot = book.withAccounts(lane -> lane.snapshot(fenceSequence));
+        AccountState lane = book.accounts;
         CoreGuards.rejectStateIf(
                 lane.revision() != snapshot.revision()
                         || lane.appliedSequence() != snapshot.appliedSequence()
@@ -106,12 +106,12 @@ final class AccountSnapshotViews {
 
     boolean hasUnfinishedSettlementRing() {
         book.assertOwner();
-        return book.controlLanes.pending();
+        return book.control.pending();
     }
 
     void requireSnapshotFenceReady() {
         book.assertOwner();
-        CoreGuards.rejectStateIf(book.controlLanes.pending(), "control Lane work is unfinished");
+        CoreGuards.rejectStateIf(book.control.pending(), "control Lane work is unfinished");
         book.pendingReservations.assertPendingReservationCounts();
         CoreGuards.rejectStateIf(
                 book.pendingReservations.totalPendingReservations() != 0
@@ -126,21 +126,18 @@ final class AccountSnapshotViews {
         book.assertOwner();
         validateAccountLaneSnapshotManifest(snapshots, fenceSequence, globalState, book.topology);
         AccountLaneSnapshot snapshot = snapshots.getFirst();
-        book.onLane(
-                0,
-                lane -> {
-                    for (long userId : snapshot.userIds())
-                        CoreGuards.rejectIf(
-                                lane.user(userId) == null,
-                                "account lane contains an incorrectly routed user");
-                    lane.forEachUserId(userId ->
-                            CoreGuards.rejectIf(
-                                    !lane.owns(userId),
-                                    "runtime user is absent from its account lane"));
-                    lane.restore(snapshot);
-                    book.publishLaneCommittedSequence(lane);
-                    return null;
-                });
+        book.withAccounts(lane -> {
+            for (long userId : snapshot.userIds())
+                CoreGuards.rejectIf(
+                        lane.user(userId) == null,
+                        "account lane contains an incorrectly routed user");
+            lane.forEachUserId(userId ->
+                    CoreGuards.rejectIf(
+                            !lane.owns(userId), "runtime user is absent from its account lane"));
+            lane.restore(snapshot);
+            book.publishAccountCommittedSequence(lane);
+            return null;
+        });
         book.pendingReservations.clearRestoredPendingReservations();
     }
 
@@ -148,7 +145,7 @@ final class AccountSnapshotViews {
             List<AccountLaneSnapshot> snapshots,
             long fenceSequence,
             TradingCoreState globalState,
-            LaneTopology topology) {
+            CoreCapacities topology) {
         CoreGuards.rejectIf(
                 snapshots == null
                         || topology == null
@@ -166,9 +163,7 @@ final class AccountSnapshotViews {
         Set<Long> actualUsers = new HashSet<>();
         for (Long userId : snapshot.userIds()) {
             CoreGuards.rejectIf(
-                    userId == null
-                            || topology.accountLaneId(userId) != 0
-                            || !actualUsers.add(userId),
+                    userId == null || userId <= 0 || !actualUsers.add(userId),
                     "account lane contains an incorrectly routed user");
         }
         CoreGuards.rejectIf(
@@ -186,35 +181,33 @@ final class AccountSnapshotViews {
         OrderFundsReservation.PendingTracker.PendingBatch batch =
                 book.pendingReservations.batch(coreSequence);
         int expectedPending = pendingOrders.length + (batch == null ? 0 : batch.remaining());
-        book.dispatchControlLanes(
-                1L,
-                id -> {
-                    AccountPartition lane = book.currentLaneCommandScope();
-                    int completed = 0;
-                    for (long orderId : pendingOrders) {
-                        long userId = book.pendingReservations.pendingUser(orderId);
-                        if (book.topology.accountLaneId(userId) != id) continue;
-                        lane.completePendingReservation(orderId, coreSequence);
-                        completed++;
-                    }
-                    if (batch != null && book.topology.accountLaneId(batch.userId()) == id) {
-                        for (int index = 0; index < batch.count(); index++) {
-                            Order order = batch.order(index);
-                            if (order == null
-                                    || lane.pendingReservationSequence(order.orderId())
-                                            != coreSequence) continue;
-                            lane.completePendingReservation(order.orderId(), coreSequence);
-                            completed++;
-                        }
-                    }
-                    book.accountRollback.restoreLane(lane);
-                    return completed;
-                });
+        book.dispatchControl(() -> {
+            AccountState lane = book.currentAccountCommandScope();
+            int completed = 0;
+            for (long orderId : pendingOrders) {
+                long userId = book.pendingReservations.pendingUser(orderId);
+                AccountBook.requireUserId(userId);
+                lane.completePendingReservation(orderId, coreSequence);
+                completed++;
+            }
+            if (batch != null) {
+                for (int index = 0; index < batch.count(); index++) {
+                    Order order = batch.order(index);
+                    if (order == null
+                            || lane.pendingReservationSequence(order.orderId()) != coreSequence)
+                        continue;
+                    lane.completePendingReservation(order.orderId(), coreSequence);
+                    completed++;
+                }
+            }
+            book.accountRollback.restoreLane(lane);
+            return completed;
+        });
         return new BooleanSupplier() {
             @Override
             public boolean getAsBoolean() {
-                if (!book.pollControlLanes()) return false;
-                int completed = (Integer) book.controlLaneResult(0);
+                if (!book.pollControl()) return false;
+                int completed = (Integer) book.controlResult();
                 CoreGuards.rejectStateIf(
                         completed != expectedPending, "rollback reservation count mismatch");
                 for (long orderId : pendingOrders) {
@@ -249,12 +242,10 @@ final class AccountSnapshotViews {
                 || book.pendingReservations.hasBatch(coreSequence)) {
             book.pendingReservations.completePendingReservations(coreSequence);
         }
-        book.onLane(
-                0,
-                lane -> {
-                    book.accountRollback.restoreLane(lane);
-                    return null;
-                });
+        book.withAccounts(lane -> {
+            book.accountRollback.restoreLane(lane);
+            return null;
+        });
         book.accountRollback.restoreOwner();
         CoreGuards.rejectStateIf(
                 book.ledgerControl != null,

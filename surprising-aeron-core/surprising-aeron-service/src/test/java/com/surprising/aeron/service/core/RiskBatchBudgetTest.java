@@ -135,16 +135,15 @@ class RiskBatchBudgetTest {
                                     TIME,
                                     firstBatch.header().sourceSequence());
                 // 本用例先取得批执行准备阶段需要的 Owner 账户访问权。
-                // 后续异步风险续步应由 Lane 完成，不能再进行第二次所有权交接。
                 // 准备阶段等待 Owner 账户访问权的单调时钟截止值，最多等待五秒。
-                long handoffBefore =
-                        com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                Thread handoffBefore =
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                 state.accountBook);
                 // 原运行时本批执行的最终响应，需要与同步或恢复参照逐字节一致。
                 var actual = apply(state, firstBatch);
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(state.accountBook))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(state.accountBook))
                         .isEqualTo(handoffBefore);
                 assertThat(actual.commandStatus()).isEqualTo(ResponseStatus.APPLIED);
                 assertThat(actual.data()).isEqualTo(expected.data());

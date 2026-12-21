@@ -6,8 +6,8 @@ import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.CoreStateTestFixtures;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
-import com.surprising.aeron.service.core.change.LaneCommitTestAccess;
+import com.surprising.aeron.service.core.change.AccountCommit;
+import com.surprising.aeron.service.core.change.AccountCommitTestAccess;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,7 @@ class SettlementChangesReuseTest {
     void mixedSettlementKeepsFinalCountersAndTerminalCleanupAcrossReuse() {
         try (/* 本用例独占并在退出时关闭的交易运行时。 */ var accountBook = new AccountBook()) {
             // 用户七所属账户 Lane 编号。
-            int laneId = accountBook.topology().accountLaneId(7);
+            int laneId = 0;
             // 本用例持有的账户 Lane，或池轮转用例当前 Lane 数组下标。
             var lane = accountBook.accountLane(laneId);
             // 本次创建或借出的结算变化缓冲。
@@ -54,11 +54,12 @@ class SettlementChangesReuseTest {
             changes.prepareLaneTerminal(identities, lane, 1);
             assertThat(lane.order(12)).isNull();
             assertThat(lane.reservation(12)).isNull();
-            assertThat(LaneCommitTestAccess.reservation(delta, 11).consumedUnits()).isEqualTo(40);
+            assertThat(AccountCommitTestAccess.reservation(delta, 11).consumedUnits())
+                    .isEqualTo(40);
             assertThat(lane.reservation(11).reservedUnits()).isEqualTo(60);
             assertThat(delta.terminalOrderCount()).isEqualTo(1);
             assertThat(delta.terminalOrderId(0)).isEqualTo(12);
-            delta.commitTerminalToOwner(accountBook, laneId, null, null, null);
+            delta.commitTerminalToOwner(accountBook, null, null, null);
             assertThat(accountBook.changedOrderValue(11).executedQuantitySteps()).isEqualTo(4);
             assertThat(accountBook.changedOrderValue(11).cumulativeFeeUnits()).isEqualTo(7);
             assertThat(accountBook.changedOrderValue(12).remainingQuantitySteps()).isZero();
@@ -74,7 +75,7 @@ class SettlementChangesReuseTest {
             assertThat(delta.terminalOrderId(0)).isEqualTo(11);
             assertThat(lane.order(11)).isNull();
             assertThat(lane.reservation(11)).isNull();
-            delta.commitTerminalToOwner(accountBook, laneId, null, null, null);
+            delta.commitTerminalToOwner(accountBook, null, null, null);
             assertThat(accountBook.changedOrderValue(11).cumulativeFeeUnits()).isEqualTo(7);
             assertThat(accountBook.changedOrderValue(12)).isNull();
         }
@@ -85,7 +86,7 @@ class SettlementChangesReuseTest {
     void terminalReceiptReuseReadsOnlyTheNewCountAndReleasesReferences() throws Exception {
         try (/* 本用例独占并在退出时关闭的交易运行时。 */ var accountBook = new AccountBook()) {
             // 当前待准备、发布或清理的 Lane 实体及终态变化缓冲。
-            var delta = new AccountPartitionCommit.Delta();
+            var delta = new AccountCommit.Delta();
             // 跨复用轮次单调增加的测试订单编号。
             long nextId = 1;
             for (int /* 当前轮需要构造的终态身份数量，包含零项轮次。 */ count : new int[] {65, 1, 0, 7, 0}) {
@@ -114,8 +115,7 @@ class SettlementChangesReuseTest {
                 assertThat(delta.terminalOrderCount()).isZero();
                 assertThat(delta.orders().isEmpty()).isTrue();
                 // 反射取得的终态客户身份引用数组字段。
-                var field =
-                        AccountPartitionCommit.Delta.class.getDeclaredField("terminalOrderClients");
+                var field = AccountCommit.Delta.class.getDeclaredField("terminalOrderClients");
                 field.setAccessible(true);
                 assertThat((Object[]) field.get(delta)).containsOnlyNulls();
             }
@@ -143,7 +143,7 @@ class SettlementChangesReuseTest {
     void positionPublicationTracksChangedPositions() {
         try (/* 本用例独占并在退出时关闭的交易运行时。 */ var accountBook = new AccountBook()) {
             // 当前待准备、发布或清理的 Lane 实体及终态变化缓冲。
-            var delta = new AccountPartitionCommit.Delta();
+            var delta = new AccountCommit.Delta();
             // 直接构造测试持仓使用的规范币对对象。
             var instrument = CoreStateTestFixtures.runtimeInstrument();
             // 用于检查初值、原位更新和删除发布的持仓运行时值。
@@ -162,7 +162,7 @@ class SettlementChangesReuseTest {
                             20);
             delta.putPosition(1, source);
             delta.preparePublication();
-            delta.commitTerminalToOwner(accountBook, 0, null, null, null);
+            delta.commitTerminalToOwner(accountBook, null, null, null);
             assertThat(accountBook.positionChanges().get(1)).isEqualTo(source);
             accountBook.clearChangedKeys();
             delta.clear();
@@ -170,14 +170,14 @@ class SettlementChangesReuseTest {
             source.applyInPlace(instrument, 3, 100, 300, 5, 30);
             delta.putPosition(1, source);
             delta.preparePublication();
-            delta.commitTerminalToOwner(accountBook, 0, null, null, null);
+            delta.commitTerminalToOwner(accountBook, null, null, null);
             assertThat(accountBook.positionChanges().get(1)).isEqualTo(source);
             accountBook.clearChangedKeys();
             delta.clear();
 
             delta.putPosition(1, null);
             delta.preparePublication();
-            delta.commitTerminalToOwner(accountBook, 0, null, null, null);
+            delta.commitTerminalToOwner(accountBook, null, null, null);
             var changes = accountBook.positionChanges().longIterator();
             assertThat(changes.next()).isEqualTo(1);
             assertThat(changes.hasNext()).isFalse();

@@ -222,15 +222,15 @@ public final class PendingOrderBatch
     long[] preparedCancellationOrderIds;
     final ArrayList<String> preparedSymbols;
     final Decision[] preparedContextDecisions;
-    long observedSettlementLaneMask;
-    long actualLaneMask;
+    boolean observedSettlement;
+    boolean accountRequired;
     // 顺序路径同一时刻只有一个子项等待账户发布，直接持有其事件，不复制执行状态。
     @Getter com.surprising.aeron.service.settlement.TradeSettlement itemSettlementEvent;
     @Getter com.surprising.aeron.service.order.ReplaceOrderCheck replacementOrderCheck;
     com.surprising.aeron.service.order.ReplaceOrderCheckEvent replacementOrderCheckEvent;
     @Getter java.util.function.BooleanSupplier itemOrderCheck;
     long itemOrderCheckRevision;
-    @Getter com.surprising.aeron.service.core.change.AccountPartitionCommit laneCommitEvent;
+    @Getter com.surprising.aeron.service.core.change.AccountCommit accountCommitEvent;
     @Getter @Setter OrderMatchingResult lastMatchingResult;
     final com.surprising.aeron.service.matcher.OrderMatchingResult.Control noNativeCommandResult =
             new com.surprising.aeron.service.matcher.OrderMatchingResult.Control(
@@ -295,11 +295,11 @@ public final class PendingOrderBatch
         set(PIPELINE_REGISTERED, value);
     }
 
-    boolean laneCommitCompleted() {
+    boolean accountCommitCompleted() {
         return has(LANE_COMMIT_COMPLETED);
     }
 
-    void laneCommitCompleted(boolean value) {
+    void accountCommitCompleted(boolean value) {
         set(LANE_COMMIT_COMPLETED, value);
     }
 
@@ -319,11 +319,11 @@ public final class PendingOrderBatch
         set(FINISHING, value);
     }
 
-    boolean laneContextInitialized() {
+    boolean commitInitialized() {
         return has(LANE_CONTEXT_INITIALIZED);
     }
 
-    void laneContextInitialized(boolean value) {
+    void commitInitialized(boolean value) {
         set(LANE_CONTEXT_INITIALIZED, value);
     }
 
@@ -412,8 +412,8 @@ public final class PendingOrderBatch
         java.util.Arrays.fill(preparedAdmittedOrders, 0, preparedCount, null);
         clearPreparedDecisionCache();
         lifecycleFlags = 0;
-        observedSettlementLaneMask = 0;
-        actualLaneMask = 0;
+        observedSettlement = false;
+        accountRequired = false;
         lastMatchingResult = null;
         noNativeCommandResult.clearCoreSequence();
         itemSettlementEvent = null;
@@ -421,7 +421,7 @@ public final class PendingOrderBatch
         replacementOrderCheckEvent = null;
         itemOrderCheck = null;
         itemOrderCheckRevision = 0;
-        laneCommitEvent = null;
+        accountCommitEvent = null;
         placeReservation.clear();
         pipelinedPlaceBatchSubmission.clear();
         cancelBatchChunkSubmission.clear();
@@ -431,12 +431,12 @@ public final class PendingOrderBatch
     }
 
     public boolean hasPendingLaneWork() {
-        return laneCommitEvent != null || settlementEvent != null && !settlementsCollected();
+        return accountCommitEvent != null || settlementEvent != null && !settlementsCollected();
     }
 
     public boolean laneWorkComplete() {
         if (itemSettlementEvent != null && !itemSettlementEvent.complete()) return false;
-        if (laneCommitEvent != null && !laneCommitEvent.complete()) return false;
+        if (accountCommitEvent != null && !accountCommitEvent.complete()) return false;
         if (settlementEvent != null && !settlementsCollected() && !settlementEvent.complete())
             return false;
         return true;
@@ -475,7 +475,7 @@ public final class PendingOrderBatch
      * 顺序批量下单中一个当前项的准入和冻结任务。Owner 只推进原账本及控制邮箱，Lane 计算并冻结，订单租约保留在原批次槽。任务可复用，但必须等 Lane 释放并由控制调度器发布结果。
      */
     public static final class BatchPlaceReservation extends ResolvedPlaceOrder
-            implements IntFunction<Object>, BooleanSupplier {
+            implements java.util.function.Supplier<Object>, BooleanSupplier {
         private com.surprising.aeron.service.core.AccountBook accountBook;
         private com.surprising.aeron.service.core.identity.IdIndex identities;
         private Decision decision;
@@ -540,21 +540,18 @@ public final class PendingOrderBatch
         public boolean pollOrderCheck() {
             accountBook.assertOwner();
             if (!accountDispatched) {
-                accountBook.dispatchControlLanes(
-                        accountBook.topology().accountLaneMask(userId), this);
+                accountBook.dispatchControl(this);
                 accountDispatched = true;
             }
-            return accountBook.pollControlLanes();
+            return accountBook.pollControl();
         }
 
         @Override
-        public Object apply(int laneId) {
-            com.surprising.aeron.service.account.AccountPartition lane =
-                    accountBook.currentLaneCommandScope();
+        public Object get() {
+            com.surprising.aeron.service.account.AccountState lane =
+                    accountBook.currentAccountCommandScope();
             CoreGuards.rejectStateIf(
-                    lane == null
-                            || lane.laneId() != laneId
-                            || laneId != accountBook.topology().accountLaneId(userId),
+                    lane == null || lane != accountBook.accountsForUser(userId),
                     "batch place reservation requires its Account Lane");
             long identity = 0;
             try {
@@ -611,7 +608,7 @@ public final class PendingOrderBatch
                 accountBook.placePreparedOrder(
                         userId, this, commandId, required, clientKey, symbolId(), assetId);
                 lane.markPendingReservation(orderId(), sequence);
-                Order admitted = accountBook.laneDelta(laneId).orders().get(orderId());
+                Order admitted = accountBook.laneDelta(lane).orders().get(orderId());
                 CoreGuards.rejectStateIf(admitted == null, "batch admission order is missing");
                 admittedOrder = source.captureAdmittedOrder(sourceIndex, admitted);
                 return null;

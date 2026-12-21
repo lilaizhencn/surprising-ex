@@ -18,11 +18,10 @@ import org.eclipse.collections.impl.map.mutable.primitive.*;
 /** 下单步骤 4.4 的现货结算。构造约定：只提供静态现货结算入口，不允许单独创建工具实例。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SpotTradeSettlementService {
-    static void applyLane(
+    static void apply(
             long takerOrderId,
             TradeSettlementPlan plan,
-            AccountPartition lane,
-            int laneId,
+            AccountState lane,
             AccountBook accountBook,
             CoreInstrument instrument,
             int baseAssetId,
@@ -31,10 +30,7 @@ public final class SpotTradeSettlementService {
             long commitTimestamp,
             long commitPosition) {
         CoreGuards.rejectIf(
-                plan == null
-                        || systemFundsChange == null
-                        || laneId < 0
-                        || laneId >= accountBook.topology().accountLaneCount(),
+                plan == null || systemFundsChange == null || lane != accountBook.accounts(),
                 "invalid spot matcher settlement plan");
         Order localTaker = lane.order(takerOrderId);
         SpotSettlementAccumulator accumulator = lane.spotSettlementAccumulator();
@@ -47,12 +43,9 @@ public final class SpotTradeSettlementService {
                 commitTimestamp,
                 commitPosition);
         try {
-            for (int index = plan.firstMatcherEvent(laneId);
-                    index >= 0;
-                    index = plan.nextMatcherEvent(index, laneId)) {
+            for (int index = 0; index < plan.matcherEventCount(); index++) {
                 MatcherEvent match = plan.matcherEvent(index);
-                if (match.eventType() != MatcherEventType.TRADE
-                        || !plan.matcherEventTouchesLane(index, laneId, accountBook)) continue;
+                if (match.eventType() != MatcherEventType.TRADE) continue;
                 if (localTaker != null) {
                     accumulator.apply(
                             takerOrderId, true, match.price(), match.size(), systemFundsChange);
@@ -76,7 +69,7 @@ public final class SpotTradeSettlementService {
 
     static Order applyFill(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             CoreInstrument instrument,
             Order order,
             long fillPriceTicks,
@@ -117,7 +110,7 @@ public final class SpotTradeSettlementService {
         private final java.util.ArrayDeque<SpotBalanceState> freeBalanceStates =
                 new java.util.ArrayDeque<>();
         private AccountBook accountBook;
-        private AccountPartition lane;
+        private AccountState lane;
         private CoreInstrument instrument;
         private int baseAssetId;
         private int quoteAssetId;
@@ -126,7 +119,7 @@ public final class SpotTradeSettlementService {
 
         void reset(
                 AccountBook accountBook,
-                AccountPartition lane,
+                AccountState lane,
                 CoreInstrument instrument,
                 int baseAssetId,
                 int quoteAssetId,
@@ -226,7 +219,7 @@ public final class SpotTradeSettlementService {
                 locked = current == null ? 0 : current.lockedUnits();
             }
 
-            void publish(AccountBook accountBook, AccountPartition lane) {
+            void publish(AccountBook accountBook, AccountState lane) {
                 if (exists) accountBook.replaceBalance(lane, userId, assetId, available, locked);
                 else
                     accountBook.putBalance(
@@ -419,7 +412,7 @@ public final class SpotTradeSettlementService {
     }
 
     static void releaseTerminalReservation(
-            AccountBook accountBook, AccountPartition lane, long orderId) {
+            AccountBook accountBook, AccountState lane, long orderId) {
         TradeSettlement.releaseCanceledReservation(accountBook, lane, lane.order(orderId));
     }
 }

@@ -35,7 +35,7 @@ class CoreNativeSnapshotProductLineTest {
         /* 从同产品线快照恢复并激活的运行时，退出时关闭。 */ TradingCore restored =
                 TradingCore.fromSnapshot(productLine, snapshot)) {
             assertThat(manifest.productLine()).isEqualTo(productLine);
-            assertThat(restored.laneTopology()).isEqualTo(manifest.topology());
+            assertThat(restored.coreCapacities()).isEqualTo(manifest.topology());
             assertThat(restored.productLine()).isEqualTo(productLine);
             assertThat(
                             TradingCore.inspectSnapshot(restored.productLine(), restored.snapshot())

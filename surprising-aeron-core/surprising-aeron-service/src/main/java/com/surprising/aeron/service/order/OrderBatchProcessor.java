@@ -111,7 +111,8 @@ public final class OrderBatchProcessor {
         owner.matchingFlow.putPendingMatching(pending);
         owner.orderChecks().registerPendingLifecycle(pending);
         registerBatch(pending, batch);
-        owner.pendingMatching().registerSubmission(sequence, orderBatchMatcherShard(batch));
+        orderBatchMatcherShard(batch); // 按命令顺序预留合约编号。
+        owner.pendingMatching().registerSubmission(sequence);
         owner.recordAppliedSequence(sequence, sourceKey, message.header().sourceSequence());
         CoreResponse completed =
                 tryActivatePipelinedOrderBatch(batch, pending)
@@ -254,7 +255,7 @@ public final class OrderBatchProcessor {
                                 batch,
                                 batch.clusterTimestamp,
                                 batch.clusterPosition);
-        owner.matchingProgress.markShardReady(shard);
+        owner.matchingProgress.markSubmissionReady();
     }
 
     void submitPipelinedPlaceBatch(OrderCommand pending, PendingOrderBatch batch) {
@@ -265,7 +266,6 @@ public final class OrderBatchProcessor {
                 owner.accountBook()
                         .prepareDirectMatcherSettlement(
                                 pending.sequence(),
-                                owner.commits.validAccountLaneMask(),
                                 null,
                                 batch.preparedAdmittedOrders,
                                 batch.items.size(),
@@ -419,7 +419,7 @@ public final class OrderBatchProcessor {
         }
         if (deferCompletion) {
             batch.matchingApplied(true);
-            initializeOrderBatchLaneContext(batch, pending);
+            initializeOrderBatchCommit(batch, pending);
             owner.suspendMatchingCommitContext(pending);
             return null;
         }
@@ -612,7 +612,6 @@ public final class OrderBatchProcessor {
                             .prepareDirectMatcherSettlement(
                                     pending.sequence(),
                                     0,
-                                    owner.commits.validAccountLaneMask(),
                                     admitted,
                                     null,
                                     1,
@@ -633,7 +632,6 @@ public final class OrderBatchProcessor {
                             .prepareDirectReplacement(
                                     pending.sequence(),
                                     0,
-                                    owner.commits.validAccountLaneMask(),
                                     java.util.Objects.requireNonNull(batch.replacementOrderCheck),
                                     pending.command().header().commandId(),
                                     shard,
@@ -744,15 +742,15 @@ public final class OrderBatchProcessor {
                     && event == batch.itemSettlementEvent
                     && event.hasDirectNativeResult()) {
                 CoreGuards.rejectStateIf(!event.complete(), "cancel chunk Lane is incomplete");
-                batch.observedSettlementLaneMask |= event.requiredLaneMask();
+                batch.observedSettlement = true;
                 owner.accountBook()
                         .collectOrderBatchMatcherSettlement(event, owner.completedOrderArchive());
                 owner.commits.publication.request();
-                if (event.commitSequence() != 0) batch.laneCommitCompleted(true);
+                if (event.commitSequence() != 0) batch.accountCommitCompleted(true);
                 owner.accountBook().releaseMatcherSettlement(event);
                 batch.itemSettlementEvent = null;
                 batch.lastMatchingResult = null;
-                boolean trackChanges = !batch.laneCommitCompleted();
+                boolean trackChanges = !batch.accountCommitCompleted();
                 if (trackChanges) batch.changedUserIds.add(pending.command().header().userId());
                 while (batch.nextIndex < batch.cancellationChunkEnd) {
                     OrderBatchItem item = batch.items.get(batch.nextIndex);
@@ -919,10 +917,9 @@ public final class OrderBatchProcessor {
             owner.activateFactContext(pending.command(), pending.fingerprint());
             batch.finishing(true);
         }
-        initializeOrderBatchLaneContext(batch, pending);
+        initializeOrderBatchCommit(batch, pending);
         if (batch.settlementEvent != null && !batch.settlementsCollected()) {
-            long settlementLaneMask = batch.settlementEvent.requiredLaneMask();
-            boolean finalLaneCommit = batch.settlementEvent.commitSequence() != 0;
+            boolean finalAccountCommit = batch.settlementEvent.commitSequence() != 0;
             if (!owner.accountBook()
                     .collectMatcherSettlement(
                             batch.settlementEvent, owner.completedOrderArchive(), null, null)) {
@@ -931,23 +928,23 @@ public final class OrderBatchProcessor {
             }
             owner.accountBook().releaseMatcherSettlement(batch.settlementEvent);
             batch.settlementsCollected(true);
-            if (finalLaneCommit) {
-                pending.completeLanes(settlementLaneMask);
-                batch.laneCommitCompleted(true);
+            if (finalAccountCommit) {
+                pending.completeAccountCommit();
+                batch.accountCommitCompleted(true);
             }
             owner.commits.publication.request();
         }
         owner.accountBook().pendingReservations().completePendingReservations(batch.sequence);
-        if (!batch.laneCommitCompleted() || batch.preparedResponse == null) {
-            if (batch.laneCommitEvent == null) {
-                batch.laneCommitEvent =
+        if (!batch.accountCommitCompleted() || batch.preparedResponse == null) {
+            if (batch.accountCommitEvent == null) {
+                batch.accountCommitEvent =
                         owner.accountBook()
                                 .dispatchBatchCommit(
                                         batch.sequence,
-                                        batch.laneCommitCompleted()
+                                        batch.accountCommitCompleted()
                                                 ? List.of()
                                                 : batch.changedUserIds,
-                                        batch.laneCommitCompleted()
+                                        batch.accountCommitCompleted()
                                                 ? null
                                                 : owner.accountBook()
                                                         .metadataOrderUsers(
@@ -958,33 +955,30 @@ public final class OrderBatchProcessor {
                                         batch,
                                         owner.identities());
             }
-            if (batch.laneCommitEvent != null) {
-                if (!owner.accountBook().laneCommitComplete(batch.laneCommitEvent)) {
+            if (batch.accountCommitEvent != null) {
+                if (!owner.accountBook().accountCommitComplete(batch.accountCommitEvent)) {
                     owner.suspendMatchingCommitContext(pending);
                     return null;
                 }
-                pending.completeLanes(batch.laneCommitEvent.committedLaneMask());
-                owner.accountBook().releaseLaneCommit(batch.laneCommitEvent);
-                batch.laneCommitEvent = null;
+                if (batch.accountCommitEvent.committedUsers()) pending.completeAccountCommit();
+                owner.accountBook().releaseAccountCommit(batch.accountCommitEvent);
+                batch.accountCommitEvent = null;
                 owner.commits.publication.request();
             }
-            batch.laneCommitCompleted(true);
+            batch.accountCommitCompleted(true);
         }
         // 全局发布消费 runtime 变更，不能再复制到普通单结果容器。
         owner.resultBuilder.commandChangedUserIds = List.of();
         owner.resultBuilder.commandChangedOrderIds = List.of();
-        if (pending.expectedLaneMask() != batch.actualLaneMask) {
-            throw failOrderBatch(batch, pending, "order batch account lane mask mismatch", null);
+        if (pending.accountRequired() != batch.accountRequired) {
+            throw failOrderBatch(batch, pending, "order batch account commit mismatch", null);
         }
         try {
             owner.accountBook()
                     .setMetadata(
                             owner.productLine(),
                             Math.incrementExact(owner.accountBook().revision()));
-            CoreGuards.rejectStateIf(
-                    pending.completedLaneMask() != pending.expectedLaneMask(),
-                    "order batch account lane mask mismatch");
-            owner.commits.requireCompleteAccountLanes(pending);
+            owner.commits.requireAccountCommitComplete(pending);
         } catch (RuntimeException validationFailure) {
             throw failOrderBatch(
                     batch, pending, "order batch final validation failed", validationFailure);
@@ -1038,26 +1032,23 @@ public final class OrderBatchProcessor {
         return owner.finishFactContext(response);
     }
 
-    void initializeOrderBatchLaneContext(PendingOrderBatch batch, OrderCommand pending) {
-        if (batch.laneContextInitialized()) return;
-        long expectedLaneMask = batch.observedSettlementLaneMask;
-        if (batch.settlementEvent != null)
-            expectedLaneMask |= batch.settlementEvent.requiredLaneMask();
-        for (int index = 0; index < batch.changedUserIds.size(); index++) {
-            expectedLaneMask |=
-                    owner.matchingAdapter()
-                            .topology()
-                            .accountLaneMask(batch.changedUserIds.valueAt(index));
-        }
-        batch.actualLaneMask = expectedLaneMask;
+    void initializeOrderBatchCommit(PendingOrderBatch batch, OrderCommand pending) {
+        if (batch.commitInitialized()) return;
+        batch.accountRequired =
+                batch.observedSettlement
+                        || batch.settlementEvent != null
+                        || batch.changedUserIds.size() != 0;
+        for (int index = 0; index < batch.changedUserIds.size(); index++)
+            CoreGuards.rejectIf(
+                    batch.changedUserIds.valueAt(index) <= 0, "userId must be positive");
         var finalMatchingResult =
                 batch.lastMatchingResult == null
                         ? batch.noNativeCommandResult.withCoreSequenceInPlace(batch.sequence)
                         : batch.lastMatchingResult;
-        pending.result(finalMatchingResult, expectedLaneMask, owner.commits.validAccountLaneMask());
-        if (batch.laneCommitCompleted() && expectedLaneMask != 0)
-            pending.completeLanes(expectedLaneMask);
-        batch.laneContextInitialized(true);
+        pending.result(finalMatchingResult, batch.accountRequired);
+        if (batch.accountCommitCompleted() && batch.accountRequired)
+            pending.completeAccountCommit();
+        batch.commitInitialized(true);
     }
 
     int orderBatchMatcherShard(PendingOrderBatch batch) {
@@ -1067,11 +1058,11 @@ public final class OrderBatchProcessor {
         return matcherShardForBatchItem(batch, batch.items.get(batch.nextIndex));
     }
 
-    long remainingMatcherShardMask(PendingOrderBatch batch) {
-        long mask = 0;
+    boolean hasRemainingSubmission(PendingOrderBatch batch) {
+        boolean remaining = false;
         if (batch.pipelined
                 && batch.sequence != 0
-                && owner.pendingMatching().get(batch.sequence).isMatchingSubmitted()) return 0;
+                && owner.pendingMatching().get(batch.sequence).isMatchingSubmitted()) return false;
         int firstUnsubmitted = batch.nextIndex;
         if (batch.itemSettlementEvent != null) {
             firstUnsubmitted =
@@ -1087,9 +1078,11 @@ public final class OrderBatchProcessor {
                                                     ? batch.items.get(index).orderId()
                                                     : batch.items.get(index).originalOrderId())
                             == null) continue;
-            mask |= 1L << matcherShardForBatchItem(batch, batch.items.get(index));
+            // 路由解析会预留合约编号，须保留原有遍历顺序。
+            matcherShardForBatchItem(batch, batch.items.get(index));
+            remaining = true;
         }
-        return mask;
+        return remaining;
     }
 
     private int matcherShardForBatchItem(PendingOrderBatch batch, OrderBatchItem item) {

@@ -141,14 +141,12 @@ class LedgerPositionPublicationTest {
                             };
                     runtime.dispatchLedgerCommand(command);
                 }
-                runtime.dispatchControlLanes(
-                        runtime.topology().accountLaneMask(7), /* 本次删除持仓的实际账户 Lane，操作只改用户七持仓 */
-                        lane -> {
-                            com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
-                                    runtime, key, 7);
-                            return null;
-                        });
-                LedgerControlTestSupport.await(runtime, runtime::pollControlLanes);
+                runtime.dispatchControl(() -> {
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
+                            runtime, key, 7);
+                    return null;
+                });
+                LedgerControlTestSupport.await(runtime, runtime::pollControl);
                 // 即使没有资金补丁，仅持仓变化的控制命令仍须完成账本校验。
                 runtime.validateControlFunds(false);
                 assertThat(adl.value(key)).isNull();

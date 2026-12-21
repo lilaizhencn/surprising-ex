@@ -7,7 +7,7 @@ import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
+import com.surprising.aeron.service.core.change.AccountCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.core.index.AdlPositionIndex;
 import com.surprising.aeron.service.core.index.BizIndex;
@@ -50,7 +50,8 @@ class TriggerOrderIndexTest {
         try (
         /* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook =
                 new AccountBook(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
+                        com.surprising.aeron.service.core.CoreStateTestFixtures
+                                .DEFAULT_CAPACITIES)) {
             long second = 8;
             accountBook.putUser(new UserAccount(7));
             accountBook.putUser(new UserAccount(second));
@@ -81,7 +82,7 @@ class TriggerOrderIndexTest {
 
             // 携带两个用户关联触发撤销的首个可复用提交事件
             var event =
-                    accountBook.dispatchLaneMutation(
+                    accountBook.dispatchAccountMutation(
                             1,
                             java.util.List.of(7L, second),
                             null,
@@ -90,40 +91,24 @@ class TriggerOrderIndexTest {
                             200);
             awaitCommit(accountBook, event);
             assertThat(accountBook.revision()).isEqualTo(10);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 7, () -> accountBook.triggerOrder(901).status()))
+            assertThat(accountBook.triggerOrder(901).status())
                     .isEqualTo(CoreTriggerOrderStatus.CANCELED);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    second,
-                                    () -> accountBook.triggerOrder(902).status()))
+            assertThat(accountBook.triggerOrder(902).status())
                     .isEqualTo(CoreTriggerOrderStatus.CANCELED);
-            accountBook.releaseLaneCommit(event);
+            accountBook.releaseAccountCommit(event);
             assertThat(accountBook.revision()).isEqualTo(12);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 7, () -> accountBook.triggerOrder(901).status()))
+            assertThat(accountBook.triggerOrder(901).status())
                     .isEqualTo(CoreTriggerOrderStatus.CANCELED);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    second,
-                                    () -> accountBook.triggerOrder(902).revision()))
-                    .isEqualTo(2);
+            assertThat(accountBook.triggerOrder(902).revision()).isEqualTo(2);
             // 再次派发的普通无触发撤销提交事件，必须复用原 event 对象
             var plain =
-                    accountBook.dispatchLaneMutation(
+                    accountBook.dispatchAccountMutation(
                             2, java.util.List.of(7L, second), null, null, 0, 0);
             assertThat(plain).isSameAs(event);
             awaitCommit(accountBook, plain);
-            accountBook.releaseLaneCommit(plain);
+            accountBook.releaseAccountCommit(plain);
             assertThat(accountBook.revision()).isEqualTo(12);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 7, () -> accountBook.triggerOrder(901).revision()))
-                    .isEqualTo(2);
+            assertThat(accountBook.triggerOrder(901).revision()).isEqualTo(2);
         }
     }
 
@@ -133,10 +118,10 @@ class TriggerOrderIndexTest {
      * @param runtime 本次负责关闭的运行时，等待现有账户工作完成
      * @param event 本次需要等待的 Lane 提交事件，完成后由用例显式释放
      */
-    private static void awaitCommit(AccountBook accountBook, AccountPartitionCommit event) {
+    private static void awaitCommit(AccountBook accountBook, AccountCommit event) {
         // 等待本次 Lane 提交完成的单调时钟五秒期限
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-        while (!accountBook.laneCommitComplete(event)) {
+        while (!accountBook.accountCommitComplete(event)) {
             if (System.nanoTime() > deadline) throw new AssertionError("trigger commit timed out");
             Thread.onSpinWait();
         }
@@ -148,7 +133,8 @@ class TriggerOrderIndexTest {
         try (
         /* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook =
                 new AccountBook(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
+                        com.surprising.aeron.service.core.CoreStateTestFixtures
+                                .DEFAULT_CAPACITIES)) {
             long userId = 1;
             // 账户启动前写入的原触发状态，回滚后必须恢复为同一对象
             var initial = trigger(901, userId, 100);
@@ -158,49 +144,26 @@ class TriggerOrderIndexTest {
             assertThat(accountBook.triggerOrder(901)).isSameAs(initial);
             // 同触发 ID 的新阈值一百一十状态，供账户更新和回执断言
             var changed = trigger(901, userId, 110);
-            accountBook.dispatchControlLanes(
-                    accountBook
-                            .topology()
-                            .accountLaneMask(userId), /* 控制任务携带的 Lane 编号，本测试 lambda 当前不读取 */
-                    ignored -> {
-                        accountBook.putTriggerOrder(changed);
-                        return null;
-                    });
-            LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, userId, () -> accountBook.triggerOrder(901)))
-                    .isSameAs(changed);
+            accountBook.dispatchControl(() -> {
+                accountBook.putTriggerOrder(changed);
+                return null;
+            });
+            LedgerControlTestSupport.await(accountBook, accountBook::pollControl);
+            assertThat(accountBook.triggerOrder(901)).isSameAs(changed);
             assertThat(accountBook.changedTriggerOrders().get(901)).isSameAs(changed);
-            accountBook.dispatchControlLanes(
-                    accountBook
-                            .topology()
-                            .accountLaneMask(userId), /* 控制任务携带的 Lane 编号，本测试 lambda 当前不读取 */
-                    ignored -> {
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.deleteTrigger(
-                                accountBook, 901);
-                        return null;
-                    });
-            LedgerControlTestSupport.await(accountBook, accountBook::pollControlLanes);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, userId, () -> accountBook.triggerOrder(901)))
-                    .isNull();
+            accountBook.dispatchControl(() -> {
+                com.surprising.aeron.service.core.CoreStateTestFixtures.deleteTrigger(
+                        accountBook, 901);
+                return null;
+            });
+            LedgerControlTestSupport.await(accountBook, accountBook::pollControl);
+            assertThat(accountBook.triggerOrder(901)).isNull();
             assertThat(accountBook.changedTriggerOrders().containsKey(901)).isTrue();
             assertThat(accountBook.changedTriggerOrders().get(901)).isNull();
             LedgerControlTestSupport.await(
                     accountBook, accountBook.beginCommandRollback(accountBook.revision(), 1));
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, userId, () -> accountBook.triggerOrder(901)))
-                    .isSameAs(initial);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    userId,
-                                    () ->
-                                            accountBook.hasTriggerClient(
-                                                    userId, initial.clientTriggerOrderId())))
+            assertThat(accountBook.triggerOrder(901)).isSameAs(initial);
+            assertThat(accountBook.hasTriggerClient(userId, initial.clientTriggerOrderId()))
                     .isTrue();
         }
     }
@@ -238,17 +201,11 @@ class TriggerOrderIndexTest {
         /* 本用例的账户运行时，在资源作用域结束时关闭 */ var accountBook =
                 SnapshotLoader.loadSnapshot(state, new IdIndex())) {
 
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 7, () -> accountBook.triggerOrder(901)))
-                    .isEqualTo(initial);
+            assertThat(accountBook.triggerOrder(901)).isEqualTo(initial);
             accountBook.replaceAuxiliaryState(TradingCoreState.empty(ProductLine.SPOT));
             assertThat(accountBook.triggerOrder(901)).isNull();
             accountBook.replaceAuxiliaryState(state);
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook, 7, () -> accountBook.triggerOrder(901)))
-                    .isEqualTo(initial);
+            assertThat(accountBook.triggerOrder(901)).isEqualTo(initial);
         }
     }
 

@@ -63,7 +63,7 @@ class CoreRuntimeConfigurationTest {
         try (var runtime =
                 new com.surprising.aeron.service.core.TradingCore(
                         com.surprising.product.api.ProductLine.SPOT,
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY,
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_CAPACITIES,
                         configuration)) {
             runtime.activate();
             assertThat(runtime.activated()).isTrue();
@@ -74,7 +74,7 @@ class CoreRuntimeConfigurationTest {
                             com.surprising.product.api.ProductLine.SPOT,
                             configuration,
                             com.surprising.aeron.service.core.CoreStateTestFixtures
-                                    .DEFAULT_TOPOLOGY)) {
+                                    .DEFAULT_CAPACITIES)) {
                 assertThat(restored.configuration()).isSameAs(configuration);
                 assertThat(restored.accountBook().topology())
                         .isEqualTo(runtime.accountBook().topology());
@@ -91,7 +91,7 @@ class CoreRuntimeConfigurationTest {
         try (var original =
                 new com.surprising.aeron.service.core.TradingCore(
                         com.surprising.product.api.ProductLine.SPOT,
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY,
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_CAPACITIES,
                         configuration)) {
             byte[] snapshot = original.snapshot(7);
             try (var restored =
@@ -100,7 +100,7 @@ class CoreRuntimeConfigurationTest {
                             com.surprising.product.api.ProductLine.SPOT,
                             configuration,
                             com.surprising.aeron.service.core.CoreStateTestFixtures
-                                    .DEFAULT_TOPOLOGY)) {
+                                    .DEFAULT_CAPACITIES)) {
                 assertThat(restored.activated()).isFalse();
                 restored.activate();
                 assertThat(restored.configuration()).isSameAs(configuration);

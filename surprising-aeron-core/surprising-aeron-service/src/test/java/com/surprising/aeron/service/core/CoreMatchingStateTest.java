@@ -502,22 +502,19 @@ class CoreMatchingStateTest {
                             CoreStateTestFixtures.totalUnits(
                                     state.tradingState().users().get(9L), "BTC"))
                     .isEqualTo(2);
-            // 挂单用户按当前拓扑路由到的账户 Lane。
-            int makerLane = state.accountBook.topology().accountLaneId(7);
-            // 主动用户按当前拓扑路由到的账户分区。
-            int takerLane = state.accountBook.topology().accountLaneId(9);
-            assertThat(makerLane).isEqualTo(takerLane);
+            assertThat(state.accountBook.accountsForUser(7))
+                    .isSameAs(state.accountBook.accountsForUser(9));
             // 完成后读取的 Lane 应用与提交水位指标。
             CoreLaneMetricsView metrics =
                     com.surprising.aeron.protocol.CoreLaneMetricsCodec.decode(
                             state.encodeLaneMetrics());
-            assertThat(metrics.accountLaneAppliedSequences()[makerLane])
+            assertThat(metrics.accountLaneAppliedSequences()[0])
                     .isEqualTo(state.realtimeExportSequence());
-            assertThat(metrics.accountLaneCommittedSequences()[makerLane])
+            assertThat(metrics.accountLaneCommittedSequences()[0])
                     .isEqualTo(state.realtimeExportSequence());
-            assertThat(metrics.accountLaneAppliedSequences()[takerLane])
+            assertThat(metrics.accountLaneAppliedSequences()[0])
                     .isEqualTo(state.realtimeExportSequence());
-            assertThat(metrics.accountLaneCommittedSequences()[takerLane])
+            assertThat(metrics.accountLaneCommittedSequences()[0])
                     .isEqualTo(state.realtimeExportSequence());
             assertThat(state.tradingState().orders().values())
                     .noneMatch(/* 当前用于状态筛选、订单编号查找或结果断言的业务订单值。 */ order ->
@@ -2007,7 +2004,7 @@ class CoreMatchingStateTest {
         try (TradingCore state =
                 new TradingCore(
                         ProductLine.LINEAR_PERPETUAL,
-                        com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology(),
+                        com.surprising.aeron.config.CoreConfiguration.standaloneCapacities(),
                         config)) {
             applyInstrument(state);
             apply(
@@ -2701,26 +2698,11 @@ class CoreMatchingStateTest {
                 assertThat(restored.tradingState()).isEqualTo(state.tradingState());
                 var originalIdentities = state.identities();
                 var restoredIdentities = restored.identities();
-                long client =
-                        AccountLaneQueryTestSupport.read(
-                                state.accountBook(),
-                                12,
-                                () -> originalIdentities.findClientKeyValue(12, "client-102"));
+                long client = originalIdentities.findClientKeyValue(12, "client-102");
                 assertThat(client).isPositive();
-                assertThat(
-                                AccountLaneQueryTestSupport.read(
-                                        restored.accountBook(),
-                                        12,
-                                        () ->
-                                                restoredIdentities.findClientKeyValue(
-                                                        12, "client-102")))
+                assertThat(restoredIdentities.findClientKeyValue(12, "client-102"))
                         .isEqualTo(client);
-                assertThat(
-                                AccountLaneQueryTestSupport.read(
-                                        restored.accountBook(),
-                                        12,
-                                        () -> restoredIdentities.clientOrderId(12, client)))
-                        .isEqualTo("client-102");
+                assertThat(restoredIdentities.clientOrderId(12, client)).isEqualTo("client-102");
                 assertThat(restoredIdentities.instrumentId(restoredIdentities.symbolId("1")))
                         .isEqualTo("1");
                 assertThat(restoredIdentities.asset(restoredIdentities.assetId(sellerAsset)))

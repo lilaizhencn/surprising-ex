@@ -24,39 +24,36 @@ final class AccountEntityQueries {
 
     UserAccount user(long userId) {
         book.assertOwner();
-        int laneId = book.topology.accountLaneId(userId);
-        AccountPartition scoped = book.currentLaneCommandScope();
-        if (scoped != null) return scoped.laneId() == laneId ? scoped.user(userId) : null;
-        AccountPartition lane = book.accountLane;
-        book.enterLaneCommandScope(lane);
+        AccountState lane = book.readableAccountsForUser(userId);
+        AccountState scoped = book.currentAccountCommandScope();
+        if (scoped != null) return scoped.user(userId);
+        book.enterAccountCommandScope(lane);
         try {
             return lane.user(userId);
         } finally {
-            book.exitLaneCommandScope(lane);
+            book.exitAccountCommandScope(lane);
         }
     }
 
     AccountBalance balance(long userId, int assetId) {
         book.assertOwner();
-        int laneId = book.topology.accountLaneId(userId);
-        AccountPartition scoped = book.currentLaneCommandScope();
+        AccountState lane = book.readableAccountsForUser(userId);
+        AccountState scoped = book.currentAccountCommandScope();
         if (scoped != null) {
-            CoreGuards.rejectStateIf(
-                    scoped.laneId() != laneId, "balance query crossed its owner lane");
+            CoreGuards.rejectStateIf(scoped != lane, "balance query crossed its owner lane");
             IntObjectHashMap<AccountBalance> balances = scoped.userBalances(userId);
             return balances == null ? null : balances.get(assetId);
         }
-        AccountPartition lane = book.accountLane;
-        book.enterLaneCommandScope(lane);
+        book.enterAccountCommandScope(lane);
         try {
             return AccountBook.copyBalance(lane.userBalances(userId), assetId);
         } finally {
-            book.exitLaneCommandScope(lane);
+            book.exitAccountCommandScope(lane);
         }
     }
 
     long nextRiskReservationId(long userId, long cursor) {
-        AccountPartition lane = riskCursorLane(userId);
+        AccountState lane = riskCursorLane(userId);
         var ids = lane.reservationIds(userId);
         if (ids == null || ids.isEmpty()) return 0;
         if (ids.size() == 1) {
@@ -73,7 +70,7 @@ final class AccountEntityQueries {
     }
 
     long nextRiskPositionKey(long userId, String cursor, IdIndex identities) {
-        AccountPartition lane = riskCursorLane(userId);
+        AccountState lane = riskCursorLane(userId);
         LongHashSet ids = lane.positionKeys(userId);
         if (ids == null || ids.isEmpty()) return 0;
         if (ids.size() == 1) {
@@ -96,12 +93,12 @@ final class AccountEntityQueries {
         return selected;
     }
 
-    AccountPartition riskCursorLane(long userId) {
+    AccountState riskCursorLane(long userId) {
         book.assertOwner();
-        AccountPartition lane = book.currentLaneCommandScope();
-        if (lane == null) lane = book.accountLaneForUserReadOnly(userId);
+        AccountState lane = book.currentAccountCommandScope();
+        if (lane == null) lane = book.readableAccountsForUser(userId);
         CoreGuards.rejectStateIf(
-                lane == null || lane.laneId() != book.topology.accountLaneId(userId),
+                lane == null || lane != book.readableAccountsForUser(userId),
                 "risk cursor must run in the user's Lane");
         lane.assertOwner();
         return lane;
@@ -109,7 +106,7 @@ final class AccountEntityQueries {
 
     boolean hasOpenAccountExposure(long userId) {
         book.assertOwner();
-        return book.onLane(
+        return book.withUserAccount(
                 userId,
                 lane -> {
                     var orders = lane.activeOrderIds(userId);
@@ -138,7 +135,7 @@ final class AccountEntityQueries {
 
     boolean hasOpenLeverageExposure(CoreLeverageKey key, int symbolId) {
         book.assertOwner();
-        return book.onLane(
+        return book.withUserAccount(
                 key.userId(),
                 lane -> {
                     var orders = lane.activeOrderIds(key.userId());
@@ -167,8 +164,8 @@ final class AccountEntityQueries {
                 });
     }
 
-    long[] reservationIdsForUser(AccountPartition lane, long userId) {
-        book.requireLaneAccess(lane, userId);
+    long[] reservationIdsForUser(AccountState lane, long userId) {
+        book.requireAccountAccessForState(lane, userId);
         var ids = lane.reservationIds(userId);
         if (ids == null) return new long[0];
         long[] result = new long[ids.size()];
@@ -177,15 +174,15 @@ final class AccountEntityQueries {
         return result;
     }
 
-    NavigableSet<CoreLeverageKey> leverageKeysForUser(AccountPartition lane, long userId) {
-        book.requireLaneAccess(lane, userId);
+    NavigableSet<CoreLeverageKey> leverageKeysForUser(AccountState lane, long userId) {
+        book.requireAccountAccessForState(lane, userId);
         Set<CoreLeverageKey> keys = lane.leverageKeys(userId);
         return keys == null
                 ? Collections.emptyNavigableSet()
                 : Collections.unmodifiableNavigableSet(new TreeSet<>(keys));
     }
 
-    private Order visibleOrder(AccountPartition lane, long orderId, boolean scoped) {
+    private Order visibleOrder(AccountState lane, long orderId, boolean scoped) {
         Order order = lane.order(orderId);
         if (order == null || !lane.pendingReservation(orderId)) return order;
         if (scoped && lane.queryScopeActive()) return null;
@@ -200,7 +197,7 @@ final class AccountEntityQueries {
     }
 
     private OrderFundsReservation visibleReservation(
-            AccountPartition lane, long orderId, boolean scoped) {
+            AccountState lane, long orderId, boolean scoped) {
         OrderFundsReservation r = lane.reservation(orderId);
         if (r == null || !lane.pendingReservation(orderId)) return r;
         if (scoped && lane.queryScopeActive()) return null;
@@ -214,27 +211,27 @@ final class AccountEntityQueries {
 
     Order order(long orderId) {
         book.assertOwner();
-        book.accountLane.assertOwner();
-        return visibleOrder(book.accountLane, orderId, book.currentLaneCommandScope() != null);
+        book.accounts.assertOwner();
+        return visibleOrder(book.accounts, orderId, book.currentAccountCommandScope() != null);
     }
 
     OrderFundsReservation reservation(long orderId) {
         book.assertOwner();
-        book.accountLane.assertOwner();
+        book.accounts.assertOwner();
         return visibleReservation(
-                book.accountLane, orderId, book.currentLaneCommandScope() != null);
+                book.accounts, orderId, book.currentAccountCommandScope() != null);
     }
 
     Position position(long positionKey) {
         book.assertOwner();
-        book.accountLane.assertOwner();
-        return book.accountLane.position(positionKey);
+        book.accounts.assertOwner();
+        return book.accounts.position(positionKey);
     }
 
     LongArrayList positionKeysForUserAndSymbolPrimitive(long userId, int symbolId) {
-        AccountPartition scoped = book.currentLaneCommandScope();
+        AccountState scoped = book.currentAccountCommandScope();
         CoreGuards.rejectStateIf(
-                scoped == null || scoped.laneId() != book.topology.accountLaneId(userId),
+                scoped == null || scoped != book.readableAccountsForUser(userId),
                 "primitive position index access requires owning Lane scope");
         LongObjectHashMap<LongArrayList> byUser = scoped.symbolPositionKeys(symbolId);
         LongArrayList keys = byUser == null ? null : byUser.get(userId);
@@ -243,14 +240,14 @@ final class AccountEntityQueries {
 
     RiskScanner.LiquidationOrder liquidation(long liquidationId) {
         book.assertOwner();
-        book.accountLane.assertOwner();
-        return book.accountLane.liquidation(liquidationId);
+        book.accounts.assertOwner();
+        return book.accounts.liquidation(liquidationId);
     }
 
     RiskScanner.LiquidationOrder activeLiquidation(
             long userId, int symbolId, CorePositionSide positionSide) {
         book.assertOwner();
-        return book.onLane(
+        return book.withUserAccount(
                 userId,
                 lane -> {
                     IntObjectHashMap<LongObjectHashMap<Long>> bySymbol =
@@ -265,11 +262,12 @@ final class AccountEntityQueries {
     boolean hasUnresolvedLiquidation(String instrumentId, int symbolId) {
         book.assertOwner();
         CoreGuards.rejectStateIf(
-                book.currentLaneCommandScope() != null, "instrument check belongs to Core owner");
+                book.currentAccountCommandScope() != null,
+                "instrument check belongs to Core owner");
         if (book.bizIndex != null)
             return book.bizIndex.liquidations().hasUnresolved(symbolId < 0 ? null : instrumentId);
-        book.accountLane.assertOwner();
-        return book.accountLane.anyLiquidation(value ->
+        book.accounts.assertOwner();
+        return book.accounts.anyLiquidation(value ->
                 (symbolId < 0 || value.symbolId() == symbolId)
                         && value.status() != CoreLiquidationState.Status.COMPLETED
                         && value.status() != CoreLiquidationState.Status.CANCELED);

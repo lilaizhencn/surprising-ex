@@ -28,10 +28,10 @@ public final class InsuranceAllocationPolicy {
         private final Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset;
     }
 
-    public static AllocationInputs prepareLaneAllocations(
+    public static AllocationInputs prepareAllocations(
             AccountBook accountBook, long[] ids, int[] assetIds, CoreInstrument[] instruments) {
         CoreGuards.rejectStateIf(
-                accountBook.currentLaneCommandScope() == null,
+                accountBook.currentAccountCommandScope() == null,
                 "insurance claim read requires Lane ownership");
         Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> byAsset = new HashMap<>();
         for (int index = 0; index < ids.length; index++) {
@@ -46,16 +46,9 @@ public final class InsuranceAllocationPolicy {
         return new AllocationInputs(byAsset);
     }
 
-    public static Map<Long, Long> allocations(SystemFunds ledger, AllocationInputs[] laneClaims) {
-        Map<Integer, ArrayList<RiskScanner.LiquidationOrder>> merged = new HashMap<>();
-        for (AllocationInputs inputs : laneClaims)
-            if (inputs != null)
-                // 当前资产需要分配的独占索赔列表，排序会改变列表顺序。
-                inputs.byAsset.forEach((assetId, claims) ->
-                        merged.computeIfAbsent(assetId, ignored -> new ArrayList<>())
-                                .addAll(claims));
+    public static Map<Long, Long> allocations(SystemFunds ledger, AllocationInputs inputs) {
         Map<Long, Long> result = new HashMap<>();
-        merged.forEach(
+        inputs.byAsset.forEach(
                 (assetId, claims) -> allocateAsset(ledger.insurance(assetId), claims, result));
         return result;
     }

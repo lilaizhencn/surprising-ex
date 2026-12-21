@@ -50,7 +50,7 @@ public final class OrderBookEngine implements AutoCloseable {
 
     @Accessors(fluent = true, chain = false)
     @Getter
-    private final LaneTopology topology;
+    private final CoreCapacities topology;
 
     private final AtomicReference<Throwable> matcherFailure = new AtomicReference<>();
     final MatcherEvidenceLedger matcherEvidence;
@@ -97,15 +97,15 @@ public final class OrderBookEngine implements AutoCloseable {
     }
 
     public OrderBookEngine(boolean startImmediately) {
-        this(CoreConfiguration.standaloneLaneTopology(), startImmediately);
+        this(CoreConfiguration.standaloneCapacities(), startImmediately);
     }
 
-    public OrderBookEngine(LaneTopology topology, boolean startImmediately) {
+    public OrderBookEngine(CoreCapacities topology, boolean startImmediately) {
         this(topology, startImmediately, CoreRuntimeConfiguration.standalone());
     }
 
     public OrderBookEngine(
-            LaneTopology topology,
+            CoreCapacities topology,
             boolean startImmediately,
             CoreRuntimeConfiguration configuration) {
         this.startupConfiguration = java.util.Objects.requireNonNull(configuration);

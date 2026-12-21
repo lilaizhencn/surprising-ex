@@ -15,15 +15,15 @@ class ClusterCommandWindowRoutingTest {
         var window = new OrderCommandQueue.IngressWindow(64);
 
         window.resetCandidate(101);
-        window.route(0, 1L);
+        window.route(0);
         window.add(ClusterServiceEgress.NO_SESSION_ID, null, 0, 0);
 
         window.resetCandidate(202);
-        window.route(0, 1L);
+        window.route(0);
         assertThat(window.conflictingPrefixSize()).isZero();
 
         window.resetCandidate(101);
-        window.route(0, 1L);
+        window.route(0);
         assertThat(window.conflictingPrefixSize()).isOne();
     }
 
@@ -39,13 +39,13 @@ class ClusterCommandWindowRoutingTest {
         // 首条请求租用的解码槽，候选释放后仍归窗口条目。
         var decodedFirst = window.decoded(first);
         window.resetCandidate(101);
-        window.route(0, 1);
+        window.route(0);
         window.add(ClusterServiceEgress.NO_SESSION_ID, first, 0, 0);
         window.releaseDecoded();
         // 第二条独立解码槽。
         var decodedSecond = window.decoded(second);
         window.resetCandidate(202);
-        window.route(0, 1);
+        window.route(0);
         window.add(ClusterServiceEgress.NO_SESSION_ID, second, 0, 0);
         window.releaseDecoded();
         assertThat(decodedFirst.placeOrder().orderId()).isEqualTo(1);
@@ -60,7 +60,7 @@ class ClusterCommandWindowRoutingTest {
             // 本次请求加入窗口前解码的原槽，加入后缓存仍应返回同一引用。
             var decoded = window.decoded(next);
             window.resetCandidate(index + 1000);
-            window.route(0, 1);
+            window.route(0);
             window.add(ClusterServiceEgress.NO_SESSION_ID, next, 0, 0);
             assertThat(window.decoded(next)).isSameAs(decoded);
             assertThat(decoded.placeOrder().orderId()).isEqualTo(index);

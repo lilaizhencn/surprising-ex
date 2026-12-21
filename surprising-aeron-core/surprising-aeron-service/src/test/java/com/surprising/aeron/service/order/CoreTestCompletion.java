@@ -331,7 +331,7 @@ public final class CoreTestCompletion {
                                                 && (pending.settlementEvent() != null
                                                         || pending.orderBatch != null
                                                                 && pending.orderBatch
-                                                                                .laneCommitEvent
+                                                                                .accountCommitEvent
                                                                         != null)
                                         ? owner.pendingMatching()
                                                 .required(sequence)

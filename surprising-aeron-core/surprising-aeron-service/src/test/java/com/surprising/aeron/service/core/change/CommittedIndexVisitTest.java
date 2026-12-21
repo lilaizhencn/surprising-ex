@@ -42,10 +42,10 @@ class CommittedIndexVisitTest {
             lastOrders.put(33, null);
             firstPositions.putIndexed(40, null, true, null);
             lastPositions.putIndexed(43, null, true, null);
-            state.orderChanges().adopt(3, lastOrders);
-            state.orderChanges().adopt(0, firstOrders);
-            state.positionChanges().adopt(3, lastPositions);
-            state.positionChanges().adopt(0, firstPositions);
+            state.orderChanges().adopt(lastOrders);
+            state.orderChanges().adopt(firstOrders);
+            state.positionChanges().adopt(lastPositions);
+            state.positionChanges().adopt(firstPositions);
             firstOrders.put(999, null);
             firstPositions.put(998, null);
             for (long orderId : new long[] {30, 33})

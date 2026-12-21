@@ -49,7 +49,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
-            LaneTopology laneTopology,
+            CoreCapacities coreCapacities,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
             List<ClusterRoleChangeListener> roleChangeListeners,
@@ -58,7 +58,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
         this(
                 topology.productLine(),
                 egress,
-                laneTopology,
+                coreCapacities,
                 configuration,
                 realtimeConfiguration,
                 roleChangeListeners,
@@ -68,14 +68,14 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
-            LaneTopology laneTopology,
+            CoreCapacities coreCapacities,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
             List<ClusterRoleChangeListener> roleChangeListeners) {
         this(
                 topology.productLine(),
                 egress,
-                laneTopology,
+                coreCapacities,
                 configuration,
                 realtimeConfiguration,
                 roleChangeListeners,
@@ -85,13 +85,13 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ClusterTopology topology,
             ClusterServiceEgress egress,
-            LaneTopology laneTopology,
+            CoreCapacities coreCapacities,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration) {
         this(
                 topology.productLine(),
                 egress,
-                laneTopology,
+                coreCapacities,
                 configuration,
                 realtimeConfiguration,
                 null,
@@ -101,23 +101,23 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
-            LaneTopology laneTopology,
+            CoreCapacities coreCapacities,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration) {
-        this(productLine, egress, laneTopology, configuration, realtimeConfiguration, null, null);
+        this(productLine, egress, coreCapacities, configuration, realtimeConfiguration, null, null);
     }
 
     public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
-            LaneTopology laneTopology,
+            CoreCapacities coreCapacities,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
             List<ClusterRoleChangeListener> roleChangeListeners) {
         this(
                 productLine,
                 egress,
-                laneTopology,
+                coreCapacities,
                 configuration,
                 realtimeConfiguration,
                 roleChangeListeners,
@@ -127,7 +127,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public AeronClusterEventHandler(
             ProductLine productLine,
             ClusterServiceEgress egress,
-            LaneTopology laneTopology,
+            CoreCapacities coreCapacities,
             CoreRuntimeConfiguration configuration,
             RealtimeConfiguration realtimeConfiguration,
             List<ClusterRoleChangeListener> roleChangeListeners,
@@ -142,7 +142,7 @@ public final class AeronClusterEventHandler implements ClusteredService {
                 new TradingCoreOwner(
                         productLine,
                         this::publishResponse,
-                        laneTopology,
+                        coreCapacities,
                         configuration,
                         realtimeConfiguration,
                         exportConfiguration);

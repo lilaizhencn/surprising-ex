@@ -26,13 +26,12 @@ final class AccountStateChangeTracker {
         this.book = book;
     }
 
-    void flushPublishedChanges(
-            int laneId, PrimitiveLongChangeSet changedUsers, PrimitiveLongChangeSet changedOrders) {
-        AccountPartitionCommit.Delta changes = book.controlDelta;
-        changes.recordControlChanges(book, laneId);
+    void flushPublishedChanges() {
+        AccountCommit.Delta changes = book.controlDelta;
+        changes.recordControlChanges(book);
         if (book.accountRollback.balancePatch().size() != 0) book.markBalancesChanged();
         changes.publishTriggersToOwner(book);
-        changes.drainTo(book, changedUsers, changedOrders);
+        changes.drainTo(book, null, null);
     }
 
     LongLongMap metadataOrderUsers(Iterable<Long> orderIds) {
@@ -55,7 +54,7 @@ final class AccountStateChangeTracker {
         book.assertOwner();
         try {
             return CompletableFuture.completedFuture(
-                    book.onLane(
+                    book.withUserAccount(
                             userId,
                             lane -> TradingRealtimeBoundary.UserSnapshot.capture(lane, userId)));
         } catch (RuntimeException failure) {
@@ -112,9 +111,9 @@ final class AccountStateChangeTracker {
     }
 
     void markReservationChanged(long orderId) {
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         if (lane == null) book.changedReservations.add(orderId);
-        else book.laneDelta(lane.laneId()).putReservation(orderId, lane.reservation(orderId));
+        else book.laneDelta(lane).putReservation(orderId, lane.reservation(orderId));
     }
 
     void changedOrder(long orderId) {
@@ -122,9 +121,9 @@ final class AccountStateChangeTracker {
     }
 
     void changedOrder(long orderId, Order order) {
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         if (lane == null) book.changedOrders.put(orderId, order);
-        else book.laneDelta(lane.laneId()).putOrder(orderId, order);
+        else book.laneDelta(lane).putOrder(orderId, order);
     }
 
     void changedPosition(long positionKey) {
@@ -132,21 +131,15 @@ final class AccountStateChangeTracker {
     }
 
     void changedPosition(long positionKey, Position position) {
-        AccountPartition lane = book.currentLaneCommandScope();
+        AccountState lane = book.currentAccountCommandScope();
         if (lane == null) book.changedPositions.put(positionKey, position);
-        else book.laneDelta(lane.laneId()).putPosition(positionKey, position);
+        else book.laneDelta(lane).putPosition(positionKey, position);
     }
 
     void applyChangedIndexes() {
         book.assertOwner();
         CoreGuards.rejectStateIf(book.bizIndex == null, "fact indexes are not bound");
-        applyChangedOrderIndexes(book.changedOrders.directBuffer());
-        long remaining = book.changedOrders.retainedLaneMask();
-        while (remaining != 0) {
-            int laneId = Long.numberOfTrailingZeros(remaining);
-            remaining &= remaining - 1;
-            applyChangedOrderIndexes(book.changedOrders.laneBuffer(laneId));
-        }
+        applyChangedOrderIndexes(book.changedOrders.buffer());
         for (int index = 0; index < book.changedLiquidations.size(); index++) {
             RiskScanner.LiquidationOrder value = book.changedLiquidations.valueAt(index);
             if (book.realtimeCapture != null && book.realtimeCapture.active()) {
@@ -202,13 +195,7 @@ final class AccountStateChangeTracker {
                 releaseRetiredPositionIdentity(identities, positionKey);
         }
         book.changedRiskSnapshots.clear();
-        releaseRetiredPositionIdentities(identities, book.changedPositions.directBuffer());
-        long remaining = book.changedPositions.retainedLaneMask();
-        while (remaining != 0) {
-            int laneId = Long.numberOfTrailingZeros(remaining);
-            remaining &= remaining - 1;
-            releaseRetiredPositionIdentities(identities, book.changedPositions.laneBuffer(laneId));
-        }
+        releaseRetiredPositionIdentities(identities, book.changedPositions.buffer());
         book.changedPositions.clear();
         clearChangedKeys();
     }
@@ -226,13 +213,13 @@ final class AccountStateChangeTracker {
     }
 
     void retainDirectPositionIdentity(
-            AccountPartition lane, IdIndex identities, CoreInstrument instrument, Order order) {
+            AccountState lane, IdIndex identities, CoreInstrument instrument, Order order) {
         if (!book.productLine.isDerivative()) return;
         TradeSettlementChanges changes = lane.matcherSettlementChanges();
         CoreGuards.rejectStateIf(
                 changes == null
                         || !changes.directPositionIdentities()
-                        || (!lane.commandScopeActive() && book.ownerLaneScope != lane),
+                        || (!lane.commandScopeActive() && book.ownerAccountScope != lane),
                 "direct position identity requires its settlement Lane");
         long key = order.positionIdentityKey();
         var output = changes.laneDelta().positions();

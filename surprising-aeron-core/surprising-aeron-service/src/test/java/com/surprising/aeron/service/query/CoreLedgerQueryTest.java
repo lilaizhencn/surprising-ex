@@ -8,7 +8,6 @@ import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.account.UserAccountSnapshot;
 import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.core.OwnerAccountReadGuard;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.order.CoreTestCompletion;
@@ -57,13 +56,10 @@ class CoreLedgerQueryTest {
             // USDT 的运行时资产编号，账本内联由 Owner 同步持有，可直接读取。
             int assetId = core.identities().assetId("USDT");
             assertThat(core.accountBook().systemFunds().insurance(assetId)).isEqualTo(250L);
-            // 查询前的账户所有权交接计数，异步读取后应保持不变。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook());
-            try (
-            /* 禁止 Owner 越界读取活动账户的守卫，保证页数据由所属 Lane 查询。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook())) {
+            {
                 // 本次查询消费到的最终响应，按场景核对成功、响应超限或页内容。
                 var response = query(core, CoreMessageType.TREASURY_STATE_QUERY, new byte[0]);
                 assertThat(response.status()).isEqualTo(ResponseStatus.OK);
@@ -75,7 +71,7 @@ class CoreLedgerQueryTest {
                         });
             }
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook()))
                     .isEqualTo(handoff);
             core.assertClusterCallbackComplete();
@@ -161,8 +157,7 @@ class CoreLedgerQueryTest {
         var cursors =
                 new java.util.ArrayList<>(
                         java.util.Collections.nCopies(
-                                com.surprising.aeron.config.CoreConfiguration
-                                        .standaloneLaneTopology()
+                                com.surprising.aeron.config.CoreConfiguration.standaloneCapacities()
                                         .accountLaneCount(),
                                 new com.surprising.aeron.model.CoreStateModels.RiskLaneProgress(
                                         0, false, 0, 0, "-", 0, 0, 0, 0, 0)));
@@ -247,13 +242,10 @@ class CoreLedgerQueryTest {
                         java.util.Map.of());
         try (var core = coreWithInitialState(state)) {
             core.activate();
-            // 查询前的账户所有权交接计数，异步读取后应保持不变。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook());
-            try (
-            /* 禁止 Owner 越界读取活动账户的守卫，保证页数据由所属 Lane 查询。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook())) {
+            {
                 for (long /* 本轮页起点，覆盖第一页、中间游标和末尾之后。 */ cursor : new long[] {0, 1, 3, 5}) {
                     for (int /* 本轮允许的工作页编码字节预算，与单项条数限制一起生效。 */ maxBytes : new int[] {256, 1_024}) {
                         // 指定工作类型、游标、一项上限和字节预算的页查询条件。
@@ -273,7 +265,7 @@ class CoreLedgerQueryTest {
                 }
             }
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook()))
                     .isEqualTo(handoff);
             core.assertClusterCallbackComplete();
@@ -437,13 +429,10 @@ class CoreLedgerQueryTest {
                         java.util.Map.of());
         try (/* 本用例激活的核心运行时，结束时关闭其账本和账户工作资源。 */ var core = coreWithInitialState(state)) {
             core.activate();
-            // 查询前的账户所有权交接计数，异步读取后应保持不变。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook());
-            try (
-            /* 禁止 Owner 越界读取活动账户的守卫，保证页数据由所属 Lane 查询。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook())) {
+            {
                 // 从游标 0 取得的第一页，应仅包含计划 1、建议赔付 18 且尚未结束。
                 var pageOne = insuranceQuery(core, 0);
                 assertThat(pageOne.complete()).isFalse();
@@ -465,7 +454,7 @@ class CoreLedgerQueryTest {
                         });
             }
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook()))
                     .isEqualTo(handoff);
             assertThat(

@@ -17,7 +17,7 @@ import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /** Owner 内联执行账户提交，待收集时发布元数据并回收事件。 */
 @Accessors(fluent = true, chain = false)
-public final class AccountPartitionCommit implements AccountLaneCommand {
+public final class AccountCommit implements AccountTask {
     private final LongArrayList users = new LongArrayList(4);
     private volatile boolean complete;
     private boolean commitUsers;
@@ -43,7 +43,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                                     .CoreTriggerOrderStatus.PENDING) continue;
             if (!trigger.cancelRevisionAvailable())
                 throw new ArithmeticException("trigger revision overflow");
-            accountBook.accountLaneId(trigger.userId());
+            AccountBook.requireUserId(trigger.userId());
             if (triggerCancelIds == null) triggerCancelIds = new LongArrayList(4);
             triggerCancelIds.add(id);
             count++;
@@ -51,16 +51,16 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         Math.addExact(accountBook.revision(), count);
     }
 
-    private void cancelClosingTriggers(AccountPartition lane) {
+    private void cancelClosingTriggers(AccountState lane) {
         if (triggerCancelIds == null || triggerCancelIds.isEmpty()) return;
-        accountBook.enterLaneCommandScope(lane);
+        accountBook.enterAccountCommandScope(lane);
         try {
             LongArrayList ids = triggerCancelIds;
             for (int index = 0; index < ids.size(); index++)
                 if (accountBook.triggerOrders().cancelPendingTriggerOrderForCommit(ids.get(index)))
                     canceledTriggers++;
         } finally {
-            accountBook.exitLaneCommandScope(lane);
+            accountBook.exitAccountCommandScope(lane);
         }
     }
 
@@ -68,7 +68,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             collectMetadataOrder =
                     (orderId, userId) -> {
                         if (userId == 0) return;
-                        accountBook.accountLaneId(userId);
+                        AccountBook.requireUserId(userId);
                         metadataOrderIds.add(orderId);
                     };
 
@@ -84,10 +84,10 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         metadataOrders.ensureCapacity(metadataOrderIds.size());
     }
 
-    private void stampMetadata(AccountPartition lane) {
+    private void stampMetadata(AccountState lane) {
         if (metadataOrderIds == null || metadataOrderIds.isEmpty()) return;
         LongArrayList ids = metadataOrderIds;
-        accountBook.enterLaneCommandScope(lane);
+        accountBook.enterAccountCommandScope(lane);
         try {
             for (int index = 0; index < ids.size(); index++) {
                 long id = ids.get(index);
@@ -102,19 +102,19 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 if (!users.contains(order.userId())) users.add(order.userId());
             }
         } finally {
-            accountBook.exitLaneCommandScope(lane);
+            accountBook.exitAccountCommandScope(lane);
         }
     }
 
     private void publishMetadata() {
         if (canceledTriggers != 0) {
-            accountBook.flushPublishedChanges(0);
+            accountBook.flushPublishedChanges();
             accountBook.setMetadata(
                     accountBook.productLine(),
                     Math.addExact(accountBook.revision(), canceledTriggers));
         }
         if (metadataOrders == null || metadataOrders.isEmpty()) return;
-        accountBook.orderChanges().adopt(0, metadataOrders);
+        accountBook.orderChanges().adopt(metadataOrders);
         users.forEach(accountBook::changedUser);
     }
 
@@ -132,38 +132,29 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
         users.addAll(affectedUsers);
     }
 
-    public void prepareResponse(OrderResultTarget target, IdIndex registry, int laneId) {
+    public void prepareResponse(OrderResultTarget target, IdIndex registry) {
         CoreGuards.rejectIf(
-                target == null || registry == null || laneId != 0,
-                "batch response requires its account Lane");
+                target == null || registry == null, "batch response requires its account Lane");
         resultTarget = target;
         identities = registry;
     }
 
     @Override
-    public void execute(AccountPartition lane) {
+    public void execute(AccountState lane) {
         CoreGuards.rejectStateIf(
-                accountBook == null || accountBook.accountLane(0) != lane,
+                accountBook == null || accountBook.accounts() != lane,
                 "Account Lane commit reached an unrelated lane");
         CoreGuards.rejectStateIf(complete, "Account Lane committed the same sequence twice");
         cancelClosingTriggers(lane);
         stampMetadata(lane);
-        if (commitUsers) accountBook.applyLaneUsers(lane, users, coreSequence);
+        if (commitUsers) accountBook.applyAccountUsers(lane, users, coreSequence);
         if (resultTarget != null) OrderResultTarget.captureFinal(resultTarget, identities, lane);
         lane.recordSettlementOperation();
         complete = true;
     }
 
-    public long requiredLaneMask() {
-        return coreSequence == 0 ? 0 : 1;
-    }
-
-    public long committedLaneMask() {
-        return commitUsers ? 1 : 0;
-    }
-
-    public long completedLaneMask() {
-        return complete ? 1 : 0;
+    public boolean committedUsers() {
+        return complete && commitUsers;
     }
 
     public boolean complete() {
@@ -213,7 +204,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             retiredOrders[retiredOrderCount++] = order;
         }
 
-        public void returnRetiredOrders(AccountPartition lane) {
+        public void returnRetiredOrders(AccountState lane) {
             for (int index = 0; index < retiredOrderCount; index++) {
                 lane.returnRetiredOrder(retiredOrders[index]);
                 retiredOrders[index] = null;
@@ -319,7 +310,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             riskSnapshots.put(key, value);
         }
 
-        public void preparePositionRetirement(AccountPartition lane) {
+        public void preparePositionRetirement(AccountState lane) {
             lane.assertOwner();
             for (int index = 0; index < riskSnapshots.size(); index++) {
                 if (riskSnapshots.valueAt(index) != null) continue;
@@ -375,7 +366,6 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
 
         public void commitTerminalToOwner(
                 AccountBook state,
-                int laneId,
                 AccountBook.TerminalOrderSink terminalOrderSink,
                 com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedUsers,
                 com.surprising.aeron.support.collection.PrimitiveLongChangeSet changedOrders) {
@@ -406,8 +396,8 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 else state.addRiskPositionIdentity(key);
             }
             riskSnapshots.clear();
-            state.orderChanges().adopt(laneId, orders);
-            state.positionChanges().adopt(laneId, positions);
+            state.orderChanges().adopt(orders);
+            state.positionChanges().adopt(positions);
         }
 
         private void publishPreparedToOwner(
@@ -447,10 +437,8 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             publicationPrepared = false;
         }
 
-        public void commitBatchOrderCheckToOwner(AccountBook state, int laneId) {
-            CoreGuards.rejectIf(
-                    state == null || laneId < 0 || laneId >= state.accountLaneCount(),
-                    "invalid batch admission owner handoff");
+        public void commitBatchOrderCheckToOwner(AccountBook state) {
+            CoreGuards.rejectIf(state == null, "invalid batch admission owner handoff");
             publishTriggersToOwner(state);
             if (closedTriggerCount != 0) {
                 state.restoreRevision(Math.addExact(state.revision(), closedTriggerCount));
@@ -460,8 +448,8 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 state.changedUser(users.keyAt(index));
             for (int index = 0; index < reservations.size(); index++)
                 state.changedReservation(reservations.keyAt(index));
-            state.orderChanges().adopt(laneId, orders);
-            state.positionChanges().adopt(laneId, positions);
+            state.orderChanges().adopt(orders);
+            state.positionChanges().adopt(positions);
             for (int index = 0; index < liquidations.size(); index++)
                 state.changedLiquidations()
                         .put(liquidations.keyAt(index), liquidations.valueAt(index));
@@ -495,7 +483,7 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
             triggers.clear();
         }
 
-        public void recordControlChanges(AccountBook state, int laneId) {
+        public void recordControlChanges(AccountBook state) {
             for (int index = 0; index < users.size(); index++) {
                 state.changedUser(users.keyAt(index));
                 state.captureUserMetadata(users.valueAt(index));
@@ -504,8 +492,8 @@ public final class AccountPartitionCommit implements AccountLaneCommand {
                 state.changedReservation(reservations.keyAt(index));
                 state.captureReservation(reservations.valueAt(index));
             }
-            state.orderChanges().adopt(laneId, orders);
-            state.positionChanges().adopt(laneId, positions);
+            state.orderChanges().adopt(orders);
+            state.positionChanges().adopt(positions);
             for (int index = 0; index < liquidations.size(); index++)
                 state.changedLiquidations()
                         .put(liquidations.keyAt(index), liquidations.valueAt(index));

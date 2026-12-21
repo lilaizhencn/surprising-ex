@@ -40,11 +40,11 @@ class CoreTransferLaneLifecycleTest {
         // 与源不同的目标产品线
         ProductLine destination =
                 product == ProductLine.SPOT ? ProductLine.LINEAR_PERPETUAL : ProductLine.SPOT;
-        try (var source = new TradingCore(product, CoreStateTestFixtures.DEFAULT_TOPOLOGY);
+        try (var source = new TradingCore(product, CoreStateTestFixtures.DEFAULT_CAPACITIES);
                 var target = new TradingCore(destination)) {
             long first = 7, second = 9;
-            assertThat(source.accountBook.accountLaneId(first))
-                    .isEqualTo(source.accountBook.accountLaneId(second));
+            assertThat(source.accountBook.readableAccountsForUser(first))
+                    .isSameAs(source.accountBook.readableAccountsForUser(second));
             deposit(source, first, 100);
             deposit(source, second, 200);
             // 业务ID91、金额30的第一用户划转
@@ -197,7 +197,7 @@ class CoreTransferLaneLifecycleTest {
             }
             assertThat(query(source, 256)).isEmpty();
             assertThat(source.accountBook.owner).isSameAs(Thread.currentThread());
-            assertThat(source.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(source.accountBook.currentAccountCommandScope()).isNull();
             assertThat(source.accountBook.currentMatcherSettlementChangesScope()).isNull();
             // 完成后的第一源用户只读视图，余额70
             var firstUser = CoreTestCompletion.userState(source, first);

@@ -42,9 +42,8 @@ class CorePreflightLaneQueryTest {
             var before = core.tradingState();
             // 查询前持仓身份表检查点，预检不能分配新的持仓身份。
             long positionCheckpoint = core.identities.positionCheckpoint();
-            // 查询前账户所有权交接计数，Lane 原位只读查询后不应增加。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook);
             // 冷参照运行时独立使用的身份表，用于调用相同正式预留规则。
             var identities = new IdIndex();
@@ -59,9 +58,7 @@ class CorePreflightLaneQueryTest {
                     // 冷运行时按产品规则算出的应预留金额，不在查询时真的冻结。
                     long reserved =
                             OrderCheckService.requiredReservation(cold, identities, 1, resolved, 0);
-                    try (
-                    /* 禁止 Owner 越界读取活动账户的守卫，确保预检在所属 Lane 执行。 */ var guard =
-                            new OwnerAccountReadGuard(core.accountBook)) {
+                    {
                         // 当前产品和方向的最终预检响应，应与冷规则资产及金额编码完全一致。
                         var response = query(core, 1, command);
                         assertThat(response.status()).isEqualTo(ResponseStatus.OK);
@@ -75,7 +72,7 @@ class CorePreflightLaneQueryTest {
             }
             assertThat(core.identities.positionCheckpoint()).isEqualTo(positionCheckpoint);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook))
                     .isEqualTo(handoff);
             assertThat(core.tradingState()).isEqualTo(before);
@@ -103,9 +100,7 @@ class CorePreflightLaneQueryTest {
                             place(202, CoreOrderSide.BUY, 80, 1, false, "client-202")));
             // 预检前已经提交的完整业务状态，查询后必须保持相同。
             var before = core.tradingState();
-            try (
-            /* 禁止 Owner 越界读取活动账户的守卫，确保预检在所属 Lane 执行。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(
                                 query(
                                                 core,
@@ -214,9 +209,7 @@ class CorePreflightLaneQueryTest {
                                 1,
                                 resolved,
                                 new OpenInterestIndex(before).openInterestSteps("1"));
-                try (
-                /* 禁止 Owner 越界读取活动账户的守卫，确保预检在所属 Lane 执行。 */ var guard =
-                        new OwnerAccountReadGuard(core.accountBook)) {
+                {
                     assertThat(
                                     query(
                                                     core,
@@ -276,7 +269,7 @@ class CorePreflightLaneQueryTest {
                     new MarkPrice(core.identities.findSymbolId("1"), instrument, 120, 2, TIME));
             assertThat(await(core, request, id).data()).isEqualTo(expected);
             assertThat(query(core, 1, intent).data()).isNotEqualTo(expected);
-            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(core.accountBook.currentAccountCommandScope()).isNull();
             core.assertClusterCallbackComplete();
         }
     }

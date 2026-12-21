@@ -18,7 +18,7 @@ class PendingMatchingRingTest {
     @Test
     void ledgerDispatchAdvancesWithoutRetiringResponsesAndSurvivesSlotReuse() {
         // 当前测试创建的 Owner 待撮合环。
-        var ring = new OrderCommandQueue(4, 1);
+        var ring = new OrderCommandQueue(4);
         // 最早的已占用命令槽。
         var first = acquire(ring, 1, UUID.randomUUID(), 1001);
         // 第二个命令槽。
@@ -56,7 +56,7 @@ class PendingMatchingRingTest {
     @Test
     void removingUnfundedOrRejectedHeadKeepsTheLedgerCursorInOriginalOrder() {
         // 当前测试创建的 Owner 待撮合环。
-        var ring = new OrderCommandQueue(4, 1);
+        var ring = new OrderCommandQueue(4);
         // 最早的已占用命令槽。
         var first = acquire(ring, 1, UUID.randomUUID(), 1001);
         // 第二个命令槽。
@@ -81,7 +81,7 @@ class PendingMatchingRingTest {
     @Test
     void keepsTheLowWatermarkWhileAllowingIndependentPartitionCompletion() {
         // 当前测试创建的 Owner 待撮合环。
-        OrderCommandQueue ring = new OrderCommandQueue(3, 1);
+        OrderCommandQueue ring = new OrderCommandQueue(3);
         // 最早的已占用命令槽。
         OrderCommand first = acquire(ring, 7, UUID.randomUUID(), 1001);
         // 首槽原对象的另一个引用，用于验证同序号重登记不另加项。
@@ -126,39 +126,36 @@ class PendingMatchingRingTest {
         assertThat(ring.isEmpty()).isTrue();
     }
 
-    /** 登记两个分片的三个顺序项，完成零分片首项只推进该链，删除一分片唯一项后其头为空；没有在此创建实际分片线程。 */
     @Test
-    void advancesEachMatcherSubmissionShardWithoutScanningThePendingRing() {
-        // 当前测试创建的 Owner 待撮合环。
-        OrderCommandQueue ring = new OrderCommandQueue(4, 2);
-        // 零分片最早提交项。
-        OrderCommand shardZeroFirst = acquire(ring, 1, UUID.randomUUID(), 1001);
-        // 一分片唯一提交项。
-        OrderCommand shardOne = acquire(ring, 2, UUID.randomUUID(), 1002);
-        // 零分片后续提交项。
-        OrderCommand shardZeroSecond = acquire(ring, 3, UUID.randomUUID(), 1003);
-        ring.put(shardZeroFirst);
-        ring.put(shardOne);
-        ring.put(shardZeroSecond);
-        ring.registerSubmission(1, 0);
-        ring.registerSubmission(2, 1);
-        ring.registerSubmission(3, 0);
-
-        assertThat(ring.submissionHead(0)).isSameAs(shardZeroFirst);
-        assertThat(ring.submissionHead(1)).isSameAs(shardOne);
-        assertThat(ring.isSubmissionHead(3, 0)).isFalse();
+    void advancesSubmissionOrderAfterCompletionAndRemoval() {
+        var ring = new OrderCommandQueue(4);
+        var first = acquire(ring, 1, UUID.randomUUID(), 1001);
+        var second = acquire(ring, 2, UUID.randomUUID(), 1002);
+        var third = acquire(ring, 3, UUID.randomUUID(), 1003);
+        ring.put(first);
+        ring.put(second);
+        ring.put(third);
+        ring.registerSubmission(1);
+        ring.registerSubmission(2);
+        ring.registerSubmission(3);
+        ring.registerSubmission(2);
+        assertThat(ring.submissionHead()).isSameAs(first);
+        assertThat(ring.isSubmissionHead(3)).isFalse();
         ring.completeSubmission(1);
-        assertThat(ring.submissionHead(0)).isSameAs(shardZeroSecond);
-        assertThat(ring.isSubmissionHead(3, 0)).isTrue();
+        assertThat(ring.hasSubmission(1)).isFalse();
+        assertThat(ring.submissionHead()).isSameAs(second);
         ring.remove(2);
-        assertThat(ring.submissionHead(1)).isNull();
+        assertThat(ring.submissionHead()).isSameAs(third);
+        assertThat(ring.isSubmissionHead(3)).isTrue();
+        ring.completeSubmission(3);
+        assertThat(ring.submissionHead()).isNull();
     }
 
     /** 全局先入项移除后队首先后变为第二项和空。 */
     @Test
     void exposesOnlyTheDeterministicSubmissionHead() {
         // 当前测试创建的 Owner 待撮合环。
-        OrderCommandQueue ring = new OrderCommandQueue(2, 1);
+        OrderCommandQueue ring = new OrderCommandQueue(2);
         // 最早的已占用命令槽。
         OrderCommand first = acquire(ring, 1, UUID.randomUUID(), 1001);
         // 第二个命令槽。
@@ -177,7 +174,7 @@ class PendingMatchingRingTest {
     @Test
     void reusesTheSequenceContextPendingCarrierAfterTheSlotIsReleased() {
         // 当前测试创建的 Owner 待撮合环。
-        OrderCommandQueue ring = new OrderCommandQueue(4, 1);
+        OrderCommandQueue ring = new OrderCommandQueue(4);
         // 最早的已占用命令槽。
         OrderCommand first = acquire(ring, 1, UUID.randomUUID(), 1001);
         ring.put(first);

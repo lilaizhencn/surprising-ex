@@ -180,7 +180,7 @@ class CoreSelfTradePrefixTest {
                 }
             }
             assertThat(core.accountBook.owner).isSameAs(Thread.currentThread());
-            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(core.accountBook.currentAccountCommandScope()).isNull();
             assertThat(core.accountBook.currentMatcherSettlementChangesScope()).isNull();
             // 按资产把双方可用加冻结精确汇总的对照表
             Map<String, Long> totals = new HashMap<>();
@@ -218,7 +218,7 @@ class CoreSelfTradePrefixTest {
     @MethodSource("productsAndPriorFill")
     void cancelBeforePlaceHandlesRestingAndAlreadyMatchedOwnOrders(ProductLine line, int priorFill)
             throws Exception {
-        try (var core = new TradingCore(line, CoreStateTestFixtures.DEFAULT_TOPOLOGY)) {
+        try (var core = new TradingCore(line, CoreStateTestFixtures.DEFAULT_CAPACITIES)) {
             // 按产品线选出的合约类型
             var type = ContractType.valueOf(line.contractTypeCode());
             applied(
@@ -273,8 +273,8 @@ class CoreSelfTradePrefixTest {
                                                 : new ApplyMarkPriceCommand("1", 100, 1, TIME),
                                         line)));
             long maker = 7, taker = 9;
-            assertThat(core.accountBook.accountLaneId(maker))
-                    .isEqualTo(core.accountBook.accountLaneId(taker));
+            assertThat(core.accountBook.readableAccountsForUser(maker))
+                    .isSameAs(core.accountBook.readableAccountsForUser(taker));
             for (long /* 当前入账、下单或核对资金的用户 */ user : new long[] {maker, taker})
                 for (String /* 当前初始化的 BTC、ETH 或 USDT 资产 */ asset : new String[] {"BTC", "USDT"})
                     applied(
@@ -325,7 +325,7 @@ class CoreSelfTradePrefixTest {
                 assertThat(terminals.get(tradeSequence)).isEqualTo(ResponseStatus.APPLIED);
             }
             assertThat(core.accountBook.owner).isSameAs(Thread.currentThread());
-            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(core.accountBook.currentAccountCommandScope()).isNull();
             assertThat(core.accountBook.currentMatcherSettlementChangesScope()).isNull();
             // 按资产把双方可用加冻结精确汇总的对照表
             Map<String, Long> totals = new HashMap<>();

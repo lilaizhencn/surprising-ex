@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.aeron.config.CoreConfiguration;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionSide;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.core.AccountBook;
 import org.junit.jupiter.api.Test;
 
@@ -34,9 +34,9 @@ class IdIndexTest {
         // 本用例身份所属用户十七
         long user = 17;
         // 决定用户账户 Lane 的固定拓扑
-        var topology = CoreConfiguration.standaloneLaneTopology();
+        var topology = CoreConfiguration.standaloneCapacities();
         // 按测试用户路由构造或从冷运行时取得的所属账户 Lane
-        var lane = new AccountPartition(topology.accountLaneId(user), 16);
+        var lane = new AccountState(0, 16);
         // 独立算出的预期哈希，或 Owner 已准备的预期持仓键
         long expected = registry.positionKey(user, "1:LONG");
         try (
@@ -65,9 +65,7 @@ class IdIndexTest {
         long user = 17;
         long identity = IdIndex.positionIdentityKey(user, "1", CorePositionSide.LONG);
         // 按测试用户路由构造或从冷运行时取得的所属账户 Lane
-        var lane =
-                new AccountPartition(
-                        CoreConfiguration.standaloneLaneTopology().accountLaneId(user), 16);
+        var lane = new AccountState(0, 16);
         try (
         /* 模拟独立 Lane 操作或普通冷读的单线程执行器，用例结束关闭 */ var executor =
                 java.util.concurrent.Executors.newSingleThreadExecutor()) {
@@ -116,8 +114,8 @@ class IdIndexTest {
                 var other = new AccountBook()) {
             registry.bindClientLanes(accountBook);
             independent.bindClientLanes(other);
-            var lane = accountBook.accountLane(accountBook.accountLaneId(user));
-            var otherLane = other.accountLane(other.accountLaneId(user));
+            var lane = accountBook.readableAccountsForUser(user);
+            var otherLane = other.readableAccountsForUser(user);
             long first = registry.prepareClientKeyInLane(lane, user, "客户-retired");
             registry.prepareClientKeyInLane(lane, user, "客户-retired");
             long firstKey = IdIndex.clientKeyValue(first);
@@ -145,25 +143,21 @@ class IdIndexTest {
             registry.bindClientLanes(accountBook);
             long first = registry.clientKey(7, "客户-A");
             long second = registry.clientKey(8, "客户-B");
-            registry.releaseClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(8)), 8, first);
+            registry.releaseClientKeyInLane(accountBook.readableAccountsForUser(8), 8, first);
             assertThat(registry.findClientKeyValue(7, "客户-A")).isEqualTo(first);
-            registry.releaseClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(7)), 7, first);
+            registry.releaseClientKeyInLane(accountBook.readableAccountsForUser(7), 7, first);
             assertThat(registry.findClientKeyValue(7, "客户-A")).isZero();
             assertThat(registry.clientOrderId(8, second)).isEqualTo("客户-B");
 
             com.surprising.aeron.service.core.CoreStateTestFixtures.assertForeignThreadRejected(
                     () -> registry.clientOrderId(8, second));
             assertThat(registry.clientOrderId(8, second)).isEqualTo("客户-B");
-            accountBook.dispatchControlLanes(
-                    accountBook.topology().accountLaneMask(8),
-                    laneId -> {
-                        registry.releaseClientKeyInLane(accountBook.accountLane(laneId), 8, second);
-                        return null;
-                    });
+            accountBook.dispatchControl(() -> {
+                registry.releaseClientKeyInLane(accountBook.accounts(), 8, second);
+                return null;
+            });
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
-            while (!accountBook.pollControlLanes()) {
+            while (!accountBook.pollControl()) {
                 if (System.nanoTime() >= deadline)
                     throw new AssertionError("identity release timed out");
                 Thread.onSpinWait();
@@ -180,11 +174,11 @@ class IdIndexTest {
         // 当前身份所属用户；哈希参考计算中为随机非负用户
         long userId = 17;
         // 决定用户账户 Lane 的固定拓扑
-        var topology = CoreConfiguration.standaloneLaneTopology();
+        var topology = CoreConfiguration.standaloneCapacities();
         try (/* 仅供身份归属测试的冷账户运行时，资源作用域退出时关闭 */ var accountBook = new AccountBook(topology)) {
             identities.bindClientLanes(accountBook);
             // 按测试用户路由构造或从冷运行时取得的所属账户 Lane
-            var lane = accountBook.accountLane(topology.accountLaneId(userId));
+            var lane = accountBook.accounts();
             // 首次客户端准备结果，或第一个用户/名称的实际持仓键
             var first = identities.prepareClientKeyInLane(lane, userId, "客户😀");
             // 同名客户端第二次准备结果，代表额外保留的一份引用
@@ -196,7 +190,7 @@ class IdIndexTest {
             identities.rollbackClientKeyInLane(lane, userId, "客户😀", first);
             assertThat(identities.clientIdentityCount()).isZero();
             // 与用户所属 Lane 不同的独立 Lane，准备应拒绝
-            var wrongLane = new AccountPartition(lane.laneId() + 1, 16);
+            var wrongLane = new AccountState(lane.laneId() + 1, 16);
             org.assertj.core.api.Assertions.assertThatThrownBy(
                             () -> identities.prepareClientKeyInLane(wrongLane, userId, "wrong"))
                     .isInstanceOf(IllegalStateException.class)
@@ -392,24 +386,17 @@ class IdIndexTest {
             var first =
                     IdIndex.clientKeyValue(
                             identities.prepareClientKeyInLane(
-                                    accountBook.accountLane(accountBook.accountLaneId(1001)),
-                                    1001,
-                                    "client-1"));
+                                    accountBook.readableAccountsForUser(1001), 1001, "client-1"));
             var reused =
                     IdIndex.clientKeyValue(
                             identities.prepareClientKeyInLane(
-                                    accountBook.accountLane(accountBook.accountLaneId(1001)),
-                                    1001,
-                                    "client-1"));
+                                    accountBook.readableAccountsForUser(1001), 1001, "client-1"));
             identities.releaseClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(1001)), 1001, first);
+                    accountBook.readableAccountsForUser(1001), 1001, first);
             assertThat(identities.clientIdentityCount()).isOne();
             assertThat(identities.clientOrderId(1001, reused)).isEqualTo("client-1");
             identities.rollbackClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(1001)),
-                    1001,
-                    "client-1",
-                    reused);
+                    accountBook.readableAccountsForUser(1001), 1001, "client-1", reused);
             assertThat(identities.clientIdentityCount()).isZero();
         }
     }

@@ -910,8 +910,7 @@ public final class RuntimeTestStateTransitions {
         if (accountBook.riskScanControl().enabled()) {
             com.surprising.aeron.service.core.RuntimeDerivativeRiskFixture.continueRiskBudget(
                     accountBook.riskScanControl().scanBatchSize(),
-                    new com.surprising.aeron.service.core.index.PositionUserIndex(
-                            before, accountBook.topology()),
+                    new com.surprising.aeron.service.core.index.PositionUserIndex(before),
                     accountBook,
                     identities);
         }
@@ -928,8 +927,7 @@ public final class RuntimeTestStateTransitions {
         }
         com.surprising.aeron.service.core.RuntimeDerivativeRiskFixture.continueRiskBudget(
                 maxWork,
-                new com.surprising.aeron.service.core.index.PositionUserIndex(
-                        before, accountBook.topology()),
+                new com.surprising.aeron.service.core.index.PositionUserIndex(before),
                 accountBook,
                 identities);
     }

@@ -108,7 +108,7 @@ class SectionedCoreSnapshotCodecTest {
             // 依据当前实际账户 Lane 数计算的合法总段数。
             int expectedSectionCount =
                     SectionedCoreSnapshotCodec.sectionCount(
-                            state.laneTopology().accountLaneCount());
+                            state.coreCapacities().accountLaneCount());
             assertThat(buffer.getInt(8)).isEqualTo(expectedSectionCount);
             buffer.position(ENVELOPE_LENGTH);
             // 按快照段顺序读取到的段号数组。
@@ -508,7 +508,7 @@ class SectionedCoreSnapshotCodecTest {
             assertThat(manifest.matcherSequence()).isNotNegative();
             assertThat(manifest.businessStateHash())
                     .isEqualTo(state.tradingState().businessStateHash());
-            assertThat(manifest.topology()).isEqualTo(state.laneTopology());
+            assertThat(manifest.topology()).isEqualTo(state.coreCapacities());
         }
     }
 

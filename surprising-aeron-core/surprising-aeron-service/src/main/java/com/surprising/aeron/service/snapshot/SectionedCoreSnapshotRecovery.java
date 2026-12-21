@@ -97,13 +97,13 @@ public final class SectionedCoreSnapshotRecovery {
         return decode(
                 expectedProductLine,
                 configuration,
-                com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
+                com.surprising.aeron.config.CoreConfiguration.standaloneCapacities());
     }
 
     public TradingCore decode(
             ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+            com.surprising.aeron.config.CoreCapacities deploymentTopology) {
         return components(expectedProductLine, deploymentTopology)
                 .restore(expectedProductLine, configuration, true);
     }
@@ -114,13 +114,13 @@ public final class SectionedCoreSnapshotRecovery {
         return decodePassive(
                 expectedProductLine,
                 configuration,
-                com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
+                com.surprising.aeron.config.CoreConfiguration.standaloneCapacities());
     }
 
     public TradingCore decodePassive(
             ProductLine expectedProductLine,
             com.surprising.aeron.config.CoreRuntimeConfiguration configuration,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+            com.surprising.aeron.config.CoreCapacities deploymentTopology) {
         return components(expectedProductLine, deploymentTopology)
                 .restore(expectedProductLine, configuration, false);
     }
@@ -129,7 +129,7 @@ public final class SectionedCoreSnapshotRecovery {
         var components =
                 components(
                         expectedProductLine,
-                        com.surprising.aeron.config.CoreConfiguration.standaloneLaneTopology());
+                        com.surprising.aeron.config.CoreConfiguration.standaloneCapacities());
         try {
             return components.manifest(expectedProductLine);
         } finally {
@@ -206,7 +206,7 @@ public final class SectionedCoreSnapshotRecovery {
 
     private SectionedCoreSnapshotParser.Components components(
             ProductLine expectedProductLine,
-            com.surprising.aeron.config.LaneTopology deploymentTopology) {
+            com.surprising.aeron.config.CoreCapacities deploymentTopology) {
         ensureComplete();
         try {
             return SectionedCoreSnapshotParser.parse(

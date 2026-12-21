@@ -108,8 +108,7 @@ public final class FundingSettlementService {
         private long fundingMark;
         private AccountExposureIndex.Page userPage;
         private Iterable<Long> indexedUserIds;
-        private long laneMask;
-        private LongArrayList[] usersByLane;
+        private final LongArrayList users = new LongArrayList();
 
         /** 本页账户与账本交接的位置，代替三个顺序阶段标记的组合。 */
         private enum Phase {
@@ -119,7 +118,7 @@ public final class FundingSettlementService {
 
         private Phase phase;
         private FundingResult result;
-        private LaneFundingResult[] laneResults;
+        private FundingReceipt receipt;
         private final ArrayList<CoreFundingPaymentView> payments = new ArrayList<>();
 
         private FundingWork(
@@ -156,19 +155,10 @@ public final class FundingSettlementService {
             this.fundingMark = fundingMark;
             this.indexedUserIds = indexedUserIds;
             userPage = null;
-            if (usersByLane == null
-                    || usersByLane.length != accountBook.topology().accountLaneCount()) {
-                usersByLane = new LongArrayList[accountBook.topology().accountLaneCount()];
-                laneResults = new LaneFundingResult[usersByLane.length];
-                for (int lane = 0; lane < usersByLane.length; lane++)
-                    usersByLane[lane] = new LongArrayList();
-            } else {
-                for (LongArrayList users : usersByLane) users.clear();
-            }
-            laneMask = 0;
+            users.clear();
+            receipt = null;
             phase = Phase.DISPATCH_ACCOUNTS;
             result = null;
-            java.util.Arrays.fill(laneResults, null);
             payments.clear();
             selectAccountUsers();
             return this;
@@ -181,18 +171,17 @@ public final class FundingSettlementService {
             ImmutableLongArrayList selectedUserIds = userPage.userIds();
             for (int index = 0; index < selectedUserIds.size(); index++) {
                 long user = selectedUserIds.valueAt(index);
-                int lane = accountBook.topology().accountLaneId(user);
-                usersByLane[lane].add(user);
-                laneMask |= 1L << lane;
+                AccountBook.requireUserId(user);
+                users.add(user);
             }
             indexedUserIds = null;
         }
 
-        private Object applyLane(int laneId) {
-            laneResults[laneId] =
-                    FundingSettlementService.applyLane(
+        private Object applyAccounts() {
+            receipt =
+                    FundingSettlementService.applyPayments(
                             command,
-                            usersByLane[laneId],
+                            users,
                             accountBook,
                             instrument,
                             symbolId,
@@ -206,13 +195,11 @@ public final class FundingSettlementService {
             if (result != null) return true;
             if (phase == Phase.DISPATCH_ACCOUNTS) {
                 phase = Phase.COLLECT_ACCOUNTS;
-                if (laneMask != 0) accountBook.dispatchControlLanes(laneMask, this::applyLane);
+                if (!users.isEmpty()) accountBook.dispatchControl(this::applyAccounts);
             }
             if (phase == Phase.COLLECT_ACCOUNTS) {
-                if (laneMask != 0 && !accountBook.pollControlLanes()) return false;
-                for (int lane = 0; lane < usersByLane.length; lane++) {
-                    if ((laneMask & (1L << lane)) == 0) continue;
-                    LaneFundingResult receipt = laneResults[lane];
+                if (!users.isEmpty()) {
+                    if (!accountBook.pollControl()) return false;
                     for (long userId : receipt.changedUserIds())
                         accountBook.markBalanceChanged(userId);
                 }
@@ -234,8 +221,7 @@ public final class FundingSettlementService {
         protected void applyLedger(SystemFunds ledger) {
             long fundingResidual = 0;
             boolean balancesChanged = false;
-            for (LaneFundingResult receipt : laneResults) {
-                if (receipt == null) continue;
+            if (receipt != null) {
                 payments.addAll(receipt.payments());
                 fundingResidual = Math.addExact(fundingResidual, receipt.fundingResidualUnits());
                 balancesChanged |= !receipt.changedUserIds().isEmpty();
@@ -271,7 +257,7 @@ public final class FundingSettlementService {
         }
     }
 
-    private static LaneFundingResult applyLane(
+    private static FundingReceipt applyPayments(
             ApplyFundingCommand command,
             LongArrayList selectedUserIds,
             AccountBook accountBook,
@@ -365,7 +351,7 @@ public final class FundingSettlementService {
             CoreGuards.rejectStateIf(
                     debitRelief != 0, "runtime funding debit relief was not fully allocated");
         }
-        return new LaneFundingResult(payments, changedUserIds.freeze(), fundingResidual);
+        return new FundingReceipt(payments, changedUserIds.freeze(), fundingResidual);
     }
 
     /** 本页资金费结果：只读明细副本及全局分页进度。 */
@@ -379,7 +365,7 @@ public final class FundingSettlementService {
     }
 
     /** 单个账户 Lane 的收付明细、实际余额变化用户和财库差额。Lane 完成后才交给 Owner 与账本消费。 */
-    private record LaneFundingResult(
+    private record FundingReceipt(
             List<CoreFundingPaymentView> payments,
             ImmutableLongArrayList changedUserIds,
             long fundingResidualUnits) {}

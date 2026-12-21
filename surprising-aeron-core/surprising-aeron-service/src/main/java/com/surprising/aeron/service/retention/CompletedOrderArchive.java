@@ -2,7 +2,7 @@ package com.surprising.aeron.service.retention;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
+import com.surprising.aeron.service.core.change.AccountCommit;
 import com.surprising.aeron.service.result.FundsCommandIndex;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -39,7 +39,7 @@ public final class CompletedOrderArchive implements AccountBook.TerminalOrderSin
     }
 
     @Override
-    public void acceptBatch(AccountPartitionCommit.Delta delta) {
+    public void acceptBatch(AccountCommit.Delta delta) {
         for (int index = 0; index < delta.terminalOrderCount(); index++) {
             accept(
                     delta.terminalOrderId(index),

@@ -14,7 +14,7 @@ class LaneClientIdentitiesTest {
     @Test
     void referencesProtectAnAliasUntilBothOrdersReleaseItAndRowsRecycle() throws Exception {
         // 真实 Lane 的身份行表，当前测试线程串行访问。
-        var table = new AccountPartition(0, 16).clientIdentities();
+        var table = new AccountState(0, 16).clientIdentities();
         assertThat(table.prepare(11, 7, "客户😀", true)).isEqualTo(-11);
         assertThat(table.prepare(11, 7, "客户😀", true)).isEqualTo(11);
         table.rollback(11, 7, "客户😀");
@@ -42,7 +42,7 @@ class LaneClientIdentitiesTest {
     @Test
     void collisionOverflowAndWrongRollbackDoNotChangeTheExistingIdentity() throws Exception {
         // 真实 Lane 的身份行表，当前测试线程串行访问。
-        var table = new AccountPartition(0, 16).clientIdentities();
+        var table = new AccountState(0, 16).clientIdentities();
         table.prepare(17, 7, "original", true);
         assertThatThrownBy(() -> table.prepare(17, 8, "original", true))
                 .isInstanceOf(IllegalStateException.class);
@@ -63,7 +63,7 @@ class LaneClientIdentitiesTest {
     @Test
     void growthAndBackShiftDeletionKeepEveryLiveIdentityAcrossWraps() throws Exception {
         // 真实 Lane 的身份行表，当前测试线程串行访问。
-        var table = new AccountPartition(0, 16).clientIdentities();
+        var table = new AccountState(0, 16).clientIdentities();
         // 滑动窗口始终保持的存活身份数量，一千零二十四。
         int live = 1024;
         for (/* 本轮需要准备、读取或释放的客户身份整数键。 */ long key = 1; key <= live; key++)
@@ -95,12 +95,10 @@ class LaneClientIdentitiesTest {
             long first =
                     IdIndex.clientKeyValue(
                             identities.prepareClientKeyInLane(
-                                    accountBook.accountLane(accountBook.accountLaneId(7)),
-                                    7,
-                                    "first"));
+                                    accountBook.readableAccountsForUser(7), 7, "first"));
             IdIndex.clientKeyValue(
                     identities.prepareClientKeyInLane(
-                            accountBook.accountLane(accountBook.accountLaneId(7)), 7, "first"));
+                            accountBook.readableAccountsForUser(7), 7, "first"));
             long second = identities.clientKey(8, "second");
             assertThatThrownBy(() -> identities.bindClientLanes(other))
                     .isInstanceOf(IllegalStateException.class);
@@ -109,11 +107,9 @@ class LaneClientIdentitiesTest {
             assertThat(identities.clientIdentityCount()).isEqualTo(2);
             assertThat(identities.findClientKeyValue(7, "first")).isEqualTo(first);
             assertThat(identities.findClientKeyValue(8, "second")).isEqualTo(second);
-            identities.releaseClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(7)), 7, first);
+            identities.releaseClientKeyInLane(accountBook.readableAccountsForUser(7), 7, first);
             assertThat(identities.clientOrderId(7, first)).isEqualTo("first");
-            identities.releaseClientKeyInLane(
-                    accountBook.accountLane(accountBook.accountLaneId(7)), 7, first);
+            identities.releaseClientKeyInLane(accountBook.readableAccountsForUser(7), 7, first);
             assertThat(identities.findClientKeyValue(7, "first")).isZero();
             assertThat(identities.clientOrderId(8, second)).isEqualTo("second");
             assertThat(identities.clientIdentityCount()).isOne();
@@ -131,32 +127,24 @@ class LaneClientIdentitiesTest {
             long key =
                     IdIndex.clientKeyValue(
                             identities.prepareClientKeyInLane(
-                                    accountBook.accountLane(accountBook.accountLaneId(7)),
-                                    7,
-                                    "retained-name"));
+                                    accountBook.readableAccountsForUser(7), 7, "retained-name"));
 
             CoreStateTestFixtures.assertForeignThreadRejected(
                     () -> identities.findClientKeyValue(7, "retained-name"));
             CoreStateTestFixtures.assertForeignThreadRejected(
                     () -> identities.clientOrderId(7, key));
-            var partition = accountBook.accountLane(accountBook.accountLaneId(7));
+            var partition = accountBook.readableAccountsForUser(7);
             CoreStateTestFixtures.assertForeignThreadRejected(
                     () -> identities.prepareClientKeyInLane(partition, 7, "foreign-write"));
             String name = identities.clientOrderId(7, key);
             assertThat(name).isEqualTo("retained-name");
-            accountBook.dispatchControlLanes(
-                    accountBook
-                            .topology()
-                            .accountLaneMask(
-                                    7), /* 控制回调提供的 Lane 编号，本用例通过 currentLaneCommandScope 取得实际 Lane，不读取此参数。 */
-                    ignored -> {
-                        // 当前控制回调实际拥有的账户 Lane。
-                        var lane = accountBook.currentLaneCommandScope();
-                        identities.releaseClientKeyInLane(lane, 7, key);
-                        identities.prepareClientKeyInLane(lane, 7, "next-name");
-                        return null;
-                    });
-            assertThat(accountBook.pollControlLanes()).isTrue();
+            accountBook.dispatchControl(() -> {
+                var lane = accountBook.currentAccountCommandScope();
+                identities.releaseClientKeyInLane(lane, 7, key);
+                identities.prepareClientKeyInLane(lane, 7, "next-name");
+                return null;
+            });
+            assertThat(accountBook.pollControl()).isTrue();
             assertThat(name).isEqualTo("retained-name");
             assertThat(identities.clientIdentityCount()).isOne();
             assertThat(identities.findClientKeyValue(7, "retained-name")).isZero();
@@ -173,13 +161,13 @@ class LaneClientIdentitiesTest {
         var identities = new IdIndex();
         try (var book = new AccountBook()) {
             identities.bindClientLanes(book);
-            var lane = book.accountLane(0);
+            var lane = book.accounts();
             lane.clientIdentities.prepare(19, 7, "first-name", false);
             assertThatThrownBy(() -> lane.clientIdentities.prepare(19, 9, "second-name", false))
                     .isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() ->
                             identities.prepareClientKeyInLane(
-                                    new AccountPartition(0, 16), 9, "foreign"))
+                                    new AccountState(0, 16), 9, "foreign"))
                     .isInstanceOf(IllegalStateException.class);
             assertThat(identities.clientOrderId(7, 19)).isEqualTo("first-name");
             identities.releaseClientKeyInLane(lane, 7, 19);

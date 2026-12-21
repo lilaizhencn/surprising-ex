@@ -36,8 +36,7 @@ final class TradingCoreIngressCoordinator {
                             && instrument.usesOpenInterestForUserLimit()
                             && !command.reduceOnly()) return rememberPipelineRoute(window, false);
                     window.route(
-                            decoded.matcherShard(core.matchingAdapter, command.instrumentId()),
-                            core.accountBook.topology().accountLaneMask(user));
+                            decoded.matcherShard(core.matchingAdapter, command.instrumentId()));
                     return rememberPipelineRoute(window, true);
                 }
                 case CANCEL_ORDER -> {
@@ -47,9 +46,7 @@ final class TradingCoreIngressCoordinator {
                             || route.userId() != user
                             || CoreGuards.isBlank(route.instrumentId()))
                         return rememberPipelineRoute(window, false);
-                    window.route(
-                            core.matchingAdapter.matcherShardId(route.instrumentId()),
-                            core.accountBook.topology().accountLaneMask(user));
+                    window.route(core.matchingAdapter.matcherShardId(route.instrumentId()));
                     return rememberPipelineRoute(window, true);
                 }
                 case PLACE_ORDER_BATCH -> {
@@ -65,7 +62,7 @@ final class TradingCoreIngressCoordinator {
                             return rememberPipelineRoute(window, false);
                         if (shard < 0) {
                             shard = current;
-                            window.route(shard, core.accountBook.topology().accountLaneMask(user));
+                            window.route(shard);
                         }
                     }
                     return rememberPipelineRoute(window, shard >= 0);
@@ -83,7 +80,7 @@ final class TradingCoreIngressCoordinator {
                             return rememberPipelineRoute(window, false);
                         shard = current;
                     }
-                    window.route(shard, core.accountBook.topology().accountLaneMask(user));
+                    window.route(shard);
                     return rememberPipelineRoute(window, true);
                 }
                 default -> {
@@ -97,7 +94,6 @@ final class TradingCoreIngressCoordinator {
 
     private boolean rememberPipelineRoute(
             OrderCommandQueue.IngressWindow window, boolean eligible) {
-        core.state.preparedRouteUserLaneBit = eligible ? window.routeUserLaneBit() : 0;
         core.state.preparedRouteMatcherShard = eligible ? window.routeMatcherShard() : -1;
         return eligible;
     }
@@ -332,7 +328,7 @@ final class TradingCoreIngressCoordinator {
             if (status == ResponseStatus.APPLIED
                     && !core.resultBuilder.commandChangedUserIds.isEmpty()) {
                 core.directCommand.commitEvent(
-                        core.accountBook.dispatchLaneMutation(
+                        core.accountBook.dispatchAccountMutation(
                                 nextAppliedCommandCount,
                                 core.resultBuilder.commandChangedUserIds,
                                 core.accountBook.metadataOrderUsers(
@@ -344,11 +340,11 @@ final class TradingCoreIngressCoordinator {
             core.directCommand.markFinalizationPrepared();
         }
         if (core.directCommand.commitEvent() != null) {
-            if (!core.accountBook.laneCommitComplete(core.directCommand.commitEvent())) {
+            if (!core.accountBook.accountCommitComplete(core.directCommand.commitEvent())) {
                 core.directCommand.result(status, resultCode);
                 return null;
             }
-            core.accountBook.releaseLaneCommit(core.directCommand.commitEvent());
+            core.accountBook.releaseAccountCommit(core.directCommand.commitEvent());
             core.directCommand.clearCommitEvent();
         }
         if (status == ResponseStatus.APPLIED) {
@@ -446,7 +442,6 @@ final class TradingCoreIngressCoordinator {
         TradeSettlement direct =
                 core.accountBook.prepareDirectMatcherSettlement(
                         pending.sequence(),
-                        directInitialLaneMask(orderCheck.userId()),
                         orderCheck,
                         pending.command().header().commandId(),
                         core.matchingFlow.matcherShard(pending),
@@ -465,7 +460,6 @@ final class TradingCoreIngressCoordinator {
                 core.accountBook.prepareDirectReplacement(
                         pending.sequence(),
                         pending.sequence(),
-                        directInitialLaneMask(orderCheck.userId()),
                         orderCheck,
                         pending.command().header().commandId(),
                         core.matchingFlow.matcherShard(pending),
@@ -489,7 +483,6 @@ final class TradingCoreIngressCoordinator {
         TradeSettlement direct =
                 core.accountBook.prepareDirectMatcherSettlement(
                         pending.sequence(),
-                        directInitialLaneMask(triggerOrder.userId()),
                         triggerOrder,
                         null,
                         1,
@@ -525,10 +518,5 @@ final class TradingCoreIngressCoordinator {
     private void reserveMatcherPublication(OrderCommand pending, TradeSettlement direct) {
         pending.settlement(direct, direct.plan());
         direct.reserveMatcherPublication();
-    }
-
-    private long directInitialLaneMask(long userId) {
-        CoreGuards.rejectIf(userId <= 0, "direct settlement user is required");
-        return core.accountBook.topology().accountLaneMask(userId);
     }
 }

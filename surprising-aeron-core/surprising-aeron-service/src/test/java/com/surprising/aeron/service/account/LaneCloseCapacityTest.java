@@ -19,7 +19,7 @@ class LaneCloseCapacityTest {
     @Test
     void capacityUsesOnlyLiveCommittedOrdersInTheSamePositionAndCancelsNewestFirst() {
         // 用户 7 测试持仓所属的账户 Lane，直接在此准备持仓及订单索引。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         // 所有测试订单和目标持仓使用的合约配置。
         var instrument = CoreStateTestFixtures.runtimeInstrument();
         lane.positions.put(
@@ -68,7 +68,7 @@ class LaneCloseCapacityTest {
 
     @Test
     void conflictOrderUsesOrderIdToBreakEqualLogPositionsAndStopsAtAvailableCandidates() {
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.positions.put(
                 99,
                 new Position(

@@ -180,13 +180,11 @@ public final class OrderCommitService {
                 if (!pending.controlAccountsCommitted() && pending.commitEvent() == null) {
                     owner.accountBook().pendingReservations().completePendingReservations(sequence);
                     owner.resultBuilder.materializeChangeAccumulators();
-                    for (long userId : owner.resultBuilder.commandChangedUserIds)
-                        pending.includeControlLanes(
-                                owner.matchingAdapter().topology().accountLaneMask(userId),
-                                validAccountLaneMask());
+                    if (!owner.resultBuilder.commandChangedUserIds.isEmpty())
+                        pending.requireAccountCommit();
                     pending.commitEvent(
                             owner.accountBook()
-                                    .dispatchLaneMutation(
+                                    .dispatchAccountMutation(
                                             sequence,
                                             owner.resultBuilder.commandChangedUserIds,
                                             publication.dirty()
@@ -200,15 +198,14 @@ public final class OrderCommitService {
                                             clusterPosition));
                 }
                 if (pending.commitEvent() != null) {
-                    if (!owner.accountBook().laneCommitComplete(pending.commitEvent())) {
+                    if (!owner.accountBook().accountCommitComplete(pending.commitEvent())) {
                         retainControlResponse(pending, matchingResult);
                         owner.suspendMatchingCommitContext(pending);
                         return null;
                     }
-                    long laneMask = pending.commitEvent().requiredLaneMask();
-                    owner.accountBook().releaseLaneCommit(pending.commitEvent());
+                    owner.accountBook().releaseAccountCommit(pending.commitEvent());
                     pending.commitEvent(null);
-                    pending.completeLanes(laneMask);
+                    pending.completeAccountCommit();
                 }
                 pending.controlWork(null);
                 pending.controlPending(false);
@@ -308,10 +305,7 @@ public final class OrderCommitService {
             if (pending.settlementEvent().direct() && !pending.hasCommitContext()) {
                 validateMatchingEvidence(pending, matchingResult);
                 applyMatcherProgress(matchingResult);
-                pending.result(
-                        matchingResult,
-                        pending.settlementEvent().requiredLaneMask(),
-                        validAccountLaneMask());
+                pending.result(matchingResult, true);
                 owner.resultBuilder.clearOrderViews();
                 owner.resultBuilder.commandChangedUserIds = List.of();
                 owner.resultBuilder.commandChangedOrderIds = List.of();
@@ -354,8 +348,7 @@ public final class OrderCommitService {
             return owner.batches()
                     .completeOrderBatchMatching(
                             sequence, matchingResult, clusterTimestamp, clusterPosition);
-        pending.result(
-                matchingResult, expectedLaneMask(pending, matchingResult), validAccountLaneMask());
+        pending.result(matchingResult, requiresAccountCommit(pending, matchingResult));
         owner.resultBuilder.clearOrderViews();
         owner.resultBuilder.commandChangedUserIds = List.of();
         owner.resultBuilder.commandChangedOrderIds = List.of();
@@ -533,7 +526,7 @@ public final class OrderCommitService {
             owner.resultBuilder.materializeChangeAccumulators();
             pending.commitEvent(
                     owner.accountBook()
-                            .dispatchLaneMutation(
+                            .dispatchAccountMutation(
                                     sequence,
                                     owner.resultBuilder.commandChangedUserIds,
                                     publication.dirty()
@@ -546,23 +539,21 @@ public final class OrderCommitService {
                                     clusterTimestamp,
                                     clusterPosition));
             if (pending.commitEvent() != null) {
-                if (!owner.accountBook().laneCommitComplete(pending.commitEvent())) {
+                if (!owner.accountBook().accountCommitComplete(pending.commitEvent())) {
                     pending.controlPending(true);
                     retainControlResponse(pending, matchingResult);
                     owner.suspendMatchingCommitContext(pending);
                     return null;
                 }
-                long laneMask = pending.commitEvent().requiredLaneMask();
-                owner.accountBook().releaseLaneCommit(pending.commitEvent());
+                owner.accountBook().releaseAccountCommit(pending.commitEvent());
                 pending.commitEvent(null);
-                pending.completeLanes(laneMask);
+                pending.completeAccountCommit();
             }
         }
-        if (pending.completedLaneMask() != pending.expectedLaneMask()) {
-            throw owner.failMatching(
-                    pending, "account lane mask differs from immutable matcher result", null);
+        if (!pending.complete()) {
+            throw owner.failMatching(pending, "missing account commit for matcher result", null);
         }
-        requireCompleteAccountLanes(pending);
+        requireAccountCommitComplete(pending);
         owner.resultBuilder.materializeChangeAccumulators();
         if (!owner.resultBuilder.commandChangedOrderIds.isEmpty()) {
             owner.resultBuilder.materializeCommandOrderViews(pending);
@@ -588,8 +579,8 @@ public final class OrderCommitService {
                             owner.completedOrderArchive(),
                             owner.resultBuilder.changedUserIds(),
                             owner.resultBuilder.changedOrderIds());
-            owner.resultBuilder.markLaneCommitIdsSeeded();
-            pending.completeLanes(event.requiredLaneMask());
+            owner.resultBuilder.markAccountCommitIdsSeeded();
+            pending.completeAccountCommit();
             switch (pending.operation()) {
                 case CANCEL -> {}
                 case PLACE -> {
@@ -632,13 +623,13 @@ public final class OrderCommitService {
                                             pending.settlementPlan().preCancellationCount())));
             publication.request();
             owner.resultBuilder.materializeChangeAccumulators();
-            if (pending.completedLaneMask() != pending.expectedLaneMask()) {
+            if (!pending.complete()) {
                 throw owner.failMatching(
                         pending,
                         "account lane completion differs from immutable matcher fact",
                         null);
             }
-            requireCompleteAccountLanes(pending);
+            requireAccountCommitComplete(pending);
             if (!owner.resultBuilder.commandChangedOrderIds.isEmpty()
                     || pending.operation() == OrderCommand.Operation.CANCEL
                     || pending.operation() == OrderCommand.Operation.REPLACE
@@ -658,45 +649,43 @@ public final class OrderCommitService {
         return finishTerminalMatching(pending, matchingResult);
     }
 
-    long expectedLaneMask(OrderCommand pending, OrderMatchingResult result) {
-        long mask = 0;
-        long activeUserId = pending.command().header().userId();
-        // 品种结算改变的是实际持仓和订单所有者的账户，操作人不因此成为参与账户。
-        if (activeUserId > 0 && pending.operation() != OrderCommand.Operation.SETTLEMENT)
-            mask |= owner.matchingAdapter().topology().accountLaneMask(activeUserId);
-        var matcherEvents = result.matcherEvents();
-        for (int index = 0; index < matcherEvents.size(); index++) {
-            MatcherEvent match = matcherEvents.get(index);
+    private boolean requiresAccountCommit(OrderCommand pending, OrderMatchingResult result) {
+        // 品种结算按实际持仓和订单确定账户，操作人不参与结算。
+        boolean required =
+                pending.command().header().userId() > 0
+                        && pending.operation() != OrderCommand.Operation.SETTLEMENT;
+        var events = result.matcherEvents();
+        for (int i = 0; i < events.size(); i++) {
+            MatcherEvent match = events.get(i);
             if (match.eventType() == MatcherEventType.TRADE) {
-                mask |= owner.matchingAdapter().topology().accountLaneMask(match.matchedOrderUid());
+                CoreGuards.rejectIf(match.matchedOrderUid() <= 0, "userId must be positive");
+                required = true;
             }
         }
         var cancellations = result.cancellations();
-        for (int index = 0; index < cancellations.size(); index++) {
-            OrderCancelResult cancellation = cancellations.get(index);
-            var order = owner.activeOrderIndex().activeOrderRoute(cancellation.orderId());
-            if (order != null)
-                mask |= owner.matchingAdapter().topology().accountLaneMask(order.userId());
+        for (int i = 0; i < cancellations.size(); i++) {
+            var route = owner.activeOrderIndex().activeOrderRoute(cancellations.get(i).orderId());
+            if (route != null) {
+                CoreGuards.rejectIf(route.userId() <= 0, "userId must be positive");
+                required = true;
+            }
         }
         if (pending.operation() == OrderCommand.Operation.LIQUIDATION_BATCH) {
             for (var action : pending.decodedCommand().liquidationBatch().actions()) {
-                mask |= owner.matchingAdapter().topology().accountLaneMask(action.userId());
+                CoreGuards.rejectIf(action.userId() <= 0, "userId must be positive");
+                required = true;
             }
         } else if (pending.operation() == OrderCommand.Operation.LIQUIDATION) {
             var liquidation = pending.liquidationCheck().liquidation(0);
-            if (liquidation != null)
-                mask |= owner.matchingAdapter().topology().accountLaneMask(liquidation.userId());
+            if (liquidation != null) {
+                CoreGuards.rejectIf(liquidation.userId() <= 0, "userId must be positive");
+                required = true;
+            }
         }
-        // 生命周期实际用户由既有账本和账户工作选出，再补入控制 Lane 位图，不能提前猜测扫描业务索引。
-        return mask;
+        return required;
     }
 
-    public long validAccountLaneMask() {
-        int count = owner.matchingAdapter().topology().accountLaneCount();
-        return count == Long.SIZE ? -1L : (1L << count) - 1L;
-    }
-
-    public void requireCompleteAccountLanes(OrderCommand context) {
+    public void requireAccountCommitComplete(OrderCommand context) {
         CoreGuards.rejectStateIf(!context.complete(), "account lane ACK barrier is incomplete");
     }
 
@@ -1061,7 +1050,7 @@ public final class OrderCommitService {
         if (batch != null && (!batch.activated() || !batch.laneWorkComplete())) return false;
         if (batch != null && batch.itemOrderCheck() != null) return true;
         if (batch != null
-                && (batch.itemSettlementEvent() != null || batch.laneCommitEvent() != null))
+                && (batch.itemSettlementEvent() != null || batch.accountCommitEvent() != null))
             return true;
         if (batch != null && batch.settlementEvent() != null && batch.settlementEvent().direct())
             return batch.settlementEvent().complete();

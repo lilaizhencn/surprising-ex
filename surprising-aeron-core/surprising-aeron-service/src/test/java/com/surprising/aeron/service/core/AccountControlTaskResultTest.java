@@ -2,7 +2,7 @@ package com.surprising.aeron.service.core;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.*;
@@ -89,7 +89,7 @@ class AccountControlTaskResultTest {
         var ids = new IdIndex();
         for (int i = 0; i < 256; i++) ids.assetId("ASSET" + i);
         try (var accountBook =
-                SnapshotLoader.loadSnapshot(initial, ids, new LaneTopology(32, 64, 128))) {
+                SnapshotLoader.loadSnapshot(initial, ids, new CoreCapacities(32, 64, 128))) {
             assertThat(ids.assetId("USDT")).isGreaterThan(127);
 
             var task = new AccountCommandService();
@@ -122,8 +122,7 @@ class AccountControlTaskResultTest {
                 assertThat(task.stateChanged()).isFalse();
                 LedgerControlTestSupport.await(accountBook, task);
                 assertThat(task.stateChanged()).isTrue();
-                assertThat(accountBook.controlLaneResult(accountBook.topology().accountLaneId(7)))
-                        .isNull();
+                assertThat(accountBook.controlResult()).isNull();
                 long revision = accountBook.revision();
                 assertThat(task.getAsBoolean()).isTrue();
                 assertThat(accountBook.revision()).isEqualTo(revision);
@@ -141,8 +140,7 @@ class AccountControlTaskResultTest {
                 LedgerControlTestSupport.await(
                         accountBook, task.prepareLeverageChange(accountBook, ids, 9, leverage));
                 assertThat(task.stateChanged()).isEqualTo(changed);
-                assertThat(accountBook.controlLaneResult(accountBook.topology().accountLaneId(9)))
-                        .isNull();
+                assertThat(accountBook.controlResult()).isNull();
                 var committed = LedgerControlTestSupport.commit(accountBook, ids, false);
                 assertThat(committed.leverages())
                         .containsEntry(
@@ -150,8 +148,7 @@ class AccountControlTaskResultTest {
                 LedgerControlTestSupport.await(
                         accountBook, task.preparePositionModeChange(accountBook, 9, mode));
                 assertThat(task.stateChanged()).isEqualTo(changed);
-                assertThat(accountBook.controlLaneResult(accountBook.topology().accountLaneId(9)))
-                        .isNull();
+                assertThat(accountBook.controlResult()).isNull();
                 assertThat(
                                 LedgerControlTestSupport.commit(accountBook, ids, false)
                                         .users()

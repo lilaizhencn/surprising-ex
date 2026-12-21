@@ -7,23 +7,19 @@ import com.surprising.aeron.service.core.*;
 import com.surprising.aeron.service.order.*;
 import java.util.ArrayList;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicLong;
 
-/** 一笔普通账户或业务列表查询的跨 Lane 任务，保存本次响应槽和原子完成位。 */
+/** 在 Owner 只读作用域内查询账户，退出作用域后编码列表。 */
 final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
-        implements AccountLaneCommand, java.util.function.Function<AccountPartition, CoreResponse> {
+        implements AccountTask, java.util.function.Function<AccountState, CoreResponse> {
     private final TradingCore owner;
-    private final long commandCount, userId, orderId, laneMask;
+    private final long commandCount, userId, orderId;
     private final String clientName;
     private final CoreMessageType type;
-    private final CoreResponse[] responses;
-    private final boolean[] found;
     private final com.surprising.aeron.support.collection.ImmutableLongArrayList openOrderIds;
     private final com.surprising.aeron.protocol.CoreOrderStateView[] openOrders;
     private final AlgoQueryPage algoPage;
     TriggerQueryPage triggerPage;
     PendingTransferQueryPage transferPage;
-    private final AtomicLong completedLaneMask = new AtomicLong();
 
     AccountQuery(
             TradingCore owner,
@@ -32,7 +28,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
             long userId,
             long orderId,
             String clientName,
-            long laneMask,
             com.surprising.aeron.support.collection.ImmutableLongArrayList openOrderIds,
             AlgoQueryPage algoPage) {
         this.owner = owner;
@@ -41,10 +36,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         this.userId = userId;
         this.orderId = orderId;
         this.clientName = clientName;
-        this.laneMask = laneMask;
-        int count = owner.accountBook().topology().accountLaneCount();
-        responses = new CoreResponse[count];
-        found = new boolean[count];
         this.openOrderIds = openOrderIds;
         this.algoPage = algoPage;
         openOrders =
@@ -54,7 +45,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
     }
 
     @Override
-    public void execute(AccountPartition lane) {
+    public void execute(AccountState lane) {
         CoreResponse response;
         try {
             response = owner.accountBook().readAccountLane(lane, this);
@@ -73,35 +64,28 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                             CoreResultCode.INVALID_COMMAND,
                             commandCount);
         }
-        responses[lane.laneId()] = response;
-        long bit = 1L << lane.laneId();
-        long previous, complete;
-        do {
-            previous = completedLaneMask.get();
-            complete = previous | bit;
-            CoreGuards.rejectStateIf((previous & bit) != 0, "account query Lane completed twice");
-        } while (!completedLaneMask.compareAndSet(previous, complete));
-        if (complete != laneMask) return;
-        CoreResponse completed;
-        try {
-            completed = completedResponse();
-        } catch (IllegalArgumentException invalid) {
-            completed =
-                    new CoreResponse(
-                            ResponseStatus.REJECTED,
-                            ResponseStatus.REJECTED,
-                            CoreResultCode.INVALID_COMMAND,
-                            commandCount);
+        if (response == null) {
+            try {
+                response = encodePage();
+            } catch (IllegalArgumentException invalid) {
+                response =
+                        new CoreResponse(
+                                ResponseStatus.REJECTED,
+                                ResponseStatus.REJECTED,
+                                CoreResultCode.INVALID_COMMAND,
+                                commandCount);
+            }
         }
-        complete(CoreQueryService.QueryResult.encoded(completed));
+        CoreGuards.rejectStateIf(
+                !complete(CoreQueryService.QueryResult.encoded(response)),
+                "account query completed twice");
     }
 
     @Override
-    public CoreResponse apply(AccountPartition lane) {
+    public CoreResponse apply(AccountState lane) {
         if (transferPage != null) {
             for (int index = 0; index < transferPage.ids().length; index++) {
-                if (owner.accountBook().topology().accountLaneId(transferPage.users()[index])
-                        != lane.laneId()) continue;
+                AccountBook.requireUserId(transferPage.users()[index]);
                 var value = owner.accountBook().pendingTransfer(transferPage.ids()[index]);
                 CoreGuards.rejectIf(
                         value == null || value.sourceUserId() != transferPage.users()[index],
@@ -112,8 +96,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         }
         if (triggerPage != null) {
             for (int index = 0; index < triggerPage.ids().length; index++) {
-                if (owner.accountBook().topology().accountLaneId(triggerPage.users()[index])
-                        != lane.laneId()) continue;
+                AccountBook.requireUserId(triggerPage.users()[index]);
                 var value = owner.accountBook().triggerOrder(triggerPage.ids()[index]);
                 if (value != null) triggerPage.views()[index] = value.view();
             }
@@ -121,8 +104,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         }
         if (algoPage != null) {
             for (int index = 0; index < algoPage.ids().length; index++) {
-                if (owner.accountBook().topology().accountLaneId(algoPage.users()[index])
-                        != lane.laneId()) continue;
+                AccountBook.requireUserId(algoPage.users()[index]);
                 algoPage.views()[index] =
                         OperationalQueries.algoOrder(owner.accountBook(), algoPage.ids()[index]);
             }
@@ -157,7 +139,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                         ResponseStatus.REJECTED,
                         CoreResultCode.QUERY_RESPONSE_TOO_LARGE,
                         commandCount);
-            found[lane.laneId()] = query.found();
             if (type == CoreMessageType.USER_STATE_HASH_QUERY)
                 return new CoreResponse(
                         ResponseStatus.OK,
@@ -182,8 +163,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                                         owner.identities(),
                                         orderId,
                                         type == CoreMessageType.ORDER_STATE_HASH_QUERY);
-        found[lane.laneId()] = query != null && query.found();
-        if (!found[lane.laneId()])
+        if (query == null || !query.found())
             return CoreQueryService.missingAccountResponse(type, commandCount);
         byte[] encoded =
                 type == CoreMessageType.ORDER_STATE_HASH_QUERY
@@ -192,17 +172,7 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
         return new CoreResponse(ResponseStatus.OK, commandCount, encoded);
     }
 
-    private CoreResponse completedResponse() {
-        long pending = laneMask;
-        while (pending != 0) {
-            int laneId = Long.numberOfTrailingZeros(pending);
-            pending &= pending - 1;
-            var response = responses[laneId];
-            if (response != null
-                    && (response.resultCode() == CoreResultCode.INVALID_COMMAND
-                            || response.resultCode() == CoreResultCode.QUERY_RESPONSE_TOO_LARGE))
-                return response;
-        }
+    private CoreResponse encodePage() {
         if (transferPage != null)
             return new CoreResponse(
                     ResponseStatus.OK,
@@ -253,16 +223,6 @@ final class AccountQuery extends CompletableFuture<CoreQueryService.QueryResult>
                             new com.surprising.aeron.protocol.CoreProtocolModels.CoreOpenOrdersView(
                                     selected)));
         }
-        CoreResponse selected = null;
-        long lanes = laneMask;
-        while (lanes != 0) {
-            int laneId = Long.numberOfTrailingZeros(lanes);
-            lanes &= lanes - 1;
-            if (!found[laneId]) continue;
-            CoreGuards.rejectStateIf(
-                    selected != null, "order identity is present in multiple Account Lanes");
-            selected = responses[laneId];
-        }
-        return selected == null ? responses[Long.numberOfTrailingZeros(laneMask)] : selected;
+        throw new IllegalStateException("missing account query response");
     }
 }

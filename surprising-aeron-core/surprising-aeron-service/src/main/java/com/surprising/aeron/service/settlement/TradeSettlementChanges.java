@@ -6,7 +6,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
 import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
+import com.surprising.aeron.service.core.change.AccountCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.position.Position;
@@ -17,15 +17,14 @@ import lombok.experimental.Accessors;
 import org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
-/** 下单步骤 4.4 与 4.6 的结算变化缓冲。完成交接后供财务核对和 Owner 收集。权威账户仍在 AccountPartition，缓冲只在当前事件租约内有效，清空保留容量。 */
+/** 下单步骤 4.4 与 4.6 的结算变化缓冲。完成交接后供财务核对和 Owner 收集。权威账户仍在 AccountState，缓冲只在当前事件租约内有效，清空保留容量。 */
 @Accessors(fluent = true, chain = false)
 public final class TradeSettlementChanges {
     @Getter boolean directPositionIdentities;
     @Getter @Setter boolean inUse;
     @Getter final int ringIndex;
 
-    @Getter
-    private final AccountPartitionCommit.Delta laneDelta = new AccountPartitionCommit.Delta();
+    @Getter private final AccountCommit.Delta laneDelta = new AccountCommit.Delta();
 
     @Getter
     private final AccountTransactionRollback.BalancePatches balancePatch =
@@ -46,7 +45,7 @@ public final class TradeSettlementChanges {
         userRevisionDeltas.addToValue(userId, count);
     }
 
-    void applyUserRevisions(AccountPartition lane) {
+    void applyUserRevisions(AccountState lane) {
         if (userRevisionDeltas.isEmpty()) return;
         lane.applyUserRevisions(userRevisionDeltas, laneDelta);
         userRevisionDeltas.clear();
@@ -64,9 +63,9 @@ public final class TradeSettlementChanges {
         laneDelta.ensureTerminalCapacity(expectedOrders);
     }
 
-    public void prepareLaneTerminal(IdIndex identities, AccountPartition lane, long sequence) {
+    public void prepareLaneTerminal(IdIndex identities, AccountState lane, long sequence) {
         applyUserRevisions(lane);
-        AccountPartitionCommit.Delta changes = laneDelta;
+        AccountCommit.Delta changes = laneDelta;
         for (int index = 0; index < changes.orders().size(); index++) {
             long orderId = changes.orders().keyAt(index);
             Order order = changes.orders().valueAt(index);
@@ -133,7 +132,7 @@ public final class TradeSettlementChanges {
     }
 
     public void returnRetiredOrders(AccountBook accountBook) {
-        laneDelta.returnRetiredOrders(accountBook.accountLane(0));
+        laneDelta.returnRetiredOrders(accountBook.accounts());
     }
 
     public void clear() {

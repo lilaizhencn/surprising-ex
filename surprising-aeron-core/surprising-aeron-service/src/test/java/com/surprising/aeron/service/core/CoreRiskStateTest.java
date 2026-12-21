@@ -2,8 +2,8 @@ package com.surprising.aeron.service.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.config.CoreConfiguration;
-import com.surprising.aeron.config.LaneTopology;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.RegisterInstrumentCommand;
@@ -233,14 +233,9 @@ class CoreRiskStateTest {
                                         scanState.riskComplete() && scanState.triggerComplete()))
                 .isTrue();
         // 本地测试配置的 Lane 分配规则，用来独立算出最终游标应落在哪个用户。
-        LaneTopology topology = CoreConfiguration.standaloneLaneTopology();
+        CoreCapacities topology = CoreConfiguration.standaloneCapacities();
         // 属于最后一个账户 Lane 的最大用户编号，作为最终用户游标的期望值。
-        long expectedLastUserId = 0;
-        for (/* 批量构造或遍历风险账户时的用户编号，每个编号对应一份独立账户状态。 */ long userId = 1; userId <= 1_300; userId++) {
-            if (topology.accountLaneId(userId) == topology.accountLaneCount() - 1) {
-                expectedLastUserId = userId;
-            }
-        }
+        long expectedLastUserId = 1_300;
         assertThat(completed.riskState().scans().get("1").accountLaneId())
                 .isEqualTo(topology.accountLaneCount() - 1);
         assertThat(
@@ -349,7 +344,7 @@ class CoreRiskStateTest {
         assertThat(accountBook.riskSnapshot(positionKey)).isNull();
 
         RuntimeDerivativeRiskFixture.continueRiskBudget(
-                64, new PositionUserIndex(state, accountBook.topology()), accountBook, identities);
+                64, new PositionUserIndex(state), accountBook, identities);
 
         assertThat(accountBook.riskSnapshot(positionKey)).isNotNull();
     }
@@ -377,7 +372,7 @@ class CoreRiskStateTest {
                         ? identities.symbolId("2")
                         : identities.symbolId("1");
         RuntimeDerivativeRiskFixture.continueRiskBudget(
-                1, new PositionUserIndex(state, accountBook.topology()), accountBook, identities);
+                1, new PositionUserIndex(state), accountBook, identities);
         assertThat(accountBook.riskScan(first).riskComplete()).isTrue();
         RiskMarginCalculator.applyMarkPriceRuntime(
                 new ApplyMarkPriceCommand(identities.instrumentId(first), 100, 2, 1001),
@@ -439,7 +434,7 @@ class CoreRiskStateTest {
         RiskMarginCalculator.applyMarkPriceRuntime(
                 new ApplyMarkPriceCommand("2", 1, 1, 1000), accountBook, ids);
         // 与运行时拓扑一致的持仓用户索引，续扫不枚举无持仓账户。
-        var positions = new PositionUserIndex(state, accountBook.topology());
+        var positions = new PositionUserIndex(state);
         for (/* 模拟币对 1 连续行情刷新的次数，同时作为递增价格序号。 */ int i = 1; i <= 4; i++) {
             RiskMarginCalculator.applyMarkPriceRuntime(
                     new ApplyMarkPriceCommand("1", 100, i, 1000 + i), accountBook, ids);
@@ -486,7 +481,7 @@ class CoreRiskStateTest {
         // 由测试状态投影出的可变运行时状态，接受标记价和分批风险处理。
         var accountBook = SnapshotLoader.loadSnapshot(state, ids);
         // 从初始持仓构造的用户索引，供分批风险扫描定位真正需要估值的账户。
-        var positions = new PositionUserIndex(state, accountBook.topology());
+        var positions = new PositionUserIndex(state);
         for (/* 本轮需要登记行情并安排风险扫描的测试币对编号。 */ String instrumentId : List.of("1", "4", "2"))
             RiskMarginCalculator.applyMarkPriceRuntime(
                     new ApplyMarkPriceCommand(instrumentId, 1, 1, 1000), accountBook, ids);

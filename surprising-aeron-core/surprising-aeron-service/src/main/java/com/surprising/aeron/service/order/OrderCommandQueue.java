@@ -16,11 +16,10 @@ import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap;
 public final class OrderCommandQueue {
     private final int[] nextSlots;
     private final int[] previousSlots;
-    private final int[] submissionShards;
     private final int[] nextSubmissionSlots;
     private final int[] previousSubmissionSlots;
-    private final int[] submissionHeads;
-    private final int[] submissionTails;
+    private int submissionHead = -1;
+    private int submissionTail = -1;
     private final CommandIdIndex entriesByCommandId;
     private final LongIntHashMap pendingByUser;
     @Getter private final OrderCommandQueue.Pool contexts;
@@ -35,27 +34,20 @@ public final class OrderCommandQueue {
         dispatchRevision++;
     }
 
-    public OrderCommandQueue(int requestedCapacity, int matcherShardCount) {
+    public OrderCommandQueue(int requestedCapacity) {
         CoreGuards.rejectIf(
                 requestedCapacity <= 0 || requestedCapacity > 1 << 30,
                 "pending matching capacity must be positive");
-        CoreGuards.rejectIf(matcherShardCount <= 0, "matcher shard count must be positive");
         int capacity = 1;
         while (capacity < requestedCapacity) capacity <<= 1;
         nextSlots = new int[capacity];
         previousSlots = new int[capacity];
-        submissionShards = new int[capacity];
         nextSubmissionSlots = new int[capacity];
         previousSubmissionSlots = new int[capacity];
-        submissionHeads = new int[matcherShardCount];
-        submissionTails = new int[matcherShardCount];
         java.util.Arrays.fill(nextSlots, -1);
         java.util.Arrays.fill(previousSlots, -1);
-        java.util.Arrays.fill(submissionShards, -1);
         java.util.Arrays.fill(nextSubmissionSlots, -1);
         java.util.Arrays.fill(previousSubmissionSlots, -1);
-        java.util.Arrays.fill(submissionHeads, -1);
-        java.util.Arrays.fill(submissionTails, -1);
         mask = capacity - 1;
         contexts = new OrderCommandQueue.Pool(capacity);
         entriesByCommandId = new CommandIdIndex(capacity);
@@ -183,38 +175,34 @@ public final class OrderCommandQueue {
         ledgerDispatchHead = nextSlots[ledgerDispatchHead];
     }
 
-    void registerSubmission(long sequence, int matcherShard) {
-        CoreGuards.rejectIf(
-                matcherShard < 0 || matcherShard >= submissionHeads.length,
-                "invalid matcher shard");
+    void registerSubmission(long sequence) {
         int index = indexOf(sequence);
         CoreGuards.rejectStateIf(index < 0, "pending matching sequence is missing");
-        int registeredShard = submissionShards[index];
-        if (registeredShard == matcherShard) return;
-        CoreGuards.rejectStateIf(registeredShard >= 0, "matching submission shard changed");
-        int tailSlot = submissionTails[matcherShard];
-        submissionShards[index] = matcherShard;
+        if (linkedForSubmission(index)) return;
+        int tailSlot = submissionTail;
         previousSubmissionSlots[index] = tailSlot;
         nextSubmissionSlots[index] = -1;
-        if (tailSlot < 0) submissionHeads[matcherShard] = index;
+        if (tailSlot < 0) submissionHead = index;
         else nextSubmissionSlots[tailSlot] = index;
-        submissionTails[matcherShard] = index;
+        submissionTail = index;
         progressChanged();
     }
 
-    boolean isSubmissionHead(long sequence, int matcherShard) {
-        int index = indexOf(sequence);
-        return index >= 0 && submissionHeads[matcherShard] == index;
+    boolean isSubmissionHead(long sequence) {
+        return submissionHead >= 0 && submissionHead == indexOf(sequence);
     }
 
-    int submissionShard(long sequence) {
-        int index = indexOf(sequence);
-        return index < 0 ? -1 : submissionShards[index];
+    private boolean linkedForSubmission(int index) {
+        return index == submissionHead || previousSubmissionSlots[index] >= 0;
     }
 
-    OrderCommand submissionHead(int matcherShard) {
-        int index = submissionHeads[matcherShard];
-        return index < 0 ? null : pendingAt(index);
+    boolean hasSubmission(long sequence) {
+        int index = indexOf(sequence);
+        return index >= 0 && linkedForSubmission(index);
+    }
+
+    OrderCommand submissionHead() {
+        return submissionHead < 0 ? null : pendingAt(submissionHead);
     }
 
     OrderCommand firstDeferred() {
@@ -295,15 +283,13 @@ public final class OrderCommandQueue {
     }
 
     private void removeFromSubmissionOrder(int index) {
-        int shard = submissionShards[index];
-        if (shard < 0) return;
+        if (!linkedForSubmission(index)) return;
         int previous = previousSubmissionSlots[index];
         int next = nextSubmissionSlots[index];
-        if (previous < 0) submissionHeads[shard] = next;
+        if (previous < 0) submissionHead = next;
         else nextSubmissionSlots[previous] = next;
-        if (next < 0) submissionTails[shard] = previous;
+        if (next < 0) submissionTail = previous;
         else previousSubmissionSlots[next] = previous;
-        submissionShards[index] = -1;
         previousSubmissionSlots[index] = -1;
         nextSubmissionSlots[index] = -1;
     }
@@ -423,10 +409,10 @@ public final class OrderCommandQueue {
                                 + context.submittedMatcherShard()
                                 + " matchingResult="
                                 + (context.matchingResult() != null)
-                                + " completedLaneMask="
-                                + context.completedLaneMask()
-                                + " expectedLaneMask="
-                                + context.expectedLaneMask());
+                                + " accountCommitted="
+                                + context.accountCommitted()
+                                + " accountRequired="
+                                + context.accountRequired());
             context.clear();
             inFlight--;
         }
@@ -567,7 +553,6 @@ public final class OrderCommandQueue {
         private long previousOrderMaxAbsSeq;
         private int activeOrderInserts;
         private long candidateUser;
-        private long candidateUserLaneBit;
         private int candidateMatcherShard = -1;
         private boolean candidateRouted;
         private CoreMessage routedSource;
@@ -604,28 +589,20 @@ public final class OrderCommandQueue {
 
         public void resetCandidate(long userId) {
             candidateUser = userId;
-            candidateUserLaneBit = 0;
             candidateMatcherShard = -1;
             candidateRouted = false;
             routedSource = null;
         }
 
-        public void route(int matcherShard, long userLaneBit) {
-            CoreGuards.rejectIf(
-                    candidateUser <= 0 || matcherShard < 0 || userLaneBit == 0,
-                    "invalid ingress route");
+        public void route(int matcherShard) {
+            CoreGuards.rejectIf(candidateUser <= 0 || matcherShard < 0, "invalid ingress route");
             routedSource = decodedSource;
             candidateMatcherShard = matcherShard;
-            candidateUserLaneBit = userLaneBit;
             candidateRouted = true;
         }
 
         public int routeMatcherShard() {
             return candidateRouted ? candidateMatcherShard : -1;
-        }
-
-        public long routeUserLaneBit() {
-            return candidateRouted ? candidateUserLaneBit : 0;
         }
 
         public int conflictingPrefixSize() {

@@ -10,13 +10,12 @@ import java.util.concurrent.CompletableFuture;
 
 /** 一次强平执行、保险或 ADL 工作页的交接任务。Owner 固定候选和市场输入，Lane 读取计划事实，等待所有 Lane 后计算保险建议并编码有界页，不实际执行强平或赔付。 */
 final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.QueryResult>
-        implements AccountLaneCommand {
+        implements AccountTask {
     private final TradingCore owner;
     private final long commandCount;
-    final long laneMask;
     private final CoreLiquidationWorkView.Query requested;
     private final long[] ids;
-    private final int[] lanes, assetIds;
+    private final int[] assetIds;
     private final com.surprising.aeron.service.instrument.CoreInstrument[] instruments;
     private final CoreLiquidationWorkView.Resolution[] receipts;
     private final com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView[]
@@ -25,10 +24,8 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
     private final com.surprising.aeron.protocol.CoreProtocolModels.CoreRiskScanContinuation
             continuation;
     private final boolean sourceComplete;
-    private final CoreResultCode[] failures;
-    private final InsuranceAllocationPolicy.AllocationInputs[] claims;
-    private final java.util.concurrent.atomic.AtomicLong completed =
-            new java.util.concurrent.atomic.AtomicLong();
+    private CoreResultCode failure;
+    private InsuranceAllocationPolicy.AllocationInputs claims;
 
     LiquidationWorkQuery(
             TradingCore owner,
@@ -44,7 +41,6 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                 LiquidationQueries.continuation(
                         owner.accountBook(), owner.identities(), requested.purpose());
         ids = new long[count];
-        lanes = new int[ids.length];
         assetIds = new int[ids.length];
         instruments = new com.surprising.aeron.service.instrument.CoreInstrument[ids.length];
         receipts = new CoreLiquidationWorkView.Resolution[ids.length];
@@ -52,11 +48,6 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                 new com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView
                         [ids.length];
         marks = new com.surprising.aeron.service.market.MarkPrice[ids.length];
-        failures = new CoreResultCode[owner.accountBook().topology().accountLaneCount()];
-        claims =
-                new InsuranceAllocationPolicy.AllocationInputs
-                        [owner.accountBook().topology().accountLaneCount()];
-        long mask = 0;
         int index = 0;
         for (long liquidationId : candidates) {
             if (index == count) break;
@@ -67,22 +58,19 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
             marks[index] =
                     owner.accountBook()
                             .markPrice(owner.identities().findSymbolId(route.instrumentId()));
-            ids[index] = liquidationId;
-            lanes[index] = owner.accountBook().topology().accountLaneId(route.userId());
-            mask |= 1L << lanes[index++];
+            AccountBook.requireUserId(route.userId());
+            ids[index++] = liquidationId;
         }
-        laneMask = mask;
     }
 
     @Override
-    public void execute(AccountPartition lane) {
+    public void execute(AccountState lane) {
         try {
             owner.accountBook()
                     .readAccountLane(
                             lane,
                             owned -> {
                                 for (int index = 0; index < ids.length; index++) {
-                                    if (lanes[index] != owned.laneId()) continue;
                                     var value = owned.liquidation(ids[index]);
                                     if (value == null) continue;
                                     var purpose = requested.purpose();
@@ -151,8 +139,8 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                                 }
                                 if (requested.purpose()
                                         == CoreLiquidationWorkView.Purpose.INSURANCE)
-                                    claims[owned.laneId()] =
-                                            InsuranceAllocationPolicy.prepareLaneAllocations(
+                                    claims =
+                                            InsuranceAllocationPolicy.prepareAllocations(
                                                     owner.accountBook(),
                                                     ids,
                                                     assetIds,
@@ -160,22 +148,16 @@ final class LiquidationWorkQuery extends CompletableFuture<CoreQueryService.Quer
                                 return null;
                             });
         } catch (QueryTooLargeException tooLarge) {
-            failures[lane.laneId()] = CoreResultCode.QUERY_RESPONSE_TOO_LARGE;
+            failure = CoreResultCode.QUERY_RESPONSE_TOO_LARGE;
         } catch (IllegalArgumentException | ArithmeticException invalid) {
-            failures[lane.laneId()] = CoreResultCode.INVALID_COMMAND;
+            failure = CoreResultCode.INVALID_COMMAND;
         }
-        completed.getAndUpdate(mask -> mask | (1L << lane.laneId()));
-    }
-
-    public boolean ready() {
-        return completed.get() == laneMask;
     }
 
     public void apply(SystemFunds ledger) {
         CoreResponse response;
         try {
-            for (CoreResultCode failure : failures) {
-                if (failure == null) continue;
+            if (failure != null) {
                 complete(
                         CoreQueryService.QueryResult.encoded(
                                 new CoreResponse(

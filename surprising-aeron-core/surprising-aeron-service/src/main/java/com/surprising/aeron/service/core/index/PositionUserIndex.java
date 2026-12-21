@@ -27,18 +27,12 @@ public final class PositionUserIndex {
                 "position business index requires bound owner thread");
     }
 
-    // 按 Lane 保持整数用户列表有序， 在线续扫用二分查后继，避免每次复制装箱 TreeSet 或线性遍历哈希集合。
-    private final LaneTopology topology;
-    private final Map<String, LongArrayList[]> usersBySymbol = new HashMap<>();
+    // 按合约保持整数用户列表有序， 在线续扫用二分查后继，避免每次复制装箱 TreeSet 或线性遍历哈希集合。
+    private final Map<String, LongArrayList> usersBySymbol = new HashMap<>();
     private final Map<String, LongIntHashMap> positionCountsBySymbol = new HashMap<>();
 
     public PositionUserIndex(TradingCoreState state) {
-        this(state, CoreConfiguration.standaloneLaneTopology());
-    }
 
-    public PositionUserIndex(TradingCoreState state, LaneTopology topology) {
-        CoreGuards.rejectIf(topology == null, "lane topology is required");
-        this.topology = topology;
         rebuild(state);
     }
 
@@ -63,23 +57,8 @@ public final class PositionUserIndex {
 
     public long higherUserId(String instrumentId, long cursorUserId) {
         assertBusinessOwner();
-        LongArrayList[] lanes = usersBySymbol.get(InstrumentId.requireValid(instrumentId));
-        if (lanes == null) return 0;
-        long higher = 0;
-        for (LongArrayList users : lanes) {
-            long candidate = higherUserId(users, cursorUserId);
-            if (candidate != 0 && (higher == 0 || candidate < higher)) higher = candidate;
-        }
-        return higher;
-    }
-
-    public long higherUserId(String instrumentId, int accountLaneId, long cursorUserId) {
-        assertBusinessOwner();
-        CoreGuards.rejectIf(
-                accountLaneId < 0 || accountLaneId >= topology.accountLaneCount(),
-                "invalid Account Lane id");
-        LongArrayList[] lanes = usersBySymbol.get(InstrumentId.requireValid(instrumentId));
-        return lanes == null ? 0 : higherUserId(lanes[accountLaneId], cursorUserId);
+        var users = usersBySymbol.get(InstrumentId.requireValid(instrumentId));
+        return users == null ? 0 : higherUserId(users, cursorUserId);
     }
 
     private static long higherUserId(LongArrayList users, long cursorUserId) {
@@ -156,28 +135,19 @@ public final class PositionUserIndex {
     }
 
     private void add(String instrumentId, long userId) {
-        LongArrayList[] lanes =
-                usersBySymbol.computeIfAbsent(instrumentId, ignored -> newLaneLists());
-        LongArrayList users = lanes[topology.accountLaneId(userId)];
+        CoreGuards.rejectIf(userId <= 0, "userId must be positive");
+        var users = usersBySymbol.computeIfAbsent(instrumentId, ignored -> new LongArrayList());
         int index = users.binarySearch(userId);
         if (index >= 0) return;
         users.addAtIndex(-index - 1, userId);
     }
 
     private void remove(String instrumentId, long userId) {
-        LongArrayList[] lanes = usersBySymbol.get(instrumentId);
-        if (lanes == null) return;
-        LongArrayList users = lanes[topology.accountLaneId(userId)];
+        var users = usersBySymbol.get(instrumentId);
+        if (users == null) return;
+        CoreGuards.rejectIf(userId <= 0, "userId must be positive");
         int index = users.binarySearch(userId);
         if (index >= 0) users.removeAtIndex(index);
-        boolean empty = true;
-        for (LongArrayList lane : lanes) empty &= lane.isEmpty();
-        if (empty) usersBySymbol.remove(instrumentId);
-    }
-
-    private LongArrayList[] newLaneLists() {
-        LongArrayList[] lanes = new LongArrayList[topology.accountLaneCount()];
-        for (int laneId = 0; laneId < lanes.length; laneId++) lanes[laneId] = new LongArrayList();
-        return lanes;
+        if (users.isEmpty()) usersBySymbol.remove(instrumentId);
     }
 }

@@ -98,7 +98,7 @@ class CoreLiquidationLaneCheckTest {
             long beforeFunds = funds(core);
             var batch = ExecuteLiquidationBatchCommand.fromWork(work(core), 0, 0);
             CoreResponse result;
-            try (var guard = new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 result =
                         applied(
                                 core,
@@ -158,13 +158,10 @@ class CoreLiquidationLaneCheckTest {
                                 0);
                 // 该笔或该批强平的最终响应，稍后解码处理数量和失效动作数。
                 CoreResponse result;
-                // 执行前的 Lane 所有权交接代次，Owner 不应为读取账户而改变它。
-                long handoff =
-                        com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                Thread handoff =
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                 core.accountBook);
-                try (
-                /* 禁止独立 Lane 模式下 Owner 直接读取账户表的测试哨兵。 */ var guard =
-                        new OwnerAccountReadGuard(core.accountBook)) {
+                {
                     result =
                             applied(
                                     core,
@@ -173,8 +170,8 @@ class CoreLiquidationLaneCheckTest {
                                     TradingCommandCodec.encodeExecuteLiquidationBatch(batch));
                 }
                 assertThat(
-                                com.surprising.aeron.service.core.AccountLaneTestAccess
-                                        .handoffEpoch(core.accountBook))
+                                com.surprising.aeron.service.core.CoreStateTestFixtures
+                                        .accountOwner(core.accountBook))
                         .isEqualTo(handoff);
                 // 批执行返回的动作及撤单统计，用来核对预算、待处理项或过期动作数。
                 var summary = CoreLiquidationBatchResultCodec.decode(result.data());
@@ -213,9 +210,7 @@ class CoreLiquidationLaneCheckTest {
             var before = core.tradingState();
             // 该笔或该批强平的最终响应，稍后解码处理数量和失效动作数。
             CoreResponse result;
-            try (
-            /* 禁止独立 Lane 模式下 Owner 直接读取账户表的测试哨兵。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 result =
                         applied(
                                 core,
@@ -250,29 +245,24 @@ class CoreLiquidationLaneCheckTest {
             var instrument = core.accountBook.instrument("1");
             // 用户 1 净持仓的整数键，所属 Lane 会在这个位置把风险状态改为正常。
             long key = core.identities.findPositionKeyValue(1, instrument, CorePositionSide.NET);
-            core.accountBook.dispatchControlLanes(
-                    core.accountBook
-                            .topology()
-                            .accountLaneMask(1), /* 当前被派发的账户 Lane，回调内只按已准备的持仓键修改该用户风险。 */
-                    ignored -> {
-                        // 所属 Lane 读取的原风险记录，保留身份和价格序号，把捕获的风险比例改为正常范围。
-                        var risk = core.accountBook.riskSnapshot(key);
-                        core.accountBook.putRiskSnapshot(
-                                key,
-                                new RiskMarginCalculator.Snapshot(
-                                        risk.userId(),
-                                        risk.symbolId(),
-                                        risk.positionSide(),
-                                        risk.priceSequence(),
-                                        risk.equityUnits(),
-                                        risk.unrealizedPnlUnits(),
-                                        risk.maintenanceMarginUnits(),
-                                        0));
-                        return null;
-                    });
+            core.accountBook.dispatchControl(() -> {
+                var risk = core.accountBook.riskSnapshot(key);
+                core.accountBook.putRiskSnapshot(
+                        key,
+                        new RiskMarginCalculator.Snapshot(
+                                risk.userId(),
+                                risk.symbolId(),
+                                risk.positionSide(),
+                                risk.priceSequence(),
+                                risk.equityUnits(),
+                                risk.unrealizedPnlUnits(),
+                                risk.maintenanceMarginUnits(),
+                                0));
+                return null;
+            });
             // 等待测试风险修改回调完成的单调时钟截止值，最多等五秒。
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            while (!core.accountBook.pollControlLanes()) {
+            while (!core.accountBook.pollControl()) {
                 if (System.nanoTime() >= deadline)
                     throw new AssertionError("risk fixture Lane timeout");
                 Thread.onSpinWait();
@@ -280,9 +270,7 @@ class CoreLiquidationLaneCheckTest {
             core.accountBook.clearCommittedChanges(core.identities);
             // 执行过期或失效强平前的业务状态，后续比较账户、订单与账本不变。
             var before = core.tradingState();
-            try (
-            /* 禁止独立 Lane 模式下 Owner 直接读取账户表的测试哨兵。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 applied(
                         core,
                         CoreMessageType.EXECUTE_LIQUIDATION_BATCH,
@@ -327,9 +315,7 @@ class CoreLiquidationLaneCheckTest {
                             action.triggerPriceSequence(),
                             action.executionPriceTicks(),
                             0);
-            try (
-            /* 禁止独立 Lane 模式下 Owner 直接读取账户表的测试哨兵。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 // 当前查询或命令得到的最终响应，调用方核对业务状态和结果数据。
                 var response =
                         apply(
@@ -436,9 +422,7 @@ class CoreLiquidationLaneCheckTest {
      * @param core 正在接受测试订单、行情、强平或查询的交易运行时
      */
     private void cancelRemainingOrders(TradingCore core) throws Exception {
-        try (
-        /* 禁止独立 Lane 模式下 Owner 直接读取账户表的测试哨兵。 */ var guard =
-                new OwnerAccountReadGuard(core.accountBook)) {
+        {
             for (long /* 当前准备或撤销挂单的测试用户，资金守恒汇总时表示当前累计的账户。 */ user : new long[] {1, 7})
                 for (/* 每个目标用户两笔只减仓挂单中的下标，用来生成并再次定位固定订单编号。 */ int index = 0; index < 2; index++)
                     applied(

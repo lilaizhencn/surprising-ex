@@ -103,31 +103,18 @@ class CoreAlgoLaneQueryTest {
                             OperationalQueries.algoOrder(cold, 503));
             core.activate();
             var alias = state.algoOrders().get(501L).clientAlgoOrderId();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    core.accountBook(),
-                                    1,
-                                    () -> core.accountBook().hasAlgoClient(1, alias)))
-                    .isTrue();
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    core.accountBook(),
-                                    7,
-                                    () -> core.accountBook().hasAlgoClient(7, alias)))
-                    .isFalse();
+            assertThat(core.accountBook().hasAlgoClient(1, alias)).isTrue();
+            assertThat(core.accountBook().hasAlgoClient(7, alias)).isFalse();
             assertThat(core.activeOrderIndex().activeOrderRoute(102)).isNull();
             assertThat(core.activeOrderIndex().activeOrderRoute(104)).isNull();
-            // 查询前账户所有权交接计数，查询后不能因 Owner 读账户而增加。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook);
             assertThat(
                             java.util.Arrays.stream(AccountBook.class.getDeclaredFields())
                                     .map(java.lang.reflect.Field::getName))
                     .doesNotContain("publishedAlgoOrders");
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询只能在所属 Lane 读取。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(query(core, 0, 0, "", 0, 10).data())
                         .isEqualTo(CoreAlgoOrderCodec.encodeList(expected));
                 assertThat(CoreAlgoOrderCodec.decodeList(query(core, 1, 0, "", 0, 10).data()))
@@ -160,7 +147,7 @@ class CoreAlgoLaneQueryTest {
                 assertThat(partial.activeChildOrderCount()).isOne();
             }
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook))
                     .isEqualTo(handoff);
             assertThat(core.tradingState()).isEqualTo(state);
@@ -174,9 +161,7 @@ class CoreAlgoLaneQueryTest {
         try (
         /* 本用例激活的在线核心，查询结果必须通过所属 Lane 返回，结束时释放工作资源。 */ var core = initial(preparedState(false))) {
             core.activate();
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询只能在所属 Lane 读取。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(CoreAlgoOrderCodec.decodeList(query(core, 0, 999, "", 0, 10).data()))
                         .isEmpty();
                 assertThat(CoreAlgoOrderCodec.decodeList(query(core, 99, 0, "", 0, 10).data()))
@@ -198,9 +183,7 @@ class CoreAlgoLaneQueryTest {
         try (
         /* 本用例激活的在线核心，查询结果必须通过所属 Lane 返回，结束时释放工作资源。 */ var core = initial(preparedState(true))) {
             core.activate();
-            try (
-            /* 阻止 Owner 越界读取活动账户的测试守卫，查询只能在所属 Lane 读取。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 // 跨两个父单列举的查询，合计子单扫描项超限。
                 var request = message(CoreAlgoOrderCodec.encodeQuery(0, 0, "", 0, 10));
                 assertThat(core.requiresOwnerLaneAccessForPreparation(request)).isFalse();

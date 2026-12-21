@@ -64,7 +64,7 @@ public final class CoreFaultAgent {
                                                                                                 "finishOrderBatch")
                                                                                 || method.methodName()
                                                                                         .equalsString(
-                                                                                                "initializeOrderBatchLaneContext"))
+                                                                                                "initializeOrderBatchCommit"))
                                                                 || snapshot
                                                                         && method.methodName()
                                                                                 .equalsString(

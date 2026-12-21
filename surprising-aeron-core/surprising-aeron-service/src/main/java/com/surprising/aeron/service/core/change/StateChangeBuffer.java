@@ -282,125 +282,69 @@ public class StateChangeBuffer<V> {
         }
     }
 
-    /**
-     * Owner 按有序提交边界接管 Lane 变化的视图。不同账户分区先保留各自物理缓冲，同 Lane 后续结果或 Owner 直接更新才合并。同一实体只能由所属 Lane
-     * 提供，最后更新覆盖旧值。返回值和迭代器都受当前缓冲租约约束，不是永久快照。
-     */
+    /** 按提交顺序接管变化。第一次接管交换存储，直接写入前先冻结可能借用的值。 */
     public static final class OwnerIndexed<V, I> {
         private final Indexed<V, I> direct;
-        private final Indexed<V, I>[] lanes;
-        private long laneMask;
+        private Indexed<V, I> retained;
 
-        public @SuppressWarnings("unchecked") OwnerIndexed(Indexed<V, I> direct) {
+        public OwnerIndexed(Indexed<V, I> direct) {
             this.direct = direct;
-            lanes = new Indexed[Long.SIZE];
         }
 
-        public void adopt(int laneId, Indexed<V, I> source) {
-            CoreGuards.rejectIf(laneId < 0 || laneId >= lanes.length, "invalid change Lane");
+        public void adopt(Indexed<V, I> source) {
             if (source.isEmpty()) return;
             if (!direct.isEmpty()) {
                 source.drainIndexedTo(direct);
                 return;
             }
-            var target = lanes[laneId];
-            if (target == null) lanes[laneId] = target = source.emptyLike();
-            if (target.isEmpty()) target.swapWith(source);
-            else source.drainIndexedTo(target);
-            laneMask |= 1L << laneId;
+            if (retained == null) retained = source.emptyLike();
+            if (retained.isEmpty()) retained.swapWith(source);
+            else source.drainIndexedTo(retained);
         }
 
         public void put(long key, V value) {
-            // 新值可能借自保留 Lane 的发布槽，先按 direct 的规则保存，再释放源，旧键不得覆盖新值。
             direct.put(key, value);
-            consolidateExcept(key);
+            if (retained == null || retained.isEmpty()) return;
+            for (int slot = 0; slot < retained.size(); slot++) {
+                long previousKey = retained.keyAt(slot);
+                if (previousKey != key)
+                    direct.putIndexed(
+                            previousKey,
+                            retained.valueAt(slot),
+                            retained.hasPreparedAt(slot),
+                            retained.preparedAt(slot));
+            }
+            retained.clear();
         }
 
-        private void consolidateExcept(long replacementKey) {
-            long remaining = laneMask;
-            while (remaining != 0) {
-                int lane = Long.numberOfTrailingZeros(remaining);
-                remaining &= remaining - 1;
-                var source = lanes[lane];
-                for (int slot = 0; slot < source.size(); slot++) {
-                    long key = source.keyAt(slot);
-                    if (key != replacementKey)
-                        direct.putIndexed(
-                                key,
-                                source.valueAt(slot),
-                                source.hasPreparedAt(slot),
-                                source.preparedAt(slot));
-                }
-                source.clear();
-            }
-            laneMask = 0;
+        public Indexed<V, I> buffer() {
+            return retained != null && !retained.isEmpty() ? retained : direct;
         }
 
         public V get(long key) {
-            int slot = direct.indexOf(key);
-            if (slot >= 0) return direct.valueAt(slot);
-            long remaining = laneMask;
-            while (remaining != 0) {
-                int lane = Long.numberOfTrailingZeros(remaining);
-                remaining &= remaining - 1;
-                slot = lanes[lane].indexOf(key);
-                if (slot >= 0) return lanes[lane].valueAt(slot);
-            }
-            return null;
+            return buffer().get(key);
         }
 
         public boolean containsKey(long key) {
-            if (direct.indexOf(key) >= 0) return true;
-            long remaining = laneMask;
-            while (remaining != 0) {
-                int lane = Long.numberOfTrailingZeros(remaining);
-                remaining &= remaining - 1;
-                if (lanes[lane].indexOf(key) >= 0) return true;
-            }
-            return false;
+            return buffer().containsKey(key);
         }
 
         public boolean isEmpty() {
-            return laneMask == 0 && direct.isEmpty();
-        }
-
-        public Indexed<V, I> directBuffer() {
-            return direct;
-        }
-
-        public long retainedLaneMask() {
-            return laneMask;
-        }
-
-        public Indexed<V, I> laneBuffer(int laneId) {
-            return lanes[laneId];
+            return buffer().isEmpty();
         }
 
         public void forEach(
                 org.eclipse.collections.api.block.procedure.primitive.LongObjectProcedure<V>
                         consumer) {
-            direct.forEach(consumer);
-            long remaining = laneMask;
-            while (remaining != 0) {
-                int lane = Long.numberOfTrailingZeros(remaining);
-                remaining &= remaining - 1;
-                lanes[lane].forEach(consumer);
-            }
+            buffer().forEach(consumer);
         }
 
         public org.eclipse.collections.api.iterator.LongIterator longIterator() {
+            var current = buffer();
             return new org.eclipse.collections.api.iterator.LongIterator() {
-                long remaining = laneMask;
-                Indexed<V, I> current = direct;
                 int offset;
 
                 public boolean hasNext() {
-                    while (offset == current.size() && remaining != 0) {
-                        int lane = Long.numberOfTrailingZeros(remaining);
-                        remaining &= remaining - 1;
-                        current = lanes[lane];
-                        offset = 0;
-                    }
                     return offset < current.size();
                 }
 
@@ -412,14 +356,7 @@ public class StateChangeBuffer<V> {
         }
 
         public void clear() {
-            direct.clear();
-            long remaining = laneMask;
-            while (remaining != 0) {
-                int lane = Long.numberOfTrailingZeros(remaining);
-                remaining &= remaining - 1;
-                lanes[lane].clear();
-            }
-            laneMask = 0;
+            buffer().clear();
         }
     }
 

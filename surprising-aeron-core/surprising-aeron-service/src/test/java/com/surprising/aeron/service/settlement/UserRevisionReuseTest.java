@@ -5,11 +5,11 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CorePositionMode;
 import com.surprising.aeron.service.account.AccountCommandService;
 import com.surprising.aeron.service.account.AccountLaneTestAccess;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.account.UserAccount;
 import com.surprising.aeron.service.core.AccountBook;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
-import com.surprising.aeron.service.core.change.LaneCommitTestAccess;
+import com.surprising.aeron.service.core.change.AccountCommit;
+import com.surprising.aeron.service.core.change.AccountCommitTestAccess;
 import com.surprising.aeron.service.core.change.StateChangeBuffer;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.product.api.ProductLine;
@@ -96,7 +96,7 @@ class UserRevisionReuseTest {
     @EnumSource(ProductLine.class)
     void coalescedSettlementKeepsAuthorityAndEarlierCommandReceipt(ProductLine product) {
         // 当前测试线程或控制回调受控持有的账户 Lane。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
         var authority = new UserAccount(product, 7, 3, CorePositionMode.ONE_WAY).laneValue();
@@ -111,11 +111,11 @@ class UserRevisionReuseTest {
         changes.applyUserRevisions(lane);
         assertThat(lane.user(7)).isSameAs(authority);
         assertThat(authority.revision()).isEqualTo(8);
-        assertThat(LaneCommitTestAccess.user(changes.laneDelta(), 7).revision()).isEqualTo(8);
+        assertThat(AccountCommitTestAccess.user(changes.laneDelta(), 7).revision()).isEqualTo(8);
         assertThat(earlier.get(7).revision()).isEqualTo(3);
         assertThat(changes.userRevisionDeltas.isEmpty()).isTrue();
         authority.withState(9, CorePositionMode.HEDGE);
-        assertThat(LaneCommitTestAccess.user(changes.laneDelta(), 7).revision()).isEqualTo(8);
+        assertThat(AccountCommitTestAccess.user(changes.laneDelta(), 7).revision()).isEqualTo(8);
     }
 
     /** 捕获四十用户前值促使缓冲扩容，更新权威用户后再次捕获不得覆盖最早前值或原权威引用，原本不存在的用户也要保留存在标记。 */
@@ -145,7 +145,7 @@ class UserRevisionReuseTest {
     @Test
     void failedRevisionTraversalReleasesItsReceiptBeforeTheNextCommand() {
         // 当前测试线程或控制回调受控持有的账户 Lane。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 修订已达到 long 上限的 Lane 用户权威值。
         var overflowing =
@@ -163,7 +163,7 @@ class UserRevisionReuseTest {
                 .isInstanceOf(ArithmeticException.class);
         assertThat(lane.user(7)).isSameAs(overflowing);
         assertThat(overflowing.revision()).isEqualTo(Long.MAX_VALUE);
-        assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDelta())).isTrue();
+        assertThat(AccountCommitTestAccess.usersEmpty(failed.laneDelta())).isTrue();
         assertThat(failed.userRevisionDeltas.get(7)).isEqualTo(1);
 
         AccountLaneTestAccess.users(lane).put(8, new UserAccount(8).laneValue());
@@ -172,9 +172,9 @@ class UserRevisionReuseTest {
         next.addUserRevision(8, 3);
         next.applyUserRevisions(lane);
         assertThat(lane.user(8).revision()).isEqualTo(3);
-        assertThat(LaneCommitTestAccess.user(next.laneDelta(), 8).revision()).isEqualTo(3);
+        assertThat(AccountCommitTestAccess.user(next.laneDelta(), 8).revision()).isEqualTo(3);
         assertThat(next.userRevisionDeltas.isEmpty()).isTrue();
-        assertThat(LaneCommitTestAccess.usersEmpty(failed.laneDelta())).isTrue();
+        assertThat(AccountCommitTestAccess.usersEmpty(failed.laneDelta())).isTrue();
     }
 
     /** 分别制造调用前修订算术溢出、负修订及空模式输入，要求原 Lane 权威用户修订与模式不变。 */
@@ -215,11 +215,11 @@ class UserRevisionReuseTest {
             // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
             var authority = new UserAccount(7).laneValue();
             // 保存用户修订三后值并传给实时边界的 Lane 提交收据，随后测试会清空并复用它。
-            var changes = new AccountPartitionCommit.Delta();
+            var changes = new AccountCommit.Delta();
             authority.withState(3, CorePositionMode.HEDGE);
             changes.putUser(7, authority);
             authority.withState(4, CorePositionMode.ONE_WAY);
-            changes.recordControlChanges(accountBook, 0);
+            changes.recordControlChanges(accountBook);
             changes.clear();
             changes.putUser(7, authority);
             authority.withState(5, CorePositionMode.HEDGE);
@@ -257,53 +257,48 @@ class UserRevisionReuseTest {
             accountBook.clearChangedKeys();
 
             // 用户七所属账户 Lane 编号，只把实际回滚测试派发到此分区。
-            int laneId = accountBook.topology().accountLaneId(7);
-            accountBook.dispatchControlLanes(
-                    1L << laneId, /* 控制回调提供的 Lane 编号，本测试用当前命令作用域访问，不读取此参数。 */
-                    ignored -> {
-                        // 当前测试线程或控制回调受控持有的账户 Lane。
-                        var lane = accountBook.currentLaneCommandScope();
-                        accountBook.setUserState(7, 3, CorePositionMode.ONE_WAY);
-                        accountBook.accountRollback().clearNonBalanceImages();
-                        // 当前场景的 Lane 权威用户，同一 Lane 的修订更新可原位进行。
-                        var authority = lane.user(7);
-                        accountBook.setUserState(7, 4, CorePositionMode.HEDGE);
-                        accountBook.setUserState(7, 5, CorePositionMode.HEDGE);
-                        assertThat(lane.user(7)).isSameAs(authority);
-                        accountBook.accountRollback().restoreLane(lane);
-                        assertThat(lane.user(7)).isSameAs(authority);
-                        assertThat(authority.revision()).isEqualTo(3);
-                        assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
-                        accountBook.accountRollback().clearNonBalanceImages();
-                        // 把用户从单向切为双向的业务命令，第二次相同模式应返回未变化。
-                        var switchMode =
-                                new com.surprising.aeron.protocol.CoreProtocolModels
-                                        .UpdatePositionModeCommand(CorePositionMode.HEDGE);
-                        assertThat(
-                                        AccountCommandService.updateAccountPositionMode(
-                                                accountBook, 7, switchMode))
-                                .isTrue();
-                        assertThat(
-                                        AccountCommandService.updateAccountPositionMode(
-                                                accountBook, 7, switchMode))
-                                .isFalse();
-                        assertThat(authority.revision()).isEqualTo(4);
-                        accountBook.accountRollback().restoreLane(lane);
-                        assertThat(authority.revision()).isEqualTo(3);
-                        assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
-                        accountBook.accountRollback().clearNonBalanceImages();
-                        // 逐步寻找与用户七同 Lane、且原本不存在的新用户编号。
-                        long absentUser = 8;
-                        while (accountBook.topology().accountLaneId(absentUser) != laneId)
-                            absentUser++;
-                        accountBook.setUserState(absentUser, 1, CorePositionMode.HEDGE);
-                        accountBook.accountRollback().restoreLane(lane);
-                        assertThat(lane.user(absentUser)).isNull();
-                        return null;
-                    });
+            int laneId = 0;
+            accountBook.dispatchControl(() -> {
+                var lane = accountBook.currentAccountCommandScope();
+                accountBook.setUserState(7, 3, CorePositionMode.ONE_WAY);
+                accountBook.accountRollback().clearNonBalanceImages();
+
+                var authority = lane.user(7);
+                accountBook.setUserState(7, 4, CorePositionMode.HEDGE);
+                accountBook.setUserState(7, 5, CorePositionMode.HEDGE);
+                assertThat(lane.user(7)).isSameAs(authority);
+                accountBook.accountRollback().restoreLane(lane);
+                assertThat(lane.user(7)).isSameAs(authority);
+                assertThat(authority.revision()).isEqualTo(3);
+                assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
+                accountBook.accountRollback().clearNonBalanceImages();
+
+                var switchMode =
+                        new com.surprising.aeron.protocol.CoreProtocolModels
+                                .UpdatePositionModeCommand(CorePositionMode.HEDGE);
+                assertThat(
+                                AccountCommandService.updateAccountPositionMode(
+                                        accountBook, 7, switchMode))
+                        .isTrue();
+                assertThat(
+                                AccountCommandService.updateAccountPositionMode(
+                                        accountBook, 7, switchMode))
+                        .isFalse();
+                assertThat(authority.revision()).isEqualTo(4);
+                accountBook.accountRollback().restoreLane(lane);
+                assertThat(authority.revision()).isEqualTo(3);
+                assertThat(authority.positionMode()).isEqualTo(CorePositionMode.ONE_WAY);
+                accountBook.accountRollback().clearNonBalanceImages();
+
+                long absentUser = 8;
+                accountBook.setUserState(absentUser, 1, CorePositionMode.HEDGE);
+                accountBook.accountRollback().restoreLane(lane);
+                assertThat(lane.user(absentUser)).isNull();
+                return null;
+            });
             // 等待真实 Lane 回滚及其断言完成的五秒单调时钟截止时间。
             long deadline = System.nanoTime() + 5_000_000_000L;
-            while (!accountBook.pollControlLanes()) {
+            while (!accountBook.pollControl()) {
                 if (System.nanoTime() > deadline)
                     throw new AssertionError("user rollback command timed out");
                 Thread.onSpinWait();

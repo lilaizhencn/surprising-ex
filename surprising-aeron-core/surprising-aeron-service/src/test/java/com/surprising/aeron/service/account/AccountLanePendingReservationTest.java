@@ -13,7 +13,7 @@ class AccountLanePendingReservationTest {
     @Test
     void completedUsersLeaveNoEntriesAndAssetsReuseTheirTables() throws Exception {
         // 当前线程持有的独立测试 Lane，直接维护预留权威表及待完成索引。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 读取分资产待完成金额表的反射字段。
         var field = AccountExposureIndex.class.getDeclaredField("pendingReservedUnitsByAsset");
@@ -51,7 +51,7 @@ class AccountLanePendingReservationTest {
     @Test
     void assetMigrationOverflowAndReverseReplacementPreserveOtherReservations() {
         // 当前线程持有的独立测试 Lane，直接维护预留权威表及待完成索引。
-        var lane = new AccountPartition(0, 256);
+        var lane = new AccountState(0, 256);
         lane.assertOwner();
         // 用户七在资产零上待完成的四十单位预留。
         var previous = CoreStateTestFixtures.reservation(1, 7, 0, 40);

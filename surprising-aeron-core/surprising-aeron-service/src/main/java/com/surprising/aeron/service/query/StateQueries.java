@@ -20,7 +20,7 @@ public final class StateQueries {
 
     public static UserQueryResult userState(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             IdIndex identities,
             long userId,
             boolean hashOnly) {
@@ -117,7 +117,7 @@ public final class StateQueries {
 
     public static OrderQueryResult orderState(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             IdIndex identities,
             long orderId,
             boolean hashOnly) {
@@ -160,7 +160,7 @@ public final class StateQueries {
 
     public static OrderQueryResult clientOrderState(
             AccountBook accountBook,
-            AccountPartition lane,
+            AccountState lane,
             IdIndex identities,
             long userId,
             String clientOrderId) {

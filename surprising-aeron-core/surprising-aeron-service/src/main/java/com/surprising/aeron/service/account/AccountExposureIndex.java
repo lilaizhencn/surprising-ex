@@ -4,7 +4,7 @@ import com.surprising.aeron.model.CoreStateModels.CoreLeverageKey;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.LeverageLookup;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
+import com.surprising.aeron.service.core.change.AccountCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderCheckService.OrderCheckSummary;
@@ -17,9 +17,9 @@ import org.eclipse.collections.impl.list.mutable.primitive.LongArrayList;
 import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
-/** 账户分片的活跃订单敞口统计、预留待完成计数、持仓分组索引及用户分页游标。从活跃订单增量维护准入需要的数量和模式条数，避免逐次扫描订单。 */
+/** 账户的活跃订单敞口统计、预留待完成计数、持仓分组索引及用户分页游标。从活跃订单增量维护准入需要的数量和模式条数，避免逐次扫描订单。 */
 public final class AccountExposureIndex {
-    private final AccountPartition lane;
+    private final AccountState lane;
     int orderCheckIndexCapacity = 2;
     final LongObjectHashMap<org.agrona.collections.LongHashSet> activeOrderIdsByUser;
     final LongObjectHashMap<org.agrona.collections.LongHashSet> reservationIdsByUser;
@@ -37,7 +37,7 @@ public final class AccountExposureIndex {
     private final OrderCheckSummary summary = new OrderCheckSummary();
     int symbolId;
 
-    AccountExposureIndex(AccountPartition lane, int initialEntityCapacity) {
+    AccountExposureIndex(AccountState lane, int initialEntityCapacity) {
         this.lane = lane;
         this.activeOrderIdsByUser = new LongObjectHashMap<>(initialEntityCapacity);
         this.reservationIdsByUser = new LongObjectHashMap<>(initialEntityCapacity);
@@ -339,7 +339,7 @@ public final class AccountExposureIndex {
     }
 }
 
-/** 与热订单、余额、预留和持仓分开的冷业务表与本分片复用工作状态集合。仍由同一分片线程或受控读取边界持有，不额外引入锁、线程或第二份资金状态。 */
+/** 与热订单、余额、预留和持仓分开的冷业务表与复用工作状态集合。仍由Owner或受控读取边界持有，不额外引入锁、线程或第二份资金状态。 */
 final class LaneColdState {
     static final java.lang.invoke.VarHandle METRIC_REVISION = metricField("revision");
     static final java.lang.invoke.VarHandle METRIC_APPLIED = metricField("appliedSequence");
@@ -355,7 +355,7 @@ final class LaneColdState {
         try {
             OWNER =
                     java.lang.invoke.MethodHandles.lookup()
-                            .findVarHandle(AccountPartition.class, "owner", Thread.class);
+                            .findVarHandle(AccountState.class, "owner", Thread.class);
         } catch (ReflectiveOperationException failure) {
             throw new ExceptionInInitializerError(failure);
         }
@@ -364,13 +364,13 @@ final class LaneColdState {
     private static java.lang.invoke.VarHandle metricField(String name) {
         try {
             return java.lang.invoke.MethodHandles.lookup()
-                    .findVarHandle(AccountPartition.class, name, long.class);
+                    .findVarHandle(AccountState.class, name, long.class);
         } catch (ReflectiveOperationException failure) {
             throw new ExceptionInInitializerError(failure);
         }
     }
 
-    private final AccountPartition lane;
+    private final AccountState lane;
     final LongObjectHashMap<RiskScanner.LiquidationOrder> liquidations = new LongObjectHashMap<>();
     final LongObjectHashMap<IntObjectHashMap<LongObjectHashMap<Long>>> activeLiquidationIndex =
             new LongObjectHashMap<>();
@@ -389,7 +389,7 @@ final class LaneColdState {
     RiskScanner.LiquidationBatch riskLiquidationBatch;
     final LeverageLookup leverageLookup = new LeverageLookup();
     final IdIndex.LookupScratch identityLookupScratch = new IdIndex.LookupScratch();
-    AccountPartitionCommit.Delta userRevisionChanges;
+    AccountCommit.Delta userRevisionChanges;
     final org.eclipse.collections.api.block.procedure.primitive.LongLongProcedure
             advanceUserRevision;
     final DerivativeTradeSettlementService.DerivativeSettlementAccumulator
@@ -412,7 +412,7 @@ final class LaneColdState {
             new org.agrona.concurrent.OneToOneConcurrentArrayQueue<>(4_096);
     final java.util.ArrayDeque<Order> reusableOrders = new java.util.ArrayDeque<>();
 
-    LaneColdState(AccountPartition lane) {
+    LaneColdState(AccountState lane) {
         this.lane = lane;
         this.advanceUserRevision = this.lane::advanceUserRevision;
     }

@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.processors.journaling.ISerializationProcessor.SerializedModuleType;
@@ -10,7 +10,7 @@ import java.util.*;
 /** 原生订单簿快照清单，配对产品线、拓扑、Core 水位与业务哈希、引擎哈希、注册表和序列化模块。账户和原生订单簿的逐项核对仍由恢复引擎负责。 */
 public record OrderBookSnapshot(
         ProductLine productLine,
-        LaneTopology topology,
+        CoreCapacities topology,
         long snapshotId,
         long coreSequence,
         long matcherSequence,

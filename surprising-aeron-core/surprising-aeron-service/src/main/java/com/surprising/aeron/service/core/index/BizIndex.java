@@ -45,10 +45,8 @@ public final class BizIndex {
         adlPositions.bindBusinessOwner(thread);
     }
 
-    public void applySettlementPositions(
-            TradeSettlementChanges changes, long laneMask, IdIndex identities) {
-        CoreGuards.rejectIf(laneMask != 0 && laneMask != 1, "invalid settlement lane mask");
-        if (laneMask != 0) applyPositions(changes.laneDelta().positions(), identities, null);
+    public void applySettlementPositions(TradeSettlementChanges changes, IdIndex identities) {
+        applyPositions(changes.laneDelta().positions(), identities, null);
     }
 
     public void applyPositions(
@@ -97,13 +95,7 @@ public final class BizIndex {
             StateChangeBuffer.OwnerIndexed<Position, Position.IndexValue> positions,
             IdIndex identities,
             PositionUndo undo) {
-        applyPositions(positions.directBuffer(), identities, undo);
-        long remaining = positions.retainedLaneMask();
-        while (remaining != 0) {
-            int lane = Long.numberOfTrailingZeros(remaining);
-            remaining &= remaining - 1;
-            applyPositions(positions.laneBuffer(lane), identities, undo);
-        }
+        applyPositions(positions.buffer(), identities, undo);
     }
 
     /** 尚未发布控制范围的持仓原值记录，平行数组只复制必要字段。 */

@@ -4,7 +4,7 @@ import static com.surprising.aeron.service.matcher.MatcherEventFixtures.trade;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.exception.CoreStateRejectedException;
 import com.surprising.aeron.model.CoreLiquidationState;
 import com.surprising.aeron.model.CoreOrderState;
@@ -239,12 +239,12 @@ class CorePerpetualFinancialMatrixTest {
                 reducer.applyFundingWithFacts(marked, command);
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         IdIndex identities = new IdIndex();
-        var topology = new com.surprising.aeron.config.LaneTopology(4096, 4096, 4096);
+        var topology = new com.surprising.aeron.config.CoreCapacities(4096, 4096, 4096);
         try (
         /* 本次验证直接转换或异步控制使用的投影运行时 */ AccountBook accountBook =
                 SnapshotLoader.loadSnapshot(marked, identities, topology)) {
-            assertThat(accountBook.topology().accountLaneId(USER_ID))
-                    .isEqualTo(accountBook.topology().accountLaneId(SECOND_MAKER_ID));
+            assertThat(accountBook.readableAccountsForUser(USER_ID))
+                    .isSameAs(accountBook.readableAccountsForUser(SECOND_MAKER_ID));
             // 直接资金费处理返回的支付事实和进度，不是另一个运行时快照
             FundingSettlementService.FundingResult actual =
                     RuntimePerpetualFundingFixture.applyRuntime(
@@ -359,16 +359,17 @@ class CorePerpetualFinancialMatrixTest {
         var expected = reducer.applyFundingWithFacts(marked, command);
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         var topology =
-                new LaneTopology(
-                        LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        assertThat(topology.accountLaneId(USER_ID))
-                .isEqualTo(topology.accountLaneId(SECOND_MAKER_ID));
-        var identities = new IdIndex(topology);
+                new CoreCapacities(
+                        CoreCapacities.DEFAULT_MATCHER_WINDOW_SIZE,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY);
+
+        var identities = new IdIndex();
         try (
         /* 本次验证直接转换或异步控制使用的投影运行时 */ var accountBook =
                 SnapshotLoader.loadSnapshot(marked, identities, topology)) {
+            assertThat(accountBook.accountsForUser(USER_ID))
+                    .isSameAs(accountBook.accountsForUser(SECOND_MAKER_ID));
             accountBook.bindLedgerPositionOwner();
             // 在原 System Ledger 作用域内准备的资金费续步工作
             var work =
@@ -415,11 +416,11 @@ class CorePerpetualFinancialMatrixTest {
         var command = new ApplyFundingCommand(701, SYMBOL, 100_000);
         var expected = reducer.applyFundingWithFacts(marked, command);
         var topology =
-                new LaneTopology(
-                        LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        var identities = new IdIndex(topology);
+                new CoreCapacities(
+                        CoreCapacities.DEFAULT_MATCHER_WINDOW_SIZE,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY);
+        var identities = new IdIndex();
         try (var accountBook = SnapshotLoader.loadSnapshot(marked, identities, topology)) {
             // 本例先完成选页，再激活线程，才能只阻塞资金记账，不把用户选页也挡在满队列后。
             var work =
@@ -470,16 +471,17 @@ class CorePerpetualFinancialMatrixTest {
         TradingCoreState expected = reducer.executeLiquidation(marked, execute);
         // 本次运行时投影独用的整数身份表，物化与对照使用同一份
         var topology =
-                new LaneTopology(
-                        LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        assertThat(topology.accountLaneId(USER_ID))
-                .isEqualTo(topology.accountLaneId(SECOND_MAKER_ID));
-        var identities = new IdIndex(topology);
+                new CoreCapacities(
+                        CoreCapacities.DEFAULT_MATCHER_WINDOW_SIZE,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY);
+
+        var identities = new IdIndex();
         try (
         /* 本次验证直接转换或异步控制使用的投影运行时 */ var accountBook =
                 SnapshotLoader.loadSnapshot(marked, identities, topology)) {
+            assertThat(accountBook.accountsForUser(USER_ID))
+                    .isSameAs(accountBook.accountsForUser(SECOND_MAKER_ID));
             accountBook.bindLedgerPositionOwner();
             // 按原账户及账本路径准备的可轮询强平执行工作
             var execution =
@@ -580,14 +582,15 @@ class CorePerpetualFinancialMatrixTest {
                                     action.executionPriceTicks(),
                                     batch.liquidationFeeRatePpm()));
         var topology =
-                new LaneTopology(
-                        LaneTopology.DEFAULT_MATCHER_WINDOW_SIZE,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY,
-                        LaneTopology.DEFAULT_QUEUE_CAPACITY);
-        assertThat(topology.accountLaneId(USER_ID))
-                .isEqualTo(topology.accountLaneId(SECOND_MAKER_ID));
-        var identities = new IdIndex(topology);
+                new CoreCapacities(
+                        CoreCapacities.DEFAULT_MATCHER_WINDOW_SIZE,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY,
+                        CoreCapacities.DEFAULT_QUEUE_CAPACITY);
+
+        var identities = new IdIndex();
         try (var accountBook = SnapshotLoader.loadSnapshot(marked, identities, topology)) {
+            assertThat(accountBook.accountsForUser(USER_ID))
+                    .isSameAs(accountBook.accountsForUser(SECOND_MAKER_ID));
             accountBook.bindLedgerPositionOwner();
             var requests =
                     actions.stream()

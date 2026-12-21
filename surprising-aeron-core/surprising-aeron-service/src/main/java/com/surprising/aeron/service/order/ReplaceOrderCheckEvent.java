@@ -10,7 +10,7 @@ import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.position.Position;
 import java.util.List;
 
-public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements AccountLaneCommand {
+public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements AccountTask {
     private long sequence, userId, originalOrderId;
     private int matcherShard;
     private AmendOrderCommand amend;
@@ -58,12 +58,11 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
     }
 
     @Override
-    public void execute(AccountPartition lane) {
-        int completionLane = lane.laneId();
+    public void execute(AccountState lane) {
         CoreGuards.rejectStateIf(
-                completionLane != accountBook.topology().accountLaneId(userId),
+                lane != accountBook.accountsForUser(userId),
                 "replacement admission crossed Account Lane");
-        accountBook.enterLaneCommandScope(lane);
+        accountBook.enterAccountCommandScope(lane);
         try {
             Order original = lane.order(originalOrderId);
             if (original == null) throw rejected("ORDER_NOT_FOUND", "order does not exist");
@@ -153,7 +152,7 @@ public final class ReplaceOrderCheckEvent extends OrderCheckEvent implements Acc
                 | IllegalArgumentException failure) {
             rejection = failure;
         } finally {
-            accountBook.exitLaneCommandScope(lane);
+            accountBook.exitAccountCommandScope(lane);
         }
         lane.recordCommandOperation();
         completed = true;

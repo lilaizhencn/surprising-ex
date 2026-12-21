@@ -169,8 +169,8 @@ class TradingCoreOwnerTest {
             var core = service.state();
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = core.accountBook;
-            assertThat(core.laneTopology().accountLaneId(1))
-                    .isEqualTo(core.laneTopology().accountLaneId(2));
+            assertThat(core.accountBook().readableAccountsForUser(1))
+                    .isSameAs(core.accountBook().readableAccountsForUser(2));
             // 本轮要优先结算的首条原成交请求
             var first =
                     command(
@@ -346,8 +346,7 @@ class TradingCoreOwnerTest {
                                         : TradingCommandCodec.encodePlaceOrder(orders.getFirst())));
             }
             int before = responses.size();
-            try (
-            /* 只供测试发现 Owner 越界读取账户正文的原保护器 */ var guard = new OwnerAccountReadGuard(accountBook)) {
+            {
                 for (CoreMessage /* 本轮逐项检查或入队的原协议请求 */ request : requests)
                     service.acceptCommittedCommand(clientSession(responses), request, 2_000, 2_000);
                 finishCommands(service);
@@ -449,8 +448,7 @@ class TradingCoreOwnerTest {
             // 本轮排在首条或控制命令之后的原成交请求
             var following = pipelineTrade(line, sequence, 3);
             int before = responses.size();
-            try (
-            /* 只供测试发现 Owner 越界读取账户正文的原保护器 */ var guard = new OwnerAccountReadGuard(accountBook)) {
+            {
                 for (var /* 本轮逐项检查或入队的原协议请求 */ request : List.of(first, control, following))
                     service.acceptCommittedCommand(clientSession(responses), request, 2_000, 2_000);
                 finishCommands(service);
@@ -534,12 +532,7 @@ class TradingCoreOwnerTest {
                 var pending = core.pendingMatching().findByCommandId(request.header().commandId());
                 // 当前原命令账户/财务结算事件，分别检查发布、账户完成及最终完成
                 var event = pending == null ? null : pending.settlementEvent();
-                ready &=
-                        event != null
-                                && event.ready()
-                                && event.completedLaneMask() != 0
-                                && (event.completedLaneMask() & event.requiredLaneMask())
-                                        == event.requiredLaneMask();
+                ready &= event != null && event.ready() && event.accountCompleted();
             }
             if (ready && !core.matchingProgress.hasNotifications()) return;
             if (System.nanoTime() > deadline)
@@ -864,8 +857,8 @@ class TradingCoreOwnerTest {
             var core = service.state();
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = core.accountBook;
-            assertThat(core.laneTopology().accountLaneId(1))
-                    .isEqualTo(core.laneTopology().accountLaneId(2));
+            assertThat(core.accountBook().readableAccountsForUser(1))
+                    .isSameAs(core.accountBook().readableAccountsForUser(2));
             // 本批原消息入队前已收到的响应数量
             int before = responses.size();
             service.acceptCommittedCommand(
@@ -995,10 +988,8 @@ class TradingCoreOwnerTest {
                                                                     "USDT", 10000))))
                                     .status())
                     .isEqualTo(ResponseStatus.APPLIED);
-            // 只供测试观察账户所有权交接代号的反射字段
-            // 本次原业务执行前账户所有权交接代号，完成或拒绝后均应不变
-            long before =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread before =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             accountBook);
             // 本轮逐项检查或入队的原协议请求
             var request =
@@ -1041,7 +1032,7 @@ class TradingCoreOwnerTest {
                         assertThat(balance.lockedUnits()).isZero();
                     });
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     accountBook))
                     .isEqualTo(before);
             assertThat(owner.orderChecks().queuedMatchingCount()).isZero();
@@ -1066,10 +1057,8 @@ class TradingCoreOwnerTest {
         try {
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = service.state().accountBook;
-            // 只供测试观察账户所有权交接代号的反射字段
-            // 本次原业务执行前账户所有权交接代号，完成或拒绝后均应不变
-            long before =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread before =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             accountBook);
             for (/* 算法单当前要发布的一到三修订号 */ int revision = 1; revision <= 3; revision++) {
                 // 本轮要写入的原算法状态视图
@@ -1118,7 +1107,7 @@ class TradingCoreOwnerTest {
                         .isEqualTo(1001);
             }
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     accountBook))
                     .isEqualTo(before);
             // 主动设全局元数据为 long 上限之前保存的原修订
@@ -1186,7 +1175,7 @@ class TradingCoreOwnerTest {
             assertThat(CoreTestCompletion.algoState(service.state(), 1001, 501).revision())
                     .isEqualTo(4);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     accountBook))
                     .isEqualTo(before);
 
@@ -1206,10 +1195,8 @@ class TradingCoreOwnerTest {
         try {
             // 当前真实账户与账本工作资源所在的原运行时
             var accountBook = service.state().accountBook;
-            // 只供测试观察账户所有权交接代号的反射字段
-            // 本次原业务执行前账户所有权交接代号，完成或拒绝后均应不变
-            long before =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread before =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             accountBook);
             onSessionMessage(
                     service,
@@ -1255,7 +1242,7 @@ class TradingCoreOwnerTest {
                                     timer)));
             finishCommands(service);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     accountBook))
                     .isEqualTo(before);
             assertThat(testBalance(service.state(), 1001)).isEqualTo(3);
@@ -1341,7 +1328,7 @@ class TradingCoreOwnerTest {
                                             .CoreOrderPreflightView("USDT", 300)));
             assertThat(service.state().bookQueries.hasPendingQuery(request.header().commandId()))
                     .isFalse();
-            assertThat(accountBook.currentLaneCommandScope()).isNull();
+            assertThat(accountBook.currentAccountCommandScope()).isNull();
             service.state().assertClusterCallbackComplete();
         } finally {
             service.onTerminate(null);

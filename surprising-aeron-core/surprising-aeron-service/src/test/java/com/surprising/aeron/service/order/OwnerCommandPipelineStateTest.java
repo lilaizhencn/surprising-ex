@@ -122,7 +122,7 @@ class OwnerCommandPipelineStateTest {
         // 当前状态持有的响应 FIFO。
         var window = state.commandWindow();
         window.resetCandidate(id);
-        window.route(0, 1L);
+        window.route(0);
         window.add(ClusterServiceEgress.NO_SESSION_ID, request(id), id, id);
     }
 

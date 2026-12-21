@@ -895,33 +895,17 @@ class CoreLifecycleStateTest {
                                             receipts, count, id, assetId, ledger));
             // 对反向候选列表一次性求出的全部保险分配结果。
             long[] ids = reverseIds.stream().mapToLong(Long::longValue).toArray();
+            int[] assets = new int[ids.length];
+            java.util.Arrays.fill(assets, assetId);
+            var instruments = new CoreInstrument[ids.length];
+            for (int index = 0; index < ids.length; index++)
+                instruments[index] = accountBook.liquidation(ids[index]).instrument();
             var claims =
-                    new InsuranceAllocationPolicy.AllocationInputs
-                            [accountBook.topology().accountLaneCount()];
-            for (int laneId = 0; laneId < claims.length; laneId++) {
-                final int current = laneId;
-                long[] laneIds =
-                        java.util.Arrays.stream(ids)
-                                .filter(id ->
-                                        accountBook.accountLaneId(
-                                                        accountBook.liquidation(id).userId())
-                                                == current)
-                                .toArray();
-                if (laneIds.length == 0) continue;
-                int[] assets = new int[laneIds.length];
-                java.util.Arrays.fill(assets, assetId);
-                var instruments = new CoreInstrument[laneIds.length];
-                for (int index = 0; index < laneIds.length; index++)
-                    instruments[index] = accountBook.liquidation(laneIds[index]).instrument();
-                accountBook.inLaneCommandScope(
-                        accountBook.accountLane(laneId),
-                        lane -> {
-                            claims[current] =
-                                    InsuranceAllocationPolicy.prepareLaneAllocations(
-                                            accountBook, laneIds, assets, instruments);
-                            return null;
-                        });
-            }
+                    accountBook.inAccountCommandScope(
+                            accountBook.accounts(),
+                            lane ->
+                                    InsuranceAllocationPolicy.prepareAllocations(
+                                            accountBook, ids, assets, instruments));
             var allAllocations =
                     accountBook.queryLedgerAtRest(
                             ledger -> InsuranceAllocationPolicy.allocations(ledger, claims));

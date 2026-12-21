@@ -32,20 +32,20 @@ class OrderBatchSettlementWaitTest {
         var publish =
                 TradeSettlement.class.getDeclaredMethod(
                         "publishCompletion",
-                        com.surprising.aeron.service.account.AccountPartition.class);
+                        com.surprising.aeron.service.account.AccountState.class);
         publish.setAccessible(true);
         var reset = TradeSettlement.class.getDeclaredMethod("resetCompletions");
         reset.setAccessible(true);
         try (var book = new AccountBook()) {
             for (int i = 0; i < 2; i++) {
                 assertThat(event.complete()).isFalse();
-                publish.invoke(event, book.accountLane(0));
-                assertThat(event.completedLaneMask()).isOne();
+                publish.invoke(event, book.accounts());
+                assertThat(event.accountCompleted()).isTrue();
                 assertThat(event.complete()).isTrue();
-                assertThatThrownBy(() -> publish.invoke(event, book.accountLane(0)))
+                assertThatThrownBy(() -> publish.invoke(event, book.accounts()))
                         .hasCauseInstanceOf(IllegalStateException.class);
                 reset.invoke(event);
-                assertThat(event.completedLaneMask()).isZero();
+                assertThat(event.accountCompleted()).isFalse();
                 assertThat(event.complete()).isFalse();
             }
         }
@@ -53,9 +53,6 @@ class OrderBatchSettlementWaitTest {
 
     private static TradeSettlement incompleteEvent() throws Exception {
         var event = new TradeSettlement();
-        var mask = TradeSettlement.class.getDeclaredField("requiredLaneMask");
-        mask.setAccessible(true);
-        mask.setLong(event, 1);
         var published = TradeSettlement.class.getDeclaredField("directPublished");
         published.setAccessible(true);
         published.setBoolean(event, true);

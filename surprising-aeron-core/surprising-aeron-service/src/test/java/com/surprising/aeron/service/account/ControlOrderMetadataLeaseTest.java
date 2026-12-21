@@ -30,18 +30,16 @@ class ControlOrderMetadataLeaseTest {
             // 把 Lane 创建的实际权威订单引用交给测试线程核对的原子槽。
             var authority = new AtomicReference<Order>();
             // 用户七实际所属的账户 Lane 编号。
-            int laneId = state.accountLaneId(7);
-            state.dispatchControlLanes(
-                    1L << laneId, /* 控制回调提供的 Lane 编号，本用例按固定用户及订单执行，不读取此参数。 */
-                    ignored -> {
-                        state.placePreparedOrder(7, intent(11), new UUID(1, 11), 200, 91, 5, 3);
-                        authority.set(state.order(11));
-                        return null;
-                    });
-            await(state, state::pollControlLanes);
+            int laneId = 0;
+            state.dispatchControl(() -> {
+                state.placePreparedOrder(7, intent(11), new UUID(1, 11), 200, 91, 5, 3);
+                authority.set(state.order(11));
+                return null;
+            });
+            await(state, state::pollControl);
             // 保存本次 Lane 提交元数据及冻结发布值的命令回执。
             var event =
-                    state.dispatchLaneMutation(
+                    state.dispatchAccountMutation(
                             1,
                             List.of(7L),
                             org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap
@@ -49,29 +47,22 @@ class ControlOrderMetadataLeaseTest {
                             null,
                             100,
                             200);
-            await(state, () -> state.laneCommitComplete(event));
+            await(state, () -> state.accountCommitComplete(event));
             // 确认较晚的 Lane 元数据修改已经执行完的门闩。
             var later = new CountDownLatch(1);
-            assertThat(
-                            state.dispatchAccountQuery(
-                                    1L << laneId, /* 查询派发回调实际持有的账户 Lane，本测试故意在其所有权内更新活订单。 */
-                                    lane -> {
-                                        // 仍被 Lane 保存的原池化权威订单，较晚修改不应改变较早发布值。
-                                        var live = lane.orders.get(11);
-                                        assertThat(live).isSameAs(authority.get());
-                                        assertThatThrownBy(() ->
-                                                        live.prepareReservation(
-                                                                ReservationKind.DERIVATIVE_MARGIN,
-                                                                3,
-                                                                200))
-                                                .isInstanceOf(IllegalStateException.class)
-                                                .hasMessageContaining("already prepared");
-                                        live.applyCommitMetadataInPlace(101, 201);
-                                        later.countDown();
-                                    }))
-                    .isTrue();
+            state.executeAccountQuery(lane -> {
+                // 仍被 Lane 保存的原池化权威订单，较晚修改不应改变较早发布值。
+                var live = lane.orders.get(11);
+                assertThat(live).isSameAs(authority.get());
+                assertThatThrownBy(() ->
+                                live.prepareReservation(ReservationKind.DERIVATIVE_MARGIN, 3, 200))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("already prepared");
+                live.applyCommitMetadataInPlace(101, 201);
+                later.countDown();
+            });
             assertThat(later.await(3, TimeUnit.SECONDS)).isTrue();
-            state.releaseLaneCommit(event);
+            state.releaseAccountCommit(event);
             assertThat(state.orderChanges().get(11).updatedAtEpochMillis()).isEqualTo(100);
             assertThat(state.orderChanges().get(11).clusterPosition()).isEqualTo(200);
             assertThat(state.orderChanges().get(11)).isNotSameAs(authority.get());
@@ -85,21 +76,19 @@ class ControlOrderMetadataLeaseTest {
 
             // 把 Lane 创建的实际权威订单引用交给测试线程核对的原子槽。
             var authority = new AtomicReference<Order>();
-            state.dispatchControlLanes(
-                    state.topology().accountLaneMask(7), /* 控制回调提供的 Lane 编号，本用例按固定用户及订单执行，不读取此参数。 */
-                    ignored -> {
-                        state.placePreparedOrder(7, intent(11), new UUID(1, 11), 200, 91, 5, 3);
-                        authority.set(state.order(11));
-                        return null;
-                    });
-            await(state, state::pollControlLanes);
+            state.dispatchControl(() -> {
+                state.placePreparedOrder(7, intent(11), new UUID(1, 11), 200, 91, 5, 3);
+                authority.set(state.order(11));
+                return null;
+            });
+            await(state, state::pollControl);
             // 元数据命令前的产品修订号，真实回滚以它恢复命令边界。
             long revision = state.revision();
             state.clearChangedKeys();
 
             // 保存本次 Lane 提交元数据及冻结发布值的命令回执。
             var event =
-                    state.dispatchLaneMutation(
+                    state.dispatchAccountMutation(
                             1,
                             List.of(7L),
                             org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap
@@ -107,29 +96,25 @@ class ControlOrderMetadataLeaseTest {
                             null,
                             100,
                             200);
-            await(state, () -> state.laneCommitComplete(event));
-            state.releaseLaneCommit(event);
+            await(state, () -> state.accountCommitComplete(event));
+            state.releaseAccountCommit(event);
             assertThat(state.orderChanges().get(11).clusterPosition()).isEqualTo(200);
             await(state, state.beginCommandRollback(revision, 1));
-            state.dispatchControlLanes(
-                    state.topology().accountLaneMask(7), /* 控制回调提供的 Lane 编号，本用例按固定用户及订单执行，不读取此参数。 */
-                    ignored -> {
-                        // 回滚完成后在所属 Lane 重新读取的原权威订单。
-                        var order = state.order(11);
-                        assertThat(order).isSameAs(authority.get());
-                        assertThatThrownBy(() ->
-                                        order.prepareReservation(
-                                                ReservationKind.DERIVATIVE_MARGIN, 3, 200))
-                                .isInstanceOf(IllegalStateException.class);
-                        assertThat(order.createdAtEpochMillis()).isZero();
-                        assertThat(order.updatedAtEpochMillis()).isZero();
-                        assertThat(order.clusterPosition()).isZero();
-                        assertThat(state.balance(7, 3).availableUnits()).isEqualTo(800);
-                        assertThat(state.balance(7, 3).lockedUnits()).isEqualTo(200);
-                        assertThat(state.reservation(11).reservedUnits()).isEqualTo(200);
-                        return null;
-                    });
-            await(state, state::pollControlLanes);
+            state.dispatchControl(() -> {
+                var order = state.order(11);
+                assertThat(order).isSameAs(authority.get());
+                assertThatThrownBy(() ->
+                                order.prepareReservation(ReservationKind.DERIVATIVE_MARGIN, 3, 200))
+                        .isInstanceOf(IllegalStateException.class);
+                assertThat(order.createdAtEpochMillis()).isZero();
+                assertThat(order.updatedAtEpochMillis()).isZero();
+                assertThat(order.clusterPosition()).isZero();
+                assertThat(state.balance(7, 3).availableUnits()).isEqualTo(800);
+                assertThat(state.balance(7, 3).lockedUnits()).isEqualTo(200);
+                assertThat(state.reservation(11).reservedUnits()).isEqualTo(200);
+                return null;
+            });
+            await(state, state::pollControl);
         }
     }
 

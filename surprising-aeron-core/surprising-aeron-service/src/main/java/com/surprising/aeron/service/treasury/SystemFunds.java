@@ -614,11 +614,10 @@ public final class SystemFunds {
         pendingTransferUsers.remove(id);
     }
 
-    /** 一次待划转查询返回的编号、用户数组及 Lane 位图。 */
-    public record PendingTransferRoutes(long[] ids, long[] users, long laneMask) {}
+    /** 一次待划转查询返回的编号和用户数组。 */
+    public record PendingTransferRoutes(long[] ids, long[] users) {}
 
-    public PendingTransferRoutes pendingTransferRoutes(
-            int limit, java.util.function.LongUnaryOperator laneMaskProvider) {
+    public PendingTransferRoutes pendingTransferRoutes(int limit) {
         CoreGuards.rejectIf(
                 limit <= 0
                         || limit
@@ -629,21 +628,18 @@ public final class SystemFunds {
         if (tail.isEmpty()) tail = pendingTransferUsers;
         int count = Math.min(limit, pendingTransferUsers.size());
         long[] ids = new long[count], users = new long[count];
-        long laneMask = 0;
         int index = 0;
         for (var entry : tail.entrySet()) {
             if (index == count) break;
             ids[index] = entry.getKey();
             users[index] = entry.getValue();
-            if (laneMaskProvider != null)
-                laneMask |= laneMaskProvider.applyAsLong(entry.getValue());
             index++;
         }
         if (index != count) {
             ids = java.util.Arrays.copyOf(ids, index);
             users = java.util.Arrays.copyOf(users, index);
         }
-        return new PendingTransferRoutes(ids, users, laneMask);
+        return new PendingTransferRoutes(ids, users);
     }
 
     public void completePendingTransferPage(long lastId) {

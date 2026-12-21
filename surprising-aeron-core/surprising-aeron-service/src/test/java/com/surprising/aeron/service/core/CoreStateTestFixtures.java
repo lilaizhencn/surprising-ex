@@ -14,6 +14,12 @@ import com.surprising.product.api.ProductLine;
 /** 为状态和 Lane 测试构造最小标的、订单及预留数据。这里可以直接拼运行时对象，不等于生产下单准入；共享标的原引用不应被测试改写，以免用例互相影响。 */
 public final class CoreStateTestFixtures {
     /** 在独立线程验证账户访问被所有权检查拒绝，向测试线程传播断言失败。 */
+    public static Thread accountOwner(AccountBook book) {
+        book.assertOwner();
+        org.assertj.core.api.Assertions.assertThat(book.owner).isSameAs(Thread.currentThread());
+        return book.owner;
+    }
+
     public static void assertForeignThreadRejected(Runnable action) throws Exception {
         var check =
                 new java.util.concurrent.FutureTask<Void>(
@@ -27,8 +33,8 @@ public final class CoreStateTestFixtures {
         check.get(3, java.util.concurrent.TimeUnit.SECONDS);
     }
 
-    public static final com.surprising.aeron.config.LaneTopology DEFAULT_TOPOLOGY =
-            new com.surprising.aeron.config.LaneTopology(4096, 4096, 4096);
+    public static final com.surprising.aeron.config.CoreCapacities DEFAULT_CAPACITIES =
+            new com.surprising.aeron.config.CoreCapacities(4096, 4096, 4096);
 
     /** 核对冷用户的资产总额，缺失资产按零计；不执行余额变更。 */
     public static long totalUnits(
@@ -277,7 +283,7 @@ public final class CoreStateTestFixtures {
         if (tracker.hasPendingUser(orderId))
             throw new IllegalStateException("reservation is already indexed as pending");
         int total = Math.incrementExact(tracker.totalPendingReservations());
-        accountBook.onLane(
+        accountBook.withUserAccount(
                 userId,
                 lane -> {
                     var reservation = lane.reservation(orderId);
@@ -300,7 +306,7 @@ public final class CoreStateTestFixtures {
         var previous = accountBook.order(orderId);
         accountBook.accountRollback().captureOrderBefore(orderId);
         accountBook.accountRollback().captureUserBefore(previous.userId());
-        accountBook.onLane(
+        accountBook.withUserAccount(
                 previous.userId(),
                 lane -> {
                     lane.removeOrder(orderId);
@@ -313,7 +319,7 @@ public final class CoreStateTestFixtures {
 
     /** 测试制造持仓删除事实，继续使用实际索引撤销和回滚前值。 */
     public static void deletePosition(AccountBook accountBook, long key, long userId) {
-        accountBook.onLane(
+        accountBook.withUserAccount(
                 userId,
                 lane -> {
                     accountBook.accountRollback().captureUserBefore(userId);
@@ -333,7 +339,7 @@ public final class CoreStateTestFixtures {
     /** 为索引与退休测试准备风险删除事实，由原 Lane 完成边界生成身份退休证明。 */
     public static void deleteRiskSnapshot(AccountBook accountBook, long key) {
         long userId = accountBook.riskSnapshot(key).userId();
-        accountBook.onLane(
+        accountBook.withUserAccount(
                 userId,
                 lane -> {
                     com.surprising.aeron.service.account.AccountLaneTestAccess.removeRiskSnapshot(
@@ -345,7 +351,7 @@ public final class CoreStateTestFixtures {
 
     /** 为成员索引测试准备已完成预留的删除，并沿用真实回滚前值。 */
     public static void deleteReservation(AccountBook accountBook, long orderId, long userId) {
-        accountBook.onLane(
+        accountBook.withUserAccount(
                 userId,
                 lane -> {
                     accountBook.accountRollback().captureReservationBefore(orderId);
@@ -358,7 +364,7 @@ public final class CoreStateTestFixtures {
     /** 为触发索引测试准备删除事实；回滚与变化发布仍使用真实 Lane 边界。 */
     public static void deleteTrigger(AccountBook accountBook, long id) {
         long userId = accountBook.triggerOrder(id).userId();
-        accountBook.onLane(
+        accountBook.withUserAccount(
                 userId,
                 lane -> {
                     accountBook.accountRollback().captureTriggerOrderBefore(id, userId);
@@ -372,7 +378,7 @@ public final class CoreStateTestFixtures {
     public static long releaseRemainingReservation(AccountBook accountBook, long orderId) {
         var order = accountBook.order(orderId);
         if (order == null || !order.canceled()) return 0;
-        var lane = accountBook.accountLaneForUser(order.userId());
+        var lane = accountBook.accountsForUser(order.userId());
         var changes = accountBook.acquireMatcherSettlementChanges();
         try {
             long released;
@@ -383,7 +389,7 @@ public final class CoreStateTestFixtures {
                 accountBook.exitMatcherSettlementScope(lane, changes);
             }
             changes.laneDelta().preparePublication();
-            changes.laneDelta().commitTerminalToOwner(accountBook, lane.laneId(), null, null, null);
+            changes.laneDelta().commitTerminalToOwner(accountBook, null, null, null);
             var balances = changes.balancePatch();
             for (int index = 0; index < balances.size(); index++)
                 balances.publishAvailableAt(accountBook, index);

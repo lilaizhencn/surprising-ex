@@ -156,16 +156,10 @@ public final class DirectMatcherTestInputs {
                             0,
                             CoreOrderStatus.OPEN,
                             1);
-            // 当前拓扑全部账户 Lane 的位图，六十四 Lane 时用负一表示所有位
-            long lanes =
-                    accountBook.topology().accountLaneCount() == 64
-                            ? -1L
-                            : (1L << accountBook.topology().accountLaneCount()) - 1;
             // 已保留 Matcher 发布租约的 Direct 事件，供适配器写入证据及订单簿结果
             var target =
                     accountBook.prepareDirectMatcherSettlement(
                             sequence,
-                            lanes,
                             admitted,
                             null,
                             1,

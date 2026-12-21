@@ -58,12 +58,7 @@ class TransferLaneCapacityTest {
             assertThat(accountBook.pendingTransferUser(next.transferId())).isEqualTo(7);
             // USDT在本例身份表中的内部资产号
             int asset = identities.assetId("USDT");
-            assertThat(
-                            AccountLaneQueryTestSupport.read(
-                                    accountBook,
-                                    7,
-                                    () -> accountBook.balance(7, asset).availableUnits()))
-                    .isEqualTo(99);
+            assertThat(accountBook.balance(7, asset).availableUnits()).isEqualTo(99);
         }
     }
 

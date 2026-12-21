@@ -28,7 +28,7 @@ public final class RuntimeDerivativeRiskFixture {
         if (accountBook.riskScanControl().enabled()) {
             continueRiskBudget(
                     accountBook.riskScanControl().scanBatchSize(),
-                    new PositionUserIndex(before, accountBook.topology()),
+                    new PositionUserIndex(before),
                     accountBook,
                     identities);
         }

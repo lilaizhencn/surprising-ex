@@ -614,7 +614,7 @@ class DeterministicExchangeCoreAdapterTest {
     void matcherEvidenceAdvancesSequences() {
         var ledger =
                 new MatcherEvidenceLedger(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY);
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_CAPACITIES);
         var first =
                 ledger.bindControl(
                         1,
@@ -642,7 +642,7 @@ class DeterministicExchangeCoreAdapterTest {
     void fixedMatcherShardRejectsOutOfNativeSequenceCompletion() {
         var ledger =
                 new MatcherEvidenceLedger(
-                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY);
+                        com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_CAPACITIES);
         ledger.recordControlNative(0, 2);
         assertThatThrownBy(() -> ledger.recordControlNative(0, 1))
                 .isInstanceOf(IllegalStateException.class)
@@ -882,7 +882,7 @@ class DeterministicExchangeCoreAdapterTest {
 
     @Test
     void snapshotRejectsMissingDuplicateAndUnorderedShardEvidence() {
-        var topology = new com.surprising.aeron.config.LaneTopology(64, 64, 64);
+        var topology = new com.surprising.aeron.config.CoreCapacities(64, 64, 64);
         var state = TradingCoreState.empty(ProductLine.SPOT);
         OrderBookSnapshot snapshot;
         try (var adapter = new OrderBookEngine(topology, true)) {
@@ -960,7 +960,7 @@ class DeterministicExchangeCoreAdapterTest {
                         OrderBookSnapshotCodec.decode(
                                 encoded,
                                 com.surprising.aeron.service.core.CoreStateTestFixtures
-                                        .DEFAULT_TOPOLOGY))
+                                        .DEFAULT_CAPACITIES))
                 .isInstanceOf(com.surprising.aeron.protocol.ProtocolException.class)
                 .hasMessageContaining("checksum");
     }

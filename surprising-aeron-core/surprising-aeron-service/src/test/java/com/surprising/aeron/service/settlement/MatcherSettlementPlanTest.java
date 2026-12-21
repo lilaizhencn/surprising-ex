@@ -2,7 +2,7 @@ package com.surprising.aeron.service.settlement;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.AccountBook;
@@ -131,7 +131,7 @@ class MatcherSettlementPlanTest {
             event.reserveMatcherPublication();
             event.beginMatcherPublication();
             assertThat(event.ready()).isFalse();
-            assertThat(event.completedLaneMask()).isZero();
+            assertThat(event.accountCompleted()).isFalse();
             assertThat(collect(accountBook, event)).isFalse();
             event.publishDirectNativeResult(
                     nativeResult(CommandResultCode.MATCHING_UNKNOWN_ORDER_ID, symbol, 1, List.of()),
@@ -196,7 +196,7 @@ class MatcherSettlementPlanTest {
                     2,
                     0);
             suffix.completeMatcherPublication();
-            assertThat(suffix.completedLaneMask()).isZero();
+            assertThat(suffix.accountCompleted()).isFalse();
             first.publishDirectNativeResult(
                     nativeResult(CommandResultCode.MATCHING_UNKNOWN_ORDER_ID, symbol, 1, List.of()),
                     1,
@@ -260,7 +260,7 @@ class MatcherSettlementPlanTest {
                     11,
                     1,
                     0);
-            event.execute(accountBook.accountLane(accountBook.topology().accountLaneId(21)));
+            event.execute(accountBook.readableAccountsForUser(21));
             assertThat(event.complete()).isTrue();
             assertThat(event.plan().orderCount()).isZero();
             collect(accountBook, event);
@@ -323,7 +323,7 @@ class MatcherSettlementPlanTest {
     /** 复用计划后由实际 Lane 校验当前 maker，不能沿用前一代较大的剩余量。 */
     @Test
     void reusedNativePlanValidatesCurrentLaneMakerState() {
-        var topology = new LaneTopology(16, 16, 16);
+        var topology = new CoreCapacities(16, 16, 16);
         try (var accountBook = new AccountBook(topology)) {
             var identities = new IdIndex();
             int symbol = identities.symbolId("1");
@@ -342,7 +342,7 @@ class MatcherSettlementPlanTest {
                             1,
                             List.of(MatcherEventFixtures.trade(10, 20, 100, 3, false, false)));
             slot.buildDirectNative(1, taker, instrument(), result, accountBook);
-            var lane = accountBook.accountLaneForUser(20);
+            var lane = accountBook.accountsForUser(20);
             slot.clearReferences();
             var currentMaker = order(10, 20, symbol, CoreOrderSide.SELL, 1);
             accountBook.putOrder(currentMaker);
@@ -369,7 +369,7 @@ class MatcherSettlementPlanTest {
     /** 九笔成交启用 maker Lane 链后复用为一笔，新代不能读取旧链尾。 */
     @Test
     void pooledPlanSwitchesFromDeepMakerLaneIndexBackToOneFillWithoutStaleLinks() {
-        var topology = new LaneTopology(16, 16, 16);
+        var topology = new CoreCapacities(16, 16, 16);
         try (var accountBook = new AccountBook(topology)) {
             var identities = new IdIndex();
             int symbol = identities.symbolId("1");
@@ -388,11 +388,7 @@ class MatcherSettlementPlanTest {
                     instrument(),
                     nativeResult(CommandResultCode.SUCCESS, symbol, 1, events),
                     accountBook);
-            int makerLane = topology.accountLaneId(20), count = 0;
-            for (int event = slot.firstMatcherEvent(makerLane);
-                    event >= 0;
-                    event = slot.nextMatcherEvent(event, makerLane)) count++;
-            assertThat(count).isEqualTo(9);
+            assertThat(slot.matcherEventCount()).isEqualTo(9);
             slot.clearReferences();
             slot.buildDirectNative(
                     2,
@@ -404,8 +400,8 @@ class MatcherSettlementPlanTest {
                             2,
                             List.of(MatcherEventFixtures.trade(10, 20, 100, 1, false, false))),
                     accountBook);
-            assertThat(slot.firstMatcherEvent(makerLane)).isZero();
-            assertThat(slot.nextMatcherEvent(0, makerLane)).isEqualTo(-1);
+            assertThat(slot.matcherEventCount()).isOne();
+            assertThat(slot.matcherEvent(0).matchedOrderUid()).isEqualTo(20);
             assertThat(slot.tradeCount()).isOne();
         }
     }
@@ -421,7 +417,6 @@ class MatcherSettlementPlanTest {
             var event = new TradeSettlement();
             var storage = event.batchStorage(20);
             long userId = 21;
-            long laneMask = accountBook.topology().accountLaneMask(userId);
             storage.plans[0].buildDirectNativeCancellation(
                     1,
                     userId,
@@ -438,8 +433,7 @@ class MatcherSettlementPlanTest {
             assertThat(event.batchStorage(1)).isSameAs(storage);
             storage.admittedOrders[0] = order(11, userId, symbol, CoreOrderSide.BUY, 1);
             var commandId = new java.util.UUID(1, 2);
-            event.prepareDirect(
-                    1, laneMask, 1, 1, commandId, 0, accountBook, identities, 1, List.of(), null);
+            event.prepareDirect(1, 1, 1, commandId, 0, accountBook, identities, 1, List.of(), null);
             event.reserveMatcherPublication();
             event.publishDirectNativeResult(
                     nativeResult(CommandResultCode.SUCCESS, symbol, 1, List.of()),

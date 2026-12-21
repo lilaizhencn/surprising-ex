@@ -2,7 +2,7 @@ package com.surprising.aeron.service.core;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.model.*;
 import com.surprising.aeron.model.CoreStateModels.*;
 import com.surprising.aeron.protocol.*;
@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 /** 验证多账户 Lane 风险扫描的小预算推进、恢复游标、用户与行情变更失效以及确定强平编号。测试辅助方法的实际覆盖范围在各方法说明中明确，避免只按测试名称理解。 */
 class ParallelRiskScanTest {
     /** 生产默认账户 Lane 拓扑，所有账户分布、索引和运行时都用同一配置。 */
-    private static final LaneTopology TOPOLOGY =
-            com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_TOPOLOGY;
+    private static final CoreCapacities TOPOLOGY =
+            com.surprising.aeron.service.core.CoreStateTestFixtures.DEFAULT_CAPACITIES;
 
     /** 本组测试主要使用的 BTC 合约外部编号。 */
     private static final String SYMBOL = "1";
@@ -55,7 +55,7 @@ class ParallelRiskScanTest {
         /* 由初始业务状态投影的测试运行时，离开作用域时关闭相关线程和资源。 */ var accountBook =
                 SnapshotLoader.loadSnapshot(source, ids, TOPOLOGY)) {
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
-            var index = new PositionUserIndex(source, TOPOLOGY);
+            var index = new PositionUserIndex(source);
             accountBook.bindFactIndexes(
                     new BizIndex(
                             index,
@@ -98,20 +98,12 @@ class ParallelRiskScanTest {
         // 本用例的初始业务状态，按场景构造逐仓或共享权益的全仓持仓。
         var source = source(CoreMarginMode.ISOLATED, 1);
         // 相同初始状态的第一次完整扫描结果。
-        var first = scanAllLanes(source);
+        var first = scanAccounts(source);
         // 相同初始状态的第二次完整扫描结果。
-        var repeated = scanAllLanes(source);
+        var repeated = scanAccounts(source);
         assertThat(first).isEqualTo(repeated);
-        assertThat(first.riskState().nextLiquidationId())
-                .isEqualTo(TOPOLOGY.accountLaneCount() + 1L);
-        for (
-                /* 当前检查编号顺序或分配测试账户的账户 Lane 下标。 */ int lane = 0;
-                lane < TOPOLOGY.accountLaneCount();
-                lane++)
-            assertThat(
-                            TOPOLOGY.accountLaneId(
-                                    first.riskState().liquidations().get(lane + 1L).userId()))
-                    .isEqualTo(lane);
+        assertThat(first.riskState().nextLiquidationId()).isEqualTo(1 + 1L);
+        assertThat(first.riskState().liquidations().get(1L).userId()).isEqualTo(1L);
         assertThat(first.users()).isEqualTo(source.users());
         assertThat(first.treasuryState()).isEqualTo(source.treasuryState());
     }
@@ -121,18 +113,18 @@ class ParallelRiskScanTest {
      *
      * @param source 本轮扫描开始前的业务状态，包含各 Lane 的测试持仓
      */
-    private TradingCoreState scanAllLanes(TradingCoreState source) {
+    private TradingCoreState scanAccounts(TradingCoreState source) {
         // 当前运行时投影使用的身份映射，后续索引与物化检查都共用它。
         var ids = new IdIndex();
         try (
         /* 由初始业务状态投影的测试运行时，离开作用域时关闭相关线程和资源。 */ var accountBook =
                 SnapshotLoader.loadSnapshot(source, ids, TOPOLOGY)) {
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
-            var index = new PositionUserIndex(source, TOPOLOGY);
+            var index = new PositionUserIndex(source);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
 
             // 本次风险续步对象，Owner 轮询它完成；小预算连续命令场景会复用同一对象。
-            var work = new RiskScanner(TOPOLOGY.accountLaneCount(), index, accountBook, ids);
+            var work = new RiskScanner(1, index, accountBook, ids);
             while (!work.poll()) {
                 Thread.onSpinWait();
             }
@@ -152,14 +144,14 @@ class ParallelRiskScanTest {
         /* 由初始业务状态投影的测试运行时，离开作用域时关闭相关线程和资源。 */ var accountBook =
                 SnapshotLoader.loadSnapshot(source, ids, TOPOLOGY)) {
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
-            var index = new PositionUserIndex(source, TOPOLOGY);
+            var index = new PositionUserIndex(source);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
 
-            run(accountBook, ids, index, TOPOLOGY.accountLaneCount());
+            run(accountBook, ids, index, 1);
             // 只完成首批工作量的检查点，每条 Lane 都应留下进行中的用户。
             var partial = SnapshotWriter.writeSnapshot(accountBook, ids);
             assertThat(partial.riskState().scans().get(SYMBOL).laneProgress())
-                    .hasSize(TOPOLOGY.accountLaneCount())
+                    .hasSize(1)
                     .allMatch(/* 逐条检查的 Lane 进度，应保留未完成用户及对应的组合累计金额。 */ cursor ->
                             cursor.userId() > 0 && !cursor.complete());
             // 把扫描检查点编码成快照再恢复的业务状态。
@@ -175,7 +167,7 @@ class ParallelRiskScanTest {
                     SnapshotLoader.loadSnapshot(restoredState, restoredIds, TOPOLOGY)) {
 
                 // 恢复状态上的持仓用户索引，使用恢复后的身份映射。
-                var restoredIndex = new PositionUserIndex(restoredState, TOPOLOGY);
+                var restoredIndex = new PositionUserIndex(restoredState);
                 var previousProgress =
                         accountBook.riskScan(ids.findSymbolIdValue(1)).laneProgress();
                 RiskMarginCalculator.applyMarkPriceRuntime(mark(2, 70), accountBook, ids);
@@ -204,15 +196,12 @@ class ParallelRiskScanTest {
                 assertThat(accountBook.firstRiskIncompleteScan()).isNull();
                 // 扫描结束后的业务物化结果，用来核对风险条数、编号和账户资金事实。
                 var complete = SnapshotWriter.writeSnapshot(accountBook, ids);
-                assertThat(complete.riskState().snapshots())
-                        .hasSize(2 * TOPOLOGY.accountLaneCount());
+                assertThat(complete.riskState().snapshots()).hasSize(2 * 1);
                 assertThat(complete.riskState().snapshots().values())
                         .allMatch(/* 最终检查的单条风险记录，价格序号必须更新为新价格版本。 */ risk ->
                                 risk.priceSequence() == 2);
-                assertThat(complete.riskState().liquidations())
-                        .hasSize(2 * TOPOLOGY.accountLaneCount());
-                assertThat(complete.riskState().nextLiquidationId())
-                        .isEqualTo(2 * TOPOLOGY.accountLaneCount() + 1L);
+                assertThat(complete.riskState().liquidations()).hasSize(2 * 1);
+                assertThat(complete.riskState().nextLiquidationId()).isEqualTo(2 * 1 + 1L);
             }
         }
     }
@@ -302,17 +291,12 @@ class ParallelRiskScanTest {
                     new ApplyMarkPriceCommand("2", 100, 1, 1_700_000_000_000L), accountBook, ids);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 120), accountBook, ids);
 
-            run(
-                    accountBook,
-                    ids,
-                    new PositionUserIndex(source, TOPOLOGY),
-                    TOPOLOGY.accountLaneCount());
+            run(accountBook, ids, new PositionUserIndex(source), 1);
             // 从初始账户中选出的一个用户，用它模拟扫描中途盈利平仓。
             long userId = source.users().keySet().iterator().next();
             // BTC 当前扫描记录，确认选中用户的 Lane 已累加到二百单位浮盈。
             var scan = accountBook.riskScan(ids.symbolId(SYMBOL));
-            assertThat(scan.laneProgress().get(TOPOLOGY.accountLaneId(userId)).unrealizedPnlUnits())
-                    .isEqualTo(200);
+            assertThat(scan.laneProgress().getFirst().unrealizedPnlUnits()).isEqualTo(200);
             // 按平仓结算后的实际形态更新账户：200 盈利进入钱包，BTC 持仓消失，ETH 仍在。
             accountBook.replaceBalance(new AccountBalance(userId, ids.assetId("USDT"), 300, 0));
             com.surprising.aeron.service.core.CoreStateTestFixtures.deletePosition(
@@ -321,9 +305,9 @@ class ParallelRiskScanTest {
             // 模拟平仓且用户版本变化后的业务检查点，后续索引据此重建。
             var changed = SnapshotWriter.writeSnapshot(accountBook, ids);
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
-            var index = new PositionUserIndex(changed, TOPOLOGY);
+            var index = new PositionUserIndex(changed);
             for (int page = 0; page < 8 && accountBook.firstRiskIncompleteScan() != null; page++)
-                run(accountBook, ids, index, 2 * TOPOLOGY.accountLaneCount());
+                run(accountBook, ids, index, 2 * 1);
             assertThat(accountBook.firstRiskIncompleteScan()).isNull();
             // 继续估值后的结果，ETH 风险权益应等于已含平仓利润的钱包三百单位。
             var state = SnapshotWriter.writeSnapshot(accountBook, ids);
@@ -417,9 +401,9 @@ class ParallelRiskScanTest {
             RiskMarginCalculator.applyMarkPriceRuntime(
                     new ApplyMarkPriceCommand("2", 100, 1, 1_700_000_000_001L), accountBook, ids);
             // 共享调度先给 BTC、再给 ETH 两个单位，保留两币对的未完成组合累计。
-            var index = new PositionUserIndex(source, TOPOLOGY);
-            run(accountBook, ids, index, 2 * TOPOLOGY.accountLaneCount());
-            run(accountBook, ids, index, 2 * TOPOLOGY.accountLaneCount());
+            var index = new PositionUserIndex(source);
+            run(accountBook, ids, index, 2 * 1);
+            run(accountBook, ids, index, 2 * 1);
             assertThat(accountBook.riskScan(ids.symbolId("2")).laneProgress())
                     .allMatch(/* 逐条检查的 Lane 进度，应保留未完成用户及对应的组合累计金额。 */ cursor ->
                             cursor.userId() > 0 && cursor.unrealizedPnlUnits() == 0);
@@ -442,20 +426,14 @@ class ParallelRiskScanTest {
             /* 从快照恢复状态投影的第二个运行时，与原运行时应用同样的行情和预算。 */ var restored =
                     SnapshotLoader.loadSnapshot(restoredState, restoredIds, TOPOLOGY)) {
                 // 恢复状态上的持仓用户索引，使用恢复后的身份映射。
-                var restoredIndex = new PositionUserIndex(restoredState, TOPOLOGY);
+                var restoredIndex = new PositionUserIndex(restoredState);
                 // 两币对共用真实调度预算，每页只允许每 Lane 一个单位，原状态与恢复状态消耗相同。
                 for (int page = 0;
                         page < 32 && accountBook.firstRiskIncompleteScan() != null;
                         page++) {
-                    int work = run(accountBook, ids, index, TOPOLOGY.accountLaneCount());
-                    assertThat(work).isBetween(1, TOPOLOGY.accountLaneCount());
-                    assertThat(
-                                    run(
-                                            restored,
-                                            restoredIds,
-                                            restoredIndex,
-                                            TOPOLOGY.accountLaneCount()))
-                            .isEqualTo(work);
+                    int work = run(accountBook, ids, index, 1);
+                    assertThat(work).isBetween(1, 1);
+                    assertThat(run(restored, restoredIds, restoredIndex, 1)).isEqualTo(work);
                     assertThat(SnapshotWriter.writeSnapshot(restored, restoredIds))
                             .isEqualTo(SnapshotWriter.writeSnapshot(accountBook, ids));
                 }
@@ -465,7 +443,7 @@ class ParallelRiskScanTest {
                 assertThat(restored.firstRiskIncompleteScan()).isNull();
                 assertThat(accountBook.riskScan(ids.symbolId("2")).riskComplete()).isTrue();
                 assertThat(complete.riskState().snapshots().values())
-                        .hasSize(2 * TOPOLOGY.accountLaneCount())
+                        .hasSize(2 * 1)
                         .allMatch(/* 最终逐条检查的风险快照，组合权益都应使用更新后的三百单位。 */ snapshot ->
                                 snapshot.equityUnits() == 300);
                 assertThat(complete.riskState().liquidations()).isEmpty();
@@ -484,7 +462,7 @@ class ParallelRiskScanTest {
         /* 由初始业务状态投影的测试运行时，离开作用域时关闭相关线程和资源。 */ var accountBook =
                 SnapshotLoader.loadSnapshot(source, ids, TOPOLOGY)) {
             // 从本用例持仓构造的用户索引，供账本准备各 Lane 的有界用户页。
-            var index = new PositionUserIndex(source, TOPOLOGY);
+            var index = new PositionUserIndex(source);
             RiskMarginCalculator.applyMarkPriceRuntime(mark(1, 80), accountBook, ids);
             accountBook.setNextLiquidationId(Long.MAX_VALUE - 1);
 
@@ -528,9 +506,9 @@ class ParallelRiskScanTest {
      * 沿用户编号分配规则凑齐每个 Lane 指定数量的测试账户，每人放一份同模式持仓和一百单位冻结保证金，保证所有 Lane 都有待扫工作。
      *
      * @param margin 所有初始测试持仓采用全仓还是逐仓模式
-     * @param usersPerLane 每条账户 Lane 需要凑齐的测试用户数量
+     * @param userCount 每条账户 Lane 需要凑齐的测试用户数量
      */
-    private static TradingCoreState source(CoreMarginMode margin, int usersPerLane) {
+    private static TradingCoreState source(CoreMarginMode margin, int userCount) {
         // 按同一 Lane 拓扑准备账户和合约业务状态的测试状态转换辅助器。
         var reducer = new RuntimeTestStateTransitions();
         // 逐步注册合约、充值并加入测试账户持仓的初始业务状态。
@@ -562,16 +540,7 @@ class ParallelRiskScanTest {
                                 0,
                                 -1,
                                 0));
-        // 每条 Lane 已经加入的测试用户数量，达到 usersPerLane 后跳过该 Lane 的更多用户。
-        int[] counts = new int[TOPOLOGY.accountLaneCount()];
-        // 尚需加入的测试用户总数，每成功加入一个账户就减一，全部 Lane 凑齐后结束。
-        int required = counts.length * usersPerLane;
-        for (/* 按编号递增寻找可分配到尚未凑齐 Lane 的测试用户。 */ long userId = 1; required > 0; userId++) {
-            // 当前检查编号顺序或分配测试账户的账户 Lane 下标。
-            int lane = TOPOLOGY.accountLaneId(userId);
-            if (counts[lane] == usersPerLane) continue;
-            counts[lane]++;
-            required--;
+        for (long userId = 1; userId <= userCount; userId++) {
             state = reducer.adjustBalance(state, userId, new BalanceAdjustmentCommand("USDT", 100));
             // 每个测试账户的十步 BTC 多头，入场价一百，持仓保证金一百单位。
             var position =

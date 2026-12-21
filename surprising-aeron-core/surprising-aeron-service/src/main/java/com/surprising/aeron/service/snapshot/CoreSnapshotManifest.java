@@ -1,6 +1,6 @@
 package com.surprising.aeron.service.snapshot;
 
-import com.surprising.aeron.config.LaneTopology;
+import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.product.api.ProductLine;
 
@@ -16,7 +16,7 @@ public record CoreSnapshotManifest(
         long businessStateHash,
         int engineStateHash,
         long sourceSequenceDigest,
-        LaneTopology topology,
+        CoreCapacities topology,
         long checksum) {
     public CoreSnapshotManifest {
         CoreGuards.rejectIf(

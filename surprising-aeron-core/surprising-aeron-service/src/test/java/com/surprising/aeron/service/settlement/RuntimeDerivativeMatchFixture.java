@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.settlement;
 
 import com.surprising.aeron.model.CoreStateModels.CoreOrderStatus;
-import com.surprising.aeron.service.account.AccountPartition;
+import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
@@ -314,7 +314,7 @@ public final class RuntimeDerivativeMatchFixture {
             boolean taker,
             int settleAssetId,
             SystemFundsChange systemFundsChange) {
-        AccountPartition lane = accountBook.accountLaneForUser(order.userId());
+        AccountState lane = accountBook.accountsForUser(order.userId());
         long leverage = 0;
         if (!instrument.contractType().isOption()) {
             Long configuredLeverage =

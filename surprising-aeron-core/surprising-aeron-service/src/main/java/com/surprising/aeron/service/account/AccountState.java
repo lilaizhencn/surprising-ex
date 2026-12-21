@@ -5,7 +5,7 @@ import com.surprising.aeron.model.CoreTriggerOrderState;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.core.*;
-import com.surprising.aeron.service.core.change.AccountPartitionCommit;
+import com.surprising.aeron.service.core.change.AccountCommit;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.OrderCheckService.OrderCheckSummary;
@@ -24,10 +24,10 @@ import org.eclipse.collections.impl.map.mutable.primitive.*;
 import org.eclipse.collections.impl.set.mutable.primitive.LongHashSet;
 
 /**
- * 一个账户分片的权威数据与派生索引。工作线程或受控交接后的持有者串行修改用户、余额、订单、预留和持仓。部分入口会核对或认领线程，许多直接读写方法只依赖调用方已进入命令或查询保护范围，返回的表和缓冲并非线程安全副本。
+ * 账户的权威数据与派生索引。工作线程或受控交接后的持有者串行修改用户、余额、订单、预留和持仓。部分入口会核对或认领线程，许多直接读写方法只依赖调用方已进入命令或查询保护范围，返回的表和缓冲并非线程安全副本。
  */
 @Accessors(fluent = true, chain = false)
-public final class AccountPartition {
+public final class AccountState {
     @Getter private final int laneId;
     @Getter private final int queueCapacity;
     private final LongHashSet userIds;
@@ -50,7 +50,7 @@ public final class AccountPartition {
 
     @Getter @Setter TradeSettlementChanges matcherSettlementChanges;
 
-    public AccountPartition(int laneId, int queueCapacity) {
+    public AccountState(int laneId, int queueCapacity) {
         this(
                 laneId,
                 queueCapacity,
@@ -58,7 +58,7 @@ public final class AccountPartition {
                         .laneInitialEntities());
     }
 
-    public AccountPartition(int laneId, int queueCapacity, int initialEntityCapacity) {
+    public AccountState(int laneId, int queueCapacity, int initialEntityCapacity) {
         CoreGuards.rejectIf(
                 initialEntityCapacity < 16, "initial entity capacity must be at least 16");
         this.userIds = new LongHashSet(initialEntityCapacity);
@@ -201,8 +201,7 @@ public final class AccountPartition {
                 position);
     }
 
-    public void applyUserRevisions(
-            LongLongHashMap revisions, AccountPartitionCommit.Delta changes) {
+    public void applyUserRevisions(LongLongHashMap revisions, AccountCommit.Delta changes) {
         assertOwner();
         CoreGuards.rejectStateIf(
                 cold.userRevisionChanges != null, "nested Lane user revision traversal");
@@ -1288,8 +1287,7 @@ public final class AccountPartition {
                     "INVALID_ALGO_CHILD", "algo child is still active");
     }
 
-    public void retireAlgoChild(
-            IdIndex identities, Order child, AccountPartitionCommit.Delta changes) {
+    public void retireAlgoChild(IdIndex identities, Order child, AccountCommit.Delta changes) {
         assertOwner();
         String client = child.clientOrderId();
         if (client == null || !client.startsWith("algo-")) return;

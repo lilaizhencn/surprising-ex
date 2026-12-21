@@ -29,7 +29,7 @@ class TerminalClientReleaseTest {
                 /* 绑定外部字典的另一个运行时，用于验证跨运行时字典拒绝边界。 */ var other =
                         SnapshotLoader.loadSnapshot(TradingCoreState.empty(product), foreign)) {
             // 本运行时中用户七实际所属的账户 Lane。
-            var lane = accountBook.accountLaneForUser(7);
+            var lane = accountBook.accountsForUser(7);
             // 客户号 shared 的正数身份键，被两笔订单共同引用。
             long first =
                     IdIndex.clientKeyValue(identities.prepareClientKeyInLane(lane, 7, "shared"));

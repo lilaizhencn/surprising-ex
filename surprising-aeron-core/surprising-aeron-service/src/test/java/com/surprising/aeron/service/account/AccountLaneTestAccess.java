@@ -13,7 +13,7 @@ public final class AccountLaneTestAccess {
     /** 不创建辅助类实例，测试使用静态入口。 */
     private AccountLaneTestAccess() {}
 
-    public static void removeRiskSnapshot(AccountPartition lane, long key) {
+    public static void removeRiskSnapshot(AccountState lane, long key) {
         lane.cold.riskSnapshots.remove(key);
     }
 
@@ -22,7 +22,7 @@ public final class AccountLaneTestAccess {
      *
      * @param lane 测试已经受控取得的账户 Lane 状态
      */
-    public static LongObjectHashMap<UserAccount> users(AccountPartition lane) {
+    public static LongObjectHashMap<UserAccount> users(AccountState lane) {
         return lane.users;
     }
 
@@ -31,7 +31,7 @@ public final class AccountLaneTestAccess {
      *
      * @param lane 测试已经受控取得的账户 Lane 状态
      */
-    public static Long2ObjectHashMap<Order> orders(AccountPartition lane) {
+    public static Long2ObjectHashMap<Order> orders(AccountState lane) {
         return lane.orders;
     }
 
@@ -40,7 +40,7 @@ public final class AccountLaneTestAccess {
      *
      * @param lane 测试已经受控取得的账户 Lane 状态
      */
-    public static Long2ObjectHashMap<OrderFundsReservation> reservations(AccountPartition lane) {
+    public static Long2ObjectHashMap<OrderFundsReservation> reservations(AccountState lane) {
         return lane.reservations;
     }
 
@@ -49,7 +49,7 @@ public final class AccountLaneTestAccess {
      *
      * @param lane 测试已经受控取得的账户 Lane 状态
      */
-    public static LongObjectHashMap<Position> positions(AccountPartition lane) {
+    public static LongObjectHashMap<Position> positions(AccountState lane) {
         return lane.positions;
     }
 
@@ -58,8 +58,7 @@ public final class AccountLaneTestAccess {
      *
      * @param lane 测试已经受控取得的账户 Lane 状态
      */
-    public static LongObjectHashMap<IntObjectHashMap<AccountBalance>> balances(
-            AccountPartition lane) {
+    public static LongObjectHashMap<IntObjectHashMap<AccountBalance>> balances(AccountState lane) {
         return lane.balances;
     }
 
@@ -69,7 +68,7 @@ public final class AccountLaneTestAccess {
      * @param lane 测试已经受控取得的账户 Lane 状态
      */
     public static LongObjectHashMap<org.agrona.collections.LongHashSet> activeOrderIdsByUser(
-            AccountPartition lane) {
+            AccountState lane) {
         return lane.orderCheckOrderIndex.activeOrderIdsByUser;
     }
 

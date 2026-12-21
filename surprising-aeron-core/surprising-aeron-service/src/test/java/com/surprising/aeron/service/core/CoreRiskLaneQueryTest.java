@@ -44,9 +44,7 @@ class CoreRiskLaneQueryTest {
         try (
         /* 从本用例状态初始化的交易运行时，测试结束时自动关闭账户 Lane 等资源。 */ var core = initial(positionedState(line))) {
             core.activate();
-            try (
-            /* 临时禁止 Owner 越界读取账户表的哨兵，离开作用域时恢复原表。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(query(core, CoreMessageType.OPEN_INTEREST_QUERY, 0, new byte[0]).data())
                         .isEqualTo(
                                 CoreOpenInterestCodec.encode(
@@ -105,13 +103,10 @@ class CoreRiskLaneQueryTest {
             var adl = new RuntimeTestStateTransitions().adlCandidates(state, asset(line), 10);
             var beforeQueries = core.tradingState();
             core.activate();
-            // 查询前的 Lane 所有权交接代次，查询后不应发生变化。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook);
-            try (
-            /* 临时禁止 Owner 越界读取账户表的哨兵，离开作用域时恢复原表。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(query(core, CoreMessageType.RISK_STATE_QUERY, 0, new byte[0]).data())
                         .isEqualTo(CoreRiskQueryCodec.encode(globalRisk));
                 assertThat(query(core, CoreMessageType.RISK_STATE_QUERY, 1, new byte[0]).data())
@@ -146,7 +141,7 @@ class CoreRiskLaneQueryTest {
             assertThat(globalRisk).hasSize(5);
             assertThat(adl).hasSize(2);
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook))
                     .isEqualTo(handoff);
             assertThat(core.tradingState()).isEqualTo(beforeQueries);
@@ -196,13 +191,10 @@ class CoreRiskLaneQueryTest {
             long reserved = before.users().get(1L).reservations().get(400L).remainingUnits();
             // 包含逐仓委托冻结扣减后的用户风险参照结果。
             var expected = new RuntimeTestStateTransitions().riskSnapshots(before, 1);
-            // 查询前的 Lane 所有权交接代次，查询后不应发生变化。
-            long handoff =
-                    com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+            Thread handoff =
+                    com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                             core.accountBook);
-            try (
-            /* 临时禁止 Owner 越界读取账户表的哨兵，离开作用域时恢复原表。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 // 实际账户 Lane 返回的风险查询响应，用来核对编码及钱包余额。
                 var response = query(core, CoreMessageType.RISK_STATE_QUERY, 1, new byte[0]);
                 assertThat(response.data()).isEqualTo(CoreRiskQueryCodec.encode(expected));
@@ -211,7 +203,7 @@ class CoreRiskLaneQueryTest {
                                 assertThat(row.walletBalanceUnits()).isEqualTo(9500 - reserved));
             }
             assertThat(
-                            com.surprising.aeron.service.core.AccountLaneTestAccess.handoffEpoch(
+                            com.surprising.aeron.service.core.CoreStateTestFixtures.accountOwner(
                                     core.accountBook))
                     .isEqualTo(handoff);
             assertThat(core.tradingState()).isEqualTo(before);
@@ -280,7 +272,7 @@ class CoreRiskLaneQueryTest {
                                     .orElseThrow()
                                     .maintenanceMarginUnits())
                     .isEqualTo(72);
-            assertThat(core.accountBook.currentLaneCommandScope()).isNull();
+            assertThat(core.accountBook.currentAccountCommandScope()).isNull();
             core.assertClusterCallbackComplete();
         }
     }
@@ -292,9 +284,7 @@ class CoreRiskLaneQueryTest {
         /* 从本用例状态初始化的交易运行时，测试结束时自动关闭账户 Lane 等资源。 */ var core =
                 new TradingCore(ProductLine.LINEAR_PERPETUAL)) {
             core.activate();
-            try (
-            /* 临时禁止 Owner 越界读取账户表的哨兵，离开作用域时恢复原表。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(
                                 query(core, CoreMessageType.ADL_CANDIDATE_QUERY, 0, new byte[] {1})
                                         .resultCode())
@@ -356,9 +346,7 @@ class CoreRiskLaneQueryTest {
                         java.util.Map.of());
         try (/* 从本用例状态初始化的交易运行时，测试结束时自动关闭账户 Lane 等资源。 */ var core = initial(state)) {
             core.activate();
-            try (
-            /* 临时禁止 Owner 越界读取账户表的哨兵，离开作用域时恢复原表。 */ var guard =
-                    new OwnerAccountReadGuard(core.accountBook)) {
+            {
                 assertThat(
                                 query(core, CoreMessageType.RISK_STATE_QUERY, 0, new byte[0])
                                         .resultCode())

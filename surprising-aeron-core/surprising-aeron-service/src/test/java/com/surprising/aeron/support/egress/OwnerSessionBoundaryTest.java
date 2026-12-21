@@ -148,7 +148,7 @@ class OwnerSessionBoundaryTest {
                 new AeronClusterEventHandler(
                         product,
                         egress,
-                        CoreConfiguration.standaloneLaneTopology(),
+                        CoreConfiguration.standaloneCapacities(),
                         CoreRuntimeConfiguration.standalone(),
                         RealtimeConfiguration.standalone());
         try {

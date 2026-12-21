@@ -60,7 +60,7 @@ public final class CommandResultBuilder {
     public List<Long> commandChangedOrderIds;
     @Getter @Setter PrimitiveLongChangeSet changedUserIds = new PrimitiveLongChangeSet();
     @Getter @Setter PrimitiveLongChangeSet changedOrderIds = new PrimitiveLongChangeSet();
-    private boolean laneCommitIdsSeeded;
+    private boolean accountCommitIdsSeeded;
     private final MutableLongListView directChangedUsers = new MutableLongListView();
     private final MutableLongListView directChangedOrders = new MutableLongListView();
     @Getter @Setter long commandTradeCount;
@@ -128,18 +128,18 @@ public final class CommandResultBuilder {
     public void resetChangeAccumulators() {
         changedUserIds.clear();
         changedOrderIds.clear();
-        laneCommitIdsSeeded = false;
+        accountCommitIdsSeeded = false;
     }
 
-    public void markLaneCommitIdsSeeded() {
-        laneCommitIdsSeeded = true;
+    public void markAccountCommitIdsSeeded() {
+        accountCommitIdsSeeded = true;
     }
 
     public void materializeChangeAccumulators() {
         owner.seedChangeAccumulators();
         // Lane 结算若已交出当前命令的准确用户键，就不再重复收集 Owner 的整体变化索引。
         // 否则提交挂起期间可能把较早命令的用户混入当前结果。
-        if (!laneCommitIdsSeeded) owner.accountBook().acceptChangedUserIds(changedUserIds::add);
+        if (!accountCommitIdsSeeded) owner.accountBook().acceptChangedUserIds(changedUserIds::add);
         directChangedUsers.bind(changedUserIds);
         directChangedOrders.bind(changedOrderIds);
         commandChangedUserIds = directChangedUsers;

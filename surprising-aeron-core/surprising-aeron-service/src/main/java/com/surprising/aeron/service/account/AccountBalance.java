@@ -4,7 +4,7 @@ import com.surprising.aeron.protocol.CoreGuards;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 
-/** 账户分片持有的某用户某资产余额，可原位冻结、释放、消耗或入账。本对象只更新两项金额，不自行组织线程或核对整笔交易的资金守恒。 */
+/** 账户持有的某用户某资产余额，可原位冻结、释放、消耗或入账。本对象只更新两项金额，不自行组织线程或核对整笔交易的资金守恒。 */
 @Accessors(fluent = true, chain = false)
 public final class AccountBalance {
     @Getter private final long userId;

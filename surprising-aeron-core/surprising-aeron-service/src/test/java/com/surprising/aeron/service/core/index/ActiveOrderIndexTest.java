@@ -532,7 +532,7 @@ class ActiveOrderIndexTest {
             // 账户 Lane 自己的订单准入索引，不是 Owner 轻量路由
             // 对买入、净仓、逐仓条件查询所得的账户准入汇总
             var summary =
-                    accountBook.onLane(
+                    accountBook.withUserAccount(
                             11L,
                             lane ->
                                     lane.orderCheckSummary(
@@ -544,7 +544,7 @@ class ActiveOrderIndexTest {
             assertThat(summary.pendingQuantity()).isEqualTo(5);
             assertThat(summary.reduceOnlyQuantity()).isZero();
             assertThat(summary.marginModeCount()).isEqualTo(1);
-            accountBook.onLane(
+            accountBook.withUserAccount(
                     11L,
                     lane -> {
                         var filled =
@@ -559,7 +559,7 @@ class ActiveOrderIndexTest {
                         return null;
                     });
             summary =
-                    accountBook.onLane(
+                    accountBook.withUserAccount(
                             11L,
                             lane ->
                                     lane.orderCheckSummary(

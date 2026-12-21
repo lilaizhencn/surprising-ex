@@ -68,9 +68,7 @@ public final class OrderMatchingFlow {
 
     public OrderCommand removePendingMatching(long sequence) {
         owner.orderChecks().releasePendingLifecycle(sequence);
-        int shard = owner.pendingMatching().submissionShard(sequence);
-        boolean releasesSubmissionHead =
-                shard >= 0 && owner.pendingMatching().isSubmissionHead(sequence, shard);
+        boolean releasesSubmissionHead = owner.pendingMatching().isSubmissionHead(sequence);
         OrderCommand current = owner.pendingMatching().get(sequence);
         if (current != null) {
             if (current.replacementOrderCheck() != null) {
@@ -94,7 +92,7 @@ public final class OrderMatchingFlow {
                     "terminal command still owns an unconsumed place admission");
         }
         OrderCommand removed = owner.pendingMatching().remove(sequence);
-        if (releasesSubmissionHead) owner.matchingProgress.submissionHeadReleased(shard);
+        if (releasesSubmissionHead) owner.matchingProgress.markSubmissionReady();
         owner.refreshCommittedCoreSequence();
         return removed;
     }
@@ -112,16 +110,14 @@ public final class OrderMatchingFlow {
                 owner.pendingMatching().size() >= owner.pendingMatching().capacity(),
                 "matching pending capacity is exhausted");
         try {
-            if (owner.clusterPipelineOrderCheck()
-                    && owner.preparedRouteUserLaneBit() != 0
-                    && owner.preparedRouteMatcherShard() >= 0) {
+            if (owner.clusterPipelineOrderCheck() && owner.preparedRouteMatcherShard() >= 0) {
                 pending.cachedMatcherShard(owner.preparedRouteMatcherShard());
             }
             owner.pendingMatching().put(pending);
             CoreMessageType type = pending.command().header().messageType();
             if (!TradingCore.isOrderBatchCommand(type)) {
-                owner.pendingMatching()
-                        .registerSubmission(pending.sequence(), matcherShard(pending));
+                matcherShard(pending); // 预留合约编号并缓存撮合信息。
+                owner.pendingMatching().registerSubmission(pending.sequence());
             }
         } catch (RuntimeException failure) {
             if (owner.pendingMatching().remove(pending.sequence()) == null) {
@@ -190,8 +186,8 @@ public final class OrderMatchingFlow {
         if (pending.orderBatch != null) {
             owner.batches().submitOrderBatchMatching(pending);
             if (pending.isMatchingSubmitted()
-                    && owner.pendingMatching().submissionShard(pending.sequence()) >= 0
-                    && owner.batches().remainingMatcherShardMask(pending.orderBatch) == 0)
+                    && owner.pendingMatching().hasSubmission(pending.sequence())
+                    && !owner.batches().hasRemainingSubmission(pending.orderBatch))
                 owner.matchingProgress.submissionCompleted(pending);
             return;
         }
@@ -211,13 +207,6 @@ public final class OrderMatchingFlow {
         pending.matchingSubmitted();
         if (pending.placeOrderCheck() != null) collectPlaceOrderCheckIfReady(pending);
         else owner.matchingProgress.submissionCompleted(pending);
-    }
-
-    int pendingSubmissionShard(OrderCommand pending) {
-        PendingOrderBatch batch = pending.orderBatch;
-        return batch == null
-                ? matcherShard(pending)
-                : owner.batches().orderBatchMatcherShard(batch);
     }
 
     public void publishMatchingCompletion(long sequence, OrderMatchingResult.Control result) {
@@ -336,7 +325,7 @@ public final class OrderMatchingFlow {
     private void completePlaceOrderCheckSubmission(OrderCommand pending) {
         if (pending != null
                 && pending.isMatchingSubmitted()
-                && owner.pendingMatching().submissionShard(pending.sequence()) >= 0) {
+                && owner.pendingMatching().hasSubmission(pending.sequence())) {
             owner.matchingProgress.submissionCompleted(pending);
         }
     }
@@ -471,178 +460,151 @@ public final class OrderMatchingFlow {
 
     public static final class Progress {
         private final TradingCore owner;
-        private long readyShardMask;
+        private boolean submissionReady;
         private long nextHealthCheckNs = System.nanoTime();
 
         public Progress(TradingCore owner) {
             this.owner = java.util.Objects.requireNonNull(owner);
         }
 
-        void submissionHeadReleased(int shard) {
-            if (shard >= 0) readyShardMask |= 1L << shard;
-        }
-
         void batchCompleted() {
-            for (int shard = 0;
-                    shard < owner.matchingAdapter().topology().matchingEngineCount();
-                    shard++) {
-                if (owner.pendingMatching().submissionHead(shard) != null)
-                    readyShardMask |= 1L << shard;
-            }
+            if (owner.pendingMatching().submissionHead() != null) submissionReady = true;
         }
 
         boolean submissionDeferred(long sequence) {
             OrderCommand pending = owner.pendingMatching().get(sequence);
-            if (pending != null) {
-                int shardId = owner.matchingFlow.pendingSubmissionShard(pending);
-                if (!owner.pendingMatching().isSubmissionHead(sequence, shardId)) return true;
-            }
+            if (pending != null && !owner.pendingMatching().isSubmissionHead(sequence)) return true;
             if (!owner.batches().hasPendingBatches()
                     || sequence <= owner.batches().firstBatch().sequence) return false;
             return pending == null
                     || !pending.clusterIndependent
-                    || (owner.batches().remainingMatcherShardMask(owner.batches().firstBatch())
-                                    & (1L << owner.matchingFlow.pendingSubmissionShard(pending)))
-                            != 0;
+                    || owner.batches().hasRemainingSubmission(owner.batches().firstBatch());
         }
 
         public void submissionCompleted(OrderCommand pending) {
             owner.pendingMatching().progressChanged();
-            int shard = owner.matchingFlow.pendingSubmissionShard(pending);
             owner.pendingMatching().completeSubmission(pending.sequence());
-            // 提交头释放后立即提示同分片后继，避免普通下单后的撤单或控制项还在等一个不会再来的 Lane 通知。
+            // 队首释放后立即推进后续撤单和控制命令。
             if (pending.orderBatch != null
-                    || owner.pendingMatching().submissionHead(shard) != null
+                    || owner.pendingMatching().submissionHead() != null
                     || owner.pendingMatching().hasDeferred()) {
-                readyShardMask |= 1L << shard;
+                submissionReady = true;
             }
         }
 
-        public void markShardReady(int shard) {
-            readyShardMask |= 1L << shard;
+        public void markSubmissionReady() {
+            submissionReady = true;
         }
 
         public void progressPlaceBatchOrderChecks() {
-            if (readyShardMask == 0 && hasDeferredMatchingSubmission()) {
-                OrderCommand head =
-                        owner.pendingMatching().get(owner.pendingMatching().firstSequence());
-                readyShardMask |= 1L << owner.matchingFlow.pendingSubmissionShard(head);
-            }
-            long readyShards = readyShardMask;
-            while (readyShards != 0) {
-                int shard = Long.numberOfTrailingZeros(readyShards);
-                long shardBit = 1L << shard;
-                readyShards &= ~shardBit;
-                while ((readyShardMask & shardBit) != 0) {
-                    OrderCommand pending = owner.pendingMatching().submissionHead(shard);
-                    if (pending == null) {
-                        readyShardMask &= ~shardBit;
-                        break;
+            if (!submissionReady && hasDeferredMatchingSubmission()) submissionReady = true;
+            while (submissionReady) {
+                OrderCommand pending = owner.pendingMatching().submissionHead();
+                if (pending == null) {
+                    submissionReady = false;
+                    break;
+                }
+                var orderCheck = pending.placeOrderCheck();
+                PendingOrderBatch orderBatch = pending.orderBatch;
+                PlaceBatchCheckEvent batchOrderCheck =
+                        orderBatch == null ? null : orderBatch.placeBatchOrderCheckEvent;
+                if (pending.hasMatchingRejection()) {
+                    submissionReady = false;
+                    break;
+                }
+                if (orderCheck == null && batchOrderCheck == null) {
+                    if (orderBatch != null
+                            && pending.clusterIndependent
+                            && orderBatch.kind == OrderBatchKind.CANCEL
+                            && orderBatch.activated()
+                            && !pending.isMatchingSubmitted()) {
+                        owner.matchingFlow.submitMatching(pending);
                     }
-                    var orderCheck = pending.placeOrderCheck();
-                    PendingOrderBatch orderBatch = pending.orderBatch;
-                    PlaceBatchCheckEvent batchOrderCheck =
-                            orderBatch == null ? null : orderBatch.placeBatchOrderCheckEvent;
-                    if (pending != null && pending.hasMatchingRejection()) {
-                        readyShardMask &= ~shardBit;
-                        break;
-                    }
-                    if (orderCheck == null && batchOrderCheck == null) {
-                        if (orderBatch != null
-                                && pending.clusterIndependent
-                                && orderBatch.kind == OrderBatchKind.CANCEL
-                                && orderBatch.activated()
-                                && !pending.isMatchingSubmitted()) {
-                            owner.matchingFlow.submitMatching(pending);
-                        }
-                        // 顺序批次自己的项游标仍归批次执行器，不能在这里重复提交。
-                        if (orderBatch == null
-                                && !pending.isMatchingSubmitted()
-                                && !pending.deferredMatching()) {
-                            owner.matchingFlow.submitMatching(pending);
-                            if (pending.isMatchingSubmitted()) continue;
-                        }
-                        readyShardMask &= ~shardBit;
-                        break;
-                    }
-                    if (batchOrderCheck != null) {
-                        if (!batchOrderCheck.complete()) {
-                            // 就绪位只是合并提示，事件未完成时保留，避免同分片较晚通知合并后被清掉。
-                            break;
-                        }
-                        RuntimeException rejection = batchOrderCheck.rejection();
-                        if (rejection != null) {
-                            owner.accountBook().discardPlaceBatchOrderCheck(batchOrderCheck);
-                            owner.accountBook().releasePlaceBatchOrderCheck(batchOrderCheck);
-                            orderBatch.placeBatchOrderCheckEvent = null;
-                            owner.batches().unregisterPipelinedBatchSymbols(orderBatch);
-                            orderBatch.clearPreparedDecisionCache();
-                            orderBatch.pipelined = false;
-                            orderBatch.sequentialOrderCheck = true;
-                            // 只有一项时，Lane 已校验并回滚，无需重做部分批次准入。
-                            if (orderBatch.items.size() == 1
-                                    && (rejection instanceof CoreStateRejectedException
-                                            || rejection instanceof ArithmeticException
-                                            || rejection instanceof IllegalArgumentException)) {
-                                CoreResultCode code =
-                                        rejection
-                                                        instanceof
-                                                        CoreStateRejectedException stateRejection
-                                                ? CoreResultCode.fromRejectionCode(
-                                                        stateRejection.code())
-                                                : rejection instanceof ArithmeticException
-                                                        ? CoreResultCode.ARITHMETIC_OVERFLOW
-                                                        : CoreResultCode.INVALID_COMMAND;
-                                owner.batches()
-                                        .appendOrderBatchResult(
-                                                orderBatch.items.getFirst(),
-                                                ResponseStatus.REJECTED,
-                                                code);
-                                orderBatch.nextIndex = 1;
-                            }
-                            readyShardMask &= ~shardBit;
-                            if (orderBatch.commitStarted()) {
-                                owner.restoreMatchingCommitContext(pending);
-                                try {
-                                    owner.batches()
-                                            .startOrderBatchItem(
-                                                    orderBatch,
-                                                    pending,
-                                                    orderBatch.clusterTimestamp,
-                                                    orderBatch.clusterPosition,
-                                                    true);
-                                } finally {
-                                    owner.clearFactContext();
-                                }
-                            } else {
-                                orderBatch.activated(false);
-                                submitDeferredMatchingAfterBatch();
-                            }
-                            break;
-                        }
-                        if (!orderBatch.orderCheckCollected()) {
-                            owner.accountBook().registerPlaceBatchOrderCheck(batchOrderCheck);
-                            orderBatch.orderCheckCollected(true);
-                        }
-                        if (!pending.isMatchingSubmitted()) {
-                            owner.batches().submitPipelinedPlaceBatch(pending, orderBatch);
-                            pending.matchingSubmitted();
-                            if (owner.batches().remainingMatcherShardMask(orderBatch) == 0)
-                                submissionCompleted(pending);
-                        }
-                        if (owner.pendingMatching().isSubmissionHead(pending.sequence(), shard)) {
-                            readyShardMask &= ~shardBit;
-                            break;
-                        }
-                        continue;
-                    }
-                    if (!pending.isMatchingSubmitted()) {
+                    // 顺序批次自己的项游标仍归批次执行器，不能在这里重复提交。
+                    if (orderBatch == null
+                            && !pending.isMatchingSubmitted()
+                            && !pending.deferredMatching()) {
                         owner.matchingFlow.submitMatching(pending);
                         if (pending.isMatchingSubmitted()) continue;
                     }
-                    readyShardMask &= ~shardBit;
+                    submissionReady = false;
                     break;
                 }
+                if (batchOrderCheck != null) {
+                    if (!batchOrderCheck.complete()) {
+                        // 准入尚未完成，保留就绪状态供下一次轮询。
+                        break;
+                    }
+                    RuntimeException rejection = batchOrderCheck.rejection();
+                    if (rejection != null) {
+                        owner.accountBook().discardPlaceBatchOrderCheck(batchOrderCheck);
+                        owner.accountBook().releasePlaceBatchOrderCheck(batchOrderCheck);
+                        orderBatch.placeBatchOrderCheckEvent = null;
+                        owner.batches().unregisterPipelinedBatchSymbols(orderBatch);
+                        orderBatch.clearPreparedDecisionCache();
+                        orderBatch.pipelined = false;
+                        orderBatch.sequentialOrderCheck = true;
+                        // 只有一项时，Lane 已校验并回滚，无需重做部分批次准入。
+                        if (orderBatch.items.size() == 1
+                                && (rejection instanceof CoreStateRejectedException
+                                        || rejection instanceof ArithmeticException
+                                        || rejection instanceof IllegalArgumentException)) {
+                            CoreResultCode code =
+                                    rejection instanceof CoreStateRejectedException stateRejection
+                                            ? CoreResultCode.fromRejectionCode(
+                                                    stateRejection.code())
+                                            : rejection instanceof ArithmeticException
+                                                    ? CoreResultCode.ARITHMETIC_OVERFLOW
+                                                    : CoreResultCode.INVALID_COMMAND;
+                            owner.batches()
+                                    .appendOrderBatchResult(
+                                            orderBatch.items.getFirst(),
+                                            ResponseStatus.REJECTED,
+                                            code);
+                            orderBatch.nextIndex = 1;
+                        }
+                        submissionReady = false;
+                        if (orderBatch.commitStarted()) {
+                            owner.restoreMatchingCommitContext(pending);
+                            try {
+                                owner.batches()
+                                        .startOrderBatchItem(
+                                                orderBatch,
+                                                pending,
+                                                orderBatch.clusterTimestamp,
+                                                orderBatch.clusterPosition,
+                                                true);
+                            } finally {
+                                owner.clearFactContext();
+                            }
+                        } else {
+                            orderBatch.activated(false);
+                            submitDeferredMatchingAfterBatch();
+                        }
+                        break;
+                    }
+                    if (!orderBatch.orderCheckCollected()) {
+                        owner.accountBook().registerPlaceBatchOrderCheck(batchOrderCheck);
+                        orderBatch.orderCheckCollected(true);
+                    }
+                    if (!pending.isMatchingSubmitted()) {
+                        owner.batches().submitPipelinedPlaceBatch(pending, orderBatch);
+                        pending.matchingSubmitted();
+                        if (!owner.batches().hasRemainingSubmission(orderBatch))
+                            submissionCompleted(pending);
+                    }
+                    if (owner.pendingMatching().isSubmissionHead(pending.sequence())) {
+                        submissionReady = false;
+                        break;
+                    }
+                    continue;
+                }
+                if (!pending.isMatchingSubmitted()) {
+                    owner.matchingFlow.submitMatching(pending);
+                    if (pending.isMatchingSubmitted()) continue;
+                }
+                submissionReady = false;
+                break;
             }
         }
 
@@ -685,24 +647,24 @@ public final class OrderMatchingFlow {
         }
 
         public boolean hasDrainWork() {
-            return readyShardMask != 0 || hasLocalMatchingWork();
+            return submissionReady || hasLocalMatchingWork();
         }
 
         public void drainMatchingCompletions() {
-            if (readyShardMask != 0 || hasDeferredMatchingSubmission()) {
+            if (submissionReady || hasDeferredMatchingSubmission()) {
                 progressPlaceBatchOrderChecks();
             }
         }
 
         public boolean hasLocalMatchingWork() {
-            if (readyShardMask != 0 || owner.commits.hasFinancialDispatchWork()) return true;
+            if (submissionReady || owner.commits.hasFinancialDispatchWork()) return true;
             OrderCommand head =
                     owner.pendingMatching().get(owner.pendingMatching().firstSequence());
             PendingOrderBatch batch = head == null ? null : head.orderBatch;
             // 交接和最终元数据提交可能没有新的结算通知，仍要推进这些有界 Owner 续步。
             return batch != null
                             && (!batch.activated()
-                                    || batch.laneCommitEvent != null
+                                    || batch.accountCommitEvent != null
                                     || batch.itemOrderCheck != null)
                     || head != null
                             && !head.isMatchingSubmitted()
@@ -730,7 +692,7 @@ public final class OrderMatchingFlow {
                 owner.assertHealthy();
                 nextHealthCheckNs = now + 1_000_000L;
             }
-            return readyShardMask != 0;
+            return submissionReady;
         }
     }
 }
