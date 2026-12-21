@@ -185,27 +185,7 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                 TradingOrderBatchCodec.encodePlaceOrderBatch(new PlaceOrderBatchCommand(commands));
         CoreCommandOutcome outcome =
                 pool.commandOutcome(CoreMessageType.PLACE_ORDER_BATCH, commandId, userId, payload);
-        CoreResponse response = terminalAppliedResponse(outcome);
-        if (response == null) {
-            return failedReceipt(commandId, prospectiveIds, outcome);
-        }
-        CoreOrderBatchResult batch = TradingOrderBatchCodec.decodeResult(response.data());
-        List<OrderBatchItemResponse> items =
-                batch.items().stream()
-                        .map(item ->
-                                new OrderBatchItemResponse(
-                                        item.index(),
-                                        item.status() == ResponseStatus.APPLIED,
-                                        item.resultCode().name(),
-                                        item.order() == null
-                                                ? null
-                                                : toOrderResponse(item.order())))
-                        .toList();
-        int completed = (int) items.stream().filter(OrderBatchItemResponse::success).count();
-        OrderBatchResponse result =
-                new OrderBatchResponse(items.size(), completed, items.size() - completed, items);
-        return new OrderCommandReceipt(
-                commandId, "APPLIED", "APPLIED", "APPLIED", null, prospectiveIds, result, null);
+        return batchReceipt(commandId, prospectiveIds, outcome);
     }
 
     public OrderCommandReceipt amendBatch(
@@ -277,6 +257,11 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                         new CancelOrderBatchCommand(commands));
         CoreCommandOutcome outcome =
                 pool.commandOutcome(CoreMessageType.CANCEL_ORDER_BATCH, commandId, userId, payload);
+        return batchReceipt(commandId, prospectiveIds, outcome);
+    }
+
+    static OrderCommandReceipt batchReceipt(
+            UUID commandId, List<Long> prospectiveIds, CoreCommandOutcome outcome) {
         CoreResponse response = terminalAppliedResponse(outcome);
         if (response == null) {
             return failedReceipt(commandId, prospectiveIds, outcome);
