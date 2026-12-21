@@ -565,7 +565,7 @@ public final class CoreQueryService {
         String snapshotId = message.header().commandId().toString();
         registerQuery(message, result);
         try {
-            var value = owner.matchingAdapter().orderBookBootstrapShard(0, query.depth());
+            var value = owner.matchingAdapter().orderBookBootstrap(query.depth());
             result.complete(QueryResult.bootstrap(snapshotId, query, value));
         } catch (RuntimeException | Error failure) {
             result.completeExceptionally(failure);

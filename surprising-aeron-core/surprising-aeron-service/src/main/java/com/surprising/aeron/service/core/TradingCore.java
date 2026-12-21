@@ -381,7 +381,7 @@ public final class TradingCore implements AutoCloseable {
         var indexes = accountBook.bizIndex();
         var adapter =
                 matcherSnapshot == null
-                        ? new OrderBookEngine(topology, false, configuration)
+                        ? new OrderBookEngine(topology, false)
                         : new OrderBookEngine(
                                 snapshotState,
                                 snapshotState.orders().values().stream()
@@ -394,8 +394,7 @@ public final class TradingCore implements AutoCloseable {
                                 appliedCommandCount,
                                 matcherSnapshot,
                                 false,
-                                restoredBusinessStateHash,
-                                configuration);
+                                restoredBusinessStateHash);
         var queue =
                 new OrderCommandQueue(
                         Math.min(

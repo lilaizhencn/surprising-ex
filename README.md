@@ -101,7 +101,7 @@ sequenceDiagram
 | Component | State and Work | Completion Boundary |
 | --- | --- | --- |
 | `TradingCoreOwner` / `TradingCore` | Command scheduling, dependency barriers, ordered retirement, Treasury, and result identities | Original cluster-log order |
-| `OrderBookEngine` | Synchronous inline native order book and matching | Direct native result into `TradeSettlement` |
+| `OrderBookEngine` | Synchronous inline native order book and matching | Command-scoped `MatcherResult` consumed by `TradeSettlement` |
 | `AccountBook` / `AccountState` | User balances, holds, orders, positions, and account risk for one product line | Inline settlement and rollback boundary |
 | Realtime Transport | Publications, subscriptions, and copied frames | Transport only; no state mutation |
 
@@ -125,12 +125,15 @@ Key processing invariants:
 
 ## Build and Local Operation
 
-Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.3, Agrona 2.7.0, `exchange.core2:exchange-core:0.5.19-emporia`, Lombok 1.18.48, Spotless 3.12.0 / `google-java-format` 2.0.0 AOSP; Spring Boot 4.2.0 parent / Spring Cloud 2026.0.0 are used by Gateway and Maker only—Core is pure Java).
+Requires **HotSpot JDK 27**. Versions are managed in [surprising-parent/pom.xml](surprising-parent/pom.xml) (Aeron 1.54.3, Agrona 2.7.0, `exchange.core2:exchange-core:0.6.0`, Lombok 1.18.48, Spotless 3.12.0 / `google-java-format` 2.0.0 AOSP; Spring Boot 4.2.0 parent / Spring Cloud 2026.0.0 are used by Gateway and Maker only—Core is pure Java).
 
-Install the local `exchange-core-lilaizhencn` fork before building:
+### 撮合依赖与本地数据
+
+Maven 从中央仓库解析官方 `exchange-core`。构建只需当前仓库。Core 的 Owner 线程直接调用每个合约的 `OrderBookDirectImpl`，账户、风控、资金冻结、结算和回放仍由 Core 负责。GTC、IOC、FOK 由官方订单簿执行。GTX 在预撤单和改单撤旧之后检查对手最优价，触价或穿价时返回 `MATCHING_POST_ONLY_FAILED`，其余按 GTC 挂单。
+
+订单簿快照使用版本 11，按合约编号保存原生订单簿。恢复时校验正文和各订单簿的 CRC32C、合约参数、活动订单、撮合状态哈希及 Core 业务哈希。旧版本快照会被拒绝。开发环境首次切换时使用新的空 Aeron 数据目录，避免重放旧环境的日志。
 
 ```bash
-mvn -f ../exchange-core-lilaizhencn/pom.xml install
 mvn -pl surprising-aeron-core/surprising-aeron-service -am package -DskipTests
 ```
 

@@ -794,9 +794,7 @@ final class AfterCheckMatchCallback implements Supplier<Object> {
                     == exchange.core2.core.common.cmd.CommandResultCode.MATCHING_UNKNOWN_ORDER_ID) {
                 continue;
             }
-            if (result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                    || result.resultCode()
-                            == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED) {
+            if (result.accepted()) {
                 settlement.recordDirectPreCancellation(orderId);
             } else {
                 return owner.matchingAdapter()

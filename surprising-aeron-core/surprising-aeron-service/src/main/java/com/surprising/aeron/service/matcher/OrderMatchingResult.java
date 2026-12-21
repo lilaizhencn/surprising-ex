@@ -1,8 +1,6 @@
 package com.surprising.aeron.service.matcher;
 
 import com.surprising.aeron.protocol.CoreGuards;
-import exchange.core2.core.common.MatcherResult;
-import exchange.core2.core.common.cmd.CommandResultCode;
 import java.util.*;
 import lombok.Getter;
 import lombok.experimental.Accessors;
@@ -92,12 +90,10 @@ public interface OrderMatchingResult {
 
         public static Control fromNative(MatcherResult result) {
             Objects.requireNonNull(result, "matcher result");
-            boolean accepted =
-                    result.resultCode() == CommandResultCode.SUCCESS
-                            || result.resultCode() == CommandResultCode.ACCEPTED;
+            boolean accepted = result.accepted();
             return new Control(
                     accepted,
-                    result.resultCode().name(),
+                    result.codeName(),
                     List.of(),
                     false,
                     Objects.requireNonNull(result.events(), "matcher events"));

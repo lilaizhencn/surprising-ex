@@ -5,12 +5,12 @@ import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
+import com.surprising.aeron.service.matcher.MatcherResult.MatcherEvent;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.Order;
 import com.surprising.aeron.service.product.ProductTradingRules;
 import com.surprising.aeron.service.treasury.SystemFundsChange;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.List;
 import org.eclipse.collections.impl.map.mutable.primitive.LongLongHashMap;
 

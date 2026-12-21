@@ -8,7 +8,6 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.service.settlement.TradeSettlement;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

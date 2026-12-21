@@ -113,8 +113,6 @@ public final class CoreConfigLoader {
         int ownerInputBatchSize = getInt("surprising.aeron.owner-input-batch-size", 64);
         int ownerCommandWindow = getInt("surprising.aeron.owner-command-window", 256);
         int decoderCacheSlots = getInt("surprising.aeron.decoder-cache-slots", 4096);
-        int matcherGroupSize = getInt("surprising.aeron.matcher-group-size", 256);
-        int matcherGroupNanos = getInt("surprising.aeron.matcher-group-nanos", 10000);
         int laneInitialEntities = getInt("surprising.aeron.lane-initial-entities", 1024);
         int snapshotMaxBytes = getInt("surprising.aeron.snapshot.max-bytes", 1_073_741_824);
         Set<Long> selfTradeUsers =
@@ -126,8 +124,6 @@ public final class CoreConfigLoader {
                 ownerInputBatchSize,
                 ownerCommandWindow,
                 decoderCacheSlots,
-                matcherGroupSize,
-                matcherGroupNanos,
                 laneInitialEntities,
                 new CoreRuntimeConfiguration.SnapshotLimits(snapshotMaxBytes),
                 selfTradeUsers);

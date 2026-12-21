@@ -6,6 +6,7 @@ import com.surprising.aeron.service.account.*;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
+import com.surprising.aeron.service.matcher.MatcherResult;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.treasury.*;
 import lombok.Getter;
@@ -54,7 +55,7 @@ public final class TradeSettlement
         java.util.UUID directCommandId;
         int directShard;
         java.util.List<Long> authorizedCancellations = java.util.List.of();
-        exchange.core2.core.common.MatcherResult directNativeResult;
+        MatcherResult directNativeResult;
         long directMatcherSequence;
         long directLastMatcherSequence;
         int directNativeItemCount;
@@ -95,8 +96,8 @@ public final class TradeSettlement
         public final CoreInstrument[] instruments;
         public final Order[] admittedOrders;
         public final long[] cancellationOrderIds;
-        public final exchange.core2.core.common.MatcherResult[] nativeResults;
-        public exchange.core2.core.common.MatcherResult replacementCancellation;
+        public final MatcherResult[] nativeResults;
+        public MatcherResult replacementCancellation;
         public Order replacementOrder;
         public final int[] baseAssetIds, quoteAssetIds, settleAssetIds;
         private int activeSize;
@@ -107,7 +108,7 @@ public final class TradeSettlement
             instruments = new CoreInstrument[size];
             admittedOrders = new Order[size];
             cancellationOrderIds = new long[size];
-            nativeResults = new exchange.core2.core.common.MatcherResult[size];
+            nativeResults = new MatcherResult[size];
             baseAssetIds = new int[size];
             quoteAssetIds = new int[size];
             settleAssetIds = new int[size];
@@ -133,7 +134,7 @@ public final class TradeSettlement
         }
     }
 
-    public exchange.core2.core.common.MatcherResult nativeResultSlot(int index) {
+    public MatcherResult nativeResultSlot(int index) {
         CoreGuards.rejectStateIf(
                 batchStorage == null
                         || index < 0
@@ -142,18 +143,16 @@ public final class TradeSettlement
                 "native result slot is not writable");
         var result = batchStorage.nativeResults[index];
         if (result == null)
-            batchStorage.nativeResults[index] =
-                    result = exchange.core2.core.common.MatcherResult.commandSlot();
+            batchStorage.nativeResults[index] = result = MatcherResult.commandSlot();
         return result;
     }
 
-    public exchange.core2.core.common.MatcherResult replacementCancellationSlot() {
+    public MatcherResult replacementCancellationSlot() {
         CoreGuards.rejectStateIf(
                 batchStorage == null || directPublished,
                 "replacement cancellation is not writable");
         if (batchStorage.replacementCancellation == null)
-            batchStorage.replacementCancellation =
-                    exchange.core2.core.common.MatcherResult.commandSlot();
+            batchStorage.replacementCancellation = MatcherResult.commandSlot();
         return batchStorage.replacementCancellation;
     }
 
@@ -346,7 +345,7 @@ public final class TradeSettlement
     }
 
     public void publishDirectNativeResult(
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult result,
             long coreSequence,
             long commandIdMostSignificantBits,
             long commandIdLeastSignificantBits,
@@ -399,7 +398,7 @@ public final class TradeSettlement
             state.directMatcherSequence = matcherSequence;
             state.directLastMatcherSequence = matcherSequence;
             state.directNativeItemCount = 1;
-            state.directNativeAccepted = nativeAccepted(result);
+            state.directNativeAccepted = result.accepted();
             state.directNativeStateChanged =
                     state.directAcceptedCancellationCount != 0 && !state.directNativeAccepted;
             if (state.sourceTrigger != null) {
@@ -408,7 +407,7 @@ public final class TradeSettlement
                                 ? state.sourceTrigger.toMatchedCompletion(
                                         batchStorage.admittedOrders[0].orderId(), state.triggeredAt)
                                 : state.sourceTrigger.toRejectedCompletion(
-                                        result.resultCode().name(), state.triggeredAt));
+                                        result.codeName(), state.triggeredAt));
             }
             batchStorage.plans[0].acceptedPreCancellations(
                     state.directAcceptedCancellations, state.directAcceptedCancellationCount);
@@ -420,7 +419,7 @@ public final class TradeSettlement
     }
 
     public void publishDirectNativeBatchItem(
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult result,
             int index,
             long coreSequence,
             long commandIdMostSignificantBits,
@@ -469,10 +468,10 @@ public final class TradeSettlement
                         state.directAcceptedCancellations, state.directAcceptedCancellationCount);
                 state.directNativeResult = result;
                 state.directMatcherSequence = matcherSequence;
-                state.directNativeAccepted = nativeAccepted(result);
+                state.directNativeAccepted = result.accepted();
             }
             if (state.resultTarget != null)
-                state.resultTarget.matcherResult(index, nativeAccepted(result));
+                state.resultTarget.matcherResult(index, result.accepted());
             state.directLastMatcherSequence = matcherSequence;
             state.directNativeItemCount++;
             if (state.directNativeItemCount == state.batchPlanCount) finishDirectPublication();
@@ -483,8 +482,8 @@ public final class TradeSettlement
     }
 
     public void publishDirectNativeReplacement(
-            exchange.core2.core.common.MatcherResult cancelResult,
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult cancelResult,
+            MatcherResult result,
             long coreSequence,
             long commandIdMostSignificantBits,
             long commandIdLeastSignificantBits,
@@ -507,14 +506,10 @@ public final class TradeSettlement
                         && state.replacement.resolved().orderId() == orderId,
                 "direct native replacement proof is inconsistent");
         try {
-            boolean cancellationAccepted = nativeAccepted(cancelResult);
-            boolean placementAccepted = cancellationAccepted && nativeAccepted(result);
+            boolean cancellationAccepted = cancelResult.accepted();
+            boolean placementAccepted = cancellationAccepted && result.accepted();
             boolean businessRejection =
-                    cancellationAccepted
-                            && !placementAccepted
-                            && result.resultCode()
-                                    == exchange.core2.core.common.cmd.CommandResultCode
-                                            .MATCHING_POST_ONLY_FAILED;
+                    cancellationAccepted && !placementAccepted && result.postOnlyRejected();
             Order admitted = batchStorage.admittedOrders[0];
             CoreGuards.rejectStateIf(admitted == null, "replacement order is missing");
             batchStorage.plans[0].buildDirectNative(
@@ -594,11 +589,6 @@ public final class TradeSettlement
                 || !itemEvidence) {
             throw new IllegalStateException(message);
         }
-    }
-
-    static boolean nativeAccepted(exchange.core2.core.common.MatcherResult result) {
-        return result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                || result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
     }
 
     public void addOrderCheckCancellations(java.util.List<Long> orderIds) {
@@ -735,7 +725,7 @@ public final class TradeSettlement
     @Override
     public String resultCode() {
         if (state.directSyntheticResultCode != null) return state.directSyntheticResultCode;
-        return state.directNativeResult.resultCode().name();
+        return state.directNativeResult.codeName();
     }
 
     @Override
@@ -746,10 +736,7 @@ public final class TradeSettlement
     @Override
     public com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome outcome() {
         if (state.directNativeStateChanged) {
-            return state.directNativeResult != null
-                            && state.directNativeResult.resultCode()
-                                    == exchange.core2.core.common.cmd.CommandResultCode
-                                            .MATCHING_POST_ONLY_FAILED
+            return state.directNativeResult != null && state.directNativeResult.postOnlyRejected()
                     ? com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome
                             .KNOWN_PREFIX_APPLIED
                     : com.surprising.aeron.service.matcher.OrderMatchingResult.Outcome
@@ -785,7 +772,7 @@ public final class TradeSettlement
     }
 
     @Override
-    public java.util.List<exchange.core2.core.common.MatcherResult.MatcherEvent> matcherEvents() {
+    public java.util.List<MatcherResult.MatcherEvent> matcherEvents() {
         if (state.directSyntheticResultCode != null) return java.util.List.of();
         return state.directNativeResult.events();
     }

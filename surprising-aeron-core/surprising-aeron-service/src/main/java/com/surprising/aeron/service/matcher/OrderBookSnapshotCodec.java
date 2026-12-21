@@ -2,11 +2,10 @@ package com.surprising.aeron.service.matcher;
 
 import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.*;
+import com.surprising.aeron.service.matcher.OrderBookSnapshot.BookImage;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.snapshot.SectionedCoreSnapshotCodec;
 import com.surprising.product.api.ProductLine;
-import exchange.core2.core.processors.journaling.ISerializationProcessor.SerializedModuleType;
-import exchange.core2.core.processors.journaling.InMemorySerializationProcessor.SerializedModule;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -20,18 +19,15 @@ import java.util.zip.CRC32C;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
-/**
- * 原生订单簿快照清单版本十的二进制格式。使用 DataInput/DataOutput 的大端整数顺序，逐模块和整条正文分别校验
- * CRC32C，保存拓扑、配对水位/哈希、注册表及原生模块。与交易状态快照三十九的小端字段格式不同，不能混用读取器。
- */
+/** 清单使用大端整数，内嵌原生订单簿。每本订单簿和完整正文分别校验 CRC32C。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OrderBookSnapshotCodec {
     private static final int MAGIC = 0x4d534e50;
-    private static final int VERSION = 10;
+    private static final int VERSION = 11;
     private static final int HARD_MAX_SNAPSHOT_BYTES =
             SectionedCoreSnapshotCodec.HARD_MAX_SECTION_BYTES;
     private static final int MAX_REGISTRY_ENTRIES = 1_000_000;
-    private static final int MAX_MODULE_BYTES = HARD_MAX_SNAPSHOT_BYTES - 128;
+    private static final int MAX_BOOK_BYTES = HARD_MAX_SNAPSHOT_BYTES - 128;
 
     public static byte[] encode(OrderBookSnapshot snapshot, int maximumSnapshotBytes) {
         CoreGuards.rejectIf(
@@ -45,10 +41,6 @@ public final class OrderBookSnapshotCodec {
                 output.writeInt(MAGIC);
                 output.writeInt(VERSION);
                 output.writeInt(ProductLineWireCode.encode(snapshot.productLine()));
-                output.writeInt(snapshot.topology().matchingEngineCount());
-                output.writeInt(snapshot.topology().accountLaneCount());
-                // 保留单分区快照原有字段宽度和默认种子，保证编码稳定。
-                output.writeLong(0x6a09e667f3bcc909L);
                 output.writeLong(snapshot.snapshotId());
                 output.writeLong(snapshot.coreSequence());
                 output.writeLong(snapshot.matcherSequence());
@@ -66,18 +58,15 @@ public final class OrderBookSnapshotCodec {
                 }
                 output.writeInt(snapshot.users().size());
                 for (Long userId : snapshot.users()) output.writeLong(userId);
-                output.writeInt(snapshot.modules().size());
-                for (SerializedModule module : snapshot.modules()) {
-                    byte[] data = module.data();
+                output.writeInt(snapshot.books().size());
+                for (BookImage book : snapshot.books()) {
+                    byte[] data = book.data();
                     CoreGuards.rejectIf(
-                            data.length == 0 || data.length > MAX_MODULE_BYTES,
-                            "matcher module exceeds maximum size");
-                    output.writeInt(module.type().ordinal());
-                    output.writeInt(module.instanceId());
-                    output.writeLong(module.sequence());
-                    output.writeLong(module.timestampNs());
+                            data.length == 0 || data.length > MAX_BOOK_BYTES,
+                            "matcher book exceeds maximum size");
+                    output.writeInt(book.symbolId());
                     output.writeInt(data.length);
-                    output.writeLong(module.checksum());
+                    output.writeInt(checksum(data));
                     output.write(data);
                 }
             }
@@ -116,9 +105,6 @@ public final class OrderBookSnapshotCodec {
             if (version != VERSION)
                 throw new ProtocolException("unsupported matcher snapshot version: " + version);
             ProductLine productLine = ProductLineWireCode.decode(input.readInt());
-            if (input.readInt() != 1 || input.readInt() != 1)
-                throw new ProtocolException("multi-partition matcher snapshots are unsupported");
-            input.readLong(); // 单分区的旧路由种子不影响归属。
             CoreCapacities topology = deploymentTopology;
             long snapshotId = input.readLong();
             long coreSequence = input.readLong();
@@ -152,36 +138,19 @@ public final class OrderBookSnapshotCodec {
                 if (userId <= 0 || !users.add(userId))
                     throw new ProtocolException("invalid matcher user registry");
             }
-            int moduleCount = readCount(input, "module");
-            if (moduleCount != topology.matchingEngineCount()) {
-                throw new ProtocolException("invalid matcher module count");
-            }
-            List<SerializedModule> modules = new ArrayList<>(moduleCount);
-            for (int index = 0; index < moduleCount; index++) {
-                int typeOrdinal = input.readInt();
-                if (typeOrdinal < 0 || typeOrdinal >= SerializedModuleType.values().length) {
-                    throw new ProtocolException("invalid matcher module type");
-                }
-                int instanceId = input.readInt();
-                long sequence = input.readLong();
-                long timestampNs = input.readLong();
+            int bookCount = readCount(input, "book");
+            if (bookCount > symbolCount) throw new ProtocolException("invalid matcher book count");
+            List<BookImage> books = new ArrayList<>(bookCount);
+            for (int i = 0; i < bookCount; i++) {
+                int symbolId = input.readInt();
                 int length = input.readInt();
-                long moduleChecksum = input.readLong();
-                if (length <= 0 || length > MAX_MODULE_BYTES || length > input.available()) {
-                    throw new ProtocolException("invalid matcher module length");
-                }
+                int crc = input.readInt();
+                if (length <= 0 || length > MAX_BOOK_BYTES || length > input.available())
+                    throw new ProtocolException("invalid matcher book length");
                 byte[] data = input.readNBytes(length);
-                if (moduleChecksum != Integer.toUnsignedLong(checksum(data))) {
-                    throw new ProtocolException("matcher module checksum mismatch");
-                }
-                modules.add(
-                        new SerializedModule(
-                                snapshotId,
-                                sequence,
-                                timestampNs,
-                                SerializedModuleType.values()[typeOrdinal],
-                                instanceId,
-                                data));
+                if (crc != checksum(data))
+                    throw new ProtocolException("matcher book checksum mismatch");
+                books.add(new BookImage(symbolId, data));
             }
             if (input.available() != 0)
                 throw new ProtocolException("trailing matcher snapshot bytes");
@@ -196,7 +165,7 @@ public final class OrderBookSnapshotCodec {
                     engineHash,
                     symbols,
                     users,
-                    modules);
+                    books);
         } catch (EOFException exception) {
             throw new ProtocolException("matcher snapshot is truncated: " + exception.getMessage());
         } catch (IOException | IllegalArgumentException exception) {

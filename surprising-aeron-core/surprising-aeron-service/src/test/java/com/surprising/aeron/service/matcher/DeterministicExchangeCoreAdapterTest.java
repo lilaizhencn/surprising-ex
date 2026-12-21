@@ -18,7 +18,6 @@ import com.surprising.aeron.service.order.ResolvedPlaceOrder;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.aeron.service.treasury.CoreTreasuryState;
 import com.surprising.product.api.ProductLine;
-import exchange.core2.core.common.MatcherResult;
 import exchange.core2.core.common.cmd.CommandResultCode;
 import java.util.ArrayList;
 import java.util.List;
@@ -549,6 +548,156 @@ class DeterministicExchangeCoreAdapterTest {
         }
     }
 
+    @Test
+    void fillOrKillChecksAllEligibleLevelsBeforeAnyTrade() {
+        try (var adapter = new OrderBookEngine()) {
+            placeDirect(adapter, 7, ask(1, 100));
+            placeDirect(adapter, 8, ask(2, 101));
+            var before = adapter.orderBookLevels("1", 2);
+            var rejected =
+                    placeDirect(
+                            adapter,
+                            9,
+                            DirectMatcherTestInputs.order(
+                                    ProductLine.SPOT,
+                                    3,
+                                    "1",
+                                    CoreOrderSide.BUY,
+                                    CoreOrderType.LIMIT,
+                                    CoreTimeInForce.FOK,
+                                    100,
+                                    4));
+            assertThat(rejected.matcherEvents())
+                    .singleElement()
+                    .satisfies(event -> {
+                        assertThat(event.eventType())
+                                .isEqualTo(exchange.core2.core.common.MatcherEventType.REJECT);
+                        assertThat(event.size()).isEqualTo(4);
+                    });
+            assertThat(adapter.orderBookLevels("1", 2)).isEqualTo(before);
+            var filled =
+                    placeDirect(
+                            adapter,
+                            9,
+                            DirectMatcherTestInputs.order(
+                                    ProductLine.SPOT,
+                                    4,
+                                    "1",
+                                    CoreOrderSide.BUY,
+                                    CoreOrderType.LIMIT,
+                                    CoreTimeInForce.FOK,
+                                    101,
+                                    4));
+            assertThat(filled.matcherEvents())
+                    .extracting(MatcherResult.MatcherEvent::matchedOrderId)
+                    .containsExactly(1L, 2L);
+            assertThat(adapter.orderBookLevels("1", 2)).isEmpty();
+        }
+    }
+
+    @Test
+    void postOnlyChecksBothSidesAtTouchAndAfterCancellation() {
+        try (var adapter = new OrderBookEngine()) {
+            assertThat(placeDirect(adapter, 7, postOnlyBid(1, 100)).accepted()).isTrue();
+            var sell =
+                    DirectMatcherTestInputs.order(
+                            ProductLine.SPOT,
+                            2,
+                            "1",
+                            CoreOrderSide.SELL,
+                            CoreOrderType.LIMIT,
+                            CoreTimeInForce.GTX,
+                            100,
+                            2);
+            var rejected = placeDirect(adapter, 8, sell);
+            assertThat(rejected.resultCode()).isEqualTo("MATCHING_POST_ONLY_FAILED");
+            assertThat(rejected.matcherEvents())
+                    .singleElement()
+                    .satisfies(event -> {
+                        assertThat(event.eventType())
+                                .isEqualTo(exchange.core2.core.common.MatcherEventType.REJECT);
+                        assertThat(event.size()).isEqualTo(2);
+                        assertThat(event.price()).isEqualTo(100);
+                    });
+            assertThat(
+                            cancelDirect(adapter, 3, new java.util.UUID(7, 3), 1000, 7, 1, "1")
+                                    .accepted())
+                    .isTrue();
+            assertThat(
+                            placeDirect(
+                                            adapter,
+                                            8,
+                                            DirectMatcherTestInputs.order(
+                                                    ProductLine.SPOT,
+                                                    4,
+                                                    "1",
+                                                    CoreOrderSide.SELL,
+                                                    CoreOrderType.LIMIT,
+                                                    CoreTimeInForce.GTX,
+                                                    100,
+                                                    2))
+                                    .accepted())
+                    .isTrue();
+            assertThat(placeDirect(adapter, 7, postOnlyBid(5, 100)).accepted()).isFalse();
+            assertThat(placeDirect(adapter, 7, postOnlyBid(6, 99)).accepted()).isTrue();
+            assertThat(adapter.orderBookLevels("1", 2)).hasSize(2);
+        }
+    }
+
+    @Test
+    void restoredBookPreservesFifoAndAllowsResidualCancellation() {
+        var state = stateWithOpenBid(100);
+        var active =
+                List.of(
+                        new CoreOrderState(
+                                9,
+                                ProductLine.SPOT,
+                                7,
+                                "1",
+                                CoreOrderSide.BUY,
+                                100,
+                                2,
+                                1,
+                                false,
+                                CoreOrderStatus.OPEN,
+                                1),
+                        state.orders().get(1L));
+        OrderBookSnapshot snapshot;
+        try (var adapter = new OrderBookEngine()) {
+            placeDirect(adapter, 7, bid(9, 100));
+            placeDirect(adapter, 7, bid(1, 100));
+            placeDirect(
+                    adapter,
+                    8,
+                    DirectMatcherTestInputs.order(
+                            ProductLine.SPOT,
+                            10,
+                            "1",
+                            CoreOrderSide.SELL,
+                            CoreOrderType.LIMIT,
+                            CoreTimeInForce.IOC,
+                            100,
+                            1));
+            snapshot = adapter.captureSnapshot(95, 3, state.businessStateHash(), state, active);
+        }
+        var decoded =
+                OrderBookSnapshotCodec.decode(
+                        OrderBookSnapshotCodec.encode(snapshot, 4096), snapshot.topology());
+        try (var restored = new OrderBookEngine(state, active, 3, decoded)) {
+            var result = placeDirect(restored, 8, ask(11, 100));
+            assertThat(result.matcherEvents())
+                    .extracting(MatcherResult.MatcherEvent::matchedOrderId)
+                    .containsExactly(9L, 1L);
+            assertThat(MatcherEventFixtures.nativeResult(result).sequence())
+                    .isEqualTo(snapshot.matcherSequence() + 1);
+            var cancel = cancelDirect(restored, 12, new java.util.UUID(7, 12), 1000, 7, 1, "1");
+            assertThat(cancel.matcherEvents())
+                    .extracting(MatcherResult.MatcherEvent::size)
+                    .containsExactly(1L);
+            assertThat(restored.orderBookLevels("1", 2)).isEmpty();
+        }
+    }
+
     /** 先撤自己的旧单，再放会吃单的 GTX 买单，被拒后仍保留成功撤单前缀，结果分类为 KNOWN_PREFIX_APPLIED。 */
     @Test
     void rejectedPostOnlyPlacementRetainsSuccessfulDirectCancellationPrefix() {
@@ -694,11 +843,7 @@ class DeterministicExchangeCoreAdapterTest {
                     .extracting(/* 当前用于提取币对名称的盘口档位。 */ value -> value.instrumentId())
                     .containsOnly("1");
             // 包含所有币对范围和档位的盘口启动快照。
-            var shards = new java.util.ArrayList<OrderBookDepthSnapshot>();
-            for (int shardId = 0; shardId < adapter.topology().matchingEngineCount(); shardId++) {
-                shards.add(adapter.orderBookBootstrapShard(shardId, 30));
-            }
-            OrderBookDepthSnapshot bootstrap = adapter.mergeBookBootstrapShards(shards);
+            var bootstrap = adapter.orderBookBootstrap(30);
             assertThat(bootstrap.symbols()).containsExactly("1", "2");
             assertThat(bootstrap.levels())
                     .extracting(/* 当前用于提取币对名称的盘口档位。 */ value -> value.instrumentId())
@@ -709,7 +854,7 @@ class DeterministicExchangeCoreAdapterTest {
     }
 
     /**
-     * 参数化多种永久币对编号，保存真实原生模块并编码解码，逐项核对注册表、分片进度、模块编号和载荷；恢复后比较订单簿哈希并继续挂一笔新单，证据序号必须越过原快照分片水位。
+     * 验证不同合约编号的订单簿载荷、注册表和证据水位。恢复后核对哈希并继续挂单。
      *
      * @param instrumentId 测试使用的永久币对十进制编号文本
      */
@@ -748,17 +893,19 @@ class DeterministicExchangeCoreAdapterTest {
                         com.surprising.aeron.config.CoreRuntimeConfiguration.standalone()
                                 .snapshot()
                                 .maxBytes());
-        // 修改撮合或账户分区数，并重算校验，确保多分区快照在恢复前被拒绝。
-        for (int offset : new int[] {12, 16}) {
+        // 重算正文校验，分别验证旧版本拒绝与独立的订单簿校验。
+        for (boolean legacy : new boolean[] {true, false}) {
             byte[] invalid = encoded.clone();
             var buffer = java.nio.ByteBuffer.wrap(invalid);
-            buffer.putInt(offset, 4);
+            if (legacy) buffer.putInt(4, 10);
+            else invalid[invalid.length - 9] ^= 1;
             var crc = new java.util.zip.CRC32C();
             crc.update(invalid, 0, invalid.length - 8);
             buffer.putLong(invalid.length - 8, crc.getValue());
             assertThatThrownBy(() -> OrderBookSnapshotCodec.decode(invalid, snapshot.topology()))
                     .isInstanceOf(com.surprising.aeron.protocol.ProtocolException.class)
-                    .hasMessageContaining("multi-partition");
+                    .hasMessageContaining(
+                            legacy ? "unsupported matcher snapshot version" : "book checksum");
         }
         // 同一真实小快照：恰好预算成功，少一字节及很小预算均在有界正文缓冲拒绝。
         assertThat(OrderBookSnapshotCodec.encode(snapshot, encoded.length))
@@ -779,31 +926,17 @@ class DeterministicExchangeCoreAdapterTest {
         assertThat(decoded.matcherShardProgress()).isEqualTo(snapshot.matcherShardProgress());
         assertThat(decoded.symbols()).containsExactlyEntriesOf(snapshot.symbols());
         assertThat(decoded.users()).containsExactlyElementsOf(snapshot.users());
-        assertThat(decoded.modules()).hasSize(decoded.topology().matchingEngineCount());
-        assertThat(
-                        decoded.modules().stream()
-                                .filter(/* 当前用来筛选和检查类型、实例编号的原生模块。 */ module ->
-                                        module.type().name().equals("MATCHING_ENGINE_ROUTER"))
-                                .map(/* 当前用来筛选和检查类型、实例编号的原生模块。 */ module -> module.instanceId())
-                                .sorted()
-                                .toList())
-                .containsExactlyElementsOf(
-                        java.util.stream.IntStream.range(
-                                        0, decoded.topology().matchingEngineCount())
-                                .boxed()
-                                .toList());
-        assertThat(decoded.modules())
+        assertThat(decoded.books())
+                .hasSize(1)
                 .zipSatisfy(
-                        snapshot.modules(),
-                        (/* 解码清单中当前待比较的模块记录。 */ actual, /* 原始清单中同一位置的模块记录。 */ expected) -> {
-                            assertThat(actual.type()).isEqualTo(expected.type());
-                            assertThat(actual.sequence()).isEqualTo(expected.sequence());
-                            assertThat(actual.checksum()).isEqualTo(expected.checksum());
+                        snapshot.books(),
+                        (actual, expected) -> {
+                            assertThat(actual.symbolId()).isEqualTo(Integer.parseInt(instrumentId));
                             assertThat(actual.data()).containsExactly(expected.data());
                         });
 
         try (
-        /* 从 Core 元数据和原生模块恢复的适配器，结束时关闭。 */ OrderBookEngine restored =
+        /* 从 Core 元数据和订单簿恢复的适配器，结束时关闭。 */ OrderBookEngine restored =
                 new OrderBookEngine(state, activeOrders(state), 1, decoded)) {
             assertThat(
                             matcherSnapshot(
@@ -834,7 +967,7 @@ class DeterministicExchangeCoreAdapterTest {
         }
     }
 
-    /** 故意把 Core 买价改为另一值，并让清单业务哈希也配对该改值，原生模块却仍是旧订单簿，要求恢复适配器按 Core OPEN 与原生挂单不一致拒绝。 */
+    /** 故意把 Core 买价改为另一值，并让清单业务哈希也配对该改值，订单簿却仍是旧订单簿，要求恢复适配器按 Core OPEN 与原生挂单不一致拒绝。 */
     @Test
     void restoreFailsClosedWhenCoreMetadataDoesNotMatchNativeOpenOrders() {
         // 与原生快照买价一百配对的原 Core 订单元数据。
@@ -852,12 +985,35 @@ class DeterministicExchangeCoreAdapterTest {
                             original,
                             activeOrders(original));
         }
+        var data = snapshot.books().getFirst().data();
+        var truncated = java.util.Arrays.copyOf(data, data.length - 1);
+        for (List<OrderBookSnapshot.BookImage> images :
+                List.of(
+                        List.<OrderBookSnapshot.BookImage>of(),
+                        List.of(new OrderBookSnapshot.BookImage(1, truncated)))) {
+            var damaged =
+                    new OrderBookSnapshot(
+                            snapshot.productLine(),
+                            snapshot.topology(),
+                            snapshot.snapshotId(),
+                            snapshot.coreSequence(),
+                            snapshot.matcherSequence(),
+                            snapshot.matcherShardProgress(),
+                            snapshot.coreBusinessStateHash(),
+                            snapshot.engineStateHash(),
+                            snapshot.symbols(),
+                            snapshot.users(),
+                            images);
+            assertThatThrownBy(
+                            () -> new OrderBookEngine(original, activeOrders(original), 1, damaged))
+                    .isInstanceOf(FatalMatchingDivergenceException.class);
+        }
         assertThatThrownBy(() -> new OrderBookEngine(null, activeOrders(original), 1, snapshot))
                 .isInstanceOf(FatalMatchingDivergenceException.class)
                 .hasRootCauseInstanceOf(IllegalStateException.class);
         // 故意把同笔 Core 买价改为一百零一的分歧元数据。
         TradingCoreState divergent = stateWithOpenBid(101);
-        // 业务哈希也改为分歧 Core 的清单，但其原生模块仍保存旧订单簿。
+        // 业务哈希也改为分歧 Core 的清单，但其订单簿仍保存旧订单簿。
         OrderBookSnapshot divergentManifest =
                 new OrderBookSnapshot(
                         snapshot.productLine(),
@@ -870,7 +1026,7 @@ class DeterministicExchangeCoreAdapterTest {
                         snapshot.engineStateHash(),
                         snapshot.symbols(),
                         snapshot.users(),
-                        snapshot.modules());
+                        snapshot.books());
 
         assertThatThrownBy(() ->
                         new OrderBookEngine(
@@ -886,6 +1042,7 @@ class DeterministicExchangeCoreAdapterTest {
         var state = TradingCoreState.empty(ProductLine.SPOT);
         OrderBookSnapshot snapshot;
         try (var adapter = new OrderBookEngine(topology, true)) {
+            adapter.prepareOrderRoutes(7, List.of("1"));
             snapshot = matcherSnapshot(adapter, 94, 0, state.businessStateHash(), state, List.of());
         }
         var progress = snapshot.matcherShardProgress();
@@ -909,12 +1066,14 @@ class DeterministicExchangeCoreAdapterTest {
                                     snapshot.engineStateHash(),
                                     snapshot.symbols(),
                                     snapshot.users(),
-                                    snapshot.modules()))
+                                    snapshot.books()))
                     .isInstanceOf(IllegalArgumentException.class);
         }
-        var modules = snapshot.modules();
+        var book = new OrderBookSnapshot.BookImage(1, new byte[] {2});
         for (var invalid :
-                List.of(modules.subList(0, 0), List.of(modules.get(0), modules.get(0)))) {
+                List.of(
+                        List.of(new OrderBookSnapshot.BookImage(2, new byte[] {2})),
+                        List.of(book, book))) {
             assertThatThrownBy(() ->
                             new OrderBookSnapshot(
                                     snapshot.productLine(),

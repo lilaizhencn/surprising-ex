@@ -24,17 +24,8 @@ public final class TradingCoreRestoreTestSupport {
             long businessStateHash,
             TradingCoreState state,
             Iterable<com.surprising.aeron.model.CoreOrderState> activeOrders) {
-        var shards = new java.util.ArrayList<OrderBookEngine.MatcherShardSnapshot>();
-        try {
-            for (int shardId = 0; shardId < adapter.topology().matchingEngineCount(); shardId++)
-                shards.add(
-                        adapter.captureShardSnapshot(shardId, snapshotId, sequence, activeOrders));
-            return adapter.finishShardedSnapshot(
-                    snapshotId, sequence, businessStateHash, state, shards);
-        } catch (RuntimeException | Error failure) {
-            adapter.discardSnapshot(snapshotId);
-            throw failure;
-        }
+        return adapter.captureSnapshot(
+                snapshotId, sequence, businessStateHash, state, activeOrders);
     }
 
     /**

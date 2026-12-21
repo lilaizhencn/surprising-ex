@@ -1996,8 +1996,6 @@ class CoreMatchingStateTest {
                         base.ownerInputBatchSize(),
                         base.ownerCommandWindow(),
                         base.decoderCacheSlots(),
-                        base.matcherGroupSize(),
-                        base.matcherGroupNanos(),
                         base.laneInitialEntities(),
                         base.snapshot(),
                         java.util.Set.of(11L));

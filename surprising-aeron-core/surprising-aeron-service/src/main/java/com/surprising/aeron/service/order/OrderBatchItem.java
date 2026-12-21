@@ -2,8 +2,9 @@ package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.protocol.CoreResultCode;
+import com.surprising.aeron.service.matcher.MatcherResult;
+import com.surprising.aeron.service.matcher.MatcherResult.MatcherEvent;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -24,7 +25,7 @@ final class OrderBatchItem {
     ResponseStatus status;
     CoreResultCode resultCode;
     List<MatcherEvent> executionEvents = List.of();
-    private exchange.core2.core.common.MatcherResult executionSlot;
+    private MatcherResult executionSlot;
     private com.surprising.aeron.service.order.Order orderCheckCopy;
     private com.surprising.aeron.service.order.Order resultCopy;
 
@@ -42,8 +43,7 @@ final class OrderBatchItem {
             executionEvents = List.of();
             return 0;
         }
-        if (executionSlot == null)
-            executionSlot = exchange.core2.core.common.MatcherResult.commandSlot();
+        if (executionSlot == null) executionSlot = MatcherResult.commandSlot();
         executionSlot.captureEvents(events);
         executionEvents = executionSlot.events();
         int trades = 0;

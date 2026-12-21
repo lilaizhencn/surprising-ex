@@ -1,7 +1,7 @@
 package com.surprising.aeron.service.matcher;
 
+import com.surprising.aeron.service.matcher.MatcherResult.MatcherEvent;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 
 /** 成交事件测试构造器，只生成一条固定类型的 TRADE 事实，不运行订单簿或账户结算。 */
 public final class MatcherEventFixtures {
@@ -37,7 +37,7 @@ public final class MatcherEventFixtures {
                 0);
     }
 
-    public static exchange.core2.core.common.MatcherResult nativeResult(
+    public static MatcherResult nativeResult(
             com.surprising.aeron.service.settlement.TradeSettlement event) {
         try {
             var state = event.getClass().getDeclaredField("state");
@@ -45,7 +45,7 @@ public final class MatcherEventFixtures {
             Object execution = state.get(event);
             var field = execution.getClass().getDeclaredField("directNativeResult");
             field.setAccessible(true);
-            return (exchange.core2.core.common.MatcherResult) field.get(execution);
+            return (MatcherResult) field.get(execution);
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);
         }

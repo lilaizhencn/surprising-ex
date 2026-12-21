@@ -2,6 +2,7 @@ package com.surprising.aeron.service.order;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.service.core.TradingCore;
+import com.surprising.aeron.service.matcher.MatcherResult;
 import com.surprising.aeron.service.matcher.OrderBookEngine.CancellationOrder;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
 import com.surprising.aeron.service.result.*;
@@ -300,7 +301,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
         return matchingTasks.controlMatching;
     }
 
-    exchange.core2.core.common.MatcherResult applyMatcherPreCancellations(
+    MatcherResult applyMatcherPreCancellations(
             TradingCore owner, int shard, long logicalOrderId, TradeSettlement target) {
         for (int index = 0; index < matchingTasks.matcherPreCancellations.size(); index++) {
             var cancellation = matchingTasks.matcherPreCancellations.get(index);
@@ -311,10 +312,7 @@ public final class OrderCommand implements TradeSettlement.MatcherCompletionRout
                                     cancellation.userId(),
                                     cancellation.orderId(),
                                     cancellation.symbolId());
-            boolean accepted =
-                    result.resultCode() == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                            || result.resultCode()
-                                    == exchange.core2.core.common.cmd.CommandResultCode.ACCEPTED;
+            boolean accepted = result.accepted();
             if (accepted) target.recordDirectPreCancellation(cancellation.orderId());
             else
                 return owner.matchingAdapter()

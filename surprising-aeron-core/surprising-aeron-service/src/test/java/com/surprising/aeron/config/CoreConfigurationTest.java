@@ -54,7 +54,6 @@ class CoreConfigurationTest {
         var coreConfig = loader.coreConfiguration();
         var topology = coreConfig.coreCapacities();
         var runtimeConfiguration = loader.runtimeConfiguration();
-        assertThat(runtimeConfiguration.matcherGroupSize()).isEqualTo(17);
         assertThat(runtimeConfiguration.laneInitialEntities()).isEqualTo(32);
         assertThat(topology).isEqualTo(new CoreCapacities(32, 64, 128));
         var cluster = cluster();
@@ -181,7 +180,6 @@ class CoreConfigurationTest {
                     matcher-window-size: 32
                     matching-completion-capacity: 64
                     account-lane-queue-capacity: 128
-                    matcher-group-size: 17
                     lane-initial-entities: 32
                 """);
     }

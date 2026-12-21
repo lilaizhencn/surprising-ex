@@ -3,11 +3,9 @@ package com.surprising.aeron.service.matcher;
 import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.product.api.ProductLine;
-import exchange.core2.core.processors.journaling.ISerializationProcessor.SerializedModuleType;
-import exchange.core2.core.processors.journaling.InMemorySerializationProcessor.SerializedModule;
 import java.util.*;
 
-/** 原生订单簿快照清单，配对产品线、拓扑、Core 水位与业务哈希、引擎哈希、注册表和序列化模块。账户和原生订单簿的逐项核对仍由恢复引擎负责。 */
+/** 原生订单簿快照清单，配对产品线、拓扑、Core 水位与业务哈希、引擎哈希、注册表和有序订单簿。账户和原生订单簿的逐项核对仍由恢复引擎负责。 */
 public record OrderBookSnapshot(
         ProductLine productLine,
         CoreCapacities topology,
@@ -19,7 +17,7 @@ public record OrderBookSnapshot(
         int engineStateHash,
         Map<String, Integer> symbols,
         Set<Long> users,
-        List<SerializedModule> modules) {
+        List<BookImage> books) {
     /** 保存一份订单簿分片的执行进度，把分片身份和已经到达的撮合序号放在一起。 */
     public record ShardProgress(int matcherShardId, long matcherSequence) {
         public ShardProgress {
@@ -38,25 +36,16 @@ public record OrderBookSnapshot(
                         || matcherShardProgress == null
                         || symbols == null
                         || users == null
-                        || modules == null
-                        || modules.isEmpty(),
+                        || books == null,
                 "invalid matcher snapshot manifest");
-        symbols =
-                Collections.unmodifiableMap(
-                        symbols instanceof java.util.NavigableMap<?, ?>
-                                ? symbols
-                                : new TreeMap<>(symbols));
-        users =
-                Collections.unmodifiableSet(
-                        users instanceof java.util.NavigableSet<?> ? users : new TreeSet<>(users));
+        symbols = Collections.unmodifiableMap(new TreeMap<>(symbols));
+        users = Collections.unmodifiableSet(new TreeSet<>(users));
         matcherShardProgress = List.copyOf(matcherShardProgress);
-        modules = List.copyOf(modules);
-        java.util.HashSet<Integer> uniqueSymbolIds = new java.util.HashSet<>(symbols.size());
-        for (Integer symbolId : symbols.values()) {
-            CoreGuards.rejectIf(
-                    symbolId == null || symbolId <= 0 || !uniqueSymbolIds.add(symbolId),
-                    "invalid matcher registries");
-        }
+        books = List.copyOf(books);
+        symbols.forEach((name, id) ->
+                CoreGuards.rejectIf(
+                        id == null || !Integer.toString(id).equals(name) || id <= 0,
+                        "invalid matcher instrumentId registry"));
         for (Long userId : users) {
             CoreGuards.rejectIf(userId == null || userId <= 0, "invalid matcher registries");
         }
@@ -68,27 +57,31 @@ public record OrderBookSnapshot(
                     matcherShardProgress.get(progressIndex).matcherShardId() != progressIndex - 1,
                     "invalid matcher shard progress");
         }
-        boolean[] matching = new boolean[topology.matchingEngineCount()];
-        long maximumModuleSequence = Long.MIN_VALUE;
-        for (SerializedModule module : modules) {
+        int previous = 0;
+        for (var book : books) {
             CoreGuards.rejectIf(
-                    module.snapshotId() != snapshotId
-                            || module.sequence() < 0
-                            || module.sequence() > matcherSequence
-                            || module.instanceId() < 0,
-                    "matcher snapshot module watermark mismatch");
-            maximumModuleSequence = Math.max(maximumModuleSequence, module.sequence());
-            if (module.type() == SerializedModuleType.MATCHING_ENGINE_ROUTER) {
-                CoreGuards.rejectIf(
-                        module.instanceId() >= matching.length || matching[module.instanceId()],
-                        "duplicate or out-of-range matching module");
-                matching[module.instanceId()] = true;
-            } else throw new IllegalArgumentException("unsupported matcher module");
+                    book.symbolId() <= previous
+                            || !symbols.containsKey(Integer.toString(book.symbolId())),
+                    "duplicate, unordered or unknown order book");
+            previous = book.symbolId();
         }
-        CoreGuards.rejectIf(
-                modules.size() != topology.matchingEngineCount()
-                        || maximumModuleSequence != matcherSequence,
-                "incomplete matcher snapshot modules");
+    }
+
+    public record BookImage(int symbolId, byte[] data) {
+        public BookImage {
+            CoreGuards.rejectIf(
+                    symbolId <= 0 || data == null || data.length == 0, "invalid order book image");
+            data = data.clone();
+        }
+
+        @Override
+        public byte[] data() {
+            return data.clone();
+        }
+
+        int stateHash() {
+            return symbolId * 31 + Arrays.hashCode(data);
+        }
     }
 
     public void verifyCoreManifest(

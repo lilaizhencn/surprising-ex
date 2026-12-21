@@ -3,10 +3,10 @@ package com.surprising.aeron.service.core;
 import com.surprising.aeron.client.RealtimeOutbox;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.CoreStateQueryCodec;
+import com.surprising.aeron.service.matcher.MatcherResult.MatcherEvent;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.realtime.TradingRealtimeBoundary;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.concurrent.CompletableFuture;
 
 /** 实时快照、盘口与成交事件捕获协调器。 */

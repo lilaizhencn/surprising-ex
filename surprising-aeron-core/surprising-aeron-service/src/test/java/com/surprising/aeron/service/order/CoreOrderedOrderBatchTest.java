@@ -25,13 +25,10 @@ import com.surprising.aeron.service.core.CoreStateTestFixtures;
 import com.surprising.aeron.service.core.TradingCore;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.market.MarkPrice;
+import com.surprising.aeron.service.matcher.MatcherResult;
 import com.surprising.aeron.service.snapshot.state.TradingCoreState;
 import com.surprising.product.api.ProductLine;
-import exchange.core2.core.common.MatcherResult;
-import exchange.core2.core.common.OrderAction;
-import exchange.core2.core.common.OrderType;
 import exchange.core2.core.common.cmd.CommandResultCode;
-import exchange.core2.core.common.cmd.OrderCommandType;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
@@ -3464,22 +3461,7 @@ class CoreOrderedOrderBatchTest {
      * @param orderId 要构造或注入的订单编号
      */
     private static MatcherResult nativeResult(CommandResultCode code, long orderId) {
-        return new MatcherResult(
-                1,
-                OrderCommandType.PLACE_ORDER,
-                orderId,
-                1,
-                1_000,
-                1,
-                1_000,
-                OrderAction.BID,
-                OrderType.GTC,
-                1001,
-                1_000,
-                0,
-                code,
-                List.of(),
-                new MatcherResult.MarketData(List.of(), List.of(), 0, 0));
+        return new MatcherResult(1, orderId, 1, 1001, 1_000, code, List.of());
     }
 
     /**

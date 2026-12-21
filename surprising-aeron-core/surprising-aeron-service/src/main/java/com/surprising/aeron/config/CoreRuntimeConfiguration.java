@@ -10,8 +10,6 @@ public record CoreRuntimeConfiguration(
         int ownerInputBatchSize,
         int ownerCommandWindow,
         int decoderCacheSlots,
-        int matcherGroupSize,
-        int matcherGroupNanos,
         int laneInitialEntities,
         SnapshotLimits snapshot,
         java.util.Set<Long> selfTradeAllowedUsers) {
@@ -25,8 +23,6 @@ public record CoreRuntimeConfiguration(
             throw new IllegalArgumentException(
                     "surprising.aeron.owner-command-window must be a power of two");
         requireRange("decoder-cache-slots", decoderCacheSlots, 1, 1 << 20);
-        requireRange("matcher-group-size", matcherGroupSize, 1, Integer.MAX_VALUE);
-        requireRange("matcher-group-nanos", matcherGroupNanos, 1, Integer.MAX_VALUE);
         requireRange("lane-initial-entities", laneInitialEntities, 16, 1 << 20);
         CoreGuards.rejectIf(snapshot == null, "snapshot limits are required");
         selfTradeAllowedUsers =
@@ -55,8 +51,6 @@ public record CoreRuntimeConfiguration(
                 ownerInputBatchSize,
                 ownerCommandWindow,
                 decoderCacheSlots,
-                matcherGroupSize,
-                matcherGroupNanos,
                 laneInitialEntities,
                 snapshot,
                 users);

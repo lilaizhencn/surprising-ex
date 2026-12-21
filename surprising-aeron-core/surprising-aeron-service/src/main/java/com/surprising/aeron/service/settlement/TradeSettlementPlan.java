@@ -6,9 +6,10 @@ import com.surprising.aeron.service.account.AccountState;
 import com.surprising.aeron.service.core.AccountBook;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
+import com.surprising.aeron.service.matcher.MatcherResult;
+import com.surprising.aeron.service.matcher.MatcherResult.MatcherEvent;
 import com.surprising.aeron.service.order.*;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -72,7 +73,7 @@ public final class TradeSettlementPlan {
             long sequence,
             Order taker,
             CoreInstrument instrument,
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult result,
             AccountBook accountBook) {
         CoreGuards.rejectIf(
                 taker == null
@@ -98,7 +99,7 @@ public final class TradeSettlementPlan {
             long userId,
             ResolvedPlaceOrder taker,
             CoreInstrument instrument,
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult result,
             AccountBook accountBook) {
         CoreGuards.rejectIf(
                 userId <= 0
@@ -129,7 +130,7 @@ public final class TradeSettlementPlan {
             CoreInstrument takerInstrument,
             long remainingQuantity,
             Order taker,
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult result,
             AccountBook accountBook) {
         clearReferences();
         coreSequence = sequence;
@@ -144,7 +145,7 @@ public final class TradeSettlementPlan {
         if (eventCount == 0) {
             orderIds[0] = takerOrderId;
             orderCount = 1;
-            rejectTaker(!TradeSettlement.nativeAccepted(result));
+            rejectTaker(!result.accepted());
             return;
         }
         int capacity = Math.addExact(eventCount, 1);
@@ -172,7 +173,7 @@ public final class TradeSettlementPlan {
                 tradeCount++;
             }
             orderCount = count;
-            rejectTaker(!TradeSettlement.nativeAccepted(result));
+            rejectTaker(!result.accepted());
             return;
         }
         LongHashSet keys = directOrderKeys;
@@ -196,7 +197,7 @@ public final class TradeSettlementPlan {
                 orderCount = addUnique(keys, orderIds, orderCount, event.matchedOrderId());
                 tradeCount++;
             }
-            rejectTaker(!TradeSettlement.nativeAccepted(result));
+            rejectTaker(!result.accepted());
         } finally {
             keys.clear();
         }
@@ -220,7 +221,7 @@ public final class TradeSettlementPlan {
             long sequence,
             long userId,
             long orderId,
-            exchange.core2.core.common.MatcherResult result,
+            MatcherResult result,
             AccountBook accountBook) {
         CoreGuards.rejectIf(orderId <= 0 || result == null, "invalid direct cancellation fact");
         for (int index = 0; index < result.events().size(); index++) {
@@ -230,7 +231,7 @@ public final class TradeSettlementPlan {
                     "cancel result contains a trade");
         }
         clearReferences();
-        boolean accepted = TradeSettlement.nativeAccepted(result);
+        boolean accepted = result.accepted();
         coreSequence = sequence;
         takerOrderId = orderId;
         activeUserId = userId;

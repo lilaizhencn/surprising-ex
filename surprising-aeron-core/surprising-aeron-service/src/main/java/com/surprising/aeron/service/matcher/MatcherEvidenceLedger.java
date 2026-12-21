@@ -4,7 +4,6 @@ import com.surprising.aeron.config.CoreCapacities;
 import com.surprising.aeron.protocol.CoreGuards;
 import com.surprising.aeron.service.matcher.OrderBookSnapshot.ShardProgress;
 import com.surprising.aeron.service.settlement.TradeSettlement;
-import exchange.core2.core.common.MatcherResult;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.*;

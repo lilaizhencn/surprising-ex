@@ -4,10 +4,11 @@ import com.surprising.aeron.exception.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.aeron.service.core.TradingCore;
+import com.surprising.aeron.service.matcher.MatcherResult;
+import com.surprising.aeron.service.matcher.MatcherResult.MatcherEvent;
 import com.surprising.aeron.service.matcher.OrderMatchingResult;
 import com.surprising.product.api.ProductLine;
 import exchange.core2.core.common.MatcherEventType;
-import exchange.core2.core.common.MatcherResult.MatcherEvent;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 
@@ -297,7 +298,7 @@ public final class OrderBatchProcessor {
     Object submitPreparedPipelinedPlaceBatch(
             OrderCommand pending, PendingOrderBatch batch, long userId, int shard) {
         try {
-            exchange.core2.core.common.MatcherResult firstNative = null;
+            MatcherResult firstNative = null;
             java.util.Objects.requireNonNull(batch.settlementEvent, "direct batch settlement");
             for (int index = 0; index < batch.items.size(); index++) {
                 OrderBatchItem item = batch.items.get(index);
@@ -322,12 +323,7 @@ public final class OrderBatchProcessor {
                     item.executionCount += trades;
                     batch.tradeCount = Math.addExact(batch.tradeCount, trades);
                 }
-                boolean accepted =
-                        result.resultCode()
-                                        == exchange.core2.core.common.cmd.CommandResultCode.SUCCESS
-                                || result.resultCode()
-                                        == exchange.core2.core.common.cmd.CommandResultCode
-                                                .ACCEPTED;
+                boolean accepted = result.accepted();
                 item.status = accepted ? ResponseStatus.APPLIED : ResponseStatus.REJECTED;
                 item.resultCode = accepted ? CoreResultCode.NONE : CoreResultCode.MATCHING_REJECTED;
             }
@@ -1394,7 +1390,7 @@ public final class OrderBatchProcessor {
 
         @Override
         public Object get() {
-            exchange.core2.core.common.MatcherResult firstNative = null;
+            MatcherResult firstNative = null;
             for (int index = start; index < chunkEnd; index++) {
                 OrderBatchItem item = batch.items.get(index);
                 var result =

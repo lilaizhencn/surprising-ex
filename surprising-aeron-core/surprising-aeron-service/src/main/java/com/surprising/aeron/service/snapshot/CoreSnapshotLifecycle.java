@@ -38,23 +38,15 @@ public final class CoreSnapshotLifecycle {
             TradingCoreState state,
             Iterable<CoreOrderState> activeOrders) {
         try {
-            int count = owner.matchingAdapter().topology().matchingEngineCount();
-            var shards =
-                    java.util.stream.IntStream.range(0, count)
-                            .mapToObj(shardId ->
-                                    owner.matchingAdapter()
-                                            .captureShardSnapshot(
-                                                    shardId,
-                                                    snapshotId,
-                                                    coreSequence,
-                                                    activeOrders))
-                            .toList();
             return java.util.concurrent.CompletableFuture.completedStage(
                     owner.matchingAdapter()
-                            .finishShardedSnapshot(
-                                    snapshotId, coreSequence, businessStateHash, state, shards));
+                            .captureSnapshot(
+                                    snapshotId,
+                                    coreSequence,
+                                    businessStateHash,
+                                    state,
+                                    activeOrders));
         } catch (Throwable failure) {
-            owner.matchingAdapter().discardSnapshot(snapshotId);
             return java.util.concurrent.CompletableFuture.failedStage(failure);
         }
     }

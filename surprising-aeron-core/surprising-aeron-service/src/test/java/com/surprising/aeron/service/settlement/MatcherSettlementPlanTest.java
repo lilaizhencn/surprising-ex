@@ -10,16 +10,13 @@ import com.surprising.aeron.service.core.DirectMatcherTestInputs;
 import com.surprising.aeron.service.core.identity.IdIndex;
 import com.surprising.aeron.service.instrument.CoreInstrument;
 import com.surprising.aeron.service.matcher.MatcherEventFixtures;
+import com.surprising.aeron.service.matcher.MatcherResult;
 import com.surprising.aeron.service.matcher.OrderBookEngine;
 import com.surprising.aeron.service.order.*;
 import com.surprising.aeron.service.order.Order;
 import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.product.api.ProductLine;
-import exchange.core2.core.common.MatcherResult;
-import exchange.core2.core.common.OrderAction;
-import exchange.core2.core.common.OrderType;
 import exchange.core2.core.common.cmd.CommandResultCode;
-import exchange.core2.core.common.cmd.OrderCommandType;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -683,22 +680,7 @@ class MatcherSettlementPlanTest {
             int instrumentId,
             long sequence,
             List<MatcherResult.MatcherEvent> events) {
-        return new MatcherResult(
-                sequence,
-                OrderCommandType.PLACE_ORDER,
-                sequence,
-                instrumentId,
-                100,
-                1,
-                100,
-                OrderAction.BID,
-                OrderType.GTC,
-                21,
-                1_000,
-                0,
-                code,
-                events,
-                new MatcherResult.MarketData(List.of(), List.of(), 0, 0));
+        return new MatcherResult(sequence, sequence, instrumentId, 21, 1_000, code, events);
     }
 
     /** 返回所有本文件订单共用的规范 U 本位永续币对对象，便于校验对象身份。 */
