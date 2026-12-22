@@ -537,6 +537,8 @@ if [[ "$REALTIME_ENABLED" == true ]]; then
       SURPRISING_AERON_EXPORT_ENABLED="$TRADE_EXPORT_ENABLED" \
       SURPRISING_AERON_EXPORT_BOOTSTRAP_SERVERS="$KAFKA_BOOTSTRAP_SERVERS" \
       "$JAVA_HOME/bin/java" "${JVM_ARGS[@]}" \
+      -Dsurprising.aeron.export.enabled="$TRADE_EXPORT_ENABLED" \
+      -Dsurprising.aeron.export.bootstrap-servers="$KAFKA_BOOTSTRAP_SERVERS" \
       -Dsurprising.aeron.product-line="$PRODUCT_LINE" \
       -Dsurprising.aeron.node-id="$node" \
       -Dsurprising.aeron.hostnames="$AERON_CLUSTER_HOSTNAMES" \
