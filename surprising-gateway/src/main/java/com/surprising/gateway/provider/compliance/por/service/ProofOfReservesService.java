@@ -1,7 +1,6 @@
 package com.surprising.gateway.provider.compliance.por.service;
 
 import com.surprising.gateway.provider.compliance.por.model.PorModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -12,6 +11,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -20,7 +21,7 @@ import org.springframework.stereotype.Service;
 public class ProofOfReservesService {
     private final Map<String, PorSnapshotSummary> snapshots = new ConcurrentHashMap<>();
     private final Map<Long, UserPorProofResponse> userProofs = new ConcurrentHashMap<>();
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
     private final ReentrantLock snapshotLock = new ReentrantLock();
     private final AtomicLong snapshotSequence = new AtomicLong(0);
     private volatile String latestSnapshotId;
@@ -32,8 +33,8 @@ public class ProofOfReservesService {
     @org.springframework.beans.factory.annotation.Autowired
     public ProofOfReservesService(
             @org.springframework.beans.factory.annotation.Autowired(required = false) @Nullable
-                    JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+                    JdbcClient jdbc) {
+        this.jdbc = jdbc;
         recordEmptySnapshot();
     }
 
@@ -136,11 +137,11 @@ public class ProofOfReservesService {
 
     /** 基于数据库当前资金投影触发一次全新的 PoR 默克尔树快照。 无真实正余额记录时诚实展示 0 值空快照，禁止编造假用户余额或虚假储备率。 */
     public PorSnapshotSummary triggerSnapshotFromDatabase() {
-        return triggerSnapshotFromDatabase(this.jdbcTemplate);
+        return triggerSnapshotFromDatabase(this.jdbc);
     }
 
-    /** 基于指定 JpaSqlOperations 的资金投影触发 PoR 默克尔树快照。 */
-    public PorSnapshotSummary triggerSnapshotFromDatabase(@Nullable JpaSqlOperations jdbc) {
+    /** 基于指定 JdbcClient 的资金投影触发 PoR 默克尔树快照。 */
+    public PorSnapshotSummary triggerSnapshotFromDatabase(@Nullable JdbcClient jdbc) {
         snapshotLock.lock();
         try {
             Map<Long, Long> userBalancesUsd = new LinkedHashMap<>();
@@ -169,15 +170,16 @@ public class ProofOfReservesService {
                             JOIN assets a ON a.asset = c.asset
                             GROUP BY c.user_id
                             """;
-                    jdbc.query(
-                            sql,
-                            rs -> {
-                                long uid = rs.getLong("user_id");
-                                long bal = rs.getLong("total_usd");
-                                if (uid > 0 && bal > 0) {
-                                    userBalancesUsd.put(uid, bal);
-                                }
-                            });
+                    jdbc.sql(sql)
+                            .query(
+                                    (RowCallbackHandler)
+                                            rs -> {
+                                                long uid = rs.getLong("user_id");
+                                                long bal = rs.getLong("total_usd");
+                                                if (uid > 0 && bal > 0) {
+                                                    userBalancesUsd.put(uid, bal);
+                                                }
+                                            });
                 } catch (RuntimeException ex) {
                     throw new IllegalStateException(
                             "PoR database ledger query failed: " + ex.getMessage(), ex);

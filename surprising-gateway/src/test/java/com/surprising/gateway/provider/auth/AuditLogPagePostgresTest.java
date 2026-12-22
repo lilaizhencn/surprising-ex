@@ -11,7 +11,6 @@ import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.UserAccessService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -34,7 +35,7 @@ class AuditLogPagePostgresTest {
     final com.surprising.gateway.provider.auth.state.AuthStateFixture fixture =
             new com.surprising.gateway.provider.auth.state.AuthStateFixture();
     final long first = 9007199254740993L;
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     GatewayLoginLogRepository logins;
     AdminAuditRepository audits;
@@ -46,11 +47,11 @@ class AuditLogPagePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "audit_page_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -75,8 +76,9 @@ class AuditLogPagePostgresTest {
                         + " VALUES(?,8,'SUCCESS','LOGIN',?)",
                 first + 1000,
                 Timestamp.from(now));
-        logins = spy(new GatewayLoginLogRepository(jdbc));
-        audits = spy(new AdminAuditRepository(jdbc));
+        var sqlClient = JdbcClient.create(jdbc);
+        logins = spy(new GatewayLoginLogRepository(sqlClient));
+        audits = spy(new AdminAuditRepository(sqlClient));
         for (int i = 0; i < 3; i++)
             audits.recordRequired(
                     new AdminOperationRecord(

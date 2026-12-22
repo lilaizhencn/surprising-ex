@@ -6,18 +6,18 @@ import static org.mockito.Mockito.verify;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.CandleStatus;
 import com.surprising.candlestick.provider.model.CandleSnapshot;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 class PostgresCandleSinkTest {
     @Test
     void persistsOnlyClosedOneMinuteCandles() {
-        JpaSqlOperations jdbc = org.mockito.Mockito.mock(JpaSqlOperations.class);
+        JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
         PostgresCandleSink sink = new PostgresCandleSink(jdbc);
 
         sink.upsertBatch(
@@ -25,12 +25,14 @@ class PostgresCandleSinkTest {
         verify(jdbc, never())
                 .batchUpdate(
                         org.mockito.ArgumentMatchers.anyString(),
-                        org.mockito.ArgumentMatchers.any(BatchSetter.class));
+                        org.mockito.ArgumentMatchers.any(BatchPreparedStatementSetter.class));
 
         sink.upsertBatch(List.of(snapshot("1m", CandleStatus.CLOSED)));
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(jdbc)
-                .batchUpdate(sql.capture(), org.mockito.ArgumentMatchers.any(BatchSetter.class));
+                .batchUpdate(
+                        sql.capture(),
+                        org.mockito.ArgumentMatchers.any(BatchPreparedStatementSetter.class));
         assertThat(sql.getValue())
                 .contains(
                         "ON CONFLICT (instrument_id, period, open_time) DO UPDATE",

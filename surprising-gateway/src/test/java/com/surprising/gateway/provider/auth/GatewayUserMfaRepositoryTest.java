@@ -4,20 +4,25 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
-import com.surprising.jpa.JpaSqlOperations;
 import java.sql.Timestamp;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class GatewayUserMfaRepositoryTest {
     @Test
     void disablingClearsVerifiedStateSoNextEnrollmentMustRotateTheSecret() {
-        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
-        GatewayUserMfaRepository repository = new GatewayUserMfaRepository(jdbc);
+        var client = mock(JdbcClient.class);
+        var statement = mock(JdbcClient.StatementSpec.class, org.mockito.Mockito.RETURNS_SELF);
+        when(client.sql(any(String.class))).thenReturn(statement);
+
+        GatewayUserMfaRepository repository = new GatewayUserMfaRepository(client);
         Instant now = Instant.parse("2026-10-06T12:00:00Z");
 
         repository.disable(7L, now);
 
-        verify(jdbc).update(contains("verified_at = NULL"), eq(Timestamp.from(now)), eq(7L));
+        verify(client).sql(contains("verified_at = NULL"));
+        verify(statement).params(Timestamp.from(now), 7L);
+        verify(statement).update();
     }
 }

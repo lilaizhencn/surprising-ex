@@ -2,58 +2,59 @@ package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cChatRows.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只写c2c_conversations；本人收件箱/通知信号的必要只读关联见各方法，不维护第二份消息状态。 */
 @Repository
 public class C2cConversationRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public C2cConversationRepository(JpaSqlOperations jdbc) {
+    public C2cConversationRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
     public UUID ensure(UUID id, long low, long high, UUID order) {
-        jdbc.update(
-                "INSERT INTO c2c_conversations(conversation_id, low_user_id, high_user_id,"
-                        + " order_id) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING",
-                id,
-                low,
-                high,
-                order);
-        return jdbc.queryForObject(
-                "SELECT conversation_id FROM c2c_conversations WHERE low_user_id=? AND"
-                        + " high_user_id=? AND order_id IS NOT DISTINCT FROM CAST(? AS uuid)",
-                UUID.class,
-                low,
-                high,
-                order);
+        jdbc.sql(
+                        "INSERT INTO c2c_conversations(conversation_id, low_user_id, high_user_id,"
+                                + " order_id) VALUES(?, ?, ?, ?) ON CONFLICT DO NOTHING")
+                .params(id, low, high, order)
+                .update();
+        return jdbc.sql(
+                        "SELECT conversation_id FROM c2c_conversations WHERE low_user_id=? AND"
+                            + " high_user_id=? AND order_id IS NOT DISTINCT FROM CAST(? AS uuid)")
+                .params(low, high, order)
+                .query(UUID.class)
+                .single();
     }
 
     public Optional<C2cConversation> find(UUID id, boolean lock) {
-        return jdbc.queryOptional(
-                "SELECT conversation_id AS id, low_user_id AS low, high_user_id AS high, order_id"
-                        + " FROM c2c_conversations WHERE conversation_id=?"
-                        + (lock ? " FOR UPDATE" : ""),
-                C2cConversation.class,
-                id);
+        return jdbc.sql(
+                        "SELECT conversation_id AS id, low_user_id AS low, high_user_id AS high,"
+                                + " order_id FROM c2c_conversations WHERE conversation_id=?"
+                                + (lock ? " FOR UPDATE" : ""))
+                .params(id)
+                .query(JdbcRows.mapperFor(C2cConversation.class))
+                .optional();
     }
 
     public Optional<UUID> forOrder(UUID order) {
-        return jdbc.queryOptional(
-                "SELECT conversation_id FROM c2c_conversations WHERE order_id=?",
-                UUID.class,
-                order);
+        return jdbc.sql("SELECT conversation_id FROM c2c_conversations WHERE order_id=?")
+                .params(order)
+                .query(UUID.class)
+                .optional();
     }
 
     public void touch(UUID id) {
-        jdbc.update("UPDATE c2c_conversations SET updated_at=now() WHERE conversation_id=?", id);
+        jdbc.sql("UPDATE c2c_conversations SET updated_at=now() WHERE conversation_id=?")
+                .params(id)
+                .update();
     }
 
     public List<Inbox> page(long user, String search, int count, int offset) {
@@ -73,62 +74,47 @@ public class C2cConversationRepository {
                                 .replace("%", "\\%")
                                 .replace("_", "\\_")
                         + "%";
-        return jdbc.query(
-                """
-                WITH page AS (
-                    SELECT c.*, COALESCE(p.nickname,'用户') AS peer_nickname,
-                        GREATEST(c.updated_at, COALESCE((SELECT max(e.created_at) FROM c2c_order_events e WHERE e.order_id=c.order_id), c.updated_at)) AS inbox_updated
-                    FROM c2c_conversations c LEFT JOIN c2c_profiles p
-                        ON p.user_id=CASE WHEN c.low_user_id=? THEN c.high_user_id ELSE c.low_user_id END
-                    WHERE (c.low_user_id=? OR c.high_user_id=?) AND (CAST(? AS uuid) IS NULL OR c.conversation_id=?)
-                        AND (COALESCE(p.nickname,'用户') ILIKE ? OR COALESCE(c.order_id::text,'') ILIKE ?)
-                    ORDER BY inbox_updated DESC, c.conversation_id DESC LIMIT ? OFFSET ?
-                )
-                SELECT page.*, last.message_id AS last_message_id, last.text AS last_text, last.author_kind AS last_kind,
-                    last.attachment_id IS NOT NULL AS last_attachment, last.created_at AS last_created_at,
-                    message_unread.total+event_unread.total AS unread_count,
-                    o.order_id AS summary_order_id, o.status AS order_status, o.fiat_amount, o.price
-                FROM page
-                LEFT JOIN LATERAL(SELECT message_id, text, author_kind, attachment_id, created_at FROM c2c_messages WHERE conversation_id=page.conversation_id ORDER BY message_id DESC LIMIT 1) last ON true
-                LEFT JOIN c2c_orders o ON o.order_id=page.order_id
-                LEFT JOIN c2c_message_reads r ON r.conversation_id=page.conversation_id AND r.user_id=?
-                LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_messages m WHERE m.conversation_id=page.conversation_id AND m.sender_user_id IS DISTINCT FROM ? AND m.message_id>COALESCE(r.last_message_id,0)) message_unread ON true
-                LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_order_events e WHERE e.order_id=page.order_id AND e.actor_user_id IS DISTINCT FROM ? AND e.event_id>COALESCE(r.last_event_id,0)) event_unread ON true
-                ORDER BY page.inbox_updated DESC, page.conversation_id DESC
-                """,
-                this::readInbox,
-                user,
-                user,
-                user,
-                id,
-                id,
-                pattern,
-                pattern,
-                count,
-                offset,
-                user,
-                user,
-                user);
+        return jdbc.sql(
+                        """
+                        WITH page AS (
+                            SELECT c.*, COALESCE(p.nickname,'用户') AS peer_nickname,
+                                GREATEST(c.updated_at, COALESCE((SELECT max(e.created_at) FROM c2c_order_events e WHERE e.order_id=c.order_id), c.updated_at)) AS inbox_updated
+                            FROM c2c_conversations c LEFT JOIN c2c_profiles p
+                                ON p.user_id=CASE WHEN c.low_user_id=? THEN c.high_user_id ELSE c.low_user_id END
+                            WHERE (c.low_user_id=? OR c.high_user_id=?) AND (CAST(? AS uuid) IS NULL OR c.conversation_id=?)
+                                AND (COALESCE(p.nickname,'用户') ILIKE ? OR COALESCE(c.order_id::text,'') ILIKE ?)
+                            ORDER BY inbox_updated DESC, c.conversation_id DESC LIMIT ? OFFSET ?
+                        )
+                        SELECT page.*, last.message_id AS last_message_id, last.text AS last_text, last.author_kind AS last_kind,
+                            last.attachment_id IS NOT NULL AS last_attachment, last.created_at AS last_created_at,
+                            message_unread.total+event_unread.total AS unread_count,
+                            o.order_id AS summary_order_id, o.status AS order_status, o.fiat_amount, o.price
+                        FROM page
+                        LEFT JOIN LATERAL(SELECT message_id, text, author_kind, attachment_id, created_at FROM c2c_messages WHERE conversation_id=page.conversation_id ORDER BY message_id DESC LIMIT 1) last ON true
+                        LEFT JOIN c2c_orders o ON o.order_id=page.order_id
+                        LEFT JOIN c2c_message_reads r ON r.conversation_id=page.conversation_id AND r.user_id=?
+                        LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_messages m WHERE m.conversation_id=page.conversation_id AND m.sender_user_id IS DISTINCT FROM ? AND m.message_id>COALESCE(r.last_message_id,0)) message_unread ON true
+                        LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_order_events e WHERE e.order_id=page.order_id AND e.actor_user_id IS DISTINCT FROM ? AND e.event_id>COALESCE(r.last_event_id,0)) event_unread ON true
+                        ORDER BY page.inbox_updated DESC, page.conversation_id DESC
+                        """)
+                .params(user, user, user, id, id, pattern, pattern, count, offset, user, user, user)
+                .query(this::readInbox)
+                .list();
     }
 
     /** 本人持久会话为消息关联根，只生成一次只读通知水位，仅用于唤醒补拉。 */
     public String signal(long user) {
-        return jdbc.queryForObject(
-                """
-                SELECT concat_ws(':',
-                    (SELECT COALESCE(max(m.message_id),0) FROM c2c_messages m JOIN c2c_conversations c ON c.conversation_id=m.conversation_id WHERE c.low_user_id=? OR c.high_user_id=?),
-                    (SELECT COALESCE(max(e.event_id),0) FROM c2c_order_events e JOIN c2c_orders o ON o.order_id=e.order_id WHERE o.buyer_user_id=? OR o.seller_user_id=?),
-                    (SELECT COALESCE(sum(r.revision),0) FROM c2c_message_reads r WHERE r.user_id=?),
-                    (SELECT COALESCE(max(c.updated_at)::text,'') FROM c2c_conversations c WHERE c.low_user_id=? OR c.high_user_id=?))
-                """,
-                String.class,
-                user,
-                user,
-                user,
-                user,
-                user,
-                user,
-                user);
+        return jdbc.sql(
+                        """
+                        SELECT concat_ws(':',
+                            (SELECT COALESCE(max(m.message_id),0) FROM c2c_messages m JOIN c2c_conversations c ON c.conversation_id=m.conversation_id WHERE c.low_user_id=? OR c.high_user_id=?),
+                            (SELECT COALESCE(max(e.event_id),0) FROM c2c_order_events e JOIN c2c_orders o ON o.order_id=e.order_id WHERE o.buyer_user_id=? OR o.seller_user_id=?),
+                            (SELECT COALESCE(sum(r.revision),0) FROM c2c_message_reads r WHERE r.user_id=?),
+                            (SELECT COALESCE(max(c.updated_at)::text,'') FROM c2c_conversations c WHERE c.low_user_id=? OR c.high_user_id=?))
+                        """)
+                .params(user, user, user, user, user, user, user)
+                .query(String.class)
+                .single();
     }
 
     private Inbox readInbox(ResultSet r, int n) throws SQLException {
@@ -146,7 +132,7 @@ public class C2cConversationRepository {
                                 r.getString("last_text"),
                                 r.getString("last_kind"),
                                 r.getBoolean("last_attachment"),
-                                JpaSqlOperations.toInstant(r, "last_created_at"));
+                                JdbcRows.toInstant(r, "last_created_at"));
         var order =
                 r.getObject("summary_order_id") == null
                         ? null

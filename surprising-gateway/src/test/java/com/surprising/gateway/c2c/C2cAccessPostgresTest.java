@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class C2cAccessPostgresTest {
@@ -43,9 +44,10 @@ class C2cAccessPostgresTest {
                         mock(AuthService.class),
                         compliance,
                         security,
-                        new com.surprising.gateway.c2c.repository.C2cProfileRepository(db.jdbc),
+                        new com.surprising.gateway.c2c.repository.C2cProfileRepository(
+                                JdbcClient.create(db.jdbc)),
                         new com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository(
-                                db.jdbc),
+                                JdbcClient.create(db.jdbc)),
                         mock(GatewayUserRepository.class),
                         db.transactions.getTransactionManager(),
                         C2cDatabaseFixture.markets(db.jdbc),

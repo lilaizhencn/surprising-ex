@@ -3,19 +3,20 @@ package com.surprising.account.provider.repository;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.ProductTransferRecordResponse;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class ProductTransferRepository {
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public ProductTransferRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ProductTransferRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public AdminCursorPage.CursorPage<ProductTransferRecordResponse> page(
@@ -37,24 +38,26 @@ public class ProductTransferRepository {
         AdminCursorPage.addCursorArgs(args, decodedCursor);
         args.add(safeLimit + 1);
         List<ProductTransferRecordResponse> rows =
-                jdbcTemplate.query(
-                        """
-                        SELECT transfer_id, user_id, source_account_type, target_account_type, asset, amount_units,
-                               reference_id, status, reason, created_at, updated_at
-                          FROM account_product_transfers
-                         WHERE (CAST(? AS text) IS NULL OR user_id = ?)
-                           AND (CAST(? AS text) IS NULL OR source_account_type = ? OR target_account_type = ?)
-                           AND (CAST(? AS text) IS NULL OR asset = ?) %s
-                         ORDER BY %s %s, %s %s LIMIT ?\
-                        """
-                                .formatted(
-                                        AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                                        sortSpec.column(),
-                                        sortSpec.directionSql(),
-                                        sortSpec.idColumn(),
-                                        sortSpec.directionSql()),
-                        JpaSqlOperations.mapperFor(ProductTransferRecordResponse.class),
-                        args.toArray());
+                jdbc.sql(
+                                """
+                                SELECT transfer_id, user_id, source_account_type, target_account_type, asset, amount_units,
+                                       reference_id, status, reason, created_at, updated_at
+                                  FROM account_product_transfers
+                                 WHERE (CAST(? AS text) IS NULL OR user_id = ?)
+                                   AND (CAST(? AS text) IS NULL OR source_account_type = ? OR target_account_type = ?)
+                                   AND (CAST(? AS text) IS NULL OR asset = ?) %s
+                                 ORDER BY %s %s, %s %s LIMIT ?\
+                                """
+                                        .formatted(
+                                                AdminCursorPage.seekCondition(
+                                                        sortSpec, decodedCursor),
+                                                sortSpec.column(),
+                                                sortSpec.directionSql(),
+                                                sortSpec.idColumn(),
+                                                sortSpec.directionSql()))
+                        .params(JdbcRows.parameters(args.toArray()))
+                        .query(JdbcRows.mapperFor(ProductTransferRecordResponse.class))
+                        .list();
         return AdminCursorPage.page(
                 rows,
                 safeLimit,

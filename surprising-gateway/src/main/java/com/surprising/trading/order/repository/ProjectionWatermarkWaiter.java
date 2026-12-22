@@ -1,6 +1,5 @@
 package com.surprising.trading.order.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.time.*;
@@ -8,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.locks.LockSupport;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -24,31 +24,27 @@ public class ProjectionWatermarkWaiter {
         void await(long millis);
     }
 
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
     private final Clock clock;
     private final WaitStrategy waitStrategy;
     private final int maxAttempts;
 
     @Autowired
-    ProjectionWatermarkWaiter(JpaSqlOperations jdbcTemplate) {
+    ProjectionWatermarkWaiter(JdbcClient jdbc) {
         this(
-                jdbcTemplate,
+                jdbc,
                 Clock.systemUTC(),
                 millis -> LockSupport.parkNanos(Duration.ofMillis(millis).toNanos()),
                 DEFAULT_MAX_ATTEMPTS);
     }
 
-    ProjectionWatermarkWaiter(
-            JpaSqlOperations jdbcTemplate, Clock clock, WaitStrategy waitStrategy) {
-        this(jdbcTemplate, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS);
+    ProjectionWatermarkWaiter(JdbcClient jdbc, Clock clock, WaitStrategy waitStrategy) {
+        this(jdbc, clock, waitStrategy, DEFAULT_MAX_ATTEMPTS);
     }
 
     ProjectionWatermarkWaiter(
-            JpaSqlOperations jdbcTemplate,
-            Clock clock,
-            WaitStrategy waitStrategy,
-            int maxAttempts) {
-        this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
+            JdbcClient jdbc, Clock clock, WaitStrategy waitStrategy, int maxAttempts) {
+        this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.waitStrategy = Objects.requireNonNull(waitStrategy, "waitStrategy");
         Guards.rejectIf(
@@ -86,7 +82,7 @@ public class ProjectionWatermarkWaiter {
 
     long observed(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
-        Long value = jdbcTemplate.queryForObject(WATERMARK_SQL, Long.class, productLine.name());
+        Long value = jdbc.sql(WATERMARK_SQL).params(productLine.name()).query(Long.class).single();
         return Guards.orElse(value, 0L);
     }
 }

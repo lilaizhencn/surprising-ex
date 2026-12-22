@@ -17,8 +17,7 @@ import org.springframework.scheduling.annotation.*;
             "com.surprising.websocket.provider",
             "com.surprising.instrument.provider",
             "com.surprising.asset",
-            "com.surprising.affiliate",
-            "com.surprising.jpa"
+            "com.surprising.affiliate"
         })
 @org.springframework.context.annotation.ComponentScan(
         basePackages = {
@@ -27,8 +26,7 @@ import org.springframework.scheduling.annotation.*;
             "com.surprising.websocket.provider",
             "com.surprising.instrument.provider",
             "com.surprising.asset",
-            "com.surprising.affiliate",
-            "com.surprising.jpa"
+            "com.surprising.affiliate"
         })
 @EnableConfigurationProperties({
     GatewayProperties.class,

@@ -2,10 +2,11 @@ package com.surprising.account.provider.repository;
 
 import com.surprising.account.api.model.GatewayAccountModels.AccountLedgerEntryResponse;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -15,10 +16,10 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class AccountLedgerRepository {
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public AccountLedgerRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public AccountLedgerRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public AdminCursorPage.CursorPage<AccountLedgerEntryResponse> page(
@@ -38,24 +39,26 @@ public class AccountLedgerRepository {
         AdminCursorPage.addCursorArgs(args, decodedCursor);
         args.add(safeLimit + 1);
         List<AccountLedgerEntryResponse> rows =
-                jdbcTemplate.query(
-                        """
-                        SELECT entry_id, user_id, asset, amount_units, balance_after_units, reference_type,
-                               reference_id, reason, trade_id, order_id, instrument_id, fee_rate_ppm, created_at
-                          FROM account_ledger_entries
-                         WHERE (CAST(? AS text) IS NULL OR user_id = ?)
-                           AND (CAST(? AS text) IS NULL OR asset = ?)
-                           AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
-                         ORDER BY %s %s, %s %s LIMIT ?\
-                        """
-                                .formatted(
-                                        AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                                        sortSpec.column(),
-                                        sortSpec.directionSql(),
-                                        sortSpec.idColumn(),
-                                        sortSpec.directionSql()),
-                        JpaSqlOperations.mapperFor(AccountLedgerEntryResponse.class),
-                        args.toArray());
+                jdbc.sql(
+                                """
+                                SELECT entry_id, user_id, asset, amount_units, balance_after_units, reference_type,
+                                       reference_id, reason, trade_id, order_id, instrument_id, fee_rate_ppm, created_at
+                                  FROM account_ledger_entries
+                                 WHERE (CAST(? AS text) IS NULL OR user_id = ?)
+                                   AND (CAST(? AS text) IS NULL OR asset = ?)
+                                   AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
+                                 ORDER BY %s %s, %s %s LIMIT ?\
+                                """
+                                        .formatted(
+                                                AdminCursorPage.seekCondition(
+                                                        sortSpec, decodedCursor),
+                                                sortSpec.column(),
+                                                sortSpec.directionSql(),
+                                                sortSpec.idColumn(),
+                                                sortSpec.directionSql()))
+                        .params(JdbcRows.parameters(args.toArray()))
+                        .query(JdbcRows.mapperFor(AccountLedgerEntryResponse.class))
+                        .list();
         return AdminCursorPage.page(
                 rows,
                 safeLimit,

@@ -2,7 +2,6 @@ package com.surprising.price.settings;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.settings.config.PriceInfrastructureConfiguration;
@@ -13,6 +12,8 @@ import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,7 +28,7 @@ class PriceBusinessSettingsIntegrationTest {
             IndexPriceProperties index,
             MarkPriceProperties mark) {}
 
-    private Instance instance(JpaSqlOperations jdbc, ProductLine line) {
+    private Instance instance(JdbcTemplate jdbc, ProductLine line) {
         var env =
                 new MockEnvironment()
                         .withProperty("surprising.price.index.product-line", line.name())
@@ -42,7 +43,8 @@ class PriceBusinessSettingsIntegrationTest {
         var service =
                 new PriceBusinessSettingsService(
                         new PriceBusinessSettingsRepository(
-                                jdbc, JsonMapper.builder().findAndAddModules().build()),
+                                JdbcClient.create(jdbc),
+                                JsonMapper.builder().findAndAddModules().build()),
                         JsonMapper.builder().build(),
                         index,
                         mark,
@@ -55,7 +57,7 @@ class PriceBusinessSettingsIntegrationTest {
     @EnumSource(ProductLine.class)
     void persistsReloadsAndRejectsInvalidSettingsWithoutChangingRuntime(ProductLine line) {
         var jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 System.getenv("PRICE_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM price_business_settings WHERE product_line=?", line.name());

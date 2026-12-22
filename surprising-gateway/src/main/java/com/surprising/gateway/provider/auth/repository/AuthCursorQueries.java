@@ -1,11 +1,13 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.AuthPageQuery;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.*;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** 包内游标分页查询辅助，消除各 Auth Repository 的重复排序解析与游标拼接样板。 */
 final class AuthCursorQueries {
@@ -22,7 +24,7 @@ final class AuthCursorQueries {
     }
 
     static <T> AdminCursorPage.CursorPage<T> query(
-            JpaSqlOperations jdbc,
+            JdbcClient jdbc,
             String baseSql,
             AdminCursorPage.SortSpec sort,
             AdminCursorPage.Cursor cursor,
@@ -37,19 +39,19 @@ final class AuthCursorQueries {
                 sort,
                 cursor,
                 limit,
-                JpaSqlOperations.mapperFor(type),
+                JdbcRows.mapperFor(type),
                 tsExtractor,
                 idExtractor,
                 filterArgs);
     }
 
     static <T> AdminCursorPage.CursorPage<T> query(
-            JpaSqlOperations jdbc,
+            JdbcClient jdbc,
             String baseSql,
             AdminCursorPage.SortSpec sort,
             AdminCursorPage.Cursor cursor,
             int limit,
-            JpaSqlOperations.RowMapper<T> mapper,
+            RowMapper<T> mapper,
             Function<T, Instant> tsExtractor,
             ToLongFunction<T> idExtractor,
             Object... filterArgs) {
@@ -67,6 +69,10 @@ final class AuthCursorQueries {
                                         sort.idColumn(),
                                         sort.directionSql());
         return AdminCursorPage.page(
-                jdbc.query(sql, mapper, args.toArray()), limit, sort, tsExtractor, idExtractor);
+                jdbc.sql(sql).params(JdbcRows.parameters(args.toArray())).query(mapper).list(),
+                limit,
+                sort,
+                tsExtractor,
+                idExtractor);
     }
 }

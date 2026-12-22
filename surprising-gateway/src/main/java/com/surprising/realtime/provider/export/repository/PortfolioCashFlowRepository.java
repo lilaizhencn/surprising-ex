@@ -1,11 +1,13 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedBalanceFlow;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import java.math.*;
 import java.util.Collection;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问portfolio_cash_flows；保留精确金额、不可变命令事实和划转前缀对账记录。 */
@@ -16,14 +18,16 @@ import org.springframework.stereotype.Repository;
         havingValue = "true",
         matchIfMissing = true)
 public class PortfolioCashFlowRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
+    private final JdbcTemplate batches;
 
-    public PortfolioCashFlowRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public PortfolioCashFlowRepository(JdbcTemplate batches) {
+        this.batches = batches;
+        this.jdbc = JdbcClient.create(batches);
     }
 
     public void persist(Collection<CommittedBalanceFlow> flows) {
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 """
                 INSERT INTO portfolio_cash_flows AS old (product_line,command_id,user_id,cluster_position,occurred_at_epoch_ms,
                   asset,amount_units,transfer_id,source_product_line,target_product_line,source_user_id,target_user_id)
@@ -55,10 +59,10 @@ public class PortfolioCashFlowRepository {
     }
 
     public void prune(ProductLine product, long before) {
-        jdbc.update(
-                "DELETE FROM portfolio_cash_flows WHERE product_line=? AND transfer_id IS NULL AND"
-                        + " occurred_at_epoch_ms<?",
-                product,
-                before);
+        jdbc.sql(
+                        "DELETE FROM portfolio_cash_flows WHERE product_line=? AND transfer_id IS"
+                                + " NULL AND occurred_at_epoch_ms<?")
+                .params(JdbcRows.enumName(product), before)
+                .update();
     }
 }

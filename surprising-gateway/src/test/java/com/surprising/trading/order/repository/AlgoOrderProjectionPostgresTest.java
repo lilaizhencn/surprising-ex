@@ -4,23 +4,24 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class AlgoOrderProjectionPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private AlgoOrderProjectionRepository projection;
 
     @BeforeEach
     void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         var admin =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url,
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
@@ -28,7 +29,7 @@ class AlgoOrderProjectionPostgresTest {
         admin.execute("DROP SCHEMA IF EXISTS algo_query_it CASCADE");
         admin.execute("CREATE SCHEMA algo_query_it");
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url
                                         + (url.contains("?") ? "&" : "?")
@@ -37,7 +38,7 @@ class AlgoOrderProjectionPostgresTest {
                                 System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         for (String table : List.of("trading_algo_orders", "trading_command_results"))
             jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
-        projection = new AlgoOrderProjectionRepository(jdbc);
+        projection = new AlgoOrderProjectionRepository(JdbcClient.create(jdbc));
     }
 
     @AfterEach
@@ -114,7 +115,7 @@ class AlgoOrderProjectionPostgresTest {
 
     @Test
     void creationReceiptChecksCommittedCommandKindAndDoesNotTreatAbsenceAsRejection() {
-        var receipts = new AeronOrderProjectionRepository(jdbc);
+        var receipts = new AeronOrderProjectionRepository(JdbcClient.create(jdbc));
         var command = UUID.randomUUID();
         assertThat(receipts.algoSubmission(ProductLine.SPOT, 7, command).outcome())
                 .isEqualTo("RESULT_UNKNOWN");

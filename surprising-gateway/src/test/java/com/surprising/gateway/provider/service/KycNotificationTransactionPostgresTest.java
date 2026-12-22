@@ -16,7 +16,6 @@ import com.surprising.gateway.provider.auth.service.AuthPersistenceService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.repository.SecurityEmailNotificationRepository;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -32,6 +31,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -39,8 +40,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class KycNotificationTransactionPostgresTest {
-    private JpaSqlOperations admin;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate admin;
+    private JdbcTemplate jdbc;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private ComplianceService service;
@@ -53,7 +54,7 @@ class KycNotificationTransactionPostgresTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "kyc_notification_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -61,7 +62,7 @@ class KycNotificationTransactionPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.update("INSERT INTO gateway_users VALUES (7),(42)");
         String init = Files.readString(Path.of("../init.sql"));
@@ -76,7 +77,8 @@ class KycNotificationTransactionPostgresTest {
                         .split(";")) {
             if (!statement.isBlank()) jdbc.execute(statement);
         }
-        profiles = new ComplianceKycRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        profiles = new ComplianceKycRepository(sqlClient);
         profiles.submit(
                 42,
                 new com.surprising.gateway.provider.auth.model.AuthModels.KycSubmissionRequest(
@@ -93,7 +95,7 @@ class KycNotificationTransactionPostgresTest {
                 Instant.now().minusSeconds(1));
         notifications =
                 new SecurityNotificationService(
-                        new SecurityEmailNotificationRepository(jdbc),
+                        new SecurityEmailNotificationRepository(sqlClient),
                         (recipient, subject, body) -> delivered.add(subject));
         var users = mock(AuthPersistenceService.class);
         when(users.user(42))
@@ -139,7 +141,7 @@ class KycNotificationTransactionPostgresTest {
                         mock(),
                         profiles,
                         new com.surprising.gateway.provider.auth.repository
-                                .KycProviderEventRepository(jdbc),
+                                .KycProviderEventRepository(sqlClient),
                         mock(),
                         mock(),
                         mock(AuthService.class),

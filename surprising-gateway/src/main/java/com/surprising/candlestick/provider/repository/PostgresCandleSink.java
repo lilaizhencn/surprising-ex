@@ -2,14 +2,14 @@ package com.surprising.candlestick.provider.repository;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
 import com.surprising.candlestick.provider.model.CandleSnapshot;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.trading.api.utils.Guards;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.util.List;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -35,10 +35,10 @@ public class PostgresCandleSink {
             WHERE EXCLUDED.trade_count > market_candles.trade_count\
             """;
 
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcTemplate batches;
 
-    public PostgresCandleSink(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public PostgresCandleSink(JdbcTemplate batches) {
+        this.batches = batches;
     }
 
     /** 使用 JDBC batch 持久化完整分钟快照；旧版本和重复重试不覆盖较新成交。 */
@@ -52,9 +52,9 @@ public class PostgresCandleSink {
                                         && CandlePeriod.M1.code().equals(c.getPeriod()))
                         .toList();
         if (closed.isEmpty()) return;
-        jdbcTemplate.batchUpdate(
+        batches.batchUpdate(
                 UPSERT_SQL,
-                new BatchSetter() {
+                new BatchPreparedStatementSetter() {
                     @Override
                     public void setValues(PreparedStatement ps, int i) throws SQLException {
                         CandleSnapshot c = closed.get(i);

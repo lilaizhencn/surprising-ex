@@ -1,6 +1,5 @@
 package com.surprising.gateway.provider.reconciliation;
 
-import com.surprising.jpa.JpaSqlOperations;
 import io.micrometer.core.instrument.*;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -8,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Service;
 @Service
 @Slf4j
 public class FundCheckService {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private final EmergencyAlertNotifier alertNotifier;
     // Prometheus 指标：1=平账健康，0=异常熔断
@@ -27,7 +27,7 @@ public class FundCheckService {
             new AtomicReference<>(BigDecimal.ZERO);
 
     public FundCheckService(
-            JpaSqlOperations jdbc,
+            JdbcClient jdbc,
             EmergencyWithdrawalCircuitBreaker circuitBreaker,
             EmergencyAlertNotifier alertNotifier,
             MeterRegistry meterRegistry) {
@@ -74,15 +74,15 @@ public class FundCheckService {
                         + " account_ledger_entries ) t WHERE rn = 1 AND balance_after_units < 0";
             try {
                 var negativeRows =
-                        jdbc.query(
-                                negativeCheckSql,
-                                (rs, rowNum) ->
+                        jdbc.sql(negativeCheckSql)
+                                .query((rs, rowNum) ->
                                         String.format(
                                                 "UID %d 币种 %s 出现负余额: %d units (最新流水 entryId=%d)",
                                                 rs.getLong("user_id"),
                                                 rs.getString("asset"),
                                                 rs.getLong("balance_after_units"),
-                                                rs.getLong("entry_id")));
+                                                rs.getLong("entry_id")))
+                                .list();
                 negativeCount = negativeRows.size();
                 if (negativeCount > 0) {
                     discrepancies.addAll(negativeRows);
@@ -95,7 +95,7 @@ public class FundCheckService {
             // 2. 统计已检查的总账账户数
             try {
                 String countSql = "SELECT COUNT(DISTINCT user_id) FROM account_ledger_entries";
-                Long count = jdbc.queryForObject(countSql, Long.class);
+                Long count = jdbc.sql(countSql).query(Long.class).single();
                 accountsChecked = (count != null) ? count : 0;
             } catch (Exception ex) {
                 log.error("[FUND-CHECK] 查询总账账户数失败: {}", ex.getMessage(), ex);
@@ -106,7 +106,7 @@ public class FundCheckService {
                 String pendingWithdrawalSql =
                         "SELECT COUNT(*) FROM gateway_wallet_withdrawals "
                                 + "WHERE status IN ('PENDING_APPROVAL', 'SUBMITTED', 'PROCESSING')";
-                Long pCount = jdbc.queryForObject(pendingWithdrawalSql, Long.class);
+                Long pCount = jdbc.sql(pendingWithdrawalSql).query(Long.class).single();
                 pendingWithdrawals = (pCount != null) ? pCount : 0;
             } catch (Exception ex) {
                 log.error("[FUND-CHECK] 查询在途提现记录数失败: {}", ex.getMessage(), ex);
@@ -117,7 +117,7 @@ public class FundCheckService {
                 String orphanWithdrawalSql =
                         "SELECT COUNT(*) FROM gateway_wallet_withdrawals WHERE status = 'COMPLETED'"
                             + " AND (wallet_withdrawal_id IS NULL OR wallet_withdrawal_id = '')";
-                Long orphanCount = jdbc.queryForObject(orphanWithdrawalSql, Long.class);
+                Long orphanCount = jdbc.sql(orphanWithdrawalSql).query(Long.class).single();
                 if (orphanCount != null && orphanCount > 0) {
                     discrepancies.add("存在 " + orphanCount + " 笔已标记完成但无托管提现单号的幽灵提现记录！");
                 }

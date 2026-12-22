@@ -12,7 +12,6 @@ import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -26,6 +25,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -40,7 +41,7 @@ class AuthPagePostgresTest {
             new com.surprising.gateway.provider.auth.state.AuthStateFixture();
     private static final long FIRST = 9007199254740993L;
     private static final Instant TIME = Instant.parse("2026-10-22T07:00:00.123456Z");
-    private JpaSqlOperations admin, jdbc;
+    private JdbcTemplate admin, jdbc;
     private String schema;
     private GatewayUserRepository users;
     private LoginSessionRepository sessions;
@@ -60,11 +61,11 @@ class AuthPagePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "auth_page_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -140,14 +141,15 @@ class AuthPagePostgresTest {
                     Timestamp.from(TIME.plusSeconds(3600)));
         }
         sessionFixture.seed(303, 8, null, "127.0.0.2", TIME);
-        users = spy(new GatewayUserRepository(jdbc));
+        var sqlClient = JdbcClient.create(jdbc);
+        users = spy(new GatewayUserRepository(sqlClient));
         sessions = spy(sessionFixture.sessions);
-        approvals = spy(new AdminApprovalRepository(jdbc));
-        tags = spy(new ComplianceRiskTagRepository(jdbc));
-        cases = spy(new ComplianceAmlCaseRepository(jdbc));
-        complianceUsers = spy(new ComplianceUserProjectionRepository(jdbc));
+        approvals = spy(new AdminApprovalRepository(sqlClient));
+        tags = spy(new ComplianceRiskTagRepository(sqlClient));
+        cases = spy(new ComplianceAmlCaseRepository(sqlClient));
+        complianceUsers = spy(new ComplianceUserProjectionRepository(sqlClient));
         userRoles = spy(new GatewayUserRoleRepository(jdbc));
-        roles = spy(new GatewayRoleRepository(jdbc));
+        roles = spy(new GatewayRoleRepository(sqlClient));
         var persistence =
                 new AuthPersistenceService(
                         users,

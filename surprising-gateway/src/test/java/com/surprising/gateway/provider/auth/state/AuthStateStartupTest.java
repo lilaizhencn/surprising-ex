@@ -3,19 +3,20 @@ package com.surprising.gateway.provider.auth.state;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class AuthStateStartupTest {
     @Test
     void failedCommittedConfigurationIsRetriedWithoutAnyIdentityRequestDatabaseFallback() {
-        var jdbc = mock(JpaSqlOperations.class);
+        var jdbc = mock(JdbcTemplate.class);
         var fixture = new AuthStateFixture();
         var sync =
                 new AuthStateSync(
-                        jdbc,
+                        JdbcClient.create(jdbc),
                         fixture.state,
                         fixture.properties,
                         com.surprising.gateway.provider.auth.state.AuthStateFixture
@@ -36,10 +37,10 @@ class AuthStateStartupTest {
 
     @Test
     void startupReadsOnlyPersistentConfigurationNeverOldLoginSessions() {
-        var jdbc = mock(JpaSqlOperations.class);
+        var jdbc = mock(JdbcTemplate.class);
         var fixture = new AuthStateFixture();
         new AuthStateSync(
-                        jdbc,
+                        JdbcClient.create(jdbc),
                         fixture.state,
                         fixture.properties,
                         com.surprising.gateway.provider.auth.state.AuthStateFixture
@@ -54,12 +55,12 @@ class AuthStateStartupTest {
 
     @Test
     void rolledBackUserChangeCannotPublishUncommittedAuthConfiguration() {
-        var jdbc = mock(JpaSqlOperations.class);
+        var jdbc = mock(JdbcTemplate.class);
         var fixture = new AuthStateFixture();
         TransactionSynchronizationManager.initSynchronization();
         try {
             new AuthStateSync(
-                            jdbc,
+                            JdbcClient.create(jdbc),
                             fixture.state,
                             fixture.properties,
                             com.surprising.gateway.provider.auth.state.AuthStateFixture

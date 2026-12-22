@@ -27,6 +27,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.ObjectMapper;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
@@ -103,10 +104,11 @@ class C2cOrdersPostgresTest {
                                                 "QA Taker", "qa-taker-account", "", null)))
                         .id();
         jdbc.update("UPDATE c2c_payment_accounts SET status='APPROVED'");
-        adRows = new C2cAdsRepository(jdbc);
-        orderRows = new C2cOrdersRepository(jdbc);
-        intents = new C2cFundsRepository(jdbc);
-        requests = new C2cSubmissions(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        adRows = new C2cAdsRepository(sqlClient);
+        orderRows = new C2cOrdersRepository(sqlClient);
+        intents = new C2cFundsRepository(sqlClient);
+        requests = new C2cSubmissions(sqlClient);
         var markets = C2cDatabaseFixture.markets(jdbc);
         ads = C2cDatabaseFixture.ads(jdbc, adRows, markets, payments, access, intents, requests);
         orders =

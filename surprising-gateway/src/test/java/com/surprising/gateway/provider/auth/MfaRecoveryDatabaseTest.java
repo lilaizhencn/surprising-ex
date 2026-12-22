@@ -23,7 +23,6 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.repository.SecurityEmailNotificationRepository;
 import com.surprising.gateway.provider.service.KycDocumentService;
 import com.surprising.gateway.provider.service.SecurityNotificationService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -39,6 +38,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -48,8 +49,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 class MfaRecoveryDatabaseTest {
     private static final long USER_ID = 701L;
     private static final long ADMIN_ID = 702L;
-    private JpaSqlOperations admin;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate admin;
+    private JdbcTemplate jdbc;
     private String schema;
     private MfaRecoveryService service;
     private GatewayUserMfaRepository mfa;
@@ -66,7 +67,7 @@ class MfaRecoveryDatabaseTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "mfa_recovery_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         dataSource =
@@ -74,7 +75,7 @@ class MfaRecoveryDatabaseTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(dataSource);
+        jdbc = new JdbcTemplate(dataSource);
         jdbc.execute(
                 """
                 CREATE TABLE gateway_users (
@@ -126,10 +127,11 @@ class MfaRecoveryDatabaseTest {
                         .split(";")) {
             if (!statement.isBlank()) jdbc.execute(statement);
         }
-        audit = new AdminAuditRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        audit = new AdminAuditRepository(sqlClient);
         notifications =
                 new SecurityNotificationService(
-                        new SecurityEmailNotificationRepository(jdbc), email);
+                        new SecurityEmailNotificationRepository(sqlClient), email);
         Instant now = Instant.now();
         jdbc.update(
                 "INSERT INTO gateway_users(user_id, username, email, phone, password_hash, status,"
@@ -163,7 +165,7 @@ class MfaRecoveryDatabaseTest {
                 Timestamp.from(now));
 
         var users = mock(AuthPersistenceService.class);
-        mfa = new GatewayUserMfaRepository(jdbc);
+        mfa = new GatewayUserMfaRepository(sqlClient);
         when(users.credential(USER_ID))
                 .thenReturn(
                         Optional.of(
@@ -261,9 +263,9 @@ class MfaRecoveryDatabaseTest {
                 transactional(
                         new MfaRecoveryService(
                                 users,
-                                new GatewayAuthChallengeRepository(jdbc),
+                                new GatewayAuthChallengeRepository(sqlClient),
                                 verification,
-                                new MfaRecoveryRepository(jdbc),
+                                new MfaRecoveryRepository(sqlClient),
                                 kyc,
                                 documents,
                                 passwords,
@@ -378,7 +380,9 @@ class MfaRecoveryDatabaseTest {
     @Test
     void requiredAuditFailureRollsBackReviewMfaAndWithdrawalHold() {
         Instant now = Instant.now();
-        var pending = new MfaRecoveryRepository(jdbc).create(USER_ID, "lost authenticator", now);
+        var pending =
+                new MfaRecoveryRepository(JdbcClient.create(jdbc))
+                        .create(USER_ID, "lost authenticator", now);
         jdbc.execute(
                 "ALTER TABLE gateway_admin_operation_logs ADD CONSTRAINT reject_audit CHECK"
                         + " (service <> 'gateway')");
@@ -400,7 +404,9 @@ class MfaRecoveryDatabaseTest {
     @Test
     void notificationIntentFailureRollsBackReviewAndRequiredAudit() {
         Instant now = Instant.now();
-        var pending = new MfaRecoveryRepository(jdbc).create(USER_ID, "lost authenticator", now);
+        var pending =
+                new MfaRecoveryRepository(JdbcClient.create(jdbc))
+                        .create(USER_ID, "lost authenticator", now);
         jdbc.execute(
                 "ALTER TABLE gateway_security_email_notifications ADD CONSTRAINT"
                     + " reject_notification CHECK (subject <> 'Surprising authenticator recovery"
@@ -421,7 +427,10 @@ class MfaRecoveryDatabaseTest {
     }
 
     private void assertDecisionRolledBack() {
-        assertThat(new MfaRecoveryRepository(jdbc).latestForUser(USER_ID).status())
+        assertThat(
+                        new MfaRecoveryRepository(JdbcClient.create(jdbc))
+                                .latestForUser(USER_ID)
+                                .status())
                 .isEqualTo("PENDING");
         assertThat(mfa.find(USER_ID).orElseThrow().enabled()).isTrue();
         assertThat(
@@ -528,13 +537,14 @@ class MfaRecoveryDatabaseTest {
                     smsDestination.set(phone);
                     smsCode.set(code);
                 });
+        var sqlClient = JdbcClient.create(jdbc);
         service =
                 transactional(
                         new MfaRecoveryService(
                                 users,
-                                new GatewayAuthChallengeRepository(jdbc),
+                                new GatewayAuthChallengeRepository(sqlClient),
                                 verification,
-                                new MfaRecoveryRepository(jdbc),
+                                new MfaRecoveryRepository(sqlClient),
                                 kyc,
                                 documents,
                                 passwords,

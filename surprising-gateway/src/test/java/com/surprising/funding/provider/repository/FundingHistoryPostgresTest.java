@@ -5,18 +5,19 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.funding.api.model.FundingApiModels.FundingRateResponse;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQuery;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class FundingHistoryPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private String schema;
     private final FundingProperties properties = new FundingProperties();
 
@@ -25,12 +26,11 @@ class FundingHistoryPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "funding_history_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -49,17 +49,18 @@ class FundingHistoryPostgresTest {
     @Test
     void firstReservedRateSurvivesNewPredictionAndRepositoryRestartWithProductIsolation() {
         var first = rate(100, 10);
+        var sqlClient = JdbcClient.create(jdbc);
         assertThat(
-                        new FundingSettlementRateRepository(jdbc, properties)
+                        new FundingSettlementRateRepository(sqlClient, properties)
                                 .reserve(first, first.fundingTime().toEpochMilli()))
                 .isEqualTo(first);
         assertThat(
-                        new FundingSettlementRateRepository(jdbc, properties)
+                        new FundingSettlementRateRepository(sqlClient, properties)
                                 .reserve(rate(999, 20), first.fundingTime().toEpochMilli()))
                 .isEqualTo(first);
         properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
         assertThat(
-                        new FundingSettlementRateRepository(jdbc, properties)
+                        new FundingSettlementRateRepository(sqlClient, properties)
                                 .reserve(rate(999, 20), first.fundingTime().toEpochMilli())
                                 .fundingRatePpm())
                 .isEqualTo(999);
@@ -73,7 +74,8 @@ class FundingHistoryPostgresTest {
     void latestProjectionRemainsIsolatedFromReservationsAndOtherProducts() {
         insert("LINEAR_PERPETUAL", 900, 100, 4096, "APPLIED");
         insert("INVERSE_PERPETUAL", 1800, 200, 8192, "APPLIED");
-        var projection = new FundingSettlementProjectionRepository(jdbc, properties);
+        var projection =
+                new FundingSettlementProjectionRepository(JdbcClient.create(jdbc), properties);
         assertThat(projection.latestCore("1").orElseThrow().fundingRatePpm()).isEqualTo(100);
         assertThat(
                         jdbc.queryForObject(
@@ -104,7 +106,7 @@ class FundingHistoryPostgresTest {
         insert("LINEAR_PERPETUAL", 1800, 200, 8192, "APPLIED");
         insert("LINEAR_PERPETUAL", 2700, 300, 12288, "REJECTED");
         insert("INVERSE_PERPETUAL", 3600, 400, 16384, "APPLIED");
-        var repository = new FundingRateRepository(jdbc, properties);
+        var repository = new FundingRateRepository(JdbcClient.create(jdbc), properties);
         var first = repository.historyPage("1", new FundingPageQuery(1, true, null));
         assertThat(first.hasMore()).isTrue();
         assertThat(first.items()).hasSize(1);
@@ -155,7 +157,7 @@ class FundingHistoryPostgresTest {
                     i == 3 ? 43L : 42L,
                     i == 4 ? "2" : "1");
         }
-        var repository = new FundingPaymentRepository(jdbc, properties);
+        var repository = new FundingPaymentRepository(JdbcClient.create(jdbc), properties);
         var first = repository.corePage(42L, "1", new FundingPageQuery(1, true, null));
         assertThat(first.items()).extracting(v -> v.paymentId()).containsExactly(firstId + 1);
         assertThat(first.hasMore()).isTrue();

@@ -1,7 +1,6 @@
 package com.surprising.price.index.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
@@ -11,6 +10,9 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code price_index_ticks} 表。 */
@@ -26,17 +28,19 @@ public class IndexPriceTickRepository {
     private static final String DELETE_SQL =
             "DELETE FROM price_index_ticks WHERE instrument_id = ? AND sequence = ?";
 
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
+    private final JdbcTemplate batches;
 
-    public IndexPriceTickRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public IndexPriceTickRepository(JdbcTemplate batches) {
+        this.batches = batches;
+        this.jdbc = JdbcClient.create(batches);
     }
 
     public void saveBatch(List<IndexPriceEvent> events) {
         if (Guards.isEmpty(events)) return;
-        jdbcTemplate.batchUpdate(
+        batches.batchUpdate(
                 INSERT_SQL,
-                new BatchSetter() {
+                new BatchPreparedStatementSetter() {
                     @Override
                     public void setValues(PreparedStatement ps, int i) throws SQLException {
                         IndexPriceEvent e = events.get(i);
@@ -59,42 +63,44 @@ public class IndexPriceTickRepository {
 
     public List<IndexPriceTick> history(
             String instrumentId, Instant startTime, Instant endTime, int limit) {
-        return jdbcTemplate.query(
-                """
-                SELECT instrument_id, sequence, index_price, status, component_count, valid_component_count, event_time
-                  FROM price_index_ticks
-                 WHERE instrument_id = ? AND event_time >= ? AND event_time < ? AND index_price IS NOT NULL
-                 ORDER BY event_time ASC LIMIT ?\
-                """,
-                IndexPriceTick.class,
-                instrumentId,
-                startTime,
-                endTime,
-                limit);
+        return jdbc.sql(
+                        """
+                        SELECT instrument_id, sequence, index_price, status, component_count, valid_component_count, event_time
+                          FROM price_index_ticks
+                         WHERE instrument_id = ? AND event_time >= ? AND event_time < ? AND index_price IS NOT NULL
+                         ORDER BY event_time ASC LIMIT ?\
+                        """)
+                .params(
+                        instrumentId,
+                        JdbcRows.timestamp(startTime),
+                        JdbcRows.timestamp(endTime),
+                        limit)
+                .query(JdbcRows.mapperFor(IndexPriceTick.class))
+                .list();
     }
 
     public List<TickKey> findExpiredForDeletion(Instant cutoff, int limit) {
         if (limit <= 0) return List.of();
-        return jdbcTemplate.query(
-                """
-                SELECT instrument_id, sequence FROM price_index_ticks
-                 WHERE event_time < ? ORDER BY event_time ASC, instrument_id ASC, sequence ASC LIMIT ? FOR UPDATE SKIP LOCKED\
-                """,
-                TickKey.class,
-                cutoff,
-                limit);
+        return jdbc.sql(
+                        """
+                        SELECT instrument_id, sequence FROM price_index_ticks
+                         WHERE event_time < ? ORDER BY event_time ASC, instrument_id ASC, sequence ASC LIMIT ? FOR UPDATE SKIP LOCKED\
+                        """)
+                .params(JdbcRows.timestamp(cutoff), limit)
+                .query(JdbcRows.mapperFor(TickKey.class))
+                .list();
     }
 
     public int deleteByKeys(List<TickKey> keys) {
-        return deleteByKeys(jdbcTemplate, DELETE_SQL, keys);
+        return deleteByKeys(batches, DELETE_SQL, keys);
     }
 
-    static int deleteByKeys(JpaSqlOperations jdbcTemplate, String sql, List<TickKey> keys) {
+    static int deleteByKeys(JdbcTemplate batches, String sql, List<TickKey> keys) {
         if (Guards.isEmpty(keys)) return 0;
         int[] results =
-                jdbcTemplate.batchUpdate(
+                batches.batchUpdate(
                         sql,
-                        new BatchSetter() {
+                        new BatchPreparedStatementSetter() {
                             @Override
                             public void setValues(PreparedStatement ps, int i) throws SQLException {
                                 TickKey k = keys.get(i);

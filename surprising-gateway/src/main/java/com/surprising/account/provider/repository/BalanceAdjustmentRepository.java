@@ -5,20 +5,21 @@ import com.surprising.account.api.model.GatewayAccountModels.AdminBalanceAdjustm
 import com.surprising.account.provider.exception.AccountCommandRejectedException;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
 import com.surprising.aeron.protocol.CoreResultCode;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.*;
 import java.util.*;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.*;
 
 /** 只访问 account_balance_adjustments；请求先持久化，原始事后余额和时间由已提交回放补齐。 */
 @Repository
 public class BalanceAdjustmentRepository {
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public BalanceAdjustmentRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public BalanceAdjustmentRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -41,25 +42,27 @@ public class BalanceAdjustmentRepository {
                         || (!"BASIC".equals(adjustmentKind) && !"PRODUCT".equals(adjustmentKind)),
                 "invalid balance adjustment identity");
         List<Long> rows =
-                jdbcTemplate.query(
-                        """
-                        INSERT INTO account_balance_adjustments (product_line, command_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, reference_id, reason)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (product_line, command_id) DO UPDATE SET command_id = EXCLUDED.command_id
-                        WHERE account_balance_adjustments.adjustment_kind = EXCLUDED.adjustment_kind AND account_balance_adjustments.user_id = EXCLUDED.user_id
-                          AND account_balance_adjustments.asset = EXCLUDED.asset AND account_balance_adjustments.amount_units = EXCLUDED.amount_units
-                          AND account_balance_adjustments.reference_id = EXCLUDED.reference_id RETURNING adjustment_id\
-                        """,
-                        Long.class,
-                        product,
-                        commandId,
-                        adjustmentKind,
-                        adminUserId,
-                        Guards.isBlank(adminUsername) ? null : adminUsername.trim(),
-                        userId,
-                        asset,
-                        amountUnits,
-                        referenceId,
-                        adminUserId == null ? null : reason);
+                jdbc.sql(
+                                """
+                                INSERT INTO account_balance_adjustments (product_line, command_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, reference_id, reason)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (product_line, command_id) DO UPDATE SET command_id = EXCLUDED.command_id
+                                WHERE account_balance_adjustments.adjustment_kind = EXCLUDED.adjustment_kind AND account_balance_adjustments.user_id = EXCLUDED.user_id
+                                  AND account_balance_adjustments.asset = EXCLUDED.asset AND account_balance_adjustments.amount_units = EXCLUDED.amount_units
+                                  AND account_balance_adjustments.reference_id = EXCLUDED.reference_id RETURNING adjustment_id\
+                                """)
+                        .params(
+                                JdbcRows.enumName(product),
+                                commandId,
+                                adjustmentKind,
+                                adminUserId,
+                                Guards.isBlank(adminUsername) ? null : adminUsername.trim(),
+                                userId,
+                                asset,
+                                amountUnits,
+                                referenceId,
+                                adminUserId == null ? null : reason)
+                        .query(Long.class)
+                        .list();
         if (rows.size() != 1)
             throw new AccountCommandRejectedException(
                     CoreResultCode.IDEMPOTENCY_CONFLICT.name(),
@@ -101,23 +104,24 @@ public class BalanceAdjustmentRepository {
         AdminCursorPage.addCursorArgs(args, cursor);
         args.add(limit + 1);
         List<AdminBalanceAdjustmentRecord> rows =
-                jdbcTemplate.query(
-                        """
-                        SELECT adjustment_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, balance_after_units, reference_id, reason, created_at
-                          FROM account_balance_adjustments
-                         WHERE product_line = ? AND admin_user_id IS NOT NULL AND created_at IS NOT NULL
-                           AND (CAST(? AS text) IS NULL OR admin_user_id = ?) AND (CAST(? AS text) IS NULL OR user_id = ?)
-                           AND (CAST(? AS text) IS NULL OR adjustment_kind = ?) AND (? = false OR adjustment_kind = 'PRODUCT')
-                           AND (CAST(? AS text) IS NULL OR asset = ?) AND (CAST(? AS text) IS NULL OR reference_id = ?) %s
-                         ORDER BY %s %s, %s %s LIMIT ?\
-                        """
-                                .formatted(
-                                        AdminCursorPage.seekCondition(sortSpec, cursor),
-                                        sortSpec.column(),
-                                        sortSpec.directionSql(),
-                                        sortSpec.idColumn(),
-                                        sortSpec.directionSql()),
-                        (rs, n) -> {
+                jdbc.sql(
+                                """
+                                SELECT adjustment_id, adjustment_kind, admin_user_id, admin_username, user_id, asset, amount_units, balance_after_units, reference_id, reason, created_at
+                                  FROM account_balance_adjustments
+                                 WHERE product_line = ? AND admin_user_id IS NOT NULL AND created_at IS NOT NULL
+                                   AND (CAST(? AS text) IS NULL OR admin_user_id = ?) AND (CAST(? AS text) IS NULL OR user_id = ?)
+                                   AND (CAST(? AS text) IS NULL OR adjustment_kind = ?) AND (? = false OR adjustment_kind = 'PRODUCT')
+                                   AND (CAST(? AS text) IS NULL OR asset = ?) AND (CAST(? AS text) IS NULL OR reference_id = ?) %s
+                                 ORDER BY %s %s, %s %s LIMIT ?\
+                                """
+                                        .formatted(
+                                                AdminCursorPage.seekCondition(sortSpec, cursor),
+                                                sortSpec.column(),
+                                                sortSpec.directionSql(),
+                                                sortSpec.idColumn(),
+                                                sortSpec.directionSql()))
+                        .params(JdbcRows.parameters(args.toArray()))
+                        .query((rs, n) -> {
                             String kind = rs.getString("adjustment_kind");
                             return new AdminBalanceAdjustmentRecord(
                                     rs.getLong("adjustment_id"),
@@ -134,8 +138,8 @@ public class BalanceAdjustmentRepository {
                                     rs.getString("reference_id"),
                                     rs.getString("reason"),
                                     rs.getTimestamp("created_at").toInstant());
-                        },
-                        args.toArray());
+                        })
+                        .list();
         return AdminCursorPage.page(
                 rows,
                 limit,

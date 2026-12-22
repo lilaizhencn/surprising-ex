@@ -14,7 +14,6 @@ import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.auth.state.AuthStateSync;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +23,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -42,7 +43,7 @@ class AuthInputBoundaryPostgresTest {
     static class Transactions {}
 
     AnnotationConfigApplicationContext context;
-    JpaSqlOperations jdbc;
+    JdbcTemplate jdbc;
     GatewayProperties properties;
     AuthPersistenceService users;
     GatewayUserRepository userRows;
@@ -72,18 +73,19 @@ class AuthInputBoundaryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute("TRUNCATE gateway_users CASCADE");
         properties = new GatewayProperties();
         properties.getSecurity().setRequireEmailVerification(false);
+        var sqlClient = JdbcClient.create(jdbc);
         sync =
                 new AuthStateSync(
-                        jdbc,
+                        sqlClient,
                         fixture.state,
                         properties,
                         new org.springframework.jdbc.datasource.DataSourceTransactionManager(
                                 source));
-        userRows = new GatewayUserRepository(jdbc);
+        userRows = new GatewayUserRepository(sqlClient);
         passwords =
                 new PasswordHasher(
                         new com.surprising.gateway.provider.config.GatewayLimitProperties());
@@ -96,12 +98,12 @@ class AuthInputBoundaryPostgresTest {
                 () ->
                         new AuthPersistenceService(
                                 userRows,
-                                new GatewayRoleRepository(jdbc),
-                                new GatewayPermissionRepository(jdbc),
+                                new GatewayRoleRepository(sqlClient),
+                                new GatewayPermissionRepository(sqlClient),
                                 withSync(new GatewayUserRoleRepository(jdbc)),
                                 withSync(new GatewayRolePermissionRepository(jdbc)),
-                                new GatewayLoginLogRepository(jdbc),
-                                new GatewayUserMfaRepository(jdbc),
+                                new GatewayLoginLogRepository(sqlClient),
+                                new GatewayUserMfaRepository(sqlClient),
                                 fixture.sessions));
         context.refresh();
         users = context.getBean(AuthPersistenceService.class);
@@ -132,7 +134,7 @@ class AuthInputBoundaryPostgresTest {
                                 tokens,
                                 mock(EmailVerificationService.class),
                                 mock(LoginVerificationService.class),
-                                new GatewayUserAccessBlockRepository(jdbc),
+                                new GatewayUserAccessBlockRepository(sqlClient),
                                 new AuthClientMetadataBinding(
                                         properties,
                                         org.mockito.Mockito.mock(
@@ -346,7 +348,8 @@ class AuthInputBoundaryPostgresTest {
 
     @Test
     void permissionNormalizationIsAtEntryAndUnknownPermissionKeepsExistingLinks() throws Exception {
-        new GatewayRoleRepository(jdbc).ensure("MVC_INPUT", "Input", Instant.now());
+        new GatewayRoleRepository(JdbcClient.create(jdbc))
+                .ensure("MVC_INPUT", "Input", Instant.now());
         byte[] input =
                 body(Map.of("permissions", List.of(" ADMIN.USERS.READ ", "admin.users.read")));
         mvc.perform(

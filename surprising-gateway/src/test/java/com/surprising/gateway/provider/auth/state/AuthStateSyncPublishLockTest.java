@@ -3,7 +3,6 @@ package com.surprising.gateway.provider.auth.state;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import java.sql.ResultSet;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,6 +14,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
@@ -30,7 +33,10 @@ class AuthStateSyncPublishLockTest {
         var fixture = new AuthStateFixture();
         var sync =
                 new AuthStateSync(
-                        db.jdbc(), fixture.state, new GatewayProperties(), db.transactions());
+                        JdbcClient.create(db.jdbc()),
+                        fixture.state,
+                        new GatewayProperties(),
+                        db.transactions());
 
         CountDownLatch firstLocked = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
@@ -74,7 +80,10 @@ class AuthStateSyncPublishLockTest {
         var fixture = new AuthStateFixture();
         var sync =
                 new AuthStateSync(
-                        db.jdbc(), fixture.state, new GatewayProperties(), db.transactions());
+                        JdbcClient.create(db.jdbc()),
+                        fixture.state,
+                        new GatewayProperties(),
+                        db.transactions());
         assertThat(sync.reloadUser(9)).isPresent();
         UserState published = fixture.state.user(9);
         assertThat(published.status()).isEqualTo("NORMAL");
@@ -132,24 +141,19 @@ class AuthStateSyncPublishLockTest {
             locks.clear();
         }
 
-        JpaSqlOperations jdbc() {
-            return new JpaSqlOperations() {
+        JdbcTemplate jdbc() {
+            return new JdbcTemplate() {
                 @Override
                 public void query(
-                        String sql, JpaSqlOperations.RowCallbackHandler rch, Object... args) {
-                    if (sql.contains("FOR UPDATE") && sql.contains("gateway_users")) {
-                        if (sql.contains("IN (")) {
-                            for (Object arg : args) lockUser((Long) arg);
-                        } else {
-                            lockUser((Long) args[0]);
-                        }
-                    }
+                        org.springframework.jdbc.core.PreparedStatementCreator creator,
+                        RowCallbackHandler handler) {
+                    // No blocked IPs or devices in this fixture.
                 }
 
                 @Override
-                public <T> List<T> query(
-                        String sql, JpaSqlOperations.RowMapper<T> rowMapper, Object... args) {
+                public <T> List<T> query(String sql, RowMapper<T> rowMapper, Object... args) {
                     try {
+                        if (sql.contains("SELECT EXISTS")) return List.of((T) Boolean.FALSE);
                         if (sql.contains("gateway_sub_account_relations")) {
                             long userId = (Long) args[0];
                             String[] relation = relations.get(userId);
@@ -159,6 +163,7 @@ class AuthStateSyncPublishLockTest {
                         }
                         if (sql.contains("FROM gateway_users") && sql.contains("user_id = ?")) {
                             long userId = (Long) args[0];
+                            if (sql.contains("FOR UPDATE")) lockUser(userId);
                             String status = users.get(userId);
                             if (status == null) return List.of();
                             ResultSet rs =
@@ -176,17 +181,6 @@ class AuthStateSyncPublishLockTest {
                     } catch (Exception ex) {
                         throw new IllegalStateException(ex);
                     }
-                }
-
-                @Override
-                public <T> List<T> queryForList(String sql, Class<T> elementType, Object... args) {
-                    return List.of();
-                }
-
-                @Override
-                public <T> T queryForObject(String sql, Class<T> requiredType, Object... args) {
-                    if (requiredType == Boolean.class) return requiredType.cast(Boolean.FALSE);
-                    return null;
                 }
             };
         }

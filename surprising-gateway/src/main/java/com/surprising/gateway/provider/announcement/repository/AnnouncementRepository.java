@@ -1,13 +1,15 @@
 package com.surprising.gateway.provider.announcement.repository;
 
 import com.surprising.gateway.provider.announcement.model.AnnouncementModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.Guards;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 仅写gateway_announcements；必要关联读取各方法说明分页与可见性用途。 */
@@ -34,8 +36,8 @@ public class AnnouncementRepository {
             """
                     + CLIENT_WHERE;
 
-    private static final JpaSqlOperations.RowMapper<BaseRow> BASE_ROW = (rs, n) -> baseRow(rs);
-    private static final JpaSqlOperations.RowMapper<ClientRow> CLIENT_ROW =
+    private static final RowMapper<BaseRow> BASE_ROW = (rs, n) -> baseRow(rs);
+    private static final RowMapper<ClientRow> CLIENT_ROW =
             (rs, n) ->
                     new ClientRow(
                             baseRow(rs),
@@ -44,11 +46,11 @@ public class AnnouncementRepository {
                             rs.getString("summary"),
                             rs.getString("body"),
                             rs.getString("body_html"),
-                            JpaSqlOperations.toInstant(rs, "read_at"));
+                            JdbcRows.toInstant(rs, "read_at"));
 
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public AnnouncementRepository(JpaSqlOperations jdbc) {
+    public AnnouncementRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -62,126 +64,123 @@ public class AnnouncementRepository {
                     + " a.announcement_id AND (t.title ILIKE ? OR t.summary ILIKE ? OR t.body ILIKE"
                     + " ?)))";
         Integer count =
-                jdbc.queryForObject(
-                        "SELECT count(*) FROM gateway_announcements a" + where,
-                        Integer.class,
-                        state,
-                        state,
-                        phrase,
-                        like,
-                        like,
-                        like);
+                jdbc.sql("SELECT count(*) FROM gateway_announcements a" + where)
+                        .params(state, state, phrase, like, like, like)
+                        .query(Integer.class)
+                        .single();
         List<BaseRow> rows =
-                jdbc.query(
-                        "SELECT a.* FROM gateway_announcements a"
-                                + where
-                                + " ORDER BY a.updated_at DESC, a.announcement_id DESC LIMIT ?"
-                                + " OFFSET ?",
-                        BASE_ROW,
-                        state,
-                        state,
-                        phrase,
-                        like,
-                        like,
-                        like,
-                        limit,
-                        offset);
+                jdbc.sql(
+                                "SELECT a.* FROM gateway_announcements a"
+                                        + where
+                                        + " ORDER BY a.updated_at DESC, a.announcement_id DESC"
+                                        + " LIMIT ? OFFSET ?")
+                        .params(state, state, phrase, like, like, like, limit, offset)
+                        .query(BASE_ROW)
+                        .list();
         return new AdminRows(Guards.orElse(count, 0), rows);
     }
 
     public Optional<BaseRow> find(long id) {
-        return jdbc.queryOptional(
-                "SELECT * FROM gateway_announcements WHERE announcement_id=?", BASE_ROW, id);
+        return jdbc.sql("SELECT * FROM gateway_announcements WHERE announcement_id=?")
+                .params(id)
+                .query(BASE_ROW)
+                .optional();
     }
 
     public boolean lockForReading(long id) {
-        return jdbc.queryOptional(
+        return jdbc.sql(
                         "SELECT announcement_id FROM gateway_announcements WHERE announcement_id=?"
-                                + " FOR SHARE",
-                        Long.class,
-                        id)
+                                + " FOR SHARE")
+                .params(id)
+                .query(Long.class)
+                .optional()
                 .isPresent();
     }
 
     public long create(Content r, long actorId, Instant now) {
         Long id =
-                jdbc.queryForObject(
-                        "INSERT INTO gateway_announcements (category, status, priority, starts_at,"
-                            + " expires_at, version, created_by, updated_by, created_at,"
-                            + " updated_at) VALUES (?, 'DRAFT', ?, ?, ?, 1, ?, ?, ?, ?) RETURNING"
-                            + " announcement_id",
-                        Long.class,
-                        r.category(),
-                        r.priority(),
-                        r.startsAt(),
-                        r.expiresAt(),
-                        actorId,
-                        actorId,
-                        now,
-                        now);
+                jdbc.sql(
+                                "INSERT INTO gateway_announcements (category, status, priority,"
+                                    + " starts_at, expires_at, version, created_by, updated_by,"
+                                    + " created_at, updated_at) VALUES (?, 'DRAFT', ?, ?, ?, 1, ?,"
+                                    + " ?, ?, ?) RETURNING announcement_id")
+                        .params(
+                                r.category(),
+                                r.priority(),
+                                JdbcRows.timestamp(r.startsAt()),
+                                JdbcRows.timestamp(r.expiresAt()),
+                                actorId,
+                                actorId,
+                                JdbcRows.timestamp(now),
+                                JdbcRows.timestamp(now))
+                        .query(Long.class)
+                        .single();
         Guards.rejectStateIf(id == null, "announcement ID was not generated");
         return id;
     }
 
     public boolean update(long id, Content r, long expectedVersion, long actorId, Instant now) {
-        return jdbc.update(
-                        "UPDATE gateway_announcements SET category = ?, priority = ?, starts_at ="
-                                + " ?, expires_at = ?, status = CASE WHEN status = 'WITHDRAWN' THEN"
-                                + " 'DRAFT' ELSE status END, version = version + 1, updated_by = ?,"
-                                + " updated_at = ? WHERE announcement_id = ? AND version = ?",
-                        r.category(),
-                        r.priority(),
-                        r.startsAt(),
-                        r.expiresAt(),
-                        actorId,
-                        now,
-                        id,
-                        expectedVersion)
+        return jdbc.sql(
+                                "UPDATE gateway_announcements SET category = ?, priority = ?,"
+                                    + " starts_at = ?, expires_at = ?, status = CASE WHEN status ="
+                                    + " 'WITHDRAWN' THEN 'DRAFT' ELSE status END, version = version"
+                                    + " + 1, updated_by = ?, updated_at = ? WHERE announcement_id ="
+                                    + " ? AND version = ?")
+                        .params(
+                                r.category(),
+                                r.priority(),
+                                JdbcRows.timestamp(r.startsAt()),
+                                JdbcRows.timestamp(r.expiresAt()),
+                                actorId,
+                                JdbcRows.timestamp(now),
+                                id,
+                                expectedVersion)
+                        .update()
                 == 1;
     }
 
     public boolean publish(long id, long expectedVersion, long actorId, Instant now) {
-        return jdbc.update(
-                        "UPDATE gateway_announcements SET status = 'PUBLISHED', version = version +"
-                                + " 1, updated_by = ?, updated_at = ? WHERE announcement_id = ? AND"
-                                + " version = ? AND status IN ('DRAFT','PUBLISHED')",
-                        actorId,
-                        now,
-                        id,
-                        expectedVersion)
+        return jdbc.sql(
+                                "UPDATE gateway_announcements SET status = 'PUBLISHED', version ="
+                                        + " version + 1, updated_by = ?, updated_at = ? WHERE"
+                                        + " announcement_id = ? AND version = ? AND status IN"
+                                        + " ('DRAFT','PUBLISHED')")
+                        .params(actorId, JdbcRows.timestamp(now), id, expectedVersion)
+                        .update()
                 == 1;
     }
 
     public boolean withdraw(long id, long expectedVersion, long actorId, Instant now) {
-        return jdbc.update(
-                        "UPDATE gateway_announcements SET status = 'WITHDRAWN', version = version +"
-                                + " 1, updated_by = ?, updated_at = ? WHERE announcement_id = ? AND"
-                                + " version = ? AND status <> 'WITHDRAWN'",
-                        actorId,
-                        now,
-                        id,
-                        expectedVersion)
+        return jdbc.sql(
+                                "UPDATE gateway_announcements SET status = 'WITHDRAWN', version ="
+                                        + " version + 1, updated_by = ?, updated_at = ? WHERE"
+                                        + " announcement_id = ? AND version = ? AND status <>"
+                                        + " 'WITHDRAWN'")
+                        .params(actorId, JdbcRows.timestamp(now), id, expectedVersion)
+                        .update()
                 == 1;
     }
 
     public List<ClientRow> listClient(
             ClientFilter f, Long userId, int offset, int limit, Instant now) {
-        return jdbc.query(
-                CLIENT_SELECT
-                        + " ORDER BY a.priority DESC, a.starts_at DESC, a.announcement_id DESC"
-                        + " LIMIT ? OFFSET ?",
-                CLIENT_ROW,
-                f.locale(),
-                f.baseLocale(),
-                userId,
-                now,
-                now,
-                f.productLine(),
-                f.productLine(),
-                f.platform(),
-                f.placement(),
-                limit,
-                offset);
+        return jdbc.sql(
+                        CLIENT_SELECT
+                                + " ORDER BY a.priority DESC, a.starts_at DESC, a.announcement_id"
+                                + " DESC LIMIT ? OFFSET ?")
+                .params(
+                        f.locale(),
+                        f.baseLocale(),
+                        userId,
+                        JdbcRows.timestamp(now),
+                        JdbcRows.timestamp(now),
+                        f.productLine(),
+                        f.productLine(),
+                        f.platform(),
+                        f.placement(),
+                        limit,
+                        offset)
+                .query(CLIENT_ROW)
+                .list();
     }
 
     public int countClient(ClientFilter f, Long userId, boolean unreadOnly, Instant now) {
@@ -207,27 +206,28 @@ public class AnnouncementRepository {
                             now, now, f.productLine(), f.productLine(), f.platform(), f.placement()
                         };
         Integer count =
-                jdbc.queryForObject(
-                        "SELECT count(*) FROM gateway_announcements a " + CLIENT_WHERE + unread,
-                        Integer.class,
-                        args);
+                jdbc.sql("SELECT count(*) FROM gateway_announcements a " + CLIENT_WHERE + unread)
+                        .params(JdbcRows.parameters(args))
+                        .query(Integer.class)
+                        .single();
         return Guards.orElse(count, 0);
     }
 
     public Optional<ClientRow> findClient(long id, ClientFilter f, Long userId, Instant now) {
-        return jdbc.queryOptional(
-                CLIENT_SELECT + " AND a.announcement_id = ? LIMIT 1",
-                CLIENT_ROW,
-                f.locale(),
-                f.baseLocale(),
-                userId,
-                now,
-                now,
-                f.productLine(),
-                f.productLine(),
-                f.platform(),
-                f.placement(),
-                id);
+        return jdbc.sql(CLIENT_SELECT + " AND a.announcement_id = ? LIMIT 1")
+                .params(
+                        f.locale(),
+                        f.baseLocale(),
+                        userId,
+                        JdbcRows.timestamp(now),
+                        JdbcRows.timestamp(now),
+                        f.productLine(),
+                        f.productLine(),
+                        f.platform(),
+                        f.placement(),
+                        id)
+                .query(CLIENT_ROW)
+                .optional();
     }
 
     private static BaseRow baseRow(ResultSet rs) throws SQLException {
@@ -236,13 +236,13 @@ public class AnnouncementRepository {
                 rs.getString("category"),
                 rs.getString("status"),
                 rs.getInt("priority"),
-                JpaSqlOperations.toInstant(rs, "starts_at"),
-                JpaSqlOperations.toInstant(rs, "expires_at"),
+                JdbcRows.toInstant(rs, "starts_at"),
+                JdbcRows.toInstant(rs, "expires_at"),
                 rs.getLong("version"),
                 rs.getLong("created_by"),
                 rs.getLong("updated_by"),
-                JpaSqlOperations.toInstant(rs, "created_at"),
-                JpaSqlOperations.toInstant(rs, "updated_at"));
+                JdbcRows.toInstant(rs, "created_at"),
+                JdbcRows.toInstant(rs, "updated_at"));
     }
 
     private static String blankToNull(String v) {

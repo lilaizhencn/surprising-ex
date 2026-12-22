@@ -5,7 +5,6 @@ import static org.mockito.Mockito.*;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import java.nio.file.Files;
@@ -14,12 +13,13 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedLiquidationProjectionPostgresTest {
-    private JpaSqlOperations admin, jdbc;
+    private JdbcTemplate admin, jdbc;
     private String schema;
     private CommittedOrderProjectionService orders;
     private static final ProductLine LINE = ProductLine.LINEAR_PERPETUAL;
@@ -29,7 +29,7 @@ class CommittedLiquidationProjectionPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "liquidation_projection_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -37,7 +37,7 @@ class CommittedLiquidationProjectionPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         String init = Files.readString(Path.of("../..", "init.sql"));
         for (String table : List.of("trading_liquidations", "projection_watermarks")) {
             int start = init.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");

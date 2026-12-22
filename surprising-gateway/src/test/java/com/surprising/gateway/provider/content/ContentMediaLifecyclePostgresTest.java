@@ -10,7 +10,6 @@ import com.surprising.gateway.provider.content.config.ContentMediaProperties;
 import com.surprising.gateway.provider.content.model.ContentMedia;
 import com.surprising.gateway.provider.content.repository.*;
 import com.surprising.gateway.provider.content.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -18,6 +17,8 @@ import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,7 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
         matches = ".*surprising_content_qa_.*")
 class ContentMediaLifecyclePostgresTest {
     private String schema;
-    private JpaSqlOperations base;
+    private JdbcTemplate base;
     private ContentMediaRepository media;
     private ContentMediaReferenceRepository references;
     private ContentR2Storage storage;
@@ -40,7 +41,7 @@ class ContentMediaLifecyclePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        base = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        base = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "content_lifecycle_" + UUID.randomUUID().toString().replace("-", "");
         base.execute("CREATE SCHEMA " + schema);
         var source =
@@ -48,7 +49,7 @@ class ContentMediaLifecyclePostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         jdbc.execute(
                 "CREATE TABLE gateway_content_media(media_id UUID PRIMARY KEY,object_key TEXT NOT"
                         + " NULL,content_type TEXT NOT NULL,size_bytes BIGINT NOT NULL,uploaded_by"
@@ -58,7 +59,7 @@ class ContentMediaLifecyclePostgresTest {
                         + " BIGINT NOT NULL,media_id UUID NOT NULL REFERENCES"
                         + " gateway_content_media(media_id),PRIMARY"
                         + " KEY(owner_type,owner_id,media_id))");
-        media = new ContentMediaRepository(jdbc);
+        media = new ContentMediaRepository(JdbcClient.create(jdbc));
         references = new ContentMediaReferenceRepository(jdbc);
         storage = mock(ContentR2Storage.class);
         manager = new DataSourceTransactionManager(source);

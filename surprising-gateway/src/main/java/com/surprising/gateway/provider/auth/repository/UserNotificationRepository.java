@@ -1,21 +1,22 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.NotificationView;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class UserNotificationRepository {
     private static final String COLS =
             "notification_id, category, title, body, read_at, created_at, route, route_params";
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public UserNotificationRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public UserNotificationRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public List<NotificationView> findForUser(
@@ -29,7 +30,10 @@ public class UserNotificationRepository {
             sql.append(" AND category = '").append(category.trim().toUpperCase()).append("'");
         }
         sql.append(" ORDER BY created_at DESC, notification_id DESC LIMIT ?");
-        return jdbcTemplate.query(sql.toString(), NotificationView.class, userId, limit);
+        return jdbc.sql(sql.toString())
+                .params(userId, limit)
+                .query(JdbcRows.mapperFor(NotificationView.class))
+                .list();
     }
 
     public List<NotificationView> findForUser(long userId, boolean unreadOnly, int limit) {
@@ -38,31 +42,31 @@ public class UserNotificationRepository {
 
     public long countUnread(long userId) {
         Long count =
-                jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM gateway_user_notifications WHERE user_id = ? AND"
-                                + " read_at IS NULL",
-                        Long.class,
-                        userId);
+                jdbc.sql(
+                                "SELECT count(*) FROM gateway_user_notifications WHERE user_id = ?"
+                                        + " AND read_at IS NULL")
+                        .params(userId)
+                        .query(Long.class)
+                        .single();
         return count != null ? count : 0L;
     }
 
     public Optional<NotificationView> markRead(long userId, long notificationId, Instant now) {
-        return jdbcTemplate.queryOptional(
-                "UPDATE gateway_user_notifications SET read_at = COALESCE(read_at, ?) WHERE user_id"
-                        + " = ? AND notification_id = ? RETURNING "
-                        + COLS,
-                NotificationView.class,
-                now,
-                userId,
-                notificationId);
+        return jdbc.sql(
+                        "UPDATE gateway_user_notifications SET read_at = COALESCE(read_at, ?) WHERE"
+                                + " user_id = ? AND notification_id = ? RETURNING "
+                                + COLS)
+                .params(JdbcRows.timestamp(now), userId, notificationId)
+                .query(JdbcRows.mapperFor(NotificationView.class))
+                .optional();
     }
 
     public int markAllRead(long userId, Instant now) {
-        return jdbcTemplate.update(
-                "UPDATE gateway_user_notifications SET read_at = ? WHERE user_id = ? AND read_at IS"
-                        + " NULL",
-                now,
-                userId);
+        return jdbc.sql(
+                        "UPDATE gateway_user_notifications SET read_at = ? WHERE user_id = ? AND"
+                                + " read_at IS NULL")
+                .params(JdbcRows.timestamp(now), userId)
+                .update();
     }
 
     public long create(
@@ -73,18 +77,13 @@ public class UserNotificationRepository {
             String route,
             String routeParams,
             Instant now) {
-        return jdbcTemplate.queryForObject(
-                "INSERT INTO gateway_user_notifications (user_id, category, title, body, route,"
-                        + " route_params, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING"
-                        + " notification_id",
-                Long.class,
-                userId,
-                category,
-                title,
-                body,
-                route,
-                routeParams,
-                now);
+        return jdbc.sql(
+                        "INSERT INTO gateway_user_notifications (user_id, category, title, body,"
+                                + " route, route_params, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+                                + " RETURNING notification_id")
+                .params(userId, category, title, body, route, routeParams, JdbcRows.timestamp(now))
+                .query(Long.class)
+                .single();
     }
 
     public void create(long userId, String category, String title, String body, Instant now) {

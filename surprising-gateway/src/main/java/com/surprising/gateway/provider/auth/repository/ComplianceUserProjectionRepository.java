@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 提供合规控制台的用户列表投影。 */
@@ -27,16 +27,16 @@ public class ComplianceUserProjectionRepository {
                    AND (CAST(? AS text) IS NULL OR EXISTS (SELECT 1 FROM gateway_user_risk_tags t WHERE t.user_id = u.user_id AND t.status = 'ACTIVE' AND t.tag_code = ?))
             ) q WHERE TRUE\
             """;
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public ComplianceUserProjectionRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ComplianceUserProjectionRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public AdminCursorPage.CursorPage<ComplianceUserSummary> usersPage(
             Long userId, String kycStatus, String tagCode, AuthPageQuery pageQuery) {
         return AuthCursorQueries.query(
-                jdbcTemplate,
+                jdbc,
                 BASE_SQL,
                 AuthCursorQueries.resolveSort(SORTS, pageQuery),
                 pageQuery.after(),

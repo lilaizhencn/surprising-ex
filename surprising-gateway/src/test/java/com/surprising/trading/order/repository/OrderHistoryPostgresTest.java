@@ -4,17 +4,18 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.OrderStatus;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class OrderHistoryPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private AeronOrderProjectionRepository repository;
 
     @BeforeEach
@@ -22,14 +23,14 @@ class OrderHistoryPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password))
+        new JdbcTemplate(new DriverManagerDataSource(url, user, password))
                 .execute("CREATE SCHEMA order_history_it");
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + "?currentSchema=order_history_it", user, password));
         jdbc.execute("CREATE TABLE trading_orders (LIKE public.trading_orders INCLUDING ALL)");
-        repository = new AeronOrderProjectionRepository(jdbc);
+        repository = new AeronOrderProjectionRepository(JdbcClient.create(jdbc));
     }
 
     @AfterEach

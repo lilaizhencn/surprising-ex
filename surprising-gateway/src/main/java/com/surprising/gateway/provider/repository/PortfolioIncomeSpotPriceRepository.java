@@ -1,8 +1,9 @@
 package com.surprising.gateway.provider.repository;
 
 import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -11,29 +12,26 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class PortfolioIncomeSpotPriceRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public PortfolioIncomeSpotPriceRepository(JpaSqlOperations jdbc) {
+    public PortfolioIncomeSpotPriceRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
     public Optional<Price> spotPrice(String asset, long earliest, long time, Cut spotCut) {
-        return jdbc.queryOptional(
-                """
-                SELECT e.price_ticks, i.price_tick_units, q.scale_units, e.occurred_at_epoch_ms
-                  FROM trading_trades e JOIN instruments i
-                    ON i.product_line='SPOT' AND e.product_line='SPOT' AND e.instrument_id=i.instrument_id::text
-                  JOIN assets b ON b.asset_id=i.base_asset_id JOIN assets q ON q.asset_id=i.quote_asset_id
-                 WHERE b.asset=? AND q.asset='USDT' AND e.price_ticks>0 AND i.price_tick_units>0 AND q.scale_units>0
-                   AND e.occurred_at_epoch_ms>=? AND e.occurred_at_epoch_ms<=? AND e.export_sequence<=?
-                   AND EXISTS(SELECT 1 FROM projection_watermarks w WHERE w.product_line='SPOT' AND w.last_export_sequence>=?)
-                 ORDER BY e.occurred_at_epoch_ms DESC, e.export_sequence DESC, e.execution_index DESC LIMIT 1
-                """,
-                Price.class,
-                asset,
-                earliest,
-                time,
-                spotCut.position(),
-                spotCut.stateSequence());
+        return jdbc.sql(
+                        """
+                        SELECT e.price_ticks, i.price_tick_units, q.scale_units, e.occurred_at_epoch_ms
+                          FROM trading_trades e JOIN instruments i
+                            ON i.product_line='SPOT' AND e.product_line='SPOT' AND e.instrument_id=i.instrument_id::text
+                          JOIN assets b ON b.asset_id=i.base_asset_id JOIN assets q ON q.asset_id=i.quote_asset_id
+                         WHERE b.asset=? AND q.asset='USDT' AND e.price_ticks>0 AND i.price_tick_units>0 AND q.scale_units>0
+                           AND e.occurred_at_epoch_ms>=? AND e.occurred_at_epoch_ms<=? AND e.export_sequence<=?
+                           AND EXISTS(SELECT 1 FROM projection_watermarks w WHERE w.product_line='SPOT' AND w.last_export_sequence>=?)
+                         ORDER BY e.occurred_at_epoch_ms DESC, e.export_sequence DESC, e.execution_index DESC LIMIT 1
+                        """)
+                .params(asset, earliest, time, spotCut.position(), spotCut.stateSequence())
+                .query(JdbcRows.mapperFor(Price.class))
+                .optional();
     }
 }

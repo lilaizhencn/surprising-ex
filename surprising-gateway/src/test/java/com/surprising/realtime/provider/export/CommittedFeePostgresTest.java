@@ -3,20 +3,21 @@ package com.surprising.realtime.provider.export;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTradeFeeObservation;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.repository.CommittedFeeRepository;
 import java.nio.file.*;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedFeePostgresTest {
 
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     CommittedFeeRepository fees;
     TransactionTemplate transaction;
@@ -26,7 +27,7 @@ class CommittedFeePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "committed_fee_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -34,8 +35,8 @@ class CommittedFeePostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(source);
-        fees = new CommittedFeeRepository(jdbc);
+        jdbc = new JdbcTemplate(source);
+        fees = new CommittedFeeRepository(JdbcClient.create(jdbc));
         transaction = new TransactionTemplate(new DataSourceTransactionManager(source));
         jdbc.execute(
                 Files.readString(

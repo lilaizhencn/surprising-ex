@@ -1,12 +1,13 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code gateway_user_risk_tags} 表。 */
@@ -21,10 +22,10 @@ public class ComplianceRiskTagRepository {
                     new AdminCursorPage.SortSpec("createdAt", "created_at", "tag_id", false),
                     new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", true),
                     new AdminCursorPage.SortSpec("updatedAt", "updated_at", "tag_id", false));
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public ComplianceRiskTagRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ComplianceRiskTagRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public List<RiskTag> find(Long userId, String status, int limit) {
@@ -41,7 +42,7 @@ public class ComplianceRiskTagRepository {
         Function<RiskTag, Instant> ts =
                 "createdAt".equals(sort.field()) ? RiskTag::createdAt : RiskTag::updatedAt;
         return AuthCursorQueries.query(
-                jdbcTemplate,
+                jdbc,
                 "SELECT "
                         + COLS
                         + " FROM gateway_user_risk_tags WHERE (CAST(? AS text) IS NULL OR user_id ="
@@ -60,31 +61,31 @@ public class ComplianceRiskTagRepository {
 
     public RiskTag create(
             long userId, long adminUserId, RiskTagCreateRequest request, Instant now) {
-        return jdbcTemplate.queryForObject(
-                "INSERT INTO gateway_user_risk_tags (user_id, tag_code, severity, status, source,"
-                        + " reason, created_by_user_id, created_at, updated_at) VALUES (?, ?, ?,"
-                        + " 'ACTIVE', ?, ?, ?, ?, ?) RETURNING "
-                        + COLS,
-                RiskTag.class,
-                userId,
-                request.tagCode(),
-                request.severity(),
-                request.source(),
-                request.reason(),
-                adminUserId,
-                now,
-                now);
+        return jdbc.sql(
+                        "INSERT INTO gateway_user_risk_tags (user_id, tag_code, severity, status,"
+                            + " source, reason, created_by_user_id, created_at, updated_at) VALUES"
+                            + " (?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?) RETURNING "
+                                + COLS)
+                .params(
+                        userId,
+                        request.tagCode(),
+                        request.severity(),
+                        request.source(),
+                        request.reason(),
+                        adminUserId,
+                        JdbcRows.timestamp(now),
+                        JdbcRows.timestamp(now))
+                .query(JdbcRows.mapperFor(RiskTag.class))
+                .single();
     }
 
     public Optional<RiskTag> resolve(long tagId, long adminUserId, Instant now) {
-        return jdbcTemplate.queryOptional(
-                "UPDATE gateway_user_risk_tags SET status = 'RESOLVED', resolved_by_user_id = ?,"
-                        + " resolved_at = ?, updated_at = ? WHERE tag_id = ? RETURNING "
-                        + COLS,
-                RiskTag.class,
-                adminUserId,
-                now,
-                now,
-                tagId);
+        return jdbc.sql(
+                        "UPDATE gateway_user_risk_tags SET status = 'RESOLVED', resolved_by_user_id"
+                            + " = ?, resolved_at = ?, updated_at = ? WHERE tag_id = ? RETURNING "
+                                + COLS)
+                .params(adminUserId, JdbcRows.timestamp(now), JdbcRows.timestamp(now), tagId)
+                .query(JdbcRows.mapperFor(RiskTag.class))
+                .optional();
     }
 }

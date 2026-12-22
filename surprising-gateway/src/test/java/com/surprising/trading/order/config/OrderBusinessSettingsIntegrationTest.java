@@ -3,7 +3,6 @@ package com.surprising.trading.order.config;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.order.controller.OrderBusinessSettingsController;
 import com.surprising.trading.order.model.OrderDomainModels.OrderBusinessSettings;
@@ -12,6 +11,8 @@ import com.surprising.trading.order.service.OrderBusinessSettingsService;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,7 +27,7 @@ class OrderBusinessSettingsIntegrationTest {
     void databaseIsAuthorityAndUpdatesReloadWithoutAllowingStaleOrMalformedWrites(
             ProductLine line) {
         var jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM order_business_settings WHERE product_line=?", line.name());
@@ -41,16 +42,17 @@ class OrderBusinessSettingsIntegrationTest {
         var properties = infra.tradingOrderProperties(env);
         assertThat(properties.getAeron().getClientConnections()).isEqualTo(2);
         var json = JsonMapper.builder().findAndAddModules().build();
+        var sqlClient = JdbcClient.create(jdbc);
         var first =
                 new OrderBusinessSettingsService(
-                        new OrderBusinessSettingsRepository(jdbc, json), properties);
+                        new OrderBusinessSettingsRepository(sqlClient, json), properties);
         first.initialize();
         assertThat(properties.getRisk().getMarketMaxSlippagePpm()).isEqualTo(10000);
         assertThat(properties.getAlgo().isEnabled()).isTrue();
         var secondProps = infra.tradingOrderProperties(env);
         var second =
                 new OrderBusinessSettingsService(
-                        new OrderBusinessSettingsRepository(jdbc, json), secondProps);
+                        new OrderBusinessSettingsRepository(sqlClient, json), secondProps);
         second.initialize();
         var before = first.current(line);
         var settings =
@@ -116,14 +118,14 @@ class OrderBusinessSettingsIntegrationTest {
     @EnumSource(ProductLine.class)
     void savedDatabaseVersionAndInstalledRulesSurviveCallerRollback(ProductLine line) {
         var jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 System.getenv("ORDER_SETTINGS_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM order_business_settings WHERE product_line=?", line.name());
         var properties = new TradingOrderProperties();
         properties.setProductLine(line);
         var json = JsonMapper.builder().findAndAddModules().build();
-        var repository = new OrderBusinessSettingsRepository(jdbc, json);
+        var repository = new OrderBusinessSettingsRepository(JdbcClient.create(jdbc), json);
         try (var context =
                 new org.springframework.context.annotation.AnnotationConfigApplicationContext()) {
             context.register(Transactions.class);

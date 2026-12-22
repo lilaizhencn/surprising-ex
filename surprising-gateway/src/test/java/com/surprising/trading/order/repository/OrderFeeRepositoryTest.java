@@ -7,8 +7,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.TradingApiModels.FeeScheduleStatus;
 import java.sql.ResultSet;
@@ -16,14 +14,17 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class OrderFeeRepositoryTest {
 
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
     void loadsAllSchedulesForStartupSnapshotOnly() throws Exception {
-        JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
-        OrderFeeRepository repository = new OrderFeeRepository(jdbcTemplate);
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        OrderFeeRepository repository = new OrderFeeRepository(JdbcClient.create(jdbcTemplate));
         when(jdbcTemplate.query(
                         contains("FROM trading_fee_schedules"),
                         any(RowMapper.class),

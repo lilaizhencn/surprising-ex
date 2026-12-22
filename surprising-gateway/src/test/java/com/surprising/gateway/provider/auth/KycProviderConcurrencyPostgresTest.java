@@ -11,7 +11,6 @@ import com.surprising.gateway.provider.auth.repository.KycProviderEventRepositor
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.service.KycDocumentService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -32,7 +33,7 @@ class KycProviderConcurrencyPostgresTest {
     @EnableTransactionManagement
     static class Transactions {}
 
-    private JpaSqlOperations admin, jdbc, independent;
+    private JdbcTemplate admin, jdbc, independent;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private ComplianceService service;
@@ -60,7 +61,7 @@ class KycProviderConcurrencyPostgresTest {
     void setup() throws Exception {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         admin =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url,
                                 System.getenv("LOGIN_TEST_DB_USER"),
@@ -68,8 +69,8 @@ class KycProviderConcurrencyPostgresTest {
         schema = "mvc_kyc_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source = source("mvc_kyc_callback");
-        jdbc = JpaSqlOperations.forDataSource(source);
-        independent = JpaSqlOperations.forDataSource(source("mvc_kyc_resubmitter"));
+        jdbc = new JdbcTemplate(source);
+        independent = new JdbcTemplate(source("mvc_kyc_resubmitter"));
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.execute("INSERT INTO gateway_users VALUES(42)");
         String init = Files.readString(Path.of("../init.sql"));
@@ -77,8 +78,9 @@ class KycProviderConcurrencyPostgresTest {
             int a = init.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");
             jdbc.execute(init.substring(a, init.indexOf("\n);", a) + 3));
         }
+        var sqlClient = JdbcClient.create(jdbc);
         profiles =
-                new ComplianceKycRepository(jdbc) {
+                new ComplianceKycRepository(sqlClient) {
                     @Override
                     public KycProfile findForUpdate(long userId) {
                         var row = super.findForUpdate(userId);
@@ -96,7 +98,7 @@ class KycProviderConcurrencyPostgresTest {
                 };
         profiles.submit(42, request("session-old"), "[]", Instant.now());
         var events =
-                new KycProviderEventRepository(jdbc) {
+                new KycProviderEventRepository(sqlClient) {
                     @Override
                     public boolean record(String provider, String key, Instant now) {
                         boolean created = super.record(provider, key, now);
@@ -226,7 +228,7 @@ class KycProviderConcurrencyPostgresTest {
                 assertThat(held.await(5, TimeUnit.SECONDS)).isTrue();
                 submission =
                         executor.submit(() ->
-                                new ComplianceKycRepository(independent)
+                                new ComplianceKycRepository(JdbcClient.create(independent))
                                         .submit(42, request("session-new"), "[]", Instant.now()));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
                 boolean blocked = false;
@@ -260,7 +262,7 @@ class KycProviderConcurrencyPostgresTest {
     void simulationDoesNotApplyAnOldDecisionAfterItsSnapshotWasReplaced() {
         afterEvent =
                 () ->
-                        new ComplianceKycRepository(independent)
+                        new ComplianceKycRepository(JdbcClient.create(independent))
                                 .submit(42, request("session-new"), "[]", Instant.now());
         assertThatThrownBy(() -> service.completeKycSimulation("auth", "APPROVED"))
                 .isInstanceOf(IllegalStateException.class)

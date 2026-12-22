@@ -17,7 +17,6 @@ import com.surprising.gateway.provider.auth.service.TelegramLoginService;
 import com.surprising.gateway.provider.auth.state.AuthStateFixture;
 import com.surprising.gateway.provider.auth.support.AuthClientMetadataBinding;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -27,6 +26,8 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -35,7 +36,7 @@ import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 @EnabledIfEnvironmentVariable(named = "TELEGRAM_TEST_JDBC_URL", matches = ".+")
 class TelegramLoginDatabaseTest {
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     TelegramLoginFlowRepository repository;
     TelegramLoginService login;
@@ -50,7 +51,7 @@ class TelegramLoginDatabaseTest {
         String url = System.getenv("TELEGRAM_TEST_JDBC_URL");
         String user = System.getenv("TELEGRAM_TEST_DB_USER");
         String password = System.getenv("TELEGRAM_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "telegram_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var ds =
@@ -58,7 +59,7 @@ class TelegramLoginDatabaseTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(ds);
+        jdbc = new JdbcTemplate(ds);
         jdbc.execute(
                 """
                 CREATE TABLE gateway_users (
@@ -75,8 +76,9 @@ class TelegramLoginDatabaseTest {
             int start = init.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");
             jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
         }
+        var sqlClient = JdbcClient.create(jdbc);
         repository =
-                new TelegramLoginFlowRepository(jdbc) {
+                new TelegramLoginFlowRepository(sqlClient) {
                     @Override
                     public int activeCount(String deviceId) {
                         int count = super.activeCount(deviceId);
@@ -93,7 +95,7 @@ class TelegramLoginDatabaseTest {
         when(oidc.exchange(any(), any(), any()))
                 .thenReturn(new TelegramOidcClient.Profile("123456789", "小李 🚀"));
         var users = mock(AuthPersistenceService.class);
-        userRepository = new GatewayUserRepository(jdbc);
+        userRepository = new GatewayUserRepository(sqlClient);
         when(users.createUser(isNull(), isNull(), isNull(), any()))
                 .thenAnswer(invocation -> {
                     var created =
@@ -123,7 +125,7 @@ class TelegramLoginDatabaseTest {
                             Instant.now().plusSeconds(600));
                 });
         manager = new DataSourceTransactionManager(ds);
-        var identities = new TelegramIdentityRepository(jdbc);
+        var identities = new TelegramIdentityRepository(sqlClient);
         var authState = new AuthStateFixture().state;
         var sync = mock(com.surprising.gateway.provider.auth.state.AuthStateSync.class);
         doAnswer(
@@ -272,7 +274,7 @@ class TelegramLoginDatabaseTest {
     @Test
     void mobileModeSurvivesGatewayInstanceChangeAndWebModeStaysInBrowser() {
         var mobile = login.start(device, true);
-        var restarted = new TelegramLoginFlowRepository(jdbc);
+        var restarted = new TelegramLoginFlowRepository(JdbcClient.create(jdbc));
         var claimed =
                 restarted
                         .claimCallback(TelegramLoginService.hash(mobile.flowId()), Instant.now())

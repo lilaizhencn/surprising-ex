@@ -4,18 +4,18 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedAlgoProjectionService;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedAlgoProjectionPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private TransactionTemplate transaction;
     private CommittedAlgoProjectionService projection;
 
@@ -23,7 +23,7 @@ class CommittedAlgoProjectionPostgresTest {
     void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         var admin =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url,
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
@@ -35,7 +35,7 @@ class CommittedAlgoProjectionPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=algo_export_it",
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         transaction = new TransactionTemplate(new DataSourceTransactionManager(source));
         for (String table : List.of("trading_algo_orders"))
             jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");

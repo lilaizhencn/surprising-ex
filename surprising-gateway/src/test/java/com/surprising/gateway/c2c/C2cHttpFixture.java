@@ -63,6 +63,7 @@ import java.util.*;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -100,6 +101,7 @@ final class C2cHttpFixture implements AutoCloseable {
         db = new C2cDatabaseFixture();
         try {
             var jdbc = db.jdbc;
+            var sqlClient = JdbcClient.create(jdbc);
             jdbc.update(
                     "INSERT INTO gateway_users(user_id,username)"
                         + " VALUES(9,'qa_admin'),(10,'qa_reviewer'),(11,'qa_maker'),(12,'qa_buyer'),(13,'qa_other')");
@@ -204,18 +206,19 @@ final class C2cHttpFixture implements AutoCloseable {
             context.registerBean(
                     PlatformTransactionManager.class, db.transactions::getTransactionManager);
             context.registerBean(C2cMarketService.class, () -> C2cDatabaseFixture.markets(jdbc));
-            context.registerBean(C2cAdsRepository.class, () -> new C2cAdsRepository(jdbc));
-            context.registerBean(C2cOrdersRepository.class, () -> new C2cOrdersRepository(jdbc));
-            context.registerBean(C2cSubmissions.class, () -> new C2cSubmissions(jdbc));
-            context.registerBean(C2cFundsRepository.class, () -> new C2cFundsRepository(jdbc));
+            context.registerBean(C2cAdsRepository.class, () -> new C2cAdsRepository(sqlClient));
+            context.registerBean(
+                    C2cOrdersRepository.class, () -> new C2cOrdersRepository(sqlClient));
+            context.registerBean(C2cSubmissions.class, () -> new C2cSubmissions(sqlClient));
+            context.registerBean(C2cFundsRepository.class, () -> new C2cFundsRepository(sqlClient));
             context.registerBean(
                     C2cNotificationService.class,
                     () ->
                             new C2cNotificationService(
-                                    new C2cPriceAlertRepository(jdbc),
+                                    new C2cPriceAlertRepository(sqlClient),
                                     new C2cNotificationRepository(jdbc, json),
-                                    new C2cSecurityGrantRepository(jdbc),
-                                    new C2cQuoteRepository(jdbc)));
+                                    new C2cSecurityGrantRepository(sqlClient),
+                                    new C2cQuoteRepository(sqlClient)));
             context.registerBean(
                     C2cPaymentAccountService.class,
                     () ->
@@ -232,9 +235,9 @@ final class C2cHttpFixture implements AutoCloseable {
                                     auth,
                                     compliance,
                                     security,
-                                    new C2cProfileRepository(jdbc),
-                                    new C2cSecurityGrantRepository(jdbc),
-                                    new GatewayUserRepository(jdbc),
+                                    new C2cProfileRepository(sqlClient),
+                                    new C2cSecurityGrantRepository(sqlClient),
+                                    new GatewayUserRepository(sqlClient),
                                     db.transactions.getTransactionManager(),
                                     bean(C2cMarketService.class),
                                     products));
@@ -304,13 +307,14 @@ final class C2cHttpFixture implements AutoCloseable {
                                     jdbc,
                                     bean(C2cAccessService.class),
                                     compliance,
-                                    new GatewayUserRepository(jdbc),
+                                    new GatewayUserRepository(sqlClient),
                                     bean(C2cOrdersRepository.class),
                                     bean(C2cMarketService.class),
                                     json));
-            context.registerBean(AdminAuditRepository.class, () -> new AdminAuditRepository(jdbc));
             context.registerBean(
-                    AdminApprovalRepository.class, () -> new AdminApprovalRepository(jdbc));
+                    AdminAuditRepository.class, () -> new AdminAuditRepository(sqlClient));
+            context.registerBean(
+                    AdminApprovalRepository.class, () -> new AdminApprovalRepository(sqlClient));
             context.registerBean(
                     AdminApprovalService.class,
                     () ->
@@ -326,7 +330,7 @@ final class C2cHttpFixture implements AutoCloseable {
                                     auth,
                                     bean(AdminApprovalService.class),
                                     bean(AdminAuditRepository.class),
-                                    new GatewayUserRepository(jdbc)));
+                                    new GatewayUserRepository(sqlClient)));
             context.registerBean(
                     C2cAdminMarketService.class,
                     () ->
@@ -355,12 +359,16 @@ final class C2cHttpFixture implements AutoCloseable {
                                     products,
                                     db.transactions.getTransactionManager()));
             context.registerBean(
-                    C2cMerchantRepository.class, () -> new C2cMerchantRepository(jdbc));
+                    C2cMerchantRepository.class, () -> new C2cMerchantRepository(sqlClient));
             context.registerBean(
-                    C2cPaymentAccountRepository.class, () -> new C2cPaymentAccountRepository(jdbc));
-            context.registerBean(C2cAppealRepository.class, () -> new C2cAppealRepository(jdbc));
-            context.registerBean(C2cReportRepository.class, () -> new C2cReportRepository(jdbc));
-            context.registerBean(C2cMarketRepository.class, () -> new C2cMarketRepository(jdbc));
+                    C2cPaymentAccountRepository.class,
+                    () -> new C2cPaymentAccountRepository(sqlClient));
+            context.registerBean(
+                    C2cAppealRepository.class, () -> new C2cAppealRepository(sqlClient));
+            context.registerBean(
+                    C2cReportRepository.class, () -> new C2cReportRepository(sqlClient));
+            context.registerBean(
+                    C2cMarketRepository.class, () -> new C2cMarketRepository(sqlClient));
             context.registerBean(
                     C2cAdminQueryService.class,
                     () ->
@@ -390,7 +398,7 @@ final class C2cHttpFixture implements AutoCloseable {
                                     bean(C2cPaymentAccountService.class),
                                     bean(C2cQueryService.class),
                                     compliance,
-                                    new GatewayUserRepository(jdbc)));
+                                    new GatewayUserRepository(sqlClient)));
             context.registerBean(
                     C2cConversationService.class,
                     () -> C2cDatabaseFixture.conversations(jdbc, bean(C2cOrdersRepository.class)));

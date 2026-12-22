@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedFundingPage;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import java.util.List;
@@ -14,12 +13,13 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedFundingProjectionPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private DriverManagerDataSource source;
     private CommittedOrderProjectionService repository;
     private String schema;
@@ -28,7 +28,7 @@ class CommittedFundingProjectionPostgresTest {
     void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         var admin =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url,
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
@@ -40,7 +40,7 @@ class CommittedFundingProjectionPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         for (String table :
                 List.of("funding_settlement_pages", "funding_payments", "funding_settlements"))
             jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");

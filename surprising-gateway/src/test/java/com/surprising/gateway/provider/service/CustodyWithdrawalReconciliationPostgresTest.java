@@ -14,7 +14,6 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.repository.CustodyWithdrawalRepository;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -36,6 +35,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mockito.Mockito;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -49,7 +50,7 @@ class CustodyWithdrawalReconciliationPostgresTest {
 
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private AnnotationConfigApplicationContext applicationContext;
-    private JpaSqlOperations jdbcTemplate;
+    private JdbcTemplate jdbcTemplate;
     private TransactionTemplate transactionTemplate;
     private CustodyWithdrawalRepository repository;
     private CustodyWithdrawalStateService states;
@@ -62,7 +63,7 @@ class CustodyWithdrawalReconciliationPostgresTest {
     @BeforeEach
     void setUp() {
         DataSource dataSource = dataSource();
-        jdbcTemplate = JpaSqlOperations.forDataSource(dataSource);
+        jdbcTemplate = new JdbcTemplate(dataSource);
         walletClient = Mockito.mock(CustodyWalletClient.class);
         spotAccountClient = Mockito.mock(AccountCommandGateway.class);
         createSchema();
@@ -72,12 +73,13 @@ class CustodyWithdrawalReconciliationPostgresTest {
         applicationContext.registerBean(
                 PlatformTransactionManager.class,
                 () -> new DataSourceTransactionManager(dataSource));
-        applicationContext.registerBean(JpaSqlOperations.class, () -> jdbcTemplate);
+        applicationContext.registerBean(JdbcTemplate.class, () -> jdbcTemplate);
+        applicationContext.registerBean(JdbcClient.class, () -> JdbcClient.create(jdbcTemplate));
         applicationContext.registerBean(CustodyWalletClient.class, () -> walletClient);
         var products = Mockito.mock(GatewayProductServices.class);
         Mockito.when(products.service(ProductLine.SPOT, AccountCommandGateway.class))
                 .thenReturn(spotAccountClient);
-        applicationContext.registerBean(GatewayProductServices.class, () -> products);
+        applicationContext.getBeanFactory().registerSingleton("gatewayProductServices", products);
         applicationContext.registerBean(GatewayProperties.class, GatewayProperties::new);
         applicationContext.registerBean(
                 WithdrawalValuationClient.class,
@@ -115,6 +117,13 @@ class CustodyWithdrawalReconciliationPostgresTest {
                                             0L));
                     return config;
                 });
+        applicationContext.registerBean(
+                com.surprising.gateway.provider.reconciliation.EmergencyWithdrawalCircuitBreaker
+                        .class,
+                () ->
+                        new com.surprising.gateway.provider.reconciliation
+                                .EmergencyWithdrawalCircuitBreaker(null));
+        applicationContext.registerBean(CustodyWithdrawalWebhookHandler.class);
         applicationContext.registerBean(CustodyWithdrawalService.class);
         applicationContext.refresh();
         repository = applicationContext.getBean(CustodyWithdrawalRepository.class);

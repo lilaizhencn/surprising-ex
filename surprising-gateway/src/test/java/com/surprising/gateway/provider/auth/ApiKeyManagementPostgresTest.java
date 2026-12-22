@@ -10,7 +10,6 @@ import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.GatewayApiKeyRepository;
 import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -19,6 +18,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -33,7 +34,7 @@ class ApiKeyManagementPostgresTest {
             new com.surprising.gateway.provider.auth.state.AuthStateFixture();
     private static final String PATH = "/api/v1/security/api-keys";
     private final ObjectMapper json = new ObjectMapper();
-    private JpaSqlOperations admin, jdbc;
+    private JdbcTemplate admin, jdbc;
     private String schema;
     private MockMvc mvc;
     private AuthService auth;
@@ -46,11 +47,11 @@ class ApiKeyManagementPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "api_management_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -401,11 +402,12 @@ class ApiKeyManagementPostgresTest {
     }
 
     /** 密钥表的每次变更同步写入 Valkey（内存版），与线上仓库接线一致。 */
-    private GatewayApiKeyRepository keyRepository(JpaSqlOperations jdbc) {
-        var repository = new GatewayApiKeyRepository(jdbc);
+    private GatewayApiKeyRepository keyRepository(JdbcTemplate jdbc) {
+        var sqlClient = JdbcClient.create(jdbc);
+        var repository = new GatewayApiKeyRepository(sqlClient);
         repository.setAuthState(
                 new com.surprising.gateway.provider.auth.state.AuthStateSync(
-                        jdbc,
+                        sqlClient,
                         fixture.state,
                         new GatewayProperties(),
                         new org.springframework.jdbc.datasource.DataSourceTransactionManager(

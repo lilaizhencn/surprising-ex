@@ -7,25 +7,27 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class ProjectionWatermarkWaiterTest {
 
     @Test
     void exactWatermarkSucceedsWithoutWaiting() {
-        JpaSqlOperations jdbcTemplate = org.mockito.Mockito.mock(JpaSqlOperations.class);
-        when(jdbcTemplate.queryForObject(
-                        any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
-                .thenReturn(7L);
+        JdbcTemplate jdbcTemplate = org.mockito.Mockito.mock(JdbcTemplate.class);
+        when(jdbcTemplate.query(
+                        any(String.class), any(RowMapper.class), eq(ProductLine.SPOT.name())))
+                .thenReturn(java.util.List.of(7L));
         ProjectionWatermarkWaiter waiter =
                 new ProjectionWatermarkWaiter(
-                        jdbcTemplate,
+                        JdbcClient.create(jdbcTemplate),
                         Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                         millis -> {
                             throw new AssertionError("must not wait");
@@ -38,19 +40,19 @@ class ProjectionWatermarkWaiterTest {
         assertThat(result.observedExportSequence()).isEqualTo(7L);
         assertThat(result.requiredExportSequence()).isEqualTo(7L);
         verify(jdbcTemplate)
-                .queryForObject(any(String.class), eq(Long.class), eq(ProductLine.SPOT.name()));
+                .query(any(String.class), any(RowMapper.class), eq(ProductLine.SPOT.name()));
     }
 
     @Test
     void lagExpiresAtFakeClockDeadlineWithObservedAndRequiredValues() {
-        JpaSqlOperations jdbcTemplate = org.mockito.Mockito.mock(JpaSqlOperations.class);
+        JdbcTemplate jdbcTemplate = org.mockito.Mockito.mock(JdbcTemplate.class);
         AtomicLong now = new AtomicLong();
-        when(jdbcTemplate.queryForObject(
-                        any(String.class), eq(Long.class), eq(ProductLine.SPOT.name())))
-                .thenReturn(3L);
+        when(jdbcTemplate.query(
+                        any(String.class), any(RowMapper.class), eq(ProductLine.SPOT.name())))
+                .thenReturn(java.util.List.of(3L));
         ProjectionWatermarkWaiter waiter =
                 new ProjectionWatermarkWaiter(
-                        jdbcTemplate, new MutableClock(now), now::addAndGet, 8);
+                        JdbcClient.create(jdbcTemplate), new MutableClock(now), now::addAndGet, 8);
 
         ProjectionReadResult result = waiter.await(ProductLine.SPOT, 9L, 5);
 
@@ -62,8 +64,9 @@ class ProjectionWatermarkWaiterTest {
 
     @Test
     void waitBoundIsLimitedToTwoSeconds() {
-        JpaSqlOperations jdbcTemplate = org.mockito.Mockito.mock(JpaSqlOperations.class);
-        ProjectionWatermarkWaiter waiter = new ProjectionWatermarkWaiter(jdbcTemplate);
+        JdbcTemplate jdbcTemplate = org.mockito.Mockito.mock(JdbcTemplate.class);
+        ProjectionWatermarkWaiter waiter =
+                new ProjectionWatermarkWaiter(JdbcClient.create(jdbcTemplate));
 
         assertThatThrownBy(() -> waiter.await(ProductLine.SPOT, 1L, 2001))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -72,13 +75,14 @@ class ProjectionWatermarkWaiterTest {
 
     @Test
     void usesBoundedBackoffAgainstCommittedPgWatermark() {
-        JpaSqlOperations jdbc = org.mockito.Mockito.mock(JpaSqlOperations.class);
-        when(jdbc.queryForObject(any(String.class), eq(Long.class), eq("SPOT"))).thenReturn(3L);
+        JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
+        when(jdbc.query(any(String.class), any(RowMapper.class), eq("SPOT")))
+                .thenReturn(java.util.List.of(3L));
         AtomicLong now = new AtomicLong();
         var waits = new java.util.ArrayList<Long>();
         var waiter =
                 new ProjectionWatermarkWaiter(
-                        jdbc,
+                        JdbcClient.create(jdbc),
                         new MutableClock(now),
                         ms -> {
                             waits.add(ms);
@@ -90,15 +94,18 @@ class ProjectionWatermarkWaiterTest {
         assertThat(waits.subList(0, 4)).containsExactly(10L, 20L, 40L, 80L);
         assertThat(waits).allMatch(ms -> ms > 0 && ms <= 100);
         org.mockito.Mockito.verify(jdbc, org.mockito.Mockito.times(24))
-                .queryForObject(any(String.class), eq(Long.class), eq("SPOT"));
+                .query(any(String.class), any(RowMapper.class), eq("SPOT"));
     }
 
     @Test
     void backoffStillReturnsAsSoonAsCommittedWatermarkCatchesUp() {
-        JpaSqlOperations jdbc = org.mockito.Mockito.mock(JpaSqlOperations.class);
-        when(jdbc.queryForObject(any(String.class), eq(Long.class), eq("SPOT"))).thenReturn(3L, 9L);
+        JdbcTemplate jdbc = org.mockito.Mockito.mock(JdbcTemplate.class);
+        when(jdbc.query(any(String.class), any(RowMapper.class), eq("SPOT")))
+                .thenReturn(java.util.List.of(3L), java.util.List.of(9L));
         AtomicLong now = new AtomicLong();
-        var waiter = new ProjectionWatermarkWaiter(jdbc, new MutableClock(now), now::addAndGet);
+        var waiter =
+                new ProjectionWatermarkWaiter(
+                        JdbcClient.create(jdbc), new MutableClock(now), now::addAndGet);
         assertThat(waiter.await(ProductLine.SPOT, 9, 2000).status())
                 .isEqualTo(ProjectionReadResult.Status.OK);
         assertThat(now).hasValue(10);

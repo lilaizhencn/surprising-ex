@@ -1,7 +1,6 @@
 package com.surprising.gateway.c2c.repository;
 
 import com.surprising.gateway.c2c.model.C2cModels.C2cPaymentMethod;
-import com.surprising.jpa.JpaSqlOperations;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -9,67 +8,76 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只访问 c2c_payment_methods。 */
 @Repository
 public class C2cPaymentMethodRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public C2cPaymentMethodRepository(JpaSqlOperations jdbc) {
+    public C2cPaymentMethodRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
     public List<C2cPaymentMethod> list(boolean enabledOnly) {
-        return jdbc.query(
-                "SELECT * FROM c2c_payment_methods WHERE NOT ? OR enabled ORDER BY code",
-                this::read,
-                enabledOnly);
+        return jdbc.sql("SELECT * FROM c2c_payment_methods WHERE NOT ? OR enabled ORDER BY code")
+                .params(enabledOnly)
+                .query(this::read)
+                .list();
     }
 
     public Set<String> enabledCodes(String fiat) {
         return new HashSet<>(
-                jdbc.query(
-                        "SELECT code FROM c2c_payment_methods WHERE enabled AND ?=ANY(currencies)",
-                        String.class,
-                        fiat));
+                jdbc.sql("SELECT code FROM c2c_payment_methods WHERE enabled AND ?=ANY(currencies)")
+                        .params(fiat)
+                        .query(String.class)
+                        .list());
     }
 
     public Optional<C2cPaymentMethod> available(String code, String fiat) {
-        return jdbc.queryOptional(
-                "SELECT * FROM c2c_payment_methods WHERE code=? AND enabled AND ?=ANY(currencies)",
-                this::read,
-                code,
-                fiat);
+        return jdbc.sql(
+                        "SELECT * FROM c2c_payment_methods WHERE code=? AND enabled AND"
+                                + " ?=ANY(currencies)")
+                .params(code, fiat)
+                .query(this::read)
+                .optional();
     }
 
     public Optional<C2cPaymentMethod> find(String code) {
-        return jdbc.queryOptional(
-                "SELECT * FROM c2c_payment_methods WHERE code=?", this::read, code);
+        return jdbc.sql("SELECT * FROM c2c_payment_methods WHERE code=?")
+                .params(code)
+                .query(this::read)
+                .optional();
     }
 
     public void insert(C2cPaymentMethod method) {
-        jdbc.update(
-                "INSERT INTO c2c_payment_methods(code, label, enabled, currencies,"
-                        + " requires_bank_name, supports_qr) VALUES(?, ?, ?, ?::text[], ?, ?)",
-                method.code(),
-                method.label(),
-                method.enabled(),
-                "{" + String.join(",", method.currencies()) + "}",
-                method.requiresBankName(),
-                method.supportsQr());
+        jdbc.sql(
+                        "INSERT INTO c2c_payment_methods(code, label, enabled, currencies,"
+                            + " requires_bank_name, supports_qr) VALUES(?, ?, ?, ?::text[], ?, ?)")
+                .params(
+                        method.code(),
+                        method.label(),
+                        method.enabled(),
+                        "{" + String.join(",", method.currencies()) + "}",
+                        method.requiresBankName(),
+                        method.supportsQr())
+                .update();
     }
 
     public void update(C2cPaymentMethod method) {
-        jdbc.update(
-                "UPDATE c2c_payment_methods SET label=?, enabled=?, currencies=?::text[],"
-                        + " requires_bank_name=?, supports_qr=?, revision=revision+1 WHERE code=?",
-                method.label(),
-                method.enabled(),
-                "{" + String.join(",", method.currencies()) + "}",
-                method.requiresBankName(),
-                method.supportsQr(),
-                method.code());
+        jdbc.sql(
+                        "UPDATE c2c_payment_methods SET label=?, enabled=?, currencies=?::text[],"
+                                + " requires_bank_name=?, supports_qr=?, revision=revision+1 WHERE"
+                                + " code=?")
+                .params(
+                        method.label(),
+                        method.enabled(),
+                        "{" + String.join(",", method.currencies()) + "}",
+                        method.requiresBankName(),
+                        method.supportsQr(),
+                        method.code())
+                .update();
     }
 
     private C2cPaymentMethod read(ResultSet r, int n) throws SQLException {

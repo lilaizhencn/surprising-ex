@@ -17,7 +17,6 @@ import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.auth.service.UserSecurityService;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.SecurityVerificationRequiredException;
-import com.surprising.jpa.JpaSqlOperations;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -37,6 +36,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -50,8 +51,8 @@ class UserAccessPostgresTest {
 
     private static final String CURRENT_DEVICE = "153a20c8-d24f-4952-b378-5409de885ab5";
     private static final String OTHER_DEVICE = "fe7b9fee-479b-4986-a1da-4fa0db57aa8b";
-    private JpaSqlOperations admin;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate admin;
+    private JdbcTemplate jdbc;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private UserAccessService service;
@@ -64,7 +65,7 @@ class UserAccessPostgresTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "user_access_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -73,7 +74,7 @@ class UserAccessPostgresTest {
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
                                 password));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.update("INSERT INTO gateway_users VALUES (42),(99)");
         jdbc.execute(
@@ -103,8 +104,9 @@ class UserAccessPostgresTest {
         addSession(90, 99, OTHER_DEVICE, "127.0.0.2", now);
         var sessions = org.mockito.Mockito.spy(sessionFixture.sessions);
         sessionStore = sessions;
-        var logins = new GatewayLoginLogRepository(jdbc);
-        blocks = new GatewayUserAccessBlockRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        var logins = new GatewayLoginLogRepository(sqlClient);
+        blocks = new GatewayUserAccessBlockRepository(sqlClient);
         logins.append(42, "SUCCESS", null, "browser", "127.0.0.1", now);
         logins.append(42, "SUCCESS", null, "phone", "127.0.0.2", now.minusSeconds(1));
         logins.append(42, "SUCCESS", null, "phone", "127.0.0.2", now.minusSeconds(2));
@@ -137,7 +139,7 @@ class UserAccessPostgresTest {
                                 properties,
                                 users,
                                 security,
-                                new GatewayAuthChallengeRepository(jdbc),
+                                new GatewayAuthChallengeRepository(sqlClient),
                                 mock(EmailMessageSender.class),
                                 mock(TotpService.class)));
         context.registerBean(

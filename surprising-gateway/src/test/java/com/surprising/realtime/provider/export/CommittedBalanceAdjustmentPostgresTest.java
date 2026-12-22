@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import java.math.BigDecimal;
@@ -17,13 +16,14 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedBalanceAdjustmentPostgresTest {
     static final long TIME = 1_700_000_000_000L;
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     CommittedOrderProjectionService orders;
 
@@ -32,7 +32,7 @@ class CommittedBalanceAdjustmentPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "balance_projection_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -40,7 +40,7 @@ class CommittedBalanceAdjustmentPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         String init = Files.readString(Path.of("../..", "init.sql"));
         for (String table :
                 List.of(

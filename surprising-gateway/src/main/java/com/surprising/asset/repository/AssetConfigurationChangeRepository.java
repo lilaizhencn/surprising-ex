@@ -1,13 +1,13 @@
 package com.surprising.asset.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AssetConfigurationChangeRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public AssetConfigurationChangeRepository(JpaSqlOperations jdbc) {
+    public AssetConfigurationChangeRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -18,15 +18,11 @@ public class AssetConfigurationChangeRepository {
             String reason,
             String before,
             String after) {
-        jdbc.update(
-                "INSERT INTO"
-                    + " asset_configuration_changes(asset_id,network_id,operator_id,reason,before_values,after_values)"
-                    + " VALUES (?,?,?,?,?::jsonb,?::jsonb)",
-                assetId,
-                networkId,
-                operatorId,
-                reason,
-                before,
-                after);
+        jdbc.sql(
+                        "INSERT INTO"
+                            + " asset_configuration_changes(asset_id,network_id,operator_id,reason,before_values,after_values)"
+                            + " VALUES (?,?,?,?,?::jsonb,?::jsonb)")
+                .params(assetId, networkId, operatorId, reason, before, after)
+                .update();
     }
 }

@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.repository;
 
 import com.surprising.gateway.provider.model.CustodyWithdrawalModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只访问gateway_wallet_withdrawals；状态规则、动作审计和事件原子提交由StateService聚合。 */
@@ -28,79 +29,82 @@ public class CustodyWithdrawalRepository {
             "'DEBITED', 'SUBMITTED', 'BROADCAST_UNKNOWN', 'FAILED_PENDING', 'REFUND_PENDING'";
     private static final String TERMINAL_SOURCE_STATUSES =
             "'DEBITED', 'SUBMITTED', 'BROADCAST_UNKNOWN', 'FAILED_PENDING'";
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public CustodyWithdrawalRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public CustodyWithdrawalRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public BigDecimal dailyTotal(long userId) {
-        return jdbcTemplate.queryForObject(
-                "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE user_id"
-                        + " = ? AND created_at >= date_trunc('day', now()) AND status NOT IN"
-                        + " ('REJECTED', 'REFUNDED')",
-                BigDecimal.class,
-                userId);
+        return jdbc.sql(
+                        "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE"
+                            + " user_id = ? AND created_at >= date_trunc('day', now()) AND status"
+                            + " NOT IN ('REJECTED', 'REFUNDED')")
+                .params(userId)
+                .query(BigDecimal.class)
+                .single();
     }
 
     public void insertIntent(UUID id, CreateRequest request, String status, Instant now) {
-        jdbcTemplate.update(
-                """
-                INSERT INTO gateway_wallet_withdrawals (
-                    withdrawal_id, user_id, idempotency_key, request_sha256, chain, asset_symbol,
-                    custody_address_id, to_address, amount, amount_units, usdt_value, external_reference,
-                    spot_debit_reference, request_payload, status, created_at, updated_at,
-                    fee_amount, fee_units, received_amount, received_units, network_id, network_revision, funding_source
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                id,
-                request.userId(),
-                request.idempotencyKey(),
-                request.requestHash(),
-                request.chain(),
-                request.assetSymbol(),
-                request.custodyAddressId(),
-                request.toAddress(),
-                request.amount(),
-                request.amountUnits(),
-                request.usdtValue(),
-                request.externalReference(),
-                request.spotDebitReference(),
-                request.requestPayload(),
-                status,
-                now,
-                now,
-                request.fees().fee(),
-                request.fees().feeUnits(),
-                request.fees().receivedAmount(),
-                request.fees().receivedUnits(),
-                request.fees().networkId(),
-                request.fees().networkRevision(),
-                request.fundingSource());
+        jdbc.sql(
+                        """
+                        INSERT INTO gateway_wallet_withdrawals (
+                            withdrawal_id, user_id, idempotency_key, request_sha256, chain, asset_symbol,
+                            custody_address_id, to_address, amount, amount_units, usdt_value, external_reference,
+                            spot_debit_reference, request_payload, status, created_at, updated_at,
+                            fee_amount, fee_units, received_amount, received_units, network_id, network_revision, funding_source
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """)
+                .params(
+                        id,
+                        request.userId(),
+                        request.idempotencyKey(),
+                        request.requestHash(),
+                        request.chain(),
+                        request.assetSymbol(),
+                        request.custodyAddressId(),
+                        request.toAddress(),
+                        request.amount(),
+                        request.amountUnits(),
+                        request.usdtValue(),
+                        request.externalReference(),
+                        request.spotDebitReference(),
+                        request.requestPayload(),
+                        status,
+                        JdbcRows.timestamp(now),
+                        JdbcRows.timestamp(now),
+                        request.fees().fee(),
+                        request.fees().feeUnits(),
+                        request.fees().receivedAmount(),
+                        request.fees().receivedUnits(),
+                        request.fees().networkId(),
+                        request.fees().networkRevision(),
+                        request.fundingSource())
+                .update();
     }
 
     public WithdrawalRecord find(UUID withdrawalId) {
-        return jdbcTemplate
-                .queryOptional(selectSql("withdrawal_id = ?", 1), this::toRecord, withdrawalId)
+        return jdbc.sql(selectSql("withdrawal_id = ?", 1))
+                .params(withdrawalId)
+                .query(this::toRecord)
+                .optional()
                 .orElse(null);
     }
 
     public WithdrawalRecord findByUserAndIdempotency(long userId, String idempotencyKey) {
-        return jdbcTemplate
-                .queryOptional(
-                        selectSql("user_id = ? AND idempotency_key = ?", 1),
-                        this::toRecord,
-                        userId,
-                        idempotencyKey)
+        return jdbc.sql(selectSql("user_id = ? AND idempotency_key = ?", 1))
+                .params(userId, idempotencyKey)
+                .query(this::toRecord)
+                .optional()
                 .orElse(null);
     }
 
     public int bindWalletId(UUID id, String walletWithdrawalId) {
-        return jdbcTemplate.update(
-                "UPDATE gateway_wallet_withdrawals SET wallet_withdrawal_id = ?, updated_at = now()"
-                        + " WHERE withdrawal_id = ? AND wallet_withdrawal_id IS NULL",
-                walletWithdrawalId,
-                id);
+        return jdbc.sql(
+                        "UPDATE gateway_wallet_withdrawals SET wallet_withdrawal_id = ?, updated_at"
+                            + " = now() WHERE withdrawal_id = ? AND wallet_withdrawal_id IS NULL")
+                .params(walletWithdrawalId, id)
+                .update();
     }
 
     public List<WithdrawalRecord> listForUser(long userId, String chain, String asset, int limit) {
@@ -116,18 +120,20 @@ public class CustodyWithdrawalRepository {
             predicate.append(" AND asset_symbol = ?");
             args.add(asset.trim().toUpperCase());
         }
-        return jdbcTemplate.query(
-                selectSql(predicate.toString(), clamp(limit)), this::toRecord, args.toArray());
+        return jdbc.sql(selectSql(predicate.toString(), clamp(limit)))
+                .params(JdbcRows.parameters(args.toArray()))
+                .query(this::toRecord)
+                .list();
     }
 
     public List<WithdrawalRecord> list(String status, int limit) {
         int safeLimit = clamp(limit);
         return Guards.isBlank(status)
-                ? jdbcTemplate.query(selectSql("TRUE", safeLimit), this::toRecord)
-                : jdbcTemplate.query(
-                        selectSql("status = ?", safeLimit),
-                        this::toRecord,
-                        status.trim().toUpperCase());
+                ? jdbc.sql(selectSql("TRUE", safeLimit)).query(this::toRecord).list()
+                : jdbc.sql(selectSql("status = ?", safeLimit))
+                        .params(status.trim().toUpperCase())
+                        .query(this::toRecord)
+                        .list();
     }
 
     /**
@@ -136,21 +142,23 @@ public class CustodyWithdrawalRepository {
      */
     public List<WithdrawalRecord> claimRecoverable(
             Duration gracePeriod, Duration lease, int limit) {
-        return jdbcTemplate.query(
-                """
-                WITH candidates AS (
-                    SELECT withdrawal_id FROM gateway_wallet_withdrawals
-                     WHERE status IN ('PROCESSING','DEBIT_UNKNOWN','DEBITED','BROADCAST_UNKNOWN','SUBMITTED','FAILED_PENDING','REFUND_PENDING')
-                       AND updated_at <= now() - (? * interval '1 second') AND reconcile_after <= now()
-                     ORDER BY reconcile_after, created_at, withdrawal_id LIMIT ? FOR UPDATE SKIP LOCKED
-                )
-                UPDATE gateway_wallet_withdrawals w SET reconcile_after = now() + (? * interval '1 second')
-                 WHERE withdrawal_id IN (SELECT withdrawal_id FROM candidates) RETURNING w.*
-                """,
-                this::toRecord,
-                Math.max(1, gracePeriod.getSeconds()),
-                clamp(limit),
-                Math.max(1, lease.getSeconds()));
+        return jdbc.sql(
+                        """
+                        WITH candidates AS (
+                            SELECT withdrawal_id FROM gateway_wallet_withdrawals
+                             WHERE status IN ('PROCESSING','DEBIT_UNKNOWN','DEBITED','BROADCAST_UNKNOWN','SUBMITTED','FAILED_PENDING','REFUND_PENDING')
+                               AND updated_at <= now() - (? * interval '1 second') AND reconcile_after <= now()
+                             ORDER BY reconcile_after, created_at, withdrawal_id LIMIT ? FOR UPDATE SKIP LOCKED
+                        )
+                        UPDATE gateway_wallet_withdrawals w SET reconcile_after = now() + (? * interval '1 second')
+                         WHERE withdrawal_id IN (SELECT withdrawal_id FROM candidates) RETURNING w.*
+                        """)
+                .params(
+                        Math.max(1, gracePeriod.getSeconds()),
+                        clamp(limit),
+                        Math.max(1, lease.getSeconds()))
+                .query(this::toRecord)
+                .list();
     }
 
     public int recordAdminRetryRow(UUID id, long adminUserId, String adminUsername, String reason) {
@@ -278,32 +286,39 @@ public class CustodyWithdrawalRepository {
     }
 
     public void lockForOutcome(UUID id) {
-        jdbcTemplate.advisoryLock(id.toString());
+        jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")
+                .param(id.toString())
+                .query(rs -> {});
     }
 
     public List<WithdrawalRecord> findByExternalReference(String externalReference) {
-        return jdbcTemplate.query(
-                selectSql("external_reference = ?", 2), this::toRecord, externalReference);
+        return jdbc.sql(selectSql("external_reference = ?", 2))
+                .params(externalReference)
+                .query(this::toRecord)
+                .list();
     }
 
     public List<WithdrawalRecord> findByWalletId(String walletWithdrawalId) {
-        return jdbcTemplate.query(
-                selectSql("wallet_withdrawal_id = ?", 2), this::toRecord, walletWithdrawalId);
+        return jdbc.sql(selectSql("wallet_withdrawal_id = ?", 2))
+                .params(walletWithdrawalId)
+                .query(this::toRecord)
+                .list();
     }
 
     /** 用户日额度锁；必须由Service事务持有到意图与事件一并提交。 */
     public void lockUserQuota(long userId) {
-        jdbcTemplate.advisoryLock(userId);
+        jdbc.sql("SELECT pg_advisory_xact_lock(?)").param(userId).query(rs -> {});
     }
 
     private int updateByStatus(String setClause, String statusIn, Object... args) {
-        return jdbcTemplate.update(
-                "UPDATE gateway_wallet_withdrawals SET "
-                        + setClause
-                        + ", updated_at = now() WHERE withdrawal_id = ? AND status IN ("
-                        + statusIn
-                        + ")",
-                args);
+        return jdbc.sql(
+                        "UPDATE gateway_wallet_withdrawals SET "
+                                + setClause
+                                + ", updated_at = now() WHERE withdrawal_id = ? AND status IN ("
+                                + statusIn
+                                + ")")
+                .params(JdbcRows.parameters(args))
+                .update();
     }
 
     private static String selectSql(String predicate, int limit) {
@@ -344,11 +359,11 @@ public class CustodyWithdrawalRepository {
                 rs.getString("wallet_withdrawal_id"),
                 rs.getString("error_code"),
                 rs.getString("error_message"),
-                JpaSqlOperations.toInstant(rs, "created_at"),
-                JpaSqlOperations.toInstant(rs, "updated_at"),
-                JpaSqlOperations.toInstant(rs, "submitted_at"),
-                JpaSqlOperations.toInstant(rs, "completed_at"),
-                JpaSqlOperations.getNullableLong(rs, "admin_user_id"),
+                JdbcRows.toInstant(rs, "created_at"),
+                JdbcRows.toInstant(rs, "updated_at"),
+                JdbcRows.toInstant(rs, "submitted_at"),
+                JdbcRows.toInstant(rs, "completed_at"),
+                JdbcRows.getNullableLong(rs, "admin_user_id"),
                 rs.getString("admin_username"),
                 rs.getString("admin_reason"),
                 new FeeSnapshot(

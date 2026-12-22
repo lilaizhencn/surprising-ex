@@ -9,7 +9,6 @@ import com.surprising.derivatives.lifecycle.repository.LifecycleBusinessSettings
 import com.surprising.derivatives.lifecycle.service.LifecycleBusinessSettingsService;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.insurance.provider.config.InsuranceProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.risk.provider.config.RiskProperties;
@@ -20,6 +19,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -42,20 +43,20 @@ class LifecycleSettingsBoundaryPostgresTest {
             LiquidationProperties liquidation,
             FundingProperties funding) {}
 
-    private JpaSqlOperations jdbc() {
-        return JpaSqlOperations.forDataSource(
+    private JdbcTemplate jdbc() {
+        return new JdbcTemplate(
                 new DriverManagerDataSource(
                         System.getenv("LIFECYCLE_TEST_JDBC_URL"), "sixline_qa", "qa"));
     }
 
     private Instance instance(
-            JpaSqlOperations jdbc, ProductLine line, ApplicationEventPublisher events) {
+            JdbcTemplate jdbc, ProductLine line, ApplicationEventPublisher events) {
         var risk = new RiskProperties();
         risk.setProductLine(line);
         var funding = new FundingProperties();
         funding.getCoordination().setNodeId("funding-node");
         var liquidation = new LiquidationProperties();
-        var repository = new LifecycleBusinessSettingsRepository(jdbc, json);
+        var repository = new LifecycleBusinessSettingsRepository(JdbcClient.create(jdbc), json);
         var service =
                 new LifecycleBusinessSettingsService(
                         repository,

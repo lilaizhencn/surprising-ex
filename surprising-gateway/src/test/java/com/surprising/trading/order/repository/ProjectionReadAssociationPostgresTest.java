@@ -2,7 +2,6 @@ package com.surprising.trading.order.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.trigger.repository.TriggerOrderProjectionRepository;
@@ -12,6 +11,9 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.jdbc.core.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
@@ -25,7 +27,7 @@ class ProjectionReadAssociationPostgresTest {
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
         schema = "projection_association_" + UUID.randomUUID().toString().replace("-", "");
-        JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password))
+        new JdbcTemplate(new DriverManagerDataSource(url, user, password))
                 .execute("CREATE SCHEMA " + schema);
         jdbc =
                 new CountingJdbc(
@@ -47,9 +49,10 @@ class ProjectionReadAssociationPostgresTest {
     @EnumSource(ProductLine.class)
     void everyProjectionReadAssociatesReadinessInOneStatementAndDistinguishesReadyEmpty(
             ProductLine line) {
-        var algo = new AlgoOrderProjectionRepository(jdbc);
-        var trades = new TradeProjectionRepository(jdbc);
-        var triggers = new TriggerOrderProjectionRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        var algo = new AlgoOrderProjectionRepository(sqlClient);
+        var trades = new TradeProjectionRepository(sqlClient);
+        var triggers = new TriggerOrderProjectionRepository(sqlClient);
         ready(ProductLine.values()[(line.ordinal() + 1) % ProductLine.values().length]);
         List<Runnable> reads =
                 List.of(
@@ -117,7 +120,7 @@ class ProjectionReadAssociationPostgresTest {
                 line.name());
     }
 
-    private static class CountingJdbc extends JpaSqlOperations {
+    private static class CountingJdbc extends JdbcTemplate {
         int reads;
         String lastSql;
 

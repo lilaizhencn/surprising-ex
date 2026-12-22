@@ -13,7 +13,6 @@ import com.surprising.asset.service.AssetConfigurationService;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.service.*;
 import com.surprising.gateway.provider.service.WalletFundingService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -22,6 +21,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -35,7 +36,7 @@ class AssetInputBoundaryPostgresTest {
     static class Transactions {}
 
     AnnotationConfigApplicationContext context;
-    JpaSqlOperations jdbc;
+    JdbcTemplate jdbc;
     MockMvc mvc;
     WalletFundingService funding;
     final ObjectMapper json = new ObjectMapper();
@@ -48,18 +49,19 @@ class AssetInputBoundaryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         context = new AnnotationConfigApplicationContext();
         context.register(Transactions.class);
         context.registerBean(
                 DataSourceTransactionManager.class, () -> new DataSourceTransactionManager(source));
+        var sqlClient = JdbcClient.create(jdbc);
         context.registerBean(
                 AssetConfigurationService.class,
                 () ->
                         new AssetConfigurationService(
-                                new AssetRepository(jdbc),
-                                new AssetNetworkRepository(jdbc),
-                                new AssetConfigurationChangeRepository(jdbc),
+                                new AssetRepository(sqlClient),
+                                new AssetNetworkRepository(sqlClient),
+                                new AssetConfigurationChangeRepository(sqlClient),
                                 json));
         context.refresh();
         var auth = mock(AuthService.class);

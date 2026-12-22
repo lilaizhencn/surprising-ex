@@ -15,13 +15,14 @@ import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.provider.config.InstrumentSnapshotConfiguration;
 import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.instrument.provider.service.InstrumentSnapshotSync;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.config.AbstractKafkaListenerContainerFactory;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
@@ -92,7 +93,8 @@ class LifecycleApplicationContextTest {
                                                         com.surprising.funding.provider.task
                                                                 .FundingMaintenanceTask.class))
                                 : runner)
-                .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
+                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .withBean(JdbcClient.class, () -> JdbcClient.create(mock(JdbcTemplate.class)))
                 .withBean(
                         org.springframework.transaction.PlatformTransactionManager.class,
                         () ->

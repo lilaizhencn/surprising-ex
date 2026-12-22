@@ -10,7 +10,6 @@ import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -18,6 +17,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,8 +32,7 @@ class AdminAuditApprovalPostgresTest {
         String user = System.getenv("INSTRUMENT_TEST_DB_USER");
         String password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
         String schema = "admin_audit_it_" + UUID.randomUUID().toString().replace("-", "");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA " + schema);
         try {
             var source =
@@ -40,7 +40,7 @@ class AdminAuditApprovalPostgresTest {
                             url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                             user,
                             password);
-            var jdbc = JpaSqlOperations.forDataSource(source);
+            var jdbc = new JdbcTemplate(source);
             var transactions = new TransactionTemplate(new DataSourceTransactionManager(source));
             jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
             jdbc.update("INSERT INTO gateway_users VALUES (101), (102)");
@@ -50,8 +50,8 @@ class AdminAuditApprovalPostgresTest {
                 int start = init.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");
                 jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
             }
-            var approvals = new AdminApprovalRepository(jdbc);
-            var audits = new AdminAuditRepository(jdbc);
+            var approvals = new AdminApprovalRepository(JdbcClient.create(jdbc));
+            var audits = new AdminAuditRepository(JdbcClient.create(jdbc));
             Instant now = Instant.now();
             var requester =
                     new JwtPrincipal(

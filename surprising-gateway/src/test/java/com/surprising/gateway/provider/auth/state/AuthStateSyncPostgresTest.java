@@ -3,19 +3,20 @@ package com.surprising.gateway.provider.auth.state;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.gateway.provider.auth.repository.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /** Postgres 持久配置（用户、角色、封禁、API Key、Telegram）同步到 Valkey；不恢复登录会话。 */
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class AuthStateSyncPostgresTest {
 
-    JpaSqlOperations jdbc;
+    JdbcTemplate jdbc;
     AuthStateFixture fixture;
     AuthStateSync sync;
     GatewayUserRepository users;
@@ -29,29 +30,30 @@ class AuthStateSyncPostgresTest {
     @BeforeEach
     void setUp() {
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
                                 System.getenv("INSTRUMENT_TEST_DB_PASSWORD")));
         jdbc.execute("TRUNCATE gateway_users CASCADE");
         fixture = new AuthStateFixture();
+        var sqlClient = JdbcClient.create(jdbc);
         sync =
                 new AuthStateSync(
-                        jdbc,
+                        sqlClient,
                         fixture.state,
                         fixture.properties,
                         new org.springframework.jdbc.datasource.DataSourceTransactionManager(
                                 jdbc.getDataSource()));
-        users = new GatewayUserRepository(jdbc);
+        users = new GatewayUserRepository(sqlClient);
         users.setAuthState(sync);
         userRoles = new GatewayUserRoleRepository(jdbc);
         userRoles.setAuthState(sync);
         rolePermissions = new GatewayRolePermissionRepository(jdbc);
         rolePermissions.setAuthState(sync);
-        blocks = new GatewayUserAccessBlockRepository(jdbc);
+        blocks = new GatewayUserAccessBlockRepository(sqlClient);
         blocks.setAuthState(sync);
-        apiKeys = new GatewayApiKeyRepository(jdbc);
+        apiKeys = new GatewayApiKeyRepository(sqlClient);
         apiKeys.setAuthState(sync);
         userId = users.create("sync_user", "sync@example.test", "hash", now).userId();
     }

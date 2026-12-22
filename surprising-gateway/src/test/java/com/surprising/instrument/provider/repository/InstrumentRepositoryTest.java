@@ -12,19 +12,21 @@ import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
 import com.surprising.instrument.api.model.InstrumentUpsertRequest;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import com.surprising.product.api.ProductLine;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class InstrumentRepositoryTest {
 
-    private final JpaSqlOperations jdbcTemplate = mock(JpaSqlOperations.class);
-    private final InstrumentRepository repository = new InstrumentRepository(jdbcTemplate);
+    private final JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+    private final InstrumentRepository repository =
+            new InstrumentRepository(JdbcClient.create(jdbcTemplate));
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     @Test
@@ -216,16 +218,21 @@ class InstrumentRepositoryTest {
                                         null,
                                         1_000_000L)));
 
-        repository.saveCurrent(
-                1,
-                "BTC-USDT-260327-50000-C",
-                2L,
-                2L,
-                request,
-                Instant.parse("2026-01-01T00:00:00Z"));
+        var client = mock(JdbcClient.class);
+        var statement = mock(JdbcClient.StatementSpec.class, org.mockito.Mockito.RETURNS_SELF);
+        when(client.sql(any(String.class))).thenReturn(statement);
+        new InstrumentRepository(client)
+                .saveCurrent(
+                        1,
+                        "BTC-USDT-260327-50000-C",
+                        2L,
+                        2L,
+                        request,
+                        Instant.parse("2026-01-01T00:00:00Z"));
 
         ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
-        verify(jdbcTemplate).update(anyString(), args.capture());
+        verify(statement).params(args.capture());
+        verify(statement).update();
         assertThat(args.getValue())
                 .contains(
                         Timestamp.from(expiryTime),

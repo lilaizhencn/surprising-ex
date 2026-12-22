@@ -3,11 +3,12 @@ package com.surprising.account.provider.repository;
 import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.api.model.GatewayAccountModels.ProductLedgerEntryResponse;
 import com.surprising.account.provider.model.AccountHistoryPageQuery;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import com.surprising.trading.api.utils.Guards;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -17,10 +18,10 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class ProductLedgerRepository {
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public ProductLedgerRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ProductLedgerRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public AdminCursorPage.CursorPage<ProductLedgerEntryResponse> page(
@@ -47,25 +48,27 @@ public class ProductLedgerRepository {
         AdminCursorPage.addCursorArgs(args, decodedCursor);
         args.add(safeLimit + 1);
         List<ProductLedgerEntryResponse> rows =
-                jdbcTemplate.query(
-                        """
-                        SELECT entry_id, user_id, account_type, asset, amount_units, balance_after_units,
-                               reference_type, reference_id, reason, instrument_id, created_at
-                          FROM account_product_ledger_entries
-                         WHERE (CAST(? AS text) IS NULL OR user_id = ?)
-                           AND (CAST(? AS text) IS NULL OR account_type = ?)
-                           AND (CAST(? AS text) IS NULL OR asset = ?)
-                           AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
-                         ORDER BY %s %s, %s %s LIMIT ?\
-                        """
-                                .formatted(
-                                        AdminCursorPage.seekCondition(sortSpec, decodedCursor),
-                                        sortSpec.column(),
-                                        sortSpec.directionSql(),
-                                        sortSpec.idColumn(),
-                                        sortSpec.directionSql()),
-                        JpaSqlOperations.mapperFor(ProductLedgerEntryResponse.class),
-                        args.toArray());
+                jdbc.sql(
+                                """
+                                SELECT entry_id, user_id, account_type, asset, amount_units, balance_after_units,
+                                       reference_type, reference_id, reason, instrument_id, created_at
+                                  FROM account_product_ledger_entries
+                                 WHERE (CAST(? AS text) IS NULL OR user_id = ?)
+                                   AND (CAST(? AS text) IS NULL OR account_type = ?)
+                                   AND (CAST(? AS text) IS NULL OR asset = ?)
+                                   AND (CAST(? AS text) IS NULL OR reference_type = ?) %s
+                                 ORDER BY %s %s, %s %s LIMIT ?\
+                                """
+                                        .formatted(
+                                                AdminCursorPage.seekCondition(
+                                                        sortSpec, decodedCursor),
+                                                sortSpec.column(),
+                                                sortSpec.directionSql(),
+                                                sortSpec.idColumn(),
+                                                sortSpec.directionSql()))
+                        .params(JdbcRows.parameters(args.toArray()))
+                        .query(JdbcRows.mapperFor(ProductLedgerEntryResponse.class))
+                        .list();
         return AdminCursorPage.page(
                 rows,
                 safeLimit,

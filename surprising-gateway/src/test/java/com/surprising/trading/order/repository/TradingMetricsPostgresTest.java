@@ -2,18 +2,19 @@ package com.surprising.trading.order.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.ObjectMapper;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class TradingMetricsPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private TradingMetricsRepository repository;
     private com.surprising.trading.order.service.TradingMetricsService service;
     private final ObjectMapper json = new ObjectMapper();
@@ -23,17 +24,16 @@ class TradingMetricsPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA metrics_query_it");
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + "?currentSchema=metrics_query_it", user, password));
         jdbc.execute(
                 "CREATE TABLE trading_stats_snapshots (LIKE public.trading_stats_snapshots"
                         + " INCLUDING ALL)");
-        repository = new TradingMetricsRepository(jdbc);
+        repository = new TradingMetricsRepository(JdbcClient.create(jdbc));
         service = new com.surprising.trading.order.service.TradingMetricsService(repository, json);
     }
 

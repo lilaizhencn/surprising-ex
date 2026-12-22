@@ -4,30 +4,34 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class FundCheckTest {
 
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private EmergencyAlertNotifier alertNotifier;
     private FundCheckService service;
 
     @BeforeEach
     void setUp() {
-        jdbc = mock(JpaSqlOperations.class);
+        jdbc = mock(JdbcTemplate.class);
         circuitBreaker = new EmergencyWithdrawalCircuitBreaker(null);
         alertNotifier = mock(EmergencyAlertNotifier.class);
         service =
                 new FundCheckService(
-                        jdbc, circuitBreaker, alertNotifier, new SimpleMeterRegistry());
+                        JdbcClient.create(jdbc),
+                        circuitBreaker,
+                        alertNotifier,
+                        new SimpleMeterRegistry());
     }
 
     @Test
@@ -49,13 +53,23 @@ class FundCheckTest {
 
     @Test
     void runsHealthyFundCheckWhenNoNegativeBalances() {
-        when(jdbc.query(anyString(), any(RowMapper.class))).thenReturn(List.of());
-        when(jdbc.queryForObject(contains("COUNT(DISTINCT user_id)"), eq(Long.class)))
-                .thenReturn(150L);
-        when(jdbc.queryForObject(contains("status IN ('PENDING_APPROVAL'"), eq(Long.class)))
-                .thenReturn(3L);
-        when(jdbc.queryForObject(contains("wallet_withdrawal_id IS NULL"), eq(Long.class)))
-                .thenReturn(0L);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of());
+        when(jdbc.query(
+                        contains("COUNT(DISTINCT user_id)"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(java.util.List.of(150L));
+        when(jdbc.query(
+                        contains("status IN ('PENDING_APPROVAL'"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(java.util.List.of(3L));
+        when(jdbc.query(
+                        contains("wallet_withdrawal_id IS NULL"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(java.util.List.of(0L));
 
         FundCheckResult result = service.checkFunds();
 
@@ -67,7 +81,7 @@ class FundCheckTest {
 
     @Test
     void triggersEmergencyStopAndAlertWhenNegativeBalancesFound() {
-        when(jdbc.query(anyString(), any(RowMapper.class)))
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of("UID 10086 币种 USDT 出现负余额: -500 units (最新流水 entryId=99)"));
 
         FundCheckResult result = service.checkFunds();
@@ -85,14 +99,23 @@ class FundCheckTest {
 
     @Test
     void failsClosedWhenNegativeBalanceQueryThrows() {
-        when(jdbc.query(anyString(), any(RowMapper.class)))
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenThrow(new RuntimeException("database timeout"));
-        when(jdbc.queryForObject(contains("COUNT(DISTINCT user_id)"), eq(Long.class)))
-                .thenReturn(150L);
-        when(jdbc.queryForObject(contains("status IN ('PENDING_APPROVAL'"), eq(Long.class)))
-                .thenReturn(0L);
-        when(jdbc.queryForObject(contains("wallet_withdrawal_id IS NULL"), eq(Long.class)))
-                .thenReturn(0L);
+        when(jdbc.query(
+                        contains("COUNT(DISTINCT user_id)"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(java.util.List.of(150L));
+        when(jdbc.query(
+                        contains("status IN ('PENDING_APPROVAL'"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(java.util.List.of(0L));
+        when(jdbc.query(
+                        contains("wallet_withdrawal_id IS NULL"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(java.util.List.of(0L));
 
         FundCheckResult result = service.checkFunds();
 

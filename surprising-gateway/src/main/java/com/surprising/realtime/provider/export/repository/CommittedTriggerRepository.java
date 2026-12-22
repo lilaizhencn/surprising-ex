@@ -1,11 +1,11 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.TriggerWrite;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Collection;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问trading_trigger_orders，按 revision CAS 单句幂等更新条件单状态。 */
@@ -16,16 +16,16 @@ import org.springframework.stereotype.Repository;
         havingValue = "true",
         matchIfMissing = true)
 public class CommittedTriggerRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcTemplate batches;
 
-    public CommittedTriggerRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public CommittedTriggerRepository(JdbcTemplate batches) {
+        this.batches = batches;
     }
 
     public void persistTriggers(
             ProductLine product, Collection<TriggerWrite> writes, long sequence) {
         if (writes.isEmpty()) return;
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 """
                 INSERT INTO trading_trigger_orders(product_line,trigger_order_id,user_id,client_trigger_order_id,instrument_id,
                   status,created_at_epoch_ms,updated_at_epoch_ms,revision,export_sequence,raw_trigger_state) VALUES (?,?,?,?,?,?,?,?,?,?,?)

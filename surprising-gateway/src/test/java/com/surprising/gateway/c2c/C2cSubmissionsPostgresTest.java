@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class C2cSubmissionsPostgresTest {
@@ -17,7 +18,7 @@ class C2cSubmissionsPostgresTest {
     @BeforeEach
     void setup() throws Exception {
         db = new C2cDatabaseFixture();
-        rows = new C2cSubmissions(db.jdbc);
+        rows = new C2cSubmissions(JdbcClient.create(db.jdbc));
         db.jdbc.update("INSERT INTO gateway_users(user_id) VALUES(11),(12)");
     }
 

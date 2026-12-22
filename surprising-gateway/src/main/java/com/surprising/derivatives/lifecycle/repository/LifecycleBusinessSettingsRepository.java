@@ -1,22 +1,22 @@
 package com.surprising.derivatives.lifecycle.repository;
 
 import com.surprising.derivatives.lifecycle.model.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.*;
 
 /** 只访问 lifecycle_business_settings，始终按产品线读取或比较版本更新。 */
 @Repository
 public class LifecycleBusinessSettingsRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
     private final ObjectMapper json;
     private final ObjectReader rules;
 
-    public LifecycleBusinessSettingsRepository(JpaSqlOperations jdbc, ObjectMapper json) {
+    public LifecycleBusinessSettingsRepository(JdbcClient jdbc, ObjectMapper json) {
         this.jdbc = jdbc;
         this.json = json;
         rules =
@@ -32,21 +32,22 @@ public class LifecycleBusinessSettingsRepository {
     }
 
     public void initialize(ProductLine line, LifecycleBusinessSettings initial) {
-        jdbc.update(
-                """
-                INSERT INTO lifecycle_business_settings(product_line,settings,version,updated_by,reason)
-                VALUES (?,?::jsonb,1,'SYSTEM','initial lifecycle business settings') ON CONFLICT DO NOTHING
-                """,
-                line.name(),
-                json.writeValueAsString(initial));
+        jdbc.sql(
+                        """
+                        INSERT INTO lifecycle_business_settings(product_line,settings,version,updated_by,reason)
+                        VALUES (?,?::jsonb,1,'SYSTEM','initial lifecycle business settings') ON CONFLICT DO NOTHING
+                        """)
+                .params(line.name(), json.writeValueAsString(initial))
+                .update();
     }
 
     public LifecycleSettingsSnapshot find(ProductLine line) {
-        return jdbc.queryForObject(
-                "SELECT version,settings,updated_by,reason,updated_at FROM"
-                        + " lifecycle_business_settings WHERE product_line=?",
-                (rs, row) -> decode(rs),
-                line.name());
+        return jdbc.sql(
+                        "SELECT version,settings,updated_by,reason,updated_at FROM"
+                                + " lifecycle_business_settings WHERE product_line=?")
+                .params(line.name())
+                .query((rs, row) -> decode(rs))
+                .single();
     }
 
     public Optional<LifecycleSettingsSnapshot> save(
@@ -55,17 +56,19 @@ public class LifecycleBusinessSettingsRepository {
             long expectedVersion,
             String admin,
             String reason) {
-        return jdbc.queryOptional(
-                """
-                UPDATE lifecycle_business_settings SET settings=?::jsonb,version=version+1,updated_by=?,reason=?,updated_at=now()
-                WHERE product_line=? AND version=? RETURNING version,settings,updated_by,reason,updated_at
-                """,
-                (rs, row) -> decode(rs),
-                json.writeValueAsString(settings),
-                admin,
-                reason,
-                line.name(),
-                expectedVersion);
+        return jdbc.sql(
+                        """
+                        UPDATE lifecycle_business_settings SET settings=?::jsonb,version=version+1,updated_by=?,reason=?,updated_at=now()
+                        WHERE product_line=? AND version=? RETURNING version,settings,updated_by,reason,updated_at
+                        """)
+                .params(
+                        json.writeValueAsString(settings),
+                        admin,
+                        reason,
+                        line.name(),
+                        expectedVersion)
+                .query((rs, row) -> decode(rs))
+                .optional();
     }
 
     private LifecycleSettingsSnapshot decode(ResultSet rs) throws SQLException {

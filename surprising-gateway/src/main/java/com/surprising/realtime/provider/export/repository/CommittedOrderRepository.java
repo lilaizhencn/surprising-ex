@@ -1,11 +1,13 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.OrderWrite;
 import java.util.*;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_order_projection；只保存提交批给出的最新订单，不查询在线Core。 */
@@ -28,36 +30,39 @@ public class CommittedOrderRepository {
             WHERE trading_orders.order_revision < EXCLUDED.order_revision\
             """;
 
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
+    private final JdbcTemplate batches;
 
-    public CommittedOrderRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public CommittedOrderRepository(JdbcTemplate batches) {
+        this.batches = batches;
+        this.jdbc = JdbcClient.create(batches);
     }
 
     public List<Long> existingOrders(ProductLine product, List<Long> ids) {
         var args = new ArrayList<Object>(ids.size() + 1);
         args.add(product.name());
         args.addAll(ids);
-        return jdbc.queryForList(
-                "SELECT order_id FROM trading_orders WHERE product_line=? AND order_id IN ("
-                        + String.join(",", Collections.nCopies(ids.size(), "?"))
-                        + ")",
-                Long.class,
-                args.toArray());
+        return jdbc.sql(
+                        "SELECT order_id FROM trading_orders WHERE product_line=? AND order_id IN ("
+                                + String.join(",", Collections.nCopies(ids.size(), "?"))
+                                + ")")
+                .params(JdbcRows.parameters(args.toArray()))
+                .query(Long.class)
+                .list();
     }
 
     public CoreOrderStateView feeBaseline(ProductLine product, long orderId) {
-        return jdbc.queryOptional(
+        return jdbc.sql(
                         "SELECT raw_order_state FROM trading_orders WHERE product_line=? AND"
-                                + " order_id=?",
-                        (r, n) -> CoreStateQueryCodec.decodeOrderState(r.getBytes(1)),
-                        product,
-                        orderId)
+                                + " order_id=?")
+                .params(JdbcRows.enumName(product), orderId)
+                .query((r, n) -> CoreStateQueryCodec.decodeOrderState(r.getBytes(1)))
+                .optional()
                 .orElse(null);
     }
 
     public void persist(ProductLine product, Collection<OrderWrite> writes, long exportSequence) {
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 UPSERT,
                 writes,
                 512,

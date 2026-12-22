@@ -17,6 +17,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class C2cChatPersistencePostgresTest {
@@ -42,7 +43,9 @@ class C2cChatPersistencePostgresTest {
                         .send(11, first, UUID.randomUUID(), "Incoming", null);
         fixture.bean(C2cMessageService.class).send(12, first, UUID.randomUUID(), "Own reply", null);
         var jdbc = new CountingJdbc(fixture.db.jdbc.getDataSource());
-        var conversations = C2cDatabaseFixture.conversations(jdbc, new C2cOrdersRepository(jdbc));
+        var conversations =
+                C2cDatabaseFixture.conversations(
+                        jdbc, new C2cOrdersRepository(JdbcClient.create(jdbc)));
         var page = conversations.list(12, "", 10, 0);
         assertThat(jdbc.selects).isEqualTo(1);
         assertThat((List<?>) page.get("items")).hasSize(2);
@@ -99,12 +102,14 @@ class C2cChatPersistencePostgresTest {
                     .send(11, id, UUID.randomUUID(), "With attachment " + i, file);
         }
         var jdbc = new CountingJdbc(fixture.db.jdbc.getDataSource());
-        var conversations = C2cDatabaseFixture.conversations(jdbc, new C2cOrdersRepository(jdbc));
+        var sqlClient = JdbcClient.create(jdbc);
+        var conversations =
+                C2cDatabaseFixture.conversations(jdbc, new C2cOrdersRepository(sqlClient));
         var attachments =
                 C2cDatabaseFixture.attachments(
                         jdbc,
                         conversations,
-                        new C2cOrdersRepository(jdbc),
+                        new C2cOrdersRepository(sqlClient),
                         fixture.bean(C2cPaymentAccountService.class),
                         new C2cR2Storage(fixture.r2),
                         fixture.db.transactions.getTransactionManager());

@@ -6,8 +6,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceAuditRecord;
 import com.surprising.product.api.ProductLine;
@@ -21,11 +19,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class MarkPriceTickRepositoryTest {
 
-    @Mock private JpaSqlOperations jdbcTemplate;
+    @Mock private JdbcTemplate jdbcTemplate;
 
     @Test
     void optionAuditDoesNotInventFundingTime() throws Exception {
@@ -61,7 +61,7 @@ class MarkPriceTickRepositoryTest {
                         option, null, null, null, null, BigDecimal.ZERO, 0, option.eventTime());
         new MarkPriceTickRepository(jdbcTemplate)
                 .saveBatch(List.of(new MarkPriceAuditRecord(audit, "{}")));
-        var setter = ArgumentCaptor.forClass(BatchSetter.class);
+        var setter = ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
         verify(jdbcTemplate).batchUpdate(any(String.class), setter.capture());
         var statement = mock(PreparedStatement.class);
         setter.getValue().setValues(statement, 0);
@@ -71,13 +71,14 @@ class MarkPriceTickRepositoryTest {
     @Test
     void saveBatchPersistsFixedPointResultAndCompleteAuditJson() throws Exception {
         MarkPriceTickRepository repository = new MarkPriceTickRepository(jdbcTemplate);
-        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchSetter.class)))
+        when(jdbcTemplate.batchUpdate(any(String.class), any(BatchPreparedStatementSetter.class)))
                 .thenReturn(new int[] {1});
 
         repository.saveBatch(List.of(new MarkPriceAuditRecord(auditEvent(), "{\"result\":{}}")));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<BatchSetter> setter = ArgumentCaptor.forClass(BatchSetter.class);
+        ArgumentCaptor<BatchPreparedStatementSetter> setter =
+                ArgumentCaptor.forClass(BatchPreparedStatementSetter.class);
         verify(jdbcTemplate).batchUpdate(sql.capture(), setter.capture());
         assertThat(sql.getValue())
                 .contains("mark_price_units")
@@ -98,19 +99,28 @@ class MarkPriceTickRepositoryTest {
     }
 
     @Test
-    void cleanupDeletesOnlyOneBoundedBatch() {
+    void cleanupDeletesOnlyOneBoundedBatch() throws Exception {
         MarkPriceTickRepository repository = new MarkPriceTickRepository(jdbcTemplate);
         Instant cutoff = Instant.parse("2026-07-14T00:00:00Z");
-        when(jdbcTemplate.update(any(String.class), any(Object[].class))).thenReturn(250);
+        when(jdbcTemplate.update(any(org.springframework.jdbc.core.PreparedStatementCreator.class)))
+                .thenReturn(250);
 
         int deleted = repository.deleteBefore(cutoff, 10_000);
 
         assertThat(deleted).isEqualTo(250);
-        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
-        ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
-        verify(jdbcTemplate).update(sql.capture(), args.capture());
+        var creator =
+                ArgumentCaptor.forClass(
+                        org.springframework.jdbc.core.PreparedStatementCreator.class);
+        verify(jdbcTemplate).update(creator.capture());
+        var connection = mock(java.sql.Connection.class);
+        var statement = mock(PreparedStatement.class);
+        when(connection.prepareStatement(any(String.class))).thenReturn(statement);
+        creator.getValue().createPreparedStatement(connection);
+        var sql = ArgumentCaptor.forClass(String.class);
+        verify(connection).prepareStatement(sql.capture());
         assertThat(sql.getValue()).contains("event_time < ?").contains("LIMIT ?");
-        assertThat(args.getValue()).containsExactly(Timestamp.from(cutoff), 10_000);
+        verify(statement).setObject(1, Timestamp.from(cutoff));
+        verify(statement).setObject(2, 10_000);
     }
 
     private static MarkPricePublishedEvent auditEvent() {

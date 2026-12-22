@@ -4,7 +4,7 @@ import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery;
 import com.surprising.instrument.provider.model.InstrumentProviderModels.InstrumentPageQuery.Cursor;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.trading.api.utils.Guards;
@@ -14,6 +14,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 写入和锁仅访问instruments表；current/list/page以同SQL的assets标量子查询补充资产名称。 */
@@ -40,12 +42,11 @@ public class InstrumentRepository {
             """;
 
     private static final int MAX_PAGE_LIMIT = 1000;
-    private static final JpaSqlOperations.RowMapper<InstrumentResponse> ROW_MAPPER =
-            (rs, n) -> toResponse(rs);
-    private final JpaSqlOperations jdbcTemplate;
+    private static final RowMapper<InstrumentResponse> ROW_MAPPER = (rs, n) -> toResponse(rs);
+    private final JdbcClient jdbc;
 
-    public InstrumentRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public InstrumentRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public void saveCurrent(
@@ -56,96 +57,100 @@ public class InstrumentRepository {
             InstrumentUpsertRequest r,
             Instant now) {
         Timestamp nowTs = Timestamp.from(now);
-        jdbcTemplate.update(
-                INSERT_INSTRUMENT_SQL,
-                instrumentId,
-                symbol,
-                changeId,
-                lastChangeId,
-                enumName(r.instrumentType()),
-                enumName(r.contractType()),
-                r.baseAssetId(),
-                r.quoteAssetId(),
-                r.settleAssetId(),
-                r.contractMultiplierPpm(),
-                r.contractValueAssetId(),
-                r.priceTickUnits(),
-                r.quantityStepUnits(),
-                r.minQuantitySteps(),
-                r.maxQuantitySteps(),
-                r.minNotionalUnits(),
-                r.maxNotionalUnits(),
-                r.notionalMultiplierUnits(),
-                r.pricePrecision(),
-                r.quantityPrecision(),
-                csv(r.supportedOrderTypes()),
-                csv(r.supportedTimeInForce()),
-                r.postOnlyEnabled(),
-                r.reduceOnlyEnabled(),
-                r.marketOrderEnabled(),
-                r.maxLeveragePpm(),
-                r.initialMarginRatePpm(),
-                r.maintenanceMarginRatePpm(),
-                r.makerFeeRatePpm(),
-                r.takerFeeRatePpm(),
-                r.maxPositionNotionalUnits(),
-                r.userOpenInterestLimitRatePpm(),
-                r.userOpenInterestLimitFloorUnits(),
-                r.fundingIntervalHours(),
-                r.interestRatePpm(),
-                r.fundingRateCapPpm(),
-                r.fundingRateFloorPpm(),
-                r.impactNotionalUnits(),
-                r.minValidIndexSources(),
-                ts(r.expiryTime()),
-                ts(r.deliveryTime()),
-                r.underlyingInstrumentId() == null
-                        ? null
-                        : InstrumentIds.parse(r.underlyingInstrumentId()),
-                enumName(r.underlyingProductLine()),
-                r.strikePriceUnits(),
-                enumName(r.optionType()),
-                enumName(r.optionExerciseStyle()),
-                enumName(r.settlementMethod()),
-                enumName(r.status()),
-                r.effectiveTime() == null ? nowTs : Timestamp.from(r.effectiveTime()),
-                nowTs,
-                nowTs);
+        jdbc.sql(INSERT_INSTRUMENT_SQL)
+                .params(
+                        instrumentId,
+                        symbol,
+                        changeId,
+                        lastChangeId,
+                        enumName(r.instrumentType()),
+                        enumName(r.contractType()),
+                        r.baseAssetId(),
+                        r.quoteAssetId(),
+                        r.settleAssetId(),
+                        r.contractMultiplierPpm(),
+                        r.contractValueAssetId(),
+                        r.priceTickUnits(),
+                        r.quantityStepUnits(),
+                        r.minQuantitySteps(),
+                        r.maxQuantitySteps(),
+                        r.minNotionalUnits(),
+                        r.maxNotionalUnits(),
+                        r.notionalMultiplierUnits(),
+                        r.pricePrecision(),
+                        r.quantityPrecision(),
+                        csv(r.supportedOrderTypes()),
+                        csv(r.supportedTimeInForce()),
+                        r.postOnlyEnabled(),
+                        r.reduceOnlyEnabled(),
+                        r.marketOrderEnabled(),
+                        r.maxLeveragePpm(),
+                        r.initialMarginRatePpm(),
+                        r.maintenanceMarginRatePpm(),
+                        r.makerFeeRatePpm(),
+                        r.takerFeeRatePpm(),
+                        r.maxPositionNotionalUnits(),
+                        r.userOpenInterestLimitRatePpm(),
+                        r.userOpenInterestLimitFloorUnits(),
+                        r.fundingIntervalHours(),
+                        r.interestRatePpm(),
+                        r.fundingRateCapPpm(),
+                        r.fundingRateFloorPpm(),
+                        r.impactNotionalUnits(),
+                        r.minValidIndexSources(),
+                        ts(r.expiryTime()),
+                        ts(r.deliveryTime()),
+                        r.underlyingInstrumentId() == null
+                                ? null
+                                : InstrumentIds.parse(r.underlyingInstrumentId()),
+                        enumName(r.underlyingProductLine()),
+                        r.strikePriceUnits(),
+                        enumName(r.optionType()),
+                        enumName(r.optionExerciseStyle()),
+                        enumName(r.settlementMethod()),
+                        enumName(r.status()),
+                        r.effectiveTime() == null ? nowTs : Timestamp.from(r.effectiveTime()),
+                        nowTs,
+                        nowTs)
+                .update();
     }
 
     public Optional<Integer> firstTradingId(ProductLine line) {
         Guards.requireNonNull(line, "productLine is required");
-        return jdbcTemplate.queryOptional(
-                "SELECT instrument_id FROM instruments WHERE product_line=? AND status='TRADING'"
-                        + " ORDER BY instrument_id LIMIT 1",
-                Integer.class,
-                line);
+        return jdbc.sql(
+                        "SELECT instrument_id FROM instruments WHERE product_line=? AND"
+                                + " status='TRADING' ORDER BY instrument_id LIMIT 1")
+                .params(JdbcRows.enumName(line))
+                .query(Integer.class)
+                .optional();
     }
 
     public String snapshotVersion(ProductLine line) {
-        return jdbcTemplate.queryForObject(
-                "SELECT COALESCE((SELECT string_agg(instrument_id::text || ':' ||"
-                    + " last_change_id::text, ',' ORDER BY instrument_id) FROM instruments WHERE"
-                    + " product_line = ?), '') || '|' || COALESCE((SELECT string_agg(asset_id::text"
-                    + " || ':' || revision::text, ',' ORDER BY asset_id) FROM assets), '')",
-                String.class,
-                line);
+        return jdbc.sql(
+                        "SELECT COALESCE((SELECT string_agg(instrument_id::text || ':' ||"
+                            + " last_change_id::text, ',' ORDER BY instrument_id) FROM instruments"
+                            + " WHERE product_line = ?), '') || '|' || COALESCE((SELECT"
+                            + " string_agg(asset_id::text || ':' || revision::text, ',' ORDER BY"
+                            + " asset_id) FROM assets), '')")
+                .params(JdbcRows.enumName(line))
+                .query(String.class)
+                .single();
     }
 
     public int nextInstrumentId() {
-        return jdbcTemplate.queryForObject(
-                "SELECT nextval('instrument_identity_sequence')", Integer.class);
+        return jdbc.sql("SELECT nextval('instrument_identity_sequence')")
+                .query(Integer.class)
+                .single();
     }
 
     public Optional<InstrumentResponse> current(int instrumentId, ProductLine productLine) {
         Guards.rejectIf(
                 instrumentId <= 0 || productLine == null,
                 "productLine and positive instrumentId are required");
-        return jdbcTemplate.queryOptional(
-                SELECT_INSTRUMENT_SQL + " WHERE product_line=? AND instrument_id=?",
-                ROW_MAPPER,
-                productLine,
-                instrumentId);
+        return jdbc.sql(SELECT_INSTRUMENT_SQL + " WHERE product_line=? AND instrument_id=?")
+                .params(JdbcRows.enumName(productLine), instrumentId)
+                .query(ROW_MAPPER)
+                .optional();
     }
 
     public void lockForUpdate(int instrumentId, ProductLine productLine) {
@@ -153,13 +158,12 @@ public class InstrumentRepository {
                 productLine == null || instrumentId <= 0,
                 "productLine and positive instrumentId are required");
         Guards.rejectIf(
-                jdbcTemplate
-                        .queryOptional(
+                jdbc.sql(
                                 "SELECT instrument_id FROM instruments WHERE product_line=? AND"
-                                        + " instrument_id=? FOR UPDATE",
-                                Integer.class,
-                                productLine,
-                                instrumentId)
+                                        + " instrument_id=? FOR UPDATE")
+                        .params(JdbcRows.enumName(productLine), instrumentId)
+                        .query(Integer.class)
+                        .optional()
                         .isEmpty(),
                 "instrument not found in product line");
     }
@@ -169,8 +173,10 @@ public class InstrumentRepository {
         var args = new ArrayList<Object>();
         var sql = new StringBuilder(SELECT_INSTRUMENT_SQL).append(" WHERE 1 = 1");
         appendFilters(sql, args, productLine, type, status);
-        return jdbcTemplate.query(
-                sql.append(" ORDER BY i.symbol ASC").toString(), ROW_MAPPER, args.toArray());
+        return jdbc.sql(sql.append(" ORDER BY i.symbol ASC").toString())
+                .params(JdbcRows.parameters(args.toArray()))
+                .query(ROW_MAPPER)
+                .list();
     }
 
     public InstrumentPage listPage(
@@ -206,7 +212,10 @@ public class InstrumentRepository {
         sql.append(" ORDER BY ").append(sortSpec.orderBy()).append(" LIMIT ?");
         args.add(safeLimit + 1);
         List<InstrumentResponse> fetched =
-                jdbcTemplate.query(sql.toString(), ROW_MAPPER, args.toArray());
+                jdbc.sql(sql.toString())
+                        .params(JdbcRows.parameters(args.toArray()))
+                        .query(ROW_MAPPER)
+                        .list();
         boolean hasMore = fetched.size() > safeLimit;
         List<InstrumentResponse> rows =
                 List.copyOf(hasMore ? fetched.subList(0, safeLimit) : fetched);
@@ -253,7 +262,10 @@ public class InstrumentRepository {
         }
         sql.append(" ORDER BY ").append(timeCol).append(" ASC, i.symbol ASC LIMIT ?");
         args.add(Math.max(1, Math.min(limit, MAX_PAGE_LIMIT)));
-        return jdbcTemplate.query(sql.toString(), ROW_MAPPER, args.toArray());
+        return jdbc.sql(sql.toString())
+                .params(JdbcRows.parameters(args.toArray()))
+                .query(ROW_MAPPER)
+                .list();
     }
 
     private static void appendFilters(
@@ -328,14 +340,14 @@ public class InstrumentRepository {
                 rs.getLong("funding_rate_floor_ppm"),
                 rs.getLong("impact_notional_units"),
                 rs.getInt("min_valid_index_sources"),
-                JpaSqlOperations.toInstant(rs, "expiry_time"),
-                JpaSqlOperations.toInstant(rs, "delivery_time"),
+                JdbcRows.toInstant(rs, "expiry_time"),
+                JdbcRows.toInstant(rs, "delivery_time"),
                 rs.getString("underlying_instrument_id"),
-                JpaSqlOperations.getEnum(rs, "underlying_product_line", ProductLine.class),
-                JpaSqlOperations.getNullableLong(rs, "strike_price_units"),
-                JpaSqlOperations.getEnum(rs, "option_type", OptionType.class),
-                JpaSqlOperations.getEnum(rs, "option_exercise_style", OptionExerciseStyle.class),
-                JpaSqlOperations.getEnum(rs, "settlement_method", ContractSettlementMethod.class),
+                JdbcRows.getEnum(rs, "underlying_product_line", ProductLine.class),
+                JdbcRows.getNullableLong(rs, "strike_price_units"),
+                JdbcRows.getEnum(rs, "option_type", OptionType.class),
+                JdbcRows.getEnum(rs, "option_exercise_style", OptionExerciseStyle.class),
+                JdbcRows.getEnum(rs, "settlement_method", ContractSettlementMethod.class),
                 InstrumentStatus.valueOf(rs.getString("status")),
                 rs.getTimestamp("effective_time").toInstant(),
                 rs.getTimestamp("created_at").toInstant(),

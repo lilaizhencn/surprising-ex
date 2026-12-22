@@ -8,7 +8,6 @@ import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
@@ -16,13 +15,15 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
 import org.springframework.transaction.interceptor.TransactionInterceptor;
 
 @EnabledIfEnvironmentVariable(named = "GOOGLE_TEST_JDBC_URL", matches = ".+")
 class GoogleLoginDatabaseTest {
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     GoogleLoginService login;
     GoogleLoginRepository identities;
@@ -36,7 +37,7 @@ class GoogleLoginDatabaseTest {
         String url = System.getenv("GOOGLE_TEST_JDBC_URL"),
                 user = System.getenv("GOOGLE_TEST_DB_USER"),
                 password = System.getenv("GOOGLE_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "google_qa_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var ds =
@@ -44,7 +45,7 @@ class GoogleLoginDatabaseTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(ds);
+        jdbc = new JdbcTemplate(ds);
         jdbc.execute(
                 "CREATE TABLE gateway_users(user_id bigserial PRIMARY KEY, username text, email"
                         + " text, phone text, password_hash text NOT NULL, status text NOT NULL,"
@@ -53,12 +54,13 @@ class GoogleLoginDatabaseTest {
                 Files.readString(Path.of("../deployment/migrations/20261029-google-login.sql"));
         jdbc.execute(migration);
         jdbc.execute(migration);
-        identities = new GoogleLoginRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        identities = new GoogleLoginRepository(sqlClient);
         var google = mock(GoogleIdentityClient.class);
         when(google.verify(anyString(), any(), anyString()))
                 .thenReturn(new GoogleIdentityClient.Profile("same-google-subject", "小李 🚀"));
         var users = mock(AuthPersistenceService.class);
-        var rows = new GatewayUserRepository(jdbc);
+        var rows = new GatewayUserRepository(sqlClient);
         when(users.createUser(isNull(), isNull(), isNull(), any()))
                 .thenAnswer(call -> {
                     var row = rows.create(null, null, null, call.getArgument(3));

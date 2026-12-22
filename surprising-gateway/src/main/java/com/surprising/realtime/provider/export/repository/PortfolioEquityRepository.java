@@ -1,8 +1,8 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedPortfolioSnapshot;
-import com.surprising.jpa.JpaSqlOperations;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -14,15 +14,15 @@ import tools.jackson.databind.ObjectMapper;
         havingValue = "true",
         matchIfMissing = true)
 public class PortfolioEquityRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcTemplate batches;
     private final ObjectMapper json = new ObjectMapper();
 
-    public PortfolioEquityRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public PortfolioEquityRepository(JdbcTemplate batches) {
+        this.batches = batches;
     }
 
     public void persist(CommittedPortfolioSnapshot s) {
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 "INSERT INTO portfolio_equities VALUES (?,?,?,?,?::jsonb)",
                 s.users().entrySet(),
                 256,

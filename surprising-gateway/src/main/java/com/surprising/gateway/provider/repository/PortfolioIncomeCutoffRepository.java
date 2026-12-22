@@ -1,11 +1,11 @@
 package com.surprising.gateway.provider.repository;
 
 import com.surprising.gateway.provider.model.PortfolioIncomeRows.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.math.BigInteger;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -15,9 +15,9 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class PortfolioIncomeCutoffRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public PortfolioIncomeCutoffRepository(JpaSqlOperations jdbc) {
+    public PortfolioIncomeCutoffRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -27,14 +27,15 @@ public class PortfolioIncomeCutoffRepository {
             new tools.jackson.databind.ObjectMapper();
 
     public List<Cut> cuts(long userId, long opening, long oldestCurrent, long newestCurrent) {
-        return jdbc.query(
-                """
-                SELECT c.*,e.user_id AS account_user,e.complete,e.net_asset_units::text
-                  FROM portfolio_cutoffs c LEFT JOIN portfolio_equities e
-                    ON e.product_line=c.product_line AND e.cutoff_epoch_ms=c.cutoff_epoch_ms AND e.user_id=?
-                 WHERE (c.cutoff_epoch_ms=? OR c.cutoff_epoch_ms>=?) AND c.cutoff_epoch_ms<=?
-                """,
-                (rs, row) -> {
+        return jdbc.sql(
+                        """
+                        SELECT c.*,e.user_id AS account_user,e.complete,e.net_asset_units::text
+                          FROM portfolio_cutoffs c LEFT JOIN portfolio_equities e
+                            ON e.product_line=c.product_line AND e.cutoff_epoch_ms=c.cutoff_epoch_ms AND e.user_id=?
+                         WHERE (c.cutoff_epoch_ms=? OR c.cutoff_epoch_ms>=?) AND c.cutoff_epoch_ms<=?
+                        """)
+                .params(userId, opening, oldestCurrent, newestCurrent)
+                .query((rs, row) -> {
                     boolean absent = rs.getObject("account_user") == null;
                     // A cut certifies the entire user set. Absence in that complete
                     // prefix proves zero; absence of the cut itself proves nothing.
@@ -51,11 +52,8 @@ public class PortfolioIncomeCutoffRepository {
                             rs.getBoolean("day_opening"),
                             units != null && (absent || rs.getBoolean("complete")),
                             Objects.requireNonNullElse(units, Map.of()));
-                },
-                userId,
-                opening,
-                oldestCurrent,
-                newestCurrent);
+                })
+                .list();
     }
 
     private Map<String, BigInteger> units(String text) {

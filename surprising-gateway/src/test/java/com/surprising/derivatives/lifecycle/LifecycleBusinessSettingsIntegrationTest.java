@@ -10,13 +10,14 @@ import com.surprising.derivatives.lifecycle.model.LifecycleBusinessSettings;
 import com.surprising.derivatives.lifecycle.service.LifecycleBusinessSettingsService;
 import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.insurance.provider.config.InsuranceProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
 import com.surprising.product.api.ProductLine;
 import com.surprising.risk.provider.config.RiskProperties;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.env.MockEnvironment;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,7 +37,7 @@ class LifecycleBusinessSettingsIntegrationTest {
             InsuranceProperties insurance,
             AdlProperties adl) {}
 
-    private Instance instance(JpaSqlOperations jdbc, ProductLine line) {
+    private Instance instance(JdbcTemplate jdbc, ProductLine line) {
         var risk = new RiskProperties();
         risk.setProductLine(line);
         var env =
@@ -54,7 +55,8 @@ class LifecycleBusinessSettingsIntegrationTest {
                 new LifecycleBusinessSettingsService(
                         new com.surprising.derivatives.lifecycle.repository
                                 .LifecycleBusinessSettingsRepository(
-                                jdbc, JsonMapper.builder().findAndAddModules().build()),
+                                JdbcClient.create(jdbc),
+                                JsonMapper.builder().findAndAddModules().build()),
                         risk,
                         line.isFundingProduct() ? funding : null,
                         liquidation,
@@ -69,7 +71,7 @@ class LifecycleBusinessSettingsIntegrationTest {
     @EnumSource(value = ProductLine.class, names = "SPOT", mode = EnumSource.Mode.EXCLUDE)
     void settingsSurviveRestartReloadAndRejectPartialOrStaleWrites(ProductLine line) {
         var jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 System.getenv("LIFECYCLE_TEST_JDBC_URL"), "sixline_qa", "qa"));
         jdbc.update("DELETE FROM lifecycle_business_settings WHERE product_line=?", line.name());

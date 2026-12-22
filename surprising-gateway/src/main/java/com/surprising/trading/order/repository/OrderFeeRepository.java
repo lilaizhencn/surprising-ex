@@ -1,7 +1,6 @@
 package com.surprising.trading.order.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
@@ -12,6 +11,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 订单费率仓储；只负责 {@code trading_fee_schedules} 单表读写。 */
@@ -30,24 +31,25 @@ public class OrderFeeRepository {
                             rs.getString("tier_code"),
                             rs.getString("reason"),
                             FeeScheduleStatus.valueOf(rs.getString("status")),
-                            JpaSqlOperations.toInstant(rs, "effective_time"),
-                            JpaSqlOperations.toInstant(rs, "expire_time"),
-                            JpaSqlOperations.toInstant(rs, "created_at"),
-                            JpaSqlOperations.toInstant(rs, "updated_at"));
-    private final JpaSqlOperations jdbcTemplate;
+                            JdbcRows.toInstant(rs, "effective_time"),
+                            JdbcRows.toInstant(rs, "expire_time"),
+                            JdbcRows.toInstant(rs, "created_at"),
+                            JdbcRows.toInstant(rs, "updated_at"));
+    private final JdbcClient jdbc;
 
-    public OrderFeeRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public OrderFeeRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     /** 启动恢复使用；下单热路径不得调用此方法。 */
     public List<FeeScheduleResponse> loadSnapshotSchedules(ProductLine productLine) {
         Guards.requireNonNull(productLine, "productLine is required");
-        return jdbcTemplate.query(
-                "SELECT * FROM trading_fee_schedules WHERE product_line = ? ORDER BY"
-                        + " fee_schedule_id ASC",
-                ROW_MAPPER,
-                productLine.name());
+        return jdbc.sql(
+                        "SELECT * FROM trading_fee_schedules WHERE product_line = ? ORDER BY"
+                                + " fee_schedule_id ASC")
+                .params(productLine.name())
+                .query(ROW_MAPPER)
+                .list();
     }
 
     /** Kafka 费率事实的异步数据库投影；订单请求线程不调用。 */
@@ -55,32 +57,37 @@ public class OrderFeeRepository {
         Guards.rejectIf(
                 s == null || s.productLine() == null || s.feeScheduleId() <= 0L, "费率投影事实无效");
         Instant now = s.updatedAt() == null ? Instant.now() : s.updatedAt();
-        jdbcTemplate.update(
-                """
-                INSERT INTO trading_fee_schedules (fee_schedule_id, product_line, user_id, instrument_id, maker_fee_rate_ppm, taker_fee_rate_ppm,
-                  source_type, tier_code, reason, status, effective_time, expire_time, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (fee_schedule_id) DO UPDATE SET
-                  product_line = EXCLUDED.product_line, user_id = EXCLUDED.user_id, instrument_id = EXCLUDED.instrument_id,
-                  maker_fee_rate_ppm = EXCLUDED.maker_fee_rate_ppm, taker_fee_rate_ppm = EXCLUDED.taker_fee_rate_ppm,
-                  source_type = EXCLUDED.source_type, tier_code = EXCLUDED.tier_code, reason = EXCLUDED.reason,
-                  status = EXCLUDED.status, effective_time = EXCLUDED.effective_time, expire_time = EXCLUDED.expire_time, updated_at = EXCLUDED.updated_at
-                WHERE trading_fee_schedules.updated_at IS NULL OR trading_fee_schedules.updated_at <= EXCLUDED.updated_at\
-                """,
-                s.feeScheduleId(),
-                s.productLine(),
-                s.userId(),
-                emptyToNull(s.instrumentId()),
-                s.makerFeeRatePpm(),
-                s.takerFeeRatePpm(),
-                s.sourceType() == null ? FeeScheduleSourceType.USER_OVERRIDE : s.sourceType(),
-                emptyToNull(s.tierCode()),
-                s.reason(),
-                s.status() == null ? FeeScheduleStatus.ACTIVE : s.status(),
-                s.effectiveTime() == null ? now : s.effectiveTime(),
-                s.expireTime(),
-                s.createdAt() == null ? now : s.createdAt(),
-                now);
+        jdbc.sql(
+                        """
+                        INSERT INTO trading_fee_schedules (fee_schedule_id, product_line, user_id, instrument_id, maker_fee_rate_ppm, taker_fee_rate_ppm,
+                          source_type, tier_code, reason, status, effective_time, expire_time, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT (fee_schedule_id) DO UPDATE SET
+                          product_line = EXCLUDED.product_line, user_id = EXCLUDED.user_id, instrument_id = EXCLUDED.instrument_id,
+                          maker_fee_rate_ppm = EXCLUDED.maker_fee_rate_ppm, taker_fee_rate_ppm = EXCLUDED.taker_fee_rate_ppm,
+                          source_type = EXCLUDED.source_type, tier_code = EXCLUDED.tier_code, reason = EXCLUDED.reason,
+                          status = EXCLUDED.status, effective_time = EXCLUDED.effective_time, expire_time = EXCLUDED.expire_time, updated_at = EXCLUDED.updated_at
+                        WHERE trading_fee_schedules.updated_at IS NULL OR trading_fee_schedules.updated_at <= EXCLUDED.updated_at\
+                        """)
+                .params(
+                        s.feeScheduleId(),
+                        JdbcRows.enumName(s.productLine()),
+                        s.userId(),
+                        emptyToNull(s.instrumentId()),
+                        s.makerFeeRatePpm(),
+                        s.takerFeeRatePpm(),
+                        (s.sourceType() == null
+                                        ? FeeScheduleSourceType.USER_OVERRIDE
+                                        : s.sourceType())
+                                .name(),
+                        emptyToNull(s.tierCode()),
+                        s.reason(),
+                        (s.status() == null ? FeeScheduleStatus.ACTIVE : s.status()).name(),
+                        JdbcRows.timestamp(s.effectiveTime() == null ? now : s.effectiveTime()),
+                        JdbcRows.timestamp(s.expireTime()),
+                        JdbcRows.timestamp(s.createdAt() == null ? now : s.createdAt()),
+                        JdbcRows.timestamp(now))
+                .update();
     }
 
     public FeeScheduleQueryResponse querySchedulesPage(
@@ -131,7 +138,10 @@ public class OrderFeeRepository {
                 };
         var page =
                 AdminCursorPage.page(
-                        jdbcTemplate.query(sql, FeeScheduleResponse.class, args.toArray()),
+                        jdbc.sql(sql)
+                                .params(JdbcRows.parameters(args.toArray()))
+                                .query(JdbcRows.mapperFor(FeeScheduleResponse.class))
+                                .list(),
                         limit,
                         sortSpec,
                         tsExtractor,

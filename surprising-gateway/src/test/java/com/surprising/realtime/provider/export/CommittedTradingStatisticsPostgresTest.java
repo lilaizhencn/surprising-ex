@@ -5,20 +5,20 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedTradingStatisticsService;
 import java.math.BigInteger;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedTradingStatisticsPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private CommittedTradingStatisticsService statistics;
 
     @BeforeEach
@@ -26,12 +26,11 @@ class CommittedTradingStatisticsPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA statistics_it");
         var source =
                 new DriverManagerDataSource(url + "?currentSchema=statistics_it", user, password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         for (var name :
                 List.of(
                         "trading_command_stats",

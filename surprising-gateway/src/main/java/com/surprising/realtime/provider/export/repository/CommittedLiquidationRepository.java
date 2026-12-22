@@ -1,12 +1,12 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.utils.Guards;
 import java.util.LinkedHashMap;
 import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问 trading_liquidations；按 cluster_position 单句幂等更新强平投影。 */
@@ -17,10 +17,10 @@ import org.springframework.stereotype.Repository;
         havingValue = "true",
         matchIfMissing = true)
 public class CommittedLiquidationRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcTemplate batches;
 
-    public CommittedLiquidationRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public CommittedLiquidationRepository(JdbcTemplate batches) {
+        this.batches = batches;
     }
 
     public void persist(ProductLine product, List<LiquidationChange> changes) {
@@ -45,7 +45,7 @@ public class CommittedLiquidationRepository {
                                                     || !sameState(prior.state(), value)))),
                     "conflicting committed liquidation batch");
         }
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 """
                 INSERT INTO trading_liquidations(product_line,liquidation_id,user_id,instrument_id,asset,margin_mode,position_side,
                   signed_quantity_steps,close_quantity_steps,execution_price_ticks,liquidation_fee_rate_ppm,liquidation_fee_units,

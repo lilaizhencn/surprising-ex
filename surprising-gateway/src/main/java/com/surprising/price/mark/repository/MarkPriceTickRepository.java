@@ -1,7 +1,6 @@
 package com.surprising.price.mark.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.BatchSetter;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.price.api.model.PriceApiModels.*;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceAuditRecord;
 import com.surprising.trading.api.utils.Guards;
@@ -10,6 +9,9 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.jdbc.core.BatchPreparedStatementSetter;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code price_mark_ticks} 表。 */
@@ -27,17 +29,19 @@ public class MarkPriceTickRepository {
             ON CONFLICT DO NOTHING\
             """;
 
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
+    private final JdbcTemplate batches;
 
-    public MarkPriceTickRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public MarkPriceTickRepository(JdbcTemplate batches) {
+        this.batches = batches;
+        this.jdbc = JdbcClient.create(batches);
     }
 
     public void saveBatch(List<MarkPriceAuditRecord> records) {
         if (Guards.isEmpty(records)) return;
-        jdbcTemplate.batchUpdate(
+        batches.batchUpdate(
                 INSERT_SQL,
-                new BatchSetter() {
+                new BatchPreparedStatementSetter() {
                     @Override
                     public void setValues(PreparedStatement ps, int i) throws SQLException {
                         MarkPriceAuditRecord r = records.get(i);
@@ -80,22 +84,24 @@ public class MarkPriceTickRepository {
     }
 
     public int deleteBefore(Instant cutoff, int batchSize) {
-        return jdbcTemplate.update(
-                "DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM price_mark_ticks"
-                        + " WHERE event_time < ? LIMIT ?)",
-                Timestamp.from(cutoff),
-                batchSize);
+        return jdbc.sql(
+                        "DELETE FROM price_mark_ticks WHERE ctid IN (SELECT ctid FROM"
+                                + " price_mark_ticks WHERE event_time < ? LIMIT ?)")
+                .params(Timestamp.from(cutoff), batchSize)
+                .update();
     }
 
     public List<MarkPriceResponse> history(
             String instrumentId, Instant startTime, Instant endTime, int limit) {
-        return jdbcTemplate.query(
-                "SELECT * FROM price_mark_ticks WHERE instrument_id = ? AND event_time >= ? AND"
-                        + " event_time < ? ORDER BY event_time ASC LIMIT ?",
-                MarkPriceResponse.class,
-                instrumentId,
-                startTime,
-                endTime,
-                limit);
+        return jdbc.sql(
+                        "SELECT * FROM price_mark_ticks WHERE instrument_id = ? AND event_time >= ?"
+                                + " AND event_time < ? ORDER BY event_time ASC LIMIT ?")
+                .params(
+                        instrumentId,
+                        JdbcRows.timestamp(startTime),
+                        JdbcRows.timestamp(endTime),
+                        limit)
+                .query(JdbcRows.mapperFor(MarkPriceResponse.class))
+                .list();
     }
 }

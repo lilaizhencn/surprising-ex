@@ -1,11 +1,12 @@
 package com.surprising.price.index.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.price.api.model.PriceApiModels.ExchangeRateResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -21,10 +22,10 @@ public class ExchangeRateRepository {
                 rate = EXCLUDED.rate, provider = EXCLUDED.provider, rate_time = EXCLUDED.rate_time, updated_at = EXCLUDED.updated_at\
             """;
 
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public ExchangeRateRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public ExchangeRateRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public void upsert(
@@ -34,29 +35,35 @@ public class ExchangeRateRepository {
             String provider,
             Instant rateTime,
             Instant updatedAt) {
-        jdbcTemplate.update(
-                UPSERT_SQL, baseCurrency, quoteCurrency, rate, provider, rateTime, updatedAt);
+        jdbc.sql(UPSERT_SQL)
+                .params(
+                        baseCurrency,
+                        quoteCurrency,
+                        rate,
+                        provider,
+                        JdbcRows.timestamp(rateTime),
+                        JdbcRows.timestamp(updatedAt))
+                .update();
     }
 
     public Optional<ExchangeRateResponse> latest(String baseCurrency, String quoteCurrency) {
-        return jdbcTemplate.queryOptional(
-                SELECT_SQL + " WHERE base_currency = ? AND quote_currency = ?",
-                ExchangeRateResponse.class,
-                baseCurrency,
-                quoteCurrency);
+        return jdbc.sql(SELECT_SQL + " WHERE base_currency = ? AND quote_currency = ?")
+                .params(baseCurrency, quoteCurrency)
+                .query(JdbcRows.mapperFor(ExchangeRateResponse.class))
+                .optional();
     }
 
     public List<ExchangeRateResponse> byBaseCurrency(String baseCurrency) {
-        return jdbcTemplate.query(
-                SELECT_SQL + " WHERE base_currency = ? ORDER BY quote_currency ASC",
-                ExchangeRateResponse.class,
-                baseCurrency);
+        return jdbc.sql(SELECT_SQL + " WHERE base_currency = ? ORDER BY quote_currency ASC")
+                .params(baseCurrency)
+                .query(JdbcRows.mapperFor(ExchangeRateResponse.class))
+                .list();
     }
 
     /** 启动恢复读取当前汇率快照；历史查询仍可单独走仓储。 */
     public List<ExchangeRateResponse> snapshot() {
-        return jdbcTemplate.query(
-                SELECT_SQL + " ORDER BY base_currency ASC, quote_currency ASC",
-                ExchangeRateResponse.class);
+        return jdbc.sql(SELECT_SQL + " ORDER BY base_currency ASC, quote_currency ASC")
+                .query(JdbcRows.mapperFor(ExchangeRateResponse.class))
+                .list();
     }
 }

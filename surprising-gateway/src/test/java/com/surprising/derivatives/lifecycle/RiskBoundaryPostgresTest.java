@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.risk.api.RiskApiPaths;
 import com.surprising.risk.api.model.RiskApiModels.LiquidationCandidateStatus;
@@ -26,6 +25,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -37,7 +38,7 @@ class RiskBoundaryPostgresTest {
     private static final long FIRST = 9007199254740993L;
     private static final long NOW = Instant.parse("2026-10-22T07:00:00.123Z").toEpochMilli();
     private final ObjectMapper json = new ObjectMapper();
-    private JpaSqlOperations admin, jdbc;
+    private JdbcTemplate admin, jdbc;
     private String schema;
     private RiskAeronGateway core;
     private CoreRiskLiquidationProjectionRepository projections;
@@ -48,11 +49,11 @@ class RiskBoundaryPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "risk_boundary_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -77,7 +78,10 @@ class RiskBoundaryPostgresTest {
         properties.setProductLine(line);
         core = mock(RiskAeronGateway.class);
         when(core.riskState(anyLong())).thenReturn(List.of());
-        projections = spy(new CoreRiskLiquidationProjectionRepository(jdbc, properties));
+        projections =
+                spy(
+                        new CoreRiskLiquidationProjectionRepository(
+                                JdbcClient.create(jdbc), properties));
         var service =
                 new RiskService(properties, core, projections, mock(InstrumentSnapshotCache.class));
         mvc =

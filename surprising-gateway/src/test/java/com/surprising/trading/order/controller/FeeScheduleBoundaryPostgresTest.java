@@ -3,7 +3,6 @@ package com.surprising.trading.order.controller;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.cache.FeeScheduleSnapshotCache;
 import com.surprising.trading.api.model.*;
@@ -25,6 +24,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -42,7 +43,7 @@ class FeeScheduleBoundaryPostgresTest {
     private static final long FIRST = 9007199254740993L;
     private static final Instant TIME = Instant.parse("2026-10-22T07:00:00.123456Z");
     private final ObjectMapper json = new ObjectMapper();
-    private JpaSqlOperations admin, jdbc;
+    private JdbcTemplate admin, jdbc;
     private String schema;
     private OrderFeeRepository repository;
     private FeeScheduleEventPublisher publisher;
@@ -56,11 +57,11 @@ class FeeScheduleBoundaryPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "fee_boundary_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -68,7 +69,7 @@ class FeeScheduleBoundaryPostgresTest {
         String init = Files.readString(Path.of("../init.sql"));
         int start = init.indexOf("CREATE TABLE IF NOT EXISTS trading_fee_schedules (");
         jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
-        repository = new OrderFeeRepository(jdbc);
+        repository = new OrderFeeRepository(JdbcClient.create(jdbc));
         for (ProductLine line : ProductLine.values()) {
             long id = first(line);
             for (int i = 0; i < 3; i++)

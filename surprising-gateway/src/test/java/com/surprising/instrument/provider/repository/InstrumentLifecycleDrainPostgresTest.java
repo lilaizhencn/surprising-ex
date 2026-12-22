@@ -3,7 +3,6 @@ package com.surprising.instrument.provider.repository;
 import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.UUID;
@@ -11,11 +10,13 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class InstrumentLifecycleDrainPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private String schema;
     private InstrumentLifecycleDrainRepository repository;
 
@@ -24,7 +25,7 @@ class InstrumentLifecycleDrainPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         assertThat(url).startsWith("jdbc:postgresql://127.0.0.1:");
         var admin =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url,
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
@@ -32,7 +33,7 @@ class InstrumentLifecycleDrainPostgresTest {
         schema = "lifecycle_core_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
@@ -40,7 +41,7 @@ class InstrumentLifecycleDrainPostgresTest {
         jdbc.execute(
                 "CREATE TABLE instrument_lifecycle_drain_acks (LIKE"
                         + " public.instrument_lifecycle_drain_acks INCLUDING ALL)");
-        repository = new InstrumentLifecycleDrainRepository(jdbc);
+        repository = new InstrumentLifecycleDrainRepository(JdbcClient.create(jdbc));
     }
 
     @AfterEach

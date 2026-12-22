@@ -3,7 +3,6 @@ package com.surprising.price.settings;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.price.index.config.IndexPriceProperties;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.settings.model.PriceBusinessSettings;
@@ -17,6 +16,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -34,8 +35,8 @@ class PriceSettingsBoundaryPostgresTest {
 
     private final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
 
-    private JpaSqlOperations jdbc() {
-        return JpaSqlOperations.forDataSource(
+    private JdbcTemplate jdbc() {
+        return new JdbcTemplate(
                 new DriverManagerDataSource(
                         System.getenv("PRICE_TEST_JDBC_URL"), "sixline_qa", "qa"));
     }
@@ -54,7 +55,11 @@ class PriceSettingsBoundaryPostgresTest {
         var events = mock(ApplicationEventPublisher.class);
         var service =
                 new PriceBusinessSettingsService(
-                        new PriceBusinessSettingsRepository(jdbc, json), json, index, mark, events);
+                        new PriceBusinessSettingsRepository(JdbcClient.create(jdbc), json),
+                        json,
+                        index,
+                        mark,
+                        events);
         service.initialize();
         var saved = service.current();
         clearInvocations(events);
@@ -115,7 +120,7 @@ class PriceSettingsBoundaryPostgresTest {
         index.setProductLine(line);
         var mark = new MarkPriceProperties();
         mark.setProductLine(line);
-        var repository = new PriceBusinessSettingsRepository(jdbc, json);
+        var repository = new PriceBusinessSettingsRepository(JdbcClient.create(jdbc), json);
         var manager = new DataSourceTransactionManager(jdbc.getDataSource());
         try (var context = new AnnotationConfigApplicationContext()) {
             context.register(Transactions.class);

@@ -1,7 +1,7 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code gateway_admin_operation_logs} 表。 */
@@ -24,10 +25,10 @@ public class AdminAuditRepository {
                 + " gateway_admin_operation_logs WHERE (CAST(? AS text) IS NULL OR admin_user_id ="
                 + " ?) AND (CAST(? AS text) IS NULL OR service = ?) AND (CAST(? AS text) IS NULL OR"
                 + " http_method = ?) AND (CAST(? AS text) IS NULL OR success = ?)";
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public AdminAuditRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public AdminAuditRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public void record(AdminOperationRecord record) {
@@ -45,28 +46,31 @@ public class AdminAuditRepository {
 
     /** Internal financial operations must record intent before issuing a Core command. */
     public void recordRequired(AdminOperationRecord record) {
-        jdbcTemplate.update(
-                "INSERT INTO gateway_admin_operation_logs (admin_user_id, admin_username,"
-                    + " admin_roles, service, http_method, request_path, query_string, target_uri,"
-                    + " request_body_sha256, response_status, duration_ms, success, error_message,"
-                    + " user_agent, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
-                    + " ?, ?, ?, ?, ?, ?)",
-                record.adminUserId(),
-                record.adminUsername(),
-                record.adminRoles() == null ? null : String.join(",", record.adminRoles()),
-                normalizeService(record.service()),
-                normalizeMethod(record.httpMethod()),
-                truncate(record.requestPath(), 2048),
-                truncate(record.queryString(), 2048),
-                truncate(record.targetUri(), 4096),
-                record.requestBodySha256(),
-                record.responseStatus(),
-                record.durationMs(),
-                record.success(),
-                truncate(record.errorMessage(), 1024),
-                truncate(record.userAgent(), 512),
-                truncate(record.ipAddress(), 128),
-                record.createdAt() == null ? Instant.now() : record.createdAt());
+        jdbc.sql(
+                        "INSERT INTO gateway_admin_operation_logs (admin_user_id, admin_username,"
+                            + " admin_roles, service, http_method, request_path, query_string,"
+                            + " target_uri, request_body_sha256, response_status, duration_ms,"
+                            + " success, error_message, user_agent, ip_address, created_at) VALUES"
+                            + " (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                .params(
+                        record.adminUserId(),
+                        record.adminUsername(),
+                        record.adminRoles() == null ? null : String.join(",", record.adminRoles()),
+                        normalizeService(record.service()),
+                        normalizeMethod(record.httpMethod()),
+                        truncate(record.requestPath(), 2048),
+                        truncate(record.queryString(), 2048),
+                        truncate(record.targetUri(), 4096),
+                        record.requestBodySha256(),
+                        record.responseStatus(),
+                        record.durationMs(),
+                        record.success(),
+                        truncate(record.errorMessage(), 1024),
+                        truncate(record.userAgent(), 512),
+                        truncate(record.ipAddress(), 128),
+                        JdbcRows.timestamp(
+                                record.createdAt() == null ? Instant.now() : record.createdAt()))
+                .update();
     }
 
     public AdminCursorPage.CursorPage<AdminOperationLogResponse> operationLogPage(
@@ -79,7 +83,7 @@ public class AdminAuditRepository {
                 new AdminCursorPage.SortSpec(
                         "createdAt", "created_at", "operation_id", query.descending());
         return AuthCursorQueries.query(
-                jdbcTemplate,
+                jdbc,
                 BASE_SQL,
                 sort,
                 query.after(),
@@ -100,7 +104,7 @@ public class AdminAuditRepository {
     private AdminOperationLogResponse toResponse(ResultSet rs, int rowNum) throws SQLException {
         return new AdminOperationLogResponse(
                 rs.getLong("operation_id"),
-                JpaSqlOperations.getNullableLong(rs, "admin_user_id"),
+                JdbcRows.getNullableLong(rs, "admin_user_id"),
                 rs.getString("admin_username"),
                 splitRoles(rs.getString("admin_roles")),
                 rs.getString("service"),
@@ -109,13 +113,13 @@ public class AdminAuditRepository {
                 rs.getString("query_string"),
                 rs.getString("target_uri"),
                 rs.getString("request_body_sha256"),
-                JpaSqlOperations.getNullableInt(rs, "response_status"),
-                JpaSqlOperations.getNullableLong(rs, "duration_ms"),
+                JdbcRows.getNullableInt(rs, "response_status"),
+                JdbcRows.getNullableLong(rs, "duration_ms"),
                 rs.getBoolean("success"),
                 rs.getString("error_message"),
                 rs.getString("user_agent"),
                 rs.getString("ip_address"),
-                JpaSqlOperations.toInstant(rs, "created_at"));
+                JdbcRows.toInstant(rs, "created_at"));
     }
 
     private static List<String> splitRoles(String roles) {

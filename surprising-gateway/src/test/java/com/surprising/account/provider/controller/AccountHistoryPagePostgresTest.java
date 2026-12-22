@@ -9,7 +9,6 @@ import com.surprising.account.api.model.AccountApiModels.AccountType;
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.account.provider.repository.*;
 import com.surprising.account.provider.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,7 +32,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class AccountHistoryPagePostgresTest {
     final long first = 9007199254740993L;
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     AccountLedgerRepository basic;
     ProductLedgerRepository product;
@@ -46,11 +47,11 @@ class AccountHistoryPagePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "account_page_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -65,10 +66,11 @@ class AccountHistoryPagePostgresTest {
             int start = init.indexOf("CREATE TABLE IF NOT EXISTS " + table + " (");
             jdbc.execute(init.substring(start, init.indexOf("\n);", start) + 3));
         }
-        basic = spy(new AccountLedgerRepository(jdbc));
-        product = spy(new ProductLedgerRepository(jdbc));
-        transfers = spy(new ProductTransferRepository(jdbc));
-        adjustments = spy(new BalanceAdjustmentRepository(jdbc));
+        var sqlClient = JdbcClient.create(jdbc);
+        basic = spy(new AccountLedgerRepository(sqlClient));
+        product = spy(new ProductLedgerRepository(sqlClient));
+        transfers = spy(new ProductTransferRepository(sqlClient));
+        adjustments = spy(new BalanceAdjustmentRepository(sqlClient));
     }
 
     @AfterEach

@@ -1,11 +1,12 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.state.AuthStateSync;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -13,11 +14,11 @@ public class GatewayApiKeyRepository {
     private static final String COLS =
             "api_key_id, user_id, api_key, secret_ciphertext, label, permissions, ip_allowlist,"
                     + " status, created_at, revoked_at";
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
     private AuthStateSync authState;
 
-    public GatewayApiKeyRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public GatewayApiKeyRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     @Autowired(required = false)
@@ -35,31 +36,36 @@ public class GatewayApiKeyRepository {
             String ipAllowlist,
             Instant now) {
         ApiKeyRecord created =
-                jdbcTemplate.queryForObject(
-                        """
-                        INSERT INTO gateway_api_keys (api_key_id, user_id, api_key, secret_ciphertext, label, permissions, ip_allowlist, created_at)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING\
-                        """
-                                + " "
-                                + COLS,
-                        ApiKeyRecord.class,
-                        apiKeyId,
-                        userId,
-                        apiKey,
-                        secretCiphertext,
-                        label,
-                        permissions,
-                        ipAllowlist,
-                        now);
+                jdbc.sql(
+                                """
+                                INSERT INTO gateway_api_keys (api_key_id, user_id, api_key, secret_ciphertext, label, permissions, ip_allowlist, created_at)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING\
+                                """
+                                        + " "
+                                        + COLS)
+                        .params(
+                                apiKeyId,
+                                userId,
+                                apiKey,
+                                secretCiphertext,
+                                label,
+                                permissions,
+                                ipAllowlist,
+                                JdbcRows.timestamp(now))
+                        .query(JdbcRows.mapperFor(ApiKeyRecord.class))
+                        .single();
         if (authState != null) authState.apiKeyChanged(apiKey);
         return created;
     }
 
     public Optional<ApiKeyRecord> active(String apiKey) {
-        return jdbcTemplate.queryOptional(
-                "SELECT " + COLS + " FROM gateway_api_keys WHERE api_key = ? AND status = 'ACTIVE'",
-                ApiKeyRecord.class,
-                apiKey);
+        return jdbc.sql(
+                        "SELECT "
+                                + COLS
+                                + " FROM gateway_api_keys WHERE api_key = ? AND status = 'ACTIVE'")
+                .params(apiKey)
+                .query(JdbcRows.mapperFor(ApiKeyRecord.class))
+                .optional();
     }
 
     public List<ApiKeyRecord> list(long userId) {
@@ -68,13 +74,14 @@ public class GatewayApiKeyRepository {
 
     public List<ApiKeyRecord> listForUsers(List<Long> userIds) {
         if (Guards.isEmpty(userIds)) return List.of();
-        return jdbcTemplate.query(
-                "SELECT "
-                        + COLS
-                        + " FROM gateway_api_keys WHERE user_id = ANY(?) ORDER BY created_at DESC,"
-                        + " api_key_id DESC",
-                ApiKeyRecord.class,
-                (Object) userIds.toArray(Long[]::new));
+        return jdbc.sql(
+                        "SELECT "
+                                + COLS
+                                + " FROM gateway_api_keys WHERE user_id = ANY(?) ORDER BY"
+                                + " created_at DESC, api_key_id DESC")
+                .params((Object) userIds.toArray(Long[]::new))
+                .query(JdbcRows.mapperFor(ApiKeyRecord.class))
+                .list();
     }
 
     public boolean revoke(long userId, String apiKey, Instant now) {
@@ -84,13 +91,15 @@ public class GatewayApiKeyRepository {
     public boolean revokeForUsers(List<Long> userIds, String apiKey, Instant now) {
         if (Guards.isEmpty(userIds)) return false;
         boolean revoked =
-                jdbcTemplate.update(
-                                "UPDATE gateway_api_keys SET status = 'REVOKED', revoked_at = ?"
-                                        + " WHERE user_id = ANY(?) AND api_key = ? AND status ="
-                                        + " 'ACTIVE'",
-                                now,
-                                (Object) userIds.toArray(Long[]::new),
-                                apiKey)
+                jdbc.sql(
+                                        "UPDATE gateway_api_keys SET status = 'REVOKED', revoked_at"
+                                                + " = ? WHERE user_id = ANY(?) AND api_key = ? AND"
+                                                + " status = 'ACTIVE'")
+                                .params(
+                                        JdbcRows.timestamp(now),
+                                        (Object) userIds.toArray(Long[]::new),
+                                        apiKey)
+                                .update()
                         == 1;
         if (revoked && authState != null) authState.apiKeyChanged(apiKey);
         return revoked;
@@ -109,15 +118,17 @@ public class GatewayApiKeyRepository {
             String ipAllowlist) {
         if (Guards.isEmpty(userIds)) return false;
         boolean updated =
-                jdbcTemplate.update(
-                                "UPDATE gateway_api_keys SET label = ?, permissions = ?,"
-                                    + " ip_allowlist = ? WHERE user_id = ANY(?) AND api_key = ? AND"
-                                    + " status = 'ACTIVE'",
-                                label,
-                                permissions,
-                                ipAllowlist,
-                                (Object) userIds.toArray(Long[]::new),
-                                apiKey)
+                jdbc.sql(
+                                        "UPDATE gateway_api_keys SET label = ?, permissions = ?,"
+                                            + " ip_allowlist = ? WHERE user_id = ANY(?) AND api_key"
+                                            + " = ? AND status = 'ACTIVE'")
+                                .params(
+                                        label,
+                                        permissions,
+                                        ipAllowlist,
+                                        (Object) userIds.toArray(Long[]::new),
+                                        apiKey)
+                                .update()
                         == 1;
         if (updated && authState != null) authState.apiKeyChanged(apiKey);
         return updated;
@@ -125,14 +136,14 @@ public class GatewayApiKeyRepository {
 
     public Optional<ApiKeyRecord> findActiveForUsers(List<Long> userIds, String apiKey) {
         if (Guards.isEmpty(userIds) || Guards.isBlank(apiKey)) return Optional.empty();
-        return jdbcTemplate.queryOptional(
-                "SELECT "
-                        + COLS
-                        + " FROM gateway_api_keys WHERE user_id = ANY(?) AND api_key = ? AND status"
-                        + " = 'ACTIVE'",
-                ApiKeyRecord.class,
-                (Object) userIds.toArray(Long[]::new),
-                apiKey);
+        return jdbc.sql(
+                        "SELECT "
+                                + COLS
+                                + " FROM gateway_api_keys WHERE user_id = ANY(?) AND api_key = ?"
+                                + " AND status = 'ACTIVE'")
+                .params((Object) userIds.toArray(Long[]::new), apiKey)
+                .query(JdbcRows.mapperFor(ApiKeyRecord.class))
+                .optional();
     }
 
     public record ApiKeyRecord(

@@ -1,10 +1,11 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.AdminCursorPage;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code gateway_support_ticket_notes} 表。 */
@@ -14,16 +15,16 @@ public class SupportTicketNoteRepository {
             List.of(
                     new AdminCursorPage.SortSpec("createdAt", "created_at", "note_id", false),
                     new AdminCursorPage.SortSpec("createdAt", "created_at", "note_id", true));
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public SupportTicketNoteRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public SupportTicketNoteRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public CursorPage<SupportTicketNote> notesPage(long ticketId, AuthPageQuery pageQuery) {
         var page =
                 AuthCursorQueries.query(
-                        jdbcTemplate,
+                        jdbc,
                         "SELECT * FROM gateway_support_ticket_notes WHERE ticket_id = ?",
                         AuthCursorQueries.resolveSort(NOTE_SORTS, pageQuery),
                         pageQuery.after(),
@@ -43,15 +44,12 @@ public class SupportTicketNoteRepository {
             String visibility,
             String body,
             Instant now) {
-        return jdbcTemplate.queryForObject(
-                "INSERT INTO gateway_support_ticket_notes (ticket_id, admin_user_id, note_type,"
-                        + " visibility, body, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING *",
-                SupportTicketNote.class,
-                ticketId,
-                adminUserId,
-                noteType,
-                visibility,
-                body,
-                now);
+        return jdbc.sql(
+                        "INSERT INTO gateway_support_ticket_notes (ticket_id, admin_user_id,"
+                            + " note_type, visibility, body, created_at) VALUES (?, ?, ?, ?, ?, ?)"
+                            + " RETURNING *")
+                .params(ticketId, adminUserId, noteType, visibility, body, JdbcRows.timestamp(now))
+                .query(JdbcRows.mapperFor(SupportTicketNote.class))
+                .single();
     }
 }

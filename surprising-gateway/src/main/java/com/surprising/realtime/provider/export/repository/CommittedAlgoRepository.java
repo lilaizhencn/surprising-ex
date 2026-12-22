@@ -2,10 +2,10 @@ package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.util.Collection;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问core_algo_order_projection；批量按导出序列与版本 CAS 幂等更新。 */
@@ -16,15 +16,15 @@ import org.springframework.stereotype.Repository;
         havingValue = "true",
         matchIfMissing = true)
 public class CommittedAlgoRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcTemplate batches;
 
-    public CommittedAlgoRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public CommittedAlgoRepository(JdbcTemplate batches) {
+        this.batches = batches;
     }
 
     public void persist(ProductLine product, Collection<CoreAlgoOrderView> values, long sequence) {
         if (values.isEmpty()) return;
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 """
                 INSERT INTO trading_algo_orders(product_line,algo_order_id,user_id,client_algo_order_id,
                   instrument_id,status_code,created_at_epoch_ms,updated_at_epoch_ms,revision,export_sequence,raw_algo_state)

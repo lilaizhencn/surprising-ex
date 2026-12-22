@@ -2,22 +2,23 @@ package com.surprising.trading.order.repository;
 
 import com.surprising.aeron.protocol.CoreAlgoOrderCodec;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreAlgoOrderView;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** User algo reads use only the latest state produced by realtime committed Archive replay. */
 @Repository
 public class AlgoOrderProjectionRepository {
     private static final String ORDER_BY = "created_at_epoch_ms DESC,algo_order_id DESC";
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public AlgoOrderProjectionRepository(JpaSqlOperations jdbc) {
+    public AlgoOrderProjectionRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -60,7 +61,10 @@ public class AlgoOrderProjectionRepository {
 
     private List<CoreAlgoOrderView> query(String sql, Object... values) {
         try {
-            return jdbc.query(sql + " ORDER BY " + ORDER_BY, this::decode, values);
+            return jdbc.sql(sql + " ORDER BY " + ORDER_BY)
+                    .params(JdbcRows.parameters(values))
+                    .query(this::decode)
+                    .list();
         } catch (DataAccessException unavailable) {
             throw new ReadViewUnavailableException("ALGO_READ_VIEW_UNAVAILABLE", unavailable);
         }

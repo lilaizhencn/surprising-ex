@@ -10,7 +10,6 @@ import com.surprising.account.provider.service.AccountCommandGateway;
 import com.surprising.gateway.c2c.repository.C2cFundsRepository;
 import com.surprising.gateway.c2c.service.C2cFundService;
 import com.surprising.gateway.provider.product.GatewayProductServices;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.util.List;
 import java.util.UUID;
@@ -20,10 +19,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class C2cFundsPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private C2cDatabaseFixture database;
     private C2cFundsRepository repository;
     private AccountCommandGateway accounts;
@@ -34,7 +35,7 @@ class C2cFundsPostgresTest {
     void setup() throws Exception {
         database = new C2cDatabaseFixture();
         jdbc = database.jdbc;
-        repository = new C2cFundsRepository(jdbc);
+        repository = new C2cFundsRepository(JdbcClient.create(jdbc));
         accounts = mock(AccountCommandGateway.class);
         products = mock(GatewayProductServices.class);
         when(products.service(ProductLine.SPOT, AccountCommandGateway.class)).thenReturn(accounts);
@@ -61,7 +62,9 @@ class C2cFundsPostgresTest {
         verify(accounts, never()).transferIn(any());
         var restarted =
                 new C2cFundService(
-                        new C2cFundsRepository(jdbc), products, C2cDatabaseFixture.markets(jdbc));
+                        new C2cFundsRepository(JdbcClient.create(jdbc)),
+                        products,
+                        C2cDatabaseFixture.markets(jdbc));
         assertThat(restarted.resume(intent.id()).status()).isEqualTo("APPLIED");
         var commands = org.mockito.ArgumentCaptor.forClass(ProductTransferOperationRequest.class);
         verify(accounts, times(2)).transferOut(commands.capture());

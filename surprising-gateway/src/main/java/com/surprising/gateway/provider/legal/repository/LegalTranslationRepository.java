@@ -1,9 +1,9 @@
 package com.surprising.gateway.provider.legal.repository;
 
 import com.surprising.gateway.provider.legal.model.LegalModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.util.List;
-import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -11,15 +11,17 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class LegalTranslationRepository {
-    private final JpaSqlOperations jpa;
+    private final JdbcClient jdbc;
+    private final JdbcTemplate batches;
 
-    public LegalTranslationRepository(JpaSqlOperations jpa) {
-        this.jpa = jpa;
+    public LegalTranslationRepository(JdbcTemplate batches) {
+        this.batches = batches;
+        this.jdbc = JdbcClient.create(batches);
     }
 
     public void replace(long id, List<Translation> translations) {
-        jpa.update("DELETE FROM gateway_legal_translations WHERE revision_id=?", id);
-        jpa.batchUpdate(
+        jdbc.sql("DELETE FROM gateway_legal_translations WHERE revision_id=?").params(id).update();
+        batches.batchUpdate(
                 "INSERT INTO gateway_legal_translations(revision_id,locale,title,body_html) VALUES"
                         + " (?,?,?,?)",
                 translations.stream()
@@ -29,26 +31,27 @@ public class LegalTranslationRepository {
 
     public List<TranslationRow> findFor(List<Long> ids) {
         if (ids.isEmpty()) return List.of();
-        return jpa.query(
-                "SELECT * FROM gateway_legal_translations WHERE revision_id IN (:ids) ORDER BY"
-                        + " revision_id,locale",
-                Map.of("ids", ids),
-                (rs, n) ->
+        return jdbc.sql(
+                        "SELECT * FROM gateway_legal_translations WHERE revision_id IN (:ids) ORDER"
+                                + " BY revision_id,locale")
+                .param("ids", ids)
+                .query((rs, n) ->
                         new TranslationRow(
                                 rs.getLong("revision_id"),
                                 new Translation(
                                         rs.getString("locale"),
                                         rs.getString("title"),
-                                        rs.getString("body_html"))));
+                                        rs.getString("body_html"))))
+                .list();
     }
 
     public boolean hasLocale(long id, String locale) {
         return Boolean.TRUE.equals(
-                jpa.queryForObject(
-                        "SELECT EXISTS(SELECT 1 FROM gateway_legal_translations WHERE revision_id=?"
-                                + " AND locale=?)",
-                        Boolean.class,
-                        id,
-                        locale));
+                jdbc.sql(
+                                "SELECT EXISTS(SELECT 1 FROM gateway_legal_translations WHERE"
+                                        + " revision_id=? AND locale=?)")
+                        .params(id, locale)
+                        .query(Boolean.class)
+                        .single());
     }
 }

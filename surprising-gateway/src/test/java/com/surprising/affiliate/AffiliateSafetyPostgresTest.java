@@ -504,7 +504,9 @@ class AffiliateSafetyPostgresTest {
     @Test
     void affiliateQueryDeadlineDoesNotChangeOtherGatewayQueries() {
         var affiliate =
-                f.context.getBean(com.surprising.affiliate.config.AffiliateDatabase.class).jdbc();
+                f.context
+                        .getBean(com.surprising.affiliate.config.AffiliateDatabase.class)
+                        .template();
         assertThat(f.jdbc.getQueryTimeout()).isEqualTo(-1);
         assertThat(affiliate.getQueryTimeout()).isEqualTo(2);
         Assertions.assertTimeout(

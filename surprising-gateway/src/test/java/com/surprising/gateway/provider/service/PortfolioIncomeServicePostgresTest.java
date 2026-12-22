@@ -7,7 +7,6 @@ import com.surprising.gateway.provider.model.PortfolioIncomeRows.Cut;
 import com.surprising.gateway.provider.repository.PortfolioIncomeCutoffRepository;
 import com.surprising.gateway.provider.repository.PortfolioIncomeFlowRepository;
 import com.surprising.gateway.provider.repository.PortfolioIncomeSpotPriceRepository;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.PortfolioIncomePeriod;
 import java.math.BigDecimal;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -32,7 +33,7 @@ class PortfolioIncomeServicePostgresTest {
     private static final long NOW = Instant.parse("2026-10-20T04:00:30Z").toEpochMilli();
     private static final long OPEN = PortfolioIncomePeriod.dayStart(NOW);
     private static final long CURRENT = PortfolioIncomePeriod.minuteStart(NOW);
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private PortfolioIncomeService service;
     private String schema;
 
@@ -41,12 +42,11 @@ class PortfolioIncomeServicePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "portfolio_reader_it_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -79,12 +79,13 @@ class PortfolioIncomeServicePostgresTest {
             cut(product, OPEN, 100, 10, true);
             cut(product, CURRENT, 300, 30, false);
         }
+        var sqlClient = JdbcClient.create(jdbc);
         service =
                 new PortfolioIncomeService(
-                        new PortfolioIncomeCutoffRepository(jdbc),
-                        new PortfolioIncomeFlowRepository(jdbc),
-                        new PortfolioIncomeSpotPriceRepository(jdbc),
-                        new AssetRepository(jdbc),
+                        new PortfolioIncomeCutoffRepository(sqlClient),
+                        new PortfolioIncomeFlowRepository(sqlClient),
+                        new PortfolioIncomeSpotPriceRepository(sqlClient),
+                        new AssetRepository(sqlClient),
                         Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC));
     }
 
@@ -99,8 +100,9 @@ class PortfolioIncomeServicePostgresTest {
         equity(ProductLine.SPOT, CURRENT, 7, "USDT", "100000000");
         var cutRead = new CountDownLatch(1);
         var continueReading = new CountDownLatch(1);
+        var sqlClient = JdbcClient.create(jdbc);
         var cuts =
-                new PortfolioIncomeCutoffRepository(jdbc) {
+                new PortfolioIncomeCutoffRepository(sqlClient) {
                     @Override
                     public java.util.List<Cut> cuts(
                             long user, long opening, long oldest, long newest) {
@@ -127,9 +129,9 @@ class PortfolioIncomeServicePostgresTest {
                     () ->
                             new PortfolioIncomeService(
                                     cuts,
-                                    new PortfolioIncomeFlowRepository(jdbc),
-                                    new PortfolioIncomeSpotPriceRepository(jdbc),
-                                    new AssetRepository(jdbc),
+                                    new PortfolioIncomeFlowRepository(sqlClient),
+                                    new PortfolioIncomeSpotPriceRepository(sqlClient),
+                                    new AssetRepository(sqlClient),
                                     Clock.fixed(Instant.ofEpochMilli(NOW), ZoneOffset.UTC)));
             context.refresh();
             var reader = context.getBean(PortfolioIncomeService.class);

@@ -2,21 +2,23 @@ package com.surprising.trading.trigger.repository;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreTriggerOrderStatus;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** Reads realtime committed trigger facts with their documented initialization association. */
 @Repository
 public class TriggerOrderProjectionRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public TriggerOrderProjectionRepository(JpaSqlOperations jdbc) {
+    public TriggerOrderProjectionRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -141,10 +143,10 @@ public class TriggerOrderProjectionRepository {
     }
 
     private <T> List<T> readAssociated(
-            String sql,
-            String orderBy,
-            com.surprising.jpa.JpaSqlOperations.RowMapper<T> mapper,
-            Object... values) {
-        return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);
+            String sql, String orderBy, RowMapper<T> mapper, Object... values) {
+        return jdbc.sql(sql + " ORDER BY " + orderBy)
+                .params(JdbcRows.parameters(values))
+                .query(mapper)
+                .list();
     }
 }

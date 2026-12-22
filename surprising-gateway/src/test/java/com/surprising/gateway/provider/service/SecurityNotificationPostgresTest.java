@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.surprising.gateway.provider.auth.client.EmailMessageSender;
 import com.surprising.gateway.provider.auth.repository.MfaRecoveryRepository.RecoveryRequest;
 import com.surprising.gateway.provider.repository.SecurityEmailNotificationRepository;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -30,8 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class SecurityNotificationPostgresTest {
-    private JpaSqlOperations admin;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate admin;
+    private JdbcTemplate jdbc;
     private String schema;
     private TransactionTemplate transactions;
     private SecurityEmailNotificationRepository repository;
@@ -43,7 +44,7 @@ class SecurityNotificationPostgresTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "security_notification_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -51,7 +52,7 @@ class SecurityNotificationPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(source));
         for (String statement :
                 Files.readString(
@@ -60,7 +61,7 @@ class SecurityNotificationPostgresTest {
                         .split(";")) {
             if (!statement.isBlank()) jdbc.execute(statement);
         }
-        repository = new SecurityEmailNotificationRepository(jdbc);
+        repository = new SecurityEmailNotificationRepository(JdbcClient.create(jdbc));
         notifications =
                 new SecurityNotificationService(
                         repository,
@@ -155,7 +156,7 @@ class SecurityNotificationPostgresTest {
                         + " second'");
 
         new SecurityNotificationService(
-                        new SecurityEmailNotificationRepository(jdbc),
+                        new SecurityEmailNotificationRepository(JdbcClient.create(jdbc)),
                         (recipient, subject, body) -> delivered.add(subject))
                 .deliverDue();
 

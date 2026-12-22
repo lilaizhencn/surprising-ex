@@ -1,7 +1,7 @@
 package com.surprising.liquidation.provider.repository;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.liquidation.provider.model.CoreLiquidationProjection;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.trading.api.utils.Guards;
@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -18,7 +20,7 @@ public class CoreLiquidationProjectionRepository {
                 + " signed_quantity_steps, close_quantity_steps, execution_price_ticks,"
                 + " liquidation_fee_rate_ppm, liquidation_fee_units, status, updated_at_epoch_ms"
                 + " FROM trading_liquidations WHERE product_line = ?";
-    private static final JpaSqlOperations.RowMapper<CoreLiquidationProjection> ROW_MAPPER =
+    private static final RowMapper<CoreLiquidationProjection> ROW_MAPPER =
             (rs, n) ->
                     new CoreLiquidationProjection(
                             rs.getLong("liquidation_id"),
@@ -34,10 +36,10 @@ public class CoreLiquidationProjectionRepository {
                             rs.getLong("liquidation_fee_units"),
                             rs.getString("status"),
                             Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms")));
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public CoreLiquidationProjectionRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public CoreLiquidationProjectionRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public ProjectionPage page(
@@ -103,7 +105,10 @@ public class CoreLiquidationProjectionRepository {
     private List<CoreLiquidationProjection> readAssociated(
             String sql, String orderBy, Object... values) {
         try {
-            return jdbcTemplate.query(sql + " ORDER BY " + orderBy, ROW_MAPPER, values);
+            return jdbc.sql(sql + " ORDER BY " + orderBy)
+                    .params(JdbcRows.parameters(values))
+                    .query(ROW_MAPPER)
+                    .list();
         } catch (DataAccessException failure) {
             throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_UNAVAILABLE", failure);
         } catch (IllegalArgumentException invalid) {

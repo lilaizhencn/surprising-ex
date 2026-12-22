@@ -13,13 +13,14 @@ import com.surprising.gateway.provider.model.*;
 import com.surprising.gateway.provider.model.GatewayModels.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.ProductTransferService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -31,7 +32,7 @@ class AffiliatePostgresTest {
     @EnableTransactionManagement
     static class Transactions {}
 
-    JpaSqlOperations admin, jdbc;
+    JdbcTemplate admin, jdbc;
     String schema;
     AnnotationConfigApplicationContext context;
     AffiliateService service;
@@ -45,7 +46,7 @@ class AffiliatePostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "affiliate_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -54,7 +55,7 @@ class AffiliatePostgresTest {
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
                                 password));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         manager = new DataSourceTransactionManager(source);
         jdbc.execute(
                 "CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY,status TEXT NOT NULL DEFAULT"
@@ -79,7 +80,8 @@ class AffiliatePostgresTest {
         for (long id = 1; id <= 10; id++)
             jdbc.update("INSERT INTO gateway_users(user_id) VALUES(?)", id);
         context = new AnnotationConfigApplicationContext();
-        context.registerBean(JpaSqlOperations.class, () -> jdbc);
+        context.registerBean(JdbcTemplate.class, () -> jdbc);
+        context.registerBean(JdbcClient.class, () -> JdbcClient.create(jdbc));
         context.registerBean(DataSourceTransactionManager.class, () -> manager);
         context.register(
                 Transactions.class,

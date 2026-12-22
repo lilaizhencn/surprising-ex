@@ -1,6 +1,6 @@
 package com.surprising.trading.order.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.InstrumentIds;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
@@ -12,14 +12,16 @@ import com.surprising.trading.order.utils.TradeReadCursors;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** User fills and admin history read the realtime-owned committed execution table only. */
 @Repository
 public class TradeProjectionRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
 
-    public TradeProjectionRepository(JpaSqlOperations jdbc) {
+    public TradeProjectionRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -247,21 +249,24 @@ public class TradeProjectionRepository {
 
     public long sumUserVolumeUsdSince(long userId, long sinceEpochMs) {
         Number sum =
-                jdbc.queryForObject(
-                        "SELECT COALESCE(SUM((price_ticks::numeric * quantity_steps::numeric) /"
-                                + " 10000.0), 0) FROM trading_trades WHERE (taker_user_id = ? OR"
-                                + " maker_user_id = ?) AND occurred_at_epoch_ms >= ?",
-                        Number.class,
-                        userId,
-                        userId,
-                        sinceEpochMs);
+                jdbc.sql(
+                                "SELECT COALESCE(SUM((price_ticks::numeric *"
+                                    + " quantity_steps::numeric) / 10000.0), 0) FROM trading_trades"
+                                    + " WHERE (taker_user_id = ? OR maker_user_id = ?) AND"
+                                    + " occurred_at_epoch_ms >= ?")
+                        .params(userId, userId, sinceEpochMs)
+                        .query(JdbcRows.mapperFor(Number.class))
+                        .single();
         return sum != null ? sum.longValue() : 0L;
     }
 
     private <T> List<T> readAssociated(
-            String sql, String orderBy, JpaSqlOperations.RowMapper<T> mapper, Object... values) {
+            String sql, String orderBy, RowMapper<T> mapper, Object... values) {
         try {
-            return jdbc.query(sql + " ORDER BY " + orderBy, mapper, values);
+            return jdbc.sql(sql + " ORDER BY " + orderBy)
+                    .params(JdbcRows.parameters(values))
+                    .query(mapper)
+                    .list();
         } catch (DataAccessException unavailable) {
             throw new ReadViewUnavailableException("TRADE_READ_VIEW_UNAVAILABLE", unavailable);
         }

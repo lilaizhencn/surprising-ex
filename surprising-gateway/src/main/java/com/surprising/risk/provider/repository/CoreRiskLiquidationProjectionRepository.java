@@ -1,6 +1,6 @@
 package com.surprising.risk.provider.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
 import com.surprising.risk.api.model.RiskApiModels.*;
@@ -9,16 +9,16 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class CoreRiskLiquidationProjectionRepository {
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
     private final ProductLine productLine;
 
-    public CoreRiskLiquidationProjectionRepository(
-            JpaSqlOperations jdbcTemplate, RiskProperties properties) {
-        this.jdbcTemplate = jdbcTemplate;
+    public CoreRiskLiquidationProjectionRepository(JdbcClient jdbc, RiskProperties properties) {
+        this.jdbc = jdbc;
         this.productLine = properties.getProductLine();
     }
 
@@ -43,9 +43,9 @@ public class CoreRiskLiquidationProjectionRepository {
                         + (descending ? "DESC" : "ASC")
                         + " LIMIT ?";
         try {
-            return jdbcTemplate.query(
-                    sql,
-                    (rs, rowNum) ->
+            return jdbc.sql(sql)
+                    .params(JdbcRows.enumName(productLine), cursor, limit)
+                    .query((rs, rowNum) ->
                             new LiquidationCandidateResponse(
                                     rs.getLong("liquidation_id"),
                                     null,
@@ -61,10 +61,8 @@ public class CoreRiskLiquidationProjectionRepository {
                                     null,
                                     null,
                                     mapStatus(rs.getString("status")),
-                                    Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))),
-                    productLine,
-                    cursor,
-                    limit);
+                                    Instant.ofEpochMilli(rs.getLong("updated_at_epoch_ms"))))
+                    .list();
         } catch (DataAccessException failure) {
             throw new ReadViewUnavailableException("LIQUIDATION_READ_VIEW_UNAVAILABLE", failure);
         } catch (IllegalArgumentException invalid) {

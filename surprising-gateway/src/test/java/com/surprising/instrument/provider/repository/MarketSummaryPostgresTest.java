@@ -3,11 +3,12 @@ package com.surprising.instrument.provider.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.instrument.provider.service.MarketSummaryService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,7 +22,7 @@ class MarketSummaryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         new TransactionTemplate(new DataSourceTransactionManager(source))
                 .executeWithoutResult(tx -> {
                     tx.setRollbackOnly();
@@ -42,8 +43,7 @@ class MarketSummaryPostgresTest {
                             String.valueOf(id));
                     var service =
                             new MarketSummaryService(
-                                    new MarketSummaryRepository(
-                                            JpaSqlOperations.forDataSource(source)));
+                                    new MarketSummaryRepository(JdbcClient.create(source)));
                     var active =
                             service.summaries(
                                             com.surprising.product.api.ProductLine.SPOT,
@@ -73,7 +73,7 @@ class MarketSummaryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         new TransactionTemplate(new DataSourceTransactionManager(source))
                 .executeWithoutResult(tx -> {
                     tx.setRollbackOnly();
@@ -92,8 +92,7 @@ class MarketSummaryPostgresTest {
                             """);
                     var service =
                             new MarketSummaryService(
-                                    new MarketSummaryRepository(
-                                            JpaSqlOperations.forDataSource(source)));
+                                    new MarketSummaryRepository(JdbcClient.create(source)));
                     var results =
                             service.summaries(
                                     com.surprising.product.api.ProductLine.SPOT,

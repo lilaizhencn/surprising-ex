@@ -1,11 +1,13 @@
 package com.surprising.realtime.provider.export.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.model.CommittedProjectionRows.ExecutionWrite;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 仅访问trading_trades；幂等写入已提交成交事实，不阻塞行情导出。 */
@@ -16,15 +18,17 @@ import org.springframework.stereotype.Repository;
         havingValue = "true",
         matchIfMissing = true)
 public class CommittedExecutionRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
+    private final JdbcTemplate batches;
 
-    public CommittedExecutionRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public CommittedExecutionRepository(JdbcTemplate batches) {
+        this.batches = batches;
+        this.jdbc = JdbcClient.create(batches);
     }
 
     public void persistExecutions(ProductLine product, List<ExecutionWrite> writes) {
         if (writes.isEmpty()) return;
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 """
                 INSERT INTO trading_trades(product_line,trade_id,export_sequence,execution_index,taker_order_id,maker_order_id,
                   taker_user_id,maker_user_id,instrument_id,taker_side,taker_position_side,maker_position_side,
@@ -55,39 +59,41 @@ public class CommittedExecutionRepository {
     }
 
     public List<Map<String, Object>> symbolTrades(ProductLine product, long from, long position) {
-        return jdbc.queryForList(
-                "SELECT instrument_id AS \"instrumentId\",count(*) AS"
-                        + " trades,max(occurred_at_epoch_ms) AS \"lastTradeEpochMs\" FROM"
-                        + " trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND"
-                        + " export_sequence<=? GROUP BY instrument_id",
-                product,
-                from,
-                position);
+        return jdbc.sql(
+                        "SELECT instrument_id AS \"instrumentId\",count(*) AS"
+                            + " trades,max(occurred_at_epoch_ms) AS \"lastTradeEpochMs\" FROM"
+                            + " trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND"
+                            + " export_sequence<=? GROUP BY instrument_id")
+                .params(JdbcRows.enumName(product), from, position)
+                .query()
+                .listOfRows();
     }
 
     public long participants(ProductLine product, long from, long position) {
-        return jdbc.queryForObject(
-                "SELECT count(*) FROM (SELECT taker_user_id FROM trading_trades WHERE"
-                        + " product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=? UNION"
-                        + " SELECT maker_user_id FROM trading_trades WHERE product_line=? AND"
-                        + " occurred_at_epoch_ms>=? AND export_sequence<=?) participants",
-                Long.class,
-                product,
-                from,
-                position,
-                product,
-                from,
-                position);
+        return jdbc.sql(
+                        "SELECT count(*) FROM (SELECT taker_user_id FROM trading_trades WHERE"
+                            + " product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=?"
+                            + " UNION SELECT maker_user_id FROM trading_trades WHERE product_line=?"
+                            + " AND occurred_at_epoch_ms>=? AND export_sequence<=?) participants")
+                .params(
+                        JdbcRows.enumName(product),
+                        from,
+                        position,
+                        JdbcRows.enumName(product),
+                        from,
+                        position)
+                .query(Long.class)
+                .single();
     }
 
     public List<Map<String, Object>> lastPrices(ProductLine product, long from, long position) {
-        return jdbc.queryForList(
-                "SELECT DISTINCT ON (instrument_id) instrument_id,price_ticks FROM trading_trades"
-                        + " WHERE product_line=? AND occurred_at_epoch_ms>=? AND export_sequence<=?"
-                        + " ORDER BY instrument_id,occurred_at_epoch_ms DESC,export_sequence"
-                        + " DESC,execution_index DESC",
-                product,
-                from,
-                position);
+        return jdbc.sql(
+                        "SELECT DISTINCT ON (instrument_id) instrument_id,price_ticks FROM"
+                            + " trading_trades WHERE product_line=? AND occurred_at_epoch_ms>=? AND"
+                            + " export_sequence<=? ORDER BY instrument_id,occurred_at_epoch_ms"
+                            + " DESC,export_sequence DESC,execution_index DESC")
+                .params(JdbcRows.enumName(product), from, position)
+                .query()
+                .listOfRows();
     }
 }

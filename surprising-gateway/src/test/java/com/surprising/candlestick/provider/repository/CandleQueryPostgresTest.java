@@ -2,10 +2,11 @@ package com.surprising.candlestick.provider.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -20,7 +21,7 @@ class CandleQueryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         new TransactionTemplate(new DataSourceTransactionManager(source))
                 .executeWithoutResult(tx -> {
                     tx.setRollbackOnly();
@@ -35,7 +36,7 @@ class CandleQueryPostgresTest {
                             period.closeTime(period.floor(open)).isAfter(now));
                     new PostgresCandleSink(jdbc)
                             .upsertBatch(java.util.List.of(minute(open, 2, "110", "3")));
-                    var repository = new CandleQueryRepository(jdbc);
+                    var repository = new CandleQueryRepository(JdbcClient.create(jdbc));
                     var service =
                             new com.surprising.candlestick.provider.service.CandleQueryService(
                                     repository,
@@ -67,7 +68,7 @@ class CandleQueryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         new TransactionTemplate(new DataSourceTransactionManager(source))
                 .executeWithoutResult(tx -> {
                     tx.setRollbackOnly();
@@ -79,7 +80,7 @@ class CandleQueryPostgresTest {
                     sink.upsertBatch(java.util.List.of(revised));
                     sink.upsertBatch(java.util.List.of(old));
                     sink.upsertBatch(java.util.List.of(revised));
-                    var query = new CandleQueryRepository(jdbc);
+                    var query = new CandleQueryRepository(JdbcClient.create(jdbc));
                     for (String period : java.util.List.of("1m", "5m", "15m", "1h", "1d", "1w")) {
                         var row = query.findLatest("2147483598", period).orElseThrow();
                         assertThat(row.closePrice()).isEqualByComparingTo("110");
@@ -96,7 +97,7 @@ class CandleQueryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         new TransactionTemplate(new DataSourceTransactionManager(source))
                 .executeWithoutResult(tx -> {
                     tx.setRollbackOnly();
@@ -109,7 +110,7 @@ class CandleQueryPostgresTest {
                     var sink = new PostgresCandleSink(jdbc);
                     sink.upsertBatch(java.util.List.of(old, revised, old, revised));
                     var row =
-                            new CandleQueryRepository(jdbc)
+                            new CandleQueryRepository(JdbcClient.create(jdbc))
                                     .findLatest("2147483598", "1m")
                                     .orElseThrow();
                     assertThat(row.tradeCount()).isEqualTo(3);
@@ -151,7 +152,7 @@ class CandleQueryPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         new TransactionTemplate(new DataSourceTransactionManager(source))
                 .executeWithoutResult(tx -> {
                     tx.setRollbackOnly();
@@ -163,7 +164,7 @@ class CandleQueryPostgresTest {
                                    ('2147483600','1m','2026-01-01 00:01Z','2026-01-01 00:02Z',101,103,100,102,3,306,1,'CLOSED',now()),
                                    ('2147483601','1m','2026-01-01 00:01Z','2026-01-01 00:02Z',900,903,899,902,8,7216,1,'CLOSED',now())
                             """);
-                    var repository = new CandleQueryRepository(jdbc);
+                    var repository = new CandleQueryRepository(JdbcClient.create(jdbc));
                     var from = Instant.parse("2026-01-01T00:00:00Z");
                     var to = Instant.parse("2026-01-01T00:15:00Z");
                     var minutes = repository.findRange("2147483600", "1m", from, to, 1441);

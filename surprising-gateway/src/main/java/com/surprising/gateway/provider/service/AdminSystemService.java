@@ -6,13 +6,14 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.config.GatewayProperties.BackendRoute;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.model.GatewayModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /** 执行后台系统路由汇总和服务健康探测。 */
@@ -22,11 +23,11 @@ public class AdminSystemService {
     private final AuthService authService;
     private final GatewayProperties properties;
     private final SystemHealthClient healthClient;
-    private JpaSqlOperations jdbcTemplate;
+    private JdbcClient jdbc;
 
     @Autowired(required = false)
-    public void setJdbcTemplate(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public void setJdbcClient(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public SystemRoutesResponse routes(String authorization) {
@@ -142,15 +143,21 @@ public class AdminSystemService {
                         "SELECT COALESCE(SUM(usdt_value), 0) FROM gateway_wallet_withdrawals WHERE"
                                 + " status NOT IN ('REJECTED', 'REFUNDED')");
         Map<String, long[]> countsByLine = new LinkedHashMap<>();
-        if (jdbcTemplate != null) {
-            jdbcTemplate.query(
-                    "SELECT product_line, count(*) AS total_cnt, count(*) FILTER (WHERE status ="
-                            + " 'TRADING') AS trading_cnt FROM instruments GROUP BY product_line",
-                    rs -> {
-                        countsByLine.put(
-                                rs.getString("product_line"),
-                                new long[] {rs.getLong("total_cnt"), rs.getLong("trading_cnt")});
-                    });
+        if (jdbc != null) {
+            jdbc.sql(
+                            "SELECT product_line, count(*) AS total_cnt, count(*) FILTER (WHERE"
+                                + " status = 'TRADING') AS trading_cnt FROM instruments GROUP BY"
+                                + " product_line")
+                    .query(
+                            (RowCallbackHandler)
+                                    rs -> {
+                                        countsByLine.put(
+                                                rs.getString("product_line"),
+                                                new long[] {
+                                                    rs.getLong("total_cnt"),
+                                                    rs.getLong("trading_cnt")
+                                                });
+                                    });
         }
         List<String> allLines =
                 List.of(
@@ -181,18 +188,18 @@ public class AdminSystemService {
     }
 
     private long queryLong(String sql) {
-        if (jdbcTemplate == null) {
+        if (jdbc == null) {
             return 0L;
         }
-        Long value = jdbcTemplate.queryForObject(sql, Long.class);
+        Long value = jdbc.sql(sql).query(Long.class).single();
         return value != null ? value : 0L;
     }
 
     private BigDecimal queryDecimal(String sql) {
-        if (jdbcTemplate == null) {
+        if (jdbc == null) {
             return BigDecimal.ZERO;
         }
-        BigDecimal value = jdbcTemplate.queryForObject(sql, BigDecimal.class);
+        BigDecimal value = jdbc.sql(sql).query(BigDecimal.class).single();
         return Objects.requireNonNullElse(value, BigDecimal.ZERO);
     }
 

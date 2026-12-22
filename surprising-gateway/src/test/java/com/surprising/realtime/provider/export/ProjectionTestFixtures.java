@@ -1,8 +1,9 @@
 package com.surprising.realtime.provider.export;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.realtime.provider.export.repository.*;
 import com.surprising.realtime.provider.export.service.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -11,8 +12,9 @@ final class ProjectionTestFixtures {
     private ProjectionTestFixtures() {}
 
     static CommittedOrderProjectionService orders(
-            JpaSqlOperations jdbc, PlatformTransactionManager manager) {
+            JdbcTemplate jdbc, PlatformTransactionManager manager) {
         var transaction = new TransactionTemplate(manager);
+        var sqlClient = JdbcClient.create(jdbc);
         return new CommittedOrderProjectionService(
                 transaction,
                 new CommittedOrderRepository(jdbc),
@@ -20,40 +22,42 @@ final class ProjectionTestFixtures {
                 new CommittedTriggerRepository(jdbc),
                 new CommittedLiquidationRepository(jdbc),
                 new CommittedCommandResultRepository(jdbc),
-                new ProjectionWatermarkRepository(jdbc),
-                new MarketMakerProjectionAccountsRepository(jdbc),
-                new CommittedDeliveryLedgerRepository(jdbc),
-                new CommittedFundingPageRepository(jdbc),
+                new ProjectionWatermarkRepository(sqlClient),
+                new MarketMakerProjectionAccountsRepository(sqlClient),
+                new CommittedDeliveryLedgerRepository(sqlClient),
+                new CommittedFundingPageRepository(sqlClient),
                 new CommittedFundingPaymentRepository(jdbc),
-                new CommittedFundingSettlementRepository(jdbc),
+                new CommittedFundingSettlementRepository(sqlClient),
                 statistics(jdbc, transaction),
                 portfolio(jdbc, transaction),
                 algos(jdbc, transaction),
-                new CommittedFeeRepository(jdbc));
+                new CommittedFeeRepository(sqlClient));
     }
 
     static CommittedTradingStatisticsService statistics(
-            JpaSqlOperations jdbc, TransactionTemplate transaction) {
+            JdbcTemplate jdbc, TransactionTemplate transaction) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new CommittedTradingStatisticsService(
-                new StatisticsCursorRepository(jdbc),
+                new StatisticsCursorRepository(sqlClient),
                 new CommandStatisticsRepository(jdbc),
-                new StatisticsSnapshotRepository(jdbc),
+                new StatisticsSnapshotRepository(sqlClient),
                 new CommittedExecutionRepository(jdbc),
                 transaction);
     }
 
     static CommittedPortfolioHistoryService portfolio(
-            JpaSqlOperations jdbc, TransactionTemplate transaction) {
+            JdbcTemplate jdbc, TransactionTemplate transaction) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new CommittedPortfolioHistoryService(
-                new PortfolioCutoffRepository(jdbc),
+                new PortfolioCutoffRepository(sqlClient),
                 new PortfolioCashFlowRepository(jdbc),
                 new PortfolioEquityRepository(jdbc),
-                new CommittedBalanceAdjustmentRepository(jdbc),
+                new CommittedBalanceAdjustmentRepository(sqlClient),
                 transaction);
     }
 
     static CommittedAlgoProjectionService algos(
-            JpaSqlOperations jdbc, TransactionTemplate transaction) {
+            JdbcTemplate jdbc, TransactionTemplate transaction) {
         return new CommittedAlgoProjectionService(new CommittedAlgoRepository(jdbc), transaction);
     }
 }

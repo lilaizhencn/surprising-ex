@@ -4,18 +4,20 @@ import com.surprising.adl.api.model.*;
 import com.surprising.adl.api.model.AdlModels.*;
 import com.surprising.adl.provider.model.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.CoreAdlCandidateView;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.model.TradingApiModels.PositionSide;
 import com.surprising.trading.api.utils.*;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 仅负责 adl_events 表。 */
 @Repository
 public class AdlEventRepository {
-    private static final JpaSqlOperations.RowMapper<AdlEventResponse> ROW_MAPPER =
+    private static final RowMapper<AdlEventResponse> ROW_MAPPER =
             (rs, rowNum) ->
                     new AdlEventResponse(
                             rs.getLong("event_id"),
@@ -35,10 +37,10 @@ public class AdlEventRepository {
                             rs.getLong("priority_score_ppm"),
                             rs.getString("reason"),
                             rs.getTimestamp("created_at").toInstant());
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public AdlEventRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public AdlEventRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public void insertCompleted(
@@ -52,33 +54,35 @@ public class AdlEventRepository {
             long remainingDeficitUnits,
             Instant now) {
         int rows =
-                jdbcTemplate.update(
-                        """
-                        INSERT INTO adl_events (
-                            event_id, account_type, deficit_user_id, target_user_id, asset, instrument_id,
-                            target_side, target_position_side, closed_quantity_steps, entry_price_ticks, mark_price_ticks,
-                            requested_deficit_units, realized_profit_units, covered_units, remaining_deficit_units,
-                            priority_score_ppm, reason, created_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AERON_ADL_COVERAGE', ?)
-                        ON CONFLICT (event_id) DO NOTHING\
-                        """,
-                        eventId,
-                        accountType,
-                        liquidation.userId(),
-                        candidate.userId(),
-                        liquidation.asset(),
-                        candidate.instrumentId(),
-                        candidate.signedQuantitySteps() > 0 ? "LONG" : "SHORT",
-                        candidate.positionSide(),
-                        closeSteps,
-                        candidate.entryPriceTicks(),
-                        candidate.markPriceTicks(),
-                        liquidation.deficitUnits(),
-                        realizedProfitUnits,
-                        coveredUnits,
-                        remainingDeficitUnits,
-                        candidate.priorityScorePpm(),
-                        now);
+                jdbc.sql(
+                                """
+                                INSERT INTO adl_events (
+                                    event_id, account_type, deficit_user_id, target_user_id, asset, instrument_id,
+                                    target_side, target_position_side, closed_quantity_steps, entry_price_ticks, mark_price_ticks,
+                                    requested_deficit_units, realized_profit_units, covered_units, remaining_deficit_units,
+                                    priority_score_ppm, reason, created_at
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AERON_ADL_COVERAGE', ?)
+                                ON CONFLICT (event_id) DO NOTHING\
+                                """)
+                        .params(
+                                eventId,
+                                accountType,
+                                liquidation.userId(),
+                                candidate.userId(),
+                                liquidation.asset(),
+                                candidate.instrumentId(),
+                                candidate.signedQuantitySteps() > 0 ? "LONG" : "SHORT",
+                                JdbcRows.enumName(candidate.positionSide()),
+                                closeSteps,
+                                candidate.entryPriceTicks(),
+                                candidate.markPriceTicks(),
+                                liquidation.deficitUnits(),
+                                realizedProfitUnits,
+                                coveredUnits,
+                                remainingDeficitUnits,
+                                candidate.priorityScorePpm(),
+                                JdbcRows.timestamp(now))
+                        .update();
         Guards.rejectStateIf(rows != 0 && rows != 1, "failed to write ADL event audit");
     }
 
@@ -118,7 +122,8 @@ public class AdlEventRepository {
                         + AdminCursorPage.seekCondition(sortSpec, decodedCursor)
                         + " ORDER BY created_at %s, event_id %s LIMIT ?"
                                 .formatted(sortSpec.directionSql(), sortSpec.directionSql());
-        List<AdlEventResponse> rows = jdbcTemplate.query(sql, ROW_MAPPER, args.toArray());
+        List<AdlEventResponse> rows =
+                jdbc.sql(sql).params(JdbcRows.parameters(args.toArray())).query(ROW_MAPPER).list();
         return AdminCursorPage.page(
                 rows, safeLimit, sortSpec, AdlEventResponse::createdAt, AdlEventResponse::eventId);
     }

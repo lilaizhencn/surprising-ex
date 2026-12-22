@@ -10,7 +10,6 @@ import com.surprising.gateway.provider.auth.service.PasswordHasher;
 import com.surprising.instrument.provider.repository.*;
 import com.surprising.instrument.provider.service.InstrumentLifecycleReadinessService;
 import com.surprising.instrument.provider.service.InstrumentStorageService;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.net.URI;
 import java.net.http.*;
@@ -21,6 +20,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,7 +52,7 @@ class SixProductLineContractLiveTest {
                 .matches(
                         "jdbc:postgresql://127\\.0\\.0\\.1:[0-9]+/(sixline_live|surprising_spot_[0-9_]+|surprising_delivery_[0-9_]+|surprising_inverse_delivery_[0-9_]+|surprising_option_[0-9_]+)");
         var jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 jdbcUrl,
                                 System.getenv()
@@ -64,13 +65,14 @@ class SixProductLineContractLiveTest {
                 .isEqualTo(line.name());
         var started = processIdentities();
         verifyBusinessSettings();
+        var sqlClient = JdbcClient.create(jdbc);
         var storage =
                 new InstrumentStorageService(
-                        new InstrumentRepository(jdbc),
-                        new InstrumentChangeLogRepository(jdbc),
+                        new InstrumentRepository(sqlClient),
+                        new InstrumentChangeLogRepository(sqlClient),
                         new InstrumentRiskBracketRepository(jdbc),
                         new InstrumentIndexSourceRepository(jdbc),
-                        new AssetRepository(jdbc),
+                        new AssetRepository(sqlClient),
                         json);
         var template = storage.latest(604, ProductLine.LINEAR_PERPETUAL).orElseThrow();
         var draft = (ObjectNode) json.valueToTree(template);
@@ -504,8 +506,7 @@ class SixProductLineContractLiveTest {
      * A separate contract enters SETTLING once; both clients close one of two contracts without
      * reopening it.
      */
-    private void exerciseDeliveryClients(JpaSqlOperations jdbc, JsonNode template)
-            throws Exception {
+    private void exerciseDeliveryClients(JdbcTemplate jdbc, JsonNode template) throws Exception {
         var draft = ((ObjectNode) template).deepCopy();
         draft.remove(
                 List.of(
@@ -784,7 +785,7 @@ class SixProductLineContractLiveTest {
     }
 
     /** 真实时钟到期，排空普通订单，再经管理入口确认结算价；资金及流水均不能靠 UI 猜测。 */
-    private void exerciseDeliveryExpiry(JpaSqlOperations jdbc, JsonNode template) throws Exception {
+    private void exerciseDeliveryExpiry(JdbcTemplate jdbc, JsonNode template) throws Exception {
         var draft = ((ObjectNode) template).deepCopy();
         draft.remove(
                 List.of(
@@ -823,6 +824,7 @@ class SixProductLineContractLiveTest {
                     line == ProductLine.INVERSE_DELIVERY ? 1_000_000_000L : 10_000_000_000_000L);
         String expiryStrategy = "qa-expiry-" + run;
         boolean expiryStrategyCreated = false;
+        var sqlClient = JdbcClient.create(jdbc);
         try (var core =
                 SurprisingAeronClient.connect(
                         line, List.of("127.0.0.1"), "127.0.0.1", Duration.ofSeconds(10))) {
@@ -899,7 +901,7 @@ class SixProductLineContractLiveTest {
                             + "&settlementPriceTicks=510000&reason=too-early",
                     null,
                     409);
-            var repository = new InstrumentRepository(jdbc);
+            var repository = new InstrumentRepository(sqlClient);
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(90);
             for (; ; ) {
                 var current = repository.current(id, line).orElseThrow();
@@ -915,7 +917,7 @@ class SixProductLineContractLiveTest {
             awaitSync(id, current.lastChangeId());
             var readiness =
                     new InstrumentLifecycleReadinessService(
-                            new InstrumentLifecycleDrainRepository(jdbc));
+                            new InstrumentLifecycleDrainRepository(sqlClient));
             while (!readiness.isReady(line, String.valueOf(id), current.lastChangeId())
                     || Instant.now().isBefore(expiry.plusSeconds(5))) {
                 assertThat(System.nanoTime())
@@ -1054,11 +1056,11 @@ class SixProductLineContractLiveTest {
     private record OptionExpiryCase(
             int id, Participant buyer, Participant maker, String type, String money, long cash) {}
 
-    private void exerciseOptionExpiryMatrix(JpaSqlOperations jdbc, JsonNode template)
-            throws Exception {
+    private void exerciseOptionExpiryMatrix(JdbcTemplate jdbc, JsonNode template) throws Exception {
         var cases = new ArrayList<OptionExpiryCase>();
         var strategies = new ArrayList<String>();
         var expiry = Instant.now().plusSeconds(120);
+        var sqlClient = JdbcClient.create(jdbc);
         try (var core =
                 SurprisingAeronClient.connect(
                         line, List.of("127.0.0.1"), "127.0.0.1", Duration.ofSeconds(10))) {
@@ -1215,10 +1217,10 @@ class SixProductLineContractLiveTest {
                         200);
                 strategies.add(strategy);
             }
-            var repository = new InstrumentRepository(jdbc);
+            var repository = new InstrumentRepository(sqlClient);
             var readiness =
                     new InstrumentLifecycleReadinessService(
-                            new InstrumentLifecycleDrainRepository(jdbc));
+                            new InstrumentLifecycleDrainRepository(sqlClient));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180);
             for (var c : cases) {
                 while (repository.current(c.id, line).orElseThrow().status()
@@ -1329,7 +1331,7 @@ class SixProductLineContractLiveTest {
                 .sum();
     }
 
-    private String adminFixture(JpaSqlOperations jdbc, String role) throws Exception {
+    private String adminFixture(JdbcTemplate jdbc, String role) throws Exception {
         return participantFixture(jdbc, role, true).token;
     }
 
@@ -1454,8 +1456,8 @@ class SixProductLineContractLiveTest {
                 line, line != ProductLine.SPOT);
     }
 
-    private Participant participantFixture(
-            JpaSqlOperations jdbc, String role, boolean administrator) throws Exception {
+    private Participant participantFixture(JdbcTemplate jdbc, String role, boolean administrator)
+            throws Exception {
         String email = "qa-" + role + "-" + run + "@surprising.test";
         String password = "SixLine-QA-" + run + "!";
         Long id =
@@ -1490,7 +1492,7 @@ class SixProductLineContractLiveTest {
     }
 
     private void exerciseSpotAlgoReads(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             SurprisingAeronClient core,
             Participant user,
             Participant maker,
@@ -1631,8 +1633,7 @@ class SixProductLineContractLiveTest {
     }
 
     private CoreAlgoOrderView awaitAlgo(
-            JpaSqlOperations jdbc, long id, int status, long executed, long active)
-            throws Exception {
+            JdbcTemplate jdbc, long id, int status, long executed, long active) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(40);
         CoreAlgoOrderView last = null;
         do {
@@ -1659,7 +1660,7 @@ class SixProductLineContractLiveTest {
                         + last);
     }
 
-    private void exerciseTrading(JpaSqlOperations jdbc, int instrumentId, JsonNode instrument)
+    private void exerciseTrading(JdbcTemplate jdbc, int instrumentId, JsonNode instrument)
             throws Exception {
         Participant user = participantFixture(jdbc, "trader", false);
         Participant maker = participantFixture(jdbc, "maker", false);

@@ -32,22 +32,22 @@ import com.surprising.gateway.c2c.storage.C2cR2Storage;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.auth.service.ComplianceService;
 import com.surprising.gateway.provider.auth.service.TotpService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import javax.sql.DataSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 /** 每个用例独占并清理自己的 schema，不改共享用户、币种或资金表。 */
 final class C2cDatabaseFixture implements AutoCloseable {
-    final JpaSqlOperations jdbc;
+    final JdbcTemplate jdbc;
     final TransactionTemplate transactions;
     private final String schema = "c2c_it_" + UUID.randomUUID().toString().replace("-", "");
 
@@ -55,8 +55,7 @@ final class C2cDatabaseFixture implements AutoCloseable {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         String user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA " + schema);
         var dataSource =
                 new DriverManagerDataSource(
@@ -64,7 +63,7 @@ final class C2cDatabaseFixture implements AutoCloseable {
                         user,
                         password);
         // 测试使用 JDBC 构造器，取连接时也要加入当前 Spring 事务。
-        jdbc = JpaSqlOperations.forDataSource(new TransactionAwareDataSourceProxy(dataSource));
+        jdbc = new JdbcTemplate(dataSource);
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         try {
             jdbc.execute(
@@ -119,13 +118,14 @@ final class C2cDatabaseFixture implements AutoCloseable {
     }
 
     static C2cAdService ads(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cAdsRepository rows,
             C2cMarketService markets,
             C2cPaymentAccountService payments,
             C2cAccessService access,
             C2cFundsRepository funds,
             C2cSubmissions submissions) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cAdService(
                 rows,
                 markets,
@@ -133,13 +133,13 @@ final class C2cDatabaseFixture implements AutoCloseable {
                 access,
                 funds,
                 submissions,
-                new GatewayUserRepository(jdbc),
-                new C2cMerchantRepository(jdbc),
-                new C2cPaymentMethodRepository(jdbc));
+                new GatewayUserRepository(sqlClient),
+                new C2cMerchantRepository(sqlClient),
+                new C2cPaymentMethodRepository(sqlClient));
     }
 
     static C2cOrderService orders(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cOrdersRepository rows,
             C2cAdsRepository ads,
             C2cMarketService markets,
@@ -148,6 +148,7 @@ final class C2cDatabaseFixture implements AutoCloseable {
             C2cFundsRepository funds,
             C2cSubmissions submissions,
             ObjectMapper json) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cOrderService(
                 rows,
                 ads,
@@ -156,58 +157,61 @@ final class C2cDatabaseFixture implements AutoCloseable {
                 access,
                 funds,
                 submissions,
-                new GatewayUserRepository(jdbc),
-                new C2cQuoteRepository(jdbc),
-                new C2cOrderEventRepository(jdbc, json),
-                new C2cAttachmentRepository(jdbc),
-                new C2cAppealRepository(jdbc),
-                new C2cMerchantRepository(jdbc),
-                new C2cRelationRepository(jdbc));
+                new GatewayUserRepository(sqlClient),
+                new C2cQuoteRepository(sqlClient),
+                new C2cOrderEventRepository(sqlClient, json),
+                new C2cAttachmentRepository(sqlClient),
+                new C2cAppealRepository(sqlClient),
+                new C2cMerchantRepository(sqlClient),
+                new C2cRelationRepository(sqlClient));
     }
 
     static C2cQueryService queries(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cAdsRepository ads,
             C2cOrdersRepository orders,
             C2cMarketService markets,
             C2cPaymentAccountService payments,
             ObjectMapper json,
             C2cSubmissions submissions) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cQueryService(
                 ads,
                 orders,
                 markets,
-                new C2cMarketRepository(jdbc),
+                new C2cMarketRepository(sqlClient),
                 payments,
-                new C2cMerchantRepository(jdbc),
-                new C2cPaymentMethodRepository(jdbc),
-                new C2cPaymentAccountRepository(jdbc),
-                new C2cOrderEventRepository(jdbc, json),
-                new C2cAppealRepository(jdbc),
+                new C2cMerchantRepository(sqlClient),
+                new C2cPaymentMethodRepository(sqlClient),
+                new C2cPaymentAccountRepository(sqlClient),
+                new C2cOrderEventRepository(sqlClient, json),
+                new C2cAppealRepository(sqlClient),
                 submissions);
     }
 
-    static C2cConversationService conversations(JpaSqlOperations jdbc, C2cOrdersRepository orders) {
+    static C2cConversationService conversations(JdbcTemplate jdbc, C2cOrdersRepository orders) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cConversationService(
-                new com.surprising.gateway.c2c.repository.C2cConversationRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cConversationRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(sqlClient),
                 orders,
-                new com.surprising.gateway.c2c.repository.C2cProfileRepository(jdbc),
-                new C2cRelationRepository(jdbc),
-                new GatewayUserRepository(jdbc));
+                new com.surprising.gateway.c2c.repository.C2cProfileRepository(sqlClient),
+                new C2cRelationRepository(sqlClient),
+                new GatewayUserRepository(sqlClient));
     }
 
     static C2cAttachmentService attachments(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cConversationService conversations,
             C2cOrdersRepository orders,
             C2cPaymentAccountService payments,
             C2cR2Storage storage,
             org.springframework.transaction.PlatformTransactionManager transactions) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cAttachmentService(
-                new C2cAttachmentRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMessageRepository(jdbc),
-                new GatewayUserRepository(jdbc),
+                new C2cAttachmentRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cMessageRepository(sqlClient),
+                new GatewayUserRepository(sqlClient),
                 conversations,
                 orders,
                 payments,
@@ -220,110 +224,117 @@ final class C2cDatabaseFixture implements AutoCloseable {
     }
 
     static C2cMessageService messages(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cConversationService conversations,
             C2cAttachmentService attachments,
             ObjectMapper json) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cMessageService(
-                new com.surprising.gateway.c2c.repository.C2cMessageRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cConversationRepository(jdbc),
-                new C2cOrderEventRepository(jdbc, json),
-                new GatewayUserRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cMessageRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cMessageReadRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cConversationRepository(sqlClient),
+                new C2cOrderEventRepository(sqlClient, json),
+                new GatewayUserRepository(sqlClient),
                 conversations,
                 attachments);
     }
 
     static C2cAdminMarketService adminMarkets(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cMarketService markets,
             C2cQueryService queries,
             C2cAdminAccessService access,
             com.surprising.gateway.provider.product.GatewayProductServices products) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cAdminMarketService(
                 markets,
                 queries,
                 access,
                 products,
-                new C2cConfigurationRepository(jdbc),
-                new C2cMarketRepository(jdbc),
-                new com.surprising.asset.repository.AssetRepository(jdbc),
-                new C2cAdsRepository(jdbc),
-                new C2cPaymentMethodRepository(jdbc),
-                new C2cPaymentAccountRepository(jdbc),
-                new C2cFundsRepository(jdbc));
+                new C2cConfigurationRepository(sqlClient),
+                new C2cMarketRepository(sqlClient),
+                new com.surprising.asset.repository.AssetRepository(sqlClient),
+                new C2cAdsRepository(sqlClient),
+                new C2cPaymentMethodRepository(sqlClient),
+                new C2cPaymentAccountRepository(sqlClient),
+                new C2cFundsRepository(sqlClient));
     }
 
     static C2cMerchantBondService bonds(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cFundsRepository funds,
             C2cMarketService markets,
             C2cAccessService access,
             C2cAdminAccessService admin,
             com.surprising.gateway.provider.product.GatewayProductServices products) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cMerchantBondService(
                 funds,
                 markets,
                 access,
                 admin,
                 products,
-                new GatewayUserRepository(jdbc),
-                new com.surprising.asset.repository.AssetRepository(jdbc),
-                new C2cConfigurationRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cMerchantBondPolicyRepository(jdbc),
-                new C2cMerchantBondRepository(jdbc),
-                new C2cMerchantRepository(jdbc),
-                new C2cAdsRepository(jdbc),
-                new C2cOrdersRepository(jdbc));
+                new GatewayUserRepository(sqlClient),
+                new com.surprising.asset.repository.AssetRepository(sqlClient),
+                new C2cConfigurationRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cMerchantBondPolicyRepository(
+                        sqlClient),
+                new C2cMerchantBondRepository(sqlClient),
+                new C2cMerchantRepository(sqlClient),
+                new C2cAdsRepository(sqlClient),
+                new C2cOrdersRepository(sqlClient));
     }
 
     static C2cProfileService profiles(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             C2cAccessService access,
             ComplianceService compliance,
             GatewayUserRepository users,
             C2cOrdersRepository orders,
             C2cMarketService markets,
             ObjectMapper json) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cProfileService(
                 access,
                 compliance,
                 users,
                 orders,
                 markets,
-                new com.surprising.gateway.c2c.repository.C2cProfileRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository(jdbc),
-                new C2cMerchantRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cQuickReplyRepository(jdbc),
-                new C2cRelationRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cReportRepository(jdbc),
-                new com.surprising.gateway.c2c.repository.C2cPriceAlertRepository(jdbc),
+                new com.surprising.gateway.c2c.repository.C2cProfileRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cSecurityGrantRepository(sqlClient),
+                new C2cMerchantRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cQuickReplyRepository(sqlClient),
+                new C2cRelationRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cReportRepository(sqlClient),
+                new com.surprising.gateway.c2c.repository.C2cPriceAlertRepository(sqlClient),
                 new com.surprising.gateway.c2c.repository.C2cNotificationRepository(jdbc, json),
-                new C2cFundsRepository(jdbc));
+                new C2cFundsRepository(sqlClient));
     }
 
     static C2cPaymentAccountService payments(
-            JpaSqlOperations jdbc,
+            JdbcTemplate jdbc,
             TotpService secrets,
             ObjectMapper json,
             ComplianceService compliance,
             C2cAccessService access) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cPaymentAccountService(
-                new C2cPaymentAccountRepository(jdbc),
-                new C2cPaymentMethodRepository(jdbc),
-                new C2cAdsRepository(jdbc),
-                new C2cAttachmentRepository(jdbc),
+                new C2cPaymentAccountRepository(sqlClient),
+                new C2cPaymentMethodRepository(sqlClient),
+                new C2cAdsRepository(sqlClient),
+                new C2cAttachmentRepository(sqlClient),
                 secrets,
                 json,
                 compliance,
                 access);
     }
 
-    static C2cMarketService markets(JpaSqlOperations jdbc) {
+    static C2cMarketService markets(JdbcTemplate jdbc) {
+        var sqlClient = JdbcClient.create(jdbc);
         return new C2cMarketService(
-                new C2cConfigurationRepository(jdbc),
-                new C2cMarketRepository(jdbc),
-                new C2cMerchantBondRepository(jdbc));
+                new C2cConfigurationRepository(sqlClient),
+                new C2cMarketRepository(sqlClient),
+                new C2cMerchantBondRepository(sqlClient));
     }
 
     // Controlled Core fixture: a pre-existing approved merchant has already committed its bond.
@@ -351,7 +362,7 @@ final class C2cDatabaseFixture implements AutoCloseable {
         jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
     }
 
-    static final class CountingJdbc extends JpaSqlOperations {
+    static final class CountingJdbc extends JdbcTemplate {
         int selects;
 
         CountingJdbc(DataSource source) {
@@ -359,9 +370,12 @@ final class C2cDatabaseFixture implements AutoCloseable {
         }
 
         @Override
-        public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+        public <T> T query(
+                org.springframework.jdbc.core.PreparedStatementCreator creator,
+                org.springframework.jdbc.core.PreparedStatementSetter setter,
+                org.springframework.jdbc.core.ResultSetExtractor<T> extractor) {
             selects++;
-            return super.query(sql, mapper, args);
+            return super.query(creator, setter, extractor);
         }
     }
 }

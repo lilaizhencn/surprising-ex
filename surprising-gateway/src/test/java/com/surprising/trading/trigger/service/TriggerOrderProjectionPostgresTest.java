@@ -4,18 +4,19 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.trigger.repository.TriggerOrderProjectionRepository;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.web.server.ResponseStatusException;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class TriggerOrderProjectionPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private TriggerOrderProjectionRepository repository;
 
     @BeforeEach
@@ -23,11 +24,10 @@ class TriggerOrderProjectionPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA trigger_query_it");
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + "?currentSchema=trigger_query_it", user, password));
         jdbc.execute(
@@ -36,7 +36,7 @@ class TriggerOrderProjectionPostgresTest {
         jdbc.execute(
                 "CREATE TABLE core_trigger_projection_initialization (LIKE"
                         + " public.core_trigger_projection_initialization INCLUDING ALL)");
-        repository = new TriggerOrderProjectionRepository(jdbc);
+        repository = new TriggerOrderProjectionRepository(JdbcClient.create(jdbc));
     }
 
     @AfterEach

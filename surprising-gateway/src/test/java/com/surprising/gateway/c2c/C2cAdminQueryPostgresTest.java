@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class C2cAdminQueryPostgresTest {
@@ -32,16 +33,17 @@ class C2cAdminQueryPostgresTest {
     void setup() throws Exception {
         fixture = new C2cHttpFixture();
         jdbc = new CountingJdbc(fixture.db.jdbc.getDataSource());
+        var sqlClient = JdbcClient.create(jdbc);
         queries =
                 new C2cAdminQueryService(
-                        new C2cMerchantRepository(jdbc),
-                        new C2cPaymentAccountRepository(jdbc),
-                        new C2cAdsRepository(jdbc),
-                        new C2cOrdersRepository(jdbc),
-                        new C2cFundsRepository(jdbc),
-                        new C2cAppealRepository(jdbc),
-                        new C2cReportRepository(jdbc),
-                        new C2cMarketRepository(jdbc));
+                        new C2cMerchantRepository(sqlClient),
+                        new C2cPaymentAccountRepository(sqlClient),
+                        new C2cAdsRepository(sqlClient),
+                        new C2cOrdersRepository(sqlClient),
+                        new C2cFundsRepository(sqlClient),
+                        new C2cAppealRepository(sqlClient),
+                        new C2cReportRepository(sqlClient),
+                        new C2cMarketRepository(sqlClient));
     }
 
     @AfterEach

@@ -11,7 +11,6 @@ import com.surprising.gateway.provider.announcement.service.AnnouncementService;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.service.AdminApprovalService;
 import com.surprising.gateway.provider.auth.service.AuthService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
@@ -26,6 +25,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -40,7 +41,7 @@ class AnnouncementPostgresTest {
     static class Transactions {}
 
     private AnnotationConfigApplicationContext context;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private CountingSource source;
     private DataSourceTransactionManager manager;
     private AnnouncementService service;
@@ -64,7 +65,7 @@ class AnnouncementPostgresTest {
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
         source = new CountingSource(rawSource);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         manager = new DataSourceTransactionManager(source);
         jdbc.execute("TRUNCATE gateway_announcements CASCADE");
         for (long id : List.of(9L, 42L, 43L))
@@ -97,17 +98,19 @@ class AnnouncementPostgresTest {
         context = new AnnotationConfigApplicationContext();
         context.register(Transactions.class);
         context.registerBean(DataSourceTransactionManager.class, () -> manager);
-        context.registerBean(AnnouncementRepository.class, () -> new AnnouncementRepository(jdbc));
+        var sqlClient = JdbcClient.create(jdbc);
+        context.registerBean(
+                AnnouncementRepository.class, () -> new AnnouncementRepository(sqlClient));
         context.registerBean(
                 AnnouncementTranslationRepository.class,
                 () -> new AnnouncementTranslationRepository(jdbc));
         context.registerBean(
                 AnnouncementTargetRepository.class, () -> new AnnouncementTargetRepository(jdbc));
         context.registerBean(
-                AnnouncementReadRepository.class, () -> new AnnouncementReadRepository(jdbc));
+                AnnouncementReadRepository.class, () -> new AnnouncementReadRepository(sqlClient));
         context.registerBean(
                 AnnouncementAuditRepository.class,
-                () -> new AnnouncementAuditRepository(jdbc, json));
+                () -> new AnnouncementAuditRepository(sqlClient, json));
         context.registerBean(AuthService.class, () -> auth);
         context.registerBean(AdminApprovalService.class, () -> approvals);
         context.registerBean(

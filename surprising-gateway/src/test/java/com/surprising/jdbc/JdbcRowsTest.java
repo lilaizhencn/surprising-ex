@@ -1,4 +1,4 @@
-package com.surprising.jpa;
+package com.surprising.jdbc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-class JpaSqlOperationsRecordMapperTest {
+class JdbcRowsTest {
 
     enum SampleStatus {
         ACTIVE,
@@ -55,7 +55,7 @@ class JpaSqlOperationsRecordMapperTest {
         when(rs.getObject(7)).thenReturn(Boolean.TRUE);
         when(rs.getBoolean(7)).thenReturn(true);
 
-        SampleRow row = JpaSqlOperations.mapperFor(SampleRow.class).mapRow(rs, 0);
+        SampleRow row = JdbcRows.mapperFor(SampleRow.class).mapRow(rs, 0);
         assertThat(row.userId()).isEqualTo(42L);
         assertThat(row.displayName()).isEqualTo("alice");
         assertThat(row.status()).isEqualTo(SampleStatus.ACTIVE);

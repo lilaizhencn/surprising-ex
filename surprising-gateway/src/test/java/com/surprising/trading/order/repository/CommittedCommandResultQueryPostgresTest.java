@@ -2,18 +2,19 @@ package com.surprising.trading.order.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.order.model.StableOrderIdentity;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class CommittedCommandResultQueryPostgresTest {
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private AeronOrderProjectionRepository repository;
     private final UUID id = StableOrderIdentity.commandId(ProductLine.SPOT, 7, "lost-reply");
 
@@ -21,7 +22,7 @@ class CommittedCommandResultQueryPostgresTest {
     void prepare() {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL");
         var admin =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url,
                                 System.getenv("INSTRUMENT_TEST_DB_USER"),
@@ -32,11 +33,11 @@ class CommittedCommandResultQueryPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=receipt_query_it",
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute(
                 "CREATE TABLE trading_command_results (LIKE public.trading_command_results"
                         + " INCLUDING ALL)");
-        repository = new AeronOrderProjectionRepository(jdbc);
+        repository = new AeronOrderProjectionRepository(JdbcClient.create(jdbc));
         jdbc.update(
                 """
                 INSERT INTO trading_command_results(product_line,command_id,user_id,command_type,client_order_id,instrument_id,command_status,result_code,applied_command_count,cluster_position,occurred_at_epoch_ms) VALUES ('SPOT',?,7,'PLACE_ORDER','lost-reply','1',

@@ -9,7 +9,6 @@ import com.surprising.gateway.provider.auth.model.*;
 import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Timestamp;
@@ -21,6 +20,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -37,7 +38,7 @@ class SupportBoundaryPostgresTest {
 
     private static final long FIRST = 9007199254740993L;
     private static final Instant TIME = Instant.parse("2026-10-22T07:00:00.123456Z");
-    private JpaSqlOperations admin, jdbc;
+    private JdbcTemplate admin, jdbc;
     private String schema;
     private AnnotationConfigApplicationContext context;
     private SupportTicketRepository tickets;
@@ -51,7 +52,7 @@ class SupportBoundaryPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "support_page_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source =
@@ -59,7 +60,7 @@ class SupportBoundaryPostgresTest {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute("CREATE TABLE gateway_users(user_id BIGINT PRIMARY KEY)");
         jdbc.execute("INSERT INTO gateway_users VALUES(7),(8),(9)");
         String init = Files.readString(Path.of("../init.sql"));
@@ -95,8 +96,9 @@ class SupportBoundaryPostgresTest {
                 FIRST + 1000,
                 FIRST + 1000,
                 Timestamp.from(TIME));
-        tickets = spy(new SupportTicketRepository(jdbc));
-        notes = spy(new SupportTicketNoteRepository(jdbc));
+        var sqlClient = JdbcClient.create(jdbc);
+        tickets = spy(new SupportTicketRepository(sqlClient));
+        notes = spy(new SupportTicketNoteRepository(sqlClient));
         auth = mock(AuthService.class);
         var adminAuth = mock(com.surprising.gateway.provider.auth.service.AdminAuthService.class);
         for (long id : List.of(8L, 9L)) {

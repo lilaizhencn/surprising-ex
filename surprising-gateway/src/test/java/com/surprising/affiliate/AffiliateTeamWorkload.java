@@ -8,7 +8,6 @@ import com.surprising.affiliate.repository.*;
 import com.surprising.affiliate.service.*;
 import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.zaxxer.hikari.*;
 import java.lang.management.ManagementFactory;
@@ -21,6 +20,7 @@ import java.util.concurrent.atomic.*;
 import java.util.concurrent.locks.LockSupport;
 import javax.sql.DataSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 /**
@@ -74,8 +74,7 @@ public final class AffiliateTeamWorkload {
         Node(DataSource source, Funds funds, int index) {
             pool = pool(source, "affiliate-node-" + index, 6);
             context = new AnnotationConfigApplicationContext();
-            context.registerBean(
-                    JpaSqlOperations.class, () -> JpaSqlOperations.forDataSource(pool));
+            context.registerBean(JdbcTemplate.class, () -> new JdbcTemplate(pool));
             context.registerBean(
                     DataSourceTransactionManager.class,
                     () -> new DataSourceTransactionManager(pool));

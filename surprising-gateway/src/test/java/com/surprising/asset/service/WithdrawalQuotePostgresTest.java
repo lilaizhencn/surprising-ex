@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.asset.repository.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -41,7 +42,8 @@ class WithdrawalQuotePostgresTest {
                         "");
         context = new AnnotationConfigApplicationContext();
         context.register(Transactions.class);
-        context.registerBean(JpaSqlOperations.class, () -> JpaSqlOperations.forDataSource(ds));
+        context.registerBean(JdbcTemplate.class, () -> new JdbcTemplate(ds));
+        context.registerBean(JdbcClient.class, () -> JdbcClient.create(new JdbcTemplate(ds)));
         context.registerBean(
                 PlatformTransactionManager.class, () -> new DataSourceTransactionManager(ds));
         context.registerBean(

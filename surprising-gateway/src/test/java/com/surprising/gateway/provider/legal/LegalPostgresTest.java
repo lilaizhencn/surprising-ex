@@ -13,7 +13,6 @@ import com.surprising.gateway.provider.legal.model.LegalDocumentType;
 import com.surprising.gateway.provider.legal.model.LegalModels.*;
 import com.surprising.gateway.provider.legal.repository.*;
 import com.surprising.gateway.provider.legal.service.*;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.Executors;
@@ -22,6 +21,8 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -34,7 +35,7 @@ class LegalPostgresTest {
     static class Transactions {}
 
     private AnnotationConfigApplicationContext context;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private LegalCmsService cms;
     private LegalDocumentService documents;
     private LegalConsentService consents;
@@ -49,7 +50,7 @@ class LegalPostgresTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute("TRUNCATE gateway_legal_revisions CASCADE");
         for (long id : List.of(9L, 42L))
             jdbc.update(
@@ -75,7 +76,9 @@ class LegalPostgresTest {
         context.register(Transactions.class);
         context.registerBean(
                 DataSourceTransactionManager.class, () -> new DataSourceTransactionManager(source));
-        context.registerBean(JpaSqlOperations.class, () -> jdbc);
+        context.registerBean(JdbcTemplate.class, () -> jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        context.registerBean(JdbcClient.class, () -> sqlClient);
         context.registerBean(
                 tools.jackson.databind.ObjectMapper.class,
                 () -> JsonMapper.builder().findAndAddModules().build());
@@ -86,7 +89,7 @@ class LegalPostgresTest {
                 com.surprising.gateway.provider.content.repository.ContentMediaRepository.class,
                 () ->
                         new com.surprising.gateway.provider.content.repository
-                                .ContentMediaRepository(jdbc));
+                                .ContentMediaRepository(sqlClient));
         context.registerBean(
                 com.surprising.gateway.provider.content.client.ContentR2Storage.class,
                 () -> mock(com.surprising.gateway.provider.content.client.ContentR2Storage.class));

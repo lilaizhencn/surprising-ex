@@ -2,11 +2,12 @@ package com.surprising.trading.order.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -137,7 +138,7 @@ class TradeProjectionPostgresTest {
                         com.surprising.realtime.api.exception.ReadViewUnavailableException.class);
     }
 
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate jdbc;
     private TradeProjectionRepository repository;
 
     @BeforeEach
@@ -145,18 +146,17 @@ class TradeProjectionPostgresTest {
         String url = System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                 user = System.getenv("INSTRUMENT_TEST_DB_USER"),
                 password = System.getenv("INSTRUMENT_TEST_DB_PASSWORD");
-        var admin =
-                JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        var admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         admin.execute("CREATE SCHEMA trade_query_it");
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + "?currentSchema=trade_query_it", user, password));
         jdbc.execute("CREATE TABLE trading_trades (LIKE public.trading_trades INCLUDING ALL)");
         jdbc.execute(
                 "CREATE TABLE core_execution_projection_initialization (LIKE"
                         + " public.core_execution_projection_initialization INCLUDING ALL)");
-        repository = new TradeProjectionRepository(jdbc);
+        repository = new TradeProjectionRepository(JdbcClient.create(jdbc));
     }
 
     @AfterEach

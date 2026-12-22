@@ -21,6 +21,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.ObjectMapper;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
@@ -65,8 +66,9 @@ class C2cAdsPostgresTest {
                 VALUES(?,11,'CNY','ALIPAY','fixture ciphertext','****0000','APPROVED')
                 """,
                 paymentId);
-        rows = new C2cAdsRepository(jdbc);
-        intents = new C2cFundsRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        rows = new C2cAdsRepository(sqlClient);
+        intents = new C2cFundsRepository(sqlClient);
         access = mock(C2cAccessService.class);
         ads =
                 C2cDatabaseFixture.ads(
@@ -76,7 +78,7 @@ class C2cAdsPostgresTest {
                         C2cDatabaseFixture.payments(jdbc, null, null, null, access),
                         access,
                         intents,
-                        new C2cSubmissions(jdbc));
+                        new C2cSubmissions(sqlClient));
         var accounts = mock(AccountCommandGateway.class);
         var products = mock(GatewayProductServices.class);
         when(products.service(ProductLine.SPOT, AccountCommandGateway.class)).thenReturn(accounts);
@@ -104,7 +106,7 @@ class C2cAdsPostgresTest {
     }
 
     private C2cAd publish() {
-        new C2cSubmissions(db.jdbc)
+        new C2cSubmissions(JdbcClient.create(db.jdbc))
                 .admit(
                         owner.userId(),
                         "original-ad-request-0001",

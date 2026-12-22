@@ -1,11 +1,12 @@
 package com.surprising.gateway.provider.auth.repository;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.KycDocument;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -13,10 +14,10 @@ public class KycDocumentRepository {
     private static final String COLS =
             "document_id, user_id, document_type, original_filename, content_type, file_size,"
                     + " sha256, status, created_at, deleted_at";
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public KycDocumentRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public KycDocumentRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public KycDocument insert(
@@ -28,44 +29,46 @@ public class KycDocumentRepository {
             String sha256,
             String objectKey,
             Instant now) {
-        return jdbcTemplate.queryForObject(
-                """
-                INSERT INTO gateway_user_kyc_documents (user_id, document_type, original_filename, content_type, file_size, sha256, object_key, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'UPLOADED', ?) RETURNING\
-                """
-                        + " "
-                        + COLS,
-                KycDocument.class,
-                userId,
-                documentType,
-                originalFilename,
-                contentType,
-                fileSize,
-                sha256,
-                objectKey,
-                now);
+        return jdbc.sql(
+                        """
+                        INSERT INTO gateway_user_kyc_documents (user_id, document_type, original_filename, content_type, file_size, sha256, object_key, status, created_at)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 'UPLOADED', ?) RETURNING\
+                        """
+                                + " "
+                                + COLS)
+                .params(
+                        userId,
+                        documentType,
+                        originalFilename,
+                        contentType,
+                        fileSize,
+                        sha256,
+                        objectKey,
+                        JdbcRows.timestamp(now))
+                .query(JdbcRows.mapperFor(KycDocument.class))
+                .single();
     }
 
     public List<KycDocument> findForUser(long userId) {
-        return jdbcTemplate.query(
-                "SELECT "
-                        + COLS
-                        + " FROM gateway_user_kyc_documents WHERE user_id = ? AND status <>"
-                        + " 'DELETED' ORDER BY created_at DESC, document_id DESC",
-                KycDocument.class,
-                userId);
+        return jdbc.sql(
+                        "SELECT "
+                                + COLS
+                                + " FROM gateway_user_kyc_documents WHERE user_id = ? AND status <>"
+                                + " 'DELETED' ORDER BY created_at DESC, document_id DESC")
+                .params(userId)
+                .query(JdbcRows.mapperFor(KycDocument.class))
+                .list();
     }
 
     public KycDocument findForUser(long userId, long documentId) {
-        return jdbcTemplate
-                .queryOptional(
+        return jdbc.sql(
                         "SELECT "
                                 + COLS
                                 + " FROM gateway_user_kyc_documents WHERE user_id = ? AND"
-                                + " document_id = ? AND status <> 'DELETED'",
-                        KycDocument.class,
-                        userId,
-                        documentId)
+                                + " document_id = ? AND status <> 'DELETED'")
+                .params(userId, documentId)
+                .query(JdbcRows.mapperFor(KycDocument.class))
+                .optional()
                 .orElse(null);
     }
 
@@ -74,43 +77,47 @@ public class KycDocumentRepository {
     }
 
     public String objectKey(long userId, long documentId) {
-        return jdbcTemplate
-                .queryOptional(
+        return jdbc.sql(
                         "SELECT object_key FROM gateway_user_kyc_documents WHERE user_id = ? AND"
-                                + " document_id = ? AND status <> 'DELETED'",
-                        String.class,
-                        userId,
-                        documentId)
+                                + " document_id = ? AND status <> 'DELETED'")
+                .params(userId, documentId)
+                .query(String.class)
+                .optional()
                 .orElseThrow(() -> new IllegalArgumentException("KYC document not found"));
     }
 
     public List<KycDocument> findOwnedForSubmission(long userId, List<Long> documentIds) {
         List<Long> ids = normalizedIds(documentIds);
         if (ids.isEmpty()) return List.of();
-        return jdbcTemplate.query(
-                "SELECT "
-                        + COLS
-                        + " FROM gateway_user_kyc_documents WHERE user_id = :userId AND document_id"
-                        + " IN (:ids) AND status IN ('UPLOADED', 'SUBMITTED') ORDER BY document_id",
-                Map.of("userId", userId, "ids", ids),
-                KycDocument.class);
+        return jdbc.sql(
+                        "SELECT "
+                                + COLS
+                                + " FROM gateway_user_kyc_documents WHERE user_id = :userId AND"
+                                + " document_id IN (:ids) AND status IN ('UPLOADED', 'SUBMITTED')"
+                                + " ORDER BY document_id")
+                .params(Map.of("userId", userId, "ids", ids))
+                .query(JdbcRows.mapperFor(KycDocument.class))
+                .list();
     }
 
     public int markSubmitted(long userId, List<Long> documentIds) {
         List<Long> ids = normalizedIds(documentIds);
         if (ids.isEmpty()) return 0;
-        return jdbcTemplate.update(
-                "UPDATE gateway_user_kyc_documents SET status = 'SUBMITTED' WHERE user_id = :userId"
-                        + " AND document_id IN (:ids) AND status IN ('UPLOADED', 'SUBMITTED')",
-                Map.of("userId", userId, "ids", ids));
+        return jdbc.sql(
+                        "UPDATE gateway_user_kyc_documents SET status = 'SUBMITTED' WHERE user_id ="
+                                + " :userId AND document_id IN (:ids) AND status IN ('UPLOADED',"
+                                + " 'SUBMITTED')")
+                .params(Map.of("userId", userId, "ids", ids))
+                .update();
     }
 
     public int deleteDraft(long userId, long documentId) {
-        return jdbcTemplate.update(
-                "UPDATE gateway_user_kyc_documents SET status = 'DELETED', deleted_at = now() WHERE"
-                        + " user_id = ? AND document_id = ? AND status = 'UPLOADED'",
-                userId,
-                documentId);
+        return jdbc.sql(
+                        "UPDATE gateway_user_kyc_documents SET status = 'DELETED', deleted_at ="
+                                + " now() WHERE user_id = ? AND document_id = ? AND status ="
+                                + " 'UPLOADED'")
+                .params(userId, documentId)
+                .update();
     }
 
     private static List<Long> normalizedIds(List<Long> documentIds) {

@@ -13,7 +13,6 @@ import com.surprising.funding.provider.config.FundingProperties;
 import com.surprising.funding.provider.service.FundingService;
 import com.surprising.funding.provider.task.FundingMaintenanceTask;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.price.consumer.LatestMarkPriceCache;
 import com.surprising.product.api.ProductLine;
 import com.surprising.risk.provider.config.RiskProperties;
@@ -23,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import tools.jackson.databind.ObjectMapper;
 
@@ -38,7 +39,8 @@ class FundingCompositionTest {
                         "surprising.funding.product-line=" + line)
                 .withBean(RiskProperties.class, () -> risk)
                 .withBean(AeronClientPool.class, () -> mock(AeronClientPool.class))
-                .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
+                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .withBean(JdbcClient.class, () -> JdbcClient.create(mock(JdbcTemplate.class)))
                 .withBean(
                         LifecycleBusinessSettingsService.class.getName(),
                         LifecycleBusinessSettingsService.class,

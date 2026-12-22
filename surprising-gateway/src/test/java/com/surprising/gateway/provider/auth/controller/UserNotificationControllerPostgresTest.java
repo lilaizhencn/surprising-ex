@@ -9,7 +9,6 @@ import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.UserNotificationRepository;
 import com.surprising.gateway.provider.auth.service.AuthService;
 import com.surprising.gateway.provider.auth.service.UserNotificationService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -18,6 +17,8 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.context.annotation.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.*;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -31,8 +32,8 @@ class UserNotificationControllerPostgresTest {
     static class Transactions {}
 
     private AnnotationConfigApplicationContext context;
-    private JpaSqlOperations admin;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate admin;
+    private JdbcTemplate jdbc;
     private String schema;
     private MockMvc mvc;
     private static final Instant OLD = Instant.parse("2020-01-01T00:00:00Z");
@@ -42,11 +43,11 @@ class UserNotificationControllerPostgresTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL"),
                 user = System.getenv("LOGIN_TEST_DB_USER"),
                 password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "mvc_notifications_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         var source = new DriverManagerDataSource(url + "?currentSchema=" + schema, user, password);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        jdbc = new JdbcTemplate(source);
         jdbc.execute(
                 """
                 CREATE TABLE gateway_user_notifications (
@@ -58,7 +59,8 @@ class UserNotificationControllerPostgresTest {
         context.registerBean(DataSource.class, () -> source);
         context.registerBean(
                 PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source));
-        context.registerBean(JpaSqlOperations.class, () -> jdbc);
+        context.registerBean(JdbcTemplate.class, () -> jdbc);
+        context.registerBean(JdbcClient.class, () -> JdbcClient.create(jdbc));
         context.registerBean(UserNotificationRepository.class);
         context.registerBean(UserNotificationService.class);
         context.refresh();

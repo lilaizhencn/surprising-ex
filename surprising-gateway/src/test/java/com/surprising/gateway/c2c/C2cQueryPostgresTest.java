@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @EnabledIfEnvironmentVariable(named = "INSTRUMENT_TEST_JDBC_URL", matches = ".+")
 class C2cQueryPostgresTest {
@@ -31,15 +32,16 @@ class C2cQueryPostgresTest {
     void setup() throws Exception {
         fixture = new C2cHttpFixture();
         jdbc = new CountingJdbc(fixture.db.jdbc.getDataSource());
+        var sqlClient = JdbcClient.create(jdbc);
         queries =
                 C2cDatabaseFixture.queries(
                         jdbc,
-                        new C2cAdsRepository(jdbc),
-                        new C2cOrdersRepository(jdbc),
+                        new C2cAdsRepository(sqlClient),
+                        new C2cOrdersRepository(sqlClient),
                         C2cDatabaseFixture.markets(jdbc),
                         fixture.bean(C2cPaymentAccountService.class),
                         fixture.json,
-                        new C2cSubmissions(jdbc));
+                        new C2cSubmissions(sqlClient));
     }
 
     @AfterEach

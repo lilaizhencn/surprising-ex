@@ -4,21 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class UserDepositAddressRepositoryTest {
 
     @Test
     void findExecutesExpectedSqlWithUserIdNetworkAndVersion() throws SQLException {
-        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
-        UserDepositAddressRepository repository = new UserDepositAddressRepository(jdbc);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UserDepositAddressRepository repository =
+                new UserDepositAddressRepository(JdbcClient.create(jdbc));
 
         ResultSet rs = mock(ResultSet.class);
         when(rs.getLong("id")).thenReturn(101L);
@@ -50,8 +52,9 @@ class UserDepositAddressRepositoryTest {
 
     @Test
     void saveExecutesUpsertWithReturning() throws SQLException {
-        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
-        UserDepositAddressRepository repository = new UserDepositAddressRepository(jdbc);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        UserDepositAddressRepository repository =
+                new UserDepositAddressRepository(JdbcClient.create(jdbc));
 
         ResultSet rs = mock(ResultSet.class);
         when(rs.getLong("id")).thenReturn(202L);
@@ -62,7 +65,7 @@ class UserDepositAddressRepositoryTest {
         when(rs.getString("memo")).thenReturn("");
         when(rs.getLong("address_version")).thenReturn(1L);
 
-        when(jdbc.queryForObject(
+        when(jdbc.query(
                         contains("INSERT INTO gateway_user_deposit_addresses"),
                         any(RowMapper.class),
                         eq(42L),
@@ -75,7 +78,7 @@ class UserDepositAddressRepositoryTest {
                         any()))
                 .thenAnswer(invocation -> {
                     RowMapper<UserDepositAddressRecord> mapper = invocation.getArgument(1);
-                    return mapper.mapRow(rs, 0);
+                    return List.of(mapper.mapRow(rs, 0));
                 });
 
         var record = repository.save(42L, "BASE", "evm", "0x123abc", "", 1L);

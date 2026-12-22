@@ -7,14 +7,30 @@ import com.surprising.gateway.provider.auth.model.AuthModels.*;
 import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.service.KycDocumentService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.ObjectMapper;
 
 class KycEvidenceReferenceTest {
+    private static ComplianceKycRepository submissionRepository() {
+        var jdbc = mock(JdbcTemplate.class);
+        when(jdbc.query(
+                        contains("INSERT INTO gateway_user_kyc_profiles"),
+                        any(RowMapper.class),
+                        any(Object[].class)))
+                .thenReturn(
+                        List.of(
+                                mock(
+                                        com.surprising.gateway.provider.auth.model.AuthModels
+                                                .KycProfile.class)));
+        return new ComplianceKycRepository(JdbcClient.create(jdbc));
+    }
+
     @Test
     void storesIdentityCardIssueAndExpiryDatesWithItsEvidence() {
         var service =
@@ -57,7 +73,7 @@ class KycEvidenceReferenceTest {
     @org.junit.jupiter.params.provider.ValueSource(
             strings = {"DRIVING_LICENSE", "RESIDENCE_PERMIT"})
     void persistsAdditionalIdentityEvidence(String type) {
-        var repository = new ComplianceKycRepository(mock(JpaSqlOperations.class));
+        var repository = submissionRepository();
         var request =
                 new KycSubmissionRequest(
                         "INDIVIDUAL",
@@ -84,8 +100,7 @@ class KycEvidenceReferenceTest {
 
     @Test
     void persistsSeparatedIdentityCardEvidenceWithDates() {
-        var jdbc = mock(JpaSqlOperations.class);
-        var repository = new ComplianceKycRepository(jdbc);
+        var repository = submissionRepository();
         var request =
                 new KycSubmissionRequest(
                         "INDIVIDUAL",

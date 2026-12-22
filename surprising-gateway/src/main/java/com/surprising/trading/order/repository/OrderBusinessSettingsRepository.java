@@ -1,12 +1,13 @@
 package com.surprising.trading.order.repository;
 
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.order.model.OrderDomainModels.*;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -14,24 +15,24 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 @RequiredArgsConstructor
 public class OrderBusinessSettingsRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcClient jdbc;
     private final ObjectMapper json;
 
     public void initialize(ProductLine line, OrderBusinessSettings initial) {
-        jdbc.update(
-                "INSERT INTO"
-                    + " order_business_settings(product_line,settings,version,updated_by,reason)"
-                    + " VALUES (?,?::jsonb,1,'SYSTEM','initial order settings') ON CONFLICT DO"
-                    + " NOTHING",
-                line,
-                json.writeValueAsString(initial));
+        jdbc.sql(
+                        "INSERT INTO"
+                            + " order_business_settings(product_line,settings,version,updated_by,reason)"
+                            + " VALUES (?,?::jsonb,1,'SYSTEM','initial order settings') ON CONFLICT"
+                            + " DO NOTHING")
+                .params(JdbcRows.enumName(line), json.writeValueAsString(initial))
+                .update();
     }
 
     public OrderSettingsSnapshot find(ProductLine line) {
-        return jdbc.queryForObject(
-                "SELECT * FROM order_business_settings WHERE product_line=?",
-                (rs, n) -> decode(rs),
-                line);
+        return jdbc.sql("SELECT * FROM order_business_settings WHERE product_line=?")
+                .params(JdbcRows.enumName(line))
+                .query((rs, n) -> decode(rs))
+                .single();
     }
 
     public Optional<OrderSettingsSnapshot> save(
@@ -40,16 +41,18 @@ public class OrderBusinessSettingsRepository {
             long expectedVersion,
             String admin,
             String reason) {
-        return jdbc.queryOptional(
-                "UPDATE order_business_settings SET"
-                    + " settings=?::jsonb,version=version+1,updated_by=?,reason=?,updated_at=now()"
-                    + " WHERE product_line=? AND version=? RETURNING *",
-                (rs, n) -> decode(rs),
-                json.writeValueAsString(settings),
-                admin,
-                reason,
-                line,
-                expectedVersion);
+        return jdbc.sql(
+                        "UPDATE order_business_settings SET"
+                            + " settings=?::jsonb,version=version+1,updated_by=?,reason=?,updated_at=now()"
+                            + " WHERE product_line=? AND version=? RETURNING *")
+                .params(
+                        json.writeValueAsString(settings),
+                        admin,
+                        reason,
+                        JdbcRows.enumName(line),
+                        expectedVersion)
+                .query((rs, n) -> decode(rs))
+                .optional();
     }
 
     private OrderSettingsSnapshot decode(ResultSet rs) throws SQLException {

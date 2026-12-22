@@ -24,7 +24,6 @@ import com.surprising.gateway.provider.auth.service.LoginVerificationService;
 import com.surprising.gateway.provider.auth.service.PasswordHasher;
 import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.gateway.provider.config.GatewayProperties;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -33,6 +32,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -45,7 +46,7 @@ class AuthTableBoundariesPostgresTest {
     static class Transactions {}
 
     private AnnotationConfigApplicationContext context;
-    private JpaSqlOperations jdbc, admin;
+    private JdbcTemplate jdbc, admin;
     private DriverManagerDataSource adminSource;
     private GatewayUserRepository userRows;
     private GatewayUserMfaRepository mfaRows;
@@ -68,12 +69,13 @@ class AuthTableBoundariesPostgresTest {
     void setup() {
         var source = source("mvc_auth_target");
         adminSource = source("mvc_auth_admin");
-        admin = JpaSqlOperations.forDataSource(adminSource);
-        jdbc = JpaSqlOperations.forDataSource(source);
+        admin = new JdbcTemplate(adminSource);
+        jdbc = new JdbcTemplate(source);
         admin.execute("TRUNCATE gateway_users CASCADE");
         now = Instant.now();
-        userRows = new GatewayUserRepository(jdbc);
-        mfaRows = new GatewayUserMfaRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        userRows = new GatewayUserRepository(sqlClient);
+        mfaRows = new GatewayUserMfaRepository(sqlClient);
         userId = userRows.create("mvc_auth_user", "before@example.test", "hash", now).userId();
         var properties = new GatewayProperties();
         properties.getSecurity().setSimulatedVerificationCodesEnabled(true);
@@ -87,21 +89,22 @@ class AuthTableBoundariesPostgresTest {
         context.registerBean(GatewayUserRepository.class, () -> userRows);
         context.registerBean(GatewayUserMfaRepository.class, () -> mfaRows);
         context.registerBean(
-                LoginChallengeRepository.class, () -> new LoginChallengeRepository(jdbc));
-        context.registerBean(LoginFactorRepository.class, () -> new LoginFactorRepository(jdbc));
+                LoginChallengeRepository.class, () -> new LoginChallengeRepository(sqlClient));
+        context.registerBean(
+                LoginFactorRepository.class, () -> new LoginFactorRepository(sqlClient));
         context.registerBean(
                 GatewayAuthChallengeRepository.class,
-                () -> new GatewayAuthChallengeRepository(jdbc));
+                () -> new GatewayAuthChallengeRepository(sqlClient));
         context.registerBean(
                 AuthPersistenceService.class,
                 () ->
                         new AuthPersistenceService(
                                 userRows,
-                                new GatewayRoleRepository(jdbc),
-                                new GatewayPermissionRepository(jdbc),
+                                new GatewayRoleRepository(sqlClient),
+                                new GatewayPermissionRepository(sqlClient),
                                 new GatewayUserRoleRepository(jdbc),
                                 new GatewayRolePermissionRepository(jdbc),
-                                new GatewayLoginLogRepository(jdbc),
+                                new GatewayLoginLogRepository(sqlClient),
                                 mfaRows,
                                 org.mockito.Mockito.mock(LoginSessionRepository.class)));
         context.registerBean(TotpService.class, () -> new TotpService(properties));
@@ -255,7 +258,7 @@ class AuthTableBoundariesPostgresTest {
                         .isTrue();
                 editor =
                         executor.submit(() ->
-                                JpaSqlOperations.forDataSource(source("mvc_auth_editor"))
+                                new JdbcTemplate(source("mvc_auth_editor"))
                                         .update(
                                                 "UPDATE gateway_users SET updated_at=now() WHERE"
                                                         + " user_id=?",

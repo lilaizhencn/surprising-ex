@@ -7,21 +7,22 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 class CandleQueryRepositoryTest {
     @Test
     @SuppressWarnings("unchecked")
     void higherPeriodRangeUsesBoundedClosedM1SqlAggregation() {
-        JpaSqlOperations jdbc = mock(JpaSqlOperations.class);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
         when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of());
-        CandleQueryRepository repository = new CandleQueryRepository(jdbc);
+        CandleQueryRepository repository = new CandleQueryRepository(JdbcClient.create(jdbc));
 
         repository.findRange(
                 "1",

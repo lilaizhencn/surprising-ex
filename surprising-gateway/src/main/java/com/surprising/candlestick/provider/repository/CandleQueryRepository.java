@@ -1,11 +1,13 @@
 package com.surprising.candlestick.provider.repository;
 
 import com.surprising.candlestick.api.model.CandlestickApiModels.*;
-import com.surprising.jpa.JpaSqlOperations;
+import com.surprising.jdbc.JdbcRows;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /** 只负责 {@code market_candles} 表的只读查询。 */
@@ -17,13 +19,13 @@ public class CandleQueryRepository {
             base_volume, quote_volume, trade_count, first_trade_id, last_trade_id, first_sequence, last_sequence,
             status, updated_at\
             """;
-    private static final JpaSqlOperations.RowMapper<CandleResponse> ROW_MAPPER =
-            JpaSqlOperations.mapperFor(CandleResponse.class);
+    private static final RowMapper<CandleResponse> ROW_MAPPER =
+            JdbcRows.mapperFor(CandleResponse.class);
 
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
 
-    public CandleQueryRepository(JpaSqlOperations jdbcTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public CandleQueryRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     public List<CandleResponse> findRange(
@@ -31,43 +33,46 @@ public class CandleQueryRepository {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
         if (candlePeriod != CandlePeriod.M1)
             return findRollupRange(instrumentId, candlePeriod, startTime, endTime, limit);
-        return jdbcTemplate.query(
-                "SELECT "
-                        + SELECT_COLUMNS
-                        + " FROM market_candles WHERE instrument_id = ? AND period = ? AND status ="
-                        + " 'CLOSED' AND open_time >= ? AND open_time < ? ORDER BY open_time ASC"
-                        + " LIMIT ?",
-                ROW_MAPPER,
-                instrumentId,
-                period,
-                Timestamp.from(startTime),
-                Timestamp.from(endTime),
-                limit);
+        return jdbc.sql(
+                        "SELECT "
+                                + SELECT_COLUMNS
+                                + " FROM market_candles WHERE instrument_id = ? AND period = ? AND"
+                                + " status = 'CLOSED' AND open_time >= ? AND open_time < ? ORDER BY"
+                                + " open_time ASC LIMIT ?")
+                .params(
+                        instrumentId,
+                        period,
+                        Timestamp.from(startTime),
+                        Timestamp.from(endTime),
+                        limit)
+                .query(ROW_MAPPER)
+                .list();
     }
 
     /** Last completed real minute before a query window; only its close seeds empty periods. */
     public Optional<CandleResponse> findBefore(String instrumentId, Instant before) {
-        return jdbcTemplate.queryOptional(
-                "SELECT "
-                        + SELECT_COLUMNS
-                        + " FROM market_candles WHERE instrument_id = ? AND period = '1m' AND"
-                        + " status = 'CLOSED' AND close_time <= ? ORDER BY open_time DESC LIMIT 1",
-                ROW_MAPPER,
-                instrumentId,
-                Timestamp.from(before));
+        return jdbc.sql(
+                        "SELECT "
+                                + SELECT_COLUMNS
+                                + " FROM market_candles WHERE instrument_id = ? AND period = '1m'"
+                                + " AND status = 'CLOSED' AND close_time <= ? ORDER BY open_time"
+                                + " DESC LIMIT 1")
+                .params(instrumentId, Timestamp.from(before))
+                .query(ROW_MAPPER)
+                .optional();
     }
 
     public Optional<CandleResponse> findLatest(String instrumentId, String period) {
         CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
         if (candlePeriod != CandlePeriod.M1) return findLatestRollup(instrumentId, candlePeriod);
-        return jdbcTemplate.queryOptional(
-                "SELECT "
-                        + SELECT_COLUMNS
-                        + " FROM market_candles WHERE instrument_id = ? AND period = ? AND status ="
-                        + " 'CLOSED' ORDER BY open_time DESC LIMIT 1",
-                ROW_MAPPER,
-                instrumentId,
-                period);
+        return jdbc.sql(
+                        "SELECT "
+                                + SELECT_COLUMNS
+                                + " FROM market_candles WHERE instrument_id = ? AND period = ? AND"
+                                + " status = 'CLOSED' ORDER BY open_time DESC LIMIT 1")
+                .params(instrumentId, period)
+                .query(ROW_MAPPER)
+                .optional();
     }
 
     private List<CandleResponse> findRollupRange(
@@ -84,33 +89,35 @@ public class CandleQueryRepository {
                 rollupSql(
                         "AND open_time >= ? AND open_time < ?",
                         "AND open_time >= ? AND open_time < ? ORDER BY open_time ASC LIMIT ?");
-        return jdbcTemplate.query(
-                sql,
-                ROW_MAPPER,
-                bucketSeconds,
-                bucketSeconds,
-                instrumentId,
-                Timestamp.from(inputStart),
-                Timestamp.from(inputEnd),
-                period.code(),
-                bucketSeconds,
-                bucketSeconds,
-                Timestamp.from(startTime),
-                Timestamp.from(endTime),
-                limit);
+        return jdbc.sql(sql)
+                .params(
+                        bucketSeconds,
+                        bucketSeconds,
+                        instrumentId,
+                        Timestamp.from(inputStart),
+                        Timestamp.from(inputEnd),
+                        period.code(),
+                        bucketSeconds,
+                        bucketSeconds,
+                        Timestamp.from(startTime),
+                        Timestamp.from(endTime),
+                        limit)
+                .query(ROW_MAPPER)
+                .list();
     }
 
     private Optional<CandleResponse> findLatestRollup(String instrumentId, CandlePeriod period) {
         long bucketSeconds = period.duration().toSeconds();
-        return jdbcTemplate.queryOptional(
-                rollupSql("", "ORDER BY open_time DESC LIMIT 1"),
-                ROW_MAPPER,
-                bucketSeconds,
-                bucketSeconds,
-                instrumentId,
-                period.code(),
-                bucketSeconds,
-                bucketSeconds);
+        return jdbc.sql(rollupSql("", "ORDER BY open_time DESC LIMIT 1"))
+                .params(
+                        bucketSeconds,
+                        bucketSeconds,
+                        instrumentId,
+                        period.code(),
+                        bucketSeconds,
+                        bucketSeconds)
+                .query(ROW_MAPPER)
+                .optional();
     }
 
     private static String rollupSql(String minuteBounds, String ordering) {

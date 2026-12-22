@@ -6,12 +6,13 @@ import com.surprising.asset.repository.AssetRepository;
 import com.surprising.instrument.api.model.*;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.provider.repository.*;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,18 +29,19 @@ class InstrumentCurrentConfigurationIntegrationTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
         var json = JsonMapper.builder().findAndAddModules().build();
-        var repository = new InstrumentRepository(jdbc);
-        var audit = new InstrumentChangeLogRepository(jdbc);
+        var sqlClient = JdbcClient.create(jdbc);
+        var repository = new InstrumentRepository(sqlClient);
+        var audit = new InstrumentChangeLogRepository(sqlClient);
         var storage =
                 new InstrumentStorageService(
                         repository,
                         audit,
                         new InstrumentRiskBracketRepository(jdbc),
                         new InstrumentIndexSourceRepository(jdbc),
-                        new AssetRepository(jdbc),
+                        new AssetRepository(sqlClient),
                         json);
         var template = storage.list(ProductLine.LINEAR_PERPETUAL, null, null).getFirst();
         for (var line : ProductLine.values()) {

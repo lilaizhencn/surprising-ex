@@ -4,19 +4,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.surprising.gateway.provider.auth.model.AuthModels.KycSubmissionRequest;
 import com.surprising.gateway.provider.auth.repository.ComplianceKycRepository;
-import com.surprising.jpa.JpaSqlOperations;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 @EnabledIfEnvironmentVariable(named = "LOGIN_TEST_JDBC_URL", matches = ".+")
 class KycProviderDatabaseTest {
-    private JpaSqlOperations admin;
-    private JpaSqlOperations jdbc;
+    private JdbcTemplate admin;
+    private JdbcTemplate jdbc;
     private String schema;
     private ComplianceKycRepository repository;
 
@@ -25,11 +26,11 @@ class KycProviderDatabaseTest {
         String url = System.getenv("LOGIN_TEST_JDBC_URL");
         String user = System.getenv("LOGIN_TEST_DB_USER");
         String password = System.getenv("LOGIN_TEST_DB_PASSWORD");
-        admin = JpaSqlOperations.forDataSource(new DriverManagerDataSource(url, user, password));
+        admin = new JdbcTemplate(new DriverManagerDataSource(url, user, password));
         schema = "kyc_provider_test_" + UUID.randomUUID().toString().replace("-", "");
         admin.execute("CREATE SCHEMA " + schema);
         jdbc =
-                JpaSqlOperations.forDataSource(
+                new JdbcTemplate(
                         new DriverManagerDataSource(
                                 url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                                 user,
@@ -53,7 +54,7 @@ class KycProviderDatabaseTest {
                     PRIMARY KEY(provider, event_key))
                 """);
         jdbc.update("INSERT INTO gateway_users(user_id) VALUES (1)");
-        repository = new ComplianceKycRepository(jdbc);
+        repository = new ComplianceKycRepository(JdbcClient.create(jdbc));
     }
 
     @AfterEach
@@ -81,14 +82,15 @@ class KycProviderDatabaseTest {
                         now);
         assertThat(submitted.status()).isEqualTo("PENDING");
         assertThat(submitted.provider()).isEqualTo("SUMSUB");
+        var sqlClient = JdbcClient.create(jdbc);
         assertThat(
                         new com.surprising.gateway.provider.auth.repository
-                                        .KycProviderEventRepository(jdbc)
+                                        .KycProviderEventRepository(sqlClient)
                                 .record("SUMSUB", "event-1", now))
                 .isTrue();
         assertThat(
                         new com.surprising.gateway.provider.auth.repository
-                                        .KycProviderEventRepository(jdbc)
+                                        .KycProviderEventRepository(sqlClient)
                                 .record("SUMSUB", "event-1", now))
                 .isFalse();
         var verified =

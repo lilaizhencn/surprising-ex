@@ -5,10 +5,11 @@ import static org.assertj.core.api.Assertions.*;
 import com.surprising.asset.model.AssetConfiguration.*;
 import com.surprising.asset.repository.*;
 import com.surprising.asset.service.AssetConfigurationService;
-import com.surprising.jpa.JpaSqlOperations;
 import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,13 +24,14 @@ class AssetConfigurationIntegrationTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(source));
+        var sqlClient = JdbcClient.create(jdbc);
         var service =
                 new AssetConfigurationService(
-                        new AssetRepository(jdbc),
-                        new AssetNetworkRepository(jdbc),
-                        new AssetConfigurationChangeRepository(jdbc),
+                        new AssetRepository(sqlClient),
+                        new AssetNetworkRepository(sqlClient),
+                        new AssetConfigurationChangeRepository(sqlClient),
                         JsonMapper.builder().findAndAddModules().build());
         tx.executeWithoutResult(status -> {
             status.setRollbackOnly();
@@ -165,7 +167,7 @@ class AssetConfigurationIntegrationTest {
                         System.getenv("INSTRUMENT_TEST_JDBC_URL"),
                         System.getenv("INSTRUMENT_TEST_DB_USER"),
                         System.getenv("INSTRUMENT_TEST_DB_PASSWORD"));
-        var jdbc = JpaSqlOperations.forDataSource(source);
+        var jdbc = new JdbcTemplate(source);
         assertThatThrownBy(() -> jdbc.update("UPDATE assets SET scale_units=1 WHERE asset='BTC'"))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThatThrownBy(() ->

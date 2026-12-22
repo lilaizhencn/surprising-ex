@@ -7,7 +7,6 @@ import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.AdminAuditRepository;
 import com.surprising.gateway.provider.repository.GatewayProductLineRepository;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.time.Instant;
 import java.util.List;
@@ -17,6 +16,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
@@ -29,8 +30,8 @@ class GatewayProductSettingsIntegrationTest {
     @EnableTransactionManagement
     static class Transactions {}
 
-    private final JpaSqlOperations jdbc =
-            JpaSqlOperations.forDataSource(
+    private final JdbcTemplate jdbc =
+            new JdbcTemplate(
                     new DriverManagerDataSource(
                             System.getenv("GATEWAY_PRODUCTS_TEST_JDBC_URL"), "sixline_qa", "qa"));
     private final JwtPrincipal admin =
@@ -54,7 +55,9 @@ class GatewayProductSettingsIntegrationTest {
             assertThat(enabled.configurationVersion()).isEqualTo(2);
             assertThat(
                             new GatewayProductSettings(
-                                            new GatewayProductLineRepository(jdbc), audit)
+                                            new GatewayProductLineRepository(
+                                                    JdbcClient.create(jdbc)),
+                                            audit)
                                     .list())
                     .contains(enabled);
             assertThatThrownBy(() -> service.enable(product, 1L, "旧版本", admin))
@@ -73,7 +76,8 @@ class GatewayProductSettingsIntegrationTest {
 
     private AnnotationConfigApplicationContext context(AdminAuditRepository audit) {
         var context = new AnnotationConfigApplicationContext();
-        context.registerBean(JpaSqlOperations.class, () -> jdbc);
+        context.registerBean(JdbcTemplate.class, () -> jdbc);
+        context.registerBean(JdbcClient.class, () -> JdbcClient.create(jdbc));
         context.registerBean(AdminAuditRepository.class, () -> audit);
         context.registerBean(
                 DataSourceTransactionManager.class,

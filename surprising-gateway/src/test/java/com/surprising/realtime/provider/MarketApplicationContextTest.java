@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.surprising.candlestick.provider.service.CandleQueryService;
 import com.surprising.candlestick.provider.service.SymbolRegistryService;
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.api.RealtimeJsonPublisher;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -17,6 +16,8 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.config.AbstractKafkaListenerContainerFactory;
 import org.springframework.kafka.config.StreamsBuilderFactoryBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -176,7 +177,8 @@ class MarketApplicationContextTest {
                         SymbolRegistryService.class,
                         () -> mock(SymbolRegistryService.class))
                 .withBean(InstrumentSnapshotCache.class, InstrumentSnapshotCache::new)
-                .withBean(JpaSqlOperations.class, () -> mock(JpaSqlOperations.class))
+                .withBean(JdbcTemplate.class, () -> mock(JdbcTemplate.class))
+                .withBean(JdbcClient.class, () -> JdbcClient.create(mock(JdbcTemplate.class)))
                 .withBean(
                         org.springframework.transaction.PlatformTransactionManager.class,
                         () ->

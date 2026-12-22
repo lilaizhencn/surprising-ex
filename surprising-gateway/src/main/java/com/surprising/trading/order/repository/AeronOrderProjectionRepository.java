@@ -3,8 +3,7 @@ package com.surprising.trading.order.repository;
 import com.surprising.aeron.protocol.*;
 import com.surprising.aeron.protocol.CoreProtocolModels.ResponseStatus;
 import com.surprising.gateway.provider.support.JsonMappers;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
+import com.surprising.jdbc.JdbcRows;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
@@ -15,6 +14,8 @@ import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.*;
 import org.springframework.dao.DataRetrievalFailureException;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -31,19 +32,19 @@ public class AeronOrderProjectionRepository {
                     new ProjectionRow(
                             map(rs.getBytes("raw_order_state")),
                             new Cursor(rs.getLong("updated_at_epoch_ms"), rs.getLong("order_id")));
-    private final JpaSqlOperations jdbcTemplate;
+    private final JdbcClient jdbc;
     private final ProjectionWatermarkWaiter watermarkWaiter;
     private final ObjectMapper objectMapper;
     private final int maxEncodedResponseBytes;
 
     @Autowired
     public AeronOrderProjectionRepository(
-            JpaSqlOperations jdbcTemplate,
+            JdbcClient jdbc,
             ProjectionWatermarkWaiter watermarkWaiter,
             ObjectMapper objectMapper,
             @Value("${surprising.trading.order.projection.max-encoded-bytes:1048576}")
                     int maxEncodedResponseBytes) {
-        this.jdbcTemplate = Objects.requireNonNull(jdbcTemplate, "jdbcTemplate");
+        this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
         this.watermarkWaiter = Objects.requireNonNull(watermarkWaiter, "watermarkWaiter");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper");
         Guards.rejectIf(
@@ -52,37 +53,32 @@ public class AeronOrderProjectionRepository {
         this.maxEncodedResponseBytes = maxEncodedResponseBytes;
     }
 
-    public AeronOrderProjectionRepository(JpaSqlOperations jdbcTemplate) {
+    public AeronOrderProjectionRepository(JdbcClient jdbc) {
         this(
-                jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate),
+                jdbc,
+                new ProjectionWatermarkWaiter(jdbc),
                 JsonMappers.DEFAULT,
                 DEFAULT_MAX_ENCODED_RESPONSE_BYTES);
     }
 
-    public AeronOrderProjectionRepository(
-            JpaSqlOperations jdbcTemplate, int maxEncodedResponseBytes) {
+    public AeronOrderProjectionRepository(JdbcClient jdbc, int maxEncodedResponseBytes) {
         this(
-                jdbcTemplate,
-                new ProjectionWatermarkWaiter(jdbcTemplate),
+                jdbc,
+                new ProjectionWatermarkWaiter(jdbc),
                 JsonMappers.DEFAULT,
                 maxEncodedResponseBytes);
     }
 
     public AeronOrderProjectionRepository(
-            JpaSqlOperations jdbcTemplate, ProjectionWatermarkWaiter watermarkWaiter) {
-        this(
-                jdbcTemplate,
-                watermarkWaiter,
-                JsonMappers.DEFAULT,
-                DEFAULT_MAX_ENCODED_RESPONSE_BYTES);
+            JdbcClient jdbc, ProjectionWatermarkWaiter watermarkWaiter) {
+        this(jdbc, watermarkWaiter, JsonMappers.DEFAULT, DEFAULT_MAX_ENCODED_RESPONSE_BYTES);
     }
 
     public AeronOrderProjectionRepository(
-            JpaSqlOperations jdbcTemplate,
+            JdbcClient jdbc,
             ProjectionWatermarkWaiter watermarkWaiter,
             int maxEncodedResponseBytes) {
-        this(jdbcTemplate, watermarkWaiter, JsonMappers.DEFAULT, maxEncodedResponseBytes);
+        this(jdbc, watermarkWaiter, JsonMappers.DEFAULT, maxEncodedResponseBytes);
     }
 
     public ProjectionReadResult byOrder(
@@ -149,13 +145,13 @@ public class AeronOrderProjectionRepository {
                 !"CANCEL_ORDER_BATCH".equals(result.commandType()),
                 "cancellation batch type mismatch");
         String raw =
-                jdbcTemplate.queryForObject(
-                        "SELECT cancel_batch_results::text FROM trading_command_results WHERE"
-                                + " product_line=? AND user_id=? AND command_id=?",
-                        String.class,
-                        product,
-                        userId,
-                        commandId);
+                jdbc.sql(
+                                "SELECT cancel_batch_results::text FROM trading_command_results"
+                                        + " WHERE product_line=? AND user_id=? AND command_id=?")
+                        .params(JdbcRows.enumName(product), userId, commandId)
+                        .query(String.class)
+                        .optional()
+                        .orElse(null);
         if (raw == null) return commandReceipt(product, commandId, null, List.of());
         try {
             var facts = objectMapper.readValue(raw, CancelBatchFact[].class);
@@ -237,34 +233,32 @@ public class AeronOrderProjectionRepository {
         Guards.requireNonNull(product, "productLine is required");
         requirePositive(userId, "userId");
         Objects.requireNonNull(commandId, "commandId");
-        return jdbcTemplate
-                .queryOptional(
+        return jdbc.sql(
                         "SELECT"
                             + " command_type,client_order_id,instrument_id,command_status,result_code"
                             + " FROM trading_command_results WHERE product_line=? AND user_id=? AND"
-                            + " command_id=?",
-                        (r, row) -> {
-                            try {
-                                var status = ResponseStatus.valueOf(r.getString("command_status"));
-                                var code = CoreResultCode.valueOf(r.getString("result_code"));
-                                Guards.rejectStateIf(
-                                        (status != ResponseStatus.APPLIED
-                                                        && status != ResponseStatus.REJECTED)
-                                                || code == CoreResultCode.MATCHING_PENDING,
-                                        "command result projection is not terminal");
-                                return new SubmittedCommand(
-                                        r.getString("command_type"),
-                                        r.getString("client_order_id"),
-                                        r.getString("instrument_id"),
-                                        code.name());
-                            } catch (IllegalArgumentException ex) {
-                                throw new DataRetrievalFailureException(
-                                        "invalid committed command result", ex);
-                            }
-                        },
-                        product,
-                        userId,
-                        commandId)
+                            + " command_id=?")
+                .params(JdbcRows.enumName(product), userId, commandId)
+                .query((r, row) -> {
+                    try {
+                        var status = ResponseStatus.valueOf(r.getString("command_status"));
+                        var code = CoreResultCode.valueOf(r.getString("result_code"));
+                        Guards.rejectStateIf(
+                                (status != ResponseStatus.APPLIED
+                                                && status != ResponseStatus.REJECTED)
+                                        || code == CoreResultCode.MATCHING_PENDING,
+                                "command result projection is not terminal");
+                        return new SubmittedCommand(
+                                r.getString("command_type"),
+                                r.getString("client_order_id"),
+                                r.getString("instrument_id"),
+                                code.name());
+                    } catch (IllegalArgumentException ex) {
+                        throw new DataRetrievalFailureException(
+                                "invalid committed command result", ex);
+                    }
+                })
+                .optional()
                 .orElse(null);
     }
 
@@ -370,7 +364,10 @@ public class AeronOrderProjectionRepository {
         List<Object> arguments = new ArrayList<>(query.arguments());
         arguments.set(0, productLine.name());
         List<ProjectionRow> candidates =
-                jdbcTemplate.query(query.sql(), ROW_MAPPER, arguments.toArray());
+                jdbc.sql(query.sql())
+                        .params(JdbcRows.parameters(arguments.toArray()))
+                        .query(ROW_MAPPER)
+                        .list();
         List<OrderResponse> orders = new ArrayList<>(Math.min(candidates.size(), query.limit()));
         Cursor lastCursor = null;
         int encodedBytes = 2;

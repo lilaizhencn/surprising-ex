@@ -1,11 +1,11 @@
 package com.surprising.realtime.provider.export.repository;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.CommittedCommandResult;
-import com.surprising.jpa.JpaSqlOperations;
 import com.surprising.product.api.ProductLine;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
 
@@ -17,17 +17,17 @@ import tools.jackson.databind.ObjectMapper;
         havingValue = "true",
         matchIfMissing = true)
 public class CommittedCommandResultRepository {
-    private final JpaSqlOperations jdbc;
+    private final JdbcTemplate batches;
     private final ObjectMapper json = new ObjectMapper();
 
-    public CommittedCommandResultRepository(JpaSqlOperations jdbc) {
-        this.jdbc = jdbc;
+    public CommittedCommandResultRepository(JdbcTemplate batches) {
+        this.batches = batches;
     }
 
     public void persistCommandResults(
             ProductLine product, Map<UUID, CommittedCommandResult> receipts) {
         if (receipts.isEmpty()) return;
-        jdbc.batchUpdate(
+        batches.batchUpdate(
                 """
                 INSERT INTO trading_command_results(product_line,command_id,user_id,command_type,client_order_id,instrument_id,
                   command_status,result_code,applied_command_count,cluster_position,occurred_at_epoch_ms,cancel_batch_results)
