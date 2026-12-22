@@ -42,7 +42,11 @@
         </dependency>
         <dependency>
             <groupId>io.aeron</groupId>
-            <artifactId>aeron-all</artifactId>
+            <artifactId>aeron-cluster</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.aeron</groupId>
+            <artifactId>aeron-archive</artifactId>
         </dependency>
         <dependency>
             <groupId>exchange.core2</groupId>
@@ -51,6 +55,16 @@
         <dependency>
             <groupId>org.apache.kafka</groupId>
             <artifactId>kafka-clients</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.github.luben</groupId>
+                    <artifactId>zstd-jni</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.xerial.snappy</groupId>
+                    <artifactId>snappy-java</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>tools.jackson.core</groupId>
@@ -121,20 +135,37 @@
                                         <exclude>META-INF/*.SF</exclude>
                                         <exclude>META-INF/*.DSA</exclude>
                                         <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>aix/**</exclude>
-                                        <exclude>win32-*/**</exclude>
-                                        <exclude>freebsd-*/**</exclude>
-                                        <exclude>openbsd-*/**</exclude>
-                                        <exclude>dragonflybsd-*/**</exclude>
-                                        <exclude>sunos-*/**</exclude>
-                                        <exclude>org/xerial/snappy/native/Windows/**</exclude>
-                                        <exclude>org/xerial/snappy/native/AIX/**</exclude>
-                                        <exclude>org/xerial/snappy/native/FreeBSD/**</exclude>
-                                        <exclude>org/xerial/snappy/native/SunOS/**</exclude>
-                                        <exclude>org/xerial/snappy/native/Linux/ppc*</exclude>
-                                        <exclude>org/xerial/snappy/native/Linux/s390*</exclude>
-                                        <exclude>org/xerial/snappy/native/Linux/riscv*</exclude>
-                                        <exclude>org/xerial/snappy/native/Linux/loongarch*</exclude>
+                                        <exclude>com/sun/jna/aix-*/**</exclude>
+                                        <exclude>com/sun/jna/win32-*/**</exclude>
+                                        <exclude>com/sun/jna/freebsd-*/**</exclude>
+                                        <exclude>com/sun/jna/openbsd-*/**</exclude>
+                                        <exclude>com/sun/jna/dragonflybsd-*/**</exclude>
+                                        <exclude>com/sun/jna/sunos-*/**</exclude>
+                                        <exclude>com/sun/jna/linux-ppc*/**</exclude>
+                                        <exclude>com/sun/jna/linux-s390*/**</exclude>
+                                        <exclude>com/sun/jna/linux-riscv*/**</exclude>
+                                        <exclude>com/sun/jna/linux-loongarch*/**</exclude>
+                                        <exclude>com/sun/jna/linux-mips*/**</exclude>
+                                        <exclude>com/sun/jna/linux-x86/**</exclude>
+                                        <exclude>com/sun/jna/linux-arm/**</exclude>
+                                        <exclude>com/sun/jna/platform/win32/**</exclude>
+                                        <exclude>com/sun/jna/platform/dnd/**</exclude>
+                                        <exclude>jni/*-AIX/**</exclude>
+                                        <exclude>jni/*-Windows/**</exclude>
+                                        <exclude>jni/*-FreeBSD/**</exclude>
+                                        <exclude>jni/*-OpenBSD/**</exclude>
+                                        <exclude>jni/*-SunOS/**</exclude>
+                                        <exclude>jni/ppc*-Linux/**</exclude>
+                                        <exclude>jni/s390*-Linux/**</exclude>
+                                        <exclude>jni/riscv*-Linux/**</exclude>
+                                        <exclude>jni/mips*-Linux/**</exclude>
+                                        <exclude>jni/i386-Linux/**</exclude>
+                                        <exclude>jni/arm-Linux/**</exclude>
+                                        <exclude>net/jpountz/util/windows/**</exclude>
+                                        <exclude>net/jpountz/util/linux/ppc*/**</exclude>
+                                        <exclude>net/jpountz/util/linux/s390*/**</exclude>
+                                        <exclude>net/jpountz/util/linux/riscv*/**</exclude>
+                                        <exclude>net/jpountz/util/linux/i386/**</exclude>
                                         <exclude>org/eclipse/collections/impl/bag/**</exclude>
                                         <exclude>org/eclipse/collections/impl/stack/**</exclude>
                                         <exclude>org/eclipse/collections/impl/multimap/**</exclude>
