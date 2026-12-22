@@ -1,10 +1,10 @@
 package com.surprising.liquidation.provider.controller;
 
+import com.surprising.derivatives.lifecycle.support.LifecycleConfigUpdate;
 import com.surprising.liquidation.api.LiquidationApiPaths;
 import com.surprising.liquidation.api.model.LiquidationModels.LiquidationOrderQueryResponse;
 import com.surprising.liquidation.provider.service.*;
 import com.surprising.realtime.api.exception.ReadViewUnavailableException;
-import com.surprising.trading.api.utils.Guards;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -52,16 +52,7 @@ public class LiquidationController {
             @RequestHeader("X-Admin-User-Id") String admin,
             @RequestBody RuntimeConfigUpdate request) {
         try {
-            if (request == null
-                    || request.expectedVersion() == null
-                    || request.expectedVersion() < 1
-                    || admin == null
-                    || !admin.matches("[1-9][0-9]*")
-                    || Guards.isBlank(request.reason())
-                    || request.reason().length() > 1000)
-                throw new IllegalArgumentException(
-                        "expectedVersion, administrator and reason (1-1000 characters) are"
-                                + " required");
+            LifecycleConfigUpdate.validate(admin, request);
             return runtimeConfigService.update(
                     admin,
                     request.expectedVersion(),
@@ -87,5 +78,6 @@ public class LiquidationController {
             Integer workBatchSize,
             Integer maxPagesPerRun,
             Integer maxWorkBytes,
-            String reason) {}
+            String reason)
+            implements LifecycleConfigUpdate {}
 }

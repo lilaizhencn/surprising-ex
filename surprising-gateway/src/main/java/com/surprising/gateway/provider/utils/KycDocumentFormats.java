@@ -30,6 +30,10 @@ public final class KycDocumentFormats {
     private static final Set<String> CONTENT_TYPES =
             Set.of("application/pdf", "image/jpeg", "image/png");
 
+    public static boolean isDocumentType(String value) {
+        return value != null && DOCUMENT_TYPES.contains(value.trim().toUpperCase(Locale.ROOT));
+    }
+
     public static String normalizeDocumentType(String value) {
         String normalized = value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
         Guards.rejectIf(!DOCUMENT_TYPES.contains(normalized), "invalid KYC document type");
@@ -71,32 +75,6 @@ public final class KycDocumentFormats {
             return "image/png";
         }
         throw new IllegalArgumentException("KYC document format is not supported");
-    }
-
-    public static void validateImageDimensions(byte[] content, String contentType) {
-        if (!contentType.startsWith("image/")) return;
-        try (var input =
-                javax.imageio.ImageIO.createImageInputStream(
-                        new java.io.ByteArrayInputStream(content))) {
-            var readers = javax.imageio.ImageIO.getImageReaders(input);
-            Guards.rejectIf(!readers.hasNext(), "invalid KYC image");
-            var reader = readers.next();
-            try {
-                reader.setInput(input);
-                int width = reader.getWidth(0), height = reader.getHeight(0);
-                Guards.rejectIf(
-                        width < 1
-                                || height < 1
-                                || width > 16000
-                                || height > 16000
-                                || (long) width * height > 40000000,
-                        "KYC image dimensions exceed limit");
-            } finally {
-                reader.dispose();
-            }
-        } catch (java.io.IOException invalid) {
-            throw new IllegalArgumentException("invalid KYC image");
-        }
     }
 
     public static String extension(String contentType) {

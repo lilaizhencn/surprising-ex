@@ -1,5 +1,6 @@
 package com.surprising.funding.provider.controller;
 
+import com.surprising.derivatives.lifecycle.support.LifecycleConfigUpdate;
 import com.surprising.funding.api.FundingApiPaths;
 import com.surprising.funding.api.model.FundingApiModels.*;
 import com.surprising.funding.provider.model.FundingProviderModels.FundingPageQuery;
@@ -116,16 +117,7 @@ public class FundingController {
             @RequestHeader("X-Admin-User-Id") String adminUserId,
             @RequestBody RuntimeConfigUpdate request) {
         try {
-            if (request == null
-                    || request.expectedVersion() == null
-                    || request.expectedVersion() < 1
-                    || adminUserId == null
-                    || !adminUserId.matches("[1-9][0-9]*")
-                    || Guards.isBlank(request.reason())
-                    || request.reason().length() > 1000)
-                throw new IllegalArgumentException(
-                        "expectedVersion, administrator and reason (1-1000 characters) are"
-                                + " required");
+            LifecycleConfigUpdate.validate(adminUserId, request);
             Guards.rejectIf(
                     request.paymentPageSize() != null || request.reconcileBatchSize() != null,
                     "paymentPageSize and reconcileBatchSize are not runtime business controls");
@@ -164,7 +156,8 @@ public class FundingController {
             Long maxMarkAgeMs,
             Long maxRateAgeMs,
             Long leaseDurationMs,
-            String reason) {}
+            String reason)
+            implements LifecycleConfigUpdate {}
 
     private static FundingPageQuery pageQuery(int limit, String cursor, String sort, String field) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1, 1000]");

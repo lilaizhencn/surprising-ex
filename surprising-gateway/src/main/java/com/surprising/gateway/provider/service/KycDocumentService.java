@@ -8,6 +8,9 @@ import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload;
 import com.surprising.gateway.provider.storage.KycDocumentStorageService;
+import com.surprising.gateway.provider.support.ImageDimensions;
+import com.surprising.gateway.provider.support.Sha256Digests;
+import com.surprising.gateway.provider.utils.KycDocumentFormats;
 import com.surprising.trading.api.utils.Guards;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -43,8 +46,14 @@ public class KycDocumentService {
         Guards.rejectIf(userId <= 0, "user id must be positive");
         byte[] content = upload.content();
         limits.checkUpload(userId, content.length);
-        com.surprising.gateway.provider.utils.KycDocumentFormats.validateImageDimensions(
-                content, upload.contentType());
+        if (upload.contentType().startsWith("image/")) {
+            try {
+                ImageDimensions.validate(
+                        content, "invalid KYC image", "KYC image dimensions exceed limit");
+            } catch (java.io.IOException invalid) {
+                throw new IllegalArgumentException("invalid KYC image");
+            }
+        }
         scanner.scan(content);
         String type = upload.documentType();
         String contentType = upload.contentType();
@@ -52,7 +61,7 @@ public class KycDocumentService {
         String objectKey =
                 KycDocumentStorageService.objectKey(
                         properties.getKycDocuments().getPrefix(), userId, extension);
-        String sha256 = sha256(content);
+        String sha256 = Sha256Digests.hex(content);
         String filename = upload.filename();
         storage.store(objectKey, content, contentType);
         try {
@@ -105,7 +114,7 @@ public class KycDocumentService {
     public byte[] read(KycDocument document) {
         byte[] content =
                 storage.read(repository.objectKey(document.userId(), document.documentId()));
-        if (!sha256(content).equals(document.sha256())) {
+        if (!Sha256Digests.hex(content).equals(document.sha256())) {
             throw new KycDocumentStorageException("KYC document integrity check failed");
         }
         return content;
@@ -262,8 +271,14 @@ public class KycDocumentService {
             java.time.LocalDate expiresOn,
             java.time.LocalDate addressIssuedOn,
             java.time.LocalDate documentIssuedOn) {
+        Guards.rejectIf(documents.size() > 10, "submittedDocuments may contain at most 10 items");
+        for (var document : documents) {
+            Guards.rejectIf(
+                    !KycDocumentFormats.isDocumentType(document.documentType()),
+                    "submitted document type or reference is invalid");
+        }
         try {
-            return validateReferences(
+            String references =
                     objectMapper.writeValueAsString(
                             documents.stream()
                                     .map(document ->
@@ -286,7 +301,9 @@ public class KycDocumentService {
                                                                     && addressIssuedOn != null
                                                             ? addressIssuedOn.toString()
                                                             : ""))
-                                    .toList()));
+                                    .toList());
+            Guards.rejectIf(references.length() > 8000, "submittedDocuments must be a JSON array");
+            return references;
         } catch (JacksonException ex) {
             throw new IllegalStateException("KYC document references cannot be serialized", ex);
         }
@@ -297,52 +314,5 @@ public class KycDocumentService {
         Guards.rejectStateIf(
                 updated != documentIds.size(),
                 "KYC document submission state could not be updated");
-    }
-
-    private String sha256(byte[] content) {
-        return com.surprising.gateway.provider.support.Sha256Digests.hex(content);
-    }
-
-    private String validateReferences(String value) {
-        String normalized = Guards.isBlank(value) ? "[]" : value.trim();
-        try {
-            JsonNode parsed = objectMapper.readTree(normalized);
-            Guards.rejectIf(
-                    parsed == null || !parsed.isArray(), "submittedDocuments must be a JSON array");
-            Guards.rejectIf(parsed.size() > 10, "submittedDocuments may contain at most 10 items");
-            Set<String> allowedTypes =
-                    Set.of(
-                            "DRIVING_LICENSE",
-                            "DRIVING_LICENSE_FRONT",
-                            "DRIVING_LICENSE_BACK",
-                            "RESIDENCE_PERMIT",
-                            "RESIDENCE_PERMIT_FRONT",
-                            "RESIDENCE_PERMIT_BACK",
-                            "ID_CARD",
-                            "ID_CARD_FRONT",
-                            "ID_CARD_BACK",
-                            "ID_CARD_SELFIE",
-                            "PASSPORT",
-                            "ADDRESS_PROOF",
-                            "BUSINESS_LICENSE",
-                            "FACE_IMAGE");
-            for (JsonNode document : parsed) {
-                Guards.rejectIf(!document.isObject(), "each submitted document must be an object");
-                JsonNode type = document.get("type");
-                JsonNode reference = document.get("reference");
-                String normalizedType =
-                        type == null ? "" : type.asString("").trim().toUpperCase(Locale.ROOT);
-                String normalizedReference = reference == null ? "" : reference.asString("").trim();
-                Guards.rejectIf(
-                        !allowedTypes.contains(normalizedType)
-                                || normalizedReference.isBlank()
-                                || normalizedReference.length() > 240,
-                        "submitted document type or reference is invalid");
-            }
-        } catch (JacksonException ex) {
-            throw new IllegalArgumentException("submittedDocuments must be valid JSON", ex);
-        }
-        Guards.rejectIf(normalized.length() > 8000, "submittedDocuments must be a JSON array");
-        return normalized;
     }
 }

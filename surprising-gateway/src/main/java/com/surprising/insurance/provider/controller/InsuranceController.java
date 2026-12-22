@@ -1,5 +1,6 @@
 package com.surprising.insurance.provider.controller;
 
+import com.surprising.derivatives.lifecycle.support.LifecycleConfigUpdate;
 import com.surprising.insurance.api.InsuranceApiPaths;
 import com.surprising.insurance.api.model.*;
 import com.surprising.insurance.api.model.InsuranceModels.*;
@@ -104,16 +105,7 @@ public class InsuranceController {
             @RequestHeader("X-Admin-User-Id") String adminUserId,
             @RequestBody RuntimeConfigUpdate request) {
         try {
-            if (request == null
-                    || request.expectedVersion() == null
-                    || request.expectedVersion() < 1
-                    || adminUserId == null
-                    || !adminUserId.matches("[1-9][0-9]*")
-                    || Guards.isBlank(request.reason())
-                    || request.reason().length() > 1000)
-                throw new IllegalArgumentException(
-                        "expectedVersion, administrator and reason (1-1000 characters) are"
-                                + " required");
+            LifecycleConfigUpdate.validate(adminUserId, request);
             return runtimeConfigService.update(
                     adminUserId,
                     request.expectedVersion(),
@@ -133,7 +125,8 @@ public class InsuranceController {
             Long scanDelayMs,
             Integer batchSize,
             Long expectedVersion,
-            String reason) {}
+            String reason)
+            implements LifecycleConfigUpdate {}
 
     private void requireAdmin(String adminUserId) {
         if (Guards.isBlank(adminUserId)) {

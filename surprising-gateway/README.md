@@ -10,6 +10,12 @@ Gateway combines REST, WebSocket, authentication, administration, trading, accou
 | `com.surprising.instrument.provider` | Instrument catalog, configuration changes, and Core synchronization |
 | `com.surprising.gateway.c2c` | C2C markets, escrow workflows, and protected settlement |
 
+## 共用校验规则
+
+- 资金费、强平、保险基金和 ADL 的运行配置更新由 `LifecycleConfigUpdate` 校验版本、管理员编号和变更原因。各控制器负责各自的业务字段。
+- KYC 上传和提交共用 `KycDocumentFormats` 的证件类型清单。提交时直接校验证件对象，再生成引用 JSON，并检查序列化后的长度。
+- KYC 和 C2C 图片上传共用 `ImageDimensions`，单边最多 16,000 像素，总计最多 40,000,000 像素。文件格式和错误提示由各业务处理。
+
 ## Product containers and resources
 
 Product registration is persisted and hot-loaded. Each business container isolates product connections, caches, consumers, and tasks. One command MediaDriver is shared by its account/order/trigger/maintenance pools; each pool retains its own source identity, mailbox, sessions, and budget. The container closes borrowed clients before the driver.

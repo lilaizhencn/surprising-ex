@@ -5,6 +5,7 @@ import com.surprising.adl.api.model.*;
 import com.surprising.adl.api.model.AdlModels.*;
 import com.surprising.adl.provider.model.AdlEventPageQuery;
 import com.surprising.adl.provider.service.*;
+import com.surprising.derivatives.lifecycle.support.LifecycleConfigUpdate;
 import com.surprising.trading.api.utils.*;
 import java.time.DateTimeException;
 import java.util.Map;
@@ -100,16 +101,7 @@ public class AdlController {
             @RequestHeader("X-Admin-User-Id") String adminUserId,
             @RequestBody RuntimeConfigUpdate request) {
         try {
-            if (request == null
-                    || request.expectedVersion() == null
-                    || request.expectedVersion() < 1
-                    || adminUserId == null
-                    || !adminUserId.matches("[1-9][0-9]*")
-                    || Guards.isBlank(request.reason())
-                    || request.reason().length() > 1000)
-                throw new IllegalArgumentException(
-                        "expectedVersion, administrator and reason (1-1000 characters) are"
-                                + " required");
+            LifecycleConfigUpdate.validate(adminUserId, request);
             if (request.minDeficitAgeMs() != null || request.maxMarkAgeMs() != null)
                 throw new IllegalArgumentException(
                         "ADL eligibility and mark freshness are owned by Core, not provider scanner"
@@ -146,7 +138,8 @@ public class AdlController {
             Integer maxDeleveragesPerDeficit,
             Integer candidateMultiplier,
             Long expectedVersion,
-            String reason) {}
+            String reason)
+            implements LifecycleConfigUpdate {}
 
     private AdlEventPageQuery historyPage(int limit, String cursor, String sort) {
         Guards.rejectIf(limit < 1 || limit > 1000, "limit must be in [1,1000]");

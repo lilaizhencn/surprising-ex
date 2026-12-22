@@ -6,12 +6,11 @@ import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.storage.C2cR2Storage;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
 import com.surprising.gateway.provider.exception.GatewayExceptions.KycDocumentStorageException;
+import com.surprising.gateway.provider.support.ImageDimensions;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.trading.api.utils.Guards;
-import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
-import javax.imageio.ImageIO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -287,23 +286,8 @@ public class C2cAttachmentService {
                                 && bytes[1] == (byte) 216
                                 && bytes[2] == (byte) 255);
         Guards.rejectIf(!magic, "图片格式无效");
-        try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-            var readers = ImageIO.getImageReaders(input);
-            Guards.rejectIf(!readers.hasNext(), "图片格式无效");
-            var reader = readers.next();
-            try {
-                reader.setInput(input);
-                int width = reader.getWidth(0), height = reader.getHeight(0);
-                Guards.rejectIf(
-                        width < 1
-                                || height < 1
-                                || width > 16000
-                                || height > 16000
-                                || (long) width * height > 40000000,
-                        "图片尺寸过大");
-            } finally {
-                reader.dispose();
-            }
+        try {
+            ImageDimensions.validate(bytes, "图片格式无效", "图片尺寸过大");
         } catch (java.io.IOException failure) {
             throw new IllegalArgumentException("图片无法读取");
         }

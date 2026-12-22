@@ -134,7 +134,7 @@ class KycEvidenceReferenceTest {
     }
 
     @Test
-    void generatedEvidenceRejectsMoreThanTenDocuments() {
+    void generatedEvidenceEnforcesCountAndSerializedLength() {
         var service =
                 new KycDocumentService(
                         mock(),
@@ -158,6 +158,22 @@ class KycEvidenceReferenceTest {
                         "UPLOADED",
                         Instant.now(),
                         null);
+        assertThatCode(() -> service.references(java.util.Collections.nCopies(10, document)))
+                .doesNotThrowAnyException();
+        var oversized =
+                new KycDocument(
+                        1,
+                        42,
+                        "PASSPORT",
+                        "passport.png",
+                        "image/png",
+                        10,
+                        "x".repeat(8000),
+                        "UPLOADED",
+                        Instant.now(),
+                        null);
+        assertThatThrownBy(() -> service.references(List.of(oversized)))
+                .hasMessage("submittedDocuments must be a JSON array");
         assertThatThrownBy(() -> service.references(java.util.Collections.nCopies(11, document)))
                 .hasMessageContaining("at most 10 items");
     }
