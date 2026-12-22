@@ -69,6 +69,14 @@ flowchart TB
 - `surprising-instrument-api` 中的 `InstrumentRpcApi` 是普通 Java 接口。Maker 的 `GatewayInstrumentClient` 负责 HTTP 路径、超时和鉴权，`InstrumentSnapshotInitializer` 负责启动加载和定时刷新。共享模块只在 JSON 契约测试中使用 Jackson Databind。
 - Gateway 使用 ZXing Core 编码二维码，使用 JDK `BufferedImage` 和 `ImageIO` 生成 PNG。HTML 清洗、JWT 校验、Kafka 流处理、对象存储和期权定价仍使用各自的专用库。
 
+Gateway 的 Kafka Streams 使用分平台的 RocksDB JNI。macOS 默认使用 `osx`，Linux 默认使用 `linux64`（glibc，含 x86_64 和 ARM64）。升级 Kafka Streams 时同步核对 Gateway POM 中的 RocksDB 版本。
+
+在 Mac 上为 Linux 构建时显式指定目标平台。两个平台的 `*-exec.jar` 文件名相同，发布前请确认目标平台。切回本机开发时去掉平台参数重新构建。
+
+```bash
+mvn -pl surprising-gateway -am clean package -DskipTests -Drocksdb.classifier=linux64
+```
+
 ## Core Pipeline and Execution Ownership
 
 Core runs as a **pure-Java (zero Spring / Nacos / RocksDB)** single-thread state machine on the Aeron Cluster Service (`TradingCoreOwner`) thread. Admission, synchronous order-book matching (`TradingCore.executeMatching` → `OrderBookEngine`), account settlement (`AccountBook`), funds verification (`SystemFunds`), and ordered commit execute inline on Owner with zero cross-thread queues or spin-wait handoffs. For Aeron internals (MediaDriver, Raft `ConsensusModule`, Archive, and snapshot recovery), see [How Aeron Works in Surprising EX](surprising-aeron-core/README.md#how-aeron-works-in-surprising-ex).

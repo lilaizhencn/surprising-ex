@@ -14,6 +14,10 @@
     <name>surprising-gateway</name>
     <description>Unified identity, trading, account and instrument application</description>
 
+    <properties>
+        <rocksdb.classifier>linux64</rocksdb.classifier>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -109,6 +113,19 @@
         <dependency>
             <groupId>org.apache.kafka</groupId>
             <artifactId>kafka-streams</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.rocksdb</groupId>
+                    <artifactId>rocksdbjni</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.rocksdb</groupId>
+            <artifactId>rocksdbjni</artifactId>
+            <!-- Keep in sync with kafka-streams. -->
+            <version>10.1.3</version>
+            <classifier>${rocksdb.classifier}</classifier>
         </dependency>
         <dependency>
             <groupId>org.springframework.kafka</groupId>
@@ -143,4 +160,16 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>rocksdb-mac</id>
+            <activation>
+                <os><family>mac</family></os>
+            </activation>
+            <properties>
+                <rocksdb.classifier>osx</rocksdb.classifier>
+            </properties>
+        </profile>
+    </profiles>
 </project>
