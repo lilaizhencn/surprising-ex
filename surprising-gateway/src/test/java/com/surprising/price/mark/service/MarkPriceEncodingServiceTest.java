@@ -1,10 +1,13 @@
 package com.surprising.price.mark.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
+import com.surprising.instrument.provider.service.InstrumentService;
 import com.surprising.price.mark.config.MarkPriceProperties;
 import com.surprising.price.mark.model.MarkPriceModels.MarkPriceEncoding;
 import com.surprising.product.api.ProductLine;
@@ -33,6 +36,22 @@ class MarkPriceEncodingServiceTest {
         assertThat(encoding.priceTickUnits()).isEqualTo(10L);
         assertThat(encoding.baseScaleUnits()).isEqualTo(100_000_000L);
         assertThat(encoding.quantityStepUnits()).isEqualTo(1L);
+    }
+
+    @Test
+    void resolvesHistoricalUnitsFromTheLocalInstrumentService() {
+        var properties = new MarkPriceProperties();
+        properties.setProductLine(ProductLine.INVERSE_PERPETUAL);
+        var cache = new InstrumentSnapshotCache();
+        cache.replace(
+                ProductLine.INVERSE_PERPETUAL,
+                List.of(instrument()),
+                Map.of("BTC", 100_000_000L, "USD", 100_000_000L));
+        var instruments = mock(InstrumentService.class);
+        when(instruments.tradeEncoding(ProductLine.INVERSE_PERPETUAL, 5, 7L))
+                .thenReturn(new InstrumentTradeEncoding(2, 3, 100, 1000));
+        var service = new MarkPriceEncodingService(properties, cache, instruments);
+        assertThat(service.encoding("5", 7L)).isEqualTo(new MarkPriceEncoding(7, 1000, 2, 100, 3));
     }
 
     private InstrumentResponse instrument() {

@@ -12,9 +12,6 @@ surprising:
     internal-maker-accounts: 4,5,6,101,102,103,201,202,203
   aeron:
     self-trade-allowed-users: 4,5,6,101,102,103,201,202,203
-    topology:
-      nacos:
-        enabled: false
   gateway:
     limits:
       ip:

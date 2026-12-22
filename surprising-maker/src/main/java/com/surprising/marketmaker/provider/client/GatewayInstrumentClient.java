@@ -14,10 +14,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Lightweight JDK HttpClient implementation of {@link InstrumentRpcApi} without
- * OpenFeign/HC5/Resilience4j.
- */
+/** 用 JDK HttpClient 访问 Gateway 内部合约接口。 */
 @Component
 public class GatewayInstrumentClient implements InstrumentRpcApi {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);

@@ -26,7 +26,7 @@ class PublicTradeEventMapperTest {
         MarkPriceProperties properties = new MarkPriceProperties();
         var audit =
                 org.mockito.Mockito.mock(
-                        com.surprising.instrument.api.client.InstrumentRpcApi.class);
+                        com.surprising.instrument.provider.service.InstrumentService.class);
         PublicTradeEventMapper mapper =
                 new PublicTradeEventMapper(new MarkPriceEncodingService(properties, cache, audit));
 
@@ -35,6 +35,7 @@ class PublicTradeEventMapperTest {
                         new PublicTradeEvent(
                                 "trade-8", 42L, "1", OrderSide.BUY, 12_345L, 2_000_001L, now));
 
+        org.mockito.Mockito.verifyNoInteractions(audit);
         assertThat(trade.instrumentId()).isEqualTo("1");
         assertThat(trade.tradeId()).isEqualTo("trade-8");
         assertThat(trade.sequence()).isEqualTo(42L);

@@ -17,30 +17,21 @@ import org.springframework.stereotype.Service;
 public class MarkPriceEncodingService {
     private final MarkPriceProperties properties;
     private final InstrumentSnapshotCache snapshotCache;
-    private InstrumentService instrumentService;
-    private com.surprising.instrument.api.client.InstrumentRpcApi instrumentRpc;
+    private final InstrumentService instrumentService;
 
     public MarkPriceEncodingService(
             MarkPriceProperties properties, InstrumentSnapshotCache snapshotCache) {
-        this.properties = properties == null ? new MarkPriceProperties() : properties;
-        this.snapshotCache = snapshotCache;
+        this(properties, snapshotCache, null);
     }
 
     @Autowired
     public MarkPriceEncodingService(
             MarkPriceProperties properties,
-            InstrumentSnapshotCache cache,
+            InstrumentSnapshotCache snapshotCache,
             @Autowired(required = false) InstrumentService instrumentService) {
-        this(properties, cache);
+        this.properties = properties == null ? new MarkPriceProperties() : properties;
+        this.snapshotCache = snapshotCache;
         this.instrumentService = instrumentService;
-    }
-
-    MarkPriceEncodingService(
-            MarkPriceProperties properties,
-            InstrumentSnapshotCache cache,
-            com.surprising.instrument.api.client.InstrumentRpcApi rpc) {
-        this(properties, cache);
-        this.instrumentRpc = rpc;
     }
 
     public MarkPriceEncoding currentEncoding(String instrumentId) {
@@ -60,27 +51,16 @@ public class MarkPriceEncodingService {
         Guards.rejectStateIf(
                 snapshotCache == null || !snapshotCache.initialized(properties.getProductLine()),
                 "标记价格合约 JVM 快照尚未就绪");
+        int parsedId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
         var instrument =
                 snapshotCache
-                        .current(
-                                properties.getProductLine(),
-                                com.surprising.product.api.utils.InstrumentIds.parse(instrumentId),
-                                instrumentChangeId)
+                        .current(properties.getProductLine(), parsedId, instrumentChangeId)
                         .orElse(null);
         if (instrument == null) {
-            int parsedId = com.surprising.product.api.utils.InstrumentIds.parse(instrumentId);
-            com.surprising.instrument.api.model.InstrumentApiModels.InstrumentTradeEncoding units;
-            if (instrumentService != null) {
-                units =
-                        instrumentService.tradeEncoding(
-                                properties.getProductLine(), parsedId, instrumentChangeId);
-            } else if (instrumentRpc != null) {
-                units =
-                        instrumentRpc.tradeEncoding(
-                                properties.getProductLine(), parsedId, instrumentChangeId);
-            } else {
-                throw notFound(instrumentId, instrumentChangeId);
-            }
+            if (instrumentService == null) throw notFound(instrumentId, instrumentChangeId);
+            var units =
+                    instrumentService.tradeEncoding(
+                            properties.getProductLine(), parsedId, instrumentChangeId);
             return new MarkPriceEncoding(
                     instrumentChangeId,
                     units.quoteScaleUnits(),

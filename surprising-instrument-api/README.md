@@ -11,6 +11,10 @@ Shared product identity, permanent instrument IDs, configuration snapshots, risk
 | `com.surprising.instrument.api.cache` | Per-process snapshots and startup loading |
 | `client`, `kafka`, `utils` | Query contracts and snapshot/event adapters |
 
+## 合约客户端
+
+`InstrumentRpcApi` 只定义查询方法。Maker 通过 `GatewayInstrumentClient` 实现这些方法，并在自身的 `InstrumentSnapshotInitializer` 中按产品线加载快照。Gateway 的历史成交编码直接查询本地 `InstrumentService`。外部 Java 调用方如果曾依靠 Feign 自动注册或继承旧的快照初始化基类，需要自行绑定客户端，并在启动时调用 `InstrumentSnapshotSupport.initialize`。
+
 ## Configuration lifecycle
 
 Instrument administration is implemented inside Gateway. Persist accepted configuration, publish versioned product-scoped facts, load consumer snapshots, and synchronize canonical configuration into the relevant Core. Core trading rules operate on the bound canonical instrument. Administrative persistence is not direct mutation of Core trading state.

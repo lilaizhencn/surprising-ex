@@ -2,12 +2,11 @@ package com.surprising.gateway.provider.auth.service;
 
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
-import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.qrcode.QRCodeWriter;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
 import com.surprising.gateway.provider.config.GatewayProperties;
+import com.surprising.gateway.provider.support.QrImages;
 import com.surprising.trading.api.utils.Guards;
-import java.io.ByteArrayOutputStream;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -62,10 +61,8 @@ public class TotpService {
             var matrix =
                     new QRCodeWriter()
                             .encode(provisioningUri, BarcodeFormat.QR_CODE, 256, 256, hints);
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            MatrixToImageWriter.writeToStream(matrix, "PNG", output);
             return "data:image/png;base64,"
-                    + Base64.getEncoder().encodeToString(output.toByteArray());
+                    + Base64.getEncoder().encodeToString(QrImages.png(matrix));
         } catch (Exception ex) {
             throw new IllegalStateException("failed to render authenticator QR code", ex);
         }

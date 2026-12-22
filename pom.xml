@@ -29,14 +29,10 @@
     <properties>
         <java.version>27</java.version>
         <lombok.version>1.18.48</lombok.version>
-        <surprising.version>1.0.0-SNAPSHOT</surprising.version>
-        <rpc.version>1.0.0-SNAPSHOT</rpc.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <spring-boot.version>4.2.1</spring-boot.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <hibernate-validator.version>9.1.0.Final</hibernate-validator.version>
-        <spring-cloud.version>2026.0.1</spring-cloud.version>
         <bouncycastle.version>1.86</bouncycastle.version>
         <lz4-java.version>1.11.4</lz4-java.version>
         <snappy-java.version>1.1.10.12</snappy-java.version>
@@ -47,18 +43,10 @@
         <dependency-check.version>12.1.0</dependency-check.version>
         <spotless.version>3.12.0</spotless.version>
         <google-java-format.version>2.0.0</google-java-format.version>
-        <nacos.version>3.3.0</nacos.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
-            <dependency>
-                <groupId>org.springframework.cloud</groupId>
-                <artifactId>spring-cloud-dependencies</artifactId>
-                <version>${spring-cloud.version}</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
             <!-- Keep Kafka compression libraries on versions with the published decoder fixes. -->
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
@@ -96,11 +84,6 @@
                 <version>${chronicle.bom.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
-            </dependency>
-            <dependency>
-                <groupId>com.alibaba.nacos</groupId>
-                <artifactId>nacos-client</artifactId>
-                <version>${nacos.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

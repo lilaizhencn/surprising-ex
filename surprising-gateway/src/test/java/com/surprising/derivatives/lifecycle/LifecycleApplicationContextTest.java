@@ -208,8 +208,6 @@ class LifecycleApplicationContextTest {
                     @org.springframework.context.annotation.ComponentScan.Filter(
                             type = org.springframework.context.annotation.FilterType.REGEX,
                             pattern = "com\\.surprising\\.funding\\.provider\\..*"))
-    @org.springframework.cloud.openfeign.EnableFeignClients(
-            clients = com.surprising.instrument.api.client.InstrumentRpcApi.class)
     @org.springframework.scheduling.annotation.EnableScheduling
     @org.springframework.kafka.annotation.EnableKafka
     static class TestLifecycleAppConfig {}

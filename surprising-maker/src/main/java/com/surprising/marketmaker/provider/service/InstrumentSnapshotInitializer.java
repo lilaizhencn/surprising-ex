@@ -1,12 +1,14 @@
 package com.surprising.marketmaker.provider.service;
 
-import com.surprising.instrument.api.cache.*;
+import com.surprising.instrument.api.cache.InstrumentSnapshotCache;
 import com.surprising.instrument.api.client.InstrumentRpcApi;
 import com.surprising.instrument.api.model.InstrumentApiModels.*;
 import com.surprising.instrument.api.model.InstrumentResponse;
+import com.surprising.instrument.api.utils.InstrumentSnapshotSupport;
 import com.surprising.marketmaker.provider.config.MarketMakerProperties;
 import com.surprising.marketmaker.provider.consumer.MakerQuoteWakeups;
 import com.surprising.product.api.ProductLine;
+import jakarta.annotation.PostConstruct;
 import java.util.Objects;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -22,8 +24,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @Slf4j
-public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotInitializer {
+public class InstrumentSnapshotInitializer {
     private final MarketMakerProperties properties;
+    private final InstrumentSnapshotCache snapshotCache;
     private final InstrumentRpcApi instrumentRpcApi;
     private final MakerQuoteWakeups wakeups;
     private final ObjectProvider<MarketMakerService> marketMakerServiceProvider;
@@ -34,15 +37,21 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
             InstrumentSnapshotCache snapshotCache,
             MakerQuoteWakeups wakeups,
             ObjectProvider<MarketMakerService> marketMakerServiceProvider) {
-        super(instrumentRpcApi, snapshotCache);
+        this.snapshotCache = snapshotCache;
         this.properties = properties;
         this.instrumentRpcApi = instrumentRpcApi;
         this.wakeups = wakeups;
         this.marketMakerServiceProvider = marketMakerServiceProvider;
     }
 
-    @Override
-    protected Set<ProductLine> productLines() {
+    @PostConstruct
+    public void initialize() {
+        for (ProductLine line : productLines()) {
+            InstrumentSnapshotSupport.initialize(instrumentRpcApi, snapshotCache, line, "做市服务");
+        }
+    }
+
+    private Set<ProductLine> productLines() {
         var lines = new java.util.LinkedHashSet<ProductLine>();
         if (properties.getProductLine() != null) {
             lines.add(properties.getProductLine());
@@ -58,11 +67,6 @@ public class InstrumentSnapshotInitializer extends AbstractInstrumentSnapshotIni
             }
         }
         return java.util.Collections.unmodifiableSet(lines);
-    }
-
-    @Override
-    protected String serviceName() {
-        return "做市服务";
     }
 
     /** 定时通过 RPC 拉取合约最新快照，检测状态或规格变更并实时调整做市状态。 */
