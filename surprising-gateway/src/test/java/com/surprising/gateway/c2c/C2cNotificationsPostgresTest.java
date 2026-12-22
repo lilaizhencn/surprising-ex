@@ -140,8 +140,8 @@ class C2cNotificationsPostgresTest {
     void cleanupOnlyDeletesExpiredGrantsAndOldUnreferencedQuotes() throws Exception {
         UUID ad = fixture.publish("SELL");
         UUID used = fixture.quote(ad, 12, "1");
-        fixture.create(used, 12, "qa-cleanup-order-" + UUID.randomUUID(), "", 200);
         UUID unused = fixture.quote(ad, 12, "1");
+        fixture.create(used, 12, "qa-cleanup-order-" + UUID.randomUUID(), "", 200);
         fixture.db.jdbc.update(
                 "UPDATE c2c_quotes SET expires_at=now()-interval '2 days' WHERE quote_id IN (?,?)",
                 used,

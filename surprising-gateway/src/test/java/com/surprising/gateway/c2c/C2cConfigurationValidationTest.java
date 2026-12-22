@@ -6,9 +6,11 @@ import static org.mockito.Mockito.*;
 
 import com.surprising.gateway.c2c.controller.C2cAdminController;
 import com.surprising.gateway.c2c.controller.C2cMerchantController;
+import com.surprising.gateway.c2c.model.C2cAdminReviewModels.ReportDecision;
 import com.surprising.gateway.c2c.service.C2cAccessService;
 import com.surprising.gateway.c2c.service.C2cAdminAccessService;
 import com.surprising.gateway.c2c.service.C2cAdminMarketService;
+import com.surprising.gateway.c2c.service.C2cAdminReviewService;
 import com.surprising.gateway.c2c.service.C2cMerchantBondService;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -22,6 +24,7 @@ class C2cConfigurationValidationTest {
     private C2cAdminMarketService markets;
     private C2cMerchantBondService bonds;
     private C2cAdminController controller;
+    private final C2cAdminReviewService review = mock(C2cAdminReviewService.class);
     private C2cMerchantController merchant;
     private ObjectMapper json;
     private MockHttpServletRequest http;
@@ -39,7 +42,7 @@ class C2cConfigurationValidationTest {
                 new C2cAdminController(
                         admin,
                         markets,
-                        null,
+                        review,
                         null,
                         null,
                         json,
@@ -55,6 +58,34 @@ class C2cConfigurationValidationTest {
                         org.mockito.Mockito.mock(
                                 com.surprising.gateway.c2c.controller.C2cAdminRequestBinding
                                         .class));
+    }
+
+    @Test
+    void reviewNormalizesOnlyTheDecisionAndPreservesTheOriginalBody() {
+        var reportId = UUID.randomUUID();
+        byte[] report = json.writeValueAsBytes(new ReportDecision("REVIEWED", "  已核实举报资料  "));
+        byte[] appeal = json.writeValueAsBytes(new ReportDecision("APPROVE", "  已核实解除申请  "));
+        controller.report("Bearer qa", reportId, report, http);
+        controller.reviewBlacklistAppeal("Bearer qa", 12L, appeal, http);
+        verify(review)
+                .report(
+                        eq("Bearer qa"),
+                        any(),
+                        same(report),
+                        eq(reportId),
+                        eq(new ReportDecision("REVIEWED", "已核实举报资料")));
+        verify(review)
+                .reviewBlacklistAppeal(
+                        eq("Bearer qa"),
+                        any(),
+                        same(appeal),
+                        eq(12L),
+                        eq(new ReportDecision("APPROVE", "已核实解除申请")));
+        byte[] invalid = json.writeValueAsBytes(new ReportDecision("APPROVE", "  短  "));
+        assertThatThrownBy(() -> controller.reviewBlacklistAppeal("Bearer qa", 12L, invalid, http))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("管理原因");
+        verifyNoMoreInteractions(review);
     }
 
     @Test

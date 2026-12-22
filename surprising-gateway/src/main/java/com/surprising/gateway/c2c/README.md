@@ -11,6 +11,12 @@ C2C runs inside Gateway and reuses authentication, KYC, exact asset units, funds
 5. Cancellation/expiry before payment can restore inventory or refund. Paid orders must not auto-refund merely due to timeout. Appeals require protected evidence access and independent administrative approval; fixed funds intent cannot later be redirected.
 6. Messages, relationships, payment details, evidence, and reports are scoped to the owner, participants, or authorized support. Statistics come from actual terminal orders.
 
+## 列表查询与回归测试
+
+- 后台七类列表共用 `C2cServices.page`。多查一条记录判断是否还有下一页，只有当前页参与字段转换。用户和后台的广告、订单列表按市场 ID 去重后，通过 `C2cMarketRepository.byIds` 批量查询。空页不执行市场查询。
+- `C2cAdminRows` 保留数据库类型，`C2cAdminViews` 明确对外字段，长整数以字符串返回。保证金按保证金记录的创建时间和编号倒序选取，资产表提供换算精度。
+- 在项目根目录设置测试库连接 `INSTRUMENT_TEST_JDBC_URL`、`INSTRUMENT_TEST_DB_USER`、`INSTRUMENT_TEST_DB_PASSWORD` 后，运行 `mvn -pl surprising-gateway -am test '-Dtest=C2c*Test,!C2c*LiveTest' -Dsurefire.failIfNoSpecifiedTests=false`。测试账号需要创建和删除独立 schema 的权限。`C2cDatabaseFixture` 从根目录 `init.sql` 读取相关表、触发器和视图定义。修改这些 SQL 段落时同步检查测试的起止标记。
+
 ## Financial invariants
 
 Funding and spot currently share SPOT Core balance; do not count it twice. Reserved escrow IDs come from the existing user sequence but do not create login users. Public cross-user transfer rejects internal destinations without a real receiving user.

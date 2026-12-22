@@ -79,6 +79,7 @@ class C2cChatPostgresTest {
         UUID first = order();
         UUID conversation = orderConversation(first, 12);
         assertThat(orderConversation(first, 11)).isEqualTo(conversation);
+        fixture.cancelOrder(first);
         UUID second = order();
         assertThat(orderConversation(second, 12)).isNotEqualTo(conversation);
         fixture.call(

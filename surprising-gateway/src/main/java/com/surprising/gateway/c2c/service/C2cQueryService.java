@@ -2,6 +2,7 @@ package com.surprising.gateway.c2c.service;
 
 import static com.surprising.gateway.c2c.service.C2cServices.*;
 import static com.surprising.gateway.c2c.utils.C2cViews.*;
+import static java.util.stream.Collectors.toSet;
 
 import com.surprising.gateway.c2c.model.*;
 import com.surprising.gateway.c2c.model.C2cModels.*;
@@ -12,8 +13,6 @@ import com.surprising.trading.api.utils.Guards;
 import java.math.*;
 import java.time.Instant;
 import java.util.*;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -158,24 +157,26 @@ public class C2cQueryService {
 
     public List<Map<String, Object>> myAds(long userId, int limit) {
         var rows = ads.mine(userId, limit);
-        var pm = pageMarkets(rows.stream().map(C2cAd::marketId).toList());
-        return rows.stream().map(a -> C2cViews.ad(a, pageMarket(pm, a.marketId()), true)).toList();
+        var pageMarkets = marketRows.byIds(rows.stream().map(C2cAd::marketId).collect(toSet()));
+        return rows.stream()
+                .map(a -> C2cViews.ad(a, pageMarket(pageMarkets, a.marketId()), true))
+                .toList();
     }
 
     public Map<String, Object> myOrders(long userId, C2cUserOrderFilter filter) {
         var rows = orders.mine(userId, filter);
-        var pm = pageMarkets(rows.stream().limit(filter.limit()).map(C2cOrder::marketId).toList());
+        var pageMarkets =
+                marketRows.byIds(
+                        rows.stream()
+                                .limit(filter.limit())
+                                .map(C2cOrder::marketId)
+                                .collect(toSet()));
         return pageMap(
                 rows,
                 filter.limit(),
                 filter.offset(),
-                o -> C2cViews.order(o, pageMarket(pm, o.marketId())),
+                o -> C2cViews.order(o, pageMarket(pageMarkets, o.marketId())),
                 true);
-    }
-
-    private Map<UUID, C2cMarket> pageMarkets(List<UUID> ids) {
-        return marketRows.byIds(ids).stream()
-                .collect(Collectors.toMap(C2cMarket::id, Function.identity()));
     }
 
     private static C2cMarket pageMarket(Map<UUID, C2cMarket> values, UUID id) {

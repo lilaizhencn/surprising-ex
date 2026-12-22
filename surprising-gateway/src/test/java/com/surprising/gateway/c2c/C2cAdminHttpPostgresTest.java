@@ -321,12 +321,12 @@ class C2cAdminHttpPostgresTest {
     void changingMarketInvalidatesQuotesAndPausesAdsButExistingOrderKeepsItsOriginalFee()
             throws Exception {
         UUID ad = fixture.publish("SELL"), quote = fixture.quote(ad, 12, "2");
+        UUID oldQuote = fixture.quote(ad, 12, "1");
         UUID order =
                 UUID.fromString(
                         (String)
                                 fixture.create(quote, 12, "qa-fee-" + UUID.randomUUID(), "", 200)
                                         .get("resultId"));
-        UUID oldQuote = fixture.quote(ad, 12, "1");
         var update =
                 new C2cAdminController.MarketInput(
                         fixture.marketId,

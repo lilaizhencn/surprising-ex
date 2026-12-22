@@ -2,6 +2,7 @@ package com.surprising.gateway.c2c;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.surprising.gateway.c2c.C2cDatabaseFixture.CountingJdbc;
 import com.surprising.gateway.c2c.controller.C2cController;
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
 import com.surprising.gateway.c2c.repository.C2cAppealRepository;
@@ -12,12 +13,9 @@ import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import com.surprising.gateway.c2c.repository.C2cPaymentAccountRepository;
 import com.surprising.gateway.c2c.repository.C2cReportRepository;
 import com.surprising.gateway.c2c.service.C2cAdminQueryService;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -55,11 +53,7 @@ class C2cAdminQueryPostgresTest {
     void adAndOrderPagesUseAtMostTwoQueriesRegardlessOfPageSize() throws Exception {
         UUID ad = fixture.publish("SELL");
         fixture.publish("BUY");
-        for (int i = 0; i < 2; i++) {
-            UUID quote = fixture.quote(ad, 12, "1");
-            fixture.create(quote, 12, "qa-page-" + UUID.randomUUID(), "", 200);
-        }
-
+        fixture.createOrderHistory(ad, 2);
         jdbc.selects = 0;
         var adPage = queries.ads(null, null, null, 10, 0);
         assertThat(jdbc.selects).isEqualTo(2);
@@ -161,20 +155,5 @@ class C2cAdminQueryPostgresTest {
                     assertThat(appeal.approvalId()).isNull();
                 });
         assertThat(queries.reports(null, 13L, 1, 0).items()).isEmpty();
-    }
-
-    /** 所有当前页Repository都使用RowMapper查询，计数实际交给JdbcTemplate执行的SELECT。 */
-    private static final class CountingJdbc extends JpaSqlOperations {
-        private int selects;
-
-        CountingJdbc(DataSource source) {
-            super(source);
-        }
-
-        @Override
-        public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
-            selects++;
-            return super.query(sql, mapper, args);
-        }
     }
 }

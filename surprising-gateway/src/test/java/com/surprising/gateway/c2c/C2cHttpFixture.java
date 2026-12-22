@@ -609,6 +609,22 @@ final class C2cHttpFixture implements AutoCloseable {
                 status);
     }
 
+    void createOrderHistory(UUID ad, int count) throws Exception {
+        for (int i = 0; i < count; i++) {
+            var order = create(quote(ad, 12, "1"), 12, "qa-page-" + UUID.randomUUID(), "", 200);
+            if (i + 1 < count) cancelOrder(UUID.fromString((String) order.get("resultId")));
+        }
+    }
+
+    void cancelOrder(UUID order) throws Exception {
+        call(
+                HttpMethod.POST,
+                "/api/v1/c2c/orders/" + order + "/cancel",
+                12,
+                new C2cController.Reason("取消测试订单"),
+                200);
+    }
+
     void settle() {
         new C2cSettlementService(
                         bean(C2cFundsRepository.class),

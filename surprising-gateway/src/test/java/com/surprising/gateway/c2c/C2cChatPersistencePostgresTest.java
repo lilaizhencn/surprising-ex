@@ -3,6 +3,7 @@ package com.surprising.gateway.c2c;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.surprising.gateway.c2c.C2cDatabaseFixture.CountingJdbc;
 import com.surprising.gateway.c2c.controller.C2cChatController;
 import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import com.surprising.gateway.c2c.service.C2cAttachmentService;
@@ -10,12 +11,9 @@ import com.surprising.gateway.c2c.service.C2cConversationService;
 import com.surprising.gateway.c2c.service.C2cMessageService;
 import com.surprising.gateway.c2c.service.C2cPaymentAccountService;
 import com.surprising.gateway.c2c.storage.C2cR2Storage;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.HttpMethod;
@@ -246,19 +244,5 @@ class C2cChatPersistencePostgresTest {
                                         new C2cChatController.Start(null, target),
                                         200)
                                 .get("conversationId"));
-    }
-
-    private static final class CountingJdbc extends JpaSqlOperations {
-        private int selects;
-
-        CountingJdbc(DataSource source) {
-            super(source);
-        }
-
-        @Override
-        public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
-            selects++;
-            return super.query(sql, mapper, args);
-        }
     }
 }

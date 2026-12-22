@@ -352,22 +352,7 @@ public class C2cAdminController {
             @PathVariable UUID id,
             @RequestBody byte[] body,
             HttpServletRequest http) {
-        return run(
-                auth,
-                http,
-                body,
-                req -> {
-                    var in = read(body, AdRequest.class);
-                    return review.ad(
-                            auth,
-                            req,
-                            body,
-                            id,
-                            new AdDecision(
-                                    ver(in.revision(), false),
-                                    in.action(),
-                                    requireAdminReason(in.reason())));
-                });
+        return run(auth, http, body, req -> review.ad(auth, req, body, id, adDecision(body)));
     }
 
     @PostMapping("/ads/{id}/close")
@@ -376,22 +361,7 @@ public class C2cAdminController {
             @PathVariable UUID id,
             @RequestBody byte[] body,
             HttpServletRequest http) {
-        return run(
-                auth,
-                http,
-                body,
-                req -> {
-                    var in = read(body, AdRequest.class);
-                    return review.closeAd(
-                            auth,
-                            req,
-                            body,
-                            id,
-                            new AdDecision(
-                                    ver(in.revision(), false),
-                                    in.action(),
-                                    requireAdminReason(in.reason())));
-                });
+        return run(auth, http, body, req -> review.closeAd(auth, req, body, id, adDecision(body)));
     }
 
     @GetMapping("/orders")
@@ -493,18 +463,7 @@ public class C2cAdminController {
             @RequestBody byte[] body,
             HttpServletRequest http) {
         return run(
-                auth,
-                http,
-                body,
-                req -> {
-                    var in = read(body, ReportDecision.class);
-                    return review.report(
-                            auth,
-                            req,
-                            body,
-                            id,
-                            new ReportDecision(in.decision(), requireAdminReason(in.reason())));
-                });
+                auth, http, body, req -> review.report(auth, req, body, id, reportDecision(body)));
     }
 
     @GetMapping("/blacklist-appeals")
@@ -528,15 +487,18 @@ public class C2cAdminController {
                 auth,
                 http,
                 body,
-                req -> {
-                    var in = read(body, ReportDecision.class);
-                    return review.reviewBlacklistAppeal(
-                            auth,
-                            req,
-                            body,
-                            userId,
-                            new ReportDecision(in.decision(), requireAdminReason(in.reason())));
-                });
+                req -> review.reviewBlacklistAppeal(auth, req, body, userId, reportDecision(body)));
+    }
+
+    private AdDecision adDecision(byte[] body) {
+        var in = read(body, AdRequest.class);
+        return new AdDecision(
+                ver(in.revision(), false), in.action(), requireAdminReason(in.reason()));
+    }
+
+    private ReportDecision reportDecision(byte[] body) {
+        var in = read(body, ReportDecision.class);
+        return new ReportDecision(in.decision(), requireAdminReason(in.reason()));
     }
 
     private static long ver(String value, boolean zero) {

@@ -184,7 +184,7 @@ class C2cMerchantBondPostgresTest {
                 409);
         f.db.jdbc.update(
                 "UPDATE c2c_fund_intents SET retry_after=now() WHERE owner_type='MERCHANT'");
-        when(f.core.transferOut(any())).thenReturn((ProductBalanceResponse) null);
+        doReturn((ProductBalanceResponse) null).when(f.core).transferOut(any());
         settle();
         assertThat(bond(deposit(request)).get("status")).isEqualTo("LOCKED");
         var commands =

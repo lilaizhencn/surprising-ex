@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.surprising.gateway.c2c.C2cDatabaseFixture.CountingJdbc;
 import com.surprising.gateway.c2c.controller.C2cController;
 import com.surprising.gateway.c2c.model.C2cModels.C2cUserOrderFilter;
 import com.surprising.gateway.c2c.repository.C2cAdsRepository;
@@ -11,12 +12,9 @@ import com.surprising.gateway.c2c.repository.C2cOrdersRepository;
 import com.surprising.gateway.c2c.repository.C2cSubmissions;
 import com.surprising.gateway.c2c.service.C2cPaymentAccountService;
 import com.surprising.gateway.c2c.service.C2cQueryService;
-import com.surprising.jpa.JpaSqlOperations;
-import com.surprising.jpa.JpaSqlOperations.RowMapper;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,9 +51,7 @@ class C2cQueryPostgresTest {
     void ownedPagesBatchMarketMetadataAndNeverExposePaymentSnapshots() throws Exception {
         UUID ad = fixture.publish("SELL");
         fixture.publish("BUY");
-        for (int i = 0; i < 3; i++)
-            fixture.create(
-                    fixture.quote(ad, 12, "1"), 12, "qa-own-page-" + UUID.randomUUID(), "", 200);
+        fixture.createOrderHistory(ad, 3);
         jdbc.selects = 0;
         assertThat(queries.myAds(11, 100)).hasSize(2);
         assertThat(jdbc.selects).isEqualTo(2);
@@ -146,19 +142,5 @@ class C2cQueryPostgresTest {
                 null,
                 limit,
                 offset);
-    }
-
-    private static final class CountingJdbc extends JpaSqlOperations {
-        private int selects;
-
-        CountingJdbc(DataSource source) {
-            super(source);
-        }
-
-        @Override
-        public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
-            selects++;
-            return super.query(sql, mapper, args);
-        }
     }
 }

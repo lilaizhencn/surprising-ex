@@ -3,6 +3,8 @@ package com.surprising.gateway.c2c.repository;
 import com.surprising.gateway.c2c.model.C2cModels.C2cMarket;
 import com.surprising.jpa.JpaSqlOperations;
 import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
 
 /** 负责 c2c_markets。关联 assets 仅为读取权威 scale_units 和币种交易开关，避免复制资产精度。 */
@@ -36,11 +38,12 @@ public class C2cMarketRepository {
                 activeOnly);
     }
 
-    public List<C2cMarket> byIds(Collection<UUID> ids) {
-        var distinct = ids.stream().distinct().toList();
-        if (distinct.isEmpty()) return List.of();
-        return jdbc.query(
-                SELECT + " WHERE m.market_id IN (:ids)", Map.of("ids", distinct), C2cMarket.class);
+    public Map<UUID, C2cMarket> byIds(Set<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        return jdbc
+                .query(SELECT + " WHERE m.market_id IN (:ids)", Map.of("ids", ids), C2cMarket.class)
+                .stream()
+                .collect(Collectors.toMap(C2cMarket::id, Function.identity()));
     }
 
     public void insert(C2cMarket market) {

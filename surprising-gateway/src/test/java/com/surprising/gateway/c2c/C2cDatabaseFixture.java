@@ -35,10 +35,13 @@ import com.surprising.gateway.provider.auth.service.TotpService;
 import com.surprising.jpa.JpaSqlOperations;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
+import javax.sql.DataSource;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
@@ -60,20 +63,26 @@ final class C2cDatabaseFixture implements AutoCloseable {
                         url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema,
                         user,
                         password);
-        jdbc = JpaSqlOperations.forDataSource(dataSource);
+        // 测试使用 JDBC 构造器，取连接时也要加入当前 Spring 事务。
+        jdbc = JpaSqlOperations.forDataSource(new TransactionAwareDataSourceProxy(dataSource));
         transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
         try {
             jdbc.execute(
                     """
                     CREATE TABLE gateway_users(user_id BIGSERIAL PRIMARY KEY,username TEXT,email TEXT,phone TEXT,
-                        display_name TEXT NOT NULL DEFAULT '',
+                        display_name TEXT NOT NULL DEFAULT '',status_reason TEXT,frozen_until TIMESTAMPTZ,
                         password_hash TEXT NOT NULL DEFAULT 'TEST_ONLY',status TEXT NOT NULL DEFAULT 'NORMAL',
                         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),updated_at TIMESTAMPTZ NOT NULL DEFAULT now())
                     """);
-            jdbc.execute("CREATE TABLE assets (LIKE public.assets INCLUDING ALL)");
-            jdbc.execute(
-                    "CREATE TABLE gateway_user_kyc_profiles (LIKE public.gateway_user_kyc_profiles"
-                            + " INCLUDING ALL)");
+            String init = Files.readString(Path.of("../init.sql"));
+            executeSection(init, "CREATE TABLE assets (", "\n);");
+            for (String table :
+                    List.of(
+                            "gateway_user_kyc_profiles",
+                            "gateway_admin_approval_requests",
+                            "gateway_admin_operation_logs")) {
+                executeSection(init, "CREATE TABLE IF NOT EXISTS " + table + " (", "\n);");
+            }
             jdbc.execute(
                     "CREATE TABLE gateway_roles(role_id BIGSERIAL PRIMARY KEY,role_code TEXT UNIQUE"
                             + " NOT NULL)");
@@ -87,35 +96,26 @@ final class C2cDatabaseFixture implements AutoCloseable {
             jdbc.execute(
                     "CREATE TABLE gateway_role_permissions(role_id BIGINT,permission_id"
                             + " BIGINT,PRIMARY KEY(role_id,permission_id))");
-            cloneSerialTable("gateway_admin_approval_requests", "approval_id");
-            cloneSerialTable("gateway_admin_operation_logs", "operation_id");
-            jdbc.execute(Files.readString(Path.of("../deployment/migrations/20261020-c2c.sql")));
-            jdbc.execute(
-                    Files.readString(Path.of("../deployment/migrations/20261020-c2c-chat.sql")));
-            jdbc.execute(
-                    Files.readString(
-                            Path.of("../deployment/migrations/20261020-c2c-merchant-bond.sql")));
-            jdbc.execute(
-                    Files.readString(
-                            Path.of("../deployment/migrations/20261021-c2c-eligible-ads.sql")));
+            executeSection(
+                    init,
+                    "CREATE TABLE IF NOT EXISTS c2c_fund_intents (",
+                    "EXECUTE FUNCTION c2c_protect_attachment();");
+            executeSection(
+                    init,
+                    "CREATE TABLE IF NOT EXISTS c2c_merchant_bond_policy (",
+                    "EXECUTE FUNCTION c2c_protect_merchant_bond();");
+            executeSection(init, "CREATE OR REPLACE VIEW c2c_eligible_ads AS", ";");
         } catch (Exception failure) {
             close();
             throw failure;
         }
     }
 
-    private void cloneSerialTable(String table, String column) {
-        jdbc.execute("CREATE TABLE " + table + " (LIKE public." + table + " INCLUDING ALL)");
-        // LIKE 的 BIGSERIAL 默认会指向原序列，必须改用本用例 schema 自己的序列。
-        jdbc.execute("CREATE SEQUENCE " + table + "_qa_sequence");
-        jdbc.execute(
-                "ALTER TABLE "
-                        + table
-                        + " ALTER COLUMN "
-                        + column
-                        + " SET DEFAULT nextval('"
-                        + table
-                        + "_qa_sequence')");
+    private void executeSection(String init, String first, String last) {
+        int start = init.indexOf(first);
+        int end = init.indexOf(last, start);
+        if (start < 0 || end < 0) throw new IllegalStateException("init.sql 缺少测试所需定义 " + first);
+        jdbc.execute(init.substring(start, end + last.length()));
     }
 
     static C2cAdService ads(
@@ -349,5 +349,19 @@ final class C2cDatabaseFixture implements AutoCloseable {
         if (!schema.matches("c2c_it_[a-f0-9]{32}"))
             throw new IllegalStateException("fixture owner mismatch");
         jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+    }
+
+    static final class CountingJdbc extends JpaSqlOperations {
+        int selects;
+
+        CountingJdbc(DataSource source) {
+            super(source);
+        }
+
+        @Override
+        public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+            selects++;
+            return super.query(sql, mapper, args);
+        }
     }
 }

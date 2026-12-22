@@ -48,6 +48,7 @@ class C2cChatRealtimePostgresTest {
         var session = mock(WsTransportSession.class);
         when(session.id()).thenReturn(suffix);
         when(session.isOpen()).thenReturn(true);
+        when(session.queueCapacity()).thenReturn(64);
         when(session.sendText(anyString()))
                 .thenAnswer(call -> {
                     frames.add(call.getArgument(0));

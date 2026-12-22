@@ -82,8 +82,8 @@ public class C2cMerchantBondRepository {
     public Optional<C2cMerchantBond> latest(long userId, UUID requestId) {
         return jdbc.queryOptional(
                 BOND_SELECT
-                        + " WHERE user_id=? AND (CAST(? AS uuid) IS NULL OR request_id=?) ORDER BY"
-                        + " created_at DESC, bond_id DESC LIMIT 1",
+                        + " WHERE b.user_id=? AND (CAST(? AS uuid) IS NULL OR b.request_id=?) ORDER"
+                        + " BY b.created_at DESC, b.bond_id DESC LIMIT 1",
                 C2cMerchantBond.class,
                 userId,
                 requestId,
