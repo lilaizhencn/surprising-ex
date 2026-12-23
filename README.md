@@ -68,7 +68,7 @@ flowchart TB
 - 根 POM 继承 Spring Boot 的版本管理。Gateway 在进程内调用合约服务，Maker 通过 JDK `HttpClient` 调用 Gateway，无需 Spring Cloud、OpenFeign、客户端负载均衡或服务发现。提现风控仍由 `EmergencyWithdrawalCircuitBreaker` 独立处理。
 - `surprising-instrument-api` 中的 `InstrumentRpcApi` 是普通 Java 接口。Maker 的 `GatewayInstrumentClient` 负责 HTTP 路径、超时和鉴权，`InstrumentSnapshotInitializer` 负责启动加载和定时刷新。共享模块只在 JSON 契约测试中使用 Jackson Databind。
 - Gateway 使用 ZXing Core 编码二维码，使用 JDK `BufferedImage` 和 `ImageIO` 生成 PNG；Black-76 期权参考模型内置双精度 `erfc` 逼近，不再依赖 `commons-math3`；HTML 清洗、JWT 校验、Kafka 流处理仍使用各自专用库；R2 对象存储使用 AWS SDK S3 配合轻量的 `url-connection-client`（排除未使用的 `apache-client` / `netty-nio-client`）。
-- Gateway 与 Maker 的 Prometheus 指标暴露使用 `prometheus-metrics-exposition-textformats`（文本/OpenMetrics 格式，不引入 Protobuf），并排除未使用的 `tomcat-embed-websocket`；Kafka 客户端排除未使用的 `zstd-jni` 和 `snappy-java`；Aeron 按模块引入（Client 仅含 `aeron-cluster` 与 `aeron-driver`，Service 与 Tools 额外包含 `aeron-archive`）。
+- Gateway 与 Maker 仅通过 Spring Boot Actuator 暴露 `health`/`info`/`metrics`（使用内置 Micrometer `SimpleMeterRegistry`，不引入 Prometheus 依赖与端点），并排除未使用的 `tomcat-embed-websocket`；Kafka 客户端排除未使用的 `zstd-jni` 和 `snappy-java`；Aeron 按模块引入（Client 仅含 `aeron-cluster` 与 `aeron-driver`，Service 与 Tools 额外包含 `aeron-archive`）。
 
 Gateway 的 Kafka Streams 使用分平台的 RocksDB JNI。macOS 默认使用 `osx`，Linux 默认使用 `linux64`（glibc，打包阶段剔除未使用的 `ppc64le`/`riscv64`/`s390x` 原生库，保留 x86_64 和 ARM64）。升级 Kafka Streams 时同步核对 Gateway POM 中的 RocksDB 版本。
 

@@ -62,7 +62,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info,metrics
   metrics:
     tags:
       application: ${spring.application.name}

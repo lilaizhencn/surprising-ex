@@ -20,7 +20,7 @@ public class FundCheckService {
     private final JdbcClient jdbc;
     private final EmergencyWithdrawalCircuitBreaker circuitBreaker;
     private final EmergencyAlertNotifier alertNotifier;
-    // Prometheus 指标：1=平账健康，0=异常熔断
+    // Micrometer 指标：1=平账健康，0=异常熔断
     private final AtomicInteger fundCheckHealthyGauge = new AtomicInteger(1);
     private final AtomicInteger negativeAccountsGauge = new AtomicInteger(0);
     private final AtomicReference<BigDecimal> discrepancyGauge =
