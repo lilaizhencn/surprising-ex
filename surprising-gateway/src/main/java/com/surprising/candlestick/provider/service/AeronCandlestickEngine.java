@@ -40,6 +40,7 @@ public class AeronCandlestickEngine implements SmartLifecycle, HealthIndicator {
     private final SymbolRegistryService symbolRegistryService;
     private final PublicTradeEventMapper tradeEventMapper;
     private final CandleHotCache hotCache;
+    private final RecentTradeQueryService recentTrades;
     private final RealtimeRouter realtime;
     private final ObjectMapper objectMapper;
     private final List<CandlePeriod> rollupPeriods;
@@ -64,6 +65,7 @@ public class AeronCandlestickEngine implements SmartLifecycle, HealthIndicator {
             SymbolRegistryService symbolRegistryService,
             PublicTradeEventMapper tradeEventMapper,
             CandleHotCache hotCache,
+            @Autowired(required = false) RecentTradeQueryService recentTrades,
             @Autowired(required = false) RealtimeRouter realtime,
             ObjectMapper objectMapper) {
         this.properties = properties;
@@ -71,6 +73,7 @@ public class AeronCandlestickEngine implements SmartLifecycle, HealthIndicator {
         this.symbolRegistryService = symbolRegistryService;
         this.tradeEventMapper = tradeEventMapper;
         this.hotCache = hotCache;
+        this.recentTrades = recentTrades;
         this.realtime = realtime;
         this.objectMapper = objectMapper;
         this.productLine = properties.getProductLine();
@@ -222,6 +225,9 @@ public class AeronCandlestickEngine implements SmartLifecycle, HealthIndicator {
             return;
         }
         lastSequenceByInstrument.put(instrumentId, trade.sequence());
+        if (recentTrades != null) {
+            recentTrades.record(trade, publicTrade.quantitySteps());
+        }
 
         Instant openTime = CandlePeriod.M1.floor(trade.tradeTime());
         String key = minuteKey(instrumentId, openTime);

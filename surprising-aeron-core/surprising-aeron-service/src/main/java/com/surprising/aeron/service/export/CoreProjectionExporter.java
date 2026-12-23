@@ -4,9 +4,6 @@ import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
 import com.surprising.aeron.protocol.export.CoreProjectionBatchCodec;
 import com.surprising.product.api.ProductLine;
-import com.surprising.product.api.utils.ProductTopicNames;
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -21,24 +18,12 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Core Leader 侧异步投影与公开成交导出器。 Owner 线程仅做非阻塞入队（never blocks Aeron Cluster），后台单线程批量写入 Kafka： 1. 公开成交
- * -> {@code surprising-committed-trades-<PRODUCT_LINE>}（供 Candlestick K 线消费） 2. 投影增量批次 -> {@code
- * surprising-core-projection-<PRODUCT_LINE>}（供无状态 Gateway 消费落库）
+ * Core Leader 侧异步投影导出器。 Owner 线程仅做非阻塞入队（never blocks Aeron Cluster），后台单线程批量将紧凑 SPB v1
+ * 二进制投影批次写入 Kafka {@code surprising-core-projection-<PRODUCT_LINE>}（供无状态 Gateway 消费落库）。
  */
 @Slf4j
 public final class CoreProjectionExporter implements AutoCloseable {
-    private static final CoreOrderSide[] ORDER_SIDES = CoreOrderSide.values();
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    /** 与 surprising-trading-api 中 PublicTradeEvent JSON 结构完全一致。 */
-    private record PublicTradePayload(
-            String tradeId,
-            long sequence,
-            String instrumentId,
-            String takerSide,
-            long priceTicks,
-            long quantitySteps,
-            Instant eventTime) {}
 
     public record ExportItem(
             long exportSequence,
@@ -63,7 +48,6 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean leader = new AtomicBoolean(false);
     private final AtomicLong droppedCount = new AtomicLong(0);
-    private volatile long tradeSequence = 0L;
     private volatile long lastDropLogNanos = 0L;
     private final CoreProjectionBatchCodec.ScratchBuffer encodeBuffer =
             new CoreProjectionBatchCodec.ScratchBuffer(16384);
@@ -109,11 +93,10 @@ public final class CoreProjectionExporter implements AutoCloseable {
         worker.setDaemon(true);
         worker.start();
         log.info(
-                "CoreProjectionExporter started productLine={} bootstrapServers={} tradesTopic={}"
+                "CoreProjectionExporter started productLine={} bootstrapServers={}"
                         + " projectionTopic={}",
                 productLine,
                 bootstrapServers,
-                ProductTopicNames.of(productLine).matchTradesTopic(),
                 CoreProjectionBatchEvent.projectionTopic(productLine));
     }
 
@@ -135,11 +118,10 @@ public final class CoreProjectionExporter implements AutoCloseable {
     }
 
     private void runLoop() {
-        String tradesTopic = ProductTopicNames.of(productLine).matchTradesTopic();
         String projectionTopic = CoreProjectionBatchEvent.projectionTopic(productLine);
         while (running.get()) {
             try (Producer<String, byte[]> producer = createProducer()) {
-                drainLoop(producer, tradesTopic, projectionTopic);
+                drainLoop(producer, projectionTopic);
             } catch (Exception ex) {
                 if (running.get()) {
                     log.error(
@@ -167,8 +149,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
         return new KafkaProducer<>(props);
     }
 
-    private void drainLoop(
-            Producer<String, byte[]> producer, String tradesTopic, String projectionTopic)
+    private void drainLoop(Producer<String, byte[]> producer, String projectionTopic)
             throws InterruptedException {
         var batch = new ArrayList<ExportItem>(batchMaxRecords);
         while (running.get()) {
@@ -184,23 +165,20 @@ public final class CoreProjectionExporter implements AutoCloseable {
                 if (next == null) break;
                 batch.add(next);
             }
-            flushBatch(producer, tradesTopic, projectionTopic, batch);
+            flushBatch(producer, projectionTopic, batch);
         }
         // Drain remaining items on shutdown
         batch.clear();
         queue.drainTo(batch, batchMaxRecords);
         while (!batch.isEmpty()) {
-            flushBatch(producer, tradesTopic, projectionTopic, batch);
+            flushBatch(producer, projectionTopic, batch);
             batch.clear();
             queue.drainTo(batch, batchMaxRecords);
         }
     }
 
     private void flushBatch(
-            Producer<String, byte[]> producer,
-            String tradesTopic,
-            String projectionTopic,
-            List<ExportItem> items) {
+            Producer<String, byte[]> producer, String projectionTopic, List<ExportItem> items) {
         if (items.isEmpty()) return;
         var orderChanges = new ArrayList<RealtimeFrame>();
         var commandResults = new ArrayList<CommittedCommandResult>();
@@ -219,12 +197,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
             maxClusterPos = Math.max(maxClusterPos, item.clusterPosition());
             maxOccurredAt = Math.max(maxOccurredAt, item.occurredAt());
             if (item.orderChanges() != null) {
-                for (var frame : item.orderChanges()) {
-                    if (frame.kind() == RealtimeFrame.Kind.TRADE && frame.payloadLength() == 25) {
-                        sendPublicTrade(producer, tradesTopic, frame);
-                    }
-                    orderChanges.add(frame);
-                }
+                orderChanges.addAll(item.orderChanges());
             }
             if (item.commandResult() != null) commandResults.add(item.commandResult());
             if (item.algoChanges() != null) algoChanges.addAll(item.algoChanges());
@@ -280,34 +253,6 @@ public final class CoreProjectionExporter implements AutoCloseable {
             }
         }
         producer.flush();
-    }
-
-    private void sendPublicTrade(
-            Producer<String, byte[]> producer, String tradesTopic, RealtimeFrame frame) {
-        var b = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
-        long price = b.getLong();
-        long quantity = b.getLong();
-        b.getLong();
-        int side = b.get();
-        var payload =
-                new PublicTradePayload(
-                        frame.entityId(),
-                        ++tradeSequence,
-                        frame.instrumentId(),
-                        ORDER_SIDES[side].name(),
-                        price,
-                        quantity,
-                        Instant.ofEpochMilli(frame.timestamp()));
-        try {
-            byte[] jsonBytes = MAPPER.writeValueAsBytes(payload);
-            producer.send(new ProducerRecord<>(tradesTopic, frame.instrumentId(), jsonBytes));
-        } catch (Exception ex) {
-            log.error(
-                    "Failed to serialize/send PublicTradePayload productLine={} tradeId={}",
-                    productLine,
-                    frame.entityId(),
-                    ex);
-        }
     }
 
     private static void sleepQuietly(long millis) {

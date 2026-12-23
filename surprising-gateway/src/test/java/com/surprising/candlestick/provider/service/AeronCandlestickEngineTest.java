@@ -51,7 +51,14 @@ class AeronCandlestickEngineTest {
         CandleHotCache hotCache = new CandleHotCache();
         AeronCandlestickEngine engine =
                 new AeronCandlestickEngine(
-                        properties, sink, registry, mapper, hotCache, null, new ObjectMapper());
+                        properties,
+                        sink,
+                        registry,
+                        mapper,
+                        hotCache,
+                        new RecentTradeQueryService(),
+                        null,
+                        new ObjectMapper());
 
         Instant t0 = Instant.parse("2026-12-23T01:00:05Z");
         Instant t1 = Instant.parse("2026-12-23T01:00:25Z");
