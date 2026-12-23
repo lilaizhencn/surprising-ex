@@ -7,7 +7,6 @@ import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import com.surprising.trading.api.utils.Guards;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
@@ -116,25 +115,11 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     void applyRecord(byte[] bytes) {
         if (bytes == null || bytes.length == 0) return;
         CoreProjectionBatchEvent event =
-                CoreProjectionBatchCodec.isBinary(bytes)
-                        ? CoreProjectionBatchCodec.decode(
-                                bytes,
-                                tail ->
-                                        com.surprising.gateway.provider.support.JsonMappers.DEFAULT
-                                                .readValue(
-                                                        tail,
-                                                        CoreProjectionBatchCodec.RareTail.class))
-                        : com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(
-                                new String(bytes, StandardCharsets.UTF_8),
-                                CoreProjectionBatchEvent.class);
-        applyEvent(event);
-    }
-
-    void applyRecord(String json) {
-        if (Guards.isBlank(json)) return;
-        CoreProjectionBatchEvent event =
-                com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(
-                        json, CoreProjectionBatchEvent.class);
+                CoreProjectionBatchCodec.decode(
+                        bytes,
+                        tail ->
+                                com.surprising.gateway.provider.support.JsonMappers.DEFAULT
+                                        .readValue(tail, CoreProjectionBatchCodec.RareTail.class));
         applyEvent(event);
     }
 
