@@ -4677,13 +4677,13 @@ rev_pp AS (
     RETURNING revision_id
 )
 INSERT INTO gateway_legal_translations (revision_id, locale, title, body_html)
-SELECT revision_id, 'en', 'User Agreement', '<p>By creating an account or accessing AETERN digital asset trading services, you agree to abide by our trading rules, risk controls, and applicable compliance requirements.</p>' FROM rev_ua
+SELECT revision_id, 'en-US', 'User Agreement', '<p>By creating an account or accessing AETERN digital asset trading services, you agree to abide by our trading rules, risk controls, and applicable compliance requirements.</p>' FROM rev_ua
 UNION ALL
 SELECT revision_id, 'zh-CN', '用户协议', '<p>注册或使用 AETERN 数字资产交易服务，即表示您同意遵守本平台交易规则、风控管理及相关合规要求。</p>' FROM rev_ua
 UNION ALL
 SELECT revision_id, 'zh-TW', '用戶協議', '<p>註冊或使用 AETERN 數字資產交易服務，即表示您同意遵守本平台交易規則、風控管理及相關合規要求。</p>' FROM rev_ua
 UNION ALL
-SELECT revision_id, 'en', 'Privacy Policy', '<p>AETERN collects only the account, security, and compliance data necessary to operate and protect your trading account and does not sell personal data.</p>' FROM rev_pp
+SELECT revision_id, 'en-US', 'Privacy Policy', '<p>AETERN collects only the account, security, and compliance data necessary to operate and protect your trading account and does not sell personal data.</p>' FROM rev_pp
 UNION ALL
 SELECT revision_id, 'zh-CN', '隐私政策', '<p>AETERN 仅收集运营与保护您的交易账户所必需的账号、安全与合规信息，不会出售您的个人数据。</p>' FROM rev_pp
 UNION ALL
