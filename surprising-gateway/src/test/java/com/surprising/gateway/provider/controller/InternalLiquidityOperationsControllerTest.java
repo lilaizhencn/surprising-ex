@@ -105,7 +105,7 @@ class InternalLiquidityOperationsControllerTest {
                 .hasMessage("Core outcome unknown");
         var order = inOrder(audit, accounts);
         order.verify(audit).recordRequired(argThat(record -> record.responseStatus() == 202));
-        order.verify(accounts).adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS");
+        order.verify(accounts).adjustProductBalance(body, null, null);
         order.verify(audit)
                 .record(
                         argThat(record ->
@@ -124,7 +124,7 @@ class InternalLiquidityOperationsControllerTest {
         var body = funds(AccountType.USDT_PERPETUAL);
         assertThatThrownBy(() -> controller(token).adjust(body, request()))
                 .hasMessage("result audit unavailable");
-        verify(accounts, times(1)).adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS");
+        verify(accounts, times(1)).adjustProductBalance(body, null, null);
         verify(audit)
                 .record(argThat(record -> record.responseStatus() == 500 && !record.success()));
     }
@@ -261,10 +261,12 @@ class InternalLiquidityOperationsControllerTest {
                 .recordRequired(
                         argThat(r ->
                                 r.responseStatus() == 202
+                                        && r.adminUserId() == null
+                                        && "SYSTEM:LIQUIDITY_OPERATIONS".equals(r.adminUsername())
                                         && r.queryString()
                                                 .contains("referenceId=" + body.referenceId())
                                         && r.requestBodySha256() == null));
-        order.verify(accounts).adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS");
+        order.verify(accounts).adjustProductBalance(body, null, null);
         order.verify(audit)
                 .recordRequired(argThat(r -> r.success() && r.requestBodySha256() == null));
     }

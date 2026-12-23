@@ -36,7 +36,7 @@ public class LiquidityOperationsService {
                 metadata,
                 () ->
                         products.service(product, AccountCommandGateway.class)
-                                .adjustProductBalance(body, null, "SYSTEM:LIQUIDITY_OPERATIONS"));
+                                .adjustProductBalance(body, null, null));
     }
 
     public LeverageSettingResponse leverage(

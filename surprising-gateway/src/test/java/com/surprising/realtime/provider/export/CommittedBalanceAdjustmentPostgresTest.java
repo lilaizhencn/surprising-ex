@@ -41,7 +41,7 @@ class CommittedBalanceAdjustmentPostgresTest {
                         user,
                         password);
         jdbc = new JdbcTemplate(source);
-        String init = Files.readString(Path.of("../..", "init.sql"));
+        String init = Files.readString(Path.of("..", "init.sql"));
         for (String table :
                 List.of(
                         "account_balance_adjustments",
