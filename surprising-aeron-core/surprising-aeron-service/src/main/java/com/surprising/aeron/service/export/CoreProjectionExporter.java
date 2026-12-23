@@ -2,6 +2,7 @@ package com.surprising.aeron.service.export;
 
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.aeron.protocol.export.CoreExportModels.*;
+import com.surprising.aeron.protocol.export.CoreProjectionBatchCodec;
 import com.surprising.product.api.ProductLine;
 import com.surprising.product.api.utils.ProductTopicNames;
 import java.nio.ByteBuffer;
@@ -15,6 +16,7 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import tools.jackson.databind.ObjectMapper;
 
@@ -63,6 +65,8 @@ public final class CoreProjectionExporter implements AutoCloseable {
     private final AtomicLong droppedCount = new AtomicLong(0);
     private volatile long tradeSequence = 0L;
     private volatile long lastDropLogNanos = 0L;
+    private final CoreProjectionBatchCodec.ScratchBuffer encodeBuffer =
+            new CoreProjectionBatchCodec.ScratchBuffer(16384);
     private Thread worker;
 
     public CoreProjectionExporter(
@@ -134,7 +138,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
         String tradesTopic = ProductTopicNames.of(productLine).matchTradesTopic();
         String projectionTopic = CoreProjectionBatchEvent.projectionTopic(productLine);
         while (running.get()) {
-            try (Producer<String, String> producer = createProducer()) {
+            try (Producer<String, byte[]> producer = createProducer()) {
                 drainLoop(producer, tradesTopic, projectionTopic);
             } catch (Exception ex) {
                 if (running.get()) {
@@ -148,11 +152,12 @@ public final class CoreProjectionExporter implements AutoCloseable {
         }
     }
 
-    private Producer<String, String> createProducer() {
+    private Producer<String, byte[]> createProducer() {
         Properties props = new Properties();
         props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
-        props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class.getName());
+        props.put(
+                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
         props.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, "true");
         props.put(ProducerConfig.ACKS_CONFIG, "all");
         props.put(ProducerConfig.LINGER_MS_CONFIG, "2");
@@ -163,7 +168,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
     }
 
     private void drainLoop(
-            Producer<String, String> producer, String tradesTopic, String projectionTopic)
+            Producer<String, byte[]> producer, String tradesTopic, String projectionTopic)
             throws InterruptedException {
         var batch = new ArrayList<ExportItem>(batchMaxRecords);
         while (running.get()) {
@@ -192,7 +197,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
     }
 
     private void flushBatch(
-            Producer<String, String> producer,
+            Producer<String, byte[]> producer,
             String tradesTopic,
             String projectionTopic,
             List<ExportItem> items) {
@@ -262,8 +267,10 @@ public final class CoreProjectionExporter implements AutoCloseable {
                             List.of(),
                             statsEvent);
             try {
-                String json = MAPPER.writeValueAsString(event);
-                producer.send(new ProducerRecord<>(projectionTopic, productLine.name(), json));
+                byte[] binary =
+                        CoreProjectionBatchCodec.encode(
+                                event, encodeBuffer, MAPPER::writeValueAsBytes);
+                producer.send(new ProducerRecord<>(projectionTopic, productLine.name(), binary));
             } catch (Exception ex) {
                 log.error(
                         "Failed to serialize/send CoreProjectionBatchEvent productLine={} pos={}",
@@ -276,7 +283,7 @@ public final class CoreProjectionExporter implements AutoCloseable {
     }
 
     private void sendPublicTrade(
-            Producer<String, String> producer, String tradesTopic, RealtimeFrame frame) {
+            Producer<String, byte[]> producer, String tradesTopic, RealtimeFrame frame) {
         var b = ByteBuffer.wrap(frame.payload()).order(ByteOrder.LITTLE_ENDIAN);
         long price = b.getLong();
         long quantity = b.getLong();
@@ -292,8 +299,8 @@ public final class CoreProjectionExporter implements AutoCloseable {
                         quantity,
                         Instant.ofEpochMilli(frame.timestamp()));
         try {
-            String json = MAPPER.writeValueAsString(payload);
-            producer.send(new ProducerRecord<>(tradesTopic, frame.instrumentId(), json));
+            byte[] jsonBytes = MAPPER.writeValueAsBytes(payload);
+            producer.send(new ProducerRecord<>(tradesTopic, frame.instrumentId(), jsonBytes));
         } catch (Exception ex) {
             log.error(
                     "Failed to serialize/send PublicTradePayload productLine={} tradeId={}",

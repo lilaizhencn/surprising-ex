@@ -8,15 +8,19 @@ import com.surprising.gateway.provider.product.GatewayProductServices;
 import com.surprising.gateway.provider.service.GatewayProductSettings;
 import com.surprising.trading.order.service.MarkPriceReadinessHealthIndicator;
 import io.aeron.driver.MediaDriver;
+import jakarta.annotation.PreDestroy;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.health.contributor.*;
 import org.springframework.context.annotation.*;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
 @Configuration(proxyBeanMethods = false)
 public class GatewayProductsHealth {
+    private volatile MediaDriver ownedFallbackDriver;
     @Bean("taskScheduler")
     ThreadPoolTaskScheduler gatewayScheduler() {
         return scheduler(4, "gateway-shared-scheduled-", true);
@@ -37,8 +41,13 @@ public class GatewayProductsHealth {
         return s;
     }
 
-    @Bean(name = "productCommandMediaDriver", destroyMethod = "close")
-    public MediaDriver productCommandMediaDriver() {
+    /** 优先复用 Gateway 已启动的 appMediaDriver，避免同进程额外拉起一套 MediaDriver 占用共享内存与线程。 */
+    @Bean(name = "productCommandMediaDriver", destroyMethod = "")
+    public MediaDriver productCommandMediaDriver(
+            @Autowired(required = false) @Qualifier("appMediaDriver") MediaDriver appMediaDriver) {
+        if (appMediaDriver != null) {
+            return appMediaDriver;
+        }
         String dir =
                 Path.of(
                                 System.getProperty("java.io.tmpdir"),
@@ -47,7 +56,18 @@ public class GatewayProductsHealth {
                                         + "-"
                                         + UUID.randomUUID())
                         .toString();
-        return SurprisingAeronClient.newMediaDriver(dir);
+        MediaDriver fallback = SurprisingAeronClient.newMediaDriver(dir);
+        this.ownedFallbackDriver = fallback;
+        return fallback;
+    }
+
+    @PreDestroy
+    void closeFallbackDriver() {
+        MediaDriver driver = ownedFallbackDriver;
+        ownedFallbackDriver = null;
+        if (driver != null) {
+            driver.close();
+        }
     }
 
     @Bean("markPriceReadiness")

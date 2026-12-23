@@ -62,6 +62,8 @@ public final class RealtimeRouter implements AutoCloseable {
     // Router-thread-owned query leases, not another book: released by a reply or after transport
     // loss.
     private final Map<String, Long> pendingBooks = new HashMap<>();
+    private final Map<ProductLine, java.util.function.Consumer<RealtimeFrame>> tradeListeners =
+            new ConcurrentHashMap<>();
     private final LongAdder inputDropped = new LongAdder(),
             transportDropped = new LongAdder(),
             failures = new LongAdder();
@@ -311,6 +313,20 @@ public final class RealtimeRouter implements AutoCloseable {
         } else ready.add(List.of(f));
     }
 
+    public void registerTradeListener(
+            ProductLine productLine, java.util.function.Consumer<RealtimeFrame> listener) {
+        if (productLine != null && listener != null) {
+            tradeListeners.put(productLine, listener);
+        }
+    }
+
+    public void unregisterTradeListener(
+            ProductLine productLine, java.util.function.Consumer<RealtimeFrame> listener) {
+        if (productLine != null && listener != null) {
+            tradeListeners.remove(productLine, listener);
+        }
+    }
+
     private void publishReady(
             Aeron aeron,
             List<List<RealtimeFrame>> ready,
@@ -325,6 +341,19 @@ public final class RealtimeRouter implements AutoCloseable {
                             || event.kind() == RealtimeFrame.Kind.COMMIT_END) continue;
                     if (event.kind() == RealtimeFrame.Kind.BOOK)
                         marketData.install(event, epochs.get(event.productLine()), now);
+                    if (event.kind() == RealtimeFrame.Kind.TRADE) {
+                        var listener = tradeListeners.get(event.productLine());
+                        if (listener != null) {
+                            try {
+                                listener.accept(event);
+                            } catch (RuntimeException failure) {
+                                log.warn(
+                                        "Trade listener failed productLine={}",
+                                        event.productLine(),
+                                        failure);
+                            }
+                        }
+                    }
                     send(aeron, event, now, targets);
                 }
         } catch (RuntimeException failure) {

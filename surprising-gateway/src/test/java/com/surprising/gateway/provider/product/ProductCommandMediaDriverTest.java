@@ -34,7 +34,7 @@ class ProductCommandMediaDriverTest {
             parent.registerBean(
                     "productCommandMediaDriver",
                     MediaDriver.class,
-                    () -> new GatewayProductsHealth().productCommandMediaDriver(),
+                    () -> new GatewayProductsHealth().productCommandMediaDriver(null),
                     bean -> bean.setDestroyMethodName("close"));
             parent.refresh();
             var driver = parent.getBean("productCommandMediaDriver", MediaDriver.class);

@@ -113,30 +113,8 @@
             <artifactId>commons-pool2</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.apache.kafka</groupId>
-            <artifactId>kafka-streams</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.rocksdb</groupId>
-                    <artifactId>rocksdbjni</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>org.rocksdb</groupId>
-            <artifactId>rocksdbjni</artifactId>
-            <!-- Keep in sync with kafka-streams. -->
-            <version>10.1.3</version>
-            <classifier>${rocksdb.classifier}</classifier>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.kafka</groupId>
             <artifactId>spring-kafka-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.kafka</groupId>
-            <artifactId>kafka-streams-test-utils</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -160,60 +138,6 @@
                     <mainClass>com.surprising.gateway.provider.SurprisingGatewayApplication</mainClass>
                 </configuration>
             </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
-                <executions>
-                    <execution>
-                        <id>strip-unused-rocksdb-linux-arches</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>run</goal>
-                        </goals>
-                        <configuration>
-                            <target>
-                                <property name="exec.jar" value="${project.build.directory}/${project.build.finalName}-exec.jar"/>
-                                <property name="rocksdb.work" value="${project.build.directory}/rocksdb-strip"/>
-                                <delete dir="${rocksdb.work}"/>
-                                <unzip src="${exec.jar}" dest="${rocksdb.work}">
-                                    <patternset>
-                                        <include name="BOOT-INF/lib/rocksdbjni-*-linux64.jar"/>
-                                    </patternset>
-                                </unzip>
-                                <fileset id="rocksdb.linux.jar" dir="${rocksdb.work}" includes="BOOT-INF/lib/rocksdbjni-*-linux64.jar" erroronmissingdir="false"/>
-                                <property name="rocksdb.rel" refid="rocksdb.linux.jar"/>
-                                <condition property="has.rocksdb.linux">
-                                    <length string="${rocksdb.rel}" trim="true" when="greater" length="0"/>
-                                </condition>
-                                <sequential xmlns:if="ant:if">
-                                    <move file="${rocksdb.work}/${rocksdb.rel}" tofile="${rocksdb.work}/rocksdb-orig.jar" if:true="${has.rocksdb.linux}"/>
-                                    <zip destfile="${rocksdb.work}/${rocksdb.rel}" if:true="${has.rocksdb.linux}">
-                                        <zipfileset src="${rocksdb.work}/rocksdb-orig.jar"
-                                                    excludes="librocksdbjni-linux-ppc64le.so,librocksdbjni-linux-riscv64.so,librocksdbjni-linux-s390x.so"/>
-                                    </zip>
-                                    <zip destfile="${exec.jar}" update="true" compress="false" keepcompression="true" if:true="${has.rocksdb.linux}">
-                                        <fileset dir="${rocksdb.work}" includes="${rocksdb.rel}"/>
-                                    </zip>
-                                </sequential>
-                                <delete dir="${rocksdb.work}"/>
-                            </target>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
-
-    <profiles>
-        <profile>
-            <id>rocksdb-mac</id>
-            <activation>
-                <os><family>mac</family></os>
-            </activation>
-            <properties>
-                <rocksdb.classifier>osx</rocksdb.classifier>
-            </properties>
-        </profile>
-    </profiles>
 </project>

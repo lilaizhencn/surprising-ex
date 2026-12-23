@@ -203,11 +203,17 @@ public class SubscriptionRegistry {
         fanoutBatches.increment();
         fanoutMessages.increment();
         if (!hasSubscribers(topic)) return;
-        String encoded = encode(WsServerMessage.event(topic, payload, eventTime));
-        sendEncoded(topic, encoded, null);
-        if (!topic.channel().isPublicChannel()
-                && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
-            sendEncoded(topic.withInstrumentId(SubscriptionTopic.WILDCARD), encoded, null);
+        io.netty.buffer.ByteBuf frame =
+                encodeToByteBuf(WsServerMessage.event(topic, payload, eventTime));
+        try {
+            List<io.netty.buffer.ByteBuf> frames = List.of(frame);
+            sendFramesToTopic(topic, frames);
+            if (!topic.channel().isPublicChannel()
+                    && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
+                sendFramesToTopic(topic.withInstrumentId(SubscriptionTopic.WILDCARD), frames);
+            }
+        } finally {
+            frame.release();
         }
     }
 
@@ -225,7 +231,7 @@ public class SubscriptionRegistry {
         depthFanout.publishDepth(topic, book, version, entityId, eventTime);
     }
 
-    /** 将同一批次的事件一次性投递到每个连接的有界环形队列。 */
+    /** 将同一批次的事件一次性直写 ByteBuf 并零拷贝投递到所有订阅连接。 */
     public void publishBatch(SubscriptionTopic topic, List<?> payloads, Instant eventTime) {
         if (Guards.isEmpty(payloads)) {
             return;
@@ -233,11 +239,21 @@ public class SubscriptionRegistry {
         fanoutBatches.increment();
         fanoutMessages.add(payloads.size());
         if (!hasSubscribers(topic)) return;
-        List<String> messages = new ArrayList<>(payloads.size());
-        for (Object payload : payloads) {
-            messages.add(encode(WsServerMessage.event(topic, payload, eventTime)));
+        List<io.netty.buffer.ByteBuf> frames = new ArrayList<>(payloads.size());
+        try {
+            for (Object payload : payloads) {
+                frames.add(encodeToByteBuf(WsServerMessage.event(topic, payload, eventTime)));
+            }
+            sendFramesToTopic(topic, frames);
+            if (!topic.channel().isPublicChannel()
+                    && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
+                sendFramesToTopic(topic.withInstrumentId(SubscriptionTopic.WILDCARD), frames);
+            }
+        } finally {
+            for (io.netty.buffer.ByteBuf frame : frames) {
+                frame.release();
+            }
         }
-        fanout(topic, messages);
     }
 
     public void publishUserSnapshot(
@@ -401,6 +417,47 @@ public class SubscriptionRegistry {
 
     private String encode(WsServerMessage message) {
         return objectMapper.writeValueAsString(message);
+    }
+
+    /** Jackson 直接序列化 UTF-8 字节写入 Netty ByteBuf，消除中间 String 与二次 UTF-8 拷贝。 */
+    private io.netty.buffer.ByteBuf encodeToByteBuf(WsServerMessage message) {
+        io.netty.buffer.ByteBuf buf = io.netty.buffer.ByteBufAllocator.DEFAULT.buffer(256);
+        try (var out = new io.netty.buffer.ByteBufOutputStream(buf)) {
+            objectMapper.writeValue((java.io.OutputStream) out, message);
+            return buf;
+        } catch (Throwable failure) {
+            buf.release();
+            if (failure instanceof RuntimeException runtime) throw runtime;
+            throw new IllegalStateException("Failed to encode WebSocket message", failure);
+        }
+    }
+
+    private void sendFramesToTopic(
+            SubscriptionTopic subscription, List<io.netty.buffer.ByteBuf> frames) {
+        Set<ClientConnection> connections = subscribers.get(subscription);
+        if (Guards.isEmpty(connections)) return;
+        List<String> lazyFallback = null;
+        for (ClientConnection connection : connections) {
+            boolean accepted;
+            if (connection.supportsZeroCopyFrames()) {
+                accepted = connection.sendFrames(frames, List.of());
+            } else {
+                if (lazyFallback == null) {
+                    lazyFallback = new ArrayList<>(frames.size());
+                    for (io.netty.buffer.ByteBuf frame : frames) {
+                        lazyFallback.add(frame.toString(java.nio.charset.StandardCharsets.UTF_8));
+                    }
+                }
+                accepted =
+                        lazyFallback.size() == 1
+                                ? connection.send(lazyFallback.getFirst())
+                                : connection.sendBatch(lazyFallback);
+            }
+            if (!accepted) {
+                backpressureRejections.increment();
+                disconnect(connection);
+            }
+        }
     }
 
     public boolean hasSubscribers(SubscriptionTopic topic) {

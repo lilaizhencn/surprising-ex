@@ -1,11 +1,13 @@
 package com.surprising.realtime.provider.export;
 
 import com.surprising.aeron.protocol.export.CoreExportModels.CoreProjectionBatchEvent;
+import com.surprising.aeron.protocol.export.CoreProjectionBatchCodec;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.gateway.provider.config.KafkaBootstrapServers;
 import com.surprising.product.api.ProductLine;
 import com.surprising.realtime.provider.export.service.CommittedOrderProjectionService;
 import com.surprising.trading.api.utils.Guards;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
@@ -16,6 +18,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.errors.WakeupException;
+import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -41,7 +44,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile String state = "STOPPED";
     private volatile Thread worker;
-    private volatile KafkaConsumer<String, String> activeConsumer;
+    private volatile KafkaConsumer<String, byte[]> activeConsumer;
 
     public CoreProjectionKafkaConsumer(
             CandlestickProperties candles,
@@ -73,7 +76,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         String groupId = "surprising-gateway-projection-" + product.name().toLowerCase();
         try {
             while (running.get()) {
-                try (KafkaConsumer<String, String> consumer = createConsumer(groupId)) {
+                try (KafkaConsumer<String, byte[]> consumer = createConsumer(groupId)) {
                     this.activeConsumer = consumer;
                     consumer.subscribe(List.of(topic));
                     state = "RUNNING";
@@ -86,7 +89,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
                     while (running.get()) {
                         var records = consumer.poll(Duration.ofMillis(250));
                         if (records.isEmpty()) continue;
-                        for (ConsumerRecord<String, String> record : records) {
+                        for (ConsumerRecord<String, byte[]> record : records) {
                             applyRecord(record.value());
                         }
                         consumer.commitSync();
@@ -110,11 +113,32 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         }
     }
 
+    void applyRecord(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) return;
+        CoreProjectionBatchEvent event =
+                CoreProjectionBatchCodec.isBinary(bytes)
+                        ? CoreProjectionBatchCodec.decode(
+                                bytes,
+                                tail ->
+                                        com.surprising.gateway.provider.support.JsonMappers.DEFAULT
+                                                .readValue(
+                                                        tail,
+                                                        CoreProjectionBatchCodec.RareTail.class))
+                        : com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(
+                                new String(bytes, StandardCharsets.UTF_8),
+                                CoreProjectionBatchEvent.class);
+        applyEvent(event);
+    }
+
     void applyRecord(String json) {
         if (Guards.isBlank(json)) return;
         CoreProjectionBatchEvent event =
                 com.surprising.gateway.provider.support.JsonMappers.DEFAULT.readValue(
                         json, CoreProjectionBatchEvent.class);
+        applyEvent(event);
+    }
+
+    private void applyEvent(CoreProjectionBatchEvent event) {
         Guards.rejectIf(
                 event.product() != product,
                 () -> "Cross-product projection event: " + event.product() + " != " + product);
@@ -141,13 +165,14 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         }
     }
 
-    private KafkaConsumer<String, String> createConsumer(String groupId) {
+    private KafkaConsumer<String, byte[]> createConsumer(String groupId) {
         Properties props = new Properties();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
         props.put(
-                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class.getName());
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                ByteArrayDeserializer.class.getName());
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, "100");
@@ -157,7 +182,7 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
     @Override
     public synchronized void stop() {
         running.set(false);
-        KafkaConsumer<String, String> consumer = activeConsumer;
+        KafkaConsumer<String, byte[]> consumer = activeConsumer;
         if (consumer != null) consumer.wakeup();
         Thread current = worker;
         if (current == null) return;

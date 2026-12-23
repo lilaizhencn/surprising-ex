@@ -18,7 +18,9 @@ public final class ArchiveHistoryRetentionMain {
         Path aeronDir = null;
         Path checkpoint = null;
         String controlChannel = "aeron:ipc?term-length=1m";
-        int retentionDays = 7;
+        Duration retention = Duration.ofDays(7);
+        boolean allowLatestSnapshot = false;
+        boolean takeSnapshot = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
@@ -26,21 +28,43 @@ public final class ArchiveHistoryRetentionMain {
                 case "--aeron-dir" -> aeronDir = Path.of(required(args, ++i, arg));
                 case "--checkpoint" -> checkpoint = Path.of(required(args, ++i, arg));
                 case "--control-channel" -> controlChannel = required(args, ++i, arg);
-                case "--retention-days" ->
-                        retentionDays = Integer.parseInt(required(args, ++i, arg));
+                case "--retention-days" -> {
+                    int days = Integer.parseInt(required(args, ++i, arg));
+                    CoreGuards.rejectIf(days < 1, "retention days must be positive");
+                    retention = Duration.ofDays(days);
+                }
+                case "--retention-hours" -> {
+                    int hours = Integer.parseInt(required(args, ++i, arg));
+                    CoreGuards.rejectIf(hours < 1, "retention hours must be positive");
+                    retention = Duration.ofHours(hours);
+                }
+                case "--allow-latest-snapshot" -> allowLatestSnapshot = true;
+                case "--take-snapshot" -> takeSnapshot = true;
                 default -> throw new IllegalArgumentException("unknown argument " + arg);
             }
         }
-        if (clusterDir == null || aeronDir == null || checkpoint == null) {
+        if (clusterDir == null || aeronDir == null || (checkpoint == null && !allowLatestSnapshot)) {
             throw new IllegalArgumentException(
-                    "cluster dir, aeron dir and export checkpoint are required");
+                    "cluster dir, aeron dir and export checkpoint (or --allow-latest-snapshot) are"
+                            + " required");
         }
-        CoreGuards.rejectIf(retentionDays < 1, "retention days must be positive");
-        if (!Files.isRegularFile(checkpoint)) {
-            log.info("RETENTION=SKIPPED reason=export-checkpoint-missing");
-            return;
+        if (takeSnapshot) {
+            boolean triggered = io.aeron.cluster.ClusterTool.snapshot(clusterDir.toFile(), System.out);
+            log.info("RETENTION=SNAPSHOT triggered={}", triggered);
+            if (triggered) {
+                Thread.sleep(3000L);
+            }
         }
-        long exported = ArchiveHistoryRetention.readExportLogPosition(checkpoint);
+        long exported;
+        if (checkpoint != null) {
+            if (!Files.isRegularFile(checkpoint)) {
+                log.info("RETENTION=SKIPPED reason=export-checkpoint-missing");
+                return;
+            }
+            exported = ArchiveHistoryRetention.readExportLogPosition(checkpoint);
+        } else {
+            exported = Long.MAX_VALUE;
+        }
         List<ArchiveHistoryRetention.Snapshot> snapshots = new ArrayList<>();
         Set<Long> termRecordings = new LinkedHashSet<>();
         try (RecordingLog recordingLog = new RecordingLog(clusterDir.toFile(), false)) {
@@ -59,10 +83,7 @@ public final class ArchiveHistoryRetentionMain {
         }
         long purgePosition =
                 ArchiveHistoryRetention.commandLogPurgePosition(
-                        snapshots,
-                        exported,
-                        System.currentTimeMillis(),
-                        Duration.ofDays(retentionDays));
+                        snapshots, exported, System.currentTimeMillis(), retention);
         if (purgePosition < 0 || termRecordings.isEmpty()) {
             log.info("RETENTION=IDLE exported={} purgePosition={}", exported, purgePosition);
             return;

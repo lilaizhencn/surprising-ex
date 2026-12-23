@@ -319,7 +319,9 @@ class SubscriptionRegistryTest {
                 "book",
                 Instant.now());
         verify(mapper, org.mockito.Mockito.times(1))
-                .writeValueAsString(org.mockito.ArgumentMatchers.any());
+                .writeValue(
+                        org.mockito.ArgumentMatchers.any(java.io.OutputStream.class),
+                        org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.clearInvocations(mapper);
         registry.subscribe(joined, topic);
         registry.publishDepth(
@@ -330,7 +332,9 @@ class SubscriptionRegistryTest {
                 "book",
                 Instant.now());
         verify(mapper, org.mockito.Mockito.times(2))
-                .writeValueAsString(org.mockito.ArgumentMatchers.any());
+                .writeValue(
+                        org.mockito.ArgumentMatchers.any(java.io.OutputStream.class),
+                        org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.clearInvocations(mapper);
         registry.publishDepth(
                 topic,
@@ -340,7 +344,9 @@ class SubscriptionRegistryTest {
                 "book",
                 Instant.now());
         verify(mapper, org.mockito.Mockito.times(1))
-                .writeValueAsString(org.mockito.ArgumentMatchers.any());
+                .writeValue(
+                        org.mockito.ArgumentMatchers.any(java.io.OutputStream.class),
+                        org.mockito.ArgumentMatchers.any());
         var messages = ArgumentCaptor.forClass(String.class);
         verify(joined, org.mockito.Mockito.times(2)).send(messages.capture());
         assertThat(messages.getAllValues().get(0)).contains("\"updateType\":\"SNAPSHOT\"");
