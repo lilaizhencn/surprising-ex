@@ -183,16 +183,100 @@ public final class MarketDataBinaryCodec {
         }
     }
 
-    /** 编码 WebSocket 公共行情事件为 SMDB v1 二进制帧（BinaryWebSocketFrame）。调用方负责 release。 */
+    /** 编码 WebSocket 公共行情事件为 SMDB v1 纯二进制帧（BinaryWebSocketFrame）。调用方负责 release。 */
+    @SuppressWarnings("unchecked")
     public static ByteBuf encodeWsPublicEvent(
             SubscriptionTopic topic,
             Object payload,
             Instant eventTime,
             ObjectMapper objectMapper) {
         byte chCode = channelCode(topic.channel());
-        ByteBuf buf = ByteBufAllocator.DEFAULT.buffer(256);
+        ByteBuf buf = ByteBufAllocator.DEFAULT.buffer(192);
         try {
             writeWsHeader(buf, chCode, topic, eventTime);
+            if (chCode == WS_CH_CANDLES
+                    && payload
+                            instanceof
+                            com.surprising.websocket.provider.service.RealtimeWebSocketDispatcher
+                                            .VersionedEvent
+                                    ve) {
+                writeString(buf, ve.version());
+                writeString(buf, ve.entityId());
+                String rawJson =
+                        ve.value() instanceof tools.jackson.databind.util.RawValue rv
+                                ? String.valueOf(rv.rawValue())
+                                : objectMapper.writeValueAsString(ve.value());
+                var node = objectMapper.readTree(rawJson);
+                buf.writeLongLE(parseInstantMs(node.path("openTime").asText()));
+                buf.writeLongLE(parseInstantMs(node.path("closeTime").asText()));
+                buf.writeDoubleLE(node.path("openPrice").asDouble());
+                buf.writeDoubleLE(node.path("highPrice").asDouble());
+                buf.writeDoubleLE(node.path("lowPrice").asDouble());
+                buf.writeDoubleLE(node.path("closePrice").asDouble());
+                buf.writeDoubleLE(node.path("baseVolume").asDouble());
+                buf.writeDoubleLE(node.path("quoteVolume").asDouble());
+                buf.writeLongLE(node.path("tradeCount").asLong());
+                buf.writeByte("CLOSED".equalsIgnoreCase(node.path("status").asText()) ? 1 : 0);
+                long updatedMs = parseInstantMs(node.path("eventTime").asText());
+                if (updatedMs == 0L) updatedMs = parseInstantMs(node.path("updatedAt").asText());
+                buf.writeLongLE(updatedMs);
+                return buf;
+            }
+            if (chCode == WS_CH_TRADES
+                    && payload
+                            instanceof
+                            com.surprising.websocket.provider.service.RealtimeWebSocketDispatcher
+                                            .VersionedEvent
+                                    ve
+                    && ve.value() instanceof Map<?, ?> m) {
+                writeString(buf, ve.version());
+                writeString(buf, ve.entityId());
+                writeString(buf, stringVal(m.get("tradeId")));
+                writeString(buf, stringVal(m.get("instrumentId")));
+                buf.writeLongLE(longVal(m.get("priceTicks")));
+                buf.writeLongLE(longVal(m.get("quantitySteps")));
+                writeString(buf, stringVal(m.get("coreSequence")));
+                buf.writeByte("SELL".equalsIgnoreCase(stringVal(m.get("side"))) ? 1 : 0);
+                buf.writeLongLE(parseInstantMs(stringVal(m.get("eventTime"))));
+                return buf;
+            }
+            if (chCode == WS_CH_BOOK_TICKER
+                    && payload
+                            instanceof
+                            com.surprising.websocket.provider.service.RealtimeWebSocketDispatcher
+                                            .VersionedEvent
+                                    ve
+                    && ve.value()
+                            instanceof
+                            com.surprising.websocket.provider.service.RealtimeWebSocketDispatcher
+                                            .BookTicker
+                                    bt) {
+                writeString(buf, ve.version());
+                writeString(buf, ve.entityId());
+                writeBookLevel(buf, bt.bid());
+                writeBookLevel(buf, bt.ask());
+                return buf;
+            }
+            if (chCode == WS_CH_OPEN_INTEREST && payload instanceof Map<?, ?> m) {
+                writeString(buf, stringVal(m.get("instrumentId")));
+                boolean ready = "READY".equalsIgnoreCase(stringVal(m.get("status")));
+                buf.writeByte(ready ? 1 : 0);
+                buf.writeLongLE(ready ? parseLongSafe(stringVal(m.get("openInterestSteps")), 0L) : 0L);
+                buf.writeLongLE(ready ? parseLongSafe(stringVal(m.get("sequence")), 0L) : 0L);
+                return buf;
+            }
+            if (chCode == WS_CH_MARKET_LIST && payload instanceof Map<?, ?> m) {
+                List<Map<String, String>> quotes =
+                        m.get("quotes") instanceof List<?> list
+                                ? (List<Map<String, String>>) list
+                                : List.of();
+                buf.writeIntLE(quotes.size());
+                for (Map<String, String> q : quotes) {
+                    writeString(buf, q.get("instrumentId"));
+                    writeString(buf, q.get("price"));
+                }
+                return buf;
+            }
             int lenIdx = buf.writerIndex();
             buf.writeIntLE(0);
             int bodyStart = buf.writerIndex();
@@ -207,6 +291,36 @@ public final class MarketDataBinaryCodec {
             if (failure instanceof RuntimeException runtime) throw runtime;
             throw new IllegalStateException("Failed to encode binary WS market event", failure);
         }
+    }
+
+    private static void writeBookLevel(
+            ByteBuf buf, com.surprising.aeron.protocol.CoreProtocolModels.CoreBookLevelView lvl) {
+        if (lvl == null) {
+            buf.writeByte(0);
+            return;
+        }
+        buf.writeByte(1);
+        buf.writeLongLE(lvl.priceTicks());
+        buf.writeLongLE(lvl.quantitySteps());
+        buf.writeLongLE(lvl.orderCount());
+    }
+
+    private static long parseInstantMs(String iso) {
+        if (iso == null || iso.isEmpty()) return 0L;
+        try {
+            return Instant.parse(iso).toEpochMilli();
+        } catch (RuntimeException ignored) {
+            return 0L;
+        }
+    }
+
+    private static String stringVal(Object v) {
+        return v == null ? "" : v.toString();
+    }
+
+    private static long longVal(Object v) {
+        if (v instanceof Number n) return n.longValue();
+        return parseLongSafe(v == null ? null : v.toString(), 0L);
     }
 
     public static byte channelCode(WsChannel channel) {
