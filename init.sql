@@ -4653,6 +4653,43 @@ CROSS JOIN gateway_permissions media
 WHERE source.permission_code IN ('admin.announcements.write','admin.legal.write') AND media.permission_code='admin.content.media.write'
 ON CONFLICT DO NOTHING;
 
+-- Default published legal documents required for registration/login on fresh deployments.
+WITH system_user AS (
+    INSERT INTO gateway_users (username, display_name, status)
+    VALUES ('system_legal', 'System Legal', 'NORMAL')
+    ON CONFLICT (lower(username)) DO UPDATE SET display_name = EXCLUDED.display_name
+    RETURNING user_id
+),
+rev_ua AS (
+    INSERT INTO gateway_legal_revisions (document_type, revision_label, status, version, created_by, updated_by, published_at)
+    SELECT 'USER_AGREEMENT', 'v1.0', 'PUBLISHED', 1, user_id, user_id, now()
+    FROM system_user
+    WHERE NOT EXISTS (SELECT 1 FROM gateway_legal_revisions WHERE document_type = 'USER_AGREEMENT' AND status = 'PUBLISHED')
+    ON CONFLICT (document_type, revision_label) DO NOTHING
+    RETURNING revision_id
+),
+rev_pp AS (
+    INSERT INTO gateway_legal_revisions (document_type, revision_label, status, version, created_by, updated_by, published_at)
+    SELECT 'PRIVACY_POLICY', 'v1.0', 'PUBLISHED', 1, user_id, user_id, now()
+    FROM system_user
+    WHERE NOT EXISTS (SELECT 1 FROM gateway_legal_revisions WHERE document_type = 'PRIVACY_POLICY' AND status = 'PUBLISHED')
+    ON CONFLICT (document_type, revision_label) DO NOTHING
+    RETURNING revision_id
+)
+INSERT INTO gateway_legal_translations (revision_id, locale, title, body_html)
+SELECT revision_id, 'en', 'User Agreement', '<p>By creating an account or accessing AETERN digital asset trading services, you agree to abide by our trading rules, risk controls, and applicable compliance requirements.</p>' FROM rev_ua
+UNION ALL
+SELECT revision_id, 'zh-CN', '用户协议', '<p>注册或使用 AETERN 数字资产交易服务，即表示您同意遵守本平台交易规则、风控管理及相关合规要求。</p>' FROM rev_ua
+UNION ALL
+SELECT revision_id, 'zh-TW', '用戶協議', '<p>註冊或使用 AETERN 數字資產交易服務，即表示您同意遵守本平台交易規則、風控管理及相關合規要求。</p>' FROM rev_ua
+UNION ALL
+SELECT revision_id, 'en', 'Privacy Policy', '<p>AETERN collects only the account, security, and compliance data necessary to operate and protect your trading account and does not sell personal data.</p>' FROM rev_pp
+UNION ALL
+SELECT revision_id, 'zh-CN', '隐私政策', '<p>AETERN 仅收集运营与保护您的交易账户所必需的账号、安全与合规信息，不会出售您的个人数据。</p>' FROM rev_pp
+UNION ALL
+SELECT revision_id, 'zh-TW', '隱私政策', '<p>AETERN 僅收集運營與保護您的交易賬戶所必需的賬號、安全與合規信息，不會出售您的個人數據。</p>' FROM rev_pp
+ON CONFLICT (revision_id, locale) DO NOTHING;
+
 -- deployment/migrations/20261031-content-media-references.sql
 -- Saved drafts and immutable historical legal revisions retain their media.
 -- Only uploads unattached for at least 24 hours are eligible for bounded cleanup.
