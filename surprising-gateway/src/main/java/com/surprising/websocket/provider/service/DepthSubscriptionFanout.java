@@ -142,22 +142,21 @@ final class DepthSubscriptionFanout {
                                 && update.asks().isEmpty()) {
                             encoded = EncodedDepth.EMPTY;
                         } else {
-                            ByteBuf frame = ByteBufAllocator.DEFAULT.buffer(512);
-                            try (var out = new io.netty.buffer.ByteBufOutputStream(frame)) {
-                                objectMapper.writeValue(
-                                        (java.io.OutputStream) out,
-                                        WsServerMessage.event(
-                                                topic,
-                                                new RealtimeWebSocketDispatcher.VersionedEvent(
-                                                        version, entityId, update),
-                                                eventTime));
-                            } catch (Throwable failure) {
-                                frame.release();
-                                if (failure instanceof RuntimeException runtime) throw runtime;
-                                throw new IllegalStateException(
-                                        "Failed to encode depth update", failure);
-                            }
-                            encoded = new EncodedDepth(null, frame);
+                            ByteBuf frame =
+                                    com.surprising.gateway.provider.support.MarketDataBinaryCodec
+                                            .encodeWsDepth(
+                                                    topic, version, entityId, update, eventTime);
+                            String fallback =
+                                    connection.supportsZeroCopyFrames()
+                                            ? null
+                                            : objectMapper.writeValueAsString(
+                                                    WsServerMessage.event(
+                                                            topic,
+                                                            new RealtimeWebSocketDispatcher
+                                                                    .VersionedEvent(
+                                                                    version, entityId, update),
+                                                            eventTime));
+                            encoded = new EncodedDepth(fallback, frame);
                         }
                         encodedByBaseline.put(previous, encoded);
                     }
@@ -166,13 +165,18 @@ final class DepthSubscriptionFanout {
                     fanoutMessages.increment();
                     boolean accepted;
                     if (connection.supportsZeroCopyFrames()) {
-                        accepted = connection.sendFrames(List.of(encoded.frame), List.of());
+                        accepted = connection.sendBinaryFrames(List.of(encoded.frame), List.of());
                     } else {
                         String fallback = encoded.message;
                         if (fallback == null) {
+                            var update = DepthUpdate.between(previous, book, maxDepth);
                             fallback =
-                                    encoded.frame.toString(
-                                            java.nio.charset.StandardCharsets.UTF_8);
+                                    objectMapper.writeValueAsString(
+                                            WsServerMessage.event(
+                                                    topic,
+                                                    new RealtimeWebSocketDispatcher.VersionedEvent(
+                                                            version, entityId, update),
+                                                    eventTime));
                             encoded = new EncodedDepth(fallback, encoded.frame);
                             encodedByBaseline.put(previous, encoded);
                         }

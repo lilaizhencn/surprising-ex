@@ -203,14 +203,21 @@ public class SubscriptionRegistry {
         fanoutBatches.increment();
         fanoutMessages.increment();
         if (!hasSubscribers(topic)) return;
+        boolean binaryMarket = topic.channel().isPublicChannel();
         io.netty.buffer.ByteBuf frame =
-                encodeToByteBuf(WsServerMessage.event(topic, payload, eventTime));
+                binaryMarket
+                        ? com.surprising.gateway.provider.support.MarketDataBinaryCodec
+                                .encodeWsPublicEvent(topic, payload, eventTime, objectMapper)
+                        : encodeToByteBuf(WsServerMessage.event(topic, payload, eventTime));
         try {
             List<io.netty.buffer.ByteBuf> frames = List.of(frame);
-            sendFramesToTopic(topic, frames);
-            if (!topic.channel().isPublicChannel()
-                    && !SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
-                sendFramesToTopic(topic.withInstrumentId(SubscriptionTopic.WILDCARD), frames);
+            if (binaryMarket) {
+                sendBinaryFramesToTopic(topic, frames, payload, eventTime);
+            } else {
+                sendFramesToTopic(topic, frames);
+                if (!SubscriptionTopic.WILDCARD.equals(topic.instrumentId())) {
+                    sendFramesToTopic(topic.withInstrumentId(SubscriptionTopic.WILDCARD), frames);
+                }
             }
         } finally {
             frame.release();
@@ -429,6 +436,31 @@ public class SubscriptionRegistry {
             buf.release();
             if (failure instanceof RuntimeException runtime) throw runtime;
             throw new IllegalStateException("Failed to encode WebSocket message", failure);
+        }
+    }
+
+    private void sendBinaryFramesToTopic(
+            SubscriptionTopic subscription,
+            List<io.netty.buffer.ByteBuf> binaryFrames,
+            Object payload,
+            Instant eventTime) {
+        Set<ClientConnection> connections = subscribers.get(subscription);
+        if (Guards.isEmpty(connections)) return;
+        String lazyJsonFallback = null;
+        for (ClientConnection connection : connections) {
+            boolean accepted;
+            if (connection.supportsZeroCopyFrames()) {
+                accepted = connection.sendBinaryFrames(binaryFrames, List.of());
+            } else {
+                if (lazyJsonFallback == null) {
+                    lazyJsonFallback = encode(WsServerMessage.event(subscription, payload, eventTime));
+                }
+                accepted = connection.send(lazyJsonFallback);
+            }
+            if (!accepted) {
+                backpressureRejections.increment();
+                disconnect(connection);
+            }
         }
     }
 

@@ -4,32 +4,49 @@ import com.surprising.candlestick.api.model.CandlestickApiModels.*;
 import com.surprising.candlestick.provider.aggregation.CandleKey;
 import com.surprising.candlestick.provider.config.CandlestickProperties;
 import com.surprising.candlestick.provider.repository.CandleQueryRepository;
+import com.surprising.gateway.provider.support.MarketDataBinaryCodec;
 import com.surprising.trading.api.utils.Guards;
 import io.micrometer.core.instrument.*;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.LongAdder;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class CandleQueryService {
+    private static final long VALKEY_HISTORY_TTL_SECONDS = 60L;
+
     private final CandleQueryRepository candleQueryRepository;
     private final CandlestickProperties properties;
     private final CandleHotCache hotCache;
+    private final RedisConnectionFactory redisConnectionFactory;
     private final LongAdder databaseFallbacks = new LongAdder();
+    private final LongAdder valkeyHits = new LongAdder();
 
     public CandleQueryService(
             CandleQueryRepository candleQueryRepository, CandlestickProperties properties) {
-        this(candleQueryRepository, properties, null, null);
+        this(candleQueryRepository, properties, null, null, null);
     }
 
     public CandleQueryService(
             CandleQueryRepository candleQueryRepository,
             CandlestickProperties properties,
             CandleHotCache hotCache) {
-        this(candleQueryRepository, properties, hotCache, null);
+        this(candleQueryRepository, properties, hotCache, null, null);
+    }
+
+    public CandleQueryService(
+            CandleQueryRepository candleQueryRepository,
+            CandlestickProperties properties,
+            CandleHotCache hotCache,
+            MeterRegistry meterRegistry) {
+        this(candleQueryRepository, properties, hotCache, meterRegistry, null);
     }
 
     @Autowired
@@ -37,10 +54,12 @@ public class CandleQueryService {
             CandleQueryRepository candleQueryRepository,
             CandlestickProperties properties,
             CandleHotCache hotCache,
-            MeterRegistry meterRegistry) {
+            @Autowired(required = false) MeterRegistry meterRegistry,
+            @Autowired(required = false) RedisConnectionFactory redisConnectionFactory) {
         this.candleQueryRepository = candleQueryRepository;
         this.properties = properties;
         this.hotCache = hotCache;
+        this.redisConnectionFactory = redisConnectionFactory;
         if (meterRegistry != null) {
             Gauge.builder(
                             "surprising.candlestick.query.database-fallbacks",
@@ -48,6 +67,10 @@ public class CandleQueryService {
                             LongAdder::sum)
                     .tag("productLine", properties.getProductLine().name())
                     .description("K 线查询回退数据库次数")
+                    .register(meterRegistry);
+            Gauge.builder("surprising.candlestick.query.valkey-hits", valkeyHits, LongAdder::sum)
+                    .tag("productLine", properties.getProductLine().name())
+                    .description("K 线历史查询命中 Valkey 二进制缓存次数")
                     .register(meterRegistry);
         }
     }
@@ -174,8 +197,47 @@ public class CandleQueryService {
 
     private List<CandleResponse> loadPersistedRange(
             String instrumentId, String period, Instant startTime, Instant endTime, int limit) {
+        CandlePeriod candlePeriod = CandlePeriod.fromCode(period);
+        long startBucket = candlePeriod.floor(startTime).toEpochMilli();
+        long endBucket = candlePeriod.floor(endTime).toEpochMilli();
+        byte[] cacheKey =
+                ("surprising:candle:hist:"
+                                + properties.getProductLine().name()
+                                + ":"
+                                + instrumentId
+                                + ":"
+                                + period
+                                + ":"
+                                + startBucket
+                                + ":"
+                                + endBucket
+                                + ":"
+                                + limit)
+                        .getBytes(StandardCharsets.UTF_8);
+        if (redisConnectionFactory != null) {
+            try (var conn = redisConnectionFactory.getConnection()) {
+                byte[] cached = conn.stringCommands().get(cacheKey);
+                if (cached != null && MarketDataBinaryCodec.isSmdb(cached)) {
+                    valkeyHits.increment();
+                    return MarketDataBinaryCodec.decodeCandlesResponse(cached).candles();
+                }
+            } catch (RuntimeException failure) {
+                log.debug("Valkey candle cache read failed; falling back to PG", failure);
+            }
+        }
         databaseFallbacks.increment();
-        return candleQueryRepository.findRange(instrumentId, period, startTime, endTime, limit);
+        List<CandleResponse> rows =
+                candleQueryRepository.findRange(instrumentId, period, startTime, endTime, limit);
+        if (redisConnectionFactory != null && !rows.isEmpty()) {
+            try (var conn = redisConnectionFactory.getConnection()) {
+                byte[] encoded =
+                        MarketDataBinaryCodec.encodeCandlesList(instrumentId, period, limit, rows);
+                conn.stringCommands().setEx(cacheKey, VALKEY_HISTORY_TTL_SECONDS, encoded);
+            } catch (RuntimeException failure) {
+                log.debug("Valkey candle cache write failed", failure);
+            }
+        }
+        return rows;
     }
 
     private void validateRange(Instant startTime, Instant endTime) {

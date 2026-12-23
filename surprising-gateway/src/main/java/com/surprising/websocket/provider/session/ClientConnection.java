@@ -263,6 +263,17 @@ public class ClientConnection implements AutoCloseable {
         return true;
     }
 
+    /** 零拷贝广播 SMDB v1 二进制帧（Netty BinaryWebSocketFrame）。 */
+    public boolean sendBinaryFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
+        if (Guards.isEmpty(sharedFrames)) return true;
+        if (!preSendCheck()) return false;
+        if (!session.sendBinaryFrames(sharedFrames, fallbackPayloads)) {
+            close(WsCloseStatus.SERVICE_OVERLOAD);
+            return false;
+        }
+        return true;
+    }
+
     private boolean preSendCheck() {
         if (!open.get() || !session.isOpen()) return false;
         if (limitLeaseExpired(System.nanoTime())) {

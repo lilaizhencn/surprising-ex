@@ -107,6 +107,28 @@ public final class NettyWsTransportSession implements WsTransportSession {
     }
 
     @Override
+    public boolean sendBinaryFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
+        if (Guards.isEmpty(sharedFrames)) {
+            return true;
+        }
+        if (!isOpen() || !channel.isWritable()) {
+            return false;
+        }
+        if (sharedFrames.size() == 1) {
+            channel.writeAndFlush(
+                    new BinaryWebSocketFrame(sharedFrames.getFirst().retainedDuplicate()),
+                    channel.voidPromise());
+            return true;
+        }
+        for (ByteBuf frame : sharedFrames) {
+            channel.write(
+                    new BinaryWebSocketFrame(frame.retainedDuplicate()), channel.voidPromise());
+        }
+        channel.flush();
+        return true;
+    }
+
+    @Override
     public int queuedMessages() {
         return channel.isActive() && !channel.isWritable() ? 1 : 0;
     }

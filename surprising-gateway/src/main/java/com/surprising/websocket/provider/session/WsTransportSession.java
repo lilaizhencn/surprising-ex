@@ -46,6 +46,11 @@ public interface WsTransportSession {
         return sendBatch(fallbackPayloads);
     }
 
+    /** Zero-copy binary broadcast hook for Netty channels (BinaryWebSocketFrame). */
+    default boolean sendBinaryFrames(List<ByteBuf> sharedFrames, List<String> fallbackPayloads) {
+        return sendBatch(fallbackPayloads);
+    }
+
     default int queuedMessages() {
         return 0;
     }
