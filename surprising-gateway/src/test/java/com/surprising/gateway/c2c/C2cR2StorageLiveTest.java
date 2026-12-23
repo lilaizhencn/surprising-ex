@@ -4,16 +4,14 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.surprising.gateway.c2c.config.C2cR2Properties;
 import com.surprising.gateway.c2c.storage.C2cR2Storage;
+import com.surprising.gateway.provider.client.R2StorageClient;
 import java.net.URI;
 import java.net.http.*;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import software.amazon.awssdk.auth.credentials.*;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 /** 只写本用例随机独占目录，finally 删除准确对象；不得输出临时签名 URL 或运行凭据。 */
 @EnabledIfEnvironmentVariable(named = "C2C_R2_LIVE_QA", matches = "true")
@@ -31,17 +29,15 @@ class C2cR2StorageLiveTest {
         properties.setPrefix(prefix);
         String key = "c2c/12/" + UUID.randomUUID();
         byte[] bytes = C2cAttachmentsPostgresTest.png();
-        var credentials =
-                StaticCredentialsProvider.create(
-                        AwsBasicCredentials.create(
-                                properties.getAccessKeyId(), properties.getSecretAccessKey()));
         try (var client =
-                        S3Client.builder()
-                                .endpointOverride(URI.create(properties.getEndpoint()))
-                                .region(Region.of(properties.getRegion()))
-                                .credentialsProvider(credentials)
-                                .forcePathStyle(true)
-                                .build();
+                        new R2StorageClient(
+                                URI.create(properties.getEndpoint()),
+                                properties.getBucket(),
+                                properties.getRegion(),
+                                properties.getAccessKeyId(),
+                                properties.getSecretAccessKey(),
+                                Duration.ofSeconds(20),
+                                Clock.systemUTC());
                 var storage = new C2cR2Storage(properties)) {
             try {
                 var signed = storage.presign(key, "image/png", bytes.length);
@@ -90,11 +86,7 @@ class C2cR2StorageLiveTest {
                                 HttpResponse.BodyHandlers.discarding());
                 assertThat(unauthorized.statusCode()).isBetween(400, 499);
             } finally {
-                client.deleteObject(
-                        DeleteObjectRequest.builder()
-                                .bucket(properties.getBucket())
-                                .key(prefix + key.substring(4))
-                                .build());
+                client.delete(prefix + key.substring(4));
             }
         }
     }

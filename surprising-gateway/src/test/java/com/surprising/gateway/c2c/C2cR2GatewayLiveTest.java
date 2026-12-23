@@ -10,10 +10,12 @@ import com.surprising.gateway.c2c.service.C2cConversationService;
 import com.surprising.gateway.c2c.service.C2cMessageService;
 import com.surprising.gateway.c2c.service.C2cPaymentAccountService;
 import com.surprising.gateway.c2c.storage.C2cR2Storage;
+import com.surprising.gateway.provider.client.R2StorageClient;
 import com.surprising.gateway.provider.controller.advice.GlobalGatewayExceptionHandler;
 import java.net.URI;
 import java.net.http.*;
 import java.security.MessageDigest;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -21,10 +23,6 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import software.amazon.awssdk.auth.credentials.*;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 /** 真实 PostgreSQL + Gateway MVC + 实际 R2；身份外部入口受控，不启动 Core 或 wallet。 */
 @EnabledIfEnvironmentVariable(named = "C2C_R2_LIVE_QA", matches = "true")
@@ -46,17 +44,15 @@ class C2cR2GatewayLiveTest {
         UUID id = UUID.randomUUID();
         String key = prefix + "12/" + id;
         byte[] bytes = C2cAttachmentsPostgresTest.png();
-        var credentials =
-                StaticCredentialsProvider.create(
-                        AwsBasicCredentials.create(
-                                properties.getAccessKeyId(), properties.getSecretAccessKey()));
         try (var client =
-                        S3Client.builder()
-                                .endpointOverride(URI.create(properties.getEndpoint()))
-                                .region(Region.of(properties.getRegion()))
-                                .credentialsProvider(credentials)
-                                .forcePathStyle(true)
-                                .build();
+                        new R2StorageClient(
+                                URI.create(properties.getEndpoint()),
+                                properties.getBucket(),
+                                properties.getRegion(),
+                                properties.getAccessKeyId(),
+                                properties.getSecretAccessKey(),
+                                Duration.ofSeconds(20),
+                                Clock.systemUTC());
                 var storage = new C2cR2Storage(properties);
                 var fixture = new C2cHttpFixture()) {
             var attachments =
@@ -171,11 +167,7 @@ class C2cR2GatewayLiveTest {
                                         "SELECT count(*) FROM c2c_fund_intents", Integer.class))
                         .isZero();
             } finally {
-                client.deleteObject(
-                        DeleteObjectRequest.builder()
-                                .bucket(properties.getBucket())
-                                .key(key)
-                                .build());
+                client.delete(key);
             }
         }
     }

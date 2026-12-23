@@ -1,20 +1,21 @@
 package com.surprising.gateway.provider.content.client;
 
+import com.surprising.gateway.provider.client.R2StorageClient;
 import com.surprising.gateway.provider.content.config.ContentMediaProperties;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.annotation.PreDestroy;
+import java.io.FileNotFoundException;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.net.http.HttpRequest.BodyPublishers;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
+import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
-import software.amazon.awssdk.auth.credentials.*;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.*;
 
 @Component
 public class ContentR2Storage {
@@ -22,12 +23,10 @@ public class ContentR2Storage {
     private static final Pattern KEY =
             Pattern.compile(
                     Pattern.quote(PREFIX) + "[0-9a-f-]{36}\\.(jpg|png|gif|webp|mp3|m4a|wav|mp4)");
-    private final ContentMediaProperties properties;
-    private final S3Client client;
+    private final R2StorageClient client;
     private final String publicBase;
 
     public ContentR2Storage(ContentMediaProperties properties) {
-        this.properties = properties;
         URI base = URI.create(properties.publicBaseUrl());
         if (!"https".equals(base.getScheme())
                 || !"ex-cdn.tokdou.com".equals(base.getHost())
@@ -51,19 +50,14 @@ public class ContentR2Storage {
                 || Guards.isBlank(properties.secretAccessKey()))
             throw new IllegalArgumentException("public content R2 configuration is incomplete");
         client =
-                S3Client.builder()
-                        .region(Region.US_EAST_1)
-                        .endpointOverride(endpoint)
-                        .forcePathStyle(true)
-                        .credentialsProvider(
-                                StaticCredentialsProvider.create(
-                                        AwsBasicCredentials.create(
-                                                properties.accessKeyId(),
-                                                properties.secretAccessKey())))
-                        .overrideConfiguration(c ->
-                                c.apiCallTimeout(Duration.ofSeconds(120))
-                                        .apiCallAttemptTimeout(Duration.ofSeconds(60)))
-                        .build();
+                new R2StorageClient(
+                        endpoint,
+                        properties.bucket(),
+                        "us-east-1",
+                        properties.accessKeyId(),
+                        properties.secretAccessKey(),
+                        Duration.ofSeconds(120),
+                        Clock.systemUTC());
     }
 
     public void requireAvailable() {
@@ -76,21 +70,24 @@ public class ContentR2Storage {
     public void put(String key, String type, Path path) {
         requireAvailable();
         requireKey(key);
-        client.putObject(
-                PutObjectRequest.builder()
-                        .bucket(properties.bucket())
-                        .key(key)
-                        .contentType(type)
-                        .cacheControl("public,max-age=31536000,immutable")
-                        .build(),
-                RequestBody.fromFile(path));
+        try {
+            client.put(
+                    key,
+                    BodyPublishers.ofFile(path),
+                    Map.of(
+                            "content-type",
+                            type,
+                            "cache-control",
+                            "public,max-age=31536000,immutable"));
+        } catch (FileNotFoundException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public void delete(String key) {
         requireAvailable();
         requireKey(key);
-        client.deleteObject(
-                DeleteObjectRequest.builder().bucket(properties.bucket()).key(key).build());
+        client.delete(key);
     }
 
     public URI publicUrl(String key) {
