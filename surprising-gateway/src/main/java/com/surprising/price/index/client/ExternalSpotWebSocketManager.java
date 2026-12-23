@@ -211,7 +211,9 @@ public class ExternalSpotWebSocketManager {
             }
             WebSocket webSocket = session.webSocket.get();
             if (webSocket == null) {
-                connect(session);
+                if (!session.reconnectScheduled.get()) {
+                    connect(session);
+                }
             } else {
                 subscribeNewSources(webSocket, session);
             }
@@ -223,6 +225,8 @@ public class ExternalSpotWebSocketManager {
             if (!running
                     || !properties.getWebSocket().isEnabled()
                     || sessions.get(session.url) != session
+                    || session.webSocket.get() != null
+                    || session.reconnectScheduled.get()
                     || !session.connecting.compareAndSet(false, true)) return;
             SourceWebSocketListener listener = new SourceWebSocketListener(session);
             session.listener = listener;
@@ -289,8 +293,10 @@ public class ExternalSpotWebSocketManager {
             if (taskScheduler != null) {
                 taskScheduler.schedule(
                         () -> {
-                            session.reconnectScheduled.set(false);
-                            connect(session);
+                            synchronized (session) {
+                                session.reconnectScheduled.set(false);
+                                connect(session);
+                            }
                         },
                         Instant.now().plusMillis(delayMs));
             }
@@ -375,8 +381,27 @@ public class ExternalSpotWebSocketManager {
         for (TrackedSource trackedSource : session.sources()) {
             String message = trackedSource.source().getWebsocketSubscribeMessage();
             if (hasText(message) && session.sentSubscribeMessages.add(message)) {
-                webSocket.sendText(message, true);
+                enqueueSendText(webSocket, session, message);
             }
+        }
+    }
+
+    private void enqueueSendText(WebSocket webSocket, WsSession session, String message) {
+        synchronized (session.sendLock) {
+            session.sendChain =
+                    session.sendChain
+                            .handle((ignored, err) -> null)
+                            .thenCompose(
+                                    ignored -> {
+                                        if (!running || session.webSocket.get() != webSocket) {
+                                            return CompletableFuture.completedFuture(null);
+                                        }
+                                        CompletableFuture<WebSocket> future =
+                                                webSocket.sendText(message, true);
+                                        return future == null
+                                                ? CompletableFuture.completedFuture(null)
+                                                : future.handle((ws, err) -> null);
+                                    });
         }
     }
 
@@ -399,7 +424,10 @@ public class ExternalSpotWebSocketManager {
                     webSocket.abort();
                     return;
                 }
-                session.webSocket.set(webSocket);
+                WebSocket previous = session.webSocket.getAndSet(webSocket);
+                if (previous != null && previous != webSocket) {
+                    previous.abort();
+                }
                 session.lastFrameEpochMillis.set(System.currentTimeMillis());
                 Set<String> subscribeMessages = new LinkedHashSet<>();
                 for (TrackedSource trackedSource : session.sources()) {
@@ -410,7 +438,7 @@ public class ExternalSpotWebSocketManager {
                 }
                 subscribeMessages.forEach(message -> {
                     session.sentSubscribeMessages.add(message);
-                    webSocket.sendText(message, true);
+                    enqueueSendText(webSocket, session, message);
                 });
                 webSocket.request(1);
             }
@@ -418,7 +446,10 @@ public class ExternalSpotWebSocketManager {
 
         @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            if (session.listener != this) return CompletableFuture.completedFuture(null);
+            if (session.listener != this) {
+                webSocket.abort();
+                return CompletableFuture.completedFuture(null);
+            }
             session.lastFrameEpochMillis.set(System.currentTimeMillis());
             buffer.append(data);
             if (last) {
@@ -432,7 +463,10 @@ public class ExternalSpotWebSocketManager {
 
         @Override
         public CompletionStage<?> onPing(WebSocket webSocket, ByteBuffer message) {
-            if (session.listener != this) return CompletableFuture.completedFuture(null);
+            if (session.listener != this) {
+                webSocket.abort();
+                return CompletableFuture.completedFuture(null);
+            }
             session.lastFrameEpochMillis.set(System.currentTimeMillis());
             webSocket.request(1);
             return webSocket.sendPong(message);
@@ -440,7 +474,10 @@ public class ExternalSpotWebSocketManager {
 
         @Override
         public CompletionStage<?> onPong(WebSocket webSocket, ByteBuffer message) {
-            if (session.listener != this) return CompletableFuture.completedFuture(null);
+            if (session.listener != this) {
+                webSocket.abort();
+                return CompletableFuture.completedFuture(null);
+            }
             session.lastFrameEpochMillis.set(System.currentTimeMillis());
             webSocket.request(1);
             return CompletableFuture.completedFuture(null);
@@ -448,12 +485,14 @@ public class ExternalSpotWebSocketManager {
 
         @Override
         public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+            webSocket.abort();
             scheduleReconnect(session, "closed status=" + statusCode + " reason=" + reason, this);
             return CompletableFuture.completedFuture(null);
         }
 
         @Override
         public void onError(WebSocket webSocket, Throwable error) {
+            webSocket.abort();
             scheduleReconnect(session, "error: " + error.getMessage(), this);
         }
     }
@@ -469,6 +508,8 @@ public class ExternalSpotWebSocketManager {
         private final AtomicBoolean reconnectScheduled = new AtomicBoolean();
         private final AtomicInteger reconnectAttempts = new AtomicInteger();
         private final AtomicLong lastFrameEpochMillis = new AtomicLong(System.currentTimeMillis());
+        private final Object sendLock = new Object();
+        private CompletableFuture<Void> sendChain = CompletableFuture.completedFuture(null);
 
         private WsSession(String url, List<TrackedSource> sources) {
             this.url = url;

@@ -172,10 +172,16 @@ class ExternalSpotWebSocketManagerTest {
         WebSocket socket = mock(WebSocket.class);
         ReflectionTestUtils.setField(session, "listener", current);
         current.onOpen(socket);
+        WebSocket retiredOnError = mock(WebSocket.class);
+        WebSocket retiredOnClose = mock(WebSocket.class);
+        WebSocket retiredOnText = mock(WebSocket.class);
         try {
-            old.onError(mock(WebSocket.class), new IllegalStateException("retired socket"));
-            old.onClose(mock(WebSocket.class), 1006, "retired socket");
-            old.onText(mock(WebSocket.class), "{}", true);
+            old.onError(retiredOnError, new IllegalStateException("retired socket"));
+            old.onClose(retiredOnClose, 1006, "retired socket");
+            old.onText(retiredOnText, "{}", true);
+            verify(retiredOnError).abort();
+            verify(retiredOnClose).abort();
+            verify(retiredOnText).abort();
             verify(socket, never()).abort();
             org.assertj.core.api.Assertions.assertThat(
                             ((AtomicReference<?>)
