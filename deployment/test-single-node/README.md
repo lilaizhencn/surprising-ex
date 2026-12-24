@@ -28,9 +28,12 @@ Ship source and artifacts from the same revision. Do not mix matching-library ve
 ```bash
 install -d -m 0750 /var/lib/surprising/linear-perpetual/runtime
 install -d -m 0750 /etc/surprising
-cp deployment/test-single-node/linear-perpetual.env.example /etc/surprising/linear-perpetual.env
-chmod 600 /etc/surprising/linear-perpetual.env
+./deployment/test-single-node/install-test-funds.sh
 ```
+
+Run the installer only on the isolated test host. It preserves the environment file and generates a random operations token if missing. Python 3 and psql are required. If the token was added to a running installation, restart the stack during the upgrade before starting the funding unit.
+
+The separate `surprising-test-funds.service` runs after the stack starts. It requests 100,000 test USDT for the default perpetual account through the loopback Gateway. Prior USDT adjustments or cash flows prevent another grant, even after the balance is spent. Check `journalctl -u surprising-test-funds` for the result. If a request is interrupted, reconcile the original reference with Core and the audit log before taking any further action. Never reset the database or Archive to repeat a grant.
 
 Set real database credentials and `GATEWAY_JWT_SECRET`, including in test environments. Business Kafka topics are product-scoped via `ProductTopicNames`; the global instrument topic is `surprising.instrument.events.v1`. Check broker auto-creation policy before starting.
 

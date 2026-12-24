@@ -1,0 +1,13 @@
+[Unit]
+Description=Initialize the default USDT perpetual test account once
+Requires=surprising-linear-perpetual.service
+After=surprising-linear-perpetual.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/surprising/linear-perpetual.env
+ExecStart=/usr/bin/python3 /opt/surprising-ex/deployment/test-single-node/seed_test_funds.py
+TimeoutStartSec=60
+
+[Install]
+WantedBy=surprising-linear-perpetual.service

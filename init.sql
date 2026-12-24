@@ -721,11 +721,45 @@ CREATE INDEX IF NOT EXISTS candlestick_candles_query_desc_idx
 CREATE INDEX IF NOT EXISTS candlestick_candles_updated_idx
     ON market_candles (updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS price_index_ticks (
+    instrument_id                  TEXT NOT NULL,
+    sequence                BIGINT NOT NULL,
+    index_price             NUMERIC(38, 18),
+    status                  TEXT NOT NULL,
+    component_count         INTEGER NOT NULL,
+    valid_component_count   INTEGER NOT NULL,
+    total_configured_weight NUMERIC(38, 18) NOT NULL,
+    event_time              TIMESTAMPTZ NOT NULL,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (instrument_id, sequence),
+    CONSTRAINT price_index_ticks_symbol_format CHECK (instrument_id ~ '^[1-9][0-9]{0,9}$' AND instrument_id::numeric <= 2147483647),
+    CONSTRAINT price_index_ticks_status CHECK (status IN ('HEALTHY', 'DEGRADED', 'STALE', 'INSUFFICIENT_SOURCES', 'CLAMPED'))
+);
+
 CREATE INDEX IF NOT EXISTS price_index_ticks_query_idx
     ON price_index_ticks (instrument_id, event_time DESC);
 
 CREATE INDEX IF NOT EXISTS price_index_ticks_event_time_brin
     ON price_index_ticks USING BRIN (event_time);
+
+CREATE TABLE IF NOT EXISTS price_index_components (
+    instrument_id              TEXT NOT NULL,
+    sequence            BIGINT NOT NULL,
+    source              TEXT NOT NULL,
+    source_symbol       TEXT NOT NULL,
+    price               NUMERIC(38, 18),
+    bid_price           NUMERIC(38, 18),
+    ask_price           NUMERIC(38, 18),
+    configured_weight   NUMERIC(38, 18) NOT NULL,
+    effective_weight    NUMERIC(38, 18) NOT NULL,
+    status              TEXT NOT NULL,
+    reason              TEXT,
+    source_time         TIMESTAMPTZ,
+    received_at         TIMESTAMPTZ,
+    latency_millis      BIGINT,
+    PRIMARY KEY (instrument_id, sequence, source),
+    CONSTRAINT price_index_components_status CHECK (status IN ('HEALTHY', 'DISABLED', 'STALE', 'OUTLIER', 'ERROR'))
+);
 
 CREATE INDEX IF NOT EXISTS price_index_components_query_idx
     ON price_index_components (instrument_id, sequence);
@@ -773,16 +807,50 @@ CREATE INDEX IF NOT EXISTS price_exchange_rates_base_idx
 CREATE INDEX IF NOT EXISTS price_exchange_rates_updated_idx
     ON price_exchange_rates (updated_at DESC);
 
+CREATE TABLE IF NOT EXISTS price_mark_ticks (
+    product_line                TEXT NOT NULL,
+    instrument_id                      TEXT NOT NULL,
+    instrument_change_id          BIGINT NOT NULL,
+    sequence                    BIGINT NOT NULL,
+    mark_price                  NUMERIC(38, 18) NOT NULL,
+    mark_price_units            BIGINT NOT NULL,
+    mark_price_ticks            BIGINT NOT NULL,
+    index_price                 NUMERIC(38, 18) NOT NULL,
+    price1                      NUMERIC(38, 18) NOT NULL,
+    price2                      NUMERIC(38, 18),
+    last_trade_price            NUMERIC(38, 18),
+    best_bid_price              NUMERIC(38, 18),
+    best_ask_price              NUMERIC(38, 18),
+    funding_rate                NUMERIC(38, 18) NOT NULL,
+    next_funding_time           TIMESTAMPTZ,
+    time_until_funding_seconds  BIGINT NOT NULL,
+    basis_average               NUMERIC(38, 18),
+    basis_window_seconds        BIGINT NOT NULL,
+    clamp_low                   NUMERIC(38, 18) NOT NULL,
+    clamp_high                  NUMERIC(38, 18) NOT NULL,
+    status                      TEXT NOT NULL,
+    event_time                  TIMESTAMPTZ NOT NULL,
+    published_at                TIMESTAMPTZ NOT NULL,
+    calculation_inputs          JSONB NOT NULL,
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (instrument_id, sequence),
+    CONSTRAINT price_mark_ticks_symbol_format CHECK (instrument_id ~ '^[1-9][0-9]{0,9}$' AND instrument_id::numeric <= 2147483647),
+    CONSTRAINT price_mark_ticks_status CHECK (status IN ('HEALTHY', 'DEGRADED', 'STALE', 'INSUFFICIENT_SOURCES', 'CLAMPED')),
+    CONSTRAINT price_mark_ticks_positive_units CHECK (mark_price_units > 0),
+    CONSTRAINT price_mark_ticks_positive_ticks CHECK (mark_price_ticks > 0),
+    CONSTRAINT price_mark_ticks_complete_inputs CHECK (
+        status = 'DEGRADED' OR (price2 IS NOT NULL AND last_trade_price IS NOT NULL
+        AND best_bid_price IS NOT NULL AND best_ask_price IS NOT NULL AND basis_average IS NOT NULL)
+    ),
+    CONSTRAINT price_mark_ticks_valid_book CHECK (best_bid_price <= best_ask_price),
+    CONSTRAINT price_mark_ticks_valid_clamp CHECK (clamp_low <= mark_price AND mark_price <= clamp_high)
+);
+
 CREATE INDEX IF NOT EXISTS price_mark_ticks_query_idx
     ON price_mark_ticks (instrument_id, event_time DESC);
 
 CREATE INDEX IF NOT EXISTS price_mark_ticks_retention_idx
     ON price_mark_ticks USING BRIN (event_time) WITH (pages_per_range = 64);
-
--- 03. Funding-rate history.
-
-CREATE INDEX IF NOT EXISTS funding_rate_ticks_symbol_time_idx
-    ON funding_rate_ticks (instrument_id, funding_time DESC, sequence DESC);
 
 -- 04. Trading configuration.
 CREATE SEQUENCE IF NOT EXISTS trading_fee_schedule_seq AS BIGINT START WITH 1 INCREMENT BY 1 CACHE 128;
@@ -1383,20 +1451,6 @@ DROP INDEX IF EXISTS market_maker_strategy_overrides_updated_idx;
 CREATE INDEX IF NOT EXISTS market_maker_strategy_overrides_updated_idx
     ON market_maker_strategy_overrides (product_line, updated_at DESC);
 
-DROP INDEX IF EXISTS market_maker_run_events_strategy_time_idx;
-CREATE INDEX IF NOT EXISTS market_maker_run_events_strategy_time_idx
-    ON market_maker_strategy_run_events (product_line, strategy_id, created_at DESC);
-
-DROP INDEX IF EXISTS market_maker_run_events_symbol_time_idx;
-CREATE INDEX IF NOT EXISTS market_maker_run_events_symbol_time_idx
-    ON market_maker_strategy_run_events (product_line, instrument_id, created_at DESC)
-    WHERE instrument_id IS NOT NULL;
-
-DROP INDEX IF EXISTS market_maker_run_events_account_time_idx;
-CREATE INDEX IF NOT EXISTS market_maker_run_events_account_time_idx
-    ON market_maker_strategy_run_events (product_line, account_id, created_at DESC)
-    WHERE account_id IS NOT NULL;
-
 DO $$
 BEGIN
     ALTER TABLE market_maker_strategy_leases
@@ -1427,19 +1481,7 @@ BEGIN
                              'LINEAR_DELIVERY', 'INVERSE_DELIVERY', 'OPTION')
         );
 
-                        END $$;
-
-DROP INDEX IF EXISTS market_maker_reference_samples_strategy_time_idx;
-CREATE INDEX IF NOT EXISTS market_maker_reference_samples_strategy_time_idx
-    ON market_maker_reference_samples (product_line, strategy_id, sampled_at DESC);
-
-DROP INDEX IF EXISTS market_maker_reference_samples_symbol_time_idx;
-CREATE INDEX IF NOT EXISTS market_maker_reference_samples_symbol_time_idx
-    ON market_maker_reference_samples (product_line, instrument_id, sampled_at DESC);
-
-DROP INDEX IF EXISTS market_maker_reference_samples_transport_time_idx;
-CREATE INDEX IF NOT EXISTS market_maker_reference_samples_transport_time_idx
-    ON market_maker_reference_samples (product_line, transport, sampled_at DESC);
+END $$;
 
 -- 08. Gateway identity, security, wallet workflow, compliance and support.
 
@@ -2344,12 +2386,6 @@ CREATE INDEX IF NOT EXISTS gateway_admin_approval_requests_service_time_idx
 
 -- 09. Aeron Core audit, history projections and WebSocket delivery audit.
 
-CREATE INDEX IF NOT EXISTS idx_core_event_projection_command
-    ON core_event_projection (product_line, command_id);
-
-CREATE INDEX IF NOT EXISTS idx_core_funds_posting_owner
-    ON core_funds_posting_projection (product_line, owner_kind, owner_id, asset, export_sequence);
-
 CREATE TABLE IF NOT EXISTS trading_orders (
     product_line VARCHAR(32) NOT NULL,
     order_id BIGINT NOT NULL,
@@ -2604,6 +2640,47 @@ BEGIN
          ORDER BY c.relname, a.attnum
     LOOP
         column_description := COALESCE(item.existing_description, CASE item.column_name
+            WHEN 'token_standard' THEN '代币在该网络使用的标准。'
+            WHEN 'memo_required' THEN '充值是否需要附加标签。'
+            WHEN 'maintenance_mode' THEN '网络是否处于维护状态。'
+            WHEN 'max_withdrawal' THEN '单笔最大提现金额。'
+            WHEN 'daily_max_withdrawal' THEN '每日提现上限。'
+            WHEN 'auto_audit_max_amount' THEN '自动审核金额上限。'
+            WHEN 'withdraw_precision' THEN '提现小数位数。'
+            WHEN 'unlock_confirmations' THEN '资金解锁所需确认数。'
+            WHEN 'estimated_arrival_minutes' THEN '预计到账分钟数。'
+            WHEN 'address_regex' THEN '网络地址校验表达式。'
+            WHEN 'memo_regex' THEN '附加标签校验表达式。'
+            WHEN 'explorer_tx_url_template' THEN '区块浏览器交易地址模板。'
+            WHEN 'special_tips' THEN '充提特别提示。'
+            WHEN 'alias_name' THEN '资产别名。'
+            WHEN 'asset_type' THEN '资产类别。'
+            WHEN 'display_decimals' THEN '展示小数位数。'
+            WHEN 'sort_order' THEN '展示排序。'
+            WHEN 'official_website' THEN '资产官网。'
+            WHEN 'explorer_url' THEN '区块浏览器地址。'
+            WHEN 'visible' THEN '是否对用户展示。'
+            WHEN 'device_token' THEN '推送设备令牌。'
+            WHEN 'platform' THEN '客户端平台。'
+            WHEN 'route' THEN '客户端跳转路径。'
+            WHEN 'route_params' THEN '客户端跳转参数。'
+            WHEN 'operation' THEN '会话操作类型。'
+            WHEN 'session_ids' THEN '本次操作涉及的会话编号。'
+            WHEN 'device_name' THEN '设备名称。'
+            WHEN 'locale' THEN '客户端语言区域。'
+            WHEN 'market_volatility_threshold_pct' THEN '行情波动通知阈值百分比。'
+            WHEN 'market_volatility_push' THEN '是否接收行情波动推送通知。'
+            WHEN 'market_volatility_in_app' THEN '是否接收行情波动站内通知。'
+            WHEN 'security_login_push' THEN '是否接收安全登录推送通知。'
+            WHEN 'security_login_email' THEN '是否接收安全登录邮件通知。'
+            WHEN 'trading_fill_push' THEN '是否接收成交推送通知。'
+            WHEN 'trading_fill_in_app' THEN '是否接收成交站内通知。'
+            WHEN 'liquidation_risk_push' THEN '是否接收强平风险推送通知。'
+            WHEN 'liquidation_risk_in_app' THEN '是否接收强平风险站内通知。'
+            WHEN 'asset_transfer_push' THEN '是否接收资产划转推送通知。'
+            WHEN 'asset_transfer_in_app' THEN '是否接收资产划转站内通知。'
+            WHEN 'c2c_order_push' THEN '是否接收C2C 订单推送通知。'
+            WHEN 'c2c_order_in_app' THEN '是否接收C2C 订单站内通知。'
             WHEN 'product_line' THEN '产品线代码；限定为 SPOT、两类永续、两类交割或 OPTION。'
             WHEN 'symbol' THEN '交易标的显示名称；业务身份使用产品线与永久标的 ID。'
             WHEN 'version' THEN '配置或业务对象版本号；新版本必须单调递增。'
@@ -3639,11 +3716,6 @@ COMMENT ON COLUMN portfolio_cash_flows.source_product_line IS '划转来源产�
 COMMENT ON COLUMN portfolio_cash_flows.target_product_line IS '划转目标产品线';
 COMMENT ON COLUMN portfolio_cash_flows.source_user_id IS '划转来源用户';
 COMMENT ON COLUMN portfolio_cash_flows.target_user_id IS '划转接收用户';
-COMMENT ON TABLE core_portfolio_projection_start IS '资金历史连续性起点和重建验收状态';
-COMMENT ON COLUMN core_portfolio_projection_start.product_line IS '隔离的交易产品线';
-COMMENT ON COLUMN core_portfolio_projection_start.cluster_position IS '资金历史连续性起始日志位置';
-COMMENT ON COLUMN core_portfolio_projection_start.occurred_at_epoch_ms IS '资金历史连续性起始毫秒时间';
-COMMENT ON COLUMN core_portfolio_projection_start.ready IS '是否已从日志起点重建至被接续的主检查点';
 
 COMMIT;
 
@@ -4654,7 +4726,7 @@ WHERE source.permission_code IN ('admin.announcements.write','admin.legal.write'
 ON CONFLICT DO NOTHING;
 
 -- Default published legal documents required for registration/login on fresh deployments.
-WITH system_user AS (
+WITH legal_author AS (
     INSERT INTO gateway_users (username, display_name, status)
     VALUES ('system_legal', 'System Legal', 'NORMAL')
     ON CONFLICT (lower(username)) DO UPDATE SET display_name = EXCLUDED.display_name
@@ -4663,7 +4735,7 @@ WITH system_user AS (
 rev_ua AS (
     INSERT INTO gateway_legal_revisions (document_type, revision_label, status, version, created_by, updated_by, published_at)
     SELECT 'USER_AGREEMENT', 'v1.0', 'PUBLISHED', 1, user_id, user_id, now()
-    FROM system_user
+    FROM legal_author
     WHERE NOT EXISTS (SELECT 1 FROM gateway_legal_revisions WHERE document_type = 'USER_AGREEMENT' AND status = 'PUBLISHED')
     ON CONFLICT (document_type, revision_label) DO NOTHING
     RETURNING revision_id
@@ -4671,7 +4743,7 @@ rev_ua AS (
 rev_pp AS (
     INSERT INTO gateway_legal_revisions (document_type, revision_label, status, version, created_by, updated_by, published_at)
     SELECT 'PRIVACY_POLICY', 'v1.0', 'PUBLISHED', 1, user_id, user_id, now()
-    FROM system_user
+    FROM legal_author
     WHERE NOT EXISTS (SELECT 1 FROM gateway_legal_revisions WHERE document_type = 'PRIVACY_POLICY' AND status = 'PUBLISHED')
     ON CONFLICT (document_type, revision_label) DO NOTHING
     RETURNING revision_id
@@ -4903,18 +4975,7 @@ BEGIN
     ON CONFLICT DO NOTHING;
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM account_balance_adjustments
-    WHERE user_id = v_user_id AND reference_id = 'seed-testuser-spot-usdt-1'
-  ) THEN
-    INSERT INTO account_balance_adjustments (
-      product_line, command_id, adjustment_kind, admin_user_id, admin_username,
-      user_id, asset, amount_units, balance_after_units, reference_id, reason
-    ) VALUES
-      ('SPOT', 'seed-testuser-spot-usdt-1', 'BASIC', NULL, 'init', v_user_id, 'USDT', 10000000000000, 10000000000000, 'seed-testuser-spot-usdt-1', 'default test balance'),
-      ('SPOT', 'seed-testuser-spot-btc-1', 'BASIC', NULL, 'init', v_user_id, 'BTC', 100000000, 100000000, 'seed-testuser-spot-btc-1', 'default test balance'),
-      ('LINEAR_PERPETUAL', 'seed-testuser-perp-usdt-1', 'BASIC', NULL, 'init', v_user_id, 'USDT', 10000000000000, 10000000000000, 'seed-testuser-perp-usdt-1', 'default test balance');
-  END IF;
+  -- Test funds are issued through Gateway after Core is ready (deployment/test-single-node).
 
   INSERT INTO gateway_announcement_targets (announcement_id, target_type, target_value)
   SELECT announcement_id, 'PLATFORM', p.platform
