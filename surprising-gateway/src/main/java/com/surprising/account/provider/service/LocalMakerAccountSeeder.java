@@ -4,15 +4,23 @@ import com.surprising.account.api.model.GatewayAccountModels.BalanceAdjustmentRe
 import com.surprising.account.provider.config.AccountProperties;
 import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
+import com.surprising.trading.api.model.GatewayTradingModels.FeeScheduleUpsertRequest;
+import com.surprising.trading.api.model.TradingApiModels.FeeScheduleSourceType;
+import com.surprising.trading.api.model.TradingApiModels.FeeScheduleStatus;
+import com.surprising.trading.order.service.TradingFeeService;
+import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
-/** 本地环境自动为固定做市账号注入充足测试资金（支持每次启动清理 Aeron 后自动补齐）。 */
+/** 本地环境自动为固定做市账号注入充足测试资金与 0 手续费策略（支持每次启动清理 Aeron 后自动补齐）。 */
 @Component
 @Profile("local")
 @Slf4j
@@ -20,6 +28,7 @@ import org.springframework.stereotype.Component;
 public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
     private static final long USDT_TARGET_UNITS = 1_000_000_000_000_000L; // 10,000,000 USDT (1e8)
     private static final long USDT_MIN_THRESHOLD = 100_000_000_000_000L; // 1,000,000 USDT
+    private static final long MAKER_FEE_SCHEDULE_ID_BASE = 900_000_000L;
 
     private record SeedTarget(long userId, String asset, long targetUnits, long minThreshold) {}
 
@@ -28,8 +37,7 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
     private static final long TESTUSER_USDT_MIN_THRESHOLD = 1_000_000_000_000L; // 10,000 USDT
     private static final List<SeedTarget> PERP_TARGETS =
             List.of(
-                    new SeedTarget(
-                            7L, "USDT", TESTUSER_USDT_TARGET_UNITS, TESTUSER_USDT_MIN_THRESHOLD),
+                    new SeedTarget(7L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD),
                     new SeedTarget(101L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD),
                     new SeedTarget(102L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD),
                     new SeedTarget(103L, "USDT", USDT_TARGET_UNITS, USDT_MIN_THRESHOLD));
@@ -58,6 +66,7 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
     private final AccountProperties properties;
     private final AccountAeronGateway aeron;
     private final AccountCommandGateway commandGateway;
+    private final ObjectProvider<TradingFeeService> tradingFeeServiceProvider;
 
     @Override
     public void afterSingletonsInstantiated() {
@@ -110,6 +119,7 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
                                 delta);
                     }
                 }
+                seedZeroFeeSchedules(product, targets);
                 return;
             } catch (Exception ex) {
                 log.warn(
@@ -126,6 +136,40 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
             }
         }
         log.warn("Local maker seeder did not complete within 60 attempts for {}", product);
+    }
+
+    private void seedZeroFeeSchedules(ProductLine product, List<SeedTarget> targets) {
+        TradingFeeService feeService = tradingFeeServiceProvider.getIfAvailable();
+        if (feeService == null) {
+            return;
+        }
+        Set<Long> userIds = new LinkedHashSet<>();
+        for (SeedTarget target : targets) {
+            userIds.add(target.userId());
+        }
+        long productOffset = (long) product.ordinal() * 100_000L;
+        for (Long userId : userIds) {
+            long scheduleId = MAKER_FEE_SCHEDULE_ID_BASE + productOffset + userId;
+            feeService.upsertSchedule(
+                    new FeeScheduleUpsertRequest(
+                            scheduleId,
+                            product,
+                            userId,
+                            null,
+                            0L,
+                            0L,
+                            FeeScheduleSourceType.MARKET_MAKER,
+                            "MARKET_MAKER",
+                            "market maker zero fee schedule",
+                            FeeScheduleStatus.ACTIVE,
+                            Instant.EPOCH,
+                            null));
+            log.info(
+                    "Ensured zero-fee schedule productLine={} userId={} feeScheduleId={}",
+                    product,
+                    userId,
+                    scheduleId);
+        }
     }
 
     private long availableUnits(long userId, String asset) {
