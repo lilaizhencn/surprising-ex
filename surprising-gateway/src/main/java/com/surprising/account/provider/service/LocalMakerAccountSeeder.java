@@ -162,7 +162,7 @@ public class LocalMakerAccountSeeder implements SmartInitializingSingleton {
                             "MARKET_MAKER",
                             "market maker zero fee schedule",
                             FeeScheduleStatus.ACTIVE,
-                            Instant.EPOCH,
+                            Instant.ofEpochMilli(1_000L),
                             null));
             log.info(
                     "Ensured zero-fee schedule productLine={} userId={} feeScheduleId={}",
