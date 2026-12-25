@@ -322,18 +322,24 @@ public class CommittedOrderProjectionService {
         Guards.rejectIf(product == null || exportSequence < 0, "invalid order projection batch");
         for (var flow : balanceFlows)
             Guards.rejectIf(flow.product() != product, "cross-product balance projection");
+        Set<Long> marketMakerAccounts = makerAccounts.marketMakerAccounts(product);
+        List<CommittedBalanceFlow> retailBalanceFlows =
+                balanceFlows.isEmpty()
+                        ? List.of()
+                        : balanceFlows.stream()
+                                .filter(flow -> !marketMakerAccounts.contains(flow.userId()))
+                                .toList();
         if (orders.isEmpty() && commandResults.isEmpty() && algoChanges.isEmpty()) {
             // Commands without order changes must still advance the visibility watermark.
             transaction.executeWithoutResult(status -> {
                 liquidationRows.persist(product, liquidationChanges);
-                portfolio.persist(balanceFlows);
+                portfolio.persist(retailBalanceFlows);
                 watermarks.advanceWatermark(product, exportSequence);
             });
             return;
         }
         // Read each committed batch from the admin catalog. Disabled strategies still own
         // their historical accounts; changing enablement must not reclassify old maker fills.
-        Set<Long> marketMakerAccounts = makerAccounts.marketMakerAccounts(product);
         var receipts = retailCommandResults(product, commandResults, marketMakerAccounts);
         // This bounded, per-commit SQL batch owns only the latest supplied version of each order.
         // PostgreSQL multi-row ON CONFLICT cannot update the same key twice in one statement.
@@ -426,7 +432,7 @@ public class CommittedOrderProjectionService {
             }
             algos.persist(product, algoChanges, exportSequence);
             liquidationRows.persist(product, liquidationChanges);
-            portfolio.persist(balanceFlows);
+            portfolio.persist(retailBalanceFlows);
             receiptRows.persistCommandResults(product, receipts);
             executionRows.persistExecutions(product, fills);
             triggerRows.persistTriggers(product, triggers.values(), exportSequence);
