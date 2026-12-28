@@ -363,4 +363,112 @@ public final class CoreContractMath {
                 instrument.settleScaleUnits(),
                 effectiveRate);
     }
+
+    /**
+     * 按风险限额阶梯计算分级强平减仓量：处于最低档（Tier 1）或期权合约时全额强平；处于更高档时减仓至低一档上限，
+     * 同时兼容 U 本位与币本位反向合约的名义价值换算。
+     */
+    public static long partialLiquidationSteps(
+            CoreInstrument instrument, long signedQuantitySteps, long markPriceTicks) {
+        long absQty = Math.absExact(signedQuantitySteps);
+        if (absQty <= 1 || markPriceTicks <= 0 || instrument.contractType().isOption()) {
+            return absQty;
+        }
+        var brackets = instrument.riskLimitBrackets();
+        if (brackets.size() <= 1) {
+            return absQty;
+        }
+        long currentNotional =
+                PerpetualContractMath.notionalUnits(
+                        instrument.contractType(),
+                        absQty,
+                        markPriceTicks,
+                        instrument.notionalMultiplierUnits(),
+                        instrument.priceTickUnits(),
+                        instrument.settleScaleUnits());
+        int currentIndex = brackets.size() - 1;
+        for (int i = 0; i < brackets.size(); i++) {
+            if (currentNotional < brackets.get(i).notionalCapUnits()) {
+                currentIndex = i;
+                break;
+            }
+        }
+        if (currentIndex <= 0) {
+            return absQty;
+        }
+        long lowerCap = brackets.get(currentIndex - 1).notionalCapUnits();
+        if (lowerCap >= currentNotional) {
+            return absQty;
+        }
+        long unitNotional =
+                PerpetualContractMath.notionalPerStepUnits(
+                        instrument.contractType(),
+                        markPriceTicks,
+                        instrument.notionalMultiplierUnits(),
+                        instrument.priceTickUnits(),
+                        instrument.settleScaleUnits());
+        if (unitNotional <= 0) {
+            return absQty;
+        }
+        long targetSteps = lowerCap / unitNotional;
+        if (targetSteps >= absQty) {
+            return absQty;
+        }
+        return Math.max(1L, Math.subtractExact(absQty, targetSteps));
+    }
+
+    /**
+     * 计算多档风险限额在当前名义价值下的连续累进速算扣除数（Maintenance Amount），
+     * 消除跨档位时维持保证金的断崖跳变：D_0 = 0, D_i = D_{i-1} + C_{i-1} * (r_i - r_{i-1}) / 1_000_000。
+     */
+    public static long maintenanceMarginDeductionUnits(
+            CoreInstrument instrument, long notionalUnits) {
+        CoreGuards.rejectIf(notionalUnits < 0, "notional must not be negative");
+        var brackets = instrument.riskLimitBrackets();
+        if (brackets.size() <= 1) return 0;
+        long deduction = 0;
+        for (int i = 1; i < brackets.size(); i++) {
+            CoreRiskLimitBracket previous = brackets.get(i - 1);
+            if (notionalUnits < previous.notionalCapUnits()) {
+                return deduction;
+            }
+            CoreRiskLimitBracket current = brackets.get(i);
+            long rateDiff =
+                    Math.max(
+                            0L,
+                            Math.subtractExact(
+                                    current.maintenanceMarginRatePpm(),
+                                    previous.maintenanceMarginRatePpm()));
+            if (rateDiff > 0) {
+                long stepDeduction =
+                        big(previous.notionalCapUnits())
+                                .multiply(big(rateDiff))
+                                .divide(PPM)
+                                .longValueExact();
+                deduction = Math.addExact(deduction, stepDeduction);
+            }
+        }
+        return deduction;
+    }
+
+    /** 带速算扣除数的连续累进维持保证金（跨档位无跳变，下界为 0）。 */
+    public static long progressiveMaintenanceMarginUnits(
+            CoreInstrument instrument,
+            long signedQuantitySteps,
+            long markPriceTicks,
+            long indexPriceTicks,
+            long forwardPriceTicks) {
+        long flat =
+                maintenanceMarginUnits(
+                        instrument,
+                        signedQuantitySteps,
+                        markPriceTicks,
+                        indexPriceTicks,
+                        forwardPriceTicks);
+        if (instrument.contractType().isOption()) return flat;
+        long notional =
+                riskNotionalUnits(instrument, Math.absExact(signedQuantitySteps), markPriceTicks);
+        long deduction = maintenanceMarginDeductionUnits(instrument, notional);
+        return Math.max(0L, Math.subtractExact(flat, deduction));
+    }
 }

@@ -409,6 +409,7 @@ public final class RiskScanner {
                     position,
                     positionRisk.instrument,
                     positionRisk.priceSequence,
+                    positionRisk.markPriceTicks,
                     equity,
                     positionRisk.unrealized,
                     positionRisk.maintenance,
@@ -472,6 +473,7 @@ public final class RiskScanner {
                 position,
                 instrument,
                 mark.priceSequence(),
+                mark.markPriceTicks(),
                 equity,
                 unrealized,
                 maintenance,
@@ -487,6 +489,7 @@ public final class RiskScanner {
             Position position,
             CoreInstrument instrument,
             long priceSequence,
+            long markPriceTicks,
             long equity,
             long unrealized,
             long maintenance,
@@ -550,6 +553,9 @@ public final class RiskScanner {
             }
             return;
         }
+        long plannedCloseSteps =
+                CoreContractMath.partialLiquidationSteps(
+                        instrument, position.signedQuantitySteps(), markPriceTicks);
         if (active != null) {
             if (active.status() == CoreLiquidationState.Status.PLANNED) {
                 long quantity = position.signedQuantitySteps();
@@ -560,7 +566,7 @@ public final class RiskScanner {
                         || active.instrument() != instrument
                         || active.triggerPriceSequence() != priceSequence
                         || active.signedQuantitySteps() != quantity
-                        || active.closeQuantitySteps() != Math.absExact(quantity)) {
+                        || active.closeQuantitySteps() != plannedCloseSteps) {
                     accountBook.replaceLiquidation(
                             new RiskScanner.LiquidationOrder(
                                     active.liquidationId(),
@@ -571,7 +577,7 @@ public final class RiskScanner {
                                     instrument,
                                     priceSequence,
                                     quantity,
-                                    Math.absExact(quantity),
+                                    plannedCloseSteps,
                                     0,
                                     0,
                                     0,
@@ -582,7 +588,7 @@ public final class RiskScanner {
             }
             return;
         }
-        creations.add(position, priceSequence);
+        creations.add(position, priceSequence, plannedCloseSteps);
     }
 
     private static boolean risk(
@@ -619,6 +625,7 @@ public final class RiskScanner {
                         instrument.settleScaleUnits());
         result.instrument = instrument;
         result.priceSequence = mark.priceSequence();
+        result.markPriceTicks = mark.markPriceTicks();
         result.unrealized = unrealized;
         result.equityDelta =
                 instrument.contractType().isOption()
@@ -666,6 +673,7 @@ public final class RiskScanner {
         private long scanMarketRevision = Long.MIN_VALUE;
         private AccountBook accountBook;
         private long priceSequence;
+        private long markPriceTicks;
         private long unrealized;
         private long maintenance;
         private long equityDelta;
@@ -843,6 +851,7 @@ public final class RiskScanner {
 
         private Position[] positions;
         private long[] priceSequences;
+        private long[] closeQuantities;
         private int count;
         private long firstId;
 
@@ -855,14 +864,16 @@ public final class RiskScanner {
             firstId = 0;
         }
 
-        void add(Position position, long priceSequence) {
+        void add(Position position, long priceSequence, long closeQuantitySteps) {
             if (positions == null) {
                 positions = new Position[capacity];
                 priceSequences = new long[capacity];
+                closeQuantities = new long[capacity];
             }
             CoreGuards.rejectStateIf(count == capacity, "risk creation budget exceeded");
             positions[count] = position;
-            priceSequences[count++] = priceSequence;
+            priceSequences[count] = priceSequence;
+            closeQuantities[count++] = closeQuantitySteps;
         }
 
         long assign(long nextId) {
@@ -885,7 +896,7 @@ public final class RiskScanner {
                                 p.instrument(),
                                 priceSequences[i],
                                 p.signedQuantitySteps(),
-                                Math.absExact(p.signedQuantitySteps()),
+                                closeQuantities[i],
                                 0,
                                 0,
                                 0,

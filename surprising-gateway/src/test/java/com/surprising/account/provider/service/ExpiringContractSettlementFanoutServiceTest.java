@@ -95,6 +95,27 @@ class ExpiringContractSettlementFanoutServiceTest {
         org.mockito.Mockito.verifyNoInteractions(aeron);
     }
 
+    @Test
+    void otmOptionWithSubTickUnderlyingSettlementSubmitsStrikeTicksWithoutPoisoningOutbox() {
+        var aeron = mock(AccountAeronGateway.class);
+        stubCompleted(aeron);
+        var service =
+                new ExpiringContractSettlementFanoutService(aeron, properties(ProductLine.OPTION));
+        // CALL strike = 70_000_000, tick = 1000, underlying = 65_123_456 (OTM, sub-tick)
+        var event = optionEvent(65_123_456, true);
+        assertThat(service.fanout(event)).isEqualTo(1);
+        ArgumentCaptor<byte[]> payload = ArgumentCaptor.forClass(byte[].class);
+        verify(aeron)
+                .command(
+                        eq(CoreMessageType.SETTLE_INSTRUMENT),
+                        org.mockito.ArgumentMatchers.any(),
+                        eq(0L),
+                        payload.capture());
+        assertThat(TradingCommandCodec.decodeSettleInstrument(payload.getValue()))
+                .isEqualTo(
+                        new SettleInstrumentCommand(SETTLEMENT_TIME.toEpochMilli(), "45", 70_000));
+    }
+
     private OptionExerciseEvent optionEvent(long price, boolean withSnapshot) {
         var snapshot = mock(com.surprising.instrument.api.model.InstrumentResponse.class);
         when(snapshot.instrumentId()).thenReturn(45);

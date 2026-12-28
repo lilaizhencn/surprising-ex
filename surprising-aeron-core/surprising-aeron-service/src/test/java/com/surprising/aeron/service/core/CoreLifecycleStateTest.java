@@ -233,6 +233,44 @@ class CoreLifecycleStateTest {
         assertThat(capped.state().treasuryState().insuranceBalances()).doesNotContainKey("USDT");
         assertThat(capped.state().treasuryState().fundingResidualBalances())
                 .containsEntry("USDT", 5L);
+
+        // 零可用余额但持仓冻结保证金充足时，全仓资金费必须从仓位保证金扣减，杜绝 available=0 白嫖资金费。
+        TradingCoreState zeroAvailableCross =
+                stateWithUser(
+                        ProductLine.LINEAR_PERPETUAL,
+                        ContractType.LINEAR_PERPETUAL,
+                        1,
+                        10,
+                        100,
+                        100,
+                        100);
+        zeroAvailableCross =
+                reducer.applyMarkPrice(
+                        zeroAvailableCross,
+                        new ApplyMarkPriceCommand("1", 100, 1, 1_700_000_000_000L));
+        RuntimeTestStateTransitions.FundingApplication debitedFromMargin =
+                reducer.applyFundingWithFacts(
+                        zeroAvailableCross, new ApplyFundingCommand(95, "1", 10_000));
+        assertThat(debitedFromMargin.payments())
+                .singleElement()
+                .satisfies(payment -> assertThat(payment.amountUnits()).isEqualTo(-10));
+        assertThat(
+                        CoreStateTestFixtures.totalUnits(
+                                debitedFromMargin.state().users().get(1L), "USDT"))
+                .isEqualTo(90L);
+        assertThat(
+                        debitedFromMargin
+                                .state()
+                                .users()
+                                .get(1L)
+                                .positions()
+                                .values()
+                                .iterator()
+                                .next()
+                                .positionMarginUnits())
+                .isEqualTo(90L);
+        assertThat(debitedFromMargin.state().treasuryState().fundingResidualBalances())
+                .containsEntry("USDT", 10L);
     }
 
     /** 首轮只处理用户一并保存游标，经内存快照后再处理用户二，完成后清除进度并登记编号；本用例没有重复重发同一页命令。 */

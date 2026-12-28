@@ -30,15 +30,28 @@ public class ExpiringContractSettlementFanoutService {
         Guards.rejectIf(
                 instrument == null || instrument.priceTickUnits() <= 0,
                 "option exercise snapshot with price precision is required");
+        long tick = instrument.priceTickUnits();
         long units = event.underlyingSettlementPriceUnits();
-        Guards.rejectIf(
-                units % instrument.priceTickUnits() != 0,
-                "option settlement price is not aligned to its tick");
+        long strike = event.strikePriceUnits();
+        boolean inTheMoney =
+                event.optionType() == OptionType.CALL ? units > strike : units < strike;
+        long settlementTicks;
+        if (!inTheMoney) {
+            // 虚值/平值期权内在价值恒为 0：按行权价档位提交，避免标的结算价尾数不整除权利金 tick 导致 Outbox 卡死。
+            Guards.rejectIf(
+                    strike <= 0 || strike % tick != 0,
+                    "option strike price is not aligned to its tick");
+            settlementTicks = strike / tick;
+        } else {
+            Guards.rejectIf(
+                    units % tick != 0, "option settlement price is not aligned to its tick");
+            settlementTicks = units / tick;
+        }
         // Core 的 strike 与价格均使用期权档位，事件的标的价格则是报价资产整数单位。
         // 只在接入边界换算；收益仍由 Core 独立计算，不能用事件现金字段覆盖交易状态。
         submit(
                 event.instrumentId(),
-                units / instrument.priceTickUnits(),
+                settlementTicks,
                 settlementTime(event.deliveryTime(), event.eventTime()));
         return 1;
     }

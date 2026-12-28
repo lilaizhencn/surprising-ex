@@ -584,6 +584,8 @@ public class InstrumentService {
                         ? underlyingPrice.subtract(strike).max(BigInteger.ZERO)
                         : strike.subtract(underlyingPrice).max(BigInteger.ZERO);
         BigInteger tick = BigInteger.valueOf(option.priceTickUnits());
+        Guards.rejectIf(
+                strike.remainder(tick).signum() != 0, "期权行权价未落在期权价格档位");
         BigInteger[] quotientAndRemainder = intrinsic.divideAndRemainder(tick);
         Guards.rejectIf(quotientAndRemainder[1].signum() != 0, "标的结算价未落在期权价格档位");
         return quotientAndRemainder[0]

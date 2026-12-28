@@ -58,4 +58,44 @@ class PartialLiquidationPlannerTest {
         long reduction = planner.calculateReductionSteps(20L, 50000L, 1L, 1L, 1L, brackets);
         assertEquals(10L, reduction);
     }
+
+    @Test
+    @DisplayName("非单位 tick/scale 线性合约与币本位反向合约均按真实名义价值计算阶梯减仓")
+    void shouldHandleLinearWithRealScalesAndInverseContracts() {
+        List<RiskLimitBracket> brackets =
+                List.of(
+                        new RiskLimitBracket(1, 0L, 100_000L, 100_0000L, 10_000L, 5_000L),
+                        new RiskLimitBracket(2, 100_000L, 500_000L, 50_0000L, 20_000L, 10_000L));
+        // 线性合约: priceTickUnits=100, settleScale=100_000_000 时不应错误除以 (priceTickUnits*settleScale)
+        long linearReduction =
+                planner.calculateReductionSteps(
+                        com.surprising.instrument.api.model.InstrumentApiModels.ContractType
+                                .LINEAR_PERPETUAL,
+                        6L,
+                        50_000L,
+                        1L,
+                        100L,
+                        100_000_000L,
+                        brackets);
+        assertEquals(4L, linearReduction);
+
+        // 币本位反向合约: notional = qty * mult * settleScale / (priceTicks * priceTickUnits)
+        // qty=6, mult=100, settleScale=100_000_000, priceTicks=2000, priceTickUnits=1 -> unit=5_000_000, total=30_000_000
+        List<RiskLimitBracket> inverseBrackets =
+                List.of(
+                        new RiskLimitBracket(1, 0L, 10_000_000L, 100_0000L, 10_000L, 5_000L),
+                        new RiskLimitBracket(
+                                2, 10_000_000L, 50_000_000L, 50_0000L, 20_000L, 10_000L));
+        long inverseReduction =
+                planner.calculateReductionSteps(
+                        com.surprising.instrument.api.model.InstrumentApiModels.ContractType
+                                .INVERSE_PERPETUAL,
+                        6L,
+                        2_000L,
+                        100L,
+                        1L,
+                        100_000_000L,
+                        inverseBrackets);
+        assertEquals(4L, inverseReduction);
+    }
 }

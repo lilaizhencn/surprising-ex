@@ -14,6 +14,37 @@ import lombok.NoArgsConstructor;
 /** 期权专用的权利金、虚值程度、卖方保证金和到期现金计算。价格以 tick、数量以数量步数传入，返回金额使用结算资产的最小整数单位，不在这里写入账户。 */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OptionContractMath {
+    /** 行业标准期权手续费权利金上限比例：不超过权利金的 12.5%（125,000 ppm）。 */
+    public static final long DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM = 125_000L;
+
+    /**
+     * 按标的价值计算期权手续费，并以权利金的一定比例封顶（行业标准：min(标的价值 * feeRate, 权利金 * capRate)），
+     * 防止深度虚值期权手续费高于权利金本身。
+     */
+    public static long cappedOptionFeeUnits(
+            CoreInstrument instrument,
+            long indexPriceTicks,
+            long premiumPriceTicks,
+            long quantitySteps,
+            long feeRatePpm,
+            long maxPremiumFeeRatePpm) {
+        CoreGuards.rejectIf(
+                !instrument.contractType().isOption()
+                        || indexPriceTicks <= 0
+                        || premiumPriceTicks <= 0
+                        || quantitySteps <= 0
+                        || feeRatePpm < 0
+                        || maxPremiumFeeRatePpm <= 0
+                        || maxPremiumFeeRatePpm > 1_000_000L,
+                "invalid capped option fee input");
+        if (feeRatePpm == 0) return 0;
+        long underlyingNotional = optionPremiumUnits(instrument, indexPriceTicks, quantitySteps);
+        long premiumUnits = optionPremiumUnits(instrument, premiumPriceTicks, quantitySteps);
+        long notionalFee = scalePpmCeiling(underlyingNotional, feeRatePpm);
+        long premiumCap = scalePpmCeiling(premiumUnits, maxPremiumFeeRatePpm);
+        return Math.min(notionalFee, premiumCap);
+    }
+
     public static long optionSellOpenOrderMarginUnits(
             CoreInstrument instrument,
             long orderPriceTicks,
@@ -35,11 +66,28 @@ public final class OptionContractMath {
                         indexPriceTicks,
                         forwardPriceTicks,
                         bracket.optionMarginFactorPpm());
-        long orderPremium = optionPremiumUnits(instrument, orderPriceTicks, quantitySteps);
+        // 卖单挂单权利金抵扣按 min(orderPriceTicks, markPriceTicks) 封顶，
+        // 防止高挂远离标记价的卖单人为压低挂单保证金冻结。
+        long effectivePremiumPriceTicks =
+                markPriceTicks > 0 ? Math.min(orderPriceTicks, markPriceTicks) : orderPriceTicks;
+        long orderPremium =
+                optionPremiumUnits(instrument, effectivePremiumPriceTicks, quantitySteps);
         long marginLessPremium = Math.max(0, Math.subtractExact(positionMargin, orderPremium));
-        long minimumRiskTicks = scalePpmCeiling(indexPriceTicks, instrument.initialMarginRatePpm());
+        long minimumBaseTicks =
+                instrument.optionType() == OptionType.PUT
+                        ? Math.min(indexPriceTicks, instrument.strikePriceTicks())
+                        : indexPriceTicks;
+        long minimumRiskTicks =
+                scalePpmCeiling(minimumBaseTicks, instrument.initialMarginRatePpm());
         long minimumOpenMargin = optionPremiumUnits(instrument, minimumRiskTicks, quantitySteps);
-        return Math.max(marginLessPremium, minimumOpenMargin);
+        long required = Math.max(marginLessPremium, minimumOpenMargin);
+        if (instrument.optionType() == OptionType.PUT) {
+            long strikeCap =
+                    optionPremiumUnits(instrument, instrument.strikePriceTicks(), quantitySteps);
+            long capLessPremium = Math.max(0, Math.subtractExact(strikeCap, orderPremium));
+            return Math.min(required, Math.max(capLessPremium, minimumOpenMargin));
+        }
+        return required;
     }
 
     public static long optionPremiumUnits(
@@ -117,8 +165,17 @@ public final class OptionContractMath {
                         Math.max(0, Math.subtractExact(initialMarginRatePpm, outOfMoneyRatePpm)));
         long riskTicks =
                 scalePpmSquaredCeiling(indexPriceTicks, riskRatePpm, optionMarginFactorPpm);
+        if (instrument.optionType() == OptionType.PUT) {
+            riskTicks = Math.min(riskTicks, instrument.strikePriceTicks());
+        }
         long risk = optionPremiumUnits(instrument, riskTicks, quantitySteps);
-        return Math.addExact(premium, risk);
+        long total = Math.addExact(premium, risk);
+        if (instrument.optionType() == OptionType.PUT) {
+            long maxLossUnits =
+                    optionPremiumUnits(instrument, instrument.strikePriceTicks(), quantitySteps);
+            return Math.min(total, Math.max(premium, maxLossUnits));
+        }
+        return total;
     }
 
     public static long maintenanceMarginUnits(
@@ -133,8 +190,12 @@ public final class OptionContractMath {
         requireOptionRiskPrices(indexPriceTicks, forwardPriceTicks);
         long quantity = Math.absExact(signedQuantitySteps);
         long factor = bracket.optionMarginFactorPpm();
+        long baseRiskIndexTicks =
+                instrument.optionType() == OptionType.PUT
+                        ? Math.min(indexPriceTicks, instrument.strikePriceTicks())
+                        : indexPriceTicks;
         long underlyingRiskTicks =
-                scalePpmSquaredCeiling(indexPriceTicks, maintenanceMarginRatePpm, factor);
+                scalePpmSquaredCeiling(baseRiskIndexTicks, maintenanceMarginRatePpm, factor);
         long riskTicks =
                 instrument.optionType() == OptionType.PUT
                         ? Math.max(
@@ -142,8 +203,18 @@ public final class OptionContractMath {
                                 scalePpmSquaredCeiling(
                                         markPriceTicks, maintenanceMarginRatePpm, factor))
                         : underlyingRiskTicks;
-        return Math.addExact(
-                optionPremiumUnits(instrument, markPriceTicks, quantity),
-                optionPremiumUnits(instrument, riskTicks, quantity));
+        long total =
+                Math.addExact(
+                        optionPremiumUnits(instrument, markPriceTicks, quantity),
+                        optionPremiumUnits(instrument, riskTicks, quantity));
+        if (instrument.optionType() == OptionType.PUT) {
+            long strikeUnits =
+                    optionPremiumUnits(instrument, instrument.strikePriceTicks(), quantity);
+            long markUnits = optionPremiumUnits(instrument, markPriceTicks, quantity);
+            if (markUnits <= strikeUnits) {
+                return Math.min(total, strikeUnits);
+            }
+        }
+        return total;
     }
 }

@@ -202,6 +202,11 @@ public final class FundingSettlementService {
                     if (!accountBook.pollControl()) return false;
                     for (long userId : receipt.changedUserIds())
                         accountBook.markBalanceChanged(userId);
+                    var posUsers = receipt.changedPositionUserIds();
+                    var posKeys = receipt.changedPositionKeys();
+                    for (int i = 0; i < posKeys.size(); i++)
+                        accountBook.recordUserSettlementChanges(
+                                posUsers.valueAt(i), settleAssetId, posKeys.valueAt(i));
                 }
                 accountBook.requireRevisionCapacity();
                 accountBook.dispatchLedgerCommand(this);
@@ -269,13 +274,26 @@ public final class FundingSettlementService {
         ArrayList<CoreFundingPaymentView> payments = new ArrayList<>();
         ImmutableLongArrayList.Builder changedUserIds =
                 new ImmutableLongArrayList.Builder(Math.min(16, selectedUserIds.size()));
+        ImmutableLongArrayList.Builder changedPositionUserIds =
+                new ImmutableLongArrayList.Builder(Math.min(16, selectedUserIds.size()));
+        ImmutableLongArrayList.Builder changedPositionKeys =
+                new ImmutableLongArrayList.Builder(Math.min(16, selectedUserIds.size()));
         long fundingResidual = 0;
         for (int userIndex = 0; userIndex < selectedUserIds.size(); userIndex++) {
             long userId = selectedUserIds.get(userIndex);
             LongArrayList positionKeys =
                     accountBook.positionKeysForUserAndSymbolPrimitive(userId, symbolId);
             if (positionKeys.isEmpty()) continue;
-            long requestedDelta = 0;
+            AccountBalance balance = accountBook.balance(userId, settleAssetId);
+            if (balance == null) {
+                throw new CoreStateRejectedException(
+                        "BALANCE_NOT_FOUND", "required balance is missing");
+            }
+            long available = balance.availableUnits();
+            long locked = balance.lockedUnits();
+            long totalAppliedDelta = 0;
+            long crossRequestedDelta = 0;
+            boolean hasCross = false;
             for (int positionIndex = 0; positionIndex < positionKeys.size(); positionIndex++) {
                 long positionKey = positionKeys.get(positionIndex);
                 Position position = accountBook.position(positionKey);
@@ -285,73 +303,170 @@ public final class FundingSettlementService {
                                 position.signedQuantitySteps(),
                                 markPriceTicks,
                                 command.fundingRatePpm());
-                requestedDelta = Math.addExact(requestedDelta, positionDelta);
+                if (position.marginMode() == CoreMarginMode.ISOLATED) {
+                    long applied;
+                    if (positionDelta >= 0) {
+                        available = Math.addExact(available, positionDelta);
+                        applied = positionDelta;
+                    } else {
+                        long owed = Math.negateExact(positionDelta);
+                        long fromAvailable = Math.min(available, owed);
+                        available = Math.subtractExact(available, fromAvailable);
+                        long remainingOwed = Math.subtractExact(owed, fromAvailable);
+                        long fromMargin =
+                                remainingOwed > 0
+                                        ? Math.min(position.positionMarginUnits(), remainingOwed)
+                                        : 0;
+                        if (fromMargin > 0) {
+                            locked = Math.subtractExact(locked, fromMargin);
+                            accountBook.replacePosition(
+                                    positionKey,
+                                    new Position(
+                                            position.userId(),
+                                            position.symbolId(),
+                                            position.assetId(),
+                                            position.marginMode(),
+                                            position.positionSide(),
+                                            position.instrument(),
+                                            position.signedQuantitySteps(),
+                                            position.entryPriceTicks(),
+                                            position.entryValueTicks(),
+                                            position.realizedPnlUnits(),
+                                            Math.subtractExact(
+                                                    position.positionMarginUnits(), fromMargin)));
+                            changedPositionUserIds.add(userId);
+                            changedPositionKeys.add(positionKey);
+                        }
+                        applied = Math.negateExact(Math.addExact(fromAvailable, fromMargin));
+                    }
+                    totalAppliedDelta = Math.addExact(totalAppliedDelta, applied);
+                    if (applied != 0) {
+                        long notional =
+                                PerpetualContractMath.notionalUnits(
+                                        instrument.contractType(),
+                                        position.signedQuantitySteps(),
+                                        markPriceTicks,
+                                        instrument.notionalMultiplierUnits(),
+                                        instrument.priceTickUnits(),
+                                        instrument.settleScaleUnits());
+                        payments.add(
+                                new CoreFundingPaymentView(
+                                        command.settlementId(),
+                                        userId,
+                                        instrument.instrumentId(),
+                                        position.marginMode(),
+                                        position.positionSide(),
+                                        instrument.settleAsset(),
+                                        position.signedQuantitySteps(),
+                                        notional,
+                                        command.fundingRatePpm(),
+                                        applied));
+                    }
+                } else {
+                    hasCross = true;
+                    crossRequestedDelta = Math.addExact(crossRequestedDelta, positionDelta);
+                }
             }
-            AccountBalance balance = accountBook.balance(userId, settleAssetId);
-            if (balance == null) {
-                throw new CoreStateRejectedException(
-                        "BALANCE_NOT_FOUND", "required balance is missing");
+            if (hasCross) {
+                long crossAppliedDelta;
+                if (crossRequestedDelta >= 0) {
+                    available = Math.addExact(available, crossRequestedDelta);
+                    crossAppliedDelta = crossRequestedDelta;
+                } else {
+                    long owed = Math.negateExact(crossRequestedDelta);
+                    long fromAvailable = Math.min(available, owed);
+                    available = Math.subtractExact(available, fromAvailable);
+                    long remainingOwed = Math.subtractExact(owed, fromAvailable);
+                    if (remainingOwed > 0) {
+                        for (int positionIndex = 0;
+                                positionIndex < positionKeys.size() && remainingOwed > 0;
+                                positionIndex++) {
+                            long positionKey = positionKeys.get(positionIndex);
+                            Position position = accountBook.position(positionKey);
+                            if (position.marginMode() != CoreMarginMode.CROSS
+                                    || position.positionMarginUnits() <= 0) continue;
+                            long fromMargin =
+                                    Math.min(position.positionMarginUnits(), remainingOwed);
+                            locked = Math.subtractExact(locked, fromMargin);
+                            remainingOwed = Math.subtractExact(remainingOwed, fromMargin);
+                            accountBook.replacePosition(
+                                    positionKey,
+                                    new Position(
+                                            position.userId(),
+                                            position.symbolId(),
+                                            position.assetId(),
+                                            position.marginMode(),
+                                            position.positionSide(),
+                                            position.instrument(),
+                                            position.signedQuantitySteps(),
+                                            position.entryPriceTicks(),
+                                            position.entryValueTicks(),
+                                            position.realizedPnlUnits(),
+                                            Math.subtractExact(
+                                                    position.positionMarginUnits(), fromMargin)));
+                            changedPositionUserIds.add(userId);
+                            changedPositionKeys.add(positionKey);
+                        }
+                    }
+                    long paid = Math.subtractExact(owed, remainingOwed);
+                    crossAppliedDelta = Math.negateExact(paid);
+                }
+                totalAppliedDelta = Math.addExact(totalAppliedDelta, crossAppliedDelta);
+                long debitRelief = Math.subtractExact(crossAppliedDelta, crossRequestedDelta);
+                for (int positionIndex = 0; positionIndex < positionKeys.size(); positionIndex++) {
+                    long positionKey = positionKeys.get(positionIndex);
+                    Position position = accountBook.position(positionKey);
+                    if (position.marginMode() != CoreMarginMode.CROSS) continue;
+                    long amount =
+                            kernel.fundingDeltaUnits(
+                                    instrument,
+                                    position.signedQuantitySteps(),
+                                    markPriceTicks,
+                                    command.fundingRatePpm());
+                    if (amount < 0 && debitRelief > 0) {
+                        long relief = Math.min(Math.negateExact(amount), debitRelief);
+                        amount = Math.addExact(amount, relief);
+                        debitRelief = Math.subtractExact(debitRelief, relief);
+                    }
+                    if (amount != 0) {
+                        long notional =
+                                PerpetualContractMath.notionalUnits(
+                                        instrument.contractType(),
+                                        position.signedQuantitySteps(),
+                                        markPriceTicks,
+                                        instrument.notionalMultiplierUnits(),
+                                        instrument.priceTickUnits(),
+                                        instrument.settleScaleUnits());
+                        payments.add(
+                                new CoreFundingPaymentView(
+                                        command.settlementId(),
+                                        userId,
+                                        instrument.instrumentId(),
+                                        position.marginMode(),
+                                        position.positionSide(),
+                                        instrument.settleAsset(),
+                                        position.signedQuantitySteps(),
+                                        notional,
+                                        command.fundingRatePpm(),
+                                        amount));
+                    }
+                }
+                CoreGuards.rejectStateIf(
+                        debitRelief != 0, "runtime funding debit relief was not fully allocated");
             }
-            long appliedDelta =
-                    requestedDelta >= 0
-                            ? requestedDelta
-                            : Math.negateExact(
-                                    Math.min(
-                                            balance.availableUnits(),
-                                            Math.negateExact(requestedDelta)));
-            if (appliedDelta != 0) {
-                accountBook.replaceBalance(
-                        new AccountBalance(
-                                userId,
-                                settleAssetId,
-                                Math.addExact(balance.availableUnits(), appliedDelta),
-                                balance.lockedUnits()));
-                fundingResidual = Math.addExact(fundingResidual, Math.negateExact(appliedDelta));
+            if (available != balance.availableUnits() || locked != balance.lockedUnits()) {
+                accountBook.replaceBalance(new AccountBalance(userId, settleAssetId, available, locked));
+                fundingResidual = Math.addExact(fundingResidual, Math.negateExact(totalAppliedDelta));
                 accountBook.advanceUserRevision(userId);
                 changedUserIds.add(userId);
             }
-            long debitRelief = Math.subtractExact(appliedDelta, requestedDelta);
-            for (int positionIndex = 0; positionIndex < positionKeys.size(); positionIndex++) {
-                long positionKey = positionKeys.get(positionIndex);
-                Position position = accountBook.position(positionKey);
-                long amount =
-                        kernel.fundingDeltaUnits(
-                                instrument,
-                                position.signedQuantitySteps(),
-                                markPriceTicks,
-                                command.fundingRatePpm());
-                if (amount < 0 && debitRelief > 0) {
-                    long relief = Math.min(Math.negateExact(amount), debitRelief);
-                    amount = Math.addExact(amount, relief);
-                    debitRelief = Math.subtractExact(debitRelief, relief);
-                }
-                if (amount != 0) {
-                    long notional =
-                            PerpetualContractMath.notionalUnits(
-                                    instrument.contractType(),
-                                    position.signedQuantitySteps(),
-                                    markPriceTicks,
-                                    instrument.notionalMultiplierUnits(),
-                                    instrument.priceTickUnits(),
-                                    instrument.settleScaleUnits());
-                    payments.add(
-                            new CoreFundingPaymentView(
-                                    command.settlementId(),
-                                    userId,
-                                    instrument.instrumentId(),
-                                    position.marginMode(),
-                                    position.positionSide(),
-                                    instrument.settleAsset(),
-                                    position.signedQuantitySteps(),
-                                    notional,
-                                    command.fundingRatePpm(),
-                                    amount));
-                }
-            }
-            CoreGuards.rejectStateIf(
-                    debitRelief != 0, "runtime funding debit relief was not fully allocated");
         }
-        return new FundingReceipt(payments, changedUserIds.freeze(), fundingResidual);
+        return new FundingReceipt(
+                payments,
+                changedUserIds.freeze(),
+                changedPositionUserIds.freeze(),
+                changedPositionKeys.freeze(),
+                fundingResidual);
     }
 
     /** 本页资金费结果：只读明细副本及全局分页进度。 */
@@ -364,9 +479,11 @@ public final class FundingSettlementService {
         }
     }
 
-    /** 单个账户 Lane 的收付明细、实际余额变化用户和财库差额。Lane 完成后才交给 Owner 与账本消费。 */
+    /** 单个账户 Lane 的收付明细、实际余额/持仓变化和财库差额。Lane 完成后才交给 Owner 与账本消费。 */
     private record FundingReceipt(
             List<CoreFundingPaymentView> payments,
             ImmutableLongArrayList changedUserIds,
+            ImmutableLongArrayList changedPositionUserIds,
+            ImmutableLongArrayList changedPositionKeys,
             long fundingResidualUnits) {}
 }

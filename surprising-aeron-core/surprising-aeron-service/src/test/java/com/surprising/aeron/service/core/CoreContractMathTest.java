@@ -241,4 +241,155 @@ class CoreContractMathTest {
                 .isEqualTo(5_000);
         assertThat(CoreArithmetic.scaledFloorCapped(1, 1, 1, 10_000, 5_000)).isEqualTo(5_000);
     }
+
+    /** 深度虚值看跌期权卖方最大理论亏损不超过行权价，开仓/维持保证金必须按 Strike 封顶；高挂卖单权利金抵扣按标记价封顶。 */
+    @Test
+    void deepOtmPutMarginIsCappedAtStrikeAndSellOrderPremiumOffsetIsCappedAtMark() {
+        CoreInstrument put =
+                CoreInstrument.from(
+                        ProductLine.OPTION,
+                        new RegisterInstrumentCommand(
+                                "8",
+                                "BTC",
+                                "USDT",
+                                "USDT",
+                                1,
+                                1,
+                                1,
+                                new CoreInstrumentRiskLimits(
+                                        100_000,
+                                        10_000_000,
+                                        Long.MAX_VALUE,
+                                        0,
+                                        1,
+                                        List.of(
+                                                new CoreRiskLimitBracket(
+                                                        Long.MAX_VALUE,
+                                                        10_000_000,
+                                                        200_000,
+                                                        100_000,
+                                                        1_000_000))),
+                                0,
+                                0,
+                                2_000_000_000_000L,
+                                OptionType.PUT.ordinal(),
+                                5_000));
+
+        // index=100_000, strike=5_000 -> 最大理论亏损为 5_000 * 2 = 10_000
+        long openMargin =
+                CoreContractMath.openingMarginUnits(
+                        put, CoreOrderSide.SELL, 10, 2, 200_000, 100_000, 100_000, 1_000_000);
+        long mm = CoreContractMath.maintenanceMarginUnits(put, -2, 10, 100_000, 100_000);
+        assertThat(openMargin).isLessThanOrEqualTo(10_000);
+        assertThat(mm).isLessThanOrEqualTo(10_000);
+
+        // 高挂卖单(orderPrice=500, mark=10) 不得用虚高挂单价把所需保证金抵扣到低于按标记价挂单时的要求
+        long orderAtMark =
+                OptionContractMath.optionSellOpenOrderMarginUnits(
+                        put, 10, 10, 2, 100_000, 100_000, put.riskLimitBrackets().getFirst());
+        long orderFarAboveMark =
+                OptionContractMath.optionSellOpenOrderMarginUnits(
+                        put, 500, 10, 2, 100_000, 100_000, put.riskLimitBrackets().getFirst());
+        assertThat(orderFarAboveMark).isEqualTo(orderAtMark);
+    }
+
+    /** 多档风险限额下，分级强平减仓量在 Tier 1 全平、Tier 2 减至 Tier 1 上限，线性与币本位反向均正确。 */
+    @Test
+    void partialLiquidationStepsReduceHigherTierPositionsForLinearAndInverse() {
+        CoreInstrument linear =
+                CoreInstrument.from(
+                        ProductLine.LINEAR_PERPETUAL,
+                        new RegisterInstrumentCommand(
+                                "1",
+                                "BTC",
+                                "USDT",
+                                "USDT",
+                                1,
+                                1,
+                                1,
+                                new CoreInstrumentRiskLimits(
+                                        100_000,
+                                        10_000_000,
+                                        10_000,
+                                        0,
+                                        1,
+                                        List.of(
+                                                new CoreRiskLimitBracket(
+                                                        1_000, 10_000_000, 100_000, 50_000),
+                                                new CoreRiskLimitBracket(
+                                                        10_000, 5_000_000, 200_000, 100_000))),
+                                0,
+                                0,
+                                0,
+                                -1,
+                                0));
+        // Tier 1: notional = 5 * 100 = 500 < 1000 -> 全平 5
+        assertThat(CoreContractMath.partialLiquidationSteps(linear, 5, 100)).isEqualTo(5);
+        // Tier 2: notional = 20 * 100 = 2000 >= 1000 -> 降至 1000/100 = 10 -> 减仓 10
+        assertThat(CoreContractMath.partialLiquidationSteps(linear, 20, 100)).isEqualTo(10);
+
+        // 连续累进速算扣除数：跨越 Tier 1 上限 1000 时维持保证金连续无断崖跳变
+        // Tier 1 cap=1000, r0=50_000 (5%) -> MM(1000) = 50
+        // Tier 2 r1=100_000 (10%) -> deduction = 1000 * (10% - 5%) = 50 -> progressive MM(1000) = 100 - 50 = 50
+        assertThat(CoreContractMath.maintenanceMarginDeductionUnits(linear, 999)).isZero();
+        assertThat(CoreContractMath.maintenanceMarginDeductionUnits(linear, 1_000)).isEqualTo(50);
+        assertThat(CoreContractMath.progressiveMaintenanceMarginUnits(linear, 10, 100, 0, 0))
+                .isEqualTo(50);
+        assertThat(CoreContractMath.progressiveMaintenanceMarginUnits(linear, 20, 100, 0, 0))
+                .isEqualTo(150);
+    }
+
+    /** 期权手续费按标的价值计费并以权利金比例封顶，防止深度虚值期权手续费高于权利金。 */
+    @Test
+    void cappedOptionFeeCapsUnderlyingNotionalFeeByPremiumRatio() {
+        CoreInstrument call =
+                CoreInstrument.from(
+                        ProductLine.OPTION,
+                        new RegisterInstrumentCommand(
+                                "9",
+                                "BTC",
+                                "USDT",
+                                "USDT",
+                                1,
+                                1,
+                                1,
+                                new CoreInstrumentRiskLimits(
+                                        100_000,
+                                        10_000_000,
+                                        Long.MAX_VALUE,
+                                        0,
+                                        1,
+                                        List.of(
+                                                new CoreRiskLimitBracket(
+                                                        Long.MAX_VALUE,
+                                                        10_000_000,
+                                                        200_000,
+                                                        100_000,
+                                                        1_000_000))),
+                                0,
+                                0,
+                                2_000_000_000_000L,
+                                OptionType.CALL.ordinal(),
+                                100_000));
+        // 深度虚值：index=100_000, premium=100, feeRate=300ppm(0.03%) -> 标的费=30，权利金 12.5% 封顶=13 -> 取 13
+        assertThat(
+                        OptionContractMath.cappedOptionFeeUnits(
+                                call,
+                                100_000,
+                                100,
+                                1,
+                                300,
+                                OptionContractMath.DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM))
+                .isEqualTo(13);
+        // 实值：index=100_000, premium=10_000, feeRate=300ppm -> 标的费=30，权利金封顶=1250 -> 取 30
+        assertThat(
+                        OptionContractMath.cappedOptionFeeUnits(
+                                call,
+                                100_000,
+                                10_000,
+                                1,
+                                300,
+                                OptionContractMath.DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM))
+                .isEqualTo(30);
+    }
 }

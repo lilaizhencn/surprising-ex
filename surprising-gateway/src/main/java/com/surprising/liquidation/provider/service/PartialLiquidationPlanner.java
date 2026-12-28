@@ -1,5 +1,7 @@
 package com.surprising.liquidation.provider.service;
 
+import com.surprising.instrument.api.math.PerpetualContractMath;
+import com.surprising.instrument.api.model.InstrumentApiModels.ContractType;
 import com.surprising.instrument.api.model.InstrumentApiModels.RiskLimitBracket;
 import com.surprising.trading.api.utils.Guards;
 import java.util.Comparator;
@@ -11,17 +13,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PartialLiquidationPlanner {
-    /**
-     * 计算应执行的分级减仓数量。
-     *
-     * @param currentQuantitySteps 当前总持仓数量（绝对值）
-     * @param markPriceTicks 当前标记价格 ticks
-     * @param notionalMultiplierUnits 名义乘数
-     * @param priceTickUnits 价格 tick 单位
-     * @param settleScale 结算资产精度 scale
-     * @param brackets 风险限额梯度列表
-     * @return 本次需平仓的数量（steps）
-     */
     public long calculateReductionSteps(
             long currentQuantitySteps,
             long markPriceTicks,
@@ -29,11 +20,41 @@ public class PartialLiquidationPlanner {
             long priceTickUnits,
             long settleScale,
             List<RiskLimitBracket> brackets) {
-        if (currentQuantitySteps <= 0 || markPriceTicks <= 0 || Guards.isEmpty(brackets))
+        return calculateReductionSteps(
+                ContractType.LINEAR_PERPETUAL,
+                currentQuantitySteps,
+                markPriceTicks,
+                notionalMultiplierUnits,
+                priceTickUnits,
+                settleScale,
+                brackets);
+    }
+
+    /**
+     * 计算应执行的分级减仓数量，严格区分 U 本位线性合约与币本位反向合约的名义价值公式。
+     */
+    public long calculateReductionSteps(
+            ContractType contractType,
+            long currentQuantitySteps,
+            long markPriceTicks,
+            long notionalMultiplierUnits,
+            long priceTickUnits,
+            long settleScale,
+            List<RiskLimitBracket> brackets) {
+        if (contractType == null
+                || contractType.isOption()
+                || contractType == ContractType.SPOT
+                || currentQuantitySteps <= 0
+                || markPriceTicks <= 0
+                || notionalMultiplierUnits <= 0
+                || priceTickUnits <= 0
+                || settleScale <= 0
+                || Guards.isEmpty(brackets)) {
             return currentQuantitySteps;
-        // 计算当前持仓的总名义价值 notional
+        }
         long currentNotional =
-                calculateNotional(
+                PerpetualContractMath.notionalUnits(
+                        contractType,
                         currentQuantitySteps,
                         markPriceTicks,
                         notionalMultiplierUnits,
@@ -65,8 +86,12 @@ public class PartialLiquidationPlanner {
         }
         // 计算目标持仓数量 targetSteps
         long unitNotional =
-                calculateNotional(
-                        1L, markPriceTicks, notionalMultiplierUnits, priceTickUnits, settleScale);
+                PerpetualContractMath.notionalPerStepUnits(
+                        contractType,
+                        markPriceTicks,
+                        notionalMultiplierUnits,
+                        priceTickUnits,
+                        settleScale);
         if (unitNotional <= 0) {
             return currentQuantitySteps;
         }
@@ -76,19 +101,5 @@ public class PartialLiquidationPlanner {
         }
         long reduction = currentQuantitySteps - targetSteps;
         return Math.max(1L, reduction);
-    }
-
-    private long calculateNotional(
-            long quantitySteps,
-            long priceTicks,
-            long notionalMultiplierUnits,
-            long priceTickUnits,
-            long settleScale) {
-        if (priceTickUnits <= 0 || settleScale <= 0) {
-            return quantitySteps * priceTicks;
-        }
-        return Math.multiplyExact(
-                        Math.multiplyExact(quantitySteps, priceTicks), notionalMultiplierUnits)
-                / (priceTickUnits * settleScale);
     }
 }

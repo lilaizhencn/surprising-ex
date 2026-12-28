@@ -32,44 +32,63 @@ public class MarkPriceCalculator {
             return calculateOption(instrumentId, sequence, index, encoding, now);
         int scale = properties.getCalculation().getScale();
         BigDecimal indexPrice = index.indexPrice();
-        BigDecimal fundingRate = funding == null ? BigDecimal.ZERO : funding.fundingRate();
+        boolean deliveryProduct = properties.getProductLine().isDeliveryProduct();
+        BigDecimal fundingRate =
+                deliveryProduct || funding == null ? BigDecimal.ZERO : funding.fundingRate();
         int intervalHours =
                 funding == null || funding.fundingIntervalHours() <= 0
                         ? properties.getCalculation().getDefaultFundingIntervalHours()
                         : funding.fundingIntervalHours();
         Instant nextFundingTime =
-                funding == null
-                        ? nextFundingBoundary(now, intervalHours)
-                        : funding.nextFundingTime();
+                deliveryProduct
+                        ? null
+                        : funding == null
+                                ? nextFundingBoundary(now, intervalHours)
+                                : funding.nextFundingTime();
         long timeUntilFundingSeconds =
-                Math.max(0, Duration.between(now, nextFundingTime).toSeconds());
+                nextFundingTime == null
+                        ? 0L
+                        : Math.max(0, Duration.between(now, nextFundingTime).toSeconds());
         BigDecimal fundingFraction =
-                BigDecimal.valueOf(timeUntilFundingSeconds)
-                        .divide(
-                                BigDecimal.valueOf(intervalHours * 3600L),
-                                scale,
-                                RoundingMode.HALF_UP);
+                deliveryProduct
+                        ? BigDecimal.ZERO
+                        : BigDecimal.valueOf(timeUntilFundingSeconds)
+                                .divide(
+                                        BigDecimal.valueOf(intervalHours * 3600L),
+                                        scale,
+                                        RoundingMode.HALF_UP);
+        // 交割合约无资金费率，天然存在远期升贴水基差：Price1 使用指数价 + 移动平均基差，
+        // Price2 使用实时盘口中间价，避免将交割标记价错误拉向现货指数价触发误强平。
         BigDecimal price1 =
-                indexPrice
-                        .multiply(BigDecimal.ONE.add(fundingRate.multiply(fundingFraction)))
-                        .setScale(scale, RoundingMode.HALF_UP);
+                deliveryProduct
+                        ? indexPrice.add(basisAverage).setScale(scale, RoundingMode.HALF_UP)
+                        : indexPrice
+                                .multiply(BigDecimal.ONE.add(fundingRate.multiply(fundingFraction)))
+                                .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal price2 =
                 book == null
                         ? null
-                        : indexPrice.add(basisAverage).setScale(scale, RoundingMode.HALF_UP);
+                        : deliveryProduct
+                                ? indexPrice
+                                        .add(basis(index, book))
+                                        .setScale(scale, RoundingMode.HALF_UP)
+                                : indexPrice
+                                        .add(basisAverage)
+                                        .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal lastTradePrice = trade == null ? null : trade.price();
-        // 启动/恢复规则：输入不足时直接使用资金费收敛价，不伪造盘口、基差或成交。
+        // 启动/恢复规则：输入不足时交割用基差均价、永续用资金费收敛价，不伪造盘口或成交。
         boolean startingMarket = book == null || trade == null;
         BigDecimal rawMark =
                 startingMarket ? price1 : median(List.of(price1, price2, lastTradePrice));
+        BigDecimal clampAnchor = deliveryProduct ? price1 : indexPrice;
         BigDecimal clampLow =
-                indexPrice
+                clampAnchor
                         .multiply(
                                 BigDecimal.ONE.subtract(
                                         properties.getCalculation().getClampRatio()))
                         .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal clampHigh =
-                indexPrice
+                clampAnchor
                         .multiply(BigDecimal.ONE.add(properties.getCalculation().getClampRatio()))
                         .setScale(scale, RoundingMode.HALF_UP);
         BigDecimal markPrice =

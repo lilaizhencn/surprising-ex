@@ -525,7 +525,50 @@ public final class ContractExpirySettlementService {
             }
             if (index == 0) continue;
             long equity = Math.addExact(Math.addExact(available, crossMargin), crossPnl);
-            if (equity < 0) insurance = Math.addExact(insurance, Math.negateExact(equity));
+            if (equity < 0) {
+                long remainingDeficit = Math.negateExact(equity);
+                // 全仓到期穿仓时，先按确定性顺序扣减同结算资产下其他未到期全仓持仓的冻结保证金，
+                // 避免用户仍有其他全仓抵押时直接由保险基金买单。
+                long[] allUserKeys = accountBook.positionKeysForUser(userId);
+                Arrays.sort(allUserKeys);
+                for (long otherKey : allUserKeys) {
+                    if (remainingDeficit <= 0) break;
+                    Position other = accountBook.position(otherKey);
+                    if (other == null
+                            || other.symbolId() == symbolId
+                            || other.assetId() != assetId
+                            || other.marginMode() != CoreMarginMode.CROSS
+                            || other.signedQuantitySteps() == 0
+                            || other.positionMarginUnits() <= 0) {
+                        continue;
+                    }
+                    long draw = Math.min(other.positionMarginUnits(), remainingDeficit);
+                    locked = Math.subtractExact(locked, draw);
+                    remainingDeficit = Math.subtractExact(remainingDeficit, draw);
+                    if (index == keys.length) {
+                        int newLen = Math.multiplyExact(keys.length, 2);
+                        keys = Arrays.copyOf(keys, newLen);
+                        positions = Arrays.copyOf(positions, newLen);
+                    }
+                    keys[index] = otherKey;
+                    positions[index++] =
+                            new Position(
+                                    other.userId(),
+                                    other.symbolId(),
+                                    other.assetId(),
+                                    other.marginMode(),
+                                    other.positionSide(),
+                                    other.instrument(),
+                                    other.signedQuantitySteps(),
+                                    other.entryPriceTicks(),
+                                    other.entryValueTicks(),
+                                    other.realizedPnlUnits(),
+                                    Math.subtractExact(other.positionMarginUnits(), draw));
+                }
+                if (remainingDeficit > 0) {
+                    insurance = Math.addExact(insurance, remainingDeficit);
+                }
+            }
             Math.incrementExact(accountBook.user(userId).revision());
             plans.add(
                     new UserSettlement(
