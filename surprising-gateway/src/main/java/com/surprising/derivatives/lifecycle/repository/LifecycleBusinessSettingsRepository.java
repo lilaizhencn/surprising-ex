@@ -72,9 +72,16 @@ public class LifecycleBusinessSettingsRepository {
     }
 
     private LifecycleSettingsSnapshot decode(ResultSet rs) throws SQLException {
+        JsonNode root = json.readTree(rs.getString("settings"));
+        if (root instanceof tools.jackson.databind.node.ObjectNode rootObj
+                && rootObj.get("liquidation") instanceof tools.jackson.databind.node.ObjectNode liq) {
+            if (!liq.has("bookAuctionEnabled")) liq.put("bookAuctionEnabled", true);
+            if (!liq.has("bookAuctionPriceBandBps")) liq.put("bookAuctionPriceBandBps", 200L);
+            if (!liq.has("takeoverAccountUserId")) liq.put("takeoverAccountUserId", 0L);
+        }
         return new LifecycleSettingsSnapshot(
                 rs.getLong("version"),
-                rules.readValue(rs.getString("settings")),
+                rules.readValue(root),
                 rs.getString("updated_by"),
                 rs.getString("reason"),
                 rs.getTimestamp("updated_at").toInstant());
