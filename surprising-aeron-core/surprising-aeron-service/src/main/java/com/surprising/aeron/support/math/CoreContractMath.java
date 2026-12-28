@@ -279,6 +279,9 @@ public final class CoreContractMath {
     public static long riskNotionalUnits(
             CoreInstrument instrument, long quantitySteps, long referencePriceTicks) {
         if (quantitySteps <= 0) return 0;
+        if (instrument.isInverseOption()) {
+            return OptionContractMath.inverseCoinNotionalUnits(instrument, quantitySteps);
+        }
         return instrument.contractType().isOption()
                 ? OptionContractMath.optionPremiumUnits(
                         instrument, referencePriceTicks, quantitySteps)

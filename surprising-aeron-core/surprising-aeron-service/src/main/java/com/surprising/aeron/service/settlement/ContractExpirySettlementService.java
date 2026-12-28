@@ -653,13 +653,26 @@ public final class ContractExpirySettlementService {
         if (instrument.contractType().isOption()) {
             if (pnl == 0) return 0L;
             long absPnl = Math.absExact(pnl);
-            long rawFee =
-                    Math.absExact(
-                            com.surprising.aeron.support.math.CoreContractMath.feeDeltaUnits(
-                                    instrument,
-                                    settlementPriceTicks,
-                                    absQuantitySteps,
-                                    feeRatePpm));
+            long rawFee;
+            if (instrument.isInverseOption()) {
+                long coinNotional =
+                        com.surprising.aeron.support.math.OptionContractMath
+                                .inverseCoinNotionalUnits(instrument, absQuantitySteps);
+                rawFee =
+                        java.math.BigInteger.valueOf(coinNotional)
+                                .multiply(java.math.BigInteger.valueOf(feeRatePpm))
+                                .add(java.math.BigInteger.valueOf(999_999L))
+                                .divide(java.math.BigInteger.valueOf(1_000_000L))
+                                .longValueExact();
+            } else {
+                rawFee =
+                        Math.absExact(
+                                com.surprising.aeron.support.math.CoreContractMath.feeDeltaUnits(
+                                        instrument,
+                                        settlementPriceTicks,
+                                        absQuantitySteps,
+                                        feeRatePpm));
+            }
             long cap =
                     Math.min(
                             absPnl,

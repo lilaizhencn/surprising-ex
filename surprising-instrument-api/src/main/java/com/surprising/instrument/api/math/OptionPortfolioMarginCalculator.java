@@ -17,7 +17,7 @@ public final class OptionPortfolioMarginCalculator {
 
     private OptionPortfolioMarginCalculator() {}
 
-    /** 组合内单条仓位输入（可为期货/永续或欧式期权）。 */
+    /** 组合内单条仓位输入（可为期货/永续或欧式期权，支持 U 本位线性与币本位反向）。 */
     public record PortfolioLeg(
             String instrumentId,
             boolean isOption,
@@ -29,7 +29,35 @@ public final class OptionPortfolioMarginCalculator {
             double impliedVol,
             double markPrice,
             long standaloneInitialMarginUnits,
-            long standaloneMaintenanceMarginUnits) {}
+            long standaloneMaintenanceMarginUnits,
+            boolean isInverse) {
+        public PortfolioLeg(
+                String instrumentId,
+                boolean isOption,
+                OptionType optionType,
+                double signedQuantity,
+                double forwardPrice,
+                double strikePrice,
+                double timeYears,
+                double impliedVol,
+                double markPrice,
+                long standaloneInitialMarginUnits,
+                long standaloneMaintenanceMarginUnits) {
+            this(
+                    instrumentId,
+                    isOption,
+                    optionType,
+                    signedQuantity,
+                    forwardPrice,
+                    strikePrice,
+                    timeYears,
+                    impliedVol,
+                    markPrice,
+                    standaloneInitialMarginUnits,
+                    standaloneMaintenanceMarginUnits,
+                    false);
+        }
+    }
 
     /** 组合保证金计算结果（最小整数结算单位）。 */
     public record PortfolioMarginSummary(
@@ -75,10 +103,24 @@ public final class OptionPortfolioMarginCalculator {
                                             leg.strikePrice(),
                                             shockedTime,
                                             shockedVol);
-                            if (leg.optionType() == OptionType.PUT) {
-                                scenarioOptPrice = Math.min(scenarioOptPrice, leg.strikePrice());
+                            if (leg.isInverse()) {
+                                // 币本位期权情景价 = USD 理论价 / shockedForward；Call 封顶 1.0 币
+                                double scenarioCoinPrice = scenarioOptPrice / shockedForward;
+                                if (leg.optionType() == OptionType.CALL) {
+                                    scenarioCoinPrice = Math.min(1.0, scenarioCoinPrice);
+                                }
+                                legPnl = leg.signedQuantity() * (scenarioCoinPrice - leg.markPrice());
+                            } else {
+                                if (leg.optionType() == OptionType.PUT) {
+                                    scenarioOptPrice = Math.min(scenarioOptPrice, leg.strikePrice());
+                                }
+                                legPnl = leg.signedQuantity() * (scenarioOptPrice - leg.markPrice());
                             }
-                            legPnl = leg.signedQuantity() * (scenarioOptPrice - leg.markPrice());
+                        } else if (leg.isInverse()) {
+                            // 币本位期货/永续对冲头寸：盈亏 = signedQuantity * (1/forward - 1/shockedForward)
+                            legPnl =
+                                    leg.signedQuantity()
+                                            * ((1.0 / leg.forwardPrice()) - (1.0 / shockedForward));
                         } else {
                             // 线性期货/永续对冲头寸：盈亏 = signedQuantity * (shockedForward - forwardPrice)
                             legPnl = leg.signedQuantity() * (shockedForward - leg.forwardPrice());

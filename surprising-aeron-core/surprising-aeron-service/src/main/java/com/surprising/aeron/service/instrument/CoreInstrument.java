@@ -281,6 +281,15 @@ public final class CoreInstrument {
         return configuration.settleAsset();
     }
 
+    /** 币本位（反向）期权：结算资产与标的资产相同且不同于计价资产（如 BTC-USD 合约以 BTC 结算）。 */
+    public boolean isInverseOption() {
+        return contractType().isOption()
+                && settleAsset() != null
+                && baseAsset() != null
+                && settleAsset().equalsIgnoreCase(baseAsset())
+                && !settleAsset().equalsIgnoreCase(quoteAsset());
+    }
+
     public long notionalMultiplierUnits() {
         return configuration.notionalMultiplierUnits();
     }
@@ -591,7 +600,13 @@ public final class CoreInstrument {
                     "risk limits are required only for derivative instruments");
             if (riskLimits != null) riskLimits = riskLimits.forProduct(contractType.productLine());
             if (contractType != ContractType.SPOT) quantityStepUnits = 1;
-            if (!contractType.isInverse()) {
+            boolean inverseOption =
+                    contractType.isOption()
+                            && settleAsset != null
+                            && baseAsset != null
+                            && settleAsset.equalsIgnoreCase(baseAsset)
+                            && !settleAsset.equalsIgnoreCase(quoteAsset);
+            if (!contractType.isInverse() && !inverseOption) {
                 priceTickUnits = 1;
                 settleScaleUnits = 1;
             }

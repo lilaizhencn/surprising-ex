@@ -181,6 +181,109 @@ public final class OptionStressMarginAndIvPricing {
         return new StressMarginResult(worstLoss, rawIm, rawMm);
     }
 
+    /** 币本位（反向）欧式期权理论价（以标的币计价：USD 理论价 / forward）。 */
+    public static double blackScholesInversePrice(
+            OptionType type, double forward, double strike, double timeYears, double vol) {
+        double usdPrice = blackScholesPrice(type, forward, strike, timeYears, vol);
+        double coinPrice = usdPrice / forward;
+        return type == OptionType.CALL ? Math.min(1.0, coinPrice) : coinPrice;
+    }
+
+    /** 由币本位权利金（标的币计价）反推隐含波动率。 */
+    public static double inverseImpliedVolatility(
+            OptionType type,
+            double forward,
+            double strike,
+            double timeYears,
+            double coinOptionPrice) {
+        CoreGuards.rejectIf(
+                forward <= 0.0 || coinOptionPrice <= 0.0,
+                "invalid inverse implied volatility input");
+        return impliedVolatility(type, forward, strike, timeYears, coinOptionPrice * forward);
+    }
+
+    /**
+     * 基于币本位期权盘口买卖一价（标的币计价）反推 Bid/Ask IV、Mark IV、币本位 MarkPrice 与币本位 Greeks。
+     * 行业标准币本位 Delta 需扣除权利金本身：{@code coinDelta = linearDelta - coinMarkPrice}。
+     */
+    public static BookOptionPricing priceInverseFromOrderBook(
+            OptionType type,
+            double forward,
+            double strike,
+            double timeYears,
+            double bestBidCoin,
+            double bestAskCoin) {
+        CoreGuards.rejectIf(
+                forward <= 0.0 || bestBidCoin <= 0.0 || bestAskCoin <= 0.0 || bestBidCoin > bestAskCoin,
+                "invalid inverse order book bid/ask");
+        BookOptionPricing linear =
+                priceFromOrderBook(
+                        type, forward, strike, timeYears, bestBidCoin * forward, bestAskCoin * forward);
+        double markCoin = Math.min(type == OptionType.CALL ? 1.0 : Double.MAX_VALUE, linear.markPrice() / forward);
+        double coinDelta = linear.delta() - markCoin;
+        double coinVega = linear.vega() / forward;
+        double coinTheta = linear.theta() / forward;
+        return new BookOptionPricing(
+                linear.bidIv(),
+                linear.askIv(),
+                linear.markIv(),
+                markCoin,
+                coinDelta,
+                linear.gamma(),
+                coinVega,
+                coinTheta);
+    }
+
+    /**
+     * 币本位（反向）卖方期权 20 情景压力网格保证金（结果以标的币为单位）：
+     * - 每情景期权币价 = {@code blackScholesPrice(shockedForward) / shockedForward}；
+     * - Short Inverse Call 保证金严格不超过 1.0 标的币；Short Inverse Put 在币本位下不设 1 币封顶。
+     */
+    public static StressMarginResult computeInverseShortStressMargin(
+            OptionType type,
+            double forward,
+            double strike,
+            double timeYears,
+            double markIv,
+            double markCoinPrice,
+            double imBufferRatio,
+            double mmBufferRatio) {
+        CoreGuards.rejectIf(
+                type == null
+                        || forward <= 0.0
+                        || strike <= 0.0
+                        || timeYears < 0.0
+                        || markIv < 0.0
+                        || markCoinPrice < 0.0
+                        || imBufferRatio < 1.0
+                        || mmBufferRatio < 1.0,
+                "invalid inverse stress margin input");
+        double worstScenarioCoinPrice = markCoinPrice;
+        for (double spotShock : SPOT_SHOCKS) {
+            double shockedForward = Math.max(1e-8, forward * (1.0 + spotShock));
+            for (double volShock : VOL_SHOCKS) {
+                double shockedVol = clamp(markIv + volShock, MIN_IV, MAX_IV);
+                for (double timeDecay : TIME_SHOCKS_YEARS) {
+                    double shockedTime = Math.max(0.0, timeYears - timeDecay);
+                    double scenarioCoinPrice =
+                            blackScholesInversePrice(
+                                    type, shockedForward, strike, shockedTime, shockedVol);
+                    if (scenarioCoinPrice > worstScenarioCoinPrice) {
+                        worstScenarioCoinPrice = scenarioCoinPrice;
+                    }
+                }
+            }
+        }
+        double worstLossCoin = Math.max(0.0, worstScenarioCoinPrice - markCoinPrice);
+        double rawMm = markCoinPrice + worstLossCoin * mmBufferRatio;
+        double rawIm = markCoinPrice + worstLossCoin * imBufferRatio;
+        if (type == OptionType.CALL) {
+            rawMm = Math.min(rawMm, 1.0);
+            rawIm = Math.min(rawIm, 1.0);
+        }
+        return new StressMarginResult(worstLossCoin, rawIm, rawMm);
+    }
+
     private static double normPdf(double x) {
         return Math.exp(-0.5 * x * x) / SQRT_2PI;
     }

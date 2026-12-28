@@ -114,11 +114,15 @@ public final class OptionQuoteService {
                 || mark.sameExpiryForwardPrice().compareTo(reference.sameExpiryForwardPrice()) != 0)
             throw unavailable();
         Long scale = instruments.scale(ProductLine.OPTION, instrument.quoteAsset()).orElse(null);
+        boolean inverseOption =
+                instrument.settleAssetId() == instrument.baseAssetId()
+                        && instrument.settleAssetId() != instrument.quoteAssetId();
+        boolean linearOption = instrument.settleAssetId() == instrument.quoteAssetId();
         if (scale == null
                 || !isPowerOfTen(scale)
                 || instrument.strikePriceUnits() == null
                 || instrument.strikePriceUnits() <= 0
-                || instrument.settleAssetId() != instrument.quoteAssetId()
+                || (!linearOption && !inverseOption)
                 || instrument.optionExerciseStyle() != OptionExerciseStyle.EUROPEAN
                 || instrument.settlementMethod() != ContractSettlementMethod.CASH)
             throw unavailable();
@@ -145,17 +149,34 @@ public final class OptionQuoteService {
                 BigDecimal.valueOf(instrument.strikePriceUnits()).divide(BigDecimal.valueOf(scale));
         double years =
                 Duration.between(now, instrument.expiryTime()).toMillis() / (365.0 * 86400 * 1000);
-        var greeks =
+        double forwardVal = mark.sameExpiryForwardPrice().doubleValue();
+        double markVal = mark.markPrice().doubleValue();
+        double usdPremium = inverseOption ? markVal * forwardVal : markVal;
+        var rawGreeks =
                 Black76Reference.infer(
                         instrument.optionType() == OptionType.CALL,
-                        mark.sameExpiryForwardPrice().doubleValue(),
+                        forwardVal,
                         strike.doubleValue(),
-                        mark.markPrice().doubleValue(),
+                        usdPremium,
                         years);
-        var intrinsic =
+        // 币本位期权 Delta 需扣除权利金本身（coinDelta = linearDelta - coinPremium），Vega/Theta 折算为币本位
+        var greeks =
+                inverseOption && rawGreeks != null && forwardVal > 0.0
+                        ? new Black76Reference.Greeks(
+                                rawGreeks.impliedVolatility(),
+                                rawGreeks.forwardDelta() - markVal,
+                                rawGreeks.forwardGamma(),
+                                rawGreeks.vegaPerVolPoint() / forwardVal,
+                                rawGreeks.thetaPerDay() / forwardVal)
+                        : rawGreeks;
+        var usdIntrinsic =
                 instrument.optionType() == OptionType.CALL
                         ? mark.indexPrice().subtract(strike).max(BigDecimal.ZERO)
                         : strike.subtract(mark.indexPrice()).max(BigDecimal.ZERO);
+        var intrinsic =
+                inverseOption && mark.indexPrice().signum() > 0
+                        ? usdIntrinsic.divide(mark.indexPrice(), 10, java.math.RoundingMode.DOWN)
+                        : usdIntrinsic;
         Instant validUntil = mark.eventTime().plus(MAX_AGE);
         if (index.eventTime().plus(MAX_AGE).isBefore(validUntil))
             validUntil = index.eventTime().plus(MAX_AGE);

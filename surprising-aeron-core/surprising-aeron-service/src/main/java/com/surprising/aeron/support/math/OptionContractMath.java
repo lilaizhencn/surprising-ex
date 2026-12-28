@@ -18,8 +18,28 @@ public final class OptionContractMath {
     public static final long DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM = 125_000L;
 
     /**
+     * 币本位（反向）期权单份/多份合约对应的结算币种名义数量（最小整数单位）：
+     * {@code floor(quantitySteps * notionalMultiplierUnits * settleScaleUnits / priceTickUnits)}。
+     * 当期权权利金为 1.0 币（即 {@code priceTicks = settleScaleUnits / priceTickUnits}）时与
+     * {@link #optionPremiumUnits} 完全一致。
+     */
+    public static long inverseCoinNotionalUnits(CoreInstrument instrument, long quantitySteps) {
+        CoreGuards.rejectIf(
+                !instrument.isInverseOption()
+                        || quantitySteps <= 0
+                        || instrument.priceTickUnits() <= 0
+                        || instrument.settleScaleUnits() <= 0,
+                "invalid inverse option coin notional input");
+        return big(quantitySteps)
+                .multiply(big(instrument.notionalMultiplierUnits()))
+                .multiply(big(instrument.settleScaleUnits()))
+                .divide(big(instrument.priceTickUnits()))
+                .longValueExact();
+    }
+
+    /**
      * 按标的价值计算期权手续费，并以权利金的一定比例封顶（行业标准：min(标的价值 * feeRate, 权利金 * capRate)），
-     * 防止深度虚值期权手续费高于权利金本身。
+     * 防止深度虚值期权手续费高于权利金本身。同时支持 U 本位线性期权与币本位反向期权。
      */
     public static long cappedOptionFeeUnits(
             CoreInstrument instrument,
@@ -38,7 +58,10 @@ public final class OptionContractMath {
                         || maxPremiumFeeRatePpm > 1_000_000L,
                 "invalid capped option fee input");
         if (feeRatePpm == 0) return 0;
-        long underlyingNotional = optionPremiumUnits(instrument, indexPriceTicks, quantitySteps);
+        long underlyingNotional =
+                instrument.isInverseOption()
+                        ? inverseCoinNotionalUnits(instrument, quantitySteps)
+                        : optionPremiumUnits(instrument, indexPriceTicks, quantitySteps);
         long premiumUnits = optionPremiumUnits(instrument, premiumPriceTicks, quantitySteps);
         long notionalFee = scalePpmCeiling(underlyingNotional, feeRatePpm);
         long premiumCap = scalePpmCeiling(premiumUnits, maxPremiumFeeRatePpm);
@@ -73,6 +96,17 @@ public final class OptionContractMath {
         long orderPremium =
                 optionPremiumUnits(instrument, effectivePremiumPriceTicks, quantitySteps);
         long marginLessPremium = Math.max(0, Math.subtractExact(positionMargin, orderPremium));
+        if (instrument.isInverseOption()) {
+            long coinNotional = inverseCoinNotionalUnits(instrument, quantitySteps);
+            long minimumOpenMargin =
+                    scalePpmCeiling(coinNotional, instrument.initialMarginRatePpm());
+            long required = Math.max(marginLessPremium, minimumOpenMargin);
+            if (instrument.optionType() == OptionType.CALL) {
+                long capLessPremium = Math.max(0, Math.subtractExact(coinNotional, orderPremium));
+                return Math.min(required, Math.max(capLessPremium, minimumOpenMargin));
+            }
+            return required;
+        }
         long minimumBaseTicks =
                 instrument.optionType() == OptionType.PUT
                         ? Math.min(indexPriceTicks, instrument.strikePriceTicks())
@@ -142,6 +176,14 @@ public final class OptionContractMath {
                 instrument.optionType() == OptionType.CALL
                         ? settlement.subtract(strike).max(BigInteger.ZERO)
                         : strike.subtract(settlement).max(BigInteger.ZERO);
+        if (instrument.isInverseOption()) {
+            // 币本位期权到期行权现金 = floor(intrinsicUsd / S * coinContractUnits)
+            return intrinsic
+                    .multiply(big(instrument.notionalMultiplierUnits()))
+                    .multiply(big(instrument.settleScaleUnits()))
+                    .divide(big(instrument.priceTickUnits()).multiply(settlement))
+                    .longValueExact();
+        }
         return intrinsic.multiply(big(instrument.notionalMultiplierUnits())).longValueExact();
     }
 
@@ -163,6 +205,16 @@ public final class OptionContractMath {
                 Math.max(
                         instrument.initialMarginRatePpm(),
                         Math.max(0, Math.subtractExact(initialMarginRatePpm, outOfMoneyRatePpm)));
+        if (instrument.isInverseOption()) {
+            long coinNotional = inverseCoinNotionalUnits(instrument, quantitySteps);
+            long risk = scalePpmSquaredCeiling(coinNotional, riskRatePpm, optionMarginFactorPpm);
+            long total = Math.addExact(premium, risk);
+            // 币本位卖 Call 最大亏损以 1 份标的币（coinNotional）封顶；卖 Put 在币本位下理论无上限
+            if (instrument.optionType() == OptionType.CALL) {
+                return Math.min(total, Math.max(premium, coinNotional));
+            }
+            return total;
+        }
         long riskTicks =
                 scalePpmSquaredCeiling(indexPriceTicks, riskRatePpm, optionMarginFactorPpm);
         if (instrument.optionType() == OptionType.PUT) {
@@ -190,6 +242,17 @@ public final class OptionContractMath {
         requireOptionRiskPrices(indexPriceTicks, forwardPriceTicks);
         long quantity = Math.absExact(signedQuantitySteps);
         long factor = bracket.optionMarginFactorPpm();
+        if (instrument.isInverseOption()) {
+            long coinNotional = inverseCoinNotionalUnits(instrument, quantity);
+            long markUnits = optionPremiumUnits(instrument, markPriceTicks, quantity);
+            long risk =
+                    scalePpmSquaredCeiling(coinNotional, maintenanceMarginRatePpm, factor);
+            long total = Math.addExact(markUnits, risk);
+            if (instrument.optionType() == OptionType.CALL && markUnits <= coinNotional) {
+                return Math.min(total, coinNotional);
+            }
+            return total;
+        }
         long baseRiskIndexTicks =
                 instrument.optionType() == OptionType.PUT
                         ? Math.min(indexPriceTicks, instrument.strikePriceTicks())

@@ -801,7 +801,7 @@ public final class TradingStateSnapshotCodec {
                         .bool(25, value.reduceOnlyEnabled())
                         .number(26, value.supportedOrderTypeMask())
                         .number(27, value.supportedTimeInForceMask());
-        if (value.contractType().isInverse())
+        if (value.contractType().isInverse() || value.isInverseOption())
             writer.number(7, value.priceTickUnits()).number(8, value.settleScaleUnits());
         if (productLine.isDeliveryProduct()) writer.number(13, value.expiryEpochMillis());
         if (productLine.isOptionProduct())
@@ -842,15 +842,25 @@ public final class TradingStateSnapshotCodec {
                                 r.number(19),
                                 r.list(20, item -> readCoreRiskLimitBracket(item, productLine)))
                         : null;
+        String baseAsset = r.text(3);
+        String quoteAsset = r.text(4);
+        String settleAsset = r.text(5);
+        boolean inverseScale =
+                contractType.isInverse()
+                        || (contractType.isOption()
+                                && settleAsset != null
+                                && baseAsset != null
+                                && settleAsset.equalsIgnoreCase(baseAsset)
+                                && !settleAsset.equalsIgnoreCase(quoteAsset));
         return new CoreInstrument(
                 r.text(1),
                 contractType,
-                r.text(3),
-                r.text(4),
-                r.text(5),
+                baseAsset,
+                quoteAsset,
+                settleAsset,
                 r.number(6),
-                contractType.isInverse() ? r.number(7) : 1,
-                contractType.isInverse() ? r.number(8) : 1,
+                inverseScale ? r.number(7) : 1,
+                inverseScale ? r.number(8) : 1,
                 risk,
                 r.number(11),
                 r.number(12),

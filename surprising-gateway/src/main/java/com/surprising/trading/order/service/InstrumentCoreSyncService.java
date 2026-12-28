@@ -190,10 +190,18 @@ public class InstrumentCoreSyncService {
         return command(value, properties.getRisk().protection());
     }
 
+    private static boolean isInverseOption(InstrumentResponse value) {
+        return value.contractType().isOption()
+                && value.settleAsset() != null
+                && value.baseAsset() != null
+                && value.settleAsset().equalsIgnoreCase(value.baseAsset())
+                && !value.settleAsset().equalsIgnoreCase(value.quoteAsset());
+    }
+
     private RegisterInstrumentCommand command(
             InstrumentResponse value, CoreOrderProtection protection) {
         long settleScale =
-                value.contractType().isInverse()
+                (value.contractType().isInverse() || isInverseOption(value))
                         ? cache.scale(line, value.settleAsset())
                                 .orElseThrow(() ->
                                         new IllegalStateException(
