@@ -12,7 +12,39 @@ public record CoreRuntimeConfiguration(
         int decoderCacheSlots,
         int laneInitialEntities,
         SnapshotLimits snapshot,
-        java.util.Set<Long> selfTradeAllowedUsers) {
+        java.util.Set<Long> selfTradeAllowedUsers,
+        SelfTradePreventionMode selfTradePreventionMode) {
+    /** 自成交防范模式；配置在 {@code selfTradeAllowedUsers} 中的做市白名单用户无条件豁免。 */
+    public enum SelfTradePreventionMode {
+        OFF,
+        CANCEL_RESTING,
+        CANCEL_AGGRESSOR,
+        CANCEL_BOTH
+    }
+
+    public CoreRuntimeConfiguration(
+            int laneCompletionSpins,
+            int maxPendingMatching,
+            int snapshotTimeoutSeconds,
+            int ownerInputBatchSize,
+            int ownerCommandWindow,
+            int decoderCacheSlots,
+            int laneInitialEntities,
+            SnapshotLimits snapshot,
+            java.util.Set<Long> selfTradeAllowedUsers) {
+        this(
+                laneCompletionSpins,
+                maxPendingMatching,
+                snapshotTimeoutSeconds,
+                ownerInputBatchSize,
+                ownerCommandWindow,
+                decoderCacheSlots,
+                laneInitialEntities,
+                snapshot,
+                selfTradeAllowedUsers,
+                SelfTradePreventionMode.CANCEL_RESTING);
+    }
+
     public CoreRuntimeConfiguration {
         requireRange("lane-completion-spins", laneCompletionSpins, 0, Integer.MAX_VALUE);
         requireRange("max-pending-matching", maxPendingMatching, 1, 1 << 20);
@@ -31,6 +63,10 @@ public record CoreRuntimeConfiguration(
                         : selfTradeAllowedUsers.stream()
                                 .filter(java.util.Objects::nonNull)
                                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        selfTradePreventionMode =
+                selfTradePreventionMode == null
+                        ? SelfTradePreventionMode.CANCEL_RESTING
+                        : selfTradePreventionMode;
     }
 
     private static void requireRange(String name, int value, int min, int max) {
@@ -53,7 +89,22 @@ public record CoreRuntimeConfiguration(
                 decoderCacheSlots,
                 laneInitialEntities,
                 snapshot,
-                users);
+                users,
+                selfTradePreventionMode);
+    }
+
+    public CoreRuntimeConfiguration withSelfTradePreventionMode(SelfTradePreventionMode mode) {
+        return new CoreRuntimeConfiguration(
+                laneCompletionSpins,
+                maxPendingMatching,
+                snapshotTimeoutSeconds,
+                ownerInputBatchSize,
+                ownerCommandWindow,
+                decoderCacheSlots,
+                laneInitialEntities,
+                snapshot,
+                selfTradeAllowedUsers,
+                mode);
     }
 
     /** 部署限制与协议硬上限分离，恢复器和编码器使用本次绑定的值。 */

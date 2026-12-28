@@ -191,22 +191,55 @@ public final class CoreContractMath {
 
     public static long feeDeltaUnits(
             CoreInstrument instrument, long priceTicks, long quantitySteps, long feeRatePpm) {
+        return feeDeltaUnits(instrument, priceTicks, quantitySteps, feeRatePpm, 0L);
+    }
+
+    public static long feeDeltaUnits(
+            CoreInstrument instrument,
+            long priceTicks,
+            long quantitySteps,
+            long feeRatePpm,
+            long indexPriceTicks) {
         if (feeRatePpm == 0) return 0;
+        long absoluteRate = Math.absExact(feeRatePpm);
+        long fee;
+        if (instrument.contractType().isOption()) {
+            if (indexPriceTicks > 0) {
+                fee =
+                        OptionContractMath.cappedOptionFeeUnits(
+                                instrument,
+                                indexPriceTicks,
+                                priceTicks,
+                                quantitySteps,
+                                absoluteRate,
+                                OptionContractMath.DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM);
+            } else {
+                long premium =
+                        OptionContractMath.optionPremiumUnits(
+                                instrument, priceTicks, quantitySteps);
+                long rawFee;
+                try {
+                    rawFee = divideCeiling(Math.multiplyExact(premium, absoluteRate), 1_000_000L);
+                } catch (ArithmeticException overflow) {
+                    rawFee = divideCeiling(big(premium).multiply(big(absoluteRate)), PPM);
+                }
+                long cap =
+                        scalePpmCeiling(
+                                premium, OptionContractMath.DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM);
+                fee = Math.min(rawFee, cap);
+            }
+            return feeRatePpm > 0 ? Math.negateExact(fee) : fee;
+        }
         long notional =
                 instrument.contractType() == ContractType.SPOT
                         ? spotQuoteUnits(instrument, priceTicks, quantitySteps)
-                        : instrument.contractType().isOption()
-                                ? OptionContractMath.optionPremiumUnits(
-                                        instrument, priceTicks, quantitySteps)
-                                : PerpetualContractMath.notionalUnits(
-                                        instrument.contractType(),
-                                        quantitySteps,
-                                        priceTicks,
-                                        instrument.notionalMultiplierUnits(),
-                                        instrument.priceTickUnits(),
-                                        instrument.settleScaleUnits());
-        long fee;
-        long absoluteRate = Math.absExact(feeRatePpm);
+                        : PerpetualContractMath.notionalUnits(
+                                instrument.contractType(),
+                                quantitySteps,
+                                priceTicks,
+                                instrument.notionalMultiplierUnits(),
+                                instrument.priceTickUnits(),
+                                instrument.settleScaleUnits());
         try {
             fee = divideCeiling(Math.multiplyExact(notional, absoluteRate), 1_000_000L);
         } catch (ArithmeticException overflow) {
@@ -334,7 +367,11 @@ public final class CoreContractMath {
             CoreInstrument instrument, ResolvedPlaceOrder order) {
         long feePerStep =
                 feeDeltaUnits(
-                        instrument, order.reservationPriceTicks(), 1, order.takerFeeRatePpm());
+                        instrument,
+                        order.reservationPriceTicks(),
+                        1,
+                        order.takerFeeRatePpm(),
+                        order.indexPriceTicks());
         long debitPerStep = Math.max(0, Math.negateExact(feePerStep));
         return Math.multiplyExact(debitPerStep, order.quantitySteps());
     }

@@ -664,7 +664,11 @@ public final class DerivativeTradeSettlementService {
                         instrument, order.side(), fillPriceTicks, fillQuantitySteps);
         long feeDelta =
                 CoreContractMath.feeDeltaUnits(
-                        instrument, fillPriceTicks, fillQuantitySteps, feeRatePpm);
+                        instrument,
+                        fillPriceTicks,
+                        fillQuantitySteps,
+                        feeRatePpm,
+                        riskMark == null ? 0L : riskMark.indexPriceTicks());
         long premiumDebit = Math.max(0, Math.negateExact(premiumDelta));
         long feeDebit = Math.max(0, Math.negateExact(feeDelta));
         long premiumMarginFunding =

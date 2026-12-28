@@ -825,7 +825,26 @@ public final class AccountBook implements AutoCloseable {
     }
 
     public boolean selfTradeAllowed(long userId) {
-        return configuration != null && configuration.selfTradeAllowedUsers().contains(userId);
+        if (configuration == null) return false;
+        if (configuration.selfTradeAllowedUsers().contains(userId)) {
+            return true;
+        }
+        return configuration.selfTradePreventionMode()
+                == com.surprising.aeron.config.CoreRuntimeConfiguration.SelfTradePreventionMode.OFF;
+    }
+
+    /**
+     * 返回指定用户适用的自成交防范模式。配置在 {@code selfTradeAllowedUsers} 中的做市白名单用户无条件返回 {@code OFF}。
+     */
+    public com.surprising.aeron.config.CoreRuntimeConfiguration.SelfTradePreventionMode
+            selfTradePreventionMode(long userId) {
+        if (configuration != null && configuration.selfTradeAllowedUsers().contains(userId)) {
+            return com.surprising.aeron.config.CoreRuntimeConfiguration.SelfTradePreventionMode.OFF;
+        }
+        return configuration == null
+                ? com.surprising.aeron.config.CoreRuntimeConfiguration.SelfTradePreventionMode
+                        .CANCEL_RESTING
+                : configuration.selfTradePreventionMode();
     }
 
     public boolean hasUnfinishedSettlementRing() {

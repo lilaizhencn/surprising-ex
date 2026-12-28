@@ -131,7 +131,8 @@ public final class ContractExpirySettlementService {
         private FinancialPhase financialPhase;
         private boolean budgetSufficient;
         private long requiredInsurance, nextOrderCursor;
-        private long clearing;
+        private long clawbackTotal, totalClawbackCapacity;
+        private long clearing, totalSettlementFees;
 
         private SettlementWork(
                 SettleInstrumentCommand command,
@@ -194,8 +195,10 @@ public final class ContractExpirySettlementService {
                 if (order != null) AccountBook.requireUserId(order.userId());
             prepared = null;
             clearing = 0;
+            totalSettlementFees = 0;
             budgetSufficient = false;
             requiredInsurance = nextOrderCursor = 0;
+            clawbackTotal = totalClawbackCapacity = 0;
             financialPhase = null;
             this.result = null;
             this.phase = selectedOrders.isEmpty() ? Phase.CANCEL_WAIT : Phase.CANCEL;
@@ -234,6 +237,8 @@ public final class ContractExpirySettlementService {
             indexedUserIds = null;
             users.clear();
             prepared = null;
+            clawbackTotal = totalClawbackCapacity = 0;
+            totalSettlementFees = 0;
             this.result = result;
             this.phase = Phase.DONE;
             return this;
@@ -250,6 +255,8 @@ public final class ContractExpirySettlementService {
             phase = Phase.DONE;
             users.clear();
             prepared = null;
+            clawbackTotal = totalClawbackCapacity = 0;
+            totalSettlementFees = 0;
         }
 
         static SettlementWork completed(
@@ -371,7 +378,18 @@ public final class ContractExpirySettlementService {
                                         users,
                                         symbolId,
                                         assetId);
-                case APPLY_WAIT -> clearing = applyLane(accountBook, prepared);
+                case APPLY_WAIT -> {
+                    clearing =
+                            applyLane(
+                                    accountBook, prepared, clawbackTotal, totalClawbackCapacity);
+                    totalSettlementFees = 0;
+                    if (prepared != null) {
+                        for (UserSettlement plan : prepared) {
+                            totalSettlementFees =
+                                    Math.addExact(totalSettlementFees, plan.settlementFee());
+                        }
+                    }
+                }
                 default ->
                         throw new IllegalStateException(
                                 "settlement lane operation outside dispatch phase");
@@ -410,32 +428,57 @@ public final class ContractExpirySettlementService {
             }
             if (financialPhase == FinancialPhase.INSURANCE) {
                 requiredInsurance = 0;
-                if (prepared != null)
-                    for (UserSettlement plan : prepared)
+                totalClawbackCapacity = 0;
+                clawbackTotal = 0;
+                if (prepared != null) {
+                    for (UserSettlement plan : prepared) {
                         requiredInsurance = Math.addExact(requiredInsurance, plan.insurance());
-                budgetSufficient = requiredInsurance <= ledger.insurance(assetId);
-                if (!budgetSufficient) {
-                    long cursor = command.cursorUserId();
-                    ledger.setLifecycleProgress(
-                            symbolId,
-                            new SystemFunds.LifecycleProgressRuntime(
-                                    command.settlementId(),
-                                    command.settlementPriceTicks(),
-                                    true,
-                                    0,
-                                    cursor,
-                                    requiredInsurance));
-                } else if (requiredInsurance != 0) {
-                    ledger.setInsurance(
-                            assetId,
-                            Math.subtractExact(ledger.insurance(assetId), requiredInsurance),
-                            ledger.insuranceDeficit(assetId));
+                        totalClawbackCapacity =
+                                Math.addExact(totalClawbackCapacity, plan.clawbackCap());
+                    }
+                }
+                long availableInsurance = ledger.insurance(assetId);
+                if (requiredInsurance <= availableInsurance) {
+                    budgetSufficient = true;
+                    if (requiredInsurance != 0) {
+                        ledger.setInsurance(
+                                assetId,
+                                Math.subtractExact(availableInsurance, requiredInsurance),
+                                ledger.insuranceDeficit(assetId));
+                    }
+                } else {
+                    long shortfall = Math.subtractExact(requiredInsurance, availableInsurance);
+                    if (totalClawbackCapacity >= shortfall) {
+                        // 保险基金不足时启用到期穿仓分摊（Socialized Loss / Clawback）：
+                        // 先耗尽可用保险基金，再按盈利占比从本页盈利对手盘扣减剩余缺口，确保合约不卡死且资金严格守恒。
+                        budgetSufficient = true;
+                        clawbackTotal = shortfall;
+                        if (availableInsurance != 0) {
+                            ledger.setInsurance(assetId, 0L, ledger.insuranceDeficit(assetId));
+                        }
+                    } else {
+                        budgetSufficient = false;
+                        long cursor = command.cursorUserId();
+                        ledger.setLifecycleProgress(
+                                symbolId,
+                                new SystemFunds.LifecycleProgressRuntime(
+                                        command.settlementId(),
+                                        command.settlementPriceTicks(),
+                                        true,
+                                        0,
+                                        cursor,
+                                        requiredInsurance));
+                    }
                 }
                 return;
             }
-            if (prepared != null && !prepared.isEmpty())
+            if (prepared != null && !prepared.isEmpty()) {
                 ledger.setClearingPnl(
                         assetId, Math.addExact(ledger.clearingPnl(assetId), clearing));
+                if (totalSettlementFees != 0) {
+                    ledger.setFee(assetId, Math.addExact(ledger.fee(assetId), totalSettlementFees));
+                }
+            }
             boolean complete = userPage.complete() || userPage.userIds().isEmpty();
             if (complete) ledger.setLifecycleSettlement(symbolId, command.settlementId());
             else
@@ -462,7 +505,9 @@ public final class ContractExpirySettlementService {
             long[] keys,
             Position[] positions,
             long clearing,
-            long insurance) {}
+            long insurance,
+            long clawbackCap,
+            long settlementFee) {}
 
     static List<UserSettlement> prepareLane(
             AccountBook accountBook,
@@ -485,7 +530,7 @@ public final class ContractExpirySettlementService {
             CoreGuards.rejectStateIf(balance == null, "settlement balance is missing");
             long available = balance.availableUnits();
             long locked = balance.lockedUnits();
-            long crossPnl = 0, crossMargin = 0, totalPnl = 0, insurance = 0;
+            long crossPnl = 0, crossMargin = 0, totalPnl = 0, insurance = 0, grossFee = 0;
             int index = 0;
             for (int positionIndex = 0; positionIndex < indexedKeys.size(); positionIndex++) {
                 long key = indexedKeys.get(positionIndex);
@@ -498,6 +543,14 @@ public final class ContractExpirySettlementService {
                                 position.entryPriceTicks(),
                                 command.settlementPriceTicks());
                 totalPnl = Math.addExact(totalPnl, pnl);
+                grossFee =
+                        Math.addExact(
+                                grossFee,
+                                computeExpirySettlementFee(
+                                        instrument,
+                                        Math.absExact(position.signedQuantitySteps()),
+                                        command.settlementPriceTicks(),
+                                        pnl));
                 long margin = position.positionMarginUnits();
                 locked = Math.subtractExact(locked, margin);
                 if (position.marginMode() == CoreMarginMode.CROSS) {
@@ -570,29 +623,148 @@ public final class ContractExpirySettlementService {
                 }
             }
             Math.incrementExact(accountBook.user(userId).revision());
+            long equityAvailable = Math.max(0, equity);
+            long collectedFee = Math.min(grossFee, equityAvailable);
+            long nextAvailable = Math.subtractExact(equityAvailable, collectedFee);
+            long clawbackCap =
+                    totalPnl > 0
+                            ? Math.min(Math.max(0L, Math.subtractExact(totalPnl, collectedFee)), nextAvailable)
+                            : 0L;
             plans.add(
                     new UserSettlement(
-                            new AccountBalance(userId, assetId, Math.max(0, equity), locked),
+                            new AccountBalance(userId, assetId, nextAvailable, locked),
                             keys,
                             positions,
                             Math.negateExact(totalPnl),
-                            insurance));
+                            insurance,
+                            clawbackCap,
+                            collectedFee));
         }
         return plans;
     }
 
-    static long applyLane(AccountBook accountBook, List<UserSettlement> plans) {
+    /** 计算交割/期权到期交割或行权手续费；虚值/平值期权（pnl==0）免收，实值期权按行权收益 12.5% 封顶。 */
+    private static long computeExpirySettlementFee(
+            CoreInstrument instrument, long absQuantitySteps, long settlementPriceTicks, long pnl) {
+        long feeRatePpm = instrument.takerFeeRatePpm();
+        if (feeRatePpm <= 0 || absQuantitySteps <= 0 || settlementPriceTicks <= 0) {
+            return 0L;
+        }
+        if (instrument.contractType().isOption()) {
+            if (pnl == 0) return 0L;
+            long absPnl = Math.absExact(pnl);
+            long rawFee =
+                    Math.absExact(
+                            com.surprising.aeron.support.math.CoreContractMath.feeDeltaUnits(
+                                    instrument,
+                                    settlementPriceTicks,
+                                    absQuantitySteps,
+                                    feeRatePpm));
+            long cap =
+                    Math.min(
+                            absPnl,
+                            java.math.BigInteger.valueOf(absPnl)
+                                    .multiply(
+                                            java.math.BigInteger.valueOf(
+                                                    com.surprising.aeron.support.math
+                                                            .OptionContractMath
+                                                            .DEFAULT_OPTION_FEE_PREMIUM_CAP_PPM))
+                                    .add(java.math.BigInteger.valueOf(999_999L))
+                                    .divide(java.math.BigInteger.valueOf(1_000_000L))
+                                    .longValueExact());
+            return Math.min(rawFee, cap);
+        }
+        return Math.absExact(
+                com.surprising.aeron.support.math.CoreContractMath.feeDeltaUnits(
+                        instrument, settlementPriceTicks, absQuantitySteps, feeRatePpm));
+    }
+
+    static long applyLane(
+            AccountBook accountBook,
+            List<UserSettlement> plans,
+            long clawbackTotal,
+            long totalClawbackCapacity) {
+        long[] clawbacks =
+                clawbackTotal > 0
+                        ? allocateClawback(plans, clawbackTotal, totalClawbackCapacity)
+                        : null;
         long clearing = 0;
-        for (UserSettlement plan : plans) {
+        for (int planIndex = 0; planIndex < plans.size(); planIndex++) {
+            UserSettlement plan = plans.get(planIndex);
             for (int index = 0; index < plan.keys().length; index++) {
                 if (plan.positions()[index] != null)
                     accountBook.replacePosition(plan.keys()[index], plan.positions()[index]);
             }
-            accountBook.replaceBalance(plan.balance());
-            accountBook.advanceUserRevision(plan.balance().userId());
+            AccountBalance balance = plan.balance();
+            long clawback = clawbacks == null ? 0L : clawbacks[planIndex];
+            if (clawback > 0) {
+                balance =
+                        new AccountBalance(
+                                balance.userId(),
+                                balance.assetId(),
+                                Math.subtractExact(balance.availableUnits(), clawback),
+                                balance.lockedUnits());
+            }
+            accountBook.replaceBalance(balance);
+            accountBook.advanceUserRevision(balance.userId());
             clearing = Math.addExact(clearing, plan.clearing());
         }
         return clearing;
+    }
+
+    /**
+     * 确定性最大余数法（Hamilton Method）按盈利能力比例分摊到期穿仓缺口：
+     * 不使用浮点运算，严格满足 sum(clawback) == clawbackTotal 且 0 <= clawback[i] <= clawbackCap[i]。
+     */
+    private static long[] allocateClawback(
+            List<UserSettlement> plans, long clawbackTotal, long totalClawbackCapacity) {
+        CoreGuards.rejectStateIf(
+                clawbackTotal <= 0 || totalClawbackCapacity < clawbackTotal,
+                "invalid expiry clawback allocation");
+        int n = plans.size();
+        long[] shares = new long[n];
+        java.math.BigInteger[] remainders = new java.math.BigInteger[n];
+        java.math.BigInteger totalBi = java.math.BigInteger.valueOf(clawbackTotal);
+        java.math.BigInteger capacityBi = java.math.BigInteger.valueOf(totalClawbackCapacity);
+        long assigned = 0;
+        for (int i = 0; i < n; i++) {
+            long cap = plans.get(i).clawbackCap();
+            if (cap <= 0) continue;
+            java.math.BigInteger[] qr =
+                    totalBi.multiply(java.math.BigInteger.valueOf(cap))
+                            .divideAndRemainder(capacityBi);
+            long base = Math.min(cap, qr[0].longValueExact());
+            shares[i] = base;
+            remainders[i] = qr[1];
+            assigned = Math.addExact(assigned, base);
+        }
+        long remaining = Math.subtractExact(clawbackTotal, assigned);
+        if (remaining > 0) {
+            Integer[] order = new Integer[n];
+            int eligible = 0;
+            for (int i = 0; i < n; i++) {
+                if (plans.get(i).clawbackCap() > shares[i]) {
+                    order[eligible++] = i;
+                }
+            }
+            Arrays.sort(
+                    order,
+                    0,
+                    eligible,
+                    (a, b) -> {
+                        int cmp = remainders[b].compareTo(remainders[a]);
+                        if (cmp != 0) return cmp;
+                        return Long.compare(
+                                plans.get(a).balance().userId(), plans.get(b).balance().userId());
+                    });
+            for (int k = 0; k < eligible && remaining > 0; k++) {
+                int idx = order[k];
+                shares[idx] = Math.incrementExact(shares[idx]);
+                remaining--;
+            }
+        }
+        CoreGuards.rejectStateIf(remaining != 0, "expiry clawback remainder was not allocated");
+        return shares;
     }
 
     static void cancelOrdersOnLane(AccountBook accountBook, Collection<CancellationOrder> orders) {

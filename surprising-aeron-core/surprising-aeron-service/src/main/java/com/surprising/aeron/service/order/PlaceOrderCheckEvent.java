@@ -154,7 +154,22 @@ public final class PlaceOrderCheckEvent extends OrderCheckEvent implements Accou
                                     orderId(),
                                     quantitySteps());
                 }
-                if (!accountBook.selfTradeAllowed(userId)) {
+                var stpMode = accountBook.selfTradePreventionMode(userId);
+                if (stpMode
+                        == com.surprising.aeron.config.CoreRuntimeConfiguration
+                                .SelfTradePreventionMode.CANCEL_AGGRESSOR) {
+                    if (lane.hasCrossingOppositeOrder(
+                            userId, symbolId, side(), matchingPriceTicks(), orderId(), orderId())) {
+                        throw new CoreStateRejectedException(
+                                "SELF_TRADE_PREVENTED",
+                                "incoming order rejected by self-trade prevention");
+                    }
+                } else if (stpMode
+                                == com.surprising.aeron.config.CoreRuntimeConfiguration
+                                        .SelfTradePreventionMode.CANCEL_RESTING
+                        || stpMode
+                                == com.surprising.aeron.config.CoreRuntimeConfiguration
+                                        .SelfTradePreventionMode.CANCEL_BOTH) {
                     closeCapacityCancellations =
                             lane.preMatchingCancellations(
                                     userId,

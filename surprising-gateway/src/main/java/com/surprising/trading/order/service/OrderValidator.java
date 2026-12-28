@@ -168,10 +168,24 @@ public class OrderValidator {
         return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
     }
 
+    /** 交割与期权到期前保护期（默认 10 分钟）：禁止开新仓，仅允许 reduceOnly 平仓单。 */
+    static final java.time.Duration PRE_EXPIRY_CLOSE_ONLY_WINDOW =
+            java.time.Duration.ofMinutes(10);
+
     private ValidationResult validateInstrumentTradingMode(
             PlaceOrderRequest request, InstrumentRule rule) {
         String status = rule.status();
         if ("TRADING".equals(status)) {
+            if (isInPreExpiryCloseOnlyWindow(rule, java.time.Instant.now())) {
+                if (request.reduceOnly()) {
+                    return ValidationResult.ok(
+                            rule.changeId(), rule.instrumentType(), rule.contractType());
+                }
+                return ValidationResult.reject(
+                        "instrument is in pre-expiry close-only window",
+                        rule.changeId(),
+                        rule.instrumentType());
+            }
             return ValidationResult.ok(rule.changeId(), rule.instrumentType(), rule.contractType());
         }
         if ("SETTLING".equals(status)) {
@@ -188,6 +202,16 @@ public class OrderValidator {
         }
         return ValidationResult.reject(
                 "instrument is not trading", rule.changeId(), rule.instrumentType());
+    }
+
+    static boolean isInPreExpiryCloseOnlyWindow(InstrumentRule rule, java.time.Instant now) {
+        if (rule == null || rule.expiryTime() == null || rule.contractType() == null) {
+            return false;
+        }
+        if (!rule.contractType().isDelivery() && !rule.contractType().isOption()) {
+            return false;
+        }
+        return !now.isBefore(rule.expiryTime().minus(PRE_EXPIRY_CLOSE_ONLY_WINDOW));
     }
 
     private ValidationResult validateMarket(PlaceOrderRequest request, InstrumentRule rule) {

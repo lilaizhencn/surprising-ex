@@ -348,6 +348,88 @@ class CoreDeliveryOptionFinancialMatrixTest {
         }
     }
 
+    /** 交割合约到期穿仓且保险基金不足时，先耗尽保险基金，再按最大余数法从本页盈利对手盘分摊剩余缺口，合约不卡死且全系统资金严格守恒。 */
+    @Test
+    void expiryBankruptcySocializesUncoveredShortfallAcrossProfitableWinners() {
+        Variant variant = VARIANTS.get(1); // LINEAR_DELIVERY:ISOLATED
+        TradingCoreState opening = fundedState(variant, USER_ID, 200);
+        opening = fundedState(opening, MAKER_ID, 200);
+        opening = fundedState(opening, SECOND_MAKER_ID, 20);
+        opening = addPosition(opening, USER_ID, variant.instrumentId(), 3, 100, 30, variant);
+        opening = addPosition(opening, MAKER_ID, variant.instrumentId(), 1, 100, 10, variant);
+        opening =
+                addPosition(
+                        opening, SECOND_MAKER_ID, variant.instrumentId(), -4, 100, 20, variant);
+        opening =
+                reducer.adjustInsuranceFund(
+                        opening,
+                        new com.surprising.aeron.protocol.CoreProtocolModels
+                                .AdjustInsuranceFundCommand(variant.settleAsset(), 5));
+        long beforeTotal = total(opening, variant.settleAsset());
+        assertThat(beforeTotal).isEqualTo(425);
+
+        var command = new SettleInstrumentCommand(703, variant.instrumentId(), 110);
+        var identities = new IdIndex();
+        try (var accountBook = SnapshotLoader.loadSnapshot(opening, identities)) {
+            var index = new ActiveOrderIndex(opening);
+            accountBook.bindLedgerPositionOwner();
+            var work =
+                    ContractExpirySettlementService.prepare(
+                            null,
+                            command,
+                            List.of(USER_ID, MAKER_ID, SECOND_MAKER_ID),
+                            index,
+                            accountBook,
+                            identities);
+            LedgerControlTestSupport.await(accountBook, work::poll);
+
+            assertThat(work.result().complete()).isTrue();
+            assertThat(work.result().requiredInsuranceUnits()).isZero();
+            TradingCoreState settled = LedgerControlTestSupport.commit(accountBook, identities, false);
+
+            // 穿仓缺口 20，保险基金支付 5，剩余 15 按 30:10 比例分摊：USER_ID 分摊 11（净得 +19），MAKER_ID 分摊 4（净得 +6）
+            assertThat(settled.users().get(USER_ID).balances().get("USDT").availableUnits())
+                    .isEqualTo(219);
+            assertThat(settled.users().get(USER_ID).balances().get("USDT").lockedUnits()).isZero();
+            assertThat(settled.users().get(MAKER_ID).balances().get("USDT").availableUnits())
+                    .isEqualTo(206);
+            assertThat(settled.users().get(MAKER_ID).balances().get("USDT").lockedUnits()).isZero();
+            assertThat(settled.users().get(SECOND_MAKER_ID).balances().get("USDT").availableUnits())
+                    .isZero();
+            assertThat(settled.users().get(SECOND_MAKER_ID).balances().get("USDT").lockedUnits())
+                    .isZero();
+            assertThat(settled.treasuryState().insuranceBalances()).doesNotContainKey("USDT");
+            assertThat(settled.treasuryState().insuranceDeficits()).doesNotContainKey("USDT");
+            assertThat(settled.treasuryState().clearingPnlBalances()).doesNotContainKey("USDT");
+            assertThat(total(settled, variant.settleAsset())).isEqualTo(beforeTotal);
+        }
+    }
+
+    /** 实值期权到期卖方穿仓且保险基金为 0 时，由盈利买方分摊缺口，保证期权正常交割不卡死且资金严格守恒。 */
+    @Test
+    void optionExpiryBankruptcySocializesDeficitFromInTheMoneyBuyerWhenInsuranceEmpty() {
+        Variant variant = VARIANTS.get(4); // OPTION:CALL:ITM (strike=100, settle=120)
+        TradingCoreState opening = fundedState(variant, USER_ID, 200);
+        opening = fundedState(opening, MAKER_ID, 20);
+        opening = addPosition(opening, USER_ID, variant.instrumentId(), 2, 10, 0, variant);
+        opening = addPosition(opening, MAKER_ID, variant.instrumentId(), -2, 10, 20, variant);
+        long beforeTotal = total(opening, variant.settleAsset());
+        assertThat(beforeTotal).isEqualTo(220);
+
+        var command = new SettleInstrumentCommand(704, variant.instrumentId(), 120);
+        TradingCoreState settled = reducer.settleInstrument(opening, command);
+
+        // 买方名义行权收益 +40，分摊卖方穿仓缺口 20 后净得 +20 -> 余额 220；卖方归零；系统总资金守恒 220
+        assertThat(settled.users().get(USER_ID).balances().get("USDT").availableUnits())
+                .isEqualTo(220);
+        assertThat(settled.users().get(MAKER_ID).balances().get("USDT").availableUnits()).isZero();
+        assertThat(settled.users().get(MAKER_ID).balances().get("USDT").lockedUnits()).isZero();
+        assertThat(settled.treasuryState().lifecycleProgress()).doesNotContainKey(variant.instrumentId());
+        assertThat(settled.treasuryState().insuranceBalances()).doesNotContainKey("USDT");
+        assertThat(settled.treasuryState().clearingPnlBalances()).doesNotContainKey("USDT");
+        assertThat(total(settled, variant.settleAsset())).isEqualTo(beforeTotal);
+    }
+
     /** 返回四种交割全仓/逐仓组合和六种看涨看跌实平虚值组合，供原账本到期测试使用。 */
     static java.util.stream.Stream<Variant> ledgerExpiryVariants() {
         return VARIANTS.stream();

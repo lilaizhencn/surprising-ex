@@ -53,6 +53,7 @@ public class InstrumentSnapshotRuleLookup {
                 value.maxNotionalUnits(),
                 value.notionalMultiplierUnits(),
                 value.maxLeveragePpm(),
-                value.initialMarginRatePpm());
+                value.initialMarginRatePpm(),
+                value.expiryTime());
     }
 }

@@ -59,6 +59,8 @@ public class LiquidationProperties {
     public static class Execution {
         private boolean enabled = true;
         private long liquidationFeeRatePpm = 3_000;
+        private boolean bookAuctionEnabled = true;
+        private long bookAuctionPriceBandBps = 200;
 
         public void setEnabled(boolean value) {
             enabled = value;
@@ -69,6 +71,17 @@ public class LiquidationProperties {
                     value < 0 || value > 1_000_000,
                     "liquidation-fee-rate-ppm must be in [0,1000000]");
             liquidationFeeRatePpm = value;
+        }
+
+        public void setBookAuctionEnabled(boolean value) {
+            bookAuctionEnabled = value;
+        }
+
+        public void setBookAuctionPriceBandBps(long value) {
+            Guards.rejectIf(
+                    value < 0 || value > 5_000,
+                    "book-auction-price-band-bps must be in [0,5000]");
+            bookAuctionPriceBandBps = value;
         }
     }
 }

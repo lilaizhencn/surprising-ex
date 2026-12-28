@@ -1,7 +1,10 @@
 package com.surprising.liquidation.provider.service;
 
 import com.surprising.aeron.client.AeronLifecycleRetry;
-import com.surprising.aeron.protocol.CoreProtocolModels.CoreLiquidationActionView;
+import com.surprising.aeron.protocol.CoreMessageType;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.PlaceOrderCommand;
+import com.surprising.aeron.protocol.TradingCommandCodec;
 import com.surprising.liquidation.api.model.*;
 import com.surprising.liquidation.api.model.LiquidationModels.*;
 import com.surprising.liquidation.provider.config.LiquidationProperties;
@@ -9,19 +12,43 @@ import com.surprising.liquidation.provider.model.CoreLiquidationProjection;
 import com.surprising.liquidation.provider.repository.CoreLiquidationProjectionRepository;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.model.StableOrderIdentity;
+import com.surprising.trading.order.service.OrderAeronGateway;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
-@RequiredArgsConstructor
+@Slf4j
 public class LiquidationService {
     private final LiquidationProperties properties;
     private final LiquidationAeronGateway aeron;
     private final CoreLiquidationProjectionRepository projections;
+    private final OrderAeronGateway orderAeron;
     private final AeronLifecycleRetry lifecycleRetry = AeronLifecycleRetry.shared();
     private long nextRiskScanAtNanos;
+
+    public LiquidationService(
+            LiquidationProperties properties,
+            LiquidationAeronGateway aeron,
+            CoreLiquidationProjectionRepository projections) {
+        this(properties, aeron, projections, null);
+    }
+
+    @Autowired
+    public LiquidationService(
+            LiquidationProperties properties,
+            LiquidationAeronGateway aeron,
+            CoreLiquidationProjectionRepository projections,
+            @Autowired(required = false) OrderAeronGateway orderAeron) {
+        this.properties = properties;
+        this.aeron = aeron;
+        this.projections = projections;
+        this.orderAeron = orderAeron;
+    }
 
     private final java.util.concurrent.atomic.AtomicBoolean working =
             new java.util.concurrent.atomic.AtomicBoolean();
@@ -65,6 +92,7 @@ public class LiquidationService {
                             properties.getCoordinator().getMaxWorkBytes());
             validateWork(work, cursor);
             if (work.actions().isEmpty()) break;
+            attemptBookAuctions(work.actions());
             var result = aeron.executeBatch(work, feeRatePpm, 0);
             offered = Math.addExact(offered, result.offeredActions());
             applied = Math.addExact(applied, result.appliedActions());
@@ -76,6 +104,73 @@ public class LiquidationService {
         }
         return new WorkCycle(
                 riskScanContinued, offered, applied, pending, obsolete, processedOrders);
+    }
+
+    /**
+     * 盘口 IOC 竞价清算（Liquidation Auction）：在场外按标记价兜底平仓前，先向真实盘口发送
+     * Reduce-Only IOC 限价单消化市场流动性；未成交部分随即由 Core 场外强平 + 保险基金 + ADL 兜底。
+     */
+    private void attemptBookAuctions(List<CoreLiquidationActionView> actions) {
+        if (!properties.getExecution().isBookAuctionEnabled() || orderAeron == null) {
+            return;
+        }
+        long bandBps = properties.getExecution().getBookAuctionPriceBandBps();
+        var productLine = properties.getProductLine();
+        for (CoreLiquidationActionView action : actions) {
+            if (!"PLANNED".equals(action.status())
+                    || action.closeQuantitySteps() <= 0
+                    || action.markPriceTicks() <= 0
+                    || action.signedQuantitySteps() == 0) {
+                continue;
+            }
+            CoreOrderSide side =
+                    action.signedQuantitySteps() > 0 ? CoreOrderSide.SELL : CoreOrderSide.BUY;
+            long limitPriceTicks =
+                    computeAuctionLimitPriceTicks(side, action.markPriceTicks(), bandBps);
+            String clientOrderId = "liq-ioc:" + action.liquidationId();
+            long orderId =
+                    StableOrderIdentity.orderId(productLine, action.userId(), clientOrderId);
+            UUID commandId =
+                    StableOrderIdentity.commandId(productLine, action.userId(), clientOrderId);
+            PlaceOrderCommand cmd =
+                    new PlaceOrderCommand(
+                            orderId,
+                            action.instrumentId(),
+                            side,
+                            limitPriceTicks,
+                            action.closeQuantitySteps(),
+                            true,
+                            action.marginMode(),
+                            action.positionSide(),
+                            CoreOrderType.LIMIT,
+                            CoreTimeInForce.IOC,
+                            false,
+                            clientOrderId);
+            try {
+                orderAeron.commandOutcome(
+                        CoreMessageType.PLACE_ORDER,
+                        commandId,
+                        action.userId(),
+                        TradingCommandCodec.encodePlaceOrder(cmd));
+            } catch (RuntimeException ex) {
+                log.debug(
+                        "Liquidation IOC book auction skipped/fallback to off-book: liqId={} err={}",
+                        action.liquidationId(),
+                        ex.getMessage());
+            }
+        }
+    }
+
+    static long computeAuctionLimitPriceTicks(
+            CoreOrderSide side, long markPriceTicks, long bandBps) {
+        Guards.rejectIf(markPriceTicks <= 0 || bandBps < 0, "invalid auction price input");
+        if (bandBps == 0) return markPriceTicks;
+        if (side == CoreOrderSide.SELL) {
+            long factor = Math.max(1L, 10_000L - bandBps);
+            return Math.max(1L, Math.multiplyExact(markPriceTicks, factor) / 10_000L);
+        }
+        long factor = Math.addExact(10_000L, bandBps);
+        return Math.max(1L, Math.addExact(Math.multiplyExact(markPriceTicks, factor), 9_999L) / 10_000L);
     }
 
     private static long deadline(long nowNanos, long delayMs) {

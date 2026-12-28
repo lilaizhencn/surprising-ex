@@ -117,6 +117,13 @@ public final class CoreConfigLoader {
         int snapshotMaxBytes = getInt("surprising.aeron.snapshot.max-bytes", 1_073_741_824);
         Set<Long> selfTradeUsers =
                 parseLongSet(getString("surprising.aeron.self-trade-allowed-users", null));
+        String stpModeRaw =
+                getString("surprising.aeron.self-trade-prevention-mode", "CANCEL_RESTING");
+        CoreRuntimeConfiguration.SelfTradePreventionMode stpMode =
+                CoreGuards.isBlank(stpModeRaw)
+                        ? CoreRuntimeConfiguration.SelfTradePreventionMode.CANCEL_RESTING
+                        : CoreRuntimeConfiguration.SelfTradePreventionMode.valueOf(
+                                stpModeRaw.trim().toUpperCase(Locale.ROOT));
         return new CoreRuntimeConfiguration(
                 laneCompletionSpins,
                 maxPendingMatching,
@@ -126,7 +133,8 @@ public final class CoreConfigLoader {
                 decoderCacheSlots,
                 laneInitialEntities,
                 new CoreRuntimeConfiguration.SnapshotLimits(snapshotMaxBytes),
-                selfTradeUsers);
+                selfTradeUsers,
+                stpMode);
     }
 
     public CoreTransportConfiguration transportConfiguration() {

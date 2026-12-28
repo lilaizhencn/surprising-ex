@@ -30,6 +30,10 @@ public class MarkPriceService {
     private final String nodeId;
     private final ConcurrentHashMap<String, IndexPriceEvent> indexPrices =
             new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, java.util.ArrayDeque<SettlementTwapCalculator.IndexSample>>
+            indexSampleHistory = new ConcurrentHashMap<>();
+    private static final Duration INDEX_HISTORY_RETENTION = Duration.ofMinutes(40);
+    private static final int MAX_INDEX_SAMPLES_PER_SYMBOL = 2_400;
     private final ConcurrentHashMap<String, PerpBookTickerEvent> bookTickers =
             new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, PerpTradeEvent> trades = new ConcurrentHashMap<>();
@@ -85,6 +89,74 @@ public class MarkPriceService {
         indexPrices.compute(
                 event.instrumentId(),
                 (ignored, current) -> current == null || newer(event, current) ? event : current);
+        if (event.indexPrice() != null
+                && event.indexPrice().signum() > 0
+                && event.eventTime() != null) {
+            recordIndexSample(event.instrumentId(), event.eventTime(), event.indexPrice());
+        }
+    }
+
+    private void recordIndexSample(String instrumentId, Instant sampleTime, BigDecimal indexPrice) {
+        java.util.ArrayDeque<SettlementTwapCalculator.IndexSample> deque =
+                indexSampleHistory.computeIfAbsent(instrumentId, ignored -> new java.util.ArrayDeque<>());
+        synchronized (deque) {
+            deque.addLast(new SettlementTwapCalculator.IndexSample(sampleTime, indexPrice));
+            Instant cutoff = sampleTime.minus(INDEX_HISTORY_RETENTION);
+            while (deque.size() > MAX_INDEX_SAMPLES_PER_SYMBOL
+                    || (!deque.isEmpty() && deque.peekFirst().sampleTime().isBefore(cutoff))) {
+                deque.removeFirst();
+            }
+        }
+    }
+
+    /** 基于近期缓存的指数样本计算 30 分钟到期 TWAP 结算价；样本不足或无历史时返回 empty，绝不伪造零值。 */
+    public java.util.Optional<SettlementTwapCalculator.TwapSettlementPrice> settlementTwap(
+            String instrumentId,
+            Instant expiryTime,
+            long quoteScaleUnits,
+            long priceTickUnits,
+            int priceScale) {
+        return settlementTwap(
+                instrumentId,
+                expiryTime,
+                quoteScaleUnits,
+                priceTickUnits,
+                priceScale,
+                SettlementTwapCalculator.DEFAULT_MIN_SAMPLES);
+    }
+
+    public java.util.Optional<SettlementTwapCalculator.TwapSettlementPrice> settlementTwap(
+            String instrumentId,
+            Instant expiryTime,
+            long quoteScaleUnits,
+            long priceTickUnits,
+            int priceScale,
+            int minSamples) {
+        if (Guards.isBlank(instrumentId) || expiryTime == null) {
+            return java.util.Optional.empty();
+        }
+        java.util.ArrayDeque<SettlementTwapCalculator.IndexSample> deque =
+                indexSampleHistory.get(instrumentId);
+        if (deque == null) {
+            return java.util.Optional.empty();
+        }
+        java.util.List<SettlementTwapCalculator.IndexSample> snapshot;
+        synchronized (deque) {
+            snapshot = java.util.List.copyOf(deque);
+        }
+        try {
+            return java.util.Optional.of(
+                    SettlementTwapCalculator.calculate(
+                            expiryTime,
+                            SettlementTwapCalculator.DEFAULT_WINDOW,
+                            minSamples,
+                            snapshot,
+                            quoteScaleUnits,
+                            priceTickUnits,
+                            priceScale));
+        } catch (IllegalStateException | IllegalArgumentException ex) {
+            return java.util.Optional.empty();
+        }
     }
 
     Set<String> indexSymbols() {

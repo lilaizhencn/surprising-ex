@@ -522,6 +522,31 @@ public final class AccountState {
         return com.surprising.aeron.support.collection.ImmutableLongArrayList.takeOwnership(ids);
     }
 
+    public boolean hasCrossingOppositeOrder(
+            long userId,
+            int symbolId,
+            com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide side,
+            long matchingPrice,
+            long excludedOrderId,
+            long newOrderId) {
+        assertOwner();
+        var active = orderCheckOrderIndex.activeOrderIdsByUser.get(userId);
+        if (active == null || active.isEmpty()) return false;
+        var iterator = active.iterator();
+        while (iterator.hasNext()) {
+            long id = iterator.nextValue();
+            if (id == excludedOrderId || id == newOrderId || pendingReservation(id)) continue;
+            Order order = orders.get(id);
+            if (order == null || order.symbolId() != symbolId || order.side() == side) continue;
+            boolean crosses =
+                    side == com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderSide.BUY
+                            ? matchingPrice >= order.priceTicks()
+                            : matchingPrice <= order.priceTicks();
+            if (crosses) return true;
+        }
+        return false;
+    }
+
     public OrderCheckSummary orderCheckSummary(
             int symbolId,
             long userId,

@@ -86,6 +86,55 @@ class InstrumentLifecycleServiceTest {
         verify(instrumentService, never()).closeForSettlement(1);
     }
 
+    @Test
+    void autoClosesSettlingContractWhenThirtyMinuteTwapIsReady() {
+        InstrumentStorageService storageService = mock(InstrumentStorageService.class);
+        InstrumentService instrumentService = mock(InstrumentService.class);
+        InstrumentLifecycleReadinessService readinessService =
+                mock(InstrumentLifecycleReadinessService.class);
+        com.surprising.price.mark.service.MarkPriceService markPriceService =
+                mock(com.surprising.price.mark.service.MarkPriceService.class);
+        InstrumentProperties properties = new InstrumentProperties();
+        InstrumentResponse settling = delivery("BTC-USDT-260327", InstrumentStatus.SETTLING);
+        when(storageService.expiringContractsDue(any(Instant.class), eq(100)))
+                .thenReturn(List.of());
+        when(storageService.settlingContractsDue(any(Instant.class), eq(100)))
+                .thenReturn(List.of(settling));
+        when(readinessService.isReady(ProductLine.LINEAR_DELIVERY, "1", 2L)).thenReturn(true);
+        var twap =
+                new com.surprising.price.mark.service.SettlementTwapCalculator.TwapSettlementPrice(
+                        new java.math.BigDecimal("50000.00"),
+                        50_000_000_000L,
+                        50_000_000L,
+                        60,
+                        settling.expiryTime().minusSeconds(1800),
+                        settling.expiryTime());
+        when(markPriceService.settlementTwap(
+                        eq("1"),
+                        eq(settling.expiryTime()),
+                        any(Long.class),
+                        eq(settling.priceTickUnits()),
+                        eq(settling.pricePrecision())))
+                .thenReturn(java.util.Optional.of(twap));
+
+        new InstrumentLifecycleService(
+                        storageService,
+                        instrumentService,
+                        readinessService,
+                        properties,
+                        markPriceService)
+                .advanceLifecycle();
+
+        verify(instrumentService)
+                .closeForSettlement(
+                        eq(1),
+                        eq(ProductLine.LINEAR_DELIVERY),
+                        eq(50_000_000L),
+                        eq(50_000_000_000L),
+                        eq("SYSTEM:TWAP_AUTO"),
+                        any(String.class));
+    }
+
     private InstrumentResponse delivery(String symbol, InstrumentStatus status) {
         return response(
                 symbol,
