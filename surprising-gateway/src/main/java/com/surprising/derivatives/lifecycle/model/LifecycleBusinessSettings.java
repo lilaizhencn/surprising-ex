@@ -43,6 +43,38 @@ public record LifecycleBusinessSettings(
             boolean bookAuctionEnabled,
             long bookAuctionPriceBandBps,
             long takeoverAccountUserId) {
+        @com.fasterxml.jackson.annotation.JsonCreator
+        public static Liquidation fromJson(
+                @com.fasterxml.jackson.annotation.JsonProperty("enabled") boolean enabled,
+                @com.fasterxml.jackson.annotation.JsonProperty("feeRatePpm") long feeRatePpm,
+                @com.fasterxml.jackson.annotation.JsonProperty("delayMs") long delayMs,
+                @com.fasterxml.jackson.annotation.JsonProperty("workBatchSize") int workBatchSize,
+                @com.fasterxml.jackson.annotation.JsonProperty("maxPagesPerRun") int maxPagesPerRun,
+                @com.fasterxml.jackson.annotation.JsonProperty("maxWorkBytes") int maxWorkBytes,
+                @com.fasterxml.jackson.annotation.JsonProperty(
+                                value = "bookAuctionEnabled",
+                                required = false)
+                        Boolean bookAuctionEnabled,
+                @com.fasterxml.jackson.annotation.JsonProperty(
+                                value = "bookAuctionPriceBandBps",
+                                required = false)
+                        Long bookAuctionPriceBandBps,
+                @com.fasterxml.jackson.annotation.JsonProperty(
+                                value = "takeoverAccountUserId",
+                                required = false)
+                        Long takeoverAccountUserId) {
+            return new Liquidation(
+                    enabled,
+                    feeRatePpm,
+                    delayMs,
+                    workBatchSize,
+                    maxPagesPerRun,
+                    maxWorkBytes,
+                    bookAuctionEnabled == null || bookAuctionEnabled,
+                    bookAuctionPriceBandBps == null ? 200L : bookAuctionPriceBandBps,
+                    takeoverAccountUserId == null ? 0L : takeoverAccountUserId);
+        }
+
         public Liquidation(
                 boolean enabled,
                 long feeRatePpm,
