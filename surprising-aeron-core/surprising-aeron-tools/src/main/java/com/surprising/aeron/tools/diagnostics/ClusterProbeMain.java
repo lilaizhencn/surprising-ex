@@ -29,27 +29,34 @@ public final class ClusterProbeMain {
         String mode = System.getProperty("surprising.aeron.probe-mode", "query");
         boolean queryOnly = "query".equalsIgnoreCase(mode);
         boolean metricsOnly = "metrics".equalsIgnoreCase(mode);
-        CoreGuards.rejectIf(!queryOnly && !metricsOnly, "probe-mode must be query or metrics");
-        long now = System.currentTimeMillis();
-        UUID commandId = UUID.randomUUID();
-        CoreMessageHeader header =
-                CoreMessageHeader.query(
-                        metricsOnly
-                                ? CoreMessageType.LANE_METRICS_QUERY
-                                : CoreMessageType.STATE_HASH_QUERY,
-                        commandId,
-                        productLine,
-                        CommandSource.OPERATIONS,
-                        sourceId,
-                        now,
-                        0,
-                        now,
-                        now);
-        CoreMessage message = new CoreMessage(header, CoreMessage.EMPTY_PAYLOAD);
-        try (SurprisingAeronClient client =
-                SurprisingAeronClient.connect(
-                        productLine, hostnames, egressHostname, Duration.ofSeconds(10))) {
-            var response = client.submit(message);
+        boolean statusOnly = "status".equalsIgnoreCase(mode);
+        CoreGuards.rejectIf(
+                !queryOnly && !metricsOnly && !statusOnly,
+                "probe-mode must be query, metrics, or status");
+        try (com.surprising.aeron.client.DirectQueryClient directClient =
+                new com.surprising.aeron.client.DirectQueryClient(
+                        productLine, hostnames, Duration.ofSeconds(10))) {
+            if (statusOnly) {
+                log.info("{}", directClient.probeStatus());
+                return;
+            }
+            long now = System.currentTimeMillis();
+            UUID commandId = UUID.randomUUID();
+            CoreMessageHeader header =
+                    CoreMessageHeader.query(
+                            metricsOnly
+                                    ? CoreMessageType.LANE_METRICS_QUERY
+                                    : CoreMessageType.STATE_HASH_QUERY,
+                            commandId,
+                            productLine,
+                            CommandSource.OPERATIONS,
+                            sourceId,
+                            now,
+                            0,
+                            now,
+                            now);
+            CoreMessage message = new CoreMessage(header, CoreMessage.EMPTY_PAYLOAD);
+            var response = directClient.query(message);
             if (metricsOnly) {
                 log.info(
                         "{}",

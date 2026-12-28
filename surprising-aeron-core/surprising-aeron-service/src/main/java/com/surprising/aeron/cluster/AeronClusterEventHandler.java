@@ -14,11 +14,12 @@ import io.aeron.cluster.codecs.CloseReason;
 import io.aeron.cluster.service.*;
 import io.aeron.logbuffer.Header;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import java.util.function.LongConsumer;
 import lombok.extern.slf4j.Slf4j;
 import org.agrona.DirectBuffer;
 import org.agrona.concurrent.*;
+import org.eclipse.collections.impl.map.mutable.primitive.LongObjectHashMap;
 
 /** Aeron Cluster 生命周期与交易命令内联推进器，在 Aeron 容器服务线程直接驱动命令生命周期。 */
 @Slf4j
@@ -43,7 +44,23 @@ public final class AeronClusterEventHandler implements ClusteredService {
     private long ownerEpoch;
     private final CoreMessageDecoder messageDecoder;
     private final CommandFingerprint.Calculator fingerprints = new CommandFingerprint.Calculator();
-    private Cluster cluster;
+    private volatile Cluster cluster;
+    private volatile Cluster.Role currentRole = Cluster.Role.FOLLOWER;
+    private volatile long lastLogPosition;
+    private volatile long replayedMessages;
+    private final ConcurrentLinkedQueue<DirectQueryTask> directQueryQueue =
+            new ConcurrentLinkedQueue<>();
+    private final LongObjectHashMap<CompletableFuture<CoreResponse>> directQueryCallbacks =
+            new LongObjectHashMap<>();
+    private long nextDirectSessionId;
+
+    public static final class NotLeaderException extends IllegalStateException {
+        public NotLeaderException(String message) {
+            super(message);
+        }
+    }
+
+    private record DirectQueryTask(CoreMessage message, CompletableFuture<CoreResponse> future) {}
     private final List<ClusterRoleChangeListener> roleChangeListeners;
 
     public AeronClusterEventHandler(
@@ -159,6 +176,9 @@ public final class AeronClusterEventHandler implements ClusteredService {
         messageDecoder.reset();
         egress.start(cluster);
         logContext = new OwnerLogContext(cluster.role(), cluster.time(), cluster.logPosition());
+        currentRole = cluster.role();
+        lastLogPosition = cluster.logPosition();
+        replayedMessages = 0L;
         coreOwner.start(logContext);
         var recovery = readSnapshot(snapshot, cluster);
         if (recovery != null) coreOwner.restoreSnapshot(recovery);
@@ -187,11 +207,21 @@ public final class AeronClusterEventHandler implements ClusteredService {
         try {
             // TransportSession.close() 只记下请求， 这里在 Cluster 回调线程中真正关闭 Aeron ClientSession，再处理新消息。
             egress.flushSessionClosures();
+            lastLogPosition = header.position();
+            if (session == null || currentRole != Cluster.Role.LEADER) {
+                replayedMessages++;
+            }
             CoreMessage command;
             try {
                 command = messageDecoder.decodeBorrowed(buffer, offset, length);
             } catch (IllegalArgumentException invalid) {
                 // 非法帧直接丢弃，不进入 Owner 命令队列。
+                return;
+            }
+            // 重放历史日志或非 Leader 阶段跳过历史只读 QUERY，避免重放时无意义查内存和编码响应。
+            if (command.header().kind() == WireMessageKind.QUERY
+                    && (session == null || currentRole != Cluster.Role.LEADER)) {
+                command.releaseDecoderSlot();
                 return;
             }
             // 只有业务命令才计算指纹，用于命令幂等/冲突识别。
@@ -297,11 +327,12 @@ public final class AeronClusterEventHandler implements ClusteredService {
     public int doBackgroundWork(long nowNs) {
         checkFailure();
         try {
+            int directWork = drainDirectQueries();
             if (!DUTY_CYCLE_METRICS) {
-                return drainResponses();
+                return directWork + drainResponses();
             }
             long startedNs = System.nanoTime();
-            int work = drainResponses();
+            int work = directWork + drainResponses();
             long finishedNs = System.nanoTime();
             if (dutyWindowStartNs == 0L) dutyWindowStartNs = startedNs;
             if (work > 0) {
@@ -349,6 +380,10 @@ public final class AeronClusterEventHandler implements ClusteredService {
 
     public void onRoleChange(Cluster.Role role, long nextEpoch) {
         checkFailure();
+        currentRole = role;
+        if (role != Cluster.Role.LEADER) {
+            failDirectQueries(new NotLeaderException("Core role changed to " + role));
+        }
         if (started) coreOwner.finishCommands();
         if (logContext != null) logContext.role(role);
         ownerEpoch = nextEpoch;
@@ -421,9 +456,82 @@ public final class AeronClusterEventHandler implements ClusteredService {
         } catch (Throwable fatal) {
             if (failure == null) failure = fatal;
         } finally {
+            started = false;
+            currentRole = Cluster.Role.FOLLOWER;
+            failDirectQueries(new NotLeaderException("Core cluster terminated"));
             input.discard();
             egress.clear();
             cluster = null;
+        }
+    }
+
+    public String statusSummary() {
+        return "role="
+                + currentRole
+                + " started="
+                + started
+                + " logPosition="
+                + lastLogPosition
+                + " replayedMessages="
+                + replayedMessages;
+    }
+
+    public CompletableFuture<CoreResponse> submitDirectQuery(CoreMessage message) {
+        CompletableFuture<CoreResponse> future = new CompletableFuture<>();
+        if (!started || currentRole != Cluster.Role.LEADER) {
+            future.completeExceptionally(
+                    new NotLeaderException("Core is not LEADER: role=" + currentRole));
+            return future;
+        }
+        directQueryQueue.offer(new DirectQueryTask(message, future));
+        return future;
+    }
+
+    private int drainDirectQueries() {
+        if (directQueryQueue.isEmpty()) return 0;
+        Cluster activeCluster = this.cluster;
+        if (!started || activeCluster == null || currentRole != Cluster.Role.LEADER) {
+            DirectQueryTask task;
+            int rejected = 0;
+            while ((task = directQueryQueue.poll()) != null) {
+                task.future()
+                        .completeExceptionally(
+                                new NotLeaderException("Core is not LEADER: role=" + currentRole));
+                rejected++;
+            }
+            return rejected;
+        }
+        int processed = 0;
+        long now = activeCluster.time();
+        long pos = Math.max(lastLogPosition, activeCluster.logPosition());
+        while (processed < 64) {
+            DirectQueryTask task = directQueryQueue.poll();
+            if (task == null) break;
+            long directSessionId = -Math.incrementExact(nextDirectSessionId);
+            nextDirectSessionId = Math.incrementExact(nextDirectSessionId);
+            directQueryCallbacks.put(directSessionId, task.future());
+            try {
+                enqueue(task.message(), directSessionId, now, pos, null);
+            } catch (RuntimeException | Error ex) {
+                CompletableFuture<CoreResponse> removed =
+                        directQueryCallbacks.remove(directSessionId);
+                if (removed != null) removed.completeExceptionally(ex);
+                throw ex;
+            }
+            processed++;
+        }
+        if (processed > 0) pollCommands();
+        return processed;
+    }
+
+    private void failDirectQueries(Throwable cause) {
+        DirectQueryTask task;
+        while ((task = directQueryQueue.poll()) != null) {
+            task.future().completeExceptionally(cause);
+        }
+        if (!directQueryCallbacks.isEmpty()) {
+            directQueryCallbacks.forEachValue(future -> future.completeExceptionally(cause));
+            directQueryCallbacks.clear();
         }
     }
 
@@ -436,6 +544,21 @@ public final class AeronClusterEventHandler implements ClusteredService {
             CoreMessageHeader header,
             CoreResponse response,
             long committedSequence) {
+        if (sessionId < 0) {
+            CompletableFuture<CoreResponse> callback = directQueryCallbacks.remove(sessionId);
+            if (callback != null) {
+                CoreResponse detached =
+                        new CoreResponse(
+                                response.status(),
+                                response.commandStatus(),
+                                response.resultCode(),
+                                committedSequence,
+                                response.appliedCommandCount(),
+                                response.data());
+                callback.complete(detached);
+            }
+            return;
+        }
         egress.publishResponse(
                 coreOwner, sessionId, header, response, committedSequence, ownerEpoch);
     }

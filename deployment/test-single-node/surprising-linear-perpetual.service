@@ -10,8 +10,8 @@ WorkingDirectory=/opt/surprising-ex
 EnvironmentFile=/etc/surprising/linear-perpetual.env
 ExecStart=/opt/surprising-ex/scripts/linear-perpetual-single-node.sh up
 ExecStop=/opt/surprising-ex/scripts/linear-perpetual-single-node.sh down
-TimeoutStartSec=900
-TimeoutStopSec=60
+TimeoutStartSec=infinity
+TimeoutStopSec=90
 
 [Install]
 WantedBy=multi-user.target

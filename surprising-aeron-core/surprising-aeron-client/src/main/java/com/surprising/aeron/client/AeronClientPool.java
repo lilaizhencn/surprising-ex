@@ -68,6 +68,8 @@ public final class AeronClientPool implements AutoCloseable {
     private final String sourceEpoch;
     final AeronClientCapacity capacity;
     final SessionFactory sessionFactory;
+    private final DirectQueryClient directQueryClient;
+    private final ExecutorService directQueryExecutor;
     final AeronAgentLane[] commandAgents;
     final AeronAgentLane reservedControlAgent;
     final AeronEgressDispatcher egressDispatcher;
@@ -237,7 +239,15 @@ public final class AeronClientPool implements AutoCloseable {
         this.ownsMediaDriver = borrowedDriver == null;
         this.mediaDriver.set(borrowedDriver);
         this.sessionFactory = sessionFactory == null ? this::openSession : sessionFactory;
-        if (sessionFactory == null) sharedMediaDriver();
+        if (sessionFactory == null) {
+            sharedMediaDriver();
+            this.directQueryClient =
+                    new DirectQueryClient(productLine, this.hostnames, responseTimeout);
+            this.directQueryExecutor = Executors.newVirtualThreadPerTaskExecutor();
+        } else {
+            this.directQueryClient = null;
+            this.directQueryExecutor = null;
+        }
         this.commandAgents = new AeronAgentLane[capacity.commandSessions()];
         for (int i = 0; i < commandAgents.length; i++) {
             commandAgents[i] =
@@ -474,6 +484,27 @@ public final class AeronClientPool implements AutoCloseable {
         if (closed.get())
             return CompletableFuture.failedFuture(
                     new IllegalStateException("Aeron client pool is closed"));
+        if (directQueryClient != null) {
+            Objects.requireNonNull(type, "type");
+            UUID effectiveQueryId = Objects.requireNonNull(queryId, "queryId");
+            byte[] effectivePayload = payload == null ? CoreMessage.EMPTY_PAYLOAD : payload;
+            long now = System.currentTimeMillis();
+            CoreMessage message =
+                    new CoreMessage(
+                            CoreMessageHeader.query(
+                                    type,
+                                    effectiveQueryId,
+                                    productLine,
+                                    CoreProtocolModels.CommandSource.GATEWAY,
+                                    0L,
+                                    0L,
+                                    userId,
+                                    now,
+                                    0L),
+                            effectivePayload);
+            return CompletableFuture.supplyAsync(
+                    () -> directQueryClient.query(message), directQueryExecutor);
+        }
         return switch (CoreQueryClass.classify(type)) {
             case RESERVED_CONTROL -> controlQueryAsync(type, queryId, userId, payload);
             case ORDINARY_READ ->
@@ -487,6 +518,9 @@ public final class AeronClientPool implements AutoCloseable {
         CoreGuards.rejectIf(
                 message.header().productLine() != productLine,
                 "client pool and prepared message product line differ");
+        if (message.header().kind() == WireMessageKind.QUERY && directQueryClient != null) {
+            return directQueryClient.query(message);
+        }
         AeronPoolRequest request;
         AeronAgentLane lane;
         boolean commandRequest;
@@ -549,6 +583,8 @@ public final class AeronClientPool implements AutoCloseable {
     @Override
     public synchronized void close() {
         boolean firstClose = closed.compareAndSet(false, true);
+        if (directQueryClient != null) directQueryClient.close();
+        if (directQueryExecutor != null) directQueryExecutor.shutdownNow();
         if (!firstClose && !egressDispatcher.isAlive() && mediaDriver.get() == null) return;
         RuntimeException failure = egressDispatcher.stop();
         if (failure != null) throw failure;

@@ -92,8 +92,11 @@ public final class AeronCoreLifecycle {
             if (serviceIdleStrategy != null)
                 serviceContext.idleStrategySupplier(serviceIdleStrategy);
             try (ClusteredServiceContainer ignoredContainer =
-                    ClusteredServiceContainer.launch(
-                            serviceContext.terminationHook(barrier::signalAll))) {
+                            ClusteredServiceContainer.launch(
+                                    serviceContext.terminationHook(barrier::signalAll));
+                    com.surprising.aeron.cluster.CoreDirectQueryServer ignoredDirectQuery =
+                            com.surprising.aeron.cluster.CoreDirectQueryServer.start(
+                                    topology, clusteredService)) {
                 log.info(
                         "Aeron core started productLine={} nodeId={} clusterId={} host={}",
                         topology.productLine(),
@@ -101,6 +104,8 @@ public final class AeronCoreLifecycle {
                         topology.clusterId(),
                         topology.hostname());
                 barrier.await();
+            } catch (java.io.IOException io) {
+                throw new java.io.UncheckedIOException("Failed to start CoreDirectQueryServer", io);
             }
         }
     }

@@ -14,8 +14,13 @@ public final class ProductLineClusterLayout {
     private static final int MEMBER_FACING_OFFSET = 3;
     private static final int LOG_OFFSET = 4;
     private static final int TRANSFER_OFFSET = 5;
+    public static final int DIRECT_QUERY_OFFSET = 6;
 
     private ProductLineClusterLayout() {}
+
+    public static int directQueryPort(ProductLine productLine, int memberId) {
+        return port(productLine, memberId, DIRECT_QUERY_OFFSET);
+    }
 
     public static int clusterId(ProductLine productLine) {
         return 100 + Objects.requireNonNull(productLine, "productLine").ordinal();

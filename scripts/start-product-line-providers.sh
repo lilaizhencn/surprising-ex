@@ -546,18 +546,47 @@ if [[ "$REALTIME_ENABLED" == true ]]; then
       -Dsurprising.aeron.core.threading-mode="$AERON_THREADING_MODE" \
       -jar "$(jar_path core)"
   done
-  local deadline=$((SECONDS + SERVICE_HEALTH_TIMEOUT_SECONDS))
+  local stall_timeout="${CORE_STALL_TIMEOUT_SECONDS:-180}"
+  local stall_deadline=$((SECONDS + stall_timeout))
+  local last_progress=""
+  local status_out=""
   java_args_for core-probe
-  until "${COMMON_ENV[@]}" "$JAVA_HOME/bin/java" "${JVM_ARGS[@]}" \
-    -Dsurprising.aeron.product-line="$PRODUCT_LINE" \
-    -Dsurprising.aeron.hostnames="$AERON_CLUSTER_HOSTNAMES" \
-    -Dsurprising.aeron.egress-hostname="$AERON_EGRESS_HOSTNAME" \
-    -Dsurprising.aeron.probe-mode=query -Dsurprising.aeron.source-id=910001 \
-    -cp "$(jar_path tools)" com.surprising.aeron.tools.diagnostics.ClusterProbeMain >"$LOG_DIR/core-probe.log" 2>&1; do
+  while true; do
     for ((node = 0; node < member_count; node++)); do
       verify_owned_process "core-node$node" >/dev/null || fail "Aeron Core exited during readiness probe log=$LOG_DIR/core-node$node.log"
     done
-    (( SECONDS < deadline )) || fail "Aeron Core readiness timeout log=$LOG_DIR/core-probe.log"
+    status_out="$("${COMMON_ENV[@]}" "$JAVA_HOME/bin/java" "${JVM_ARGS[@]}" \
+      -Dsurprising.aeron.product-line="$PRODUCT_LINE" \
+      -Dsurprising.aeron.hostnames="$AERON_CLUSTER_HOSTNAMES" \
+      -Dsurprising.aeron.egress-hostname="$AERON_EGRESS_HOSTNAME" \
+      -Dsurprising.aeron.probe-mode=status -Dsurprising.aeron.source-id=910001 \
+      -cp "$(jar_path tools)" com.surprising.aeron.tools.diagnostics.ClusterProbeMain 2>/dev/null || true)"
+    if [[ "$status_out" == *"role=LEADER"* && "$status_out" == *"started=true"* ]]; then
+      if "${COMMON_ENV[@]}" "$JAVA_HOME/bin/java" "${JVM_ARGS[@]}" \
+        -Dsurprising.aeron.product-line="$PRODUCT_LINE" \
+        -Dsurprising.aeron.hostnames="$AERON_CLUSTER_HOSTNAMES" \
+        -Dsurprising.aeron.egress-hostname="$AERON_EGRESS_HOSTNAME" \
+        -Dsurprising.aeron.probe-mode=query -Dsurprising.aeron.source-id=910001 \
+        -cp "$(jar_path tools)" com.surprising.aeron.tools.diagnostics.ClusterProbeMain >"$LOG_DIR/core-probe.log" 2>&1; then
+        break
+      fi
+    fi
+    # 基于进度的活性检测：只要重放位点/消息数或进程 CPU 时间持续前进，就重置停滞计时器，绝不误杀正常恢复。
+    local progress_sig=""
+    if [[ "$status_out" == *"logPosition="* ]]; then
+      progress_sig="$(printf '%s' "$status_out" | grep -oE 'role=[^ ]+ started=[^ ]+ logPosition=[0-9]+ replayedMessages=[0-9]+' | tail -n 1 || true)"
+    elif [[ -f "$PID_DIR/core-node0.pid" ]]; then
+      local cpid
+      cpid="$(<"$PID_DIR/core-node0.pid")"
+      if [[ -r "/proc/$cpid/stat" ]]; then
+        progress_sig="cpu:$(awk '{print $14+$15}' "/proc/$cpid/stat" 2>/dev/null || true)"
+      fi
+    fi
+    if [[ -n "$progress_sig" && "$progress_sig" != "$last_progress" ]]; then
+      last_progress="$progress_sig"
+      stall_deadline=$((SECONDS + stall_timeout))
+    fi
+    (( SECONDS < stall_deadline )) || fail "Aeron Core stalled during recovery (no progress for ${stall_timeout}s) last=$last_progress log=$LOG_DIR/core-probe.log"
     sleep 2
   done
   if [[ -n "${CORE_EXPECTED_STATE_HASH:-}" ]]; then
@@ -611,6 +640,21 @@ stop_processes() {
     kill -0 "$pid" 2>/dev/null && kill -TERM "$pid" 2>/dev/null || true
     deadline=$((SECONDS + 120))
     while kill -0 "$pid" 2>/dev/null && (( SECONDS < deadline )); do sleep 1; done
+  fi
+  # 优雅停机前对存活的 Core 触发一次快照，清空尾日志，确保下次重启秒级恢复。
+  if [[ "${SKIP_PRE_STOP_SNAPSHOT:-false}" != true && -f "$PID_DIR/core-node0.pid" ]]; then
+    pid="$(<"$PID_DIR/core-node0.pid")"
+    if kill -0 "$pid" 2>/dev/null && [[ -f "$(jar_path core)" ]]; then
+      timeout 30 "$JAVA_HOME/bin/java" -Xms64m -Xmx128m \
+        -Dsurprising.aeron.product-line="$PRODUCT_LINE" \
+        -Dsurprising.aeron.node-id=0 \
+        -Dsurprising.aeron.hostnames="$AERON_CLUSTER_HOSTNAMES" \
+        -Dsurprising.aeron.data-dir="$RUN_DIR/aeron" \
+        -Dsurprising.aeron.retention.take-snapshot=true \
+        -Dsurprising.aeron.retention.retain-snapshots=2 \
+        -cp "$(jar_path core)" com.surprising.aeron.retention.ArchiveHistoryRetentionMain \
+        >/dev/null 2>&1 || true
+    fi
   fi
   for pid_file in "$PID_DIR"/*.pid; do
     [[ -e "$pid_file" ]] || continue
