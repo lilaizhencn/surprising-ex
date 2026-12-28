@@ -27,16 +27,13 @@ public class LiquidationRuntimeConfigService {
         coordinator.put("riskScanEnabled", scan.enabled());
         coordinator.put("riskScanDelayMs", scan.scanDelayMs());
         coordinator.put("riskScanBatchSize", scan.scanBatchSize());
-        return saved.responseEnvelope(
-                Map.of(
-                        "execution",
-                        Map.of(
-                                "enabled",
-                                value.enabled(),
-                                "liquidationFeeRatePpm",
-                                value.feeRatePpm()),
-                        "coordinator",
-                        coordinator));
+        Map<String, Object> execution = new LinkedHashMap<>();
+        execution.put("enabled", value.enabled());
+        execution.put("liquidationFeeRatePpm", value.feeRatePpm());
+        execution.put("bookAuctionEnabled", value.bookAuctionEnabled());
+        execution.put("bookAuctionPriceBandBps", value.bookAuctionPriceBandBps());
+        execution.put("takeoverAccountUserId", value.takeoverAccountUserId());
+        return saved.responseEnvelope(Map.of("execution", execution, "coordinator", coordinator));
     }
 
     public Map<String, Object> update(
@@ -49,6 +46,34 @@ public class LiquidationRuntimeConfigService {
             Integer maxPagesPerRun,
             Integer maxWorkBytes,
             String reason) {
+        return update(
+                admin,
+                expectedVersion,
+                enabled,
+                feeRatePpm,
+                delayMs,
+                workBatchSize,
+                maxPagesPerRun,
+                maxWorkBytes,
+                null,
+                null,
+                null,
+                reason);
+    }
+
+    public Map<String, Object> update(
+            String admin,
+            long expectedVersion,
+            Boolean enabled,
+            Long feeRatePpm,
+            Long delayMs,
+            Integer workBatchSize,
+            Integer maxPagesPerRun,
+            Integer maxWorkBytes,
+            Boolean bookAuctionEnabled,
+            Long bookAuctionPriceBandBps,
+            Long takeoverAccountUserId,
+            String reason) {
         var all = settings.current().settings();
         var old = all.liquidation();
         var next =
@@ -58,7 +83,13 @@ public class LiquidationRuntimeConfigService {
                         LifecycleSettingsSnapshot.coalesce(delayMs, old.delayMs()),
                         LifecycleSettingsSnapshot.coalesce(workBatchSize, old.workBatchSize()),
                         LifecycleSettingsSnapshot.coalesce(maxPagesPerRun, old.maxPagesPerRun()),
-                        LifecycleSettingsSnapshot.coalesce(maxWorkBytes, old.maxWorkBytes()));
+                        LifecycleSettingsSnapshot.coalesce(maxWorkBytes, old.maxWorkBytes()),
+                        LifecycleSettingsSnapshot.coalesce(
+                                bookAuctionEnabled, old.bookAuctionEnabled()),
+                        LifecycleSettingsSnapshot.coalesce(
+                                bookAuctionPriceBandBps, old.bookAuctionPriceBandBps()),
+                        LifecycleSettingsSnapshot.coalesce(
+                                takeoverAccountUserId, old.takeoverAccountUserId()));
         settings.save(
                 new LifecycleBusinessSettings(all.funding(), next, all.insurance(), all.adl()),
                 expectedVersion,

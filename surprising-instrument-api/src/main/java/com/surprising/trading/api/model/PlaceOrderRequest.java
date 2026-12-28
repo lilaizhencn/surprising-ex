@@ -20,12 +20,54 @@ public record PlaceOrderRequest(
         @Min(0) long takeProfitPriceTicks,
         @Min(0) long stopLossPriceTicks,
         TriggerPriceSource tpSlPriceSource,
-        SelfTradePreventionMode stpMode) {
+        SelfTradePreventionMode stpMode,
+        Long expireTimeEpochMs,
+        PegPriceType pegPriceType) {
     public PlaceOrderRequest {
         marginMode = MarginMode.defaultIfNull(marginMode);
         positionSide = PositionSide.defaultIfNull(positionSide);
         tpSlPriceSource = tpSlPriceSource != null ? tpSlPriceSource : TriggerPriceSource.MARK;
         stpMode = SelfTradePreventionMode.defaultIfNull(stpMode);
+    }
+
+    public PlaceOrderRequest(
+            long userId,
+            String clientOrderId,
+            String instrumentId,
+            OrderSide side,
+            OrderType orderType,
+            TimeInForce timeInForce,
+            long priceTicks,
+            long quantitySteps,
+            MarginMode marginMode,
+            PositionSide positionSide,
+            boolean reduceOnly,
+            boolean postOnly,
+            BboPriceMode bboPriceMode,
+            long takeProfitPriceTicks,
+            long stopLossPriceTicks,
+            TriggerPriceSource tpSlPriceSource,
+            SelfTradePreventionMode stpMode) {
+        this(
+                userId,
+                clientOrderId,
+                instrumentId,
+                side,
+                orderType,
+                timeInForce,
+                priceTicks,
+                quantitySteps,
+                marginMode,
+                positionSide,
+                reduceOnly,
+                postOnly,
+                bboPriceMode,
+                takeProfitPriceTicks,
+                stopLossPriceTicks,
+                tpSlPriceSource,
+                stpMode,
+                null,
+                null);
     }
 
     public PlaceOrderRequest(

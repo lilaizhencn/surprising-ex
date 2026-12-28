@@ -68,13 +68,19 @@ public class OrderService {
                 .thenApply(execution -> registerBracket(prepared, receipt(execution)));
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OrderExpirationScheduler expirationScheduler;
+
     private OrderCommandReceipt registerBracket(
             PlaceOrderRequest prepared, OrderCommandReceipt receipt) {
-        if (bracketOrderDispatcher != null
-                && prepared.hasBracketOrders()
-                && receipt != null
-                && receipt.result() instanceof OrderResponse order) {
-            bracketOrderDispatcher.registerBracket(prepared, order);
+        if (receipt != null && receipt.result() instanceof OrderResponse order) {
+            if (bracketOrderDispatcher != null && prepared.hasBracketOrders()) {
+                bracketOrderDispatcher.registerBracket(prepared, order);
+            }
+            if (expirationScheduler != null && prepared.expireTimeEpochMs() != null) {
+                expirationScheduler.register(
+                        order.userId(), order.orderId(), prepared.expireTimeEpochMs());
+            }
         }
         return receipt;
     }

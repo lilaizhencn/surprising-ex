@@ -473,7 +473,15 @@ public final class TradingApiModels {
 
     public enum OrderType {
         LIMIT,
-        MARKET
+        MARKET,
+        MARKET_TO_LIMIT,
+        PEGGED
+    }
+
+    public enum PegPriceType {
+        PRIMARY,
+        MIDPOINT,
+        LAST_TRADE
     }
 
     public record PlaceAlgoOrderRequest(
@@ -587,7 +595,9 @@ public final class TradingApiModels {
         GTC,
         IOC,
         FOK,
-        GTX
+        GTX,
+        GTD,
+        DAY
     }
 
     public record TradeFillQueryResponse(

@@ -39,13 +39,30 @@ public record LifecycleBusinessSettings(
             long delayMs,
             int workBatchSize,
             int maxPagesPerRun,
-            int maxWorkBytes) {
+            int maxWorkBytes,
+            boolean bookAuctionEnabled,
+            long bookAuctionPriceBandBps,
+            long takeoverAccountUserId) {
+        public Liquidation(
+                boolean enabled,
+                long feeRatePpm,
+                long delayMs,
+                int workBatchSize,
+                int maxPagesPerRun,
+                int maxWorkBytes) {
+            this(enabled, feeRatePpm, delayMs, workBatchSize, maxPagesPerRun, maxWorkBytes, true, 200L, 0L);
+        }
+
         public Liquidation {
             range("liquidation.feeRatePpm", feeRatePpm, 0, 1_000_000);
             range("liquidation.delayMs", delayMs, 25, 3_600_000);
             range("liquidation.workBatchSize", workBatchSize, 1, 1_000);
             range("liquidation.maxPagesPerRun", maxPagesPerRun, 1, 1_000);
             range("liquidation.maxWorkBytes", maxWorkBytes, 256, 1_048_576);
+            range("liquidation.bookAuctionPriceBandBps", bookAuctionPriceBandBps, 0, 5_000);
+            Guards.rejectIf(
+                    takeoverAccountUserId < 0,
+                    "liquidation.takeoverAccountUserId must be non-negative");
         }
     }
 

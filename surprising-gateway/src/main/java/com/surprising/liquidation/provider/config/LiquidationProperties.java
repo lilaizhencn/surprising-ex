@@ -61,6 +61,7 @@ public class LiquidationProperties {
         private long liquidationFeeRatePpm = 3_000;
         private boolean bookAuctionEnabled = true;
         private long bookAuctionPriceBandBps = 200;
+        private long takeoverAccountUserId = 0L;
 
         public void setEnabled(boolean value) {
             enabled = value;
@@ -82,6 +83,11 @@ public class LiquidationProperties {
                     value < 0 || value > 5_000,
                     "book-auction-price-band-bps must be in [0,5000]");
             bookAuctionPriceBandBps = value;
+        }
+
+        public void setTakeoverAccountUserId(long value) {
+            Guards.rejectIf(value < 0, "takeover-account-user-id must be non-negative");
+            takeoverAccountUserId = value;
         }
     }
 }

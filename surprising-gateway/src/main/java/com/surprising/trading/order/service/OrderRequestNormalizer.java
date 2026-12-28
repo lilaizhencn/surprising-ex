@@ -39,7 +39,25 @@ final class OrderRequestNormalizer {
                 "priceTicks must be non-negative and quantitySteps must be positive");
         String clientOrderId = normalizeClientOrderId(request.clientOrderId());
         String instrumentId = normalizeInstrumentId(request.instrumentId());
+        OrderType resolvedOrderType = request.orderType();
+        TimeInForce resolvedTif = request.timeInForce();
         long priceTicks = resolveLimitPrice(request, instrumentId, bboOrderBook);
+        if (resolvedOrderType == OrderType.MARKET_TO_LIMIT) {
+            priceTicks = resolveOppositeBestPrice(request.side(), instrumentId, bboOrderBook);
+            resolvedOrderType = OrderType.LIMIT;
+            if (resolvedTif == TimeInForce.IOC || resolvedTif == TimeInForce.FOK) {
+                resolvedTif = TimeInForce.GTC;
+            }
+        } else if (resolvedOrderType == OrderType.PEGGED) {
+            PegPriceType peg =
+                    request.pegPriceType() == null ? PegPriceType.PRIMARY : request.pegPriceType();
+            priceTicks = resolvePeggedPrice(request.side(), peg, instrumentId, bboOrderBook);
+            resolvedOrderType = OrderType.LIMIT;
+        }
+        Long resolvedExpireMs = resolveExpirationEpochMs(resolvedTif, request.expireTimeEpochMs());
+        if (resolvedTif == TimeInForce.GTD || resolvedTif == TimeInForce.DAY) {
+            resolvedTif = TimeInForce.GTC;
+        }
         PositionSide positionSide = PositionSide.defaultIfNull(request.positionSide());
         Guards.rejectIf(
                 currentProductLine == ProductLine.SPOT && positionSide.isHedgeSide(),
@@ -49,6 +67,9 @@ final class OrderRequestNormalizer {
                 request.reduceOnly()
                         || positionSide.isHedgeSide() && positionSide.isClosingSide(request.side());
         if (request.bboPriceMode() == null
+                && resolvedOrderType == request.orderType()
+                && resolvedTif == request.timeInForce()
+                && java.util.Objects.equals(resolvedExpireMs, request.expireTimeEpochMs())
                 && clientOrderId.equals(request.clientOrderId())
                 && instrumentId.equals(request.instrumentId())
                 && priceTicks == request.priceTicks()
@@ -62,8 +83,8 @@ final class OrderRequestNormalizer {
                 clientOrderId,
                 instrumentId,
                 request.side(),
-                request.orderType(),
-                request.timeInForce(),
+                resolvedOrderType,
+                resolvedTif,
                 priceTicks,
                 request.quantitySteps(),
                 marginMode,
@@ -74,7 +95,9 @@ final class OrderRequestNormalizer {
                 request.takeProfitPriceTicks(),
                 request.stopLossPriceTicks(),
                 request.tpSlPriceSource(),
-                request.stpMode());
+                request.stpMode(),
+                resolvedExpireMs,
+                request.pegPriceType());
     }
 
     private static long resolveLimitPrice(
@@ -114,6 +137,77 @@ final class OrderRequestNormalizer {
                             + prices.size());
         }
         return prices.get(mode.depth() - 1);
+    }
+
+    private static long resolveOppositeBestPrice(
+            OrderSide side, String instrumentId, MatchingMarketDataService orderBook) {
+        Guards.rejectStateIf(orderBook == null, "MARKET_TO_LIMIT requires live order book");
+        var book = orderBook.orderBookSnapshot(instrumentId, 1);
+        var levels = side == OrderSide.BUY ? book.asks() : book.bids();
+        return levels.stream()
+                .filter(l -> l.quantitySteps() > 0 && l.priceTicks() > 0)
+                .map(OrderBookLevel::priceTicks)
+                .sorted(side == OrderSide.BUY ? Comparator.naturalOrder() : Comparator.reverseOrder())
+                .findFirst()
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "MARKET_TO_LIMIT_NO_LIQUIDITY: empty opposite book"));
+    }
+
+    private static long resolvePeggedPrice(
+            OrderSide side,
+            PegPriceType pegType,
+            String instrumentId,
+            MatchingMarketDataService orderBook) {
+        Guards.rejectStateIf(orderBook == null, "PEGGED order requires live order book");
+        var book = orderBook.orderBookSnapshot(instrumentId, 1);
+        Long bestBid =
+                book.bids().stream()
+                        .filter(l -> l.quantitySteps() > 0 && l.priceTicks() > 0)
+                        .map(OrderBookLevel::priceTicks)
+                        .max(Comparator.naturalOrder())
+                        .orElse(null);
+        Long bestAsk =
+                book.asks().stream()
+                        .filter(l -> l.quantitySteps() > 0 && l.priceTicks() > 0)
+                        .map(OrderBookLevel::priceTicks)
+                        .min(Comparator.naturalOrder())
+                        .orElse(null);
+        return switch (pegType) {
+            case PRIMARY -> {
+                Long target = side == OrderSide.BUY ? bestBid : bestAsk;
+                Guards.rejectIf(target == null, "PEGGED_PRIMARY_UNAVAILABLE: empty same-side book");
+                yield target;
+            }
+            case MIDPOINT, LAST_TRADE -> {
+                if (bestBid != null && bestAsk != null) {
+                    yield Math.max(1L, Math.addExact(bestBid, bestAsk) / 2L);
+                }
+                Long fallback = bestBid != null ? bestBid : bestAsk;
+                Guards.rejectIf(fallback == null, "PEGGED_PRICE_UNAVAILABLE: empty order book");
+                yield fallback;
+            }
+        };
+    }
+
+    static Long resolveExpirationEpochMs(TimeInForce tif, Long requestedExpireMs) {
+        if (tif == TimeInForce.GTD) {
+            long now = System.currentTimeMillis();
+            Guards.rejectIf(
+                    requestedExpireMs == null || requestedExpireMs <= now,
+                    "GTD order requires expireTimeEpochMs in the future");
+            return requestedExpireMs;
+        }
+        if (tif == TimeInForce.DAY) {
+            return java.time.LocalDate.now(java.time.ZoneOffset.UTC)
+                            .plusDays(1)
+                            .atStartOfDay(java.time.ZoneOffset.UTC)
+                            .toInstant()
+                            .toEpochMilli()
+                    - 1L;
+        }
+        return requestedExpireMs;
     }
 
     static AmendOrderRequest normalizeAmend(AmendOrderRequest request) {

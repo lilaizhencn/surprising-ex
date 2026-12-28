@@ -62,6 +62,9 @@ public class LiquidationController {
                     request.workBatchSize(),
                     request.maxPagesPerRun(),
                     request.maxWorkBytes(),
+                    request.bookAuctionEnabled(),
+                    request.bookAuctionPriceBandBps(),
+                    request.takeoverAccountUserId(),
                     request.reason().trim());
         } catch (org.springframework.dao.OptimisticLockingFailureException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
@@ -78,6 +81,9 @@ public class LiquidationController {
             Integer workBatchSize,
             Integer maxPagesPerRun,
             Integer maxWorkBytes,
+            Boolean bookAuctionEnabled,
+            Long bookAuctionPriceBandBps,
+            Long takeoverAccountUserId,
             String reason)
             implements LifecycleConfigUpdate {}
 }

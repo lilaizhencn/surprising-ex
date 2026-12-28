@@ -130,6 +130,9 @@ public class LifecycleBusinessSettingsService {
         var liquidationRules = settings.liquidation();
         execution.setEnabled(liquidationRules.enabled());
         execution.setLiquidationFeeRatePpm(liquidationRules.feeRatePpm());
+        execution.setBookAuctionEnabled(liquidationRules.bookAuctionEnabled());
+        execution.setBookAuctionPriceBandBps(liquidationRules.bookAuctionPriceBandBps());
+        execution.setTakeoverAccountUserId(liquidationRules.takeoverAccountUserId());
         coordinator.setDelayMs(liquidationRules.delayMs());
         coordinator.setWorkBatchSize(liquidationRules.workBatchSize());
         coordinator.setMaxPagesPerRun(liquidationRules.maxPagesPerRun());

@@ -158,6 +158,55 @@ public class LiquidationService {
                         action.liquidationId(),
                         ex.getMessage());
             }
+            attemptTakeoverAccountHandoff(productLine, action, side);
+        }
+    }
+
+    /**
+     * 独立强平接管账户（Liquidation/Insurance Account）：若配置了 takeoverAccountUserId (>0)，
+     * 在盘口 IOC 竞价后由接管账户在标记价挂单承接剩余敞口，隔离平台方向性敞口与保险基金直扣。
+     */
+    private void attemptTakeoverAccountHandoff(
+            com.surprising.product.api.ProductLine productLine,
+            CoreLiquidationActionView action,
+            CoreOrderSide liquidatedSide) {
+        long takeoverUid = properties.getExecution().getTakeoverAccountUserId();
+        if (takeoverUid <= 0L || takeoverUid == action.userId() || orderAeron == null) {
+            return;
+        }
+        CoreOrderSide takeoverSide =
+                liquidatedSide == CoreOrderSide.SELL ? CoreOrderSide.BUY : CoreOrderSide.SELL;
+        String takeoverCid = "liq-takeover:" + action.liquidationId();
+        long takeoverOrderId =
+                StableOrderIdentity.orderId(productLine, takeoverUid, takeoverCid);
+        UUID takeoverCmdId =
+                StableOrderIdentity.commandId(productLine, takeoverUid, takeoverCid);
+        PlaceOrderCommand takeoverOrder =
+                new PlaceOrderCommand(
+                        takeoverOrderId,
+                        action.instrumentId(),
+                        takeoverSide,
+                        action.markPriceTicks(),
+                        action.closeQuantitySteps(),
+                        false,
+                        CoreMarginMode.CROSS,
+                        CorePositionSide.NET,
+                        CoreOrderType.LIMIT,
+                        CoreTimeInForce.IOC,
+                        false,
+                        takeoverCid);
+        try {
+            orderAeron.commandOutcome(
+                    CoreMessageType.PLACE_ORDER,
+                    takeoverCmdId,
+                    takeoverUid,
+                    TradingCommandCodec.encodePlaceOrder(takeoverOrder));
+        } catch (RuntimeException ex) {
+            log.debug(
+                    "Liquidation takeover account handoff skipped: liqId={} takeoverUid={} err={}",
+                    action.liquidationId(),
+                    takeoverUid,
+                    ex.getMessage());
         }
     }
 
