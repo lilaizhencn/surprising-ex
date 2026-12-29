@@ -352,6 +352,26 @@ public class AffiliateRepository {
                 .listOfRows();
     }
 
+    public List<Map<String, Object>> memberContacts(List<Long> members) {
+        if (members.isEmpty()) return List.of();
+        String placeholders = String.join(",", Collections.nCopies(members.size(), "?"));
+        return jdbc.sql(
+                        """
+                        SELECT u.user_id::text AS "userId", u.username AS "username",
+                          u.email AS "email", u.phone AS "phone",
+                          (SELECT tg.subject FROM gateway_telegram_identities tg
+                           WHERE tg.user_id = u.user_id AND tg.revoked_at IS NULL
+                           ORDER BY tg.created_at DESC LIMIT 1) AS "telegram"
+                        FROM gateway_users u
+                        WHERE u.user_id IN (\
+                        """
+                                + placeholders
+                                + ")")
+                .params(JdbcRows.parameters(members.toArray()))
+                .query()
+                .listOfRows();
+    }
+
     public List<Map<String, Object>> memberContributions(long parent, List<Long> members) {
         if (members.isEmpty()) return List.of();
         var args = new ArrayList<Object>(members.size() + 3);

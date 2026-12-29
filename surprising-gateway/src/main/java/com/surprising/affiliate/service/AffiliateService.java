@@ -272,10 +272,25 @@ public class AffiliateService {
             String user = row.get("userId").toString();
             contributions.computeIfAbsent(user, key -> new ArrayList<>()).add(row);
         }
-        for (var row : visible)
-            row.put(
-                    "contributions",
-                    contributions.getOrDefault(row.get("userId").toString(), List.of()));
+        var contacts = new HashMap<String, Map<String, Object>>();
+        try {
+            for (var row : repository.memberContacts(ids)) {
+                contacts.put(row.get("userId").toString(), row);
+            }
+        } catch (org.springframework.dao.DataAccessException ignored) {
+            // Isolated affiliate-only schemas without gateway_users gracefully skip contact enrichment.
+        }
+        for (var row : visible) {
+            String uid = row.get("userId").toString();
+            row.put("contributions", contributions.getOrDefault(uid, List.of()));
+            var contact = contacts.get(uid);
+            if (contact != null) {
+                row.put("username", contact.get("username"));
+                row.put("email", contact.get("email"));
+                row.put("phone", contact.get("phone"));
+                row.put("telegram", contact.get("telegram"));
+            }
+        }
         boolean more = rows.size() > 50;
         return new Page<>(
                 List.copyOf(rows.subList(0, Math.min(50, rows.size()))),

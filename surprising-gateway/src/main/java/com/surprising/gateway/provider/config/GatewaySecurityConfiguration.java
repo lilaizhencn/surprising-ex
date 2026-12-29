@@ -192,6 +192,7 @@ public class GatewaySecurityConfiguration {
                                 .requestMatchers(
                                         "/api/v1/auth/me",
                                         "/api/v1/auth/session",
+                                        "/api/v1/auth/preferences",
                                         "/api/v1/auth/verify-email",
                                         "/api/v1/auth/resend-email-verification",
                                         "/api/v1/legal/status",
