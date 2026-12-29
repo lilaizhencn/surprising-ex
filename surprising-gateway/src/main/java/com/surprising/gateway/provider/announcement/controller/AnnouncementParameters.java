@@ -12,8 +12,6 @@ import org.springframework.web.server.ResponseStatusException;
 final class AnnouncementParameters {
     private AnnouncementParameters() {}
 
-    private static final Set<String> CATEGORIES =
-            Set.of("GENERAL", "PRODUCT", "MAINTENANCE", "SECURITY", "RISK");
     private static final Set<String> PLACEMENTS = Set.of("CENTER", "MODAL", "BANNER");
     private static final Set<String> PLATFORMS = Set.of("WEB", "IOS", "ANDROID");
     private static final Set<String> PRODUCT_LINES =
@@ -28,8 +26,11 @@ final class AnnouncementParameters {
     static Content content(SaveRequest request, boolean update) {
         if (request == null) throw badRequest("request body is required");
         if (update) version(request.version());
-        String category = token(request.category());
-        if (!CATEGORIES.contains(category)) throw badRequest("unsupported announcement category");
+        String rawCategory = request.category() == null ? "" : request.category().trim();
+        if (rawCategory.isEmpty() || rawCategory.length() > 32) {
+            throw badRequest("announcement category must contain 1 to 32 characters");
+        }
+        String category = rawCategory.matches("[A-Za-z0-9_-]+") ? rawCategory.toUpperCase(Locale.ROOT) : rawCategory;
         int priority = request.priority() == null ? 0 : request.priority();
         if (priority < 0 || priority > 100) throw badRequest("priority must be between 0 and 100");
         if (request.startsAt() == null) throw badRequest("startsAt is required");
