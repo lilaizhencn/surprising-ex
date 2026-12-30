@@ -89,7 +89,7 @@ public class GridStrategyService {
                                 MarginMode.CROSS,
                                 PositionSide.NET,
                                 false,
-                                true // 默认 post-only 做流动性挂单
+                                false // GTC 限价挂单，避免盘口微幅波动或 postOnly 关闭时导致网格缺口
                                 );
                 OrderResponse response = orderService.place(orderRequest);
                 if (response != null && response.orderId() > 0) {
@@ -366,7 +366,7 @@ public class GridStrategyService {
                                     MarginMode.CROSS,
                                     PositionSide.NET,
                                     false,
-                                    true));
+                                    false));
             if (placed != null && placed.orderId() > 0) {
                 levels.set(
                         counterIdx,
