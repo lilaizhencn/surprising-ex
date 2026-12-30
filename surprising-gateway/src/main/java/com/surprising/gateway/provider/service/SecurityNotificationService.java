@@ -21,7 +21,23 @@ public class SecurityNotificationService {
     private final SecurityEmailNotificationRepository notifications;
     private final EmailMessageSender email;
 
+    public void kycExpired(KycProfile profile, String recipient, String displayName, String verifyUrl) {
+        if (recipient == null || recipient.isBlank()) return;
+        String html = KycExpirationEmailTemplate.html(displayName, profile.expiresAt(), verifyUrl);
+        Instant eventTime = profile.updatedAt() != null ? profile.updatedAt() : Instant.now();
+        notifications.enqueue(
+                "KYC_EXPIRED:" + profile.userId() + ':' + profile.expiresAt(),
+                recipient,
+                KycExpirationEmailTemplate.subject(),
+                html,
+                eventTime);
+    }
+
     public void kycResult(KycProfile profile, String recipient) {
+        if ("EXPIRED".equalsIgnoreCase(profile.status())) {
+            kycExpired(profile, recipient, null, "https://aetern.exchange/account/kyc");
+            return;
+        }
         String body =
                 "Your identity verification has been "
                         + profile.status().toLowerCase(Locale.ROOT)
@@ -63,7 +79,16 @@ public class SecurityNotificationService {
             if (claimed.isEmpty()) break;
             var delivery = claimed.getFirst();
             try {
-                email.send(delivery.recipient(), delivery.subject(), delivery.body());
+                String body = delivery.body();
+                if (body != null && body.trim().startsWith("<!DOCTYPE html>")) {
+                    String plain = body.replaceAll("<style[^>]*>[\\s\\S]*?</style>", "")
+                            .replaceAll("<[^>]+>", " ")
+                            .replaceAll("\\s+", " ")
+                            .trim();
+                    email.sendHtml(delivery.recipient(), delivery.subject(), body, plain);
+                } else {
+                    email.send(delivery.recipient(), delivery.subject(), body);
+                }
                 notifications.complete(delivery, Instant.now());
             } catch (RuntimeException failure) {
                 long delay = Math.min(3600, 5L << Math.min(delivery.attempts() - 1, 10));

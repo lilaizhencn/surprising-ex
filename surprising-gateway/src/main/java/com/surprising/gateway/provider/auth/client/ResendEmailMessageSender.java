@@ -16,28 +16,41 @@ public class ResendEmailMessageSender implements EmailMessageSender {
 
     @Override
     public void send(String recipient, String subject, String text) {
+        sendPayload(recipient, subject, null, text);
+    }
+
+    @Override
+    public void sendHtml(String recipient, String subject, String html, String text) {
+        sendPayload(recipient, subject, html, text);
+    }
+
+    private void sendPayload(String recipient, String subject, String html, String text) {
         GatewayProperties.Security security = properties.getSecurity();
         Guards.rejectStateIf(
                 security.getResendApiKey().isBlank() || security.getResendFrom().isBlank(),
                 "resend email provider is not configured");
         limits.checkEmail(recipient);
-        String payload =
-                "{\"from\":\""
-                        + escape(security.getResendFrom())
-                        + "\",\"to\":[\""
-                        + escape(recipient)
-                        + "\"],\"subject\":\""
-                        + escape(subject)
-                        + "\",\"text\":\""
-                        + escape(text)
-                        + "\"}";
+        StringBuilder payload = new StringBuilder(512);
+        payload.append("{\"from\":\"")
+                .append(escape(security.getResendFrom()))
+                .append("\",\"to\":[\"")
+                .append(escape(recipient))
+                .append("\"],\"subject\":\"")
+                .append(escape(subject))
+                .append("\",\"text\":\"")
+                .append(escape(text == null ? "" : text))
+                .append("\"");
+        if (html != null && !html.isBlank()) {
+            payload.append(",\"html\":\"").append(escape(html)).append("\"");
+        }
+        payload.append("}");
         HttpRequest request =
                 HttpRequest.newBuilder()
                         .uri(URI.create(security.getResendBaseUrl() + "/emails"))
                         .timeout(java.time.Duration.ofSeconds(10))
                         .header("Authorization", "Bearer " + security.getResendApiKey())
                         .header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(payload))
+                        .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
                         .build();
         try {
             HttpResponse<String> response =

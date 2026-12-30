@@ -138,6 +138,28 @@ public class ComplianceKycRepository {
                 .update();
     }
 
+    /** 原子性地将已到期的 VERIFIED 记录转为 EXPIRED，确保每条过期只触发一次站内信与邮件。 */
+    public java.util.List<KycProfile> markDueExpired(Instant now, int limit) {
+        return jdbc.sql(
+                        """
+                        UPDATE gateway_user_kyc_profiles
+                        SET status = 'EXPIRED', updated_at = ?
+                        WHERE user_id IN (
+                            SELECT user_id FROM gateway_user_kyc_profiles
+                            WHERE status = 'VERIFIED' AND expires_at IS NOT NULL AND expires_at <= ?
+                            ORDER BY expires_at ASC
+                            LIMIT ?
+                            FOR UPDATE SKIP LOCKED
+                        )
+                        RETURNING\
+                        """
+                                + " "
+                                + COLS)
+                .params(JdbcRows.timestamp(now), JdbcRows.timestamp(now), limit)
+                .query(JdbcRows.mapperFor(KycProfile.class))
+                .list();
+    }
+
     public KycProfile find(long userId) {
         return jdbc.sql("SELECT " + COLS + " FROM gateway_user_kyc_profiles WHERE user_id = ?")
                 .params(userId)
