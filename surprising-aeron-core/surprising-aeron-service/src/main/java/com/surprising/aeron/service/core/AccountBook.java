@@ -1439,32 +1439,75 @@ public final class AccountBook implements AutoCloseable {
                 });
     }
 
-    public long projectedTriggerCapacity(
+    public static final int MAX_POSITION_TP_SL_TIERS_PER_TYPE = 5;
+
+    public int openTriggerCountByType(
             long userId, com.surprising.aeron.protocol.CoreTriggerOrderStateView view) {
         return withUserAccount(
                 userId,
                 lane -> {
-                    long capacity = 0;
-                    long sameOcoMax = 0;
+                    int count = 0;
                     LongHashSet ids = lane.triggerIds(userId);
                     if (ids != null) {
                         var iterator = ids.longIterator();
                         while (iterator.hasNext()) {
                             CoreTriggerOrderState trigger = lane.triggerOrder(iterator.next());
                             if (!trigger.status().open()
+                                    || trigger.triggerOrderId() == view.triggerOrderId()
+                                    || !trigger.instrumentId().equals(view.instrumentId())
+                                    || trigger.marginMode() != view.marginMode()
+                                    || trigger.positionSide() != view.positionSide()
+                                    || trigger.side() != view.side()
+                                    || trigger.triggerType() != view.triggerType()) continue;
+                            count++;
+                        }
+                    }
+                    return count;
+                });
+    }
+
+    public long projectedTriggerCapacity(
+            long userId, com.surprising.aeron.protocol.CoreTriggerOrderStateView view) {
+        return withUserAccount(
+                userId,
+                lane -> {
+                    long tpCapacity = 0;
+                    long slCapacity = 0;
+                    long otherCapacity = 0;
+                    LongHashSet ids = lane.triggerIds(userId);
+                    if (ids != null) {
+                        var iterator = ids.longIterator();
+                        while (iterator.hasNext()) {
+                            CoreTriggerOrderState trigger = lane.triggerOrder(iterator.next());
+                            if (!trigger.status().open()
+                                    || trigger.triggerOrderId() == view.triggerOrderId()
                                     || !trigger.instrumentId().equals(view.instrumentId())
                                     || trigger.marginMode() != view.marginMode()
                                     || trigger.positionSide() != view.positionSide()
                                     || trigger.side() != view.side()) continue;
-                            capacity = Math.addExact(capacity, trigger.quantitySteps());
-                            if (!view.ocoGroupId().isEmpty()
-                                    && view.ocoGroupId().equals(trigger.ocoGroupId()))
-                                sameOcoMax = Math.max(sameOcoMax, trigger.quantitySteps());
+                            switch (trigger.triggerType()) {
+                                case TAKE_PROFIT ->
+                                        tpCapacity =
+                                                Math.addExact(tpCapacity, trigger.quantitySteps());
+                                case STOP_LOSS ->
+                                        slCapacity =
+                                                Math.addExact(slCapacity, trigger.quantitySteps());
+                                default ->
+                                        otherCapacity =
+                                                Math.addExact(
+                                                        otherCapacity, trigger.quantitySteps());
+                            }
                         }
                     }
-                    return Math.addExact(
-                            Math.subtractExact(capacity, sameOcoMax),
-                            Math.max(sameOcoMax, view.quantitySteps()));
+                    switch (view.triggerType()) {
+                        case TAKE_PROFIT ->
+                                tpCapacity = Math.addExact(tpCapacity, view.quantitySteps());
+                        case STOP_LOSS ->
+                                slCapacity = Math.addExact(slCapacity, view.quantitySteps());
+                        default ->
+                                otherCapacity = Math.addExact(otherCapacity, view.quantitySteps());
+                    }
+                    return Math.addExact(Math.max(tpCapacity, slCapacity), otherCapacity);
                 });
     }
 

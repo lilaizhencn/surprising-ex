@@ -120,6 +120,19 @@ public final class TriggerOrderOperations {
                     "TRIGGER_SIDE_NOT_REDUCING",
                     "trigger order side must reduce the current position");
         }
+        if (view.triggerType() == CoreTriggerOrderType.TAKE_PROFIT
+                || view.triggerType() == CoreTriggerOrderType.STOP_LOSS) {
+            int existingCount = accountBook.openTriggerCountByType(userId, view);
+            if (existingCount >= AccountBook.MAX_POSITION_TP_SL_TIERS_PER_TYPE) {
+                throw new CoreStateRejectedException(
+                        "TRIGGER_CLOSE_CAPACITY_EXCEEDED",
+                        "at most "
+                                + AccountBook.MAX_POSITION_TP_SL_TIERS_PER_TYPE
+                                + " "
+                                + view.triggerType().name().toLowerCase()
+                                + " tiers are allowed per position");
+            }
+        }
         long openReduceOnly =
                 accountBook.openReduceOnlyQuantity(
                         userId, symbolId, view.positionSide(), closeSide, view.marginMode());
