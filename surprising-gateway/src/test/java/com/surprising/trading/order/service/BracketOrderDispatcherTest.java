@@ -3,14 +3,20 @@ package com.surprising.trading.order.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.surprising.aeron.protocol.CoreOrderStateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
+import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest;
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
 import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.trigger.service.TriggerOrderAeronGateway;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -266,5 +272,209 @@ class BracketOrderDispatcherTest {
                     trigger.ocoGroupId().length() <= 64,
                     "ocoGroupId exceeded 64 chars: " + trigger.ocoGroupId());
         }
+    }
+
+    @Test
+    @DisplayName("挂单中的限价 Bracket 单成交时，reconcilePendingBrackets 按增量自动补发 TP/SL 并清理终态")
+    void reconcilePendingBracketsDispatchesDeltaAndRemovesTerminal() {
+        var triggers = mock(TriggerOrderService.class);
+        var orderAeron = mock(OrderAeronGateway.class);
+        var dispatcher = new BracketOrderDispatcher(triggers, orderAeron, null);
+
+        PlaceOrderRequest request =
+                new PlaceOrderRequest(
+                        1004L,
+                        "limit-bracket-1",
+                        "BTC-USDT",
+                        OrderSide.BUY,
+                        OrderType.LIMIT,
+                        TimeInForce.GTC,
+                        500000L,
+                        10L,
+                        MarginMode.CROSS,
+                        PositionSide.NET,
+                        false,
+                        false,
+                        null,
+                        550000L,
+                        480000L,
+                        TriggerPriceSource.MARK,
+                        SelfTradePreventionMode.NONE);
+
+        OrderResponse resting =
+                new OrderResponse(
+                        99001L,
+                        1004L,
+                        "limit-bracket-1",
+                        "BTC-USDT",
+                        OrderSide.BUY,
+                        OrderType.LIMIT,
+                        TimeInForce.GTC,
+                        500000L,
+                        10L,
+                        0L,
+                        10L,
+                        MarginMode.CROSS,
+                        PositionSide.NET,
+                        100L,
+                        200L,
+                        false,
+                        false,
+                        OrderStatus.ACCEPTED,
+                        null,
+                        Instant.now(),
+                        Instant.now());
+
+        dispatcher.registerBracket(request, resting);
+        verify(triggers, never()).placeBatchAsync(any());
+
+        // 第一次部分成交 4 张
+        when(orderAeron.orderState(1004L, 99001L))
+                .thenReturn(
+                        new CoreOrderStateView(
+                                99001L,
+                                ProductLine.LINEAR_PERPETUAL,
+                                1004L,
+                                "BTC-USDT",
+                                CoreOrderSide.BUY,
+                                500000L,
+                                10L,
+                                4L,
+                                6L,
+                                false,
+                                CoreMarginMode.CROSS,
+                                CorePositionSide.NET,
+                                CoreOrderType.LIMIT,
+                                CoreTimeInForce.GTC,
+                                false,
+                                "limit-bracket-1",
+                                UUID.randomUUID(),
+                                0L,
+                                0L,
+                                0L,
+                                0L,
+                                0L,
+                                1L,
+                                2L,
+                                1L,
+                                "PARTIALLY_FILLED",
+                                1L));
+        dispatcher.reconcilePendingBrackets();
+
+        // 第二次全部成交（再成交 6 张，累计 10 张）
+        when(orderAeron.orderState(1004L, 99001L))
+                .thenReturn(
+                        new CoreOrderStateView(
+                                99001L,
+                                ProductLine.LINEAR_PERPETUAL,
+                                1004L,
+                                "BTC-USDT",
+                                CoreOrderSide.BUY,
+                                500000L,
+                                10L,
+                                10L,
+                                0L,
+                                false,
+                                CoreMarginMode.CROSS,
+                                CorePositionSide.NET,
+                                CoreOrderType.LIMIT,
+                                CoreTimeInForce.GTC,
+                                false,
+                                "limit-bracket-1",
+                                UUID.randomUUID(),
+                                0L,
+                                0L,
+                                0L,
+                                0L,
+                                0L,
+                                1L,
+                                3L,
+                                2L,
+                                "FILLED",
+                                2L));
+        dispatcher.reconcilePendingBrackets();
+
+        // 第三次不应再查询已清理的终态订单
+        dispatcher.reconcilePendingBrackets();
+        verify(orderAeron, times(2)).orderState(1004L, 99001L);
+
+        ArgumentCaptor<BatchPlaceTriggerOrderRequest> captor =
+                ArgumentCaptor.forClass(BatchPlaceTriggerOrderRequest.class);
+        verify(triggers, times(2)).placeBatchAsync(captor.capture());
+        assertEquals(4L, captor.getAllValues().get(0).orders().getFirst().quantitySteps());
+        assertEquals(6L, captor.getAllValues().get(1).orders().getFirst().quantitySteps());
+    }
+
+    @Test
+    @DisplayName("同仓位 TP/SL 已达 5 档上限时前置拦截 Bracket 下单")
+    void validateBracketTierCapacityRejectsAtFiveTiers() {
+        var triggers = mock(TriggerOrderService.class);
+        var triggerAeron = mock(TriggerOrderAeronGateway.class);
+        var dispatcher = new BracketOrderDispatcher(triggers, null, triggerAeron);
+
+        List<CoreTriggerOrderStateView> fiveTps =
+                java.util.stream.IntStream.rangeClosed(1, 5)
+                        .mapToObj(
+                                i ->
+                                        new CoreTriggerOrderStateView(
+                                                i,
+                                                ProductLine.LINEAR_PERPETUAL,
+                                                1005L,
+                                                "tp-" + i,
+                                                null,
+                                                "BTC-USDT",
+                                                CoreOrderSide.SELL,
+                                                CoreTriggerOrderType.TAKE_PROFIT,
+                                                CoreTriggerCondition.GREATER_OR_EQUAL,
+                                                550000L + i,
+                                                0L,
+                                                0L,
+                                                0L,
+                                                0L,
+                                                0L,
+                                                CoreOrderType.MARKET,
+                                                CoreTimeInForce.IOC,
+                                                0L,
+                                                1L,
+                                                CoreMarginMode.CROSS,
+                                                CorePositionSide.NET,
+                                                CoreTriggerOrderStatus.PENDING,
+                                                0L,
+                                                0L,
+                                                0L,
+                                                null,
+                                                0L,
+                                                0L,
+                                                1L,
+                                                1L,
+                                                1L))
+                        .toList();
+        when(triggerAeron.openOrders(1005L, "BTC-USDT", 0L, 100)).thenReturn(fiveTps);
+
+        PlaceOrderRequest request =
+                new PlaceOrderRequest(
+                        1005L,
+                        "bracket-overflow",
+                        "BTC-USDT",
+                        OrderSide.BUY,
+                        OrderType.MARKET,
+                        TimeInForce.IOC,
+                        0L,
+                        2L,
+                        MarginMode.CROSS,
+                        PositionSide.NET,
+                        false,
+                        false,
+                        null,
+                        560000L,
+                        0L,
+                        TriggerPriceSource.MARK,
+                        SelfTradePreventionMode.NONE);
+
+        IllegalStateException ex =
+                assertThrows(
+                        IllegalStateException.class,
+                        () -> dispatcher.validateBracketTierCapacity(request));
+        assertTrue(ex.getMessage().contains("at most 5 take_profit tiers"));
     }
 }

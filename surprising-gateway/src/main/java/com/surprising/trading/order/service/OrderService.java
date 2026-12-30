@@ -153,7 +153,44 @@ public class OrderService {
                             : orderValidator.validate(normalized, instrument);
             Guards.rejectIf(!validation.accepted(), () -> validation.rejectReason());
         }
+        if (normalized.hasBracketOrders()) {
+            validateBracketPlacementState(normalized);
+        }
         return normalized;
+    }
+
+    private void validateBracketPlacementState(PlaceOrderRequest request) {
+        ProductLine productLine = configuredProductLine();
+        if (productLine == null || !productLine.isDerivative()) {
+            return;
+        }
+        if (aeron != null) {
+            CoreUserStateView state = aeron.userState(request.userId());
+            if (state != null && state.positionMode() == CorePositionMode.ONE_WAY) {
+                MarginMode normalizedMode = MarginMode.defaultIfNull(request.marginMode());
+                PositionSide normalizedSide = PositionSide.defaultIfNull(request.positionSide());
+                for (CorePositionView position : state.positions()) {
+                    if (!position.instrumentId().equalsIgnoreCase(request.instrumentId())
+                            || !position.marginMode().name().equals(normalizedMode.name())
+                            || !position.positionSide().name().equals(normalizedSide.name())
+                            || position.signedQuantitySteps() == 0) {
+                        continue;
+                    }
+                    long existingQty = position.signedQuantitySteps();
+                    boolean opposite =
+                            (existingQty > 0 && request.side() == OrderSide.SELL)
+                                    || (existingQty < 0 && request.side() == OrderSide.BUY);
+                    if (opposite && request.quantitySteps() <= Math.absExact(existingQty)) {
+                        throw new IllegalArgumentException(
+                                "bracket orders cannot be set on an order that reduces an existing"
+                                        + " opposite position");
+                    }
+                }
+            }
+        }
+        if (bracketOrderDispatcher != null) {
+            bracketOrderDispatcher.validateBracketTierCapacity(request);
+        }
     }
 
     public TestOrderResponse test(PlaceOrderRequest request) {
@@ -305,6 +342,17 @@ public class OrderService {
                         productLine, request.userId(), instrumentId, marginMode, positionSide);
         Guards.rejectStateIf(quantity == 0L, "open position not found");
         OrderSide closeSide = quantity > 0L ? OrderSide.SELL : OrderSide.BUY;
+        // 一键平仓前先撤销同仓位未成交的 reduceOnly 平仓限价单，避免触发 REDUCE_ONLY_CAPACITY_EXCEEDED
+        boolean canceledReduceOnly =
+                cancelConflictingReduceOnlyOrders(
+                        request.userId(), instrumentId, marginMode, positionSide, closeSide);
+        if (canceledReduceOnly) {
+            quantity =
+                    requireClosePosition(
+                            productLine, request.userId(), instrumentId, marginMode, positionSide);
+            Guards.rejectStateIf(quantity == 0L, "open position not found");
+            closeSide = quantity > 0L ? OrderSide.SELL : OrderSide.BUY;
+        }
         PlaceOrderRequest closeOrder =
                 new PlaceOrderRequest(
                         request.userId(),
@@ -320,6 +368,37 @@ public class OrderService {
                         true,
                         false);
         return place(closeOrder);
+    }
+
+    private boolean cancelConflictingReduceOnlyOrders(
+            long userId,
+            String instrumentId,
+            MarginMode marginMode,
+            PositionSide positionSide,
+            OrderSide closeSide) {
+        List<CoreOrderStateView> openOrders =
+                requireAeron().openOrders(userId, instrumentId, 0L, 1000);
+        if (openOrders == null || openOrders.isEmpty()) {
+            return false;
+        }
+        boolean canceledAny = false;
+        for (CoreOrderStateView open : openOrders) {
+            if (open == null
+                    || !open.reduceOnly()
+                    || !open.instrumentId().equalsIgnoreCase(instrumentId)
+                    || !open.marginMode().name().equals(marginMode.name())
+                    || !open.positionSide().name().equals(positionSide.name())
+                    || !open.side().name().equals(closeSide.name())) {
+                continue;
+            }
+            try {
+                cancelById(userId, open.orderId());
+                canceledAny = true;
+            } catch (RuntimeException ignored) {
+                // Concurrently filled or canceled; position will be re-read before closing.
+            }
+        }
+        return canceledAny;
     }
 
     long requireClosePosition(

@@ -391,6 +391,146 @@ class OrderServiceTest {
         verify(gateway, times(1)).userState(1001L);
     }
 
+    @Test
+    void closePositionCancelsConflictingReduceOnlyOpenOrdersBeforeClosing() {
+        var gateway = org.mockito.Mockito.mock(OrderAeronGateway.class);
+        ProductLine line = ProductLine.LINEAR_PERPETUAL;
+        var position =
+                new com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView(
+                        "604", "USDT", -20L, 50000L, 1000000L, 0L, 500L);
+        when(gateway.userState(1001L))
+                .thenReturn(
+                        new com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView(
+                                line, 1001, 7, List.of(), List.of(), List.of(position)));
+        var conflictingReduceOnly =
+                new CoreOrderStateView(
+                        77701L,
+                        line,
+                        1001L,
+                        "604",
+                        CoreOrderSide.BUY,
+                        48000L,
+                        10L,
+                        0L,
+                        10L,
+                        true,
+                        CoreMarginMode.CROSS,
+                        CorePositionSide.NET,
+                        CoreOrderType.LIMIT,
+                        CoreTimeInForce.GTC,
+                        false,
+                        "ro-limit-1",
+                        UUID.randomUUID(),
+                        0L,
+                        0L,
+                        0L,
+                        0L,
+                        0L,
+                        1L,
+                        1L,
+                        1L,
+                        "OPEN",
+                        1L);
+        when(gateway.openOrders(1001L, "604", 0L, 1000)).thenReturn(List.of(conflictingReduceOnly));
+        when(gateway.commandOutcome(
+                        eq(CoreMessageType.CANCEL_ORDER), any(UUID.class), eq(1001L), any()))
+                .thenReturn(
+                        new CoreCommandOutcome.Terminal(
+                                new CoreResponse(
+                                        ResponseStatus.APPLIED,
+                                        ResponseStatus.APPLIED,
+                                        CoreResultCode.NONE,
+                                        1L,
+                                        CoreCommandResultCodec.encode(
+                                                new CoreCommandResultView(
+                                                        List.of(
+                                                                new CoreOrderStateView(
+                                                                        77701L,
+                                                                        line,
+                                                                        1001L,
+                                                                        "604",
+                                                                        CoreOrderSide.BUY,
+                                                                        48000L,
+                                                                        10L,
+                                                                        0L,
+                                                                        0L,
+                                                                        true,
+                                                                        CoreMarginMode.CROSS,
+                                                                        CorePositionSide.NET,
+                                                                        CoreOrderType.LIMIT,
+                                                                        CoreTimeInForce.GTC,
+                                                                        false,
+                                                                        "ro-limit-1",
+                                                                        UUID.randomUUID(),
+                                                                        0L,
+                                                                        0L,
+                                                                        0L,
+                                                                        0L,
+                                                                        0L,
+                                                                        1L,
+                                                                        2L,
+                                                                        2L,
+                                                                        "CANCELED",
+                                                                        2L)),
+                                                        List.of())))));
+        stubPlaceOutcome(gateway, line);
+        TradingOrderProperties properties = new TradingOrderProperties();
+        properties.setProductLine(line);
+        when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
+        var service = new OrderService(properties, orderValidator, gateway, null, null);
+
+        service.closePosition(
+                new ClosePositionRequest(
+                        1001L, "close-with-ro", "604", MarginMode.CROSS, PositionSide.NET));
+
+        verify(gateway, times(1))
+                .commandOutcome(
+                        eq(CoreMessageType.CANCEL_ORDER), any(UUID.class), eq(1001L), any());
+        verify(gateway, times(1))
+                .commandOutcome(eq(CoreMessageType.PLACE_ORDER), any(UUID.class), eq(1001L), any());
+    }
+
+    @Test
+    void prepareOrderRejectsBracketWhenOneWayOrderOnlyReducesOppositePosition() {
+        var gateway = org.mockito.Mockito.mock(OrderAeronGateway.class);
+        ProductLine line = ProductLine.LINEAR_PERPETUAL;
+        var shortPos =
+                new com.surprising.aeron.protocol.CoreProtocolModels.CorePositionView(
+                        "604", "USDT", -20L, 50000L, 1000000L, 0L, 500L);
+        when(gateway.userState(1001L))
+                .thenReturn(
+                        new com.surprising.aeron.protocol.CoreProtocolModels.CoreUserStateView(
+                                line, 1001, 7, List.of(), List.of(), List.of(shortPos)));
+        TradingOrderProperties properties = new TradingOrderProperties();
+        properties.setProductLine(line);
+        when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
+        var service = new OrderService(properties, orderValidator, gateway, null, null);
+
+        var reverseReduceWithBracket =
+                new PlaceOrderRequest(
+                        1001L,
+                        "rev-bracket-1",
+                        "604",
+                        OrderSide.BUY,
+                        OrderType.MARKET,
+                        TimeInForce.IOC,
+                        0L,
+                        10L,
+                        MarginMode.CROSS,
+                        PositionSide.NET,
+                        false,
+                        false,
+                        null,
+                        55000L,
+                        48000L,
+                        TriggerPriceSource.MARK,
+                        SelfTradePreventionMode.NONE);
+
+        assertThatThrownBy(() -> service.prepareOrder(reverseReduceWithBracket))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("reduces an existing opposite position");
+    }
+
     static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> closePositions() {
         return java.util.Arrays.stream(ProductLine.values())
                 .filter(ProductLine::isDerivative)

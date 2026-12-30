@@ -1,24 +1,105 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.aeron.protocol.CoreOrderStateView;
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
+import com.surprising.aeron.protocol.CoreTriggerOrderStateView;
 import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest;
 import com.surprising.trading.api.model.TradingApiModels.*;
+import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.trigger.service.TriggerOrderAeronGateway;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /** 开仓自带止盈止损派发器 (Bracket Order / TP-SL Dispatcher)。 恪守 KISS 原则，为主订单自动派发和维护止盈止损触发单。 */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class BracketOrderDispatcher {
+    static final int MAX_POSITION_TP_SL_TIERS_PER_TYPE = 5;
+
     private final TriggerOrderService triggerOrderService;
-    private final Map<Long, PlaceOrderRequest> pendingBrackets = new ConcurrentHashMap<>();
+    private final OrderAeronGateway orderAeronGateway;
+    private final TriggerOrderAeronGateway triggerAeronGateway;
+    private final Map<Long, PendingBracket> pendingBrackets = new ConcurrentHashMap<>();
+
+    private record PendingBracket(PlaceOrderRequest request, long dispatchedExecutedSteps) {}
+
+    public BracketOrderDispatcher(TriggerOrderService triggerOrderService) {
+        this(triggerOrderService, null, null);
+    }
+
+    @Autowired
+    public BracketOrderDispatcher(
+            TriggerOrderService triggerOrderService,
+            @Autowired(required = false) OrderAeronGateway orderAeronGateway,
+            @Autowired(required = false) TriggerOrderAeronGateway triggerAeronGateway) {
+        this.triggerOrderService = triggerOrderService;
+        this.orderAeronGateway = orderAeronGateway;
+        this.triggerAeronGateway = triggerAeronGateway;
+    }
+
+    /** 下单前校验仓位上已有的 TP/SL 档位数，避免主单成交后因超 5 档上限导致 TP/SL 静默失败。 */
+    public void validateBracketTierCapacity(PlaceOrderRequest request) {
+        if (request == null || !request.hasBracketOrders() || triggerAeronGateway == null) {
+            return;
+        }
+        List<CoreTriggerOrderStateView> openTriggers =
+                triggerAeronGateway.openOrders(request.userId(), request.instrumentId(), 0L, 100);
+        if (openTriggers == null || openTriggers.isEmpty()) {
+            return;
+        }
+        CoreOrderSide closeSide =
+                request.side() == OrderSide.BUY ? CoreOrderSide.SELL : CoreOrderSide.BUY;
+        CoreMarginMode marginMode =
+                request.marginMode() == MarginMode.ISOLATED
+                        ? CoreMarginMode.ISOLATED
+                        : CoreMarginMode.CROSS;
+        CorePositionSide positionSide =
+                switch (PositionSide.defaultIfNull(request.positionSide())) {
+                    case LONG -> CorePositionSide.LONG;
+                    case SHORT -> CorePositionSide.SHORT;
+                    default -> CorePositionSide.NET;
+                };
+        int tpCount = 0;
+        int slCount = 0;
+        for (CoreTriggerOrderStateView trigger : openTriggers) {
+            if (trigger == null
+                    || !trigger.status().open()
+                    || !trigger.instrumentId().equalsIgnoreCase(request.instrumentId())
+                    || trigger.marginMode() != marginMode
+                    || trigger.positionSide() != positionSide
+                    || trigger.side() != closeSide) {
+                continue;
+            }
+            if (trigger.triggerType() == CoreTriggerOrderType.TAKE_PROFIT) {
+                tpCount++;
+            } else if (trigger.triggerType() == CoreTriggerOrderType.STOP_LOSS) {
+                slCount++;
+            }
+        }
+        if (request.takeProfitPriceTicks() > 0) {
+            Guards.rejectStateIf(
+                    tpCount >= MAX_POSITION_TP_SL_TIERS_PER_TYPE,
+                    () ->
+                            "at most "
+                                    + MAX_POSITION_TP_SL_TIERS_PER_TYPE
+                                    + " take_profit tiers are allowed per position");
+        }
+        if (request.stopLossPriceTicks() > 0) {
+            Guards.rejectStateIf(
+                    slCount >= MAX_POSITION_TP_SL_TIERS_PER_TYPE,
+                    () ->
+                            "at most "
+                                    + MAX_POSITION_TP_SL_TIERS_PER_TYPE
+                                    + " stop_loss tiers are allowed per position");
+        }
+    }
 
     /** 注册主订单的止盈止损需求。 */
     public void registerBracket(PlaceOrderRequest request, OrderResponse response) {
@@ -30,26 +111,73 @@ public class BracketOrderDispatcher {
             return;
         }
         // 如果主订单直接成交了部分或全部（例如市价单、IOC 或直接匹配的限价单）
-        if (response.executedQuantitySteps() > 0) {
-            deployBracketTriggers(request, response.executedQuantitySteps());
+        long executed = Math.max(0L, response.executedQuantitySteps());
+        if (executed > 0) {
+            deployBracketTriggers(request, executed);
         }
         // 如果还有剩余挂单未成交，暂存主订单信息以备后续成交触发
         if (response.remainingQuantitySteps() > 0 && response.status() != OrderStatus.FILLED) {
-            pendingBrackets.put(response.orderId(), request);
+            pendingBrackets.put(response.orderId(), new PendingBracket(request, executed));
         }
     }
 
     /** 当主订单发生新成交时调用。 */
     public void onOrderFill(long orderId, long newFilledSteps) {
-        PlaceOrderRequest request = pendingBrackets.get(orderId);
-        if (request != null && newFilledSteps > 0) {
-            deployBracketTriggers(request, newFilledSteps);
+        PendingBracket pending = pendingBrackets.get(orderId);
+        if (pending != null && newFilledSteps > 0) {
+            pendingBrackets.put(
+                    orderId,
+                    new PendingBracket(
+                            pending.request(), pending.dispatchedExecutedSteps() + newFilledSteps));
+            deployBracketTriggers(pending.request(), newFilledSteps);
         }
     }
 
     /** 当主订单终态（完成或撤销）时注销。 */
     public void onOrderTerminal(long orderId) {
         pendingBrackets.remove(orderId);
+    }
+
+    /** 定时对账挂单中的 Bracket 主订单，补发新增成交对应的止盈止损触发单并清理终态记录。 */
+    public void reconcilePendingBrackets() {
+        if (pendingBrackets.isEmpty() || orderAeronGateway == null) {
+            return;
+        }
+        for (Map.Entry<Long, PendingBracket> entry : List.copyOf(pendingBrackets.entrySet())) {
+            long orderId = entry.getKey();
+            PendingBracket pending = entry.getValue();
+            if (pending == null) {
+                pendingBrackets.remove(orderId);
+                continue;
+            }
+            CoreOrderStateView state;
+            try {
+                state = orderAeronGateway.orderState(pending.request().userId(), orderId);
+            } catch (Exception ex) {
+                log.debug(
+                        "Skip pending bracket reconcile for order {}: {}",
+                        orderId,
+                        ex.getMessage());
+                continue;
+            }
+            if (state == null) {
+                pendingBrackets.remove(orderId);
+                continue;
+            }
+            long delta = state.executedQuantitySteps() - pending.dispatchedExecutedSteps();
+            if (delta > 0) {
+                pendingBrackets.put(
+                        orderId,
+                        new PendingBracket(pending.request(), state.executedQuantitySteps()));
+                deployBracketTriggers(pending.request(), delta);
+            }
+            if (state.remainingQuantitySteps() <= 0
+                    || "FILLED".equals(state.status())
+                    || "CANCELED".equals(state.status())
+                    || "REJECTED".equals(state.status())) {
+                pendingBrackets.remove(orderId);
+            }
+        }
     }
 
     private void deployBracketTriggers(PlaceOrderRequest request, long quantitySteps) {
