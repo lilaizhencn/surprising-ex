@@ -531,6 +531,84 @@ class OrderServiceTest {
                 .hasMessageContaining("reduces an existing opposite position");
     }
 
+    @Test
+    void prepareOrderEnforcesMax20OpenOrdersAcrossProductLineButAllowsReduceOnly() {
+        var gateway = org.mockito.Mockito.mock(OrderAeronGateway.class);
+        ProductLine line = ProductLine.LINEAR_PERPETUAL;
+        List<CoreOrderStateView> twentyOpen =
+                java.util.stream.IntStream.rangeClosed(1, 20)
+                        .mapToObj(
+                                i ->
+                                        new CoreOrderStateView(
+                                                1000L + i,
+                                                line,
+                                                1001L,
+                                                "604",
+                                                CoreOrderSide.BUY,
+                                                48000L,
+                                                1L,
+                                                0L,
+                                                1L,
+                                                false,
+                                                CoreMarginMode.CROSS,
+                                                CorePositionSide.NET,
+                                                CoreOrderType.LIMIT,
+                                                CoreTimeInForce.GTC,
+                                                false,
+                                                "open-" + i,
+                                                UUID.randomUUID(),
+                                                0L,
+                                                0L,
+                                                0L,
+                                                0L,
+                                                0L,
+                                                1L,
+                                                1L,
+                                                1L,
+                                                "OPEN",
+                                                1L))
+                        .toList();
+        when(gateway.openOrders(1001L, "", 0L, 20)).thenReturn(twentyOpen);
+        TradingOrderProperties properties = new TradingOrderProperties();
+        properties.setProductLine(line);
+        when(orderValidator.validate(any())).thenReturn(ValidationResult.ok(7L));
+        var service = new OrderService(properties, orderValidator, gateway, null, null);
+
+        var openOrder =
+                new PlaceOrderRequest(
+                        1001L,
+                        "open-21",
+                        "604",
+                        OrderSide.BUY,
+                        OrderType.LIMIT,
+                        TimeInForce.GTC,
+                        48000L,
+                        1L,
+                        MarginMode.CROSS,
+                        PositionSide.NET,
+                        false,
+                        false);
+        assertThatThrownBy(() -> service.prepareOrder(openOrder))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("OPEN_ORDER_LIMIT_EXCEEDED");
+
+        var closeOrder =
+                new PlaceOrderRequest(
+                        1001L,
+                        "close-exempt",
+                        "604",
+                        OrderSide.SELL,
+                        OrderType.LIMIT,
+                        TimeInForce.GTC,
+                        49000L,
+                        1L,
+                        MarginMode.CROSS,
+                        PositionSide.NET,
+                        true,
+                        false);
+        assertThat(service.prepareOrder(closeOrder).reduceOnly()).isTrue();
+    }
+
     static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> closePositions() {
         return java.util.Arrays.stream(ProductLine.values())
                 .filter(ProductLine::isDerivative)

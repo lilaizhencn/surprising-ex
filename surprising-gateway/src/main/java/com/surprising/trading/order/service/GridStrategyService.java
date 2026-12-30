@@ -106,6 +106,16 @@ public class GridStrategyService {
                     }
                 }
             }
+            var existingOpen = orderAeronGateway.openOrders(userId, "", 0L, 21);
+            int openCount = existingOpen == null ? 0 : existingOpen.size();
+            if (openCount + request.gridCount() > 20) {
+                throw new IllegalArgumentException(
+                        "OPEN_ORDER_LIMIT_EXCEEDED: current open orders ("
+                                + openCount
+                                + ") plus grid count ("
+                                + request.gridCount()
+                                + ") exceeds the maximum 20 open orders per product line");
+            }
         }
     }
 

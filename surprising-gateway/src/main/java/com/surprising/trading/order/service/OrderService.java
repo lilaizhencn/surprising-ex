@@ -156,7 +156,29 @@ public class OrderService {
         if (normalized.hasBracketOrders()) {
             validateBracketPlacementState(normalized);
         }
+        validateOpenOrderLimit(normalized);
         return normalized;
+    }
+
+    private void validateOpenOrderLimit(PlaceOrderRequest request) {
+        if (aeron == null || request.reduceOnly()) {
+            return;
+        }
+        int maxOpenOrders =
+                properties != null && properties.getRisk() != null
+                        ? properties.getRisk().getMaxOpenOrdersPerUser()
+                        : 20;
+        if (maxOpenOrders <= 0) {
+            return;
+        }
+        List<CoreOrderStateView> openOrders =
+                aeron.openOrders(request.userId(), "", 0L, maxOpenOrders);
+        if (openOrders != null && openOrders.size() >= maxOpenOrders) {
+            throw new IllegalStateException(
+                    "OPEN_ORDER_LIMIT_EXCEEDED: at most "
+                            + maxOpenOrders
+                            + " open orders are allowed per product line");
+        }
     }
 
     private void validateBracketPlacementState(PlaceOrderRequest request) {

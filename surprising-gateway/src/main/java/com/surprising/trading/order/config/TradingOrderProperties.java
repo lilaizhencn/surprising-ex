@@ -47,6 +47,7 @@ public class TradingOrderProperties {
         private long limitPriceBandPpm = 50_000L;
         private long limitPricePassiveBandPpm = 500_000L;
         private long limitPriceMaxMarkAgeMs = 5_000L;
+        private int maxOpenOrdersPerUser = 20;
 
         public com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection protection() {
             return new com.surprising.aeron.protocol.CoreProtocolModels.CoreOrderProtection(
