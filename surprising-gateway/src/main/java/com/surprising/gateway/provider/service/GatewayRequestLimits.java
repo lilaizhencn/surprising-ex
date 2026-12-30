@@ -75,6 +75,34 @@ public final class GatewayRequestLimits {
                     return 0
                     """,
                     Long.class);
+    private static final DefaultRedisScript<Long> CHECK_COOLDOWN =
+            new DefaultRedisScript<>(
+                    """
+                    local ttl=redis.call('PTTL',KEYS[1])
+                    if ttl and ttl>0 then return ttl end
+                    return 0
+                    """,
+                    Long.class);
+    private static final DefaultRedisScript<Long> RECORD_ABUSE_COOLDOWN =
+            new DefaultRedisScript<>(
+                    """
+                    local strikes=redis.call('INCR',KEYS[1])
+                    if strikes==1 then
+                      redis.call('PEXPIRE',KEYS[1],tonumber(ARGV[2]))
+                    end
+                    if strikes>=tonumber(ARGV[1]) then
+                      redis.call('DEL',KEYS[1])
+                      local level=redis.call('INCR',KEYS[3])
+                      redis.call('PEXPIRE',KEYS[3],600000)
+                      local mult=1
+                      for i=2,math.min(level,6) do mult=mult*2 end
+                      local cooldown=math.min(tonumber(ARGV[4]),tonumber(ARGV[3])*mult)
+                      redis.call('SET',KEYS[2],tostring(level),'PX',cooldown)
+                      return cooldown
+                    end
+                    return 0
+                    """,
+                    Long.class);
 
     public enum Reason {
         RATE_LIMITED,
@@ -255,8 +283,22 @@ public final class GatewayRequestLimits {
 
     public void checkUser(long user, String apiKey, Group group, ProductLine product, int cost) {
         String actor = properties.getNamespace() + ":{user:" + user + "}:";
+        boolean tradingWrite =
+                group == Group.ORDER || group == Group.CANCEL || group == Group.CANCEL_ALL;
+        if (tradingWrite && properties.isTradingCooldownEnabled() && properties.isEnabled()) {
+            long remainingCooldown = checkTradingCooldown(actor, group.name());
+            if (remainingCooldown > 0) {
+                metrics.counter("gateway.limits.rejected", "group", "TRADING_COOLDOWN").increment();
+                throw new Rejection(Reason.RATE_LIMITED, "TRADING_COOLDOWN", remainingCooldown);
+            }
+        }
         var charges = new ArrayList<Charge>();
         charges.add(new Charge(actor + group, properties.getUser().get(group), cost));
+        if (group == Group.ORDER && properties.getOrderPerMinute() != null) {
+            charges.add(new Charge(actor + "ORDER_MIN", properties.getOrderPerMinute(), cost));
+        } else if (group == Group.CANCEL && properties.getCancelPerMinute() != null) {
+            charges.add(new Charge(actor + "CANCEL_MIN", properties.getCancelPerMinute(), cost));
+        }
         if (apiKey != null)
             charges.add(
                     new Charge(
@@ -269,7 +311,50 @@ public final class GatewayRequestLimits {
                             actor + group + ":product:" + product,
                             properties.getProduct().get(group),
                             cost));
-        consume(charges, group.name());
+        try {
+            consume(charges, group.name());
+        } catch (Rejection rejected) {
+            if (tradingWrite
+                    && rejected.reason() == Reason.RATE_LIMITED
+                    && properties.isTradingCooldownEnabled()
+                    && properties.isEnabled()) {
+                long cooldownMs = recordTradingAbuseStrike(actor, group.name());
+                if (cooldownMs > 0) {
+                    metrics.counter("gateway.limits.cooldown.triggered", "group", group.name())
+                            .increment();
+                    throw new Rejection(Reason.RATE_LIMITED, "TRADING_COOLDOWN", cooldownMs);
+                }
+            }
+            throw rejected;
+        }
+    }
+
+    private long checkTradingCooldown(String actor, String group) {
+        try {
+            Long ttl = redis.execute(CHECK_COOLDOWN, List.of(actor + "cooldown:trading"));
+            return ttl != null && ttl > 0 ? ttl : 0L;
+        } catch (DataAccessException failure) {
+            throw unavailable(group);
+        }
+    }
+
+    private long recordTradingAbuseStrike(String actor, String group) {
+        try {
+            Long cooldownMs =
+                    redis.execute(
+                            RECORD_ABUSE_COOLDOWN,
+                            List.of(
+                                    actor + "abuse:trading:strikes",
+                                    actor + "cooldown:trading",
+                                    actor + "abuse:trading:level"),
+                            Integer.toString(properties.getTradingAbuseThreshold()),
+                            Long.toString(properties.getTradingAbuseWindowSeconds() * 1000L),
+                            Long.toString(properties.getTradingCooldownBaseSeconds() * 1000L),
+                            Long.toString(properties.getTradingCooldownMaxSeconds() * 1000L));
+            return cooldownMs != null && cooldownMs > 0 ? cooldownMs : 0L;
+        } catch (DataAccessException ignored) {
+            return 0L;
+        }
     }
 
     private static final AutoCloseable NOOP_PERMIT = () -> {};

@@ -74,6 +74,30 @@ public class GatewayLimitProperties {
     @Valid @NotNull
     private Rule uploadGlobalKibibytes = new Rule(1000000, 1000000, Duration.ofDays(1));
 
+    @Valid @NotNull
+    private Rule orderPerMinute = new Rule(120, 120, Duration.ofMinutes(1));
+
+    @Valid @NotNull
+    private Rule cancelPerMinute = new Rule(180, 180, Duration.ofMinutes(1));
+
+    private boolean tradingCooldownEnabled = true;
+
+    @Min(1)
+    @Max(100)
+    private int tradingAbuseThreshold = 3;
+
+    @Min(10)
+    @Max(3600)
+    private int tradingAbuseWindowSeconds = 120;
+
+    @Min(5)
+    @Max(3600)
+    private int tradingCooldownBaseSeconds = 30;
+
+    @Min(5)
+    @Max(86400)
+    private int tradingCooldownMaxSeconds = 300;
+
     @Valid @NotNull private Rule uploadVerification = new Rule(20, 5, Duration.ofMinutes(1));
     @Valid @NotNull private Rule uploadGlobalVerification = new Rule(10, 20);
 
@@ -149,9 +173,9 @@ public class GatewayLimitProperties {
             Rule rule =
                     switch (group) {
                         case READ -> new Rule(100, 200);
-                        case ORDER -> new Rule(30, 60);
-                        case CANCEL -> new Rule(30, 100);
-                        case CANCEL_ALL -> new Rule(1, 12);
+                        case ORDER -> new Rule(10, 20);
+                        case CANCEL -> new Rule(15, 30);
+                        case CANCEL_ALL -> new Rule(1, 5);
                         case RECEIPT -> new Rule(20, 40);
                         case FUNDS -> new Rule(2, 5);
                         case SECURITY -> new Rule(2, 10);
