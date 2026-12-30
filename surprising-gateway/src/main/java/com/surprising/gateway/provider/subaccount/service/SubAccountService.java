@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Slf4j
 public class SubAccountService {
+    public static final int MAX_SUB_ACCOUNTS_PER_MASTER = 10;
+
     private final SubAccountRepository subAccountRepository;
     private final AuthPersistenceService authPersistenceService;
     private final GatewayProductServices products;
@@ -87,6 +89,10 @@ public class SubAccountService {
         Guards.rejectIf(
                 request == null || Guards.isBlank(request.subAccountName()),
                 "subAccountName is required");
+        List<SubAccountRecord> existingSubAccounts = subAccountRepository.listByParent(parentUserId);
+        Guards.rejectIf(
+                existingSubAccounts.size() >= MAX_SUB_ACCOUNTS_PER_MASTER,
+                "MAX_SUB_ACCOUNTS_REACHED");
         // 格式化子账号用户名：sub_<parent>_<name>
         String subUsername =
                 "sub_" + parentUserId + "_" + request.subAccountName().trim().toLowerCase();

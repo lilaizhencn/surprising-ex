@@ -94,6 +94,7 @@ public class UserSecurityService {
         Guards.rejectIf(
                 persistence.updatePasswordHash(userId, passwordHasher.hash(newPassword), now) != 1,
                 "user not found");
+        persistence.recordSecurityChange(userId, now);
         persistence.revokeUserSessions(userId, now);
     }
 
