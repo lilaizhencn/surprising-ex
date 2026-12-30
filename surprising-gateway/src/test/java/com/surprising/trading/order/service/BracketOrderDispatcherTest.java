@@ -3,6 +3,7 @@ package com.surprising.trading.order.service;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest;
 import com.surprising.trading.api.model.OrderResponse;
 import com.surprising.trading.api.model.PlaceOrderRequest;
 import com.surprising.trading.api.model.PlaceTriggerOrderRequest;
@@ -10,6 +11,7 @@ import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.trigger.service.TriggerOrderService;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -17,7 +19,7 @@ import org.mockito.ArgumentCaptor;
 class BracketOrderDispatcherTest {
 
     @Test
-    void stopLossStillUsesTheSameGroupWhenTakeProfitFails() {
+    void dispatchesAtomicOcoPairAsyncWhenBothTpAndSlArePresent() {
         var triggers = mock(TriggerOrderService.class);
         var request = mock(PlaceOrderRequest.class);
         var response = mock(OrderResponse.class);
@@ -29,16 +31,19 @@ class BracketOrderDispatcherTest {
         when(request.tpSlPriceSource()).thenReturn(TriggerPriceSource.INDEX);
         when(response.executedQuantitySteps()).thenReturn(3L);
         when(response.status()).thenReturn(OrderStatus.FILLED);
-        when(triggers.place(any()))
-                .thenThrow(new IllegalStateException("TP rejected"))
-                .thenReturn(null);
+        when(triggers.placeBatchAsync(any()))
+                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("TP rejected")));
 
-        new BracketOrderDispatcher(triggers).registerBracket(request, response);
+        assertDoesNotThrow(() -> new BracketOrderDispatcher(triggers).registerBracket(request, response));
 
-        var captor = ArgumentCaptor.forClass(PlaceTriggerOrderRequest.class);
-        verify(triggers, times(2)).place(captor.capture());
-        var tp = captor.getAllValues().getFirst();
-        var sl = captor.getAllValues().getLast();
+        var captor = ArgumentCaptor.forClass(BatchPlaceTriggerOrderRequest.class);
+        verify(triggers, times(1)).placeBatchAsync(captor.capture());
+        verify(triggers, never()).place(any());
+        var batch = captor.getValue();
+        assertTrue(Boolean.TRUE.equals(batch.atomic()));
+        assertEquals(2, batch.orders().size());
+        var tp = batch.orders().getFirst();
+        var sl = batch.orders().getLast();
         assertEquals(TriggerOrderType.TAKE_PROFIT, tp.triggerType());
         assertEquals(TriggerOrderType.STOP_LOSS, sl.triggerType());
         assertEquals(tp.ocoGroupId(), sl.ocoGroupId());
@@ -99,11 +104,12 @@ class BracketOrderDispatcherTest {
 
         dispatcher.registerBracket(request, response);
 
-        ArgumentCaptor<PlaceTriggerOrderRequest> captor =
-                ArgumentCaptor.forClass(PlaceTriggerOrderRequest.class);
-        verify(triggerService, times(2)).place(captor.capture());
+        ArgumentCaptor<BatchPlaceTriggerOrderRequest> captor =
+                ArgumentCaptor.forClass(BatchPlaceTriggerOrderRequest.class);
+        verify(triggerService, times(1)).placeBatchAsync(captor.capture());
 
-        List<PlaceTriggerOrderRequest> placed = captor.getAllValues();
+        List<PlaceTriggerOrderRequest> placed = captor.getValue().orders();
+        assertTrue(Boolean.TRUE.equals(captor.getValue().atomic()));
         assertEquals(2, placed.size());
 
         // 校验止盈单 (平仓方向应为 SELL)
@@ -185,11 +191,11 @@ class BracketOrderDispatcherTest {
 
         dispatcher.registerBracket(request, response);
 
-        ArgumentCaptor<PlaceTriggerOrderRequest> captor =
-                ArgumentCaptor.forClass(PlaceTriggerOrderRequest.class);
-        verify(triggerService, times(2)).place(captor.capture());
+        ArgumentCaptor<BatchPlaceTriggerOrderRequest> captor =
+                ArgumentCaptor.forClass(BatchPlaceTriggerOrderRequest.class);
+        verify(triggerService, times(1)).placeBatchAsync(captor.capture());
 
-        for (PlaceTriggerOrderRequest trigger : captor.getAllValues()) {
+        for (PlaceTriggerOrderRequest trigger : captor.getValue().orders()) {
             assertEquals(OrderSide.BUY, trigger.side());
             assertEquals(5L, trigger.quantitySteps());
         }
@@ -248,11 +254,11 @@ class BracketOrderDispatcherTest {
 
         dispatcher.registerBracket(request, response);
 
-        ArgumentCaptor<PlaceTriggerOrderRequest> captor =
-                ArgumentCaptor.forClass(PlaceTriggerOrderRequest.class);
-        verify(triggerService, times(2)).place(captor.capture());
+        ArgumentCaptor<BatchPlaceTriggerOrderRequest> captor =
+                ArgumentCaptor.forClass(BatchPlaceTriggerOrderRequest.class);
+        verify(triggerService, times(1)).placeBatchAsync(captor.capture());
 
-        for (PlaceTriggerOrderRequest trigger : captor.getAllValues()) {
+        for (PlaceTriggerOrderRequest trigger : captor.getValue().orders()) {
             assertTrue(
                     trigger.clientTriggerOrderId().length() <= 64,
                     "clientTriggerOrderId exceeded 64 chars: " + trigger.clientTriggerOrderId());

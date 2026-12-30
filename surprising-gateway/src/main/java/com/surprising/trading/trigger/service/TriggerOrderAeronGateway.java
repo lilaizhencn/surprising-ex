@@ -77,6 +77,16 @@ public final class TriggerOrderAeronGateway {
                         .data());
     }
 
+    public CompletionStage<List<CoreTriggerOrderStateView>> placeOcoPairAsync(
+            UUID id, long userId, List<PlaceTriggerOrderCommand> legs) {
+        return commandAsync(
+                        CoreMessageType.PLACE_TRIGGER_OCO_PAIR,
+                        id,
+                        userId,
+                        CoreTriggerOrderCodec.encodePlacementList(legs))
+                .thenApply(response -> CoreTriggerOrderCodec.decodeList(response.data()));
+    }
+
     public List<CoreTriggerOrderStateView> openOrders(
             long userId, String instrumentId, long before, int limit) {
         return openOrders(userId, instrumentId, before, limit, null);

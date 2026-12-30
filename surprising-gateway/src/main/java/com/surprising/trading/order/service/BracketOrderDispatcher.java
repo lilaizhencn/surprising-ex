@@ -1,8 +1,10 @@
 package com.surprising.trading.order.service;
 
 import com.surprising.trading.api.model.*;
+import com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.trigger.service.TriggerOrderService;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -53,28 +55,81 @@ public class BracketOrderDispatcher {
     private void deployBracketTriggers(PlaceOrderRequest request, long quantitySteps) {
         OrderSide closeSide = request.side() == OrderSide.BUY ? OrderSide.SELL : OrderSide.BUY;
         String ocoGroupId = boundedId("oco-", request.clientOrderId(), System.currentTimeMillis());
-        if (request.takeProfitPriceTicks() > 0) {
-            placeTrigger(
-                    request,
-                    quantitySteps,
-                    closeSide,
-                    ocoGroupId,
-                    TriggerOrderType.TAKE_PROFIT,
-                    request.takeProfitPriceTicks());
+        boolean hasTp = request.takeProfitPriceTicks() > 0;
+        boolean hasSl = request.stopLossPriceTicks() > 0;
+        if (hasTp && hasSl) {
+            PlaceTriggerOrderRequest tpReq =
+                    buildTriggerRequest(
+                            request,
+                            quantitySteps,
+                            closeSide,
+                            ocoGroupId,
+                            TriggerOrderType.TAKE_PROFIT,
+                            request.takeProfitPriceTicks());
+            PlaceTriggerOrderRequest slReq =
+                    buildTriggerRequest(
+                            request,
+                            quantitySteps,
+                            closeSide,
+                            ocoGroupId,
+                            TriggerOrderType.STOP_LOSS,
+                            request.stopLossPriceTicks());
+            try {
+                var stage =
+                        triggerOrderService.placeBatchAsync(
+                                new BatchPlaceTriggerOrderRequest(List.of(tpReq, slReq), true));
+                if (stage != null) {
+                    stage.whenComplete((res, ex) -> {
+                        if (ex != null) {
+                            log.warn(
+                                    "Failed to place atomic bracket OCO triggers for order {}: {}",
+                                    request.clientOrderId(),
+                                    ex.getMessage());
+                        } else {
+                            log.info(
+                                    "Bracket OCO TP/SL placed: userId={}, instrumentId={}, tp={},"
+                                            + " sl={}, qty={}",
+                                    request.userId(),
+                                    request.instrumentId(),
+                                    request.takeProfitPriceTicks(),
+                                    request.stopLossPriceTicks(),
+                                    quantitySteps);
+                        }
+                    });
+                }
+            } catch (Exception ex) {
+                log.warn(
+                        "Failed to dispatch atomic bracket OCO triggers for order {}: {}",
+                        request.clientOrderId(),
+                        ex.getMessage());
+            }
+            return;
         }
-        if (request.stopLossPriceTicks() > 0) {
-            placeTrigger(
+        if (hasTp) {
+            placeSingleTriggerAsync(
                     request,
-                    quantitySteps,
-                    closeSide,
-                    ocoGroupId,
-                    TriggerOrderType.STOP_LOSS,
-                    request.stopLossPriceTicks());
+                    buildTriggerRequest(
+                            request,
+                            quantitySteps,
+                            closeSide,
+                            null,
+                            TriggerOrderType.TAKE_PROFIT,
+                            request.takeProfitPriceTicks()));
+        }
+        if (hasSl) {
+            placeSingleTriggerAsync(
+                    request,
+                    buildTriggerRequest(
+                            request,
+                            quantitySteps,
+                            closeSide,
+                            null,
+                            TriggerOrderType.STOP_LOSS,
+                            request.stopLossPriceTicks()));
         }
     }
 
-    // 每条触发单独立提交，止盈失败时仍须尝试止损。
-    private void placeTrigger(
+    private PlaceTriggerOrderRequest buildTriggerRequest(
             PlaceOrderRequest request,
             long quantitySteps,
             OrderSide closeSide,
@@ -82,46 +137,64 @@ public class BracketOrderDispatcher {
             TriggerOrderType type,
             long priceTicks) {
         boolean takeProfit = type == TriggerOrderType.TAKE_PROFIT;
+        String clientId =
+                boundedId(
+                        takeProfit ? "tp-" : "sl-",
+                        request.clientOrderId(),
+                        Math.floorMod(System.nanoTime(), 1_000_000L));
+        return new PlaceTriggerOrderRequest(
+                request.userId(),
+                clientId,
+                ocoGroupId,
+                request.instrumentId(),
+                closeSide,
+                type,
+                priceTicks,
+                null,
+                null,
+                OrderType.MARKET,
+                TimeInForce.IOC,
+                0L,
+                quantitySteps,
+                request.marginMode(),
+                request.positionSide(),
+                null,
+                request.tpSlPriceSource());
+    }
+
+    private void placeSingleTriggerAsync(
+            PlaceOrderRequest request, PlaceTriggerOrderRequest triggerRequest) {
+        boolean takeProfit = triggerRequest.triggerType() == TriggerOrderType.TAKE_PROFIT;
         try {
-            String clientId =
-                    boundedId(
-                            takeProfit ? "tp-" : "sl-",
-                            request.clientOrderId(),
-                            Math.floorMod(System.nanoTime(), 1_000_000L));
-            triggerOrderService.place(
-                    new PlaceTriggerOrderRequest(
-                            request.userId(),
-                            clientId,
-                            ocoGroupId,
-                            request.instrumentId(),
-                            closeSide,
-                            type,
-                            priceTicks,
-                            null,
-                            null,
-                            OrderType.MARKET,
-                            TimeInForce.IOC,
-                            0L,
-                            quantitySteps,
-                            request.marginMode(),
-                            request.positionSide(),
-                            null,
-                            request.tpSlPriceSource()));
-            log.info(
-                    takeProfit
-                            ? "Bracket TP trigger placed: userId={}, instrumentId={}, price={},"
-                                    + " qty={}"
-                            : "Bracket SL trigger placed: userId={}, instrumentId={}, price={},"
-                                    + " qty={}",
-                    request.userId(),
-                    request.instrumentId(),
-                    priceTicks,
-                    quantitySteps);
+            var stage = triggerOrderService.placeAsync(triggerRequest);
+            if (stage != null) {
+                stage.whenComplete((res, ex) -> {
+                    if (ex != null) {
+                        log.warn(
+                                takeProfit
+                                        ? "Failed to place bracket TP trigger for order {}: {}"
+                                        : "Failed to place bracket SL trigger for order {}: {}",
+                                request.clientOrderId(),
+                                ex.getMessage());
+                    } else {
+                        log.info(
+                                takeProfit
+                                        ? "Bracket TP trigger placed: userId={}, instrumentId={},"
+                                                + " price={}, qty={}"
+                                        : "Bracket SL trigger placed: userId={}, instrumentId={},"
+                                                + " price={}, qty={}",
+                                request.userId(),
+                                request.instrumentId(),
+                                triggerRequest.triggerPriceTicks(),
+                                triggerRequest.quantitySteps());
+                    }
+                });
+            }
         } catch (Exception ex) {
             log.warn(
                     takeProfit
-                            ? "Failed to place bracket TP trigger for order {}: {}"
-                            : "Failed to place bracket SL trigger for order {}: {}",
+                            ? "Failed to dispatch bracket TP trigger for order {}: {}"
+                            : "Failed to dispatch bracket SL trigger for order {}: {}",
                     request.clientOrderId(),
                     ex.getMessage());
         }

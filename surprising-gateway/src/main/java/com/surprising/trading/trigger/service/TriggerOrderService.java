@@ -135,7 +135,7 @@ public class TriggerOrderService {
         List<PlaceTriggerOrderRequest> orders = request == null ? List.of() : request.orders();
         requireBatchSize(orders.size(), 20, "orders");
         if (request != null && Boolean.TRUE.equals(request.atomic())) {
-            return CompletableFuture.completedFuture(placeAtomicBatch(orders));
+            return placeAtomicBatchAsync(orders);
         }
         List<CompletableFuture<TriggerOrderBatchItemResponse>> futures =
                 new ArrayList<>(orders.size());
@@ -161,6 +161,29 @@ public class TriggerOrderService {
     }
 
     private TriggerOrderBatchResponse placeAtomicBatch(List<PlaceTriggerOrderRequest> orders) {
+        PreparedOcoPair pair = prepareAtomicOcoPair(orders);
+        var placed =
+                aeronGateway.placeOcoPair(
+                        pair.commandId(), pair.userId(), List.of(pair.takeProfit(), pair.stopLoss()));
+        return buildAtomicBatchResponse(orders, placed);
+    }
+
+    private CompletionStage<TriggerOrderBatchResponse> placeAtomicBatchAsync(
+            List<PlaceTriggerOrderRequest> orders) {
+        PreparedOcoPair pair = prepareAtomicOcoPair(orders);
+        return aeronGateway
+                .placeOcoPairAsync(
+                        pair.commandId(), pair.userId(), List.of(pair.takeProfit(), pair.stopLoss()))
+                .thenApply(placed -> buildAtomicBatchResponse(orders, placed));
+    }
+
+    private record PreparedOcoPair(
+            UUID commandId,
+            long userId,
+            PlaceTriggerOrderCommand takeProfit,
+            PlaceTriggerOrderCommand stopLoss) {}
+
+    private PreparedOcoPair prepareAtomicOcoPair(List<PlaceTriggerOrderRequest> orders) {
         Guards.rejectIf(orders.size() != 2, "atomic TP/SL requires exactly two orders");
         var first = prepareTriggerOrder(orders.get(0));
         var second = prepareTriggerOrder(orders.get(1));
@@ -188,7 +211,11 @@ public class TriggerOrderService {
         UUID id =
                 ocoCommandId(
                         takeProfit.userId(), a.clientTriggerOrderId(), b.clientTriggerOrderId());
-        var placed = aeronGateway.placeOcoPair(id, takeProfit.userId(), List.of(a, b));
+        return new PreparedOcoPair(id, takeProfit.userId(), a, b);
+    }
+
+    private TriggerOrderBatchResponse buildAtomicBatchResponse(
+            List<PlaceTriggerOrderRequest> orders, List<CoreTriggerOrderStateView> placed) {
         var results = new ArrayList<TriggerOrderBatchItemResponse>();
         for (int i = 0; i < orders.size(); i++) {
             String clientId = orders.get(i).clientTriggerOrderId().trim();
