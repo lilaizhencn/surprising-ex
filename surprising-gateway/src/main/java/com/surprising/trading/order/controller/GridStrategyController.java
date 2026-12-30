@@ -53,4 +53,40 @@ public class GridStrategyController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         }
     }
+
+    @PostMapping("/{strategyId}/pause")
+    public GridStrategyRecord pause(@OperatingUser long userId, @PathVariable long strategyId) {
+        try {
+            return gridStrategyService.pauseGrid(userId, strategyId);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
+        }
+    }
+
+    @PostMapping("/{strategyId}/resume")
+    public GridStrategyRecord resume(
+            @OperatingUser long userId,
+            @PathVariable long strategyId,
+            @RequestParam(defaultValue = "0") long currentPriceTicks) {
+        try {
+            return gridStrategyService.resumeGrid(userId, strategyId, currentPriceTicks);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
+        }
+    }
+
+    @DeleteMapping("/{strategyId}")
+    public void delete(@OperatingUser long userId, @PathVariable long strategyId) {
+        try {
+            gridStrategyService.deleteGrid(userId, strategyId);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
+        } catch (IllegalStateException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage(), ex);
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package com.surprising.trading.order.service;
 
+import com.surprising.aeron.protocol.CoreProtocolModels.*;
 import com.surprising.product.api.ProductLine;
 import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
@@ -9,9 +10,10 @@ import com.surprising.trading.order.model.GridStrategyModels.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
-import org.slf4j.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -20,10 +22,17 @@ import org.springframework.stereotype.Service;
 public class GridStrategyService {
     private static final String STATUS_ACTIVE = "ACTIVE";
     private static final String STATUS_RUNNING = "RUNNING";
+    private static final String STATUS_PAUSED = "PAUSED";
+    private static final String STATUS_STOPPED = "STOPPED";
     private static final String STATUS_PLACED = "PLACED";
     private static final String STATUS_FILLED = "FILLED";
+    private static final String STATUS_CANCELED = "CANCELED";
+    static final int MAX_LIVE_STRATEGIES_PER_INSTRUMENT = 3;
+    static final int MAX_LIVE_STRATEGIES_PER_USER = 10;
+
     private final OrderService orderService;
     private final OrderQueryService orderQueries;
+    private final OrderAeronGateway orderAeronGateway;
     private final AtomicLong strategyIdGenerator =
             new AtomicLong(System.currentTimeMillis() % 10000000);
     private final AtomicLong orderSequence = new AtomicLong(0);
@@ -33,8 +42,71 @@ public class GridStrategyService {
     private final AtomicBoolean reconciling = new AtomicBoolean(false);
 
     public GridStrategyService(OrderService orderService, OrderQueryService orderQueries) {
+        this(orderService, orderQueries, null);
+    }
+
+    @Autowired
+    public GridStrategyService(
+            OrderService orderService,
+            OrderQueryService orderQueries,
+            @Autowired(required = false) OrderAeronGateway orderAeronGateway) {
         this.orderService = orderService;
         this.orderQueries = orderQueries;
+        this.orderAeronGateway = orderAeronGateway;
+    }
+
+    private static boolean isLiveStatus(String status) {
+        return STATUS_ACTIVE.equalsIgnoreCase(status)
+                || STATUS_RUNNING.equalsIgnoreCase(status)
+                || STATUS_PAUSED.equalsIgnoreCase(status);
+    }
+
+    /** 创建前校验配额以及与现有保证金/持仓模式的冲突。 */
+    private void validateGridCreationGuards(long userId, CreateGridStrategyRequest request) {
+        long userLiveCount =
+                strategies.values().stream()
+                        .filter(s -> s.userId() == userId && isLiveStatus(s.status()))
+                        .count();
+        Guards.rejectIf(
+                userLiveCount >= MAX_LIVE_STRATEGIES_PER_USER,
+                () ->
+                        "at most "
+                                + MAX_LIVE_STRATEGIES_PER_USER
+                                + " active or paused grid strategies are allowed per user");
+        long instrumentLiveCount =
+                strategies.values().stream()
+                        .filter(
+                                s ->
+                                        s.userId() == userId
+                                                && s.instrumentId()
+                                                        .equalsIgnoreCase(request.instrumentId())
+                                                && isLiveStatus(s.status()))
+                        .count();
+        Guards.rejectIf(
+                instrumentLiveCount >= MAX_LIVE_STRATEGIES_PER_INSTRUMENT,
+                () ->
+                        "at most "
+                                + MAX_LIVE_STRATEGIES_PER_INSTRUMENT
+                                + " active or paused grid strategies are allowed per instrument");
+        if (orderAeronGateway != null) {
+            CoreUserStateView state = orderAeronGateway.userState(userId);
+            if (state != null) {
+                if (state.positionMode() == CorePositionMode.HEDGE) {
+                    throw new IllegalArgumentException(
+                            "grid bot requires ONE_WAY position mode; switch from HEDGE mode"
+                                    + " first");
+                }
+                for (CorePositionView pos : state.positions()) {
+                    if (pos.instrumentId().equalsIgnoreCase(request.instrumentId())
+                            && pos.signedQuantitySteps() != 0
+                            && pos.marginMode() == CoreMarginMode.ISOLATED) {
+                        throw new IllegalArgumentException(
+                                "grid bot uses CROSS margin; close or switch your ISOLATED position"
+                                        + " on this instrument first");
+                    }
+                }
+            }
+        }
     }
 
     /** 创建并启动网格交易策略。 */
@@ -49,6 +121,7 @@ public class GridStrategyService {
         Guards.rejectIf(
                 request.gridCount() < 2 || request.gridCount() > 150,
                 "gridCount must be between 2 and 150");
+        validateGridCreationGuards(userId, request);
         if (currentPriceTicks <= 0) {
             currentPriceTicks = (request.lowerPriceTicks() + request.upperPriceTicks()) / 2;
         }
@@ -65,13 +138,18 @@ public class GridStrategyService {
                         request.gridCount(),
                         request.isArithmetic());
         long perGridInvestment = Math.max(1L, request.totalInvestmentUnits() / request.gridCount());
-        List<GridLevel> levels = new ArrayList<>();
+        List<GridLevel> levels = new CopyOnWriteArrayList<>();
         for (int i = 0; i < priceGrid.size(); i++) {
             long price = priceGrid.get(i);
             long qty = Math.max(1L, perGridInvestment / Math.max(1L, price));
             OrderSide side = price < currentPriceTicks ? OrderSide.BUY : OrderSide.SELL;
             String clientOrderId =
-                    "grid-" + strategyId + "-" + i + "-" + (System.currentTimeMillis() % 100000);
+                    "grid-"
+                            + strategyId
+                            + "-"
+                            + i
+                            + "-"
+                            + orderSequence.incrementAndGet();
             levelClientOrderIds.put(levelKey(strategyId, i), clientOrderId);
             long orderId = 0L;
             String status = "PENDING";
@@ -94,7 +172,7 @@ public class GridStrategyService {
                 OrderResponse response = orderService.place(orderRequest);
                 if (response != null && response.orderId() > 0) {
                     orderId = response.orderId();
-                    status = "PLACED";
+                    status = STATUS_PLACED;
                 }
             } catch (Exception ex) {
                 log.warn(
@@ -115,7 +193,7 @@ public class GridStrategyService {
                         request.gridCount(),
                         request.isArithmetic(),
                         request.totalInvestmentUnits(),
-                        "ACTIVE",
+                        STATUS_ACTIVE,
                         0L,
                         0,
                         Instant.now());
@@ -130,9 +208,17 @@ public class GridStrategyService {
         return record;
     }
 
-    /** 查询指定用户的网格策略列表。 */
+    /** 查询指定用户的网格策略列表（按创建时间倒序）。 */
     public List<GridStrategyRecord> listStrategies(long userId) {
-        return strategies.values().stream().filter(s -> s.userId() == userId).toList();
+        return strategies.values().stream()
+                .filter(s -> s.userId() == userId)
+                .sorted(
+                        Comparator.comparing(GridStrategyRecord::createdAt)
+                                .reversed()
+                                .thenComparing(
+                                        Comparator.comparingLong(GridStrategyRecord::strategyId)
+                                                .reversed()))
+                .toList();
     }
 
     /** 后台全局检索网格策略机器人（可按合约/交易对、状态和用户过滤）。 */
@@ -178,36 +264,155 @@ public class GridStrategyService {
     public GridStrategyRecord stopGrid(long userId, long strategyId) {
         GridStrategyRecord record = strategies.get(strategyId);
         Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
-        List<GridLevel> levels = strategyLevels.get(strategyId);
-        if (levels != null) {
-            for (GridLevel level : levels) {
-                if (level.orderId() > 0 && "PLACED".equalsIgnoreCase(level.status())) {
-                    try {
-                        orderService.cancel(new CancelOrderRequest(userId, level.orderId()));
-                    } catch (Exception ex) {
-                        log.debug("Cancel grid order error: {}", ex.getMessage());
-                    }
-                }
-            }
-        }
-        GridStrategyRecord stopped =
-                new GridStrategyRecord(
-                        record.strategyId(),
-                        record.userId(),
-                        record.instrumentId(),
-                        record.productLine(),
-                        record.lowerPriceTicks(),
-                        record.upperPriceTicks(),
-                        record.gridCount(),
-                        record.isArithmetic(),
-                        record.totalInvestmentUnits(),
-                        "STOPPED",
-                        record.totalProfitUnits(),
-                        record.matchedTradeCount(),
-                        record.createdAt());
+        cancelPlacedLevels(userId, strategyLevels.get(strategyId));
+        GridStrategyRecord stopped = withStatus(record, STATUS_STOPPED);
         strategies.put(strategyId, stopped);
         log.info("Grid strategy stopped: strategyId={}, userId={}", strategyId, userId);
         return stopped;
+    }
+
+    /** 暂停网格：撤销未成交活动挂单，保留策略配置与累计收益，暂停期间不再自动补单。 */
+    public GridStrategyRecord pauseGrid(long userId, long strategyId) {
+        GridStrategyRecord record = strategies.get(strategyId);
+        Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
+        Guards.rejectStateIf(
+                STATUS_STOPPED.equalsIgnoreCase(record.status()),
+                "Stopped grid strategy cannot be paused");
+        if (STATUS_PAUSED.equalsIgnoreCase(record.status())) {
+            return record;
+        }
+        cancelPlacedLevels(userId, strategyLevels.get(strategyId));
+        GridStrategyRecord paused = withStatus(record, STATUS_PAUSED);
+        strategies.put(strategyId, paused);
+        log.info("Grid strategy paused: strategyId={}, userId={}", strategyId, userId);
+        return paused;
+    }
+
+    /** 恢复已暂停的网格策略：按当前市价重新布网挂单并恢复自动巡检。 */
+    public GridStrategyRecord resumeGrid(long userId, long strategyId, long currentPriceTicks) {
+        GridStrategyRecord record = strategies.get(strategyId);
+        Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
+        Guards.rejectStateIf(
+                !STATUS_PAUSED.equalsIgnoreCase(record.status()),
+                "Only paused grid strategies can be resumed");
+        long refPrice =
+                currentPriceTicks > 0
+                        ? currentPriceTicks
+                        : (record.lowerPriceTicks() + record.upperPriceTicks()) / 2;
+        List<GridLevel> levels = strategyLevels.get(strategyId);
+        if (levels != null) {
+            for (int i = 0; i < levels.size(); i++) {
+                GridLevel lv = levels.get(i);
+                if (STATUS_PLACED.equalsIgnoreCase(lv.status())) {
+                    continue;
+                }
+                OrderSide side = lv.priceTicks() < refPrice ? OrderSide.BUY : OrderSide.SELL;
+                String clientOrderId =
+                        "grid-" + strategyId + "-" + i + "-" + orderSequence.incrementAndGet();
+                levelClientOrderIds.put(levelKey(strategyId, i), clientOrderId);
+                long orderId = 0L;
+                String status = "PENDING";
+                try {
+                    OrderResponse response =
+                            orderService.place(
+                                    new PlaceOrderRequest(
+                                            userId,
+                                            clientOrderId,
+                                            record.instrumentId(),
+                                            side,
+                                            OrderType.LIMIT,
+                                            TimeInForce.GTC,
+                                            lv.priceTicks(),
+                                            lv.quantitySteps(),
+                                            MarginMode.CROSS,
+                                            PositionSide.NET,
+                                            false,
+                                            false));
+                    if (response != null && response.orderId() > 0) {
+                        orderId = response.orderId();
+                        status = STATUS_PLACED;
+                    }
+                } catch (Exception ex) {
+                    log.warn(
+                            "Failed to resume grid level strategyId={} level={}: {}",
+                            strategyId,
+                            i,
+                            ex.getMessage());
+                }
+                levels.set(
+                        i,
+                        new GridLevel(
+                                lv.levelIndex(),
+                                lv.priceTicks(),
+                                side.name(),
+                                lv.quantitySteps(),
+                                orderId,
+                                status));
+            }
+        }
+        GridStrategyRecord resumed = withStatus(record, STATUS_ACTIVE);
+        strategies.put(strategyId, resumed);
+        log.info("Grid strategy resumed: strategyId={}, userId={}", strategyId, userId);
+        return resumed;
+    }
+
+    /** 删除已停止的历史网格策略并释放内存。 */
+    public void deleteGrid(long userId, long strategyId) {
+        GridStrategyRecord record = strategies.get(strategyId);
+        Guards.rejectIf(record == null || record.userId() != userId, "Grid strategy not found");
+        Guards.rejectStateIf(
+                !STATUS_STOPPED.equalsIgnoreCase(record.status()),
+                "Stop the grid strategy before deleting it");
+        strategies.remove(strategyId);
+        List<GridLevel> removedLevels = strategyLevels.remove(strategyId);
+        if (removedLevels != null) {
+            for (GridLevel lv : removedLevels) {
+                levelClientOrderIds.remove(levelKey(strategyId, lv.levelIndex()));
+            }
+        }
+        log.info("Grid strategy deleted: strategyId={}, userId={}", strategyId, userId);
+    }
+
+    private void cancelPlacedLevels(long userId, List<GridLevel> levels) {
+        if (levels == null) {
+            return;
+        }
+        for (int i = 0; i < levels.size(); i++) {
+            GridLevel level = levels.get(i);
+            if (level.orderId() > 0 && STATUS_PLACED.equalsIgnoreCase(level.status())) {
+                try {
+                    orderService.cancel(new CancelOrderRequest(userId, level.orderId()));
+                } catch (Exception ex) {
+                    log.debug("Cancel grid order error: {}", ex.getMessage());
+                }
+                levels.set(
+                        i,
+                        new GridLevel(
+                                level.levelIndex(),
+                                level.priceTicks(),
+                                level.side(),
+                                level.quantitySteps(),
+                                level.orderId(),
+                                STATUS_CANCELED));
+            }
+        }
+    }
+
+    private static GridStrategyRecord withStatus(GridStrategyRecord record, String status) {
+        return new GridStrategyRecord(
+                record.strategyId(),
+                record.userId(),
+                record.instrumentId(),
+                record.productLine(),
+                record.lowerPriceTicks(),
+                record.upperPriceTicks(),
+                record.gridCount(),
+                record.isArithmetic(),
+                record.totalInvestmentUnits(),
+                status,
+                record.totalProfitUnits(),
+                record.matchedTradeCount(),
+                record.createdAt());
     }
 
     /** 查询单个网格策略及各档位挂单详情。 */
@@ -252,6 +457,8 @@ public class GridStrategyService {
         if (record == null || Guards.isEmpty(levels)) {
             return;
         }
+        // 批量快照该用户此合约的活跃挂单 ID，仍在盘口上的档位 O(1) 跳过，避免每格逐个 RPC/DB 查询（N+1）
+        Set<Long> activeOpenOrderIds = fetchOpenOrderIds(record.userId(), record.instrumentId());
         int matchedDelta = 0;
         long profitDelta = 0L;
         List<Integer> newlyFilled = new ArrayList<>();
@@ -259,6 +466,9 @@ public class GridStrategyService {
         for (int i = 0; i < levels.size(); i++) {
             GridLevel level = levels.get(i);
             if (!STATUS_PLACED.equalsIgnoreCase(level.status())) {
+                continue;
+            }
+            if (activeOpenOrderIds != null && activeOpenOrderIds.contains(level.orderId())) {
                 continue;
             }
             OrderResponse order = queryLevelOrder(record.userId(), strategyId, i);
@@ -315,6 +525,27 @@ public class GridStrategyService {
                             record.totalProfitUnits() + profitDelta,
                             record.matchedTradeCount() + matchedDelta,
                             record.createdAt()));
+        }
+    }
+
+    private Set<Long> fetchOpenOrderIds(long userId, String instrumentId) {
+        if (orderAeronGateway == null) {
+            return null;
+        }
+        try {
+            var openOrders = orderAeronGateway.openOrders(userId, instrumentId, 0L, 1000);
+            if (openOrders == null) {
+                return null;
+            }
+            Set<Long> ids = new HashSet<>(openOrders.size());
+            for (var open : openOrders) {
+                if (open != null) {
+                    ids.add(open.orderId());
+                }
+            }
+            return ids;
+        } catch (Exception ex) {
+            return null;
         }
     }
 
