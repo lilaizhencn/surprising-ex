@@ -155,7 +155,8 @@ public class CustodyWalletController {
                             request.toAddress(),
                             request.amount(),
                             request.externalReference(),
-                            request.networkRevision());
+                            request.networkRevision(),
+                            request.memo());
             var replay = withdrawalService.replay(principal.userId(), idempotencyKey, intent);
             if (replay != null) return withdrawalReceipt(replay);
             try {
@@ -261,5 +262,25 @@ public class CustodyWalletController {
             @NotBlank @Size(max = 120) String amount,
             @Size(max = 160) String externalReference,
             @jakarta.validation.constraints.NotNull @jakarta.validation.constraints.PositiveOrZero
-                    Long networkRevision) {}
+                    Long networkRevision,
+            @Size(max = 128) String memo) {
+        public CreateWithdrawalRequest(
+                java.util.UUID custodyAddressId,
+                String chain,
+                String assetSymbol,
+                String toAddress,
+                String amount,
+                String externalReference,
+                Long networkRevision) {
+            this(
+                    custodyAddressId,
+                    chain,
+                    assetSymbol,
+                    toAddress,
+                    amount,
+                    externalReference,
+                    networkRevision,
+                    null);
+        }
+    }
 }

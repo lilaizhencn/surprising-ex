@@ -38,6 +38,7 @@ final class CustodyWithdrawalPayloadSupport {
         p.put("chain", r.chain());
         p.put("assetSymbol", r.assetSymbol());
         p.put("toAddress", r.toAddress());
+        if (Guards.hasText(r.memo())) p.put("memo", r.memo().trim());
         p.put("amount", r.amount());
         p.put("externalReference", externalReference);
         if (Guards.hasText(r.externalReference()))

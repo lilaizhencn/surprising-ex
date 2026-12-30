@@ -153,6 +153,10 @@ public class CustodyWithdrawalService {
             var route = routeOpt.get();
             validateDestinationAddress(
                     route.addressRegex(), request.toAddress().trim(), quote.chain());
+            if (route.memoRequired() && !Guards.hasText(request.memo())) {
+                throw new IllegalArgumentException(
+                        "memo or destination tag is required for " + quote.chain());
+            }
             requiresApproval |=
                     !route.autoWithdrawEnabled()
                             || (route.autoAuditMaxAmount() != null
@@ -175,7 +179,8 @@ public class CustodyWithdrawalService {
                         request.toAddress().trim(),
                         quote.amount(),
                         request.externalReference(),
-                        request.networkRevision());
+                        request.networkRevision(),
+                        Guards.hasText(request.memo()) ? request.memo().trim() : null);
         WithdrawalRecord record =
                 states.createOrGet(
                                 new CustodyWithdrawalModels.CreateRequest(
@@ -559,7 +564,27 @@ public class CustodyWithdrawalService {
             String toAddress,
             String amount,
             String externalReference,
-            Long networkRevision) {}
+            Long networkRevision,
+            String memo) {
+        public WithdrawalRequest(
+                UUID custodyAddressId,
+                String chain,
+                String assetSymbol,
+                String toAddress,
+                String amount,
+                String externalReference,
+                Long networkRevision) {
+            this(
+                    custodyAddressId,
+                    chain,
+                    assetSymbol,
+                    toAddress,
+                    amount,
+                    externalReference,
+                    networkRevision,
+                    null);
+        }
+    }
 
     public record WithdrawalResponse(
             UUID withdrawalId,
