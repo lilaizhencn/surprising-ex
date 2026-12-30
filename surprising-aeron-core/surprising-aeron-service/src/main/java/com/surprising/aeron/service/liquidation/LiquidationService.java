@@ -576,6 +576,13 @@ public final class LiquidationService {
                             : CoreLiquidationState.Status.COMPLETED;
             accountBook.replaceBalance(nextBalance);
             accountBook.replacePosition(positionKey, nextPosition);
+            if (remainingAbs == 0) {
+                accountBook.cancelPositionPendingTriggers(
+                        liquidation.userId(),
+                        position.instrument().instrumentId(),
+                        position.marginMode(),
+                        position.positionSide());
+            }
             accountBook.replaceLiquidation(
                     copy(
                             liquidation,

@@ -1396,6 +1396,45 @@ public final class AccountBook implements AutoCloseable {
                 });
     }
 
+    /** 仓位被强平归零时原子撤销该仓位全部 PENDING 止盈止损触发单，杜绝孤儿触发单残留。 */
+    public int cancelPositionPendingTriggers(
+            long userId,
+            String instrumentId,
+            CoreMarginMode marginMode,
+            CorePositionSide positionSide) {
+        assertOwner();
+        if (instrumentId == null || marginMode == null || positionSide == null) {
+            return 0;
+        }
+        List<CoreTriggerOrderState> toCancel =
+                withUserAccount(
+                        userId,
+                        lane -> {
+                            LongHashSet ids = lane.triggerIds(userId);
+                            if (ids == null || ids.isEmpty()) {
+                                return List.of();
+                            }
+                            List<CoreTriggerOrderState> matches = new ArrayList<>();
+                            var iterator = ids.longIterator();
+                            while (iterator.hasNext()) {
+                                CoreTriggerOrderState trigger = lane.triggerOrder(iterator.next());
+                                if (trigger == null
+                                        || trigger.status() != CoreTriggerOrderStatus.PENDING
+                                        || trigger.marginMode() != marginMode
+                                        || trigger.positionSide() != positionSide
+                                        || !instrumentId.equals(trigger.instrumentId())) {
+                                    continue;
+                                }
+                                matches.add(trigger);
+                            }
+                            return matches;
+                        });
+        for (CoreTriggerOrderState trigger : toCancel) {
+            putTriggerOrder(trigger.toPendingCancellation());
+        }
+        return toCancel.size();
+    }
+
     public void putTriggerOrder(AccountState lane, CoreTriggerOrderState triggerOrder) {
         requireAccountAccessForState(lane, triggerOrder.userId());
         rejectUnsupportedOrderBatchMutation("trigger-order state");

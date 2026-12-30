@@ -7,17 +7,22 @@ import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.BatchPlaceTriggerOrderRequest;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.trigger.service.TriggerOrderAeronGateway;
 import com.surprising.trading.trigger.service.TriggerOrderService;
+import jakarta.annotation.PostConstruct;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
-/** 开仓自带止盈止损派发器 (Bracket Order / TP-SL Dispatcher)。 恪守 KISS 原则，为主订单自动派发和维护止盈止损触发单。 */
+/** 开仓自带止盈止损派发器 (Bracket Order / TP-SL Dispatcher)。 支持 Valkey/Redis 持久化与未成交挂单 TP/SL 增删改查。 */
 @Service
 @Slf4j
 public class BracketOrderDispatcher {
@@ -26,22 +31,285 @@ public class BracketOrderDispatcher {
     private final TriggerOrderService triggerOrderService;
     private final OrderAeronGateway orderAeronGateway;
     private final TriggerOrderAeronGateway triggerAeronGateway;
+    private final StringRedisTemplate redis;
+    private final ObjectMapper objectMapper;
+    private final TradingOrderProperties orderProperties;
     private final Map<Long, PendingBracket> pendingBrackets = new ConcurrentHashMap<>();
+
+    public record PendingBracketView(
+            long orderId,
+            long userId,
+            String instrumentId,
+            OrderSide side,
+            long takeProfitPriceTicks,
+            long stopLossPriceTicks,
+            TriggerPriceSource tpSlPriceSource) {}
+
+    record StoredBracket(
+            long orderId,
+            long userId,
+            String clientOrderId,
+            String instrumentId,
+            OrderSide side,
+            MarginMode marginMode,
+            PositionSide positionSide,
+            long takeProfitPriceTicks,
+            long stopLossPriceTicks,
+            TriggerPriceSource tpSlPriceSource,
+            long dispatchedExecutedSteps) {
+        PlaceOrderRequest toRequest() {
+            return new PlaceOrderRequest(
+                    userId,
+                    clientOrderId,
+                    instrumentId,
+                    side,
+                    OrderType.LIMIT,
+                    TimeInForce.GTC,
+                    0L,
+                    1L,
+                    marginMode == null ? MarginMode.CROSS : marginMode,
+                    positionSide == null ? PositionSide.NET : positionSide,
+                    false,
+                    false,
+                    null,
+                    takeProfitPriceTicks,
+                    stopLossPriceTicks,
+                    tpSlPriceSource == null ? TriggerPriceSource.MARK : tpSlPriceSource,
+                    SelfTradePreventionMode.NONE);
+        }
+    }
 
     private record PendingBracket(PlaceOrderRequest request, long dispatchedExecutedSteps) {}
 
     public BracketOrderDispatcher(TriggerOrderService triggerOrderService) {
-        this(triggerOrderService, null, null);
+        this(triggerOrderService, null, null, null, null, null);
+    }
+
+    public BracketOrderDispatcher(
+            TriggerOrderService triggerOrderService,
+            OrderAeronGateway orderAeronGateway,
+            TriggerOrderAeronGateway triggerAeronGateway) {
+        this(triggerOrderService, orderAeronGateway, triggerAeronGateway, null, null, null);
     }
 
     @Autowired
     public BracketOrderDispatcher(
             TriggerOrderService triggerOrderService,
             @Autowired(required = false) OrderAeronGateway orderAeronGateway,
-            @Autowired(required = false) TriggerOrderAeronGateway triggerAeronGateway) {
+            @Autowired(required = false) TriggerOrderAeronGateway triggerAeronGateway,
+            @Autowired(required = false) StringRedisTemplate redis,
+            @Autowired(required = false) ObjectMapper objectMapper,
+            @Autowired(required = false) TradingOrderProperties orderProperties) {
         this.triggerOrderService = triggerOrderService;
         this.orderAeronGateway = orderAeronGateway;
         this.triggerAeronGateway = triggerAeronGateway;
+        this.redis = redis;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.orderProperties = orderProperties;
+    }
+
+    private String redisKey() {
+        String product =
+                orderProperties != null && orderProperties.getProductLine() != null
+                        ? orderProperties.getProductLine().name()
+                        : "DEFAULT";
+        return "surprising:brackets:" + product + ":pending";
+    }
+
+    @PostConstruct
+    void hydrateFromValkey() {
+        if (redis == null) {
+            return;
+        }
+        try {
+            Map<Object, Object> entries = redis.opsForHash().entries(redisKey());
+            if (entries == null || entries.isEmpty()) {
+                return;
+            }
+            int restored = 0;
+            for (Map.Entry<Object, Object> entry : entries.entrySet()) {
+                if (entry.getValue() == null) continue;
+                try {
+                    StoredBracket stored =
+                            objectMapper.readValue(
+                                    String.valueOf(entry.getValue()), StoredBracket.class);
+                    if (stored != null && stored.orderId() > 0 && stored.userId() > 0) {
+                        pendingBrackets.put(
+                                stored.orderId(),
+                                new PendingBracket(
+                                        stored.toRequest(), stored.dispatchedExecutedSteps()));
+                        restored++;
+                    }
+                } catch (Exception ex) {
+                    log.warn("Failed to deserialize persisted bracket {}: {}", entry.getKey(), ex.getMessage());
+                }
+            }
+            if (restored > 0) {
+                log.info("Restored {} pending bracket orders from Valkey ({})", restored, redisKey());
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to hydrate pending brackets from Valkey: {}", ex.getMessage());
+        }
+    }
+
+    private void savePending(long orderId, PendingBracket pending) {
+        pendingBrackets.put(orderId, pending);
+        if (redis == null) {
+            return;
+        }
+        try {
+            PlaceOrderRequest req = pending.request();
+            StoredBracket stored =
+                    new StoredBracket(
+                            orderId,
+                            req.userId(),
+                            req.clientOrderId(),
+                            req.instrumentId(),
+                            req.side(),
+                            req.marginMode(),
+                            req.positionSide(),
+                            req.takeProfitPriceTicks(),
+                            req.stopLossPriceTicks(),
+                            req.tpSlPriceSource(),
+                            pending.dispatchedExecutedSteps());
+            redis.opsForHash()
+                    .put(redisKey(), Long.toString(orderId), objectMapper.writeValueAsString(stored));
+        } catch (Exception ex) {
+            log.warn("Failed to persist pending bracket {} to Valkey: {}", orderId, ex.getMessage());
+        }
+    }
+
+    private void removePending(long orderId) {
+        pendingBrackets.remove(orderId);
+        if (redis == null) {
+            return;
+        }
+        try {
+            redis.opsForHash().delete(redisKey(), Long.toString(orderId));
+        } catch (Exception ex) {
+            log.warn("Failed to delete pending bracket {} from Valkey: {}", orderId, ex.getMessage());
+        }
+    }
+
+    /** 查询指定用户当前未成交委托绑定的止盈止损列表。 */
+    public List<PendingBracketView> listPendingBrackets(long userId, String instrumentId) {
+        Guards.rejectIf(userId <= 0, "userId must be positive");
+        List<PendingBracketView> result = new ArrayList<>();
+        for (Map.Entry<Long, PendingBracket> entry : pendingBrackets.entrySet()) {
+            PlaceOrderRequest req = entry.getValue().request();
+            if (req.userId() != userId) {
+                continue;
+            }
+            if (instrumentId != null
+                    && !instrumentId.isBlank()
+                    && !req.instrumentId().equalsIgnoreCase(instrumentId.trim())) {
+                continue;
+            }
+            result.add(toView(entry.getKey(), req));
+        }
+        return result;
+    }
+
+    /** 为未成交限价开仓单新增或修改绑定的止盈止损价格。 */
+    public PendingBracketView upsertBracket(
+            long userId,
+            long orderId,
+            long takeProfitPriceTicks,
+            long stopLossPriceTicks,
+            TriggerPriceSource priceSource) {
+        Guards.rejectIf(userId <= 0 || orderId <= 0, "userId and orderId must be positive");
+        Guards.rejectIf(
+                takeProfitPriceTicks < 0 || stopLossPriceTicks < 0,
+                "TP/SL prices must be non-negative");
+        if (takeProfitPriceTicks == 0 && stopLossPriceTicks == 0) {
+            removePending(orderId);
+            return null;
+        }
+        Guards.rejectStateIf(orderAeronGateway == null, "order gateway unavailable");
+        CoreOrderStateView order = orderAeronGateway.orderState(userId, orderId);
+        Guards.rejectIf(order == null || order.userId() != userId, "open order not found");
+        Guards.rejectStateIf(
+                order.remainingQuantitySteps() <= 0
+                        || "FILLED".equals(order.status())
+                        || "CANCELED".equals(order.status())
+                        || "REJECTED".equals(order.status()),
+                "order is no longer open");
+        Guards.rejectIf(
+                order.reduceOnly(), "bracket orders cannot be set on reduce-only orders");
+        long refPrice = order.priceTicks();
+        if (refPrice > 0) {
+            if (order.side() == CoreOrderSide.BUY) {
+                Guards.rejectIf(
+                        takeProfitPriceTicks > 0 && takeProfitPriceTicks <= refPrice,
+                        "take-profit price must be greater than order price for BUY orders");
+                Guards.rejectIf(
+                        stopLossPriceTicks > 0 && stopLossPriceTicks >= refPrice,
+                        "stop-loss price must be less than order price for BUY orders");
+            } else {
+                Guards.rejectIf(
+                        takeProfitPriceTicks > 0 && takeProfitPriceTicks >= refPrice,
+                        "take-profit price must be less than order price for SELL orders");
+                Guards.rejectIf(
+                        stopLossPriceTicks > 0 && stopLossPriceTicks <= refPrice,
+                        "stop-loss price must be greater than order price for SELL orders");
+            }
+        }
+        PlaceOrderRequest updatedReq =
+                new PlaceOrderRequest(
+                        userId,
+                        order.clientOrderId(),
+                        order.instrumentId(),
+                        order.side() == CoreOrderSide.BUY ? OrderSide.BUY : OrderSide.SELL,
+                        OrderType.LIMIT,
+                        TimeInForce.GTC,
+                        order.priceTicks(),
+                        order.quantitySteps(),
+                        order.marginMode() == CoreMarginMode.ISOLATED
+                                ? MarginMode.ISOLATED
+                                : MarginMode.CROSS,
+                        switch (order.positionSide()) {
+                            case LONG -> PositionSide.LONG;
+                            case SHORT -> PositionSide.SHORT;
+                            default -> PositionSide.NET;
+                        },
+                        false,
+                        false,
+                        null,
+                        takeProfitPriceTicks,
+                        stopLossPriceTicks,
+                        priceSource == null ? TriggerPriceSource.MARK : priceSource,
+                        SelfTradePreventionMode.NONE);
+        validateBracketTierCapacity(updatedReq);
+        PendingBracket existing = pendingBrackets.get(orderId);
+        long dispatched =
+                existing != null
+                        ? existing.dispatchedExecutedSteps()
+                        : Math.max(0L, order.executedQuantitySteps());
+        savePending(orderId, new PendingBracket(updatedReq, dispatched));
+        return toView(orderId, updatedReq);
+    }
+
+    /** 取消未成交委托上绑定的止盈止损。 */
+    public boolean deleteBracket(long userId, long orderId) {
+        Guards.rejectIf(userId <= 0 || orderId <= 0, "userId and orderId must be positive");
+        PendingBracket existing = pendingBrackets.get(orderId);
+        if (existing == null) {
+            return false;
+        }
+        Guards.rejectIf(existing.request().userId() != userId, "bracket order not found");
+        removePending(orderId);
+        return true;
+    }
+
+    private static PendingBracketView toView(long orderId, PlaceOrderRequest req) {
+        return new PendingBracketView(
+                orderId,
+                req.userId(),
+                req.instrumentId(),
+                req.side(),
+                req.takeProfitPriceTicks(),
+                req.stopLossPriceTicks(),
+                req.tpSlPriceSource() == null ? TriggerPriceSource.MARK : req.tpSlPriceSource());
     }
 
     /** 下单前校验仓位上已有的 TP/SL 档位数，避免主单成交后因超 5 档上限导致 TP/SL 静默失败。 */
@@ -115,9 +383,9 @@ public class BracketOrderDispatcher {
         if (executed > 0) {
             deployBracketTriggers(request, executed);
         }
-        // 如果还有剩余挂单未成交，暂存主订单信息以备后续成交触发
+        // 如果还有剩余挂单未成交，暂存主订单信息以备后续成交触发（同步写入 Valkey）
         if (response.remainingQuantitySteps() > 0 && response.status() != OrderStatus.FILLED) {
-            pendingBrackets.put(response.orderId(), new PendingBracket(request, executed));
+            savePending(response.orderId(), new PendingBracket(request, executed));
         }
     }
 
@@ -125,7 +393,7 @@ public class BracketOrderDispatcher {
     public void onOrderFill(long orderId, long newFilledSteps) {
         PendingBracket pending = pendingBrackets.get(orderId);
         if (pending != null && newFilledSteps > 0) {
-            pendingBrackets.put(
+            savePending(
                     orderId,
                     new PendingBracket(
                             pending.request(), pending.dispatchedExecutedSteps() + newFilledSteps));
@@ -135,7 +403,7 @@ public class BracketOrderDispatcher {
 
     /** 当主订单终态（完成或撤销）时注销。 */
     public void onOrderTerminal(long orderId) {
-        pendingBrackets.remove(orderId);
+        removePending(orderId);
     }
 
     /** 定时对账挂单中的 Bracket 主订单，补发新增成交对应的止盈止损触发单并清理终态记录。 */
@@ -147,7 +415,7 @@ public class BracketOrderDispatcher {
             long orderId = entry.getKey();
             PendingBracket pending = entry.getValue();
             if (pending == null) {
-                pendingBrackets.remove(orderId);
+                removePending(orderId);
                 continue;
             }
             CoreOrderStateView state;
@@ -161,12 +429,12 @@ public class BracketOrderDispatcher {
                 continue;
             }
             if (state == null) {
-                pendingBrackets.remove(orderId);
+                removePending(orderId);
                 continue;
             }
             long delta = state.executedQuantitySteps() - pending.dispatchedExecutedSteps();
             if (delta > 0) {
-                pendingBrackets.put(
+                savePending(
                         orderId,
                         new PendingBracket(pending.request(), state.executedQuantitySteps()));
                 deployBracketTriggers(pending.request(), delta);
@@ -175,7 +443,7 @@ public class BracketOrderDispatcher {
                     || "FILLED".equals(state.status())
                     || "CANCELED".equals(state.status())
                     || "REJECTED".equals(state.status())) {
-                pendingBrackets.remove(orderId);
+                removePending(orderId);
             }
         }
     }
