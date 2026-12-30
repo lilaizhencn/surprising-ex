@@ -56,11 +56,32 @@ public class AuthClientMetadataBinding {
 
     public AuthClientMetadata bind(HttpServletRequest request) {
         return new AuthClientMetadata(
-                request == null ? null : truncate(request.getHeader("User-Agent"), 300),
+                request == null ? null : buildUserAgent(request),
                 truncate(clientIpResolver.resolve(request), 80),
                 deviceId(request),
                 LegalAcceptanceHeader.parse(request.getHeader(LegalAcceptanceHeader.NAME)),
                 "admin".equals(request.getHeader("X-Auth-Client")));
+    }
+
+    private static String buildUserAgent(HttpServletRequest request) {
+        String rawUa = request.getHeader("User-Agent");
+        String deviceName = sanitizeDeviceName(request.getHeader("X-Device-Name"));
+        if (deviceName == null) {
+            return truncate(rawUa, 300);
+        }
+        String combined =
+                Guards.isBlank(rawUa) ? "[" + deviceName + "]" : "[" + deviceName + "] " + rawUa.trim();
+        return truncate(combined, 300);
+    }
+
+    private static String sanitizeDeviceName(String raw) {
+        if (Guards.isBlank(raw)) return null;
+        String cleaned =
+                raw.replaceAll("[\\p{Cntrl}\\[\\]]+", " ")
+                        .replaceAll("\\s{2,}", " ")
+                        .trim();
+        if (cleaned.isEmpty()) return null;
+        return cleaned.length() <= 80 ? cleaned : cleaned.substring(0, 80);
     }
 
     public AuthClientMetadata current() {

@@ -172,11 +172,29 @@ public final class GatewayModels {
             String deviceId,
             String userAgent,
             String ipAddress,
+            String location,
             Instant lastSeen,
             boolean active,
             boolean current,
-            boolean blocked) {}
+            boolean blocked) {
+        public UserDeviceStatus(
+                long sessionId,
+                String deviceId,
+                String userAgent,
+                String ipAddress,
+                Instant lastSeen,
+                boolean active,
+                boolean current,
+                boolean blocked) {
+            this(sessionId, deviceId, userAgent, ipAddress, null, lastSeen, active, current, blocked);
+        }
+    }
 
     public record UserIpStatus(
-            String ipAddress, long loginCount, Instant lastSeen, boolean blocked) {}
+            String ipAddress, String location, long loginCount, Instant lastSeen, boolean blocked) {
+        public UserIpStatus(
+                String ipAddress, long loginCount, Instant lastSeen, boolean blocked) {
+            this(ipAddress, null, loginCount, lastSeen, blocked);
+        }
+    }
 }

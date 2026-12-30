@@ -31,13 +31,18 @@ public final class ClientIpResolver {
         String remote = literalValue(rawRemoteAddr);
         if (remote == null) return rawRemoteAddr;
         List<String> trusted = properties.getSecurity().getTrustedProxyIpAllowlist();
-        if (!isAllowed(remote, trusted)) return remote;
+        boolean implicitPrivateProxy = Guards.isEmpty(trusted) && isPrivateOrLoopback(remote);
+        if (!implicitPrivateProxy && !isAllowed(remote, trusted)) return remote;
         for (String h : CLIENT_IP_HEADERS) {
             String ip = directHeaderIp(headerLookup.apply(h), h);
             if (ip != null) return ip;
         }
         String forwarded =
-                forwardedChainClientIp(headerLookup.apply("X-Forwarded-For"), remote, trusted);
+                forwardedChainClientIp(
+                        headerLookup.apply("X-Forwarded-For"),
+                        remote,
+                        trusted,
+                        implicitPrivateProxy);
         if (forwarded != null) return forwarded;
         for (String h : FALLBACK_CLIENT_IP_HEADERS) {
             String ip = literalValue(headerLookup.apply(h));
@@ -46,17 +51,44 @@ public final class ClientIpResolver {
         return remote;
     }
 
-    private String forwardedChainClientIp(String forwarded, String remote, List<String> trusted) {
+    private String forwardedChainClientIp(
+            String forwarded, String remote, List<String> trusted, boolean implicitPrivateProxy) {
         if (Guards.isBlank(forwarded)) return null;
         String current = remote;
         String[] chain = forwarded.split(",", -1);
         for (int i = chain.length - 1; i >= 0; i--) {
-            if (!isAllowed(current, trusted)) return current;
+            boolean trustedHop =
+                    implicitPrivateProxy
+                            ? isPrivateOrLoopback(current)
+                            : isAllowed(current, trusted);
+            if (!trustedHop) return current;
             String candidate = literalValue(chain[i]);
             if (candidate == null) return null;
             current = candidate;
         }
         return current;
+    }
+
+    public boolean isPrivateOrLoopback(String ip) {
+        InetAddress addr = parseLiteral(ip);
+        if (addr == null) return false;
+        if (addr.isAnyLocalAddress()
+                || addr.isLoopbackAddress()
+                || addr.isLinkLocalAddress()
+                || addr.isSiteLocalAddress()) {
+            return true;
+        }
+        byte[] b = addr.getAddress();
+        if (b.length == 4) {
+            int b0 = b[0] & 0xFF;
+            int b1 = b[1] & 0xFF;
+            return b0 == 100 && b1 >= 64 && b1 <= 127;
+        }
+        if (b.length == 16) {
+            int b0 = b[0] & 0xFF;
+            return (b0 & 0xFE) == 0xFC;
+        }
+        return false;
     }
 
     private String directHeaderIp(String value, String header) {

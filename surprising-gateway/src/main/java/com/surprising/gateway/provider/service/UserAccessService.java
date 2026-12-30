@@ -9,19 +9,46 @@ import com.surprising.trading.api.utils.Guards;
 import java.net.InetAddress;
 import java.time.Instant;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
+import java.util.Map;
+import java.util.Objects;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 聚合本人安全验证、访问限制和会话撤销；本页封禁集合仅为响应派生值，不保存第二份账户状态。 */
 @Service
-@RequiredArgsConstructor
 public class UserAccessService {
     private final LoginSessionRepository sessions;
     private final GatewayLoginLogRepository logins;
     private final GatewayUserAccessBlockRepository blocks;
     private final SensitiveActionVerificationService verification;
     private final UserSecurityService security;
+    private final IpLocationService ipLocationService;
+
+    public UserAccessService(
+            LoginSessionRepository sessions,
+            GatewayLoginLogRepository logins,
+            GatewayUserAccessBlockRepository blocks,
+            SensitiveActionVerificationService verification,
+            UserSecurityService security) {
+        this(sessions, logins, blocks, verification, security, null);
+    }
+
+    @Autowired
+    public UserAccessService(
+            LoginSessionRepository sessions,
+            GatewayLoginLogRepository logins,
+            GatewayUserAccessBlockRepository blocks,
+            SensitiveActionVerificationService verification,
+            UserSecurityService security,
+            IpLocationService ipLocationService) {
+        this.sessions = sessions;
+        this.logins = logins;
+        this.blocks = blocks;
+        this.verification = verification;
+        this.security = security;
+        this.ipLocationService = ipLocationService;
+    }
 
     @Transactional(readOnly = true)
     public List<UserDeviceStatus> devices(JwtPrincipal actor, int limit, int offset) {
@@ -34,8 +61,16 @@ public class UserAccessService {
                         "DEVICE",
                         devices.stream()
                                 .map(LoginSessionRepository.DeviceView::deviceId)
-                                .filter(java.util.Objects::nonNull)
+                                .filter(Objects::nonNull)
                                 .toList());
+        Map<String, String> locations =
+                ipLocationService == null
+                        ? Map.of()
+                        : ipLocationService.lookupAll(
+                                devices.stream()
+                                        .map(LoginSessionRepository.DeviceView::ipAddress)
+                                        .filter(Objects::nonNull)
+                                        .toList());
         return devices.stream()
                 .map(device ->
                         new UserDeviceStatus(
@@ -43,6 +78,7 @@ public class UserAccessService {
                                 device.deviceId(),
                                 device.userAgent(),
                                 device.ipAddress(),
+                                device.ipAddress() == null ? null : locations.get(device.ipAddress()),
                                 device.lastSeen(),
                                 device.active(),
                                 device.deviceId() == null
@@ -60,10 +96,19 @@ public class UserAccessService {
                         userId,
                         "IP",
                         ips.stream().map(GatewayLoginLogRepository.KnownIp::ipAddress).toList());
+        Map<String, String> locations =
+                ipLocationService == null
+                        ? Map.of()
+                        : ipLocationService.lookupAll(
+                                ips.stream()
+                                        .map(GatewayLoginLogRepository.KnownIp::ipAddress)
+                                        .filter(Objects::nonNull)
+                                        .toList());
         return ips.stream()
                 .map(ip ->
                         new UserIpStatus(
                                 ip.ipAddress(),
+                                locations.get(ip.ipAddress()),
                                 ip.loginCount(),
                                 ip.lastSeen(),
                                 blocked.contains(ip.ipAddress())))
