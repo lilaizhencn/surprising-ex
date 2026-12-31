@@ -6,7 +6,9 @@ import com.surprising.trading.api.model.*;
 import com.surprising.trading.api.model.GatewayTradingModels.*;
 import com.surprising.trading.api.model.TradingApiModels.*;
 import com.surprising.trading.api.utils.Guards;
+import com.surprising.trading.order.config.TradingOrderProperties;
 import com.surprising.trading.order.model.GridStrategyModels.*;
+import jakarta.annotation.PostConstruct;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -14,8 +16,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @Slf4j
@@ -30,9 +34,17 @@ public class GridStrategyService {
     static final int MAX_LIVE_STRATEGIES_PER_INSTRUMENT = 3;
     static final int MAX_LIVE_STRATEGIES_PER_USER = 10;
 
+    record StoredGridStrategy(
+            GridStrategyRecord record,
+            List<GridLevel> levels,
+            Map<Integer, String> levelClientOrderIds) {}
+
     private final OrderService orderService;
     private final OrderQueryService orderQueries;
     private final OrderAeronGateway orderAeronGateway;
+    private final StringRedisTemplate redis;
+    private final ObjectMapper objectMapper;
+    private final TradingOrderProperties orderProperties;
     private final AtomicLong strategyIdGenerator =
             new AtomicLong(System.currentTimeMillis() % 10000000);
     private final AtomicLong orderSequence = new AtomicLong(0);
@@ -42,17 +54,118 @@ public class GridStrategyService {
     private final AtomicBoolean reconciling = new AtomicBoolean(false);
 
     public GridStrategyService(OrderService orderService, OrderQueryService orderQueries) {
-        this(orderService, orderQueries, null);
+        this(orderService, orderQueries, null, null, null, null);
+    }
+
+    public GridStrategyService(
+            OrderService orderService,
+            OrderQueryService orderQueries,
+            OrderAeronGateway orderAeronGateway) {
+        this(orderService, orderQueries, orderAeronGateway, null, null, null);
     }
 
     @Autowired
     public GridStrategyService(
             OrderService orderService,
             OrderQueryService orderQueries,
-            @Autowired(required = false) OrderAeronGateway orderAeronGateway) {
+            @Autowired(required = false) OrderAeronGateway orderAeronGateway,
+            @Autowired(required = false) StringRedisTemplate redis,
+            @Autowired(required = false) ObjectMapper objectMapper,
+            @Autowired(required = false) TradingOrderProperties orderProperties) {
         this.orderService = orderService;
         this.orderQueries = orderQueries;
         this.orderAeronGateway = orderAeronGateway;
+        this.redis = redis;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.orderProperties = orderProperties;
+    }
+
+    private String redisKey() {
+        String product =
+                orderProperties != null && orderProperties.getProductLine() != null
+                        ? orderProperties.getProductLine().name()
+                        : "DEFAULT";
+        return "surprising:grid:" + product + ":strategies";
+    }
+
+    @PostConstruct
+    void hydrateFromValkey() {
+        if (redis == null) {
+            return;
+        }
+        try {
+            Map<Object, Object> entries = redis.opsForHash().entries(redisKey());
+            if (entries == null || entries.isEmpty()) {
+                return;
+            }
+            int restored = 0;
+            for (Map.Entry<Object, Object> entry : entries.entrySet()) {
+                if (entry.getValue() == null) continue;
+                try {
+                    StoredGridStrategy stored =
+                            objectMapper.readValue(
+                                    String.valueOf(entry.getValue()), StoredGridStrategy.class);
+                    if (stored == null || stored.record() == null) continue;
+                    long sid = stored.record().strategyId();
+                    strategies.put(sid, stored.record());
+                    strategyLevels.put(
+                            sid,
+                            new CopyOnWriteArrayList<>(
+                                    stored.levels() == null ? List.of() : stored.levels()));
+                    if (stored.levelClientOrderIds() != null) {
+                        for (Map.Entry<Integer, String> cid : stored.levelClientOrderIds().entrySet()) {
+                            if (cid.getKey() != null && cid.getValue() != null) {
+                                levelClientOrderIds.put(levelKey(sid, cid.getKey()), cid.getValue());
+                            }
+                        }
+                    }
+                    restored++;
+                } catch (Exception ex) {
+                    log.warn("Failed to deserialize persisted grid {}: {}", entry.getKey(), ex.getMessage());
+                }
+            }
+            if (restored > 0) {
+                log.info("Restored {} grid strategies from Valkey ({})", restored, redisKey());
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to hydrate grid strategies from Valkey: {}", ex.getMessage());
+        }
+    }
+
+    private void persistStrategy(long strategyId) {
+        if (redis == null) {
+            return;
+        }
+        GridStrategyRecord record = strategies.get(strategyId);
+        if (record == null) {
+            return;
+        }
+        try {
+            List<GridLevel> levels = List.copyOf(strategyLevels.getOrDefault(strategyId, List.of()));
+            Map<Integer, String> cids = new HashMap<>();
+            for (GridLevel lv : levels) {
+                String cid = levelClientOrderIds.get(levelKey(strategyId, lv.levelIndex()));
+                if (cid != null) {
+                    cids.put(lv.levelIndex(), cid);
+                }
+            }
+            StoredGridStrategy stored = new StoredGridStrategy(record, levels, cids);
+            redis.opsForHash()
+                    .put(redisKey(), Long.toString(strategyId), objectMapper.writeValueAsString(stored));
+        } catch (Exception ex) {
+            log.warn("Failed to persist grid strategy {} to Valkey: {}", strategyId, ex.getMessage());
+        }
+    }
+
+    private void removePersistedStrategy(long strategyId) {
+        if (redis == null) {
+            return;
+        }
+        try {
+            redis.opsForHash().delete(redisKey(), Long.toString(strategyId));
+        } catch (Exception ex) {
+            log.warn("Failed to delete grid strategy {} from Valkey: {}", strategyId, ex.getMessage());
+        }
     }
 
     private static boolean isLiveStatus(String status) {
@@ -209,6 +322,7 @@ public class GridStrategyService {
                         Instant.now());
         strategies.put(strategyId, record);
         strategyLevels.put(strategyId, levels);
+        persistStrategy(strategyId);
         log.info(
                 "Grid strategy started: strategyId={}, userId={}, instrumentId={}, grids={}",
                 strategyId,
@@ -277,6 +391,7 @@ public class GridStrategyService {
         cancelPlacedLevels(userId, strategyLevels.get(strategyId));
         GridStrategyRecord stopped = withStatus(record, STATUS_STOPPED);
         strategies.put(strategyId, stopped);
+        persistStrategy(strategyId);
         log.info("Grid strategy stopped: strategyId={}, userId={}", strategyId, userId);
         return stopped;
     }
@@ -294,6 +409,7 @@ public class GridStrategyService {
         cancelPlacedLevels(userId, strategyLevels.get(strategyId));
         GridStrategyRecord paused = withStatus(record, STATUS_PAUSED);
         strategies.put(strategyId, paused);
+        persistStrategy(strategyId);
         log.info("Grid strategy paused: strategyId={}, userId={}", strategyId, userId);
         return paused;
     }
@@ -362,6 +478,7 @@ public class GridStrategyService {
         }
         GridStrategyRecord resumed = withStatus(record, STATUS_ACTIVE);
         strategies.put(strategyId, resumed);
+        persistStrategy(strategyId);
         log.info("Grid strategy resumed: strategyId={}, userId={}", strategyId, userId);
         return resumed;
     }
@@ -380,6 +497,7 @@ public class GridStrategyService {
                 levelClientOrderIds.remove(levelKey(strategyId, lv.levelIndex()));
             }
         }
+        removePersistedStrategy(strategyId);
         log.info("Grid strategy deleted: strategyId={}, userId={}", strategyId, userId);
     }
 
@@ -535,6 +653,7 @@ public class GridStrategyService {
                             record.totalProfitUnits() + profitDelta,
                             record.matchedTradeCount() + matchedDelta,
                             record.createdAt()));
+            persistStrategy(strategyId);
         }
     }
 

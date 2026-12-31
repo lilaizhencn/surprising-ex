@@ -191,9 +191,12 @@ public class BracketOrderDispatcher {
         }
     }
 
-    /** 查询指定用户当前未成交委托绑定的止盈止损列表。 */
+    /** 查询指定用户当前未成交委托绑定的止盈止损列表（多网关直读 Valkey，单测/无 Redis 自动回退本地）。 */
     public List<PendingBracketView> listPendingBrackets(long userId, String instrumentId) {
         Guards.rejectIf(userId <= 0, "userId must be positive");
+        if (redis != null) {
+            hydrateFromValkey();
+        }
         List<PendingBracketView> result = new ArrayList<>();
         for (Map.Entry<Long, PendingBracket> entry : pendingBrackets.entrySet()) {
             PlaceOrderRequest req = entry.getValue().request();
@@ -208,6 +211,51 @@ public class BracketOrderDispatcher {
             result.add(toView(entry.getKey(), req));
         }
         return result;
+    }
+
+    /** 改单（Amend / Replace）成功生成新 orderId 时，自动将原订单绑定的 TP/SL 迁移到新订单并同步 Valkey。 */
+    public void migrateBracket(long originalOrderId, long replacementOrderId, CoreOrderStateView placedView) {
+        if (originalOrderId <= 0 || replacementOrderId <= 0 || originalOrderId == replacementOrderId) {
+            return;
+        }
+        if (redis != null && !pendingBrackets.containsKey(originalOrderId)) {
+            hydrateFromValkey();
+        }
+        PendingBracket existing = pendingBrackets.get(originalOrderId);
+        if (existing == null) {
+            return;
+        }
+        removePending(originalOrderId);
+        if (placedView == null || "REJECTED".equals(placedView.status()) || "CANCELED".equals(placedView.status())) {
+            return;
+        }
+        PlaceOrderRequest oldReq = existing.request();
+        PlaceOrderRequest migratedReq =
+                new PlaceOrderRequest(
+                        oldReq.userId(),
+                        placedView.clientOrderId() != null ? placedView.clientOrderId() : oldReq.clientOrderId(),
+                        oldReq.instrumentId(),
+                        oldReq.side(),
+                        OrderType.LIMIT,
+                        TimeInForce.GTC,
+                        placedView.priceTicks(),
+                        placedView.quantitySteps(),
+                        oldReq.marginMode(),
+                        oldReq.positionSide(),
+                        false,
+                        false,
+                        null,
+                        oldReq.takeProfitPriceTicks(),
+                        oldReq.stopLossPriceTicks(),
+                        oldReq.tpSlPriceSource(),
+                        SelfTradePreventionMode.NONE);
+        long executedNow = Math.max(0L, placedView.executedQuantitySteps());
+        if (executedNow > 0) {
+            deployBracketTriggers(migratedReq, executedNow);
+        }
+        if (placedView.remainingQuantitySteps() > 0 && !"FILLED".equals(placedView.status())) {
+            savePending(replacementOrderId, new PendingBracket(migratedReq, executedNow));
+        }
     }
 
     /** 为未成交限价开仓单新增或修改绑定的止盈止损价格。 */

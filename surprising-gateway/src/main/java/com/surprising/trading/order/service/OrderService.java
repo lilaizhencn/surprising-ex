@@ -298,6 +298,9 @@ public class OrderService {
                         .filter(value -> value.orderId() == replacementId)
                         .findFirst()
                         .orElse(null);
+        if (bracketOrderDispatcher != null) {
+            bracketOrderDispatcher.migrateBracket(originalId, replacementId, placedView);
+        }
         return new AmendOrderResponse(
                 requireOrder(canceledView, missingOriginal),
                 requireOrder(placedView, missingReplacement),
@@ -484,7 +487,11 @@ public class OrderService {
     OrderResponse cancelById(long userId, long orderId) {
         CommandExecution execution = submitCancelCommand(userId, orderId);
         CoreOrderStateView responseOrder = commandOrder(terminalResponse(execution), orderId);
-        return requireOrder(responseOrder, "canceled order missing");
+        OrderResponse canceled = requireOrder(responseOrder, "canceled order missing");
+        if (bracketOrderDispatcher != null) {
+            bracketOrderDispatcher.onOrderTerminal(orderId);
+        }
+        return canceled;
     }
 
     public OrderCommandReceipt cancelCommand(CancelOrderRequest request) {
