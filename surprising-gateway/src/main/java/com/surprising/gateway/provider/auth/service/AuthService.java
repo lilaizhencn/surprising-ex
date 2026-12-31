@@ -551,7 +551,11 @@ public class AuthService {
         var user = authState.user(userId);
         Guards.requireNonNull(user, "user not found");
         Guards.rejectStateIf("FROZEN".equals(user.status()), "user is not active");
+        Guards.rejectStateIf(user.subAccountFrozen(), "sub-account is not active");
         requireStateAccessAllowed(user, null, ipAddress);
+        Guards.rejectStateIf(
+                "WITHDRAW".equals(permission) && user.isSubAccount(),
+                "sub-accounts cannot withdraw");
         requireUserGatewayWrite(
                 user.status(), "TRADE".equals(permission), "WITHDRAW".equals(permission));
         requireSubAccountWrite(user, "TRADE".equals(permission) || "WITHDRAW".equals(permission));
@@ -559,15 +563,33 @@ public class AuthService {
 
     /** 请求路径：按 Valkey 中已发布的子账号关系状态判断交易/划转，不回源数据库。 */
     public void requireSubAccountWrite(long userId) {
+        requireSubAccountWrite(userId, null);
+    }
+
+    public void requireSubAccountWrite(
+            long userId, com.surprising.product.api.ProductLine productLine) {
         var user = authState.user(userId);
         Guards.requireNonNull(user, "user not found");
-        requireSubAccountWrite(user, true);
+        requireSubAccountWrite(user, true, productLine);
     }
 
     void requireSubAccountWrite(UserState user, boolean write) {
+        requireSubAccountWrite(user, write, null);
+    }
+
+    void requireSubAccountWrite(
+            UserState user, boolean write, com.surprising.product.api.ProductLine productLine) {
         if (!write || user == null) return;
         Guards.rejectStateIf(user.subAccountFrozen(), "sub-account is not active");
         Guards.rejectStateIf(user.subAccountReadOnly(), "sub-account is read-only");
+        if (productLine != null) {
+            Guards.rejectStateIf(
+                    !user.allowsProductLineTrade(productLine),
+                    () ->
+                            productLine == com.surprising.product.api.ProductLine.SPOT
+                                    ? "sub-account does not have spot trading permission"
+                                    : "sub-account does not have contract trading permission");
+        }
     }
 
     public void recordSecurityChange(long userId, Instant now) {

@@ -232,7 +232,9 @@ class AuthServiceTest {
         fixture.state.putUser(
                 com.surprising.gateway.provider.auth.state.AuthStateFixture.subUser(
                         42L, "NORMAL", "FROZEN", "TRADE_SPOT"));
-        service.requireApiKeyAccess(42L, "203.0.113.7", "READ");
+        assertThatThrownBy(() -> service.requireApiKeyAccess(42L, "203.0.113.7", "READ"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("sub-account is not active");
         assertThatThrownBy(() -> service.requireApiKeyAccess(42L, "203.0.113.7", "TRADE"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("sub-account is not active");

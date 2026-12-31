@@ -165,6 +165,9 @@ public class GatewayApiKeyService {
         Guards.rejectIf(!"ACTIVE".equalsIgnoreCase(relation.status()), "sub-account is not active");
         var scopes = Set.of(permissions.split(","));
         Guards.rejectIf(
+                scopes.contains("WITHDRAW"),
+                "sub-account API keys cannot grant WITHDRAW permission");
+        Guards.rejectIf(
                 "READONLY".equalsIgnoreCase(relation.permissions())
                         && (scopes.contains("TRADE") || scopes.contains("WITHDRAW")),
                 "sub-account is read-only");

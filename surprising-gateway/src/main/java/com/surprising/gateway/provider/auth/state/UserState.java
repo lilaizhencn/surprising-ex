@@ -85,12 +85,45 @@ public record UserState(
                 null);
     }
 
+    public boolean isSubAccount() {
+        return subAccountParentUserId != null && subAccountParentUserId > 0;
+    }
+
     public boolean subAccountFrozen() {
         return "FROZEN".equalsIgnoreCase(subAccountStatus);
     }
 
     public boolean subAccountReadOnly() {
         return "READONLY".equalsIgnoreCase(subAccountPermissions);
+    }
+
+    public boolean allowsProductLineTrade(com.surprising.product.api.ProductLine productLine) {
+        if (!isSubAccount() && (subAccountPermissions == null || subAccountPermissions.isBlank())) {
+            return true;
+        }
+        if (subAccountFrozen() || subAccountReadOnly()) {
+            return false;
+        }
+        if (productLine == null
+                || subAccountPermissions == null
+                || subAccountPermissions.isBlank()) {
+            return true;
+        }
+        java.util.Set<String> scopes = new java.util.HashSet<>();
+        for (String token : subAccountPermissions.split(",")) {
+            String trimmed = token.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!trimmed.isEmpty()) scopes.add(trimmed);
+        }
+        if (scopes.contains("TRADE")) {
+            return true;
+        }
+        if (productLine == com.surprising.product.api.ProductLine.SPOT) {
+            return scopes.contains("TRADE_SPOT");
+        }
+        if (productLine.isDerivative()) {
+            return scopes.contains("TRADE_CONTRACT");
+        }
+        return true;
     }
 
     Map<String, String> toFields() {

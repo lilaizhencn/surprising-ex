@@ -24,6 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     private static final String MATCHED_ROUTE_ATTR =
             GatewayDirectAccessFilter.class.getName() + ".route";
+    private static final tools.jackson.databind.ObjectMapper BODY_MAPPER =
+            new tools.jackson.databind.ObjectMapper();
 
     private record DirectRoute(
             String service, boolean privateRoute, boolean admin, boolean shared) {}
@@ -155,7 +157,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                                     properties,
                                     request,
                                     "admin route requires auth service")
-                            : enforceIdentity(route, request, body);
+                            : enforceIdentity(route, request, product, body);
             if (route.admin()) {
                 GatewayAccessSupport.enforceAdminPermission(
                         authService,
@@ -166,6 +168,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                 enforceAdminApprovalIfRequired(route.service(), request, bodyHash, identity);
             } else if (identity != null) {
                 enforceQueryUserIdOwnership(request, identity);
+                enforceBodyUserIdOwnership(body, identity);
             }
             HttpServletRequest wrapped = wrapHeaders(request, product, identity);
             filterChain.doFilter(wrapped, response);
@@ -288,7 +291,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     }
 
     private GatewayIdentity enforceIdentity(
-            DirectRoute route, HttpServletRequest request, byte[] body) {
+            DirectRoute route, HttpServletRequest request, ProductLine product, byte[] body) {
         if (!route.privateRoute()
                 || !properties.getSecurity().isRequireIdentityForPrivateRoutes()) {
             return null;
@@ -319,13 +322,16 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN, "API key writes are not supported for this endpoint");
             }
-            return GatewayAccessSupport.authenticateApiKey(
-                    apiKeys, apiKeyRequests, request, body, requiredScope);
+            GatewayIdentity identity =
+                    GatewayAccessSupport.authenticateApiKey(
+                            apiKeys, apiKeyRequests, request, body, requiredScope);
+            enforceSubAccountWrite(route, request, product, identity);
+            return identity;
         }
         if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
             GatewayIdentity identity =
                     GatewayAccessSupport.authenticateBearerUser(authService, authorization);
-            enforceSubAccountWrite(route, request, identity);
+            enforceSubAccountWrite(route, request, product, identity);
             return identity;
         }
         throw new ResponseStatusException(
@@ -394,14 +400,59 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         return attr instanceof byte[] bytes ? bytes : null;
     }
 
+    static void enforceBodyUserIdOwnership(byte[] body, GatewayIdentity identity) {
+        if (body == null || body.length == 0 || identity == null) {
+            return;
+        }
+        try {
+            var root = BODY_MAPPER.readTree(body);
+            if (root == null) return;
+            verifyNodeUserId(root, identity.userId());
+        } catch (ResponseStatusException ex) {
+            throw ex;
+        } catch (Exception ignored) {
+            // Non-JSON or malformed payloads will be rejected downstream by controller validation.
+        }
+    }
+
+    private static void verifyNodeUserId(
+            tools.jackson.databind.JsonNode node, String authenticatedUserId) {
+        if (node == null || node.isNull()) return;
+        if (node.isObject()) {
+            var userIdNode = node.get("userId");
+            if (userIdNode != null && !userIdNode.isNull()) {
+                String requested = userIdNode.asString("").trim();
+                if (Guards.hasText(requested) && !authenticatedUserId.equals(requested)) {
+                    throw new ResponseStatusException(
+                            HttpStatus.FORBIDDEN, "userId does not match authenticated user");
+                }
+            }
+            for (String arrayField : List.of("orders", "items", "requests")) {
+                var child = node.get(arrayField);
+                if (child != null && child.isArray()) {
+                    for (var item : child) {
+                        verifyNodeUserId(item, authenticatedUserId);
+                    }
+                }
+            }
+        } else if (node.isArray()) {
+            for (var item : node) {
+                verifyNodeUserId(item, authenticatedUserId);
+            }
+        }
+    }
+
     private void enforceSubAccountWrite(
-            DirectRoute route, HttpServletRequest request, GatewayIdentity identity) {
+            DirectRoute route,
+            HttpServletRequest request,
+            ProductLine product,
+            GatewayIdentity identity) {
         if (identity == null
                 || authService == null
                 || GatewayAccessSupport.isReadMethod(request.getMethod())) return;
         if (!supportsTradeApiKey(route.service())) return;
         try {
-            authService.requireSubAccountWrite(Long.parseLong(identity.userId()));
+            authService.requireSubAccountWrite(Long.parseLong(identity.userId()), product);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, ex.getMessage(), ex);
         } catch (IllegalArgumentException ex) {
