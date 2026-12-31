@@ -43,6 +43,26 @@ class SubAccountApiSecurityTest {
                                         subIdentity))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("userId does not match authenticated user");
+
+        // Omitting userId auto-injects authenticated userId (16) for external Open API clients
+        byte[] injectedSingle =
+                GatewayDirectAccessFilter.enforceAndInjectBodyUserId(
+                        "{\"instrumentId\":\"604\",\"side\":\"BUY\"}"
+                                .getBytes(StandardCharsets.UTF_8),
+                        subIdentity,
+                        true);
+        assertThat(new String(injectedSingle, StandardCharsets.UTF_8))
+                .contains("\"userId\":16");
+
+        byte[] injectedBatch =
+                GatewayDirectAccessFilter.enforceAndInjectBodyUserId(
+                        "{\"orders\":[{\"instrumentId\":\"604\"},{\"instrumentId\":\"605\"}]}"
+                                .getBytes(StandardCharsets.UTF_8),
+                        subIdentity,
+                        true);
+        String batchJson = new String(injectedBatch, StandardCharsets.UTF_8);
+        assertThat(batchJson).contains("\"userId\":16");
+        assertThat(batchJson.split("\"userId\":16", -1)).hasSize(3);
     }
 
     @Test

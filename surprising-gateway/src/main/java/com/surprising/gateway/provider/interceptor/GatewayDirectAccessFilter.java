@@ -158,6 +158,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                                     request,
                                     "admin route requires auth service")
                             : enforceIdentity(route, request, product, body);
+            byte[] effectiveBody = body;
             if (route.admin()) {
                 GatewayAccessSupport.enforceAdminPermission(
                         authService,
@@ -168,9 +169,13 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                 enforceAdminApprovalIfRequired(route.service(), request, bodyHash, identity);
             } else if (identity != null) {
                 enforceQueryUserIdOwnership(request, identity);
-                enforceBodyUserIdOwnership(body, identity);
+                boolean injectMissingUserId =
+                        !GatewayAccessSupport.isReadMethod(request.getMethod())
+                                && supportsBodyUserIdInjection(route.service(), request.getRequestURI());
+                effectiveBody =
+                        enforceAndInjectBodyUserId(body, identity, injectMissingUserId);
             }
-            HttpServletRequest wrapped = wrapHeaders(request, product, identity);
+            HttpServletRequest wrapped = wrapHeaders(request, product, identity, effectiveBody);
             filterChain.doFilter(wrapped, response);
         } catch (ResponseStatusException ex) {
             failureStatus = HttpStatus.resolve(ex.getStatusCode().value());
@@ -375,7 +380,10 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
     }
 
     private HttpServletRequest wrapHeaders(
-            HttpServletRequest request, ProductLine product, GatewayIdentity identity) {
+            HttpServletRequest request,
+            ProductLine product,
+            GatewayIdentity identity,
+            byte[] effectiveBody) {
         String userIdHeader = properties.getSecurity().getUserIdHeader();
         String productLine = product != null ? product.name() : null;
         String userId = null;
@@ -392,7 +400,14 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             }
         }
         return new InjectedHeadersRequestWrapper(
-                request, userIdHeader, userId, adminUserId, adminUsername, adminRoles, productLine);
+                request,
+                userIdHeader,
+                userId,
+                adminUserId,
+                adminUsername,
+                adminRoles,
+                productLine,
+                effectiveBody);
     }
 
     private static byte[] cachedBody(HttpServletRequest request) {
@@ -400,46 +415,86 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         return attr instanceof byte[] bytes ? bytes : null;
     }
 
+    private static boolean supportsBodyUserIdInjection(String service, String uri) {
+        if (!supportsTradeApiKey(service)) return false;
+        if (uri == null) return false;
+        return !uri.startsWith("/api/v1/trading/grid/") && !uri.endsWith("/bracket");
+    }
+
     static void enforceBodyUserIdOwnership(byte[] body, GatewayIdentity identity) {
+        enforceAndInjectBodyUserId(body, identity, false);
+    }
+
+    static byte[] enforceAndInjectBodyUserId(
+            byte[] body, GatewayIdentity identity, boolean injectIfMissing) {
         if (body == null || body.length == 0 || identity == null) {
-            return;
+            return body;
+        }
+        long authUserId;
+        try {
+            authUserId = Long.parseLong(identity.userId());
+        } catch (NumberFormatException ex) {
+            return body;
         }
         try {
             var root = BODY_MAPPER.readTree(body);
-            if (root == null) return;
-            verifyNodeUserId(root, identity.userId());
+            if (root == null) return body;
+            boolean mutated = verifyAndInjectNodeUserId(root, identity.userId(), authUserId, injectIfMissing);
+            return mutated ? BODY_MAPPER.writeValueAsBytes(root) : body;
         } catch (ResponseStatusException ex) {
             throw ex;
         } catch (Exception ignored) {
             // Non-JSON or malformed payloads will be rejected downstream by controller validation.
+            return body;
         }
     }
 
-    private static void verifyNodeUserId(
-            tools.jackson.databind.JsonNode node, String authenticatedUserId) {
-        if (node == null || node.isNull()) return;
-        if (node.isObject()) {
-            var userIdNode = node.get("userId");
+    private static boolean verifyAndInjectNodeUserId(
+            tools.jackson.databind.JsonNode node,
+            String authenticatedUserId,
+            long authUserIdLong,
+            boolean injectIfMissing) {
+        if (node == null || node.isNull()) return false;
+        boolean mutated = false;
+        if (node.isObject() && node instanceof tools.jackson.databind.node.ObjectNode obj) {
+            var userIdNode = obj.get("userId");
             if (userIdNode != null && !userIdNode.isNull()) {
                 String requested = userIdNode.asString("").trim();
-                if (Guards.hasText(requested) && !authenticatedUserId.equals(requested)) {
-                    throw new ResponseStatusException(
-                            HttpStatus.FORBIDDEN, "userId does not match authenticated user");
+                if (Guards.hasText(requested) && !"0".equals(requested)) {
+                    if (!authenticatedUserId.equals(requested)) {
+                        throw new ResponseStatusException(
+                                HttpStatus.FORBIDDEN, "userId does not match authenticated user");
+                    }
+                } else if (injectIfMissing) {
+                    obj.put("userId", authUserIdLong);
+                    mutated = true;
+                }
+            } else if (injectIfMissing) {
+                boolean hasBatchArray =
+                        obj.has("orders") || obj.has("items") || obj.has("requests");
+                if (!hasBatchArray) {
+                    obj.put("userId", authUserIdLong);
+                    mutated = true;
                 }
             }
             for (String arrayField : List.of("orders", "items", "requests")) {
-                var child = node.get(arrayField);
+                var child = obj.get(arrayField);
                 if (child != null && child.isArray()) {
                     for (var item : child) {
-                        verifyNodeUserId(item, authenticatedUserId);
+                        mutated |=
+                                verifyAndInjectNodeUserId(
+                                        item, authenticatedUserId, authUserIdLong, injectIfMissing);
                     }
                 }
             }
         } else if (node.isArray()) {
             for (var item : node) {
-                verifyNodeUserId(item, authenticatedUserId);
+                mutated |=
+                        verifyAndInjectNodeUserId(
+                                item, authenticatedUserId, authUserIdLong, injectIfMissing);
             }
         }
+        return mutated;
     }
 
     private void enforceSubAccountWrite(
@@ -476,6 +531,7 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
         private final String adminUsername;
         private final String adminRoles;
         private final String productLine;
+        private final byte[] bodyOverride;
 
         InjectedHeadersRequestWrapper(
                 HttpServletRequest request,
@@ -484,7 +540,8 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
                 String adminUserId,
                 String adminUsername,
                 String adminRoles,
-                String productLine) {
+                String productLine,
+                byte[] bodyOverride) {
             super(request);
             this.userIdHeader = userIdHeader;
             this.userId = userId;
@@ -492,6 +549,54 @@ public class GatewayDirectAccessFilter extends OncePerRequestFilter {
             this.adminUsername = adminUsername;
             this.adminRoles = adminRoles;
             this.productLine = productLine;
+            this.bodyOverride = bodyOverride;
+        }
+
+        @Override
+        public int getContentLength() {
+            return bodyOverride != null ? bodyOverride.length : super.getContentLength();
+        }
+
+        @Override
+        public long getContentLengthLong() {
+            return bodyOverride != null ? bodyOverride.length : super.getContentLengthLong();
+        }
+
+        @Override
+        public ServletInputStream getInputStream() throws IOException {
+            if (bodyOverride == null) {
+                return super.getInputStream();
+            }
+            java.io.ByteArrayInputStream bais = new java.io.ByteArrayInputStream(bodyOverride);
+            return new ServletInputStream() {
+                @Override
+                public boolean isFinished() {
+                    return bais.available() == 0;
+                }
+
+                @Override
+                public boolean isReady() {
+                    return true;
+                }
+
+                @Override
+                public void setReadListener(ReadListener readListener) {}
+
+                @Override
+                public int read() {
+                    return bais.read();
+                }
+            };
+        }
+
+        @Override
+        public java.io.BufferedReader getReader() throws IOException {
+            if (bodyOverride == null) {
+                return super.getReader();
+            }
+            return new java.io.BufferedReader(
+                    new java.io.InputStreamReader(
+                            getInputStream(), java.nio.charset.StandardCharsets.UTF_8));
         }
 
         private String resolveOverride(String name) {
