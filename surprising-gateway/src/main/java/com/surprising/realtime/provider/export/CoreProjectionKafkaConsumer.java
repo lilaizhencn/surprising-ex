@@ -161,6 +161,11 @@ public class CoreProjectionKafkaConsumer implements SmartLifecycle, HealthIndica
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, "100");
+        // Bound reconnect/retry churn when 6 product consumers run in one Gateway JVM.
+        props.put(ConsumerConfig.RECONNECT_BACKOFF_MS_CONFIG, "1000");
+        props.put(ConsumerConfig.RECONNECT_BACKOFF_MAX_MS_CONFIG, "10000");
+        props.put(ConsumerConfig.RETRY_BACKOFF_MS_CONFIG, "1000");
+        props.put(ConsumerConfig.RETRY_BACKOFF_MAX_MS_CONFIG, "10000");
         return new KafkaConsumer<>(props);
     }
 
