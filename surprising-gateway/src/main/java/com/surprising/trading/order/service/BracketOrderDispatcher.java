@@ -123,9 +123,10 @@ public class BracketOrderDispatcher {
         }
         try {
             Map<Object, Object> entries = redis.opsForHash().entries(redisKey());
-            if (entries == null || entries.isEmpty()) {
+            if (entries == null) {
                 return;
             }
+            java.util.Set<Long> liveIds = new java.util.HashSet<>();
             int restored = 0;
             for (Map.Entry<Object, Object> entry : entries.entrySet()) {
                 if (entry.getValue() == null) continue;
@@ -134,6 +135,7 @@ public class BracketOrderDispatcher {
                             objectMapper.readValue(
                                     String.valueOf(entry.getValue()), StoredBracket.class);
                     if (stored != null && stored.orderId() > 0 && stored.userId() > 0) {
+                        liveIds.add(stored.orderId());
                         pendingBrackets.put(
                                 stored.orderId(),
                                 new PendingBracket(
@@ -144,8 +146,9 @@ public class BracketOrderDispatcher {
                     log.warn("Failed to deserialize persisted bracket {}: {}", entry.getKey(), ex.getMessage());
                 }
             }
+            pendingBrackets.keySet().removeIf(id -> !liveIds.contains(id));
             if (restored > 0) {
-                log.info("Restored {} pending bracket orders from Valkey ({})", restored, redisKey());
+                log.debug("Synced {} pending bracket orders from Valkey ({})", restored, redisKey());
             }
         } catch (Exception ex) {
             log.warn("Failed to hydrate pending brackets from Valkey: {}", ex.getMessage());

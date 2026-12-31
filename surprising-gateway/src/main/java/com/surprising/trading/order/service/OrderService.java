@@ -499,7 +499,11 @@ public class OrderService {
                 request == null || request.userId() <= 0 || request.orderId() <= 0,
                 "userId and orderId must be positive");
         requireAeron();
-        return receipt(submitCancelCommand(request.userId(), request.orderId()));
+        OrderCommandReceipt receipt = receipt(submitCancelCommand(request.userId(), request.orderId()));
+        if (bracketOrderDispatcher != null && receipt != null) {
+            bracketOrderDispatcher.onOrderTerminal(request.orderId());
+        }
+        return receipt;
     }
 
     public CompletionStage<OrderCommandReceipt> cancelCommandAsync(CancelOrderRequest request) {
@@ -508,7 +512,14 @@ public class OrderService {
                 "userId and orderId must be positive");
         requireAeron();
         return submitCancelCommandAsync(request.userId(), request.orderId())
-                .thenApply(this::receipt);
+                .thenApply(
+                        execution -> {
+                            OrderCommandReceipt receipt = receipt(execution);
+                            if (bracketOrderDispatcher != null && receipt != null) {
+                                bracketOrderDispatcher.onOrderTerminal(request.orderId());
+                            }
+                            return receipt;
+                        });
     }
 
     CommandExecution submitCancelCommand(long userId, long orderId) {
