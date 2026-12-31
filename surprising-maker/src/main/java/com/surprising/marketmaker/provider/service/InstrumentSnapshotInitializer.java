@@ -52,21 +52,7 @@ public class InstrumentSnapshotInitializer {
     }
 
     private Set<ProductLine> productLines() {
-        var lines = new java.util.LinkedHashSet<ProductLine>();
-        if (properties.getProductLine() != null) {
-            lines.add(properties.getProductLine());
-        }
-        for (var strategy : properties.getStrategies()) {
-            if (strategy.getProductLine() != null) {
-                lines.add(strategy.getProductLine());
-            }
-        }
-        for (var source : properties.getReferenceMarket().getSources()) {
-            if (source.isEnabled() && source.getProductLine() != null) {
-                lines.add(source.getProductLine());
-            }
-        }
-        return java.util.Collections.unmodifiableSet(lines);
+        return properties.configuredProductLines();
     }
 
     /** 定时通过 RPC 拉取合约最新快照，检测状态或规格变更并实时调整做市状态。 */

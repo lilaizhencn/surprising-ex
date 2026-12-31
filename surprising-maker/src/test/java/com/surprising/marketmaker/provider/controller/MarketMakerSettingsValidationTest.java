@@ -130,7 +130,13 @@ class MarketMakerSettingsValidationTest {
         settings.referenceMarket().setRefreshInterval(Duration.ZERO);
         settings.quoting().setOrderReconciliationInterval(Duration.ZERO);
         save(settings, 1, "x".repeat(1000), 200);
-        verify(service).save(any(), eq(1L), eq("1001"), eq("x".repeat(1000)));
+        verify(service)
+                .save(
+                        eq(ProductLine.LINEAR_PERPETUAL),
+                        any(),
+                        eq(1L),
+                        eq("1001"),
+                        eq("x".repeat(1000)));
     }
 
     @ParameterizedTest

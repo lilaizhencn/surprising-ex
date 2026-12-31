@@ -24,19 +24,22 @@ import org.springframework.stereotype.Component;
 @Component
 @Slf4j
 public class MakerAeronTradingGateway implements AutoCloseable {
+    private final Environment env;
     private final boolean enabled;
     private final List<String> hostnames;
     private final String egressHostname;
     private final Duration responseTimeout;
+    private final long reconnectBackoffMillis;
     private final int clientConnections;
     private final MediaDriver mediaDriver;
     private final Map<ProductLine, AeronClientPool> pools = new ConcurrentHashMap<>();
-    private final Map<ProductLine, Boolean> unavailable = new ConcurrentHashMap<>();
+    private final Map<ProductLine, Long> retryAfterEpochMillis = new ConcurrentHashMap<>();
 
     @Autowired
     public MakerAeronTradingGateway(
             Environment env,
             @Autowired(required = false) @Qualifier("makerMediaDriver") MediaDriver mediaDriver) {
+        this.env = env;
         this.enabled =
                 env.getProperty("surprising.market-maker.aeron.enabled", Boolean.class, true);
         String rawHosts =
@@ -56,6 +59,13 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                                 "surprising.market-maker.aeron.response-timeout-ms",
                                 Long.class,
                                 3000L));
+        this.reconnectBackoffMillis =
+                Math.max(
+                        1000L,
+                        env.getProperty(
+                                "surprising.market-maker.aeron.reconnect-backoff-ms",
+                                Long.class,
+                                10_000L));
         this.clientConnections =
                 Math.max(
                         1,
@@ -63,20 +73,70 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                                 "surprising.market-maker.aeron.client-connections",
                                 Integer.class,
                                 1));
-        this.mediaDriver = this.enabled && !this.hostnames.isEmpty() ? mediaDriver : null;
+        this.mediaDriver = this.enabled ? mediaDriver : null;
         if (this.enabled && this.mediaDriver == null) {
             log.warn("做市商直连 Aeron 网关未就绪: hosts={} mediaDriver=null", this.hostnames);
         }
     }
 
     public boolean isReady(ProductLine productLine) {
-        if (!enabled
-                || mediaDriver == null
-                || productLine == null
-                || Boolean.TRUE.equals(unavailable.get(productLine))) {
+        if (!enabled || mediaDriver == null || productLine == null) {
             return false;
         }
         return poolFor(productLine) != null;
+    }
+
+    List<String> resolveHostnames(ProductLine productLine) {
+        if (env != null && productLine != null) {
+            String enumKey = productLine.name();
+            String kebabKey = enumKey.toLowerCase(Locale.ROOT).replace('_', '-');
+            String override =
+                    firstNonBlank(
+                            env.getProperty(
+                                    "surprising.market-maker.aeron.products."
+                                            + kebabKey
+                                            + ".hostnames"),
+                            env.getProperty(
+                                    "surprising.market-maker.aeron.products."
+                                            + enumKey
+                                            + ".hostnames"),
+                            env.getProperty("AERON_CLUSTER_HOSTNAMES_" + enumKey));
+            if (override != null) {
+                return parseHostnames(override);
+            }
+        }
+        return hostnames;
+    }
+
+    String resolveEgressHostname(ProductLine productLine) {
+        if (env != null && productLine != null) {
+            String enumKey = productLine.name();
+            String kebabKey = enumKey.toLowerCase(Locale.ROOT).replace('_', '-');
+            String override =
+                    firstNonBlank(
+                            env.getProperty(
+                                    "surprising.market-maker.aeron.products."
+                                            + kebabKey
+                                            + ".egress-hostname"),
+                            env.getProperty(
+                                    "surprising.market-maker.aeron.products."
+                                            + enumKey
+                                            + ".egress-hostname"),
+                            env.getProperty("AERON_EGRESS_HOSTNAME_" + enumKey));
+            if (override != null) {
+                return override.trim();
+            }
+        }
+        return egressHostname;
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (Guards.hasText(v)) {
+                return v;
+            }
+        }
+        return null;
     }
 
     public OrderBookSnapshotResponse orderBook(
@@ -293,30 +353,53 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     }
 
     private AeronClientPool poolFor(ProductLine productLine) {
-        if (!enabled
-                || mediaDriver == null
-                || productLine == null
-                || Boolean.TRUE.equals(unavailable.get(productLine))) {
+        if (!enabled || mediaDriver == null || productLine == null) {
+            return null;
+        }
+        AeronClientPool existing = pools.get(productLine);
+        if (existing != null) {
+            return existing;
+        }
+        long now = System.currentTimeMillis();
+        Long retryAfter = retryAfterEpochMillis.get(productLine);
+        if (retryAfter != null && now < retryAfter) {
             return null;
         }
         return pools.computeIfAbsent(
                 productLine,
                 line -> {
+                    List<String> targetHosts = resolveHostnames(line);
+                    if (targetHosts.isEmpty()) {
+                        retryAfterEpochMillis.put(line, System.currentTimeMillis() + reconnectBackoffMillis);
+                        return null;
+                    }
+                    String targetEgress = resolveEgressHostname(line);
                     try {
-                        return new AeronClientPool(
-                                "maker",
+                        AeronClientPool pool =
+                                new AeronClientPool(
+                                        "maker",
+                                        line,
+                                        targetHosts,
+                                        targetEgress,
+                                        responseTimeout,
+                                        clientConnections,
+                                        "maker-" + line.name(),
+                                        mediaDriver);
+                        retryAfterEpochMillis.remove(line);
+                        log.info(
+                                "做市商直连 Aeron 池创建成功 productLine={} hosts={} egress={}",
                                 line,
-                                hostnames,
-                                egressHostname,
-                                responseTimeout,
-                                clientConnections,
-                                "maker-" + line.name(),
-                                mediaDriver);
+                                targetHosts,
+                                targetEgress);
+                        return pool;
                     } catch (Exception ex) {
-                        unavailable.put(line, Boolean.TRUE);
+                        retryAfterEpochMillis.put(
+                                line, System.currentTimeMillis() + reconnectBackoffMillis);
                         log.warn(
-                                "做市商直连 Aeron 池创建失败 productLine={}, 回退 Gateway RPC: {}",
+                                "做市商直连 Aeron 池创建失败 productLine={} hosts={} ({}ms 后重试), 回退 Gateway RPC: {}",
                                 line,
+                                targetHosts,
+                                reconnectBackoffMillis,
                                 ex.getMessage());
                         return null;
                     }

@@ -51,7 +51,44 @@ public class MarketMakerProperties {
     }
 
     @Setter @jakarta.validation.constraints.NotNull private ProductLine productLine;
+    private java.util.Set<ProductLine> productLines = new java.util.LinkedHashSet<>();
     @Setter @Valid private Engine engine = new Engine();
+
+    public void setProductLines(java.util.Collection<ProductLine> lines) {
+        var next = new java.util.LinkedHashSet<ProductLine>();
+        if (lines != null) {
+            for (ProductLine line : lines) {
+                if (line != null) {
+                    next.add(line);
+                }
+            }
+        }
+        this.productLines = next;
+        if (this.productLine == null && !next.isEmpty()) {
+            this.productLine = next.iterator().next();
+        }
+    }
+
+    public java.util.Set<ProductLine> configuredProductLines() {
+        var lines = new java.util.LinkedHashSet<ProductLine>();
+        if (productLine != null) {
+            lines.add(productLine);
+        }
+        if (productLines != null) {
+            lines.addAll(productLines);
+        }
+        for (Strategy strategy : strategies) {
+            if (strategy != null && strategy.getProductLine() != null) {
+                lines.add(strategy.getProductLine());
+            }
+        }
+        for (ReferenceMarket.Source source : getReferenceMarket().getSources()) {
+            if (source != null && source.isEnabled() && source.getProductLine() != null) {
+                lines.add(source.getProductLine());
+            }
+        }
+        return java.util.Collections.unmodifiableSet(lines);
+    }
     @Setter @Valid private Quoting quoting = new Quoting();
     @Setter @Valid private Risk risk = new Risk();
 

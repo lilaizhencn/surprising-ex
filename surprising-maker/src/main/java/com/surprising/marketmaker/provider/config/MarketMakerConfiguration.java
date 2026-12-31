@@ -16,7 +16,8 @@ public class MarketMakerConfiguration {
     MarketMakerProperties marketMakerProperties(
             MarketMakerInfrastructureProperties infrastructure) {
         var properties = new MarketMakerProperties();
-        properties.setProductLine(infrastructure.getProductLine());
+        properties.setProductLine(infrastructure.primaryProductLine());
+        properties.setProductLines(infrastructure.resolvedProductLines());
         properties.getEngine().setNodeId(infrastructure.getNodeId());
         return properties;
     }

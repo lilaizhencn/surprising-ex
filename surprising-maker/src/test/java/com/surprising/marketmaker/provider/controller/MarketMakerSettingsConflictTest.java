@@ -36,7 +36,7 @@ class MarketMakerSettingsConflictTest {
     @Test
     void staleBusinessSettingsRemainHttp409AtTheController() throws Exception {
         var service = mock(MarketMakerBusinessSettingsService.class);
-        when(service.save(any(), eq(1L), eq("1001"), eq("edit")))
+        when(service.save(eq(ProductLine.LINEAR_PERPETUAL), any(), eq(1L), eq("1001"), eq("edit")))
                 .thenThrow(new MarketMakerSettingsConflictException("做市公共设置已更新，请重新加载"));
         var properties = new MarketMakerProperties();
         properties.setProductLine(ProductLine.LINEAR_PERPETUAL);

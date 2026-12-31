@@ -13,31 +13,36 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 public class MarketMakerBusinessSettingsStore {
     private final ObjectMapper json;
-    private final ProductLine product;
-    private final java.util.concurrent.atomic.AtomicReference<Settings> current;
+    private final java.util.Map<ProductLine, java.util.concurrent.atomic.AtomicReference<Settings>>
+            byProduct;
 
     public MarketMakerBusinessSettingsStore(MarketMakerProperties properties, ObjectMapper json) {
         this.json = json;
-        product = properties.getProductLine();
-        current =
-                new java.util.concurrent.atomic.AtomicReference<>(
-                        copy(
-                                new Settings(
-                                        new MarketMakerBusinessSettings(
-                                                properties.getEngine(),
-                                                properties.getQuoting(),
-                                                properties.getRisk(),
-                                                properties.getTrade(),
-                                                properties.getReferenceMarket()),
-                                        1,
-                                        "SYSTEM:YAML",
-                                        "Startup YAML configuration",
-                                        Instant.now())));
+        var initial =
+                new Settings(
+                        new MarketMakerBusinessSettings(
+                                properties.getEngine(),
+                                properties.getQuoting(),
+                                properties.getRisk(),
+                                properties.getTrade(),
+                                properties.getReferenceMarket()),
+                        1,
+                        "SYSTEM:YAML",
+                        "Startup YAML configuration",
+                        Instant.now());
+        var configured = properties.configuredProductLines();
+        var map =
+                new java.util.EnumMap<
+                        ProductLine, java.util.concurrent.atomic.AtomicReference<Settings>>(
+                        ProductLine.class);
+        for (ProductLine line : configured) {
+            map.put(line, new java.util.concurrent.atomic.AtomicReference<>(copy(initial)));
+        }
+        this.byProduct = java.util.Collections.unmodifiableMap(map);
     }
 
     public Settings load(ProductLine line) {
-        requireProduct(line);
-        return copy(current.get());
+        return copy(requireSlot(line).get());
     }
 
     public Settings save(
@@ -46,9 +51,9 @@ public class MarketMakerBusinessSettingsStore {
             long expectedVersion,
             String admin,
             String reason) {
-        requireProduct(line);
+        var slot = requireSlot(line);
         while (true) {
-            Settings previous = current.get();
+            Settings previous = slot.get();
             if (expectedVersion != previous.version()) {
                 throw new MarketMakerSettingsConflictException("做市公共设置已更新，请重新加载");
             }
@@ -60,15 +65,19 @@ public class MarketMakerBusinessSettingsStore {
                                     admin,
                                     reason,
                                     Instant.now()));
-            if (current.compareAndSet(previous, next)) {
+            if (slot.compareAndSet(previous, next)) {
                 return copy(next);
             }
         }
     }
 
-    private void requireProduct(ProductLine line) {
-        com.surprising.product.api.ProductLineConfiguration.requireSame(
-                product, line, "maker settings");
+    private java.util.concurrent.atomic.AtomicReference<Settings> requireSlot(ProductLine line) {
+        var slot = line == null ? null : byProduct.get(line);
+        if (slot == null) {
+            throw new IllegalArgumentException(
+                    "maker settings productLine is not configured on this node: " + line);
+        }
+        return slot;
     }
 
     private Settings copy(Settings value) {

@@ -25,8 +25,9 @@ public class SurprisingMarketMakerApplication {
         properties.validateBusinessSettings();
         log.info(
                 "Single-instance maker: YAML startup configuration, in-memory administrator"
-                        + " changes; productLine={}",
-                properties.getProductLine());
+                        + " changes; productLine={} productLines={}",
+                properties.getProductLine(),
+                properties.configuredProductLines());
     }
 
     public static void main(String[] args) {

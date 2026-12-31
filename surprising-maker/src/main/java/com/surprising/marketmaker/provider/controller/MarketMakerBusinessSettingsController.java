@@ -26,7 +26,7 @@ public class MarketMakerBusinessSettingsController {
     public MarketMakerBusinessSettingsStore.Settings get(
             @RequestHeader("X-Admin-User-Id") String admin, @RequestParam ProductLine productLine) {
         check(admin, productLine);
-        return service.current();
+        return service.current(productLine);
     }
 
     @PostMapping
@@ -38,7 +38,11 @@ public class MarketMakerBusinessSettingsController {
         try {
             validate(request, admin);
             return service.save(
-                    request.settings(), request.expectedVersion(), admin, request.reason());
+                    productLine,
+                    request.settings(),
+                    request.expectedVersion(),
+                    admin,
+                    request.reason());
         } catch (MarketMakerSettingsConflictException conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, conflict.getMessage(), conflict);
         } catch (IllegalArgumentException invalid) {
