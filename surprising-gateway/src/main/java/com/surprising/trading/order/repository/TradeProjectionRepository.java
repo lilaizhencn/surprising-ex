@@ -19,6 +19,83 @@ import org.springframework.stereotype.Repository;
 /** User fills and admin history read the realtime-owned committed execution table only. */
 @Repository
 public class TradeProjectionRepository {
+    private static final String OWN_FILLS_SQL =
+            """
+            SELECT * FROM (
+              SELECT trade_id, instrument_id, price_ticks, quantity_steps, occurred_at_epoch_ms,
+                     export_sequence, execution_index,
+                     taker_order_id AS order_id, taker_side AS side,
+                     taker_position_side AS position_side, taker_fee_rate_ppm AS fee_rate_ppm,
+                     'TAKER' AS liquidity_role
+                FROM trading_trades WHERE product_line = ? AND taker_user_id = ?
+              UNION ALL
+              SELECT trade_id, instrument_id, price_ticks, quantity_steps, occurred_at_epoch_ms,
+                     export_sequence, execution_index,
+                     maker_order_id AS order_id,
+                     CASE taker_side WHEN 'BUY' THEN 'SELL' WHEN 'SELL' THEN 'BUY' END AS side,
+                     maker_position_side AS position_side, maker_fee_rate_ppm AS fee_rate_ppm,
+                     'MAKER' AS liquidity_role
+                FROM trading_trades WHERE product_line = ? AND maker_user_id = ?
+            ) own_fills
+            WHERE (CAST(? AS text) IS NULL OR instrument_id = ?)
+              AND (CAST(? AS bigint) IS NULL OR order_id = ?)
+              AND (CAST(? AS bigint) IS NULL OR occurred_at_epoch_ms >= ?)
+              AND (CAST(? AS bigint) IS NULL OR occurred_at_epoch_ms <= ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (occurred_at_epoch_ms, export_sequence, execution_index, liquidity_role)
+                   < (CAST(? AS bigint), CAST(? AS bigint), CAST(? AS integer), CAST(? AS text))
+              )
+            ORDER BY occurred_at_epoch_ms DESC, export_sequence DESC, execution_index DESC,
+                     liquidity_role DESC
+            LIMIT ?
+            """;
+    private static final String ADMIN_SEARCH_DESC_SQL =
+            """
+            SELECT * FROM trading_trades
+            WHERE product_line = ?
+              AND (
+                (CAST(? AS bigint) IS NULL AND CAST(? AS bigint) IS NULL)
+                OR (CAST(? AS bigint) IS NOT NULL AND CAST(? AS bigint) IS NOT NULL
+                    AND ((taker_user_id = ? AND taker_order_id = ?)
+                         OR (maker_user_id = ? AND maker_order_id = ?)))
+                OR (CAST(? AS bigint) IS NOT NULL AND CAST(? AS bigint) IS NULL
+                    AND (taker_user_id = ? OR maker_user_id = ?))
+                OR (CAST(? AS bigint) IS NULL AND CAST(? AS bigint) IS NOT NULL
+                    AND (taker_order_id = ? OR maker_order_id = ?))
+              )
+              AND (CAST(? AS text) IS NULL OR instrument_id = ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (occurred_at_epoch_ms, export_sequence, execution_index)
+                   < (CAST(? AS bigint), CAST(? AS bigint), CAST(? AS integer))
+              )
+            ORDER BY occurred_at_epoch_ms DESC, export_sequence DESC, execution_index DESC
+            LIMIT ?
+            """;
+    private static final String ADMIN_SEARCH_ASC_SQL =
+            """
+            SELECT * FROM trading_trades
+            WHERE product_line = ?
+              AND (
+                (CAST(? AS bigint) IS NULL AND CAST(? AS bigint) IS NULL)
+                OR (CAST(? AS bigint) IS NOT NULL AND CAST(? AS bigint) IS NOT NULL
+                    AND ((taker_user_id = ? AND taker_order_id = ?)
+                         OR (maker_user_id = ? AND maker_order_id = ?)))
+                OR (CAST(? AS bigint) IS NOT NULL AND CAST(? AS bigint) IS NULL
+                    AND (taker_user_id = ? OR maker_user_id = ?))
+                OR (CAST(? AS bigint) IS NULL AND CAST(? AS bigint) IS NOT NULL
+                    AND (taker_order_id = ? OR maker_order_id = ?))
+              )
+              AND (CAST(? AS text) IS NULL OR instrument_id = ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (occurred_at_epoch_ms, export_sequence, execution_index)
+                   > (CAST(? AS bigint), CAST(? AS bigint), CAST(? AS integer))
+              )
+            ORDER BY occurred_at_epoch_ms ASC, export_sequence ASC, execution_index ASC
+            LIMIT ?
+            """;
     private final JdbcClient jdbc;
 
     public TradeProjectionRepository(JdbcClient jdbc) {
@@ -34,50 +111,13 @@ public class TradeProjectionRepository {
             Long endTime,
             int limit,
             TradeReadCursor.Fill after) {
-        var sql =
-                new StringBuilder(
-                        """
-                        SELECT * FROM (
-                          SELECT trade_id,instrument_id,price_ticks,quantity_steps,occurred_at_epoch_ms,export_sequence,execution_index,
-                                 taker_order_id AS order_id,taker_side AS side,taker_position_side AS position_side,taker_fee_rate_ppm AS fee_rate_ppm,'TAKER' AS liquidity_role
-                            FROM trading_trades WHERE product_line=? AND taker_user_id=?
-                          UNION ALL
-                          SELECT trade_id,instrument_id,price_ticks,quantity_steps,occurred_at_epoch_ms,export_sequence,execution_index,
-                                 maker_order_id AS order_id,CASE taker_side WHEN 'BUY' THEN 'SELL' WHEN 'SELL' THEN 'BUY' END AS side,
-                                 maker_position_side AS position_side,maker_fee_rate_ppm AS fee_rate_ppm,'MAKER' AS liquidity_role
-                            FROM trading_trades WHERE product_line=? AND maker_user_id=?
-                        ) own_fills WHERE true\
-                        """);
-        var args = new ArrayList<Object>(List.of(product.name(), userId, product.name(), userId));
-        if (instrumentId != null) {
-            sql.append(" AND instrument_id=?");
-            args.add(instrumentId);
-        }
-        if (orderId != null) {
-            sql.append(" AND order_id=?");
-            args.add(orderId);
-        }
-        if (startTime != null) {
-            sql.append(" AND occurred_at_epoch_ms>=?");
-            args.add(startTime);
-        }
-        if (endTime != null) {
-            sql.append(" AND occurred_at_epoch_ms<=?");
-            args.add(endTime);
-        }
-        if (after != null) {
-            sql.append(
-                    " AND (occurred_at_epoch_ms,export_sequence,execution_index,liquidity_role)<(?,?,?,?)");
-            args.addAll(List.of(after.time(), after.position(), after.index(), after.role()));
-        }
-        String orderBy =
-                "occurred_at_epoch_ms DESC,export_sequence DESC,execution_index DESC,liquidity_role"
-                        + " DESC";
-        sql.append(" ORDER BY ").append(orderBy).append(" LIMIT ?");
-        args.add(limit + 1);
+        Long cursorTime = after == null ? null : after.time();
+        Long cursorPos = after == null ? null : after.position();
+        Integer cursorIdx = after == null ? null : after.index();
+        String cursorRole = after == null ? null : after.role();
         var values =
                 readAssociated(
-                        sql.toString(),
+                        OWN_FILLS_SQL,
                         (rs, row) -> {
                             try {
                                 var fill =
@@ -115,7 +155,24 @@ public class TradeProjectionRepository {
                                         "TRADE_READ_VIEW_INVALID", invalid);
                             }
                         },
-                        args.toArray());
+                        product.name(),
+                        userId,
+                        product.name(),
+                        userId,
+                        instrumentId,
+                        instrumentId,
+                        orderId,
+                        orderId,
+                        startTime,
+                        startTime,
+                        endTime,
+                        endTime,
+                        cursorTime,
+                        cursorTime,
+                        cursorPos,
+                        cursorIdx,
+                        cursorRole,
+                        limit + 1);
         boolean more = values.size() > limit;
         var page = more ? values.subList(0, limit) : values;
         var last = page.isEmpty() ? null : page.getLast();
@@ -149,38 +206,12 @@ public class TradeProjectionRepository {
             int limit,
             TradeReadCursor.Execution after,
             boolean ascending) {
-        var sql = new StringBuilder("SELECT * FROM trading_trades WHERE product_line=?");
-        var args = new ArrayList<Object>(List.of(product.name()));
-        if (userId != null && orderId != null) {
-            sql.append(
-                    " AND ((taker_user_id=? AND taker_order_id=?) OR (maker_user_id=? AND"
-                            + " maker_order_id=?))");
-            args.addAll(List.of(userId, orderId, userId, orderId));
-        } else if (userId != null) {
-            sql.append(" AND (taker_user_id=? OR maker_user_id=?)");
-            args.addAll(List.of(userId, userId));
-        } else if (orderId != null) {
-            sql.append(" AND (taker_order_id=? OR maker_order_id=?)");
-            args.addAll(List.of(orderId, orderId));
-        }
-        if (instrumentId != null) {
-            sql.append(" AND instrument_id=?");
-            args.add(instrumentId);
-        }
-        if (after != null) {
-            sql.append(" AND (occurred_at_epoch_ms,export_sequence,execution_index) ")
-                    .append(ascending ? ">" : "<")
-                    .append(" (?,?,?)");
-            args.addAll(List.of(after.time(), after.position(), after.index()));
-        }
-        String dir = ascending ? " ASC" : " DESC";
-        String orderBy =
-                "occurred_at_epoch_ms" + dir + ",export_sequence" + dir + ",execution_index" + dir;
-        sql.append(" ORDER BY ").append(orderBy).append(" LIMIT ?");
-        args.add(limit + 1);
+        Long cursorTime = after == null ? null : after.time();
+        Long cursorPos = after == null ? null : after.position();
+        Integer cursorIdx = after == null ? null : after.index();
         var values =
                 readAssociated(
-                        sql.toString(),
+                        ascending ? ADMIN_SEARCH_ASC_SQL : ADMIN_SEARCH_DESC_SQL,
                         (rs, row) -> {
                             try {
                                 var v =
@@ -223,7 +254,30 @@ public class TradeProjectionRepository {
                                         "TRADE_READ_VIEW_INVALID", invalid);
                             }
                         },
-                        args.toArray());
+                        product.name(),
+                        userId,
+                        orderId,
+                        userId,
+                        orderId,
+                        userId,
+                        orderId,
+                        userId,
+                        orderId,
+                        userId,
+                        orderId,
+                        userId,
+                        userId,
+                        userId,
+                        orderId,
+                        orderId,
+                        orderId,
+                        instrumentId,
+                        instrumentId,
+                        cursorTime,
+                        cursorTime,
+                        cursorPos,
+                        cursorIdx,
+                        limit + 1);
         boolean more = values.size() > limit;
         var page = List.copyOf(more ? values.subList(0, limit) : values);
         var last = page.isEmpty() ? null : page.getLast();

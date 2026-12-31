@@ -15,7 +15,32 @@ import org.springframework.stereotype.Repository;
 /** User algo reads use only the latest state produced by realtime committed Archive replay. */
 @Repository
 public class AlgoOrderProjectionRepository {
-    private static final String ORDER_BY = "created_at_epoch_ms DESC,algo_order_id DESC";
+    private static final String OPEN_ORDERS_SQL =
+            """
+            SELECT * FROM trading_algo_orders
+            WHERE product_line = ?
+              AND user_id = ?
+              AND status_code IN (0, 1, 2)
+              AND (CAST(? AS text) IS NULL OR instrument_id = ?)
+            ORDER BY created_at_epoch_ms DESC, algo_order_id DESC
+            LIMIT ?
+            """;
+    private static final String BY_ID_SQL =
+            """
+            SELECT * FROM trading_algo_orders
+            WHERE product_line = ?
+              AND user_id = ?
+              AND algo_order_id = ?
+            ORDER BY created_at_epoch_ms DESC, algo_order_id DESC
+            """;
+    private static final String BY_CLIENT_SQL =
+            """
+            SELECT * FROM trading_algo_orders
+            WHERE product_line = ?
+              AND user_id = ?
+              AND client_algo_order_id = ?
+            ORDER BY created_at_epoch_ms DESC, algo_order_id DESC
+            """;
     private final JdbcClient jdbc;
 
     public AlgoOrderProjectionRepository(JdbcClient jdbc) {
@@ -24,39 +49,16 @@ public class AlgoOrderProjectionRepository {
 
     public List<CoreAlgoOrderView> openOrders(
             ProductLine product, long userId, String instrumentId, int limit) {
-        var args = new ArrayList<Object>(List.of(product.name(), userId));
-        var sql =
-                new StringBuilder(
-                        "SELECT * FROM trading_algo_orders WHERE product_line=? AND user_id=? AND"
-                                + " status_code IN (0,1,2)");
-        if (instrumentId != null) {
-            sql.append(" AND instrument_id=?");
-            args.add(instrumentId);
-        }
-        sql.append(" ORDER BY ").append(ORDER_BY).append(" LIMIT ?");
-        args.add(limit);
-        return query(sql.toString(), args.toArray());
+        return query(OPEN_ORDERS_SQL, product.name(), userId, instrumentId, instrumentId, limit);
     }
 
     public CoreAlgoOrderView byId(ProductLine product, long userId, long id) {
-        return one(product, userId, "algo_order_id", id);
+        var rows = query(BY_ID_SQL, product.name(), userId, id);
+        return rows.isEmpty() ? null : rows.getFirst();
     }
 
     public CoreAlgoOrderView byClient(ProductLine product, long userId, String key) {
-        return one(product, userId, "client_algo_order_id", key);
-    }
-
-    private CoreAlgoOrderView one(
-            ProductLine product, long userId, String column, Object identity) {
-        var rows =
-                query(
-                        "SELECT * FROM trading_algo_orders WHERE product_line=? AND user_id=? AND "
-                                + column
-                                + "=? ORDER BY "
-                                + ORDER_BY,
-                        product.name(),
-                        userId,
-                        identity);
+        var rows = query(BY_CLIENT_SQL, product.name(), userId, key);
         return rows.isEmpty() ? null : rows.getFirst();
     }
 

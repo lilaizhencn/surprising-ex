@@ -16,6 +16,44 @@ import org.springframework.stereotype.Repository;
 /** Reads realtime committed trigger facts with their documented initialization association. */
 @Repository
 public class TriggerOrderProjectionRepository {
+    private static final String GET_SQL =
+            """
+            SELECT * FROM trading_trigger_orders
+            WHERE product_line = ?
+              AND trigger_order_id = ?
+              AND (CAST(? AS bigint) IS NULL OR user_id = ?)
+            ORDER BY created_at_epoch_ms DESC, trigger_order_id DESC
+            """;
+    private static final String SEARCH_DESC_SQL =
+            """
+            SELECT * FROM trading_trigger_orders
+            WHERE product_line = ?
+              AND (CAST(? AS bigint) IS NULL OR user_id = ?)
+              AND (CAST(? AS text) IS NULL OR instrument_id = ?)
+              AND (CAST(? AS text) IS NULL OR status = ?)
+              AND (CAST(? AS bigint) IS NULL OR trigger_order_id = ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (created_at_epoch_ms, trigger_order_id) < (CAST(? AS bigint), CAST(? AS bigint))
+              )
+            ORDER BY created_at_epoch_ms DESC, trigger_order_id DESC
+            LIMIT ?
+            """;
+    private static final String SEARCH_ASC_SQL =
+            """
+            SELECT * FROM trading_trigger_orders
+            WHERE product_line = ?
+              AND (CAST(? AS bigint) IS NULL OR user_id = ?)
+              AND (CAST(? AS text) IS NULL OR instrument_id = ?)
+              AND (CAST(? AS text) IS NULL OR status = ?)
+              AND (CAST(? AS bigint) IS NULL OR trigger_order_id = ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (created_at_epoch_ms, trigger_order_id) > (CAST(? AS bigint), CAST(? AS bigint))
+              )
+            ORDER BY created_at_epoch_ms ASC, trigger_order_id ASC
+            LIMIT ?
+            """;
     private final JdbcClient jdbc;
 
     public TriggerOrderProjectionRepository(JdbcClient jdbc) {
@@ -28,16 +66,7 @@ public class TriggerOrderProjectionRepository {
                 product == null || triggerId <= 0 || userId != null && userId <= 0,
                 "invalid trigger query identity");
         try {
-            var args = new ArrayList<Object>(List.of(product.name(), triggerId));
-            String user = userId == null ? "" : " AND user_id=?";
-            if (userId != null) args.add(userId);
-            return readAssociated(
-                            "SELECT * FROM trading_trigger_orders WHERE product_line=? AND"
-                                    + " trigger_order_id=?"
-                                    + user
-                                    + " ORDER BY created_at_epoch_ms DESC,trigger_order_id DESC",
-                            this::decode,
-                            args.toArray())
+            return readAssociated(GET_SQL, this::decode, product.name(), triggerId, userId, userId)
                     .stream()
                     .findFirst();
         } catch (DataAccessException unavailable) {
@@ -61,41 +90,27 @@ public class TriggerOrderProjectionRepository {
             AdminCursorPage.Cursor after,
             boolean ascending) {
         String ordering = ascending ? "createdAt.asc" : "createdAt.desc";
-        var sql = new StringBuilder("SELECT * FROM trading_trigger_orders WHERE product_line=?");
-        var args = new ArrayList<Object>();
-        args.add(product.name());
-        if (userId != null) {
-            sql.append(" AND user_id=?");
-            args.add(userId);
-        }
-        if (instrumentId != null) {
-            sql.append(" AND instrument_id=?");
-            args.add(instrumentId);
-        }
-        if (status != null) {
-            sql.append(" AND status=?");
-            args.add(status.name());
-        }
-        if (triggerId != null) {
-            sql.append(" AND trigger_order_id=?");
-            args.add(triggerId);
-        }
-        if (after != null) {
-            sql.append(" AND (created_at_epoch_ms,trigger_order_id) ")
-                    .append(ascending ? ">" : "<")
-                    .append(" (?,?)");
-            args.add(after.timestamp().toEpochMilli());
-            args.add(after.id());
-        }
-        String direction = ascending ? " ASC" : " DESC";
-        sql.append(" ORDER BY created_at_epoch_ms")
-                .append(direction)
-                .append(",trigger_order_id")
-                .append(direction)
-                .append(" LIMIT ?");
-        args.add(limit + 1);
+        String statusName = status == null ? null : status.name();
+        Long cursorTime = after == null ? null : after.timestamp().toEpochMilli();
+        Long cursorId = after == null ? null : after.id();
         try {
-            var values = readAssociated(sql.toString(), this::decode, args.toArray());
+            var values =
+                    readAssociated(
+                            ascending ? SEARCH_ASC_SQL : SEARCH_DESC_SQL,
+                            this::decode,
+                            product.name(),
+                            userId,
+                            userId,
+                            instrumentId,
+                            instrumentId,
+                            statusName,
+                            statusName,
+                            triggerId,
+                            triggerId,
+                            cursorTime,
+                            cursorTime,
+                            cursorId,
+                            limit + 1);
             boolean more = values.size() > limit;
             var page = List.copyOf(more ? values.subList(0, limit) : values);
             var last = page.isEmpty() ? null : page.getLast();

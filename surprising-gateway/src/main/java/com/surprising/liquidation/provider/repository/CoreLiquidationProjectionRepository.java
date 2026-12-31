@@ -15,11 +15,46 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class CoreLiquidationProjectionRepository {
-    private static final String SELECT_SQL =
-            "SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side,"
-                + " signed_quantity_steps, close_quantity_steps, execution_price_ticks,"
-                + " liquidation_fee_rate_ppm, liquidation_fee_units, status, updated_at_epoch_ms"
-                + " FROM trading_liquidations WHERE product_line = ?";
+    private static final String PAGE_DESC_SQL =
+            """
+            SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side,
+                   signed_quantity_steps, close_quantity_steps, execution_price_ticks,
+                   liquidation_fee_rate_ppm, liquidation_fee_units, status, updated_at_epoch_ms
+            FROM trading_liquidations
+            WHERE product_line = ?
+              AND (CAST(? AS bigint) IS NULL OR user_id = ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (updated_at_epoch_ms, liquidation_id) < (CAST(? AS bigint), CAST(? AS bigint))
+              )
+            ORDER BY updated_at_epoch_ms DESC, liquidation_id DESC
+            LIMIT ?
+            """;
+    private static final String PAGE_ASC_SQL =
+            """
+            SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side,
+                   signed_quantity_steps, close_quantity_steps, execution_price_ticks,
+                   liquidation_fee_rate_ppm, liquidation_fee_units, status, updated_at_epoch_ms
+            FROM trading_liquidations
+            WHERE product_line = ?
+              AND (CAST(? AS bigint) IS NULL OR user_id = ?)
+              AND (
+                CAST(? AS bigint) IS NULL
+                OR (updated_at_epoch_ms, liquidation_id) > (CAST(? AS bigint), CAST(? AS bigint))
+              )
+            ORDER BY updated_at_epoch_ms ASC, liquidation_id ASC
+            LIMIT ?
+            """;
+    private static final String BY_ID_SQL =
+            """
+            SELECT liquidation_id, user_id, instrument_id, asset, margin_mode, position_side,
+                   signed_quantity_steps, close_quantity_steps, execution_price_ticks,
+                   liquidation_fee_rate_ppm, liquidation_fee_units, status, updated_at_epoch_ms
+            FROM trading_liquidations
+            WHERE product_line = ?
+              AND liquidation_id = ?
+            ORDER BY liquidation_id
+            """;
     private static final RowMapper<CoreLiquidationProjection> ROW_MAPPER =
             (rs, n) ->
                     new CoreLiquidationProjection(
@@ -46,32 +81,18 @@ public class CoreLiquidationProjectionRepository {
             String productLine, Long userId, int limit, String cursor, String sort) {
         boolean desc = normalizeSort(sort);
         Cursor decoded = decodeCursor(cursor);
-        String op = desc ? "<" : ">", dir = desc ? "DESC" : "ASC";
-        var sql = new StringBuilder(SELECT_SQL);
-        var args = new ArrayList<Object>(List.of(productLine));
-        if (userId != null) {
-            sql.append(" AND user_id = ?");
-            args.add(userId);
-        }
-        if (decoded != null) {
-            sql.append(" AND (updated_at_epoch_ms ")
-                    .append(op)
-                    .append(" ? OR (updated_at_epoch_ms = ? AND liquidation_id ")
-                    .append(op)
-                    .append(" ?))");
-            args.addAll(
-                    List.of(
-                            decoded.updatedAtEpochMillis(),
-                            decoded.updatedAtEpochMillis(),
-                            decoded.liquidationId()));
-        }
-        sql.append(" ORDER BY updated_at_epoch_ms ")
-                .append(dir)
-                .append(", liquidation_id ")
-                .append(dir)
-                .append(" LIMIT ?");
-        args.add(limit + 1);
-        List<CoreLiquidationProjection> fetched = readAssociated(sql.toString(), args.toArray());
+        Long cursorTime = decoded == null ? null : decoded.updatedAtEpochMillis();
+        Long cursorId = decoded == null ? null : decoded.liquidationId();
+        List<CoreLiquidationProjection> fetched =
+                readAssociated(
+                        desc ? PAGE_DESC_SQL : PAGE_ASC_SQL,
+                        productLine,
+                        userId,
+                        userId,
+                        cursorTime,
+                        cursorTime,
+                        cursorId,
+                        limit + 1);
         boolean hasMore = fetched.size() > limit;
         List<CoreLiquidationProjection> items =
                 List.copyOf(hasMore ? fetched.subList(0, limit) : fetched);
@@ -91,10 +112,7 @@ public class CoreLiquidationProjectionRepository {
 
     public List<CoreLiquidationProjection> byLiquidationId(String productLine, long liquidationId) {
         Guards.rejectIf(liquidationId <= 0, "candidateId must be positive");
-        return readAssociated(
-                SELECT_SQL + " AND liquidation_id = ? ORDER BY liquidation_id",
-                productLine,
-                liquidationId);
+        return readAssociated(BY_ID_SQL, productLine, liquidationId);
     }
 
     private List<CoreLiquidationProjection> readAssociated(String sql, Object... values) {
