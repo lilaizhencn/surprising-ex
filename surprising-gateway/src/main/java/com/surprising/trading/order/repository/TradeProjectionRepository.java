@@ -78,7 +78,6 @@ public class TradeProjectionRepository {
         var values =
                 readAssociated(
                         sql.toString(),
-                        orderBy,
                         (rs, row) -> {
                             try {
                                 var fill =
@@ -182,7 +181,6 @@ public class TradeProjectionRepository {
         var values =
                 readAssociated(
                         sql.toString(),
-                        orderBy,
                         (rs, row) -> {
                             try {
                                 var v =
@@ -260,10 +258,9 @@ public class TradeProjectionRepository {
         return sum != null ? sum.longValue() : 0L;
     }
 
-    private <T> List<T> readAssociated(
-            String sql, String orderBy, RowMapper<T> mapper, Object... values) {
+    private <T> List<T> readAssociated(String sql, RowMapper<T> mapper, Object... values) {
         try {
-            return jdbc.sql(sql + " ORDER BY " + orderBy)
+            return jdbc.sql(sql)
                     .params(JdbcRows.parameters(values))
                     .query(mapper)
                     .list();

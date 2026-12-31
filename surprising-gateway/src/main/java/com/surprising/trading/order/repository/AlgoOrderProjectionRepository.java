@@ -52,7 +52,8 @@ public class AlgoOrderProjectionRepository {
                 query(
                         "SELECT * FROM trading_algo_orders WHERE product_line=? AND user_id=? AND "
                                 + column
-                                + "=?",
+                                + "=? ORDER BY "
+                                + ORDER_BY,
                         product.name(),
                         userId,
                         identity);
@@ -61,7 +62,7 @@ public class AlgoOrderProjectionRepository {
 
     private List<CoreAlgoOrderView> query(String sql, Object... values) {
         try {
-            return jdbc.sql(sql + " ORDER BY " + ORDER_BY)
+            return jdbc.sql(sql)
                     .params(JdbcRows.parameters(values))
                     .query(this::decode)
                     .list();

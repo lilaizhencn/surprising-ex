@@ -71,11 +71,7 @@ public class CoreLiquidationProjectionRepository {
                 .append(dir)
                 .append(" LIMIT ?");
         args.add(limit + 1);
-        List<CoreLiquidationProjection> fetched =
-                readAssociated(
-                        sql.toString(),
-                        "updated_at_epoch_ms " + dir + ",liquidation_id " + dir,
-                        args.toArray());
+        List<CoreLiquidationProjection> fetched = readAssociated(sql.toString(), args.toArray());
         boolean hasMore = fetched.size() > limit;
         List<CoreLiquidationProjection> items =
                 List.copyOf(hasMore ? fetched.subList(0, limit) : fetched);
@@ -96,16 +92,14 @@ public class CoreLiquidationProjectionRepository {
     public List<CoreLiquidationProjection> byLiquidationId(String productLine, long liquidationId) {
         Guards.rejectIf(liquidationId <= 0, "candidateId must be positive");
         return readAssociated(
-                SELECT_SQL + " AND liquidation_id = ?",
-                "liquidation_id",
+                SELECT_SQL + " AND liquidation_id = ? ORDER BY liquidation_id",
                 productLine,
                 liquidationId);
     }
 
-    private List<CoreLiquidationProjection> readAssociated(
-            String sql, String orderBy, Object... values) {
+    private List<CoreLiquidationProjection> readAssociated(String sql, Object... values) {
         try {
-            return jdbc.sql(sql + " ORDER BY " + orderBy)
+            return jdbc.sql(sql)
                     .params(JdbcRows.parameters(values))
                     .query(ROW_MAPPER)
                     .list();

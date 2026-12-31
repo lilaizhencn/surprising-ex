@@ -34,8 +34,8 @@ public class TriggerOrderProjectionRepository {
             return readAssociated(
                             "SELECT * FROM trading_trigger_orders WHERE product_line=? AND"
                                     + " trigger_order_id=?"
-                                    + user,
-                            "created_at_epoch_ms DESC,trigger_order_id DESC",
+                                    + user
+                                    + " ORDER BY created_at_epoch_ms DESC,trigger_order_id DESC",
                             this::decode,
                             args.toArray())
                     .stream()
@@ -95,12 +95,7 @@ public class TriggerOrderProjectionRepository {
                 .append(" LIMIT ?");
         args.add(limit + 1);
         try {
-            var values =
-                    readAssociated(
-                            sql.toString(),
-                            "created_at_epoch_ms" + direction + ",trigger_order_id" + direction,
-                            this::decode,
-                            args.toArray());
+            var values = readAssociated(sql.toString(), this::decode, args.toArray());
             boolean more = values.size() > limit;
             var page = List.copyOf(more ? values.subList(0, limit) : values);
             var last = page.isEmpty() ? null : page.getLast();
@@ -142,9 +137,8 @@ public class TriggerOrderProjectionRepository {
         return new ReadViewUnavailableException("TRIGGER_READ_VIEW_UNAVAILABLE", cause);
     }
 
-    private <T> List<T> readAssociated(
-            String sql, String orderBy, RowMapper<T> mapper, Object... values) {
-        return jdbc.sql(sql + " ORDER BY " + orderBy)
+    private <T> List<T> readAssociated(String sql, RowMapper<T> mapper, Object... values) {
+        return jdbc.sql(sql)
                 .params(JdbcRows.parameters(values))
                 .query(mapper)
                 .list();
