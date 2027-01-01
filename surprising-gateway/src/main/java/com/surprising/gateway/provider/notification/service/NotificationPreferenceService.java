@@ -34,6 +34,19 @@ public class NotificationPreferenceService {
     }
 
     public boolean isChannelEnabled(NotificationPreference pref, String category, String channel) {
+        if ("TELEGRAM".equalsIgnoreCase(channel)) {
+            if (!pref.telegramEnabled()) return false;
+            return switch (category == null ? "" : category.toUpperCase()) {
+                case "SECURITY" -> pref.telegramSecurityAlert();
+                case "ACCOUNT", "ASSET_TRANSFER" -> pref.telegramAssetTransfer();
+                case "FUNDING", "LIQUIDATION", "LIQUIDATION_RISK" -> pref.telegramLiquidationRisk();
+                case "TRADING", "TRADING_FILL" -> pref.telegramTradingFill();
+                case "C2C", "C2C_ORDER" -> pref.telegramC2cOrder();
+                case "MARKET", "MARKET_VOLATILITY" -> pref.telegramMarketVolatility();
+                case "KYC", "KYC_STATUS" -> pref.telegramKycStatus();
+                default -> true;
+            };
+        }
         boolean isPush = "PUSH".equalsIgnoreCase(channel);
         boolean isInApp = "IN_APP".equalsIgnoreCase(channel);
         boolean isEmail = "EMAIL".equalsIgnoreCase(channel);

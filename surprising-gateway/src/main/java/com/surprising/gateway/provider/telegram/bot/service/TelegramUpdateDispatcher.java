@@ -50,6 +50,8 @@ public class TelegramUpdateDispatcher {
     private final TelegramAffiliateHandler affiliateHandler;
     private final TelegramMarketHandler marketHandler;
     private final TelegramBroadcastRepository chats;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.surprising.gateway.provider.social.SocialBindingService socialBindingService;
     private final Map<String, CbAction> exactCallbacks;
     private final List<PrefixRoute> prefixCallbacks;
     private final List<TextRoute> textRoutes;
@@ -202,6 +204,10 @@ public class TelegramUpdateDispatcher {
                                                 c, m, u, d.substring(18))));
         this.textRoutes =
                 List.of(
+                        new TextRoute(
+                                List.of("/start bind_"),
+                                Set.of(),
+                                (c, u, t) -> handleSocialBindDeepLink(c, u, t.substring(12).trim())),
                         new TextRoute(
                                 List.of("/start aff_"),
                                 Set.of(),
@@ -370,6 +376,42 @@ public class TelegramUpdateDispatcher {
                     "Failed to remember Telegram chat for subject {}: {}",
                     user.id(),
                     ex.getMessage());
+        }
+    }
+
+    private void handleSocialBindDeepLink(long chatId, TelegramUser tgUser, String token) {
+        if (socialBindingService == null || tgUser == null) {
+            botClient.sendMessage(chatId, "⚠️ 绑定服务暂不可用，请稍后重试。", null);
+            return;
+        }
+        String displayName =
+                ((tgUser.firstName() == null ? "" : tgUser.firstName())
+                                + " "
+                                + (tgUser.lastName() == null ? "" : tgUser.lastName()))
+                        .trim();
+        try {
+            var boundUser =
+                    socialBindingService.completeTelegramDeepLinkBind(
+                            token,
+                            chatId,
+                            tgUser.id(),
+                            tgUser.username(),
+                            displayName.isEmpty() ? tgUser.username() : displayName);
+            if (boundUser.isPresent()) {
+                botClient.sendMessage(
+                        chatId,
+                        "✅ <b>Telegram 账号绑定成功！</b>\n\n"
+                                + "已自动为您开启 Telegram 实时通知，您可返回网页端「用户中心」管理具体通知类型（安全告警、资产变动、风控强平、成交、C2C 等）。",
+                        null);
+            } else {
+                botClient.sendMessage(
+                        chatId, "⚠️ 绑定链接已过期或无效，请返回网页端「用户中心」重新点击绑定。", null);
+            }
+        } catch (IllegalStateException conflict) {
+            botClient.sendMessage(chatId, "❌ " + conflict.getMessage(), null);
+        } catch (Exception ex) {
+            log.warn("Telegram deep-link bind failed chatId={}: {}", chatId, ex.getMessage());
+            botClient.sendMessage(chatId, "⚠️ 绑定未完成，请稍后重试。", null);
         }
     }
 

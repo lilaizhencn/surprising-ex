@@ -134,6 +134,7 @@ public class GatewaySecurityConfiguration {
                                         "/api/v1/auth/google/config",
                                         "/api/v1/auth/telegram/config",
                                         "/api/v1/auth/telegram/callback",
+                                        "/api/v1/user/social-bindings/{provider}/callback",
                                         "/api/v1/time",
                                         "/api/v1/runtime",
                                         "/api/v1/help/articles",

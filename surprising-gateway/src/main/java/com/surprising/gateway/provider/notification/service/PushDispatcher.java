@@ -25,6 +25,8 @@ public class PushDispatcher {
     private final DeviceRegistrationService deviceService;
     private final PushOutboxRepository outboxRepository;
     private final PushSender pushSender;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private TelegramNotificationService telegramNotificationService;
 
     /** 业务统一入口：发送一条带有深度链接路由的系统通知 */
     @Transactional
@@ -48,7 +50,11 @@ public class PushDispatcher {
                     userId,
                     category);
         }
-        // 2. 偏好校验与系统级推送出件箱入队
+        // 2. 异步投递 Telegram 实时通知（与 App 推送互不阻塞）
+        if (telegramNotificationService != null) {
+            telegramNotificationService.dispatchAsync(userId, preference, category, title, body);
+        }
+        // 3. 偏好校验与系统级推送出件箱入队
         boolean pushAllowed = preferenceService.isChannelEnabled(preference, category, "PUSH");
         if (!pushAllowed) {
             log.debug(
