@@ -139,30 +139,51 @@ public class KycDocumentService {
                 documents.size() != documentIds.size(),
                 "KYC document does not belong to the current user or is unavailable");
         String requestedType = normalizeDocumentType(documentType);
+        List<String> missing = new ArrayList<>();
         if ("ID_CARD".equals(requestedType)) {
             for (String required : List.of("ID_CARD_FRONT", "ID_CARD_BACK", "ID_CARD_SELFIE")) {
                 if (documents.stream()
                         .noneMatch(document -> required.equals(document.documentType()))) {
-                    throw new IllegalArgumentException(
-                            "KYC document does not match: missing " + required);
+                    missing.add(slotDisplayName(required));
                 }
             }
         } else if (Set.of("DRIVING_LICENSE", "RESIDENCE_PERMIT").contains(requestedType)) {
             for (String side : List.of("_FRONT", "_BACK")) {
+                String expected = requestedType + side;
                 if (documents.stream()
-                        .noneMatch(document ->
-                                (requestedType + side).equals(document.documentType()))) {
-                    throw new IllegalArgumentException(
-                            "KYC document does not match: missing " + requestedType + side);
+                        .noneMatch(document -> expected.equals(document.documentType()))) {
+                    missing.add(slotDisplayName(expected));
                 }
             }
         } else if (documents.stream()
                 .noneMatch(document -> requestedType.equals(document.documentType()))) {
+            missing.add(slotDisplayName(requestedType));
+        }
+        if (!missing.isEmpty()) {
             throw new IllegalArgumentException(
-                    "KYC document type does not match submitted verification");
+                    "KYC document does not match — 资料不完整，请补充上传：" + String.join("、", missing));
         }
         requireProfileDocuments(documents, applicantType, kycLevel, faceVerificationStatus);
         return documents;
+    }
+
+    private static String slotDisplayName(String slot) {
+        String label =
+                switch (slot) {
+                    case "ID_CARD_FRONT" -> "身份证人像面";
+                    case "ID_CARD_BACK" -> "身份证国徽面";
+                    case "ID_CARD_SELFIE" -> "手持身份证照";
+                    case "PASSPORT" -> "护照个人信息页";
+                    case "DRIVING_LICENSE_FRONT" -> "驾驶证正页";
+                    case "DRIVING_LICENSE_BACK" -> "驾驶证副页";
+                    case "RESIDENCE_PERMIT_FRONT" -> "居住证正面";
+                    case "RESIDENCE_PERMIT_BACK" -> "居住证背面";
+                    case "BUSINESS_LICENSE" -> "企业营业执照";
+                    case "ADDRESS_PROOF" -> "地址证明";
+                    case "FACE_IMAGE" -> "人脸正面照";
+                    default -> "";
+                };
+        return label.isEmpty() ? slot : label + " (" + slot + ")";
     }
 
     private void requireProfileDocuments(
