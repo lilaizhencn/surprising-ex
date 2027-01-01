@@ -52,6 +52,8 @@ public class TelegramUpdateDispatcher {
     private final TelegramBroadcastRepository chats;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.surprising.gateway.provider.social.SocialBindingService socialBindingService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.surprising.gateway.provider.social.UserIntegrationsService userIntegrationsService;
     private final Map<String, CbAction> exactCallbacks;
     private final List<PrefixRoute> prefixCallbacks;
     private final List<TextRoute> textRoutes;
@@ -197,6 +199,14 @@ public class TelegramUpdateDispatcher {
                                 "settings:mode:",
                                 (c, m, u, d, p) ->
                                         settingsHandler.handleModeChange(c, m, u, d.substring(14))),
+                        new PrefixRoute(
+                                "approval:approve:",
+                                (c, m, u, d, p) ->
+                                        handleApprovalCallback(c, m, u, d.substring(17), true)),
+                        new PrefixRoute(
+                                "approval:reject:",
+                                (c, m, u, d, p) ->
+                                        handleApprovalCallback(c, m, u, d.substring(16), false)),
                         new PrefixRoute(
                                 "settings:lang:set:",
                                 (c, m, u, d, p) ->
@@ -377,6 +387,18 @@ public class TelegramUpdateDispatcher {
                     user.id(),
                     ex.getMessage());
         }
+    }
+
+    private void handleApprovalCallback(
+            long chatId, long msgId, TelegramUser tgUser, String approvalId, boolean approve) {
+        if (userIntegrationsService == null || tgUser == null) {
+            botClient.editMessageText(chatId, msgId, "⚠️ 审批服务暂不可用。", null);
+            return;
+        }
+        String result =
+                userIntegrationsService.handleTelegramApprovalCallback(
+                        tgUser.id(), approvalId, approve);
+        botClient.editMessageText(chatId, msgId, result, null);
     }
 
     private void handleSocialBindDeepLink(long chatId, TelegramUser tgUser, String token) {
