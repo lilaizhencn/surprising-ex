@@ -1,5 +1,8 @@
 package com.surprising.gateway.provider.social;
 
+import com.surprising.gateway.provider.auth.repository.GatewayUserMfaRepository;
+import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.auth.repository.GatewayUserSecuritySceneRepository;
 import com.surprising.gateway.provider.social.UserIntegrationsRepository.*;
 import com.surprising.gateway.provider.telegram.bot.client.TelegramBotClient;
 import com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties;
@@ -29,6 +32,9 @@ public class UserIntegrationsService {
 
     private final UserIntegrationsRepository repository;
     private final SocialBindingRepository bindingRepository;
+    private final GatewayUserRepository userRepository;
+    private final GatewayUserMfaRepository mfaRepository;
+    private final GatewayUserSecuritySceneRepository securitySceneRepository;
     private final SocialOAuthProperties oauthProperties;
     private final TelegramBotProperties telegramBotProperties;
     private final TelegramBotClient telegramBotClient;
@@ -99,42 +105,9 @@ public class UserIntegrationsService {
                                 })
                         .toList();
 
-        Set<String> doneCodes = new HashSet<>();
-        for (var task : repository.completedTasks(userId)) {
-            doneCodes.add(task.taskCode());
-        }
-        List<Map<String, Object>> tasks =
-                List.of(
-                        taskView(
-                                "BIND_TELEGRAM",
-                                "绑定 Telegram 实时通知",
-                                "Connect Telegram Alerts",
-                                "安全积分 +20",
-                                tgReady,
-                                doneCodes.contains("BIND_TELEGRAM")),
-                        taskView(
-                                "BIND_GOOGLE",
-                                "绑定 Google 安全账号",
-                                "Connect Google Account",
-                                "安全积分 +20",
-                                google != null,
-                                doneCodes.contains("BIND_GOOGLE")),
-                        taskView(
-                                "BIND_X",
-                                "绑定 X (Twitter) 账号",
-                                "Connect X Account",
-                                "KOL 认证资格",
-                                x != null,
-                                doneCodes.contains("BIND_X")),
-                        taskView(
-                                "SHARE_X_REFERRAL",
-                                "一键分享邀请链接至 X",
-                                "Share Invite Link on X",
-                                "返佣成长徽章",
-                                true,
-                                doneCodes.contains("SHARE_X_REFERRAL")));
-
         return Map.of(
+                "securityScore",
+                computeSecurityScore(userId, byProvider),
                 "telegram",
                 Map.of(
                         "bound",
@@ -164,9 +137,132 @@ public class UserIntegrationsService {
                         "referralUrl",
                         referralUrl,
                         "shareIntentUrl",
-                        xIntentUrl),
-                "tasks",
-                tasks);
+                        xIntentUrl));
+    }
+
+    /** 基于真实账户安全配置实时计算账户安全分（0–100）。 */
+    public Map<String, Object> computeSecurityScore(long userId) {
+        var bindings = bindingRepository.findActiveByUserId(userId);
+        Map<String, SocialBindingModels.SocialBinding> byProvider = new HashMap<>();
+        for (var b : bindings) {
+            byProvider.put(b.provider(), b);
+        }
+        return computeSecurityScore(userId, byProvider);
+    }
+
+    private Map<String, Object> computeSecurityScore(
+            long userId, Map<String, SocialBindingModels.SocialBinding> byProvider) {
+        boolean emailBound =
+                userRepository
+                        .find(userId)
+                        .map(u -> Guards.hasText(u.email()))
+                        .orElse(false);
+        boolean totpEnabled =
+                mfaRepository
+                        .find(userId)
+                        .map(m -> m.enabled() && m.verifiedAt() != null)
+                        .orElse(false);
+        Set<String> enabledScenes = new HashSet<>();
+        for (var s : securitySceneRepository.find(userId)) {
+            if (s.enabled()) {
+                enabledScenes.add(s.sceneCode().toUpperCase(Locale.ROOT));
+            }
+        }
+        boolean loginProtected = enabledScenes.contains("LOGIN");
+        boolean whitelistEnabled = enabledScenes.contains("WHITELIST");
+        var tg = byProvider.get(SocialProvider.TELEGRAM.name());
+        boolean tgReady = tg != null && tg.telegramChatId() != null && tg.telegramChatId() > 0;
+        boolean googleBound = byProvider.containsKey(SocialProvider.GOOGLE.name());
+
+        List<Map<String, Object>> items =
+                List.of(
+                        scoreItem(
+                                "EMAIL",
+                                "邮箱验证",
+                                "Email verified",
+                                15,
+                                emailBound,
+                                "/account/security"),
+                        scoreItem(
+                                "TOTP_MFA",
+                                "身份验证器 (2FA)",
+                                "Authenticator (2FA)",
+                                25,
+                                totpEnabled,
+                                "/account/security"),
+                        scoreItem(
+                                "LOGIN_PROTECTION",
+                                "登录二次验证",
+                                "Login verification",
+                                15,
+                                loginProtected,
+                                "/account/security"),
+                        scoreItem(
+                                "WITHDRAWAL_WHITELIST",
+                                "提现白名单保护",
+                                "Withdrawal allowlist",
+                                15,
+                                whitelistEnabled,
+                                "/account/security"),
+                        scoreItem(
+                                "TELEGRAM_ALERT",
+                                "Telegram 实时告警",
+                                "Telegram security alerts",
+                                15,
+                                tgReady,
+                                "/user/profile"),
+                        scoreItem(
+                                "GOOGLE_BIND",
+                                "Google 账号绑定",
+                                "Google account linked",
+                                15,
+                                googleBound,
+                                "/user/profile"));
+
+        int score = 0;
+        int completedCount = 0;
+        for (var item : items) {
+            if (Boolean.TRUE.equals(item.get("completed"))) {
+                score += (Integer) item.get("weight");
+                completedCount++;
+            }
+        }
+        String level = score >= 80 ? "HIGH" : score >= 50 ? "MEDIUM" : "LOW";
+        return Map.of(
+                "score",
+                score,
+                "maxScore",
+                100,
+                "level",
+                level,
+                "completedCount",
+                completedCount,
+                "totalCount",
+                items.size(),
+                "items",
+                items);
+    }
+
+    private static Map<String, Object> scoreItem(
+            String code,
+            String titleZh,
+            String titleEn,
+            int weight,
+            boolean completed,
+            String actionPath) {
+        return Map.of(
+                "code",
+                code,
+                "titleZh",
+                titleZh,
+                "titleEn",
+                titleEn,
+                "weight",
+                weight,
+                "completed",
+                completed,
+                "actionPath",
+                actionPath);
     }
 
     /** 发起一条 Telegram 交互式审批请求（带批准/拒绝 Inline 按钮）。 */

@@ -24,6 +24,11 @@ public class UserIntegrationsController {
         return service.summary(userId);
     }
 
+    @GetMapping("/security-score")
+    public Map<String, Object> securityScore(@CurrentUser long userId) {
+        return service.computeSecurityScore(userId);
+    }
+
     @PostMapping("/telegram/approvals")
     public Map<String, Object> requestApproval(
             @CurrentUser long userId,
