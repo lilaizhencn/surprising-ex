@@ -199,6 +199,7 @@ public class GatewaySecurityConfiguration {
                                         "/api/v1/legal/status",
                                         "/api/v1/legal/consents",
                                         "/api/v1/security/**",
+                                        "/api/v1/user/**",
                                         "/api/v1/users/scan",
                                         "/api/v1/notifications/**",
                                         "/api/v1/wallet/**",
