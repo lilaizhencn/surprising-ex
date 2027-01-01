@@ -29,11 +29,9 @@ public class MakerAeronTradingGateway implements AutoCloseable {
     private final List<String> hostnames;
     private final String egressHostname;
     private final Duration responseTimeout;
-    private final long reconnectBackoffMillis;
     private final int clientConnections;
     private final MediaDriver mediaDriver;
     private final Map<ProductLine, AeronClientPool> pools = new ConcurrentHashMap<>();
-    private final Map<ProductLine, Long> retryAfterEpochMillis = new ConcurrentHashMap<>();
 
     @Autowired
     public MakerAeronTradingGateway(
@@ -59,13 +57,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                                 "surprising.market-maker.aeron.response-timeout-ms",
                                 Long.class,
                                 3000L));
-        this.reconnectBackoffMillis =
-                Math.max(
-                        1000L,
-                        env.getProperty(
-                                "surprising.market-maker.aeron.reconnect-backoff-ms",
-                                Long.class,
-                                10_000L));
         this.clientConnections =
                 Math.max(
                         1,
@@ -356,21 +347,11 @@ public class MakerAeronTradingGateway implements AutoCloseable {
         if (!enabled || mediaDriver == null || productLine == null) {
             return null;
         }
-        AeronClientPool existing = pools.get(productLine);
-        if (existing != null) {
-            return existing;
-        }
-        long now = System.currentTimeMillis();
-        Long retryAfter = retryAfterEpochMillis.get(productLine);
-        if (retryAfter != null && now < retryAfter) {
-            return null;
-        }
         return pools.computeIfAbsent(
                 productLine,
                 line -> {
                     List<String> targetHosts = resolveHostnames(line);
                     if (targetHosts.isEmpty()) {
-                        retryAfterEpochMillis.put(line, System.currentTimeMillis() + reconnectBackoffMillis);
                         return null;
                     }
                     String targetEgress = resolveEgressHostname(line);
@@ -385,7 +366,6 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                                         clientConnections,
                                         "maker-" + line.name(),
                                         mediaDriver);
-                        retryAfterEpochMillis.remove(line);
                         log.info(
                                 "做市商直连 Aeron 池创建成功 productLine={} hosts={} egress={}",
                                 line,
@@ -393,13 +373,10 @@ public class MakerAeronTradingGateway implements AutoCloseable {
                                 targetEgress);
                         return pool;
                     } catch (Exception ex) {
-                        retryAfterEpochMillis.put(
-                                line, System.currentTimeMillis() + reconnectBackoffMillis);
                         log.warn(
-                                "做市商直连 Aeron 池创建失败 productLine={} hosts={} ({}ms 后重试), 回退 Gateway RPC: {}",
+                                "做市商直连 Aeron 池创建失败 productLine={} hosts={}: {}",
                                 line,
                                 targetHosts,
-                                reconnectBackoffMillis,
                                 ex.getMessage());
                         return null;
                     }

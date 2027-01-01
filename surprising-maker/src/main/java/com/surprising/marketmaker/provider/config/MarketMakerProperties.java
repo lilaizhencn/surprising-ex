@@ -119,7 +119,7 @@ public class MarketMakerProperties {
 
     @Setter @Valid private Trade trade = new Trade();
     @Valid private ReferenceMarket referenceMarket = new ReferenceMarket();
-    @Setter @Valid private List<Strategy> strategies = new ArrayList<>();
+    @Setter private List<@Valid Strategy> strategies = new ArrayList<>();
 
     public void setReferenceMarket(ReferenceMarket referenceMarket) {
         this.referenceMarket = referenceMarket == null ? new ReferenceMarket() : referenceMarket;
@@ -315,8 +315,7 @@ public class MarketMakerProperties {
         @Setter @Positive private long maxQuantitySteps = 1_000L;
 
         @Size(max = 1000)
-        @Valid
-        private List<Source> sources = new ArrayList<>();
+        private List<@Valid Source> sources = new ArrayList<>();
 
         public void setSources(List<Source> sources) {
             this.sources = sources == null ? new ArrayList<>() : new ArrayList<>(sources);
