@@ -11,13 +11,17 @@ import com.surprising.gateway.provider.auth.utils.ComplianceValidation;
 import com.surprising.gateway.provider.config.GatewayProperties;
 import com.surprising.gateway.provider.exception.GatewayExceptions.*;
 import com.surprising.gateway.provider.model.GatewayModels.KycDocumentUpload;
+import com.surprising.gateway.provider.service.KycDocumentRecognitionService;
 import com.surprising.gateway.provider.service.KycDocumentService;
 import com.surprising.trading.api.utils.Guards;
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,12 +29,34 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1/compliance")
-@RequiredArgsConstructor
 public class UserComplianceController {
     private final ComplianceService complianceService;
     private final AuthService authService;
     private final KycDocumentService documents;
+    private final KycDocumentRecognitionService documentRecognition;
     private final GatewayProperties properties;
+
+    public UserComplianceController(
+            ComplianceService complianceService,
+            AuthService authService,
+            KycDocumentService documents,
+            GatewayProperties properties) {
+        this(complianceService, authService, documents, null, properties);
+    }
+
+    @Autowired
+    public UserComplianceController(
+            ComplianceService complianceService,
+            AuthService authService,
+            KycDocumentService documents,
+            @Autowired(required = false) KycDocumentRecognitionService documentRecognition,
+            GatewayProperties properties) {
+        this.complianceService = complianceService;
+        this.authService = authService;
+        this.documents = documents;
+        this.documentRecognition = documentRecognition;
+        this.properties = properties;
+    }
 
     @GetMapping("/countries")
     public List<CountryRepository.Country> countries(@RequestHeader("Authorization") String auth) {
@@ -113,7 +139,7 @@ public class UserComplianceController {
     }
 
     @PostMapping(value = "/kyc/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public KycDocument uploadKycDocument(
+    public Map<String, Object> uploadKycDocument(
             @RequestHeader("Authorization") String auth,
             @RequestParam("documentType") String documentType,
             @RequestPart("file") MultipartFile file) {
@@ -134,14 +160,30 @@ public class UserComplianceController {
                             && !contentType.equals(declared),
                     "KYC document content type does not match file content");
             String ext = extension(contentType);
-            return documents.upload(
-                    userId,
-                    new KycDocumentUpload(
-                            type,
-                            content,
-                            contentType,
-                            safeFilename(file.getOriginalFilename(), ext),
-                            ext));
+            String safeName = safeFilename(file.getOriginalFilename(), ext);
+            KycDocument uploaded =
+                    documents.upload(
+                            userId,
+                            new KycDocumentUpload(type, content, contentType, safeName, ext));
+            KycDocumentRecognitionService.RecognizedDocument recognized =
+                    documentRecognition == null
+                            ? null
+                            : documentRecognition.recognize(type, safeName, contentType, content);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("documentId", uploaded.documentId());
+            payload.put("userId", uploaded.userId());
+            payload.put("documentType", uploaded.documentType());
+            payload.put("originalFilename", uploaded.originalFilename());
+            payload.put("contentType", uploaded.contentType());
+            payload.put("fileSize", uploaded.fileSize());
+            payload.put("sha256", uploaded.sha256());
+            payload.put("status", uploaded.status());
+            payload.put("createdAt", uploaded.createdAt());
+            payload.put("deletedAt", uploaded.deletedAt());
+            if (recognized != null) {
+                payload.put("recognized", recognized);
+            }
+            return payload;
         } catch (IOException ex) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "KYC document file cannot be read", ex);

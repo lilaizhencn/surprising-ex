@@ -69,7 +69,7 @@ class KycDocumentServiceTest {
                                 Instant.now(),
                                 null));
 
-        KycDocument document =
+        var document =
                 controller(service, properties)
                         .uploadKycDocument(
                                 "Bearer user",
@@ -77,7 +77,7 @@ class KycDocumentServiceTest {
                                 new MockMultipartFile(
                                         "file", "passport.pdf", "application/pdf", pdf));
 
-        assertThat(document.documentType()).isEqualTo("PASSPORT");
+        assertThat(document.get("documentType")).isEqualTo("PASSPORT");
         try (java.util.stream.Stream<Path> files = Files.walk(tempDir)) {
             assertThat(files.filter(Files::isRegularFile).count()).isEqualTo(1);
         }

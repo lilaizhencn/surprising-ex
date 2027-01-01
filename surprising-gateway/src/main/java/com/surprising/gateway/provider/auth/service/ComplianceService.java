@@ -291,7 +291,7 @@ public class ComplianceService {
         if (hasDocs && req.documentExpiresOn() != null) {
             kycRepository.updateExpiry(
                     userId,
-                    req.documentExpiresOn().plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+                    req.documentExpiresOn().atTime(23, 59, 59).toInstant(ZoneOffset.UTC));
             profile = kycRepository.find(userId);
         }
         if (hasDocs) kycDocumentService.markSubmitted(userId, req.documentIds());
@@ -415,8 +415,9 @@ public class ComplianceService {
         }
         Instant expiry = current.expiresAt();
         if ("VERIFIED".equals(status)) {
-            Instant validityEnd = now.plus(kycProviders.verificationValidity());
-            if (expiry == null || expiry.isAfter(validityEnd)) expiry = validityEnd;
+            if (expiry == null) {
+                expiry = now.plus(kycProviders.verificationValidity());
+            }
             if (!expiry.isAfter(now)) status = "EXPIRED";
         }
         return kycRepository.applyProviderResult(
