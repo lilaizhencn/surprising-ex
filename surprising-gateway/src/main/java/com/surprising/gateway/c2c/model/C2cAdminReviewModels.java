@@ -25,7 +25,11 @@ public final class C2cAdminReviewModels {
 
     public record AdRequest(String revision, String action, String reason) {}
 
-    public record AppealDecision(String decision, String reason) {}
+    public record AppealDecision(String decision, String reason, String penalty) {
+        public AppealDecision(String decision, String reason) {
+            this(decision, reason, "NONE");
+        }
+    }
 
     public record ReportDecision(String decision, String reason) {}
 

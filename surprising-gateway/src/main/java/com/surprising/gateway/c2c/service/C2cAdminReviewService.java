@@ -34,10 +34,16 @@ public class C2cAdminReviewService {
     private final ComplianceService compliance;
     private final GatewayUserRepository users;
     private C2cProfileRepository profileRows;
+    private C2cNotificationRepository notificationRows;
 
     @Autowired(required = false)
     void setProfileRows(C2cProfileRepository profileRows) {
         this.profileRows = profileRows;
+    }
+
+    @Autowired(required = false)
+    void setNotificationRows(C2cNotificationRepository notificationRows) {
+        this.notificationRows = notificationRows;
     }
 
     @Transactional
@@ -217,8 +223,70 @@ public class C2cAdminReviewService {
                 input.reason(),
                 approved.administrator().userId(),
                 approved.approval().approvalId());
+        applyAppealPenalty(order, input, approved.administrator().userId());
         access.audit(approved.administrator(), request, body);
         return queries.adminOrder(order.id(), false);
+    }
+
+    private void applyAppealPenalty(C2cOrder order, AppealDecision input, long administratorId) {
+        String penalty =
+                input.penalty() == null || input.penalty().isBlank()
+                        ? "NONE"
+                        : input.penalty().trim().toUpperCase(Locale.ROOT);
+        if ("NONE".equals(penalty)) return;
+        String penaltyReason = "纠纷裁决违约处罚：" + input.reason();
+        switch (penalty) {
+            case "BLACKLIST_BUYER" -> blacklistForDispute(order.buyerUserId(), order.id(), penaltyReason);
+            case "BLACKLIST_SELLER" -> blacklistForDispute(order.sellerUserId(), order.id(), penaltyReason);
+            case "SUSPEND_MERCHANT" -> suspendOrderMerchant(order, penaltyReason, administratorId);
+            case "SUSPEND_AND_BLACKLIST" -> {
+                long merchantId = suspendOrderMerchant(order, penaltyReason, administratorId);
+                long targetId =
+                        merchantId > 0
+                                ? merchantId
+                                : ("RELEASE".equals(input.decision())
+                                        ? order.sellerUserId()
+                                        : order.buyerUserId());
+                blacklistForDispute(targetId, order.id(), penaltyReason);
+            }
+            default -> throw new IllegalArgumentException("无效的违约处罚选项: " + penalty);
+        }
+    }
+
+    private void blacklistForDispute(long userId, UUID orderId, String reason) {
+        if (profileRows != null) {
+            profileRows.blacklistUser(userId, reason);
+        }
+        if (notificationRows != null) {
+            notificationRows.insertOrderEvent(
+                    userId, orderId, "BLACKLISTED", "因 C2C 纠纷裁决违约，您的 C2C 下单权限已被限制：" + reason);
+        }
+    }
+
+    private long suspendOrderMerchant(C2cOrder order, String reason, long administratorId) {
+        long merchantId = 0;
+        var sellerMerchant = merchants.find(order.sellerUserId(), true);
+        if (sellerMerchant.isPresent() && "APPROVED".equals(sellerMerchant.get().status())) {
+            merchantId = order.sellerUserId();
+        } else {
+            var buyerMerchant = merchants.find(order.buyerUserId(), true);
+            if (buyerMerchant.isPresent() && "APPROVED".equals(buyerMerchant.get().status())) {
+                merchantId = order.buyerUserId();
+            }
+        }
+        if (merchantId > 0) {
+            var current = merchants.find(merchantId, true).orElseThrow();
+            adRows.pauseByMerchant(merchantId);
+            merchants.review(merchantId, "SUSPENDED", current.tier(), reason, administratorId);
+            if (notificationRows != null) {
+                notificationRows.insertOrderEvent(
+                        merchantId,
+                        order.id(),
+                        "MERCHANT_SUSPENDED",
+                        "因 C2C 纠纷违约，您的商家资格已被停用且保证金已风控锁定：" + reason);
+            }
+        }
+        return merchantId;
     }
 
     @Transactional

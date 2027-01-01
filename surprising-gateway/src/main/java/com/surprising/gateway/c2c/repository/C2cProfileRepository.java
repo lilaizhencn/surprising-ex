@@ -61,6 +61,21 @@ public class C2cProfileRepository {
         return strikes == null ? 1 : strikes;
     }
 
+    public void blacklistUser(long userId, String reason) {
+        jdbc.sql(
+                        """
+                        INSERT INTO c2c_profiles(user_id, nickname, timeout_strikes, blacklisted, blacklist_reason)
+                        VALUES(?, ?, 2, true, ?)
+                        ON CONFLICT (user_id) DO UPDATE SET
+                            blacklisted = true,
+                            blacklist_reason = EXCLUDED.blacklist_reason,
+                            unblock_appeal_status = NULL,
+                            updated_at = now()
+                        """)
+                .params(userId, "用户" + userId, reason)
+                .update();
+    }
+
     public void submitUnblockAppeal(long userId, String reason) {
         jdbc.sql(
                         "UPDATE c2c_profiles SET unblock_appeal_status='PENDING',"
