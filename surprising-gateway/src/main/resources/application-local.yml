@@ -67,6 +67,10 @@ surprising:
       simulation-enabled: true
   c2c:
     enabled: true
+    r2:
+      enabled: true
+      type: filesystem
+      root-path: /tmp/surprising-c2c-attachments
   price:
     index:
       http:
