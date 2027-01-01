@@ -328,6 +328,15 @@ public class C2cController {
         return queries.order(user.userId(), id);
     }
 
+    @PostMapping("/orders/{id}/confirm-received")
+    public Map<String, Object> confirmReceived(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @PathVariable UUID id) {
+        var user = access.user(authorization);
+        orders.confirmReceived(user, id);
+        return queries.order(user.userId(), id);
+    }
+
     @PostMapping("/orders/{id}/cancel")
     public Map<String, Object> cancel(
             @RequestHeader(value = "Authorization", required = false) String authorization,

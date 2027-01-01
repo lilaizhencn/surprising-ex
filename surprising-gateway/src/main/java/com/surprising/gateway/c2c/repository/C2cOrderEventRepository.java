@@ -4,8 +4,11 @@ import com.surprising.gateway.c2c.model.C2cModels.C2cOrderEvent;
 import com.surprising.jdbc.JdbcRows;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -53,6 +56,28 @@ public class C2cOrderEventRepository {
                         .params(order, id)
                         .query(Boolean.class)
                         .single());
+    }
+
+    public boolean hasEventType(UUID order, String eventType) {
+        return Boolean.TRUE.equals(
+                jdbc.sql(
+                                "SELECT EXISTS(SELECT 1 FROM c2c_order_events WHERE order_id=? AND"
+                                        + " event_type=?)")
+                        .params(order, eventType)
+                        .query(Boolean.class)
+                        .single());
+    }
+
+    public Set<UUID> orderIdsWithEventType(Collection<UUID> orderIds, String eventType) {
+        if (orderIds == null || orderIds.isEmpty()) return Set.of();
+        return new HashSet<>(
+                jdbc.sql(
+                                "SELECT DISTINCT order_id FROM c2c_order_events WHERE order_id IN"
+                                        + " (:ids) AND event_type = :type")
+                        .param("ids", orderIds)
+                        .param("type", eventType)
+                        .query(UUID.class)
+                        .list());
     }
 
     private C2cOrderEvent read(ResultSet r, int n) throws SQLException {

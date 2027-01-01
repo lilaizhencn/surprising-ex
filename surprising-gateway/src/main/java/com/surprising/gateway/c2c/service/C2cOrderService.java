@@ -242,6 +242,25 @@ public class C2cOrderService {
     }
 
     @Transactional
+    public C2cOrder confirmReceived(JwtPrincipal user, UUID id) {
+        var order = lockForParticipant(user.userId(), id);
+        conflictIf(order.buyerUserId() != user.userId(), "只有买方可以确认收币");
+        conflictIf(
+                order.status() != C2cOrderStatus.RELEASE_PENDING
+                        && order.status() != C2cOrderStatus.COMPLETED,
+                "卖方放币后方可确认收币");
+        if (!events.hasEventType(order.id(), "BUYER_CONFIRMED_RECEIPT")) {
+            events.append(
+                    order.id(),
+                    order.buyerUserId(),
+                    "BUYER_CONFIRMED_RECEIPT",
+                    Map.of("status", order.status().name()));
+            notifyOrder(order.sellerUserId(), order.id(), order.status().name(), "买方已确认收到资产，订单已圆满完成");
+        }
+        return orders.get(id, false);
+    }
+
+    @Transactional
     public C2cOrder cancel(JwtPrincipal user, UUID id, String reason) {
         var order = lockForParticipant(user.userId(), id);
         conflictIf(order.buyerUserId() != user.userId(), "卖方不能主动取消，未付款请等待到期或发起申诉");

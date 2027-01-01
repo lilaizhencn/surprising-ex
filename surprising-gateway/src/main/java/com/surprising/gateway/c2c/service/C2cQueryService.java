@@ -165,17 +165,21 @@ public class C2cQueryService {
 
     public Map<String, Object> myOrders(long userId, C2cUserOrderFilter filter) {
         var rows = orders.mine(userId, filter);
+        var pageRows = rows.stream().limit(filter.limit()).toList();
         var pageMarkets =
-                marketRows.byIds(
-                        rows.stream()
-                                .limit(filter.limit())
-                                .map(C2cOrder::marketId)
-                                .collect(toSet()));
+                marketRows.byIds(pageRows.stream().map(C2cOrder::marketId).collect(toSet()));
+        var confirmedIds =
+                events.orderIdsWithEventType(
+                        pageRows.stream().map(C2cOrder::id).toList(), "BUYER_CONFIRMED_RECEIPT");
         return pageMap(
                 rows,
                 filter.limit(),
                 filter.offset(),
-                o -> C2cViews.order(o, pageMarket(pageMarkets, o.marketId())),
+                o -> {
+                    var view = C2cViews.order(o, pageMarket(pageMarkets, o.marketId()));
+                    view.put("buyerConfirmedReceipt", confirmedIds.contains(o.id()));
+                    return view;
+                },
                 true);
     }
 
@@ -203,9 +207,13 @@ public class C2cQueryService {
             Guards.rejectStateIf(!market.fiat().equals(payment.fiat()), "订单收款快照法币不匹配");
             view.put("payment", payment);
         }
+        var orderEvents = events.forOrder(order.id());
+        view.put(
+                "buyerConfirmedReceipt",
+                orderEvents.stream().anyMatch(e -> "BUYER_CONFIRMED_RECEIPT".equals(e.type())));
         view.put(
                 "events",
-                events.forOrder(order.id()).stream()
+                orderEvents.stream()
                         .map(e ->
                                 mapOf(
                                         "eventId",
