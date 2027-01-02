@@ -3276,6 +3276,12 @@ CREATE TABLE IF NOT EXISTS c2c_profiles (
     nickname VARCHAR(40) NOT NULL,
     receive_strangers BOOLEAN NOT NULL DEFAULT FALSE,
     verification_minutes INTEGER NOT NULL DEFAULT 0 CHECK (verification_minutes IN (0,5,15,30)),
+    timeout_strikes INTEGER NOT NULL DEFAULT 0,
+    blacklisted BOOLEAN NOT NULL DEFAULT FALSE,
+    blacklist_reason TEXT,
+    unblock_appeal_status VARCHAR(32),
+    unblock_appeal_reason TEXT,
+    unblock_review_note TEXT,
     revision BIGINT NOT NULL DEFAULT 1 CHECK(revision>0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
