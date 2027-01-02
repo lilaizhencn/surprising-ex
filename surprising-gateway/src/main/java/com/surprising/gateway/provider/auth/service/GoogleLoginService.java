@@ -5,15 +5,16 @@ import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
 import com.surprising.gateway.provider.auth.model.LoginResult;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.social.SocialBindingRepository;
+import com.surprising.gateway.provider.social.SocialProvider;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Base64;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@RequiredArgsConstructor
 public class GoogleLoginService {
     private final GoogleLoginRepository identities;
     private final GoogleIdentityClient google;
@@ -21,6 +22,35 @@ public class GoogleLoginService {
     private final AuthPersistenceService users;
     private final AuthService auth;
     private final com.surprising.affiliate.service.AffiliateService affiliates;
+    private final SocialBindingRepository socialBindings;
+
+    public GoogleLoginService(
+            GoogleLoginRepository identities,
+            GoogleIdentityClient google,
+            GatewayUserRepository userRows,
+            AuthPersistenceService users,
+            AuthService auth,
+            com.surprising.affiliate.service.AffiliateService affiliates) {
+        this(identities, google, userRows, users, auth, affiliates, null);
+    }
+
+    @Autowired
+    public GoogleLoginService(
+            GoogleLoginRepository identities,
+            GoogleIdentityClient google,
+            GatewayUserRepository userRows,
+            AuthPersistenceService users,
+            AuthService auth,
+            com.surprising.affiliate.service.AffiliateService affiliates,
+            @Autowired(required = false) SocialBindingRepository socialBindings) {
+        this.identities = identities;
+        this.google = google;
+        this.userRows = userRows;
+        this.users = users;
+        this.auth = auth;
+        this.affiliates = affiliates;
+        this.socialBindings = socialBindings;
+    }
 
     @Transactional
     public Challenge challenge(String device) {
@@ -52,6 +82,22 @@ public class GoogleLoginService {
         long userId =
                 identities
                         .lockIdentity(profile.subject())
+                        .or(
+                                () ->
+                                        socialBindings == null
+                                                ? java.util.Optional.empty()
+                                                : socialBindings
+                                                        .findOwnerByProviderUid(
+                                                                SocialProvider.GOOGLE,
+                                                                profile.subject())
+                                                        .map(
+                                                                existingUid -> {
+                                                                    identities.bind(
+                                                                            profile.subject(),
+                                                                            existingUid,
+                                                                            now);
+                                                                    return existingUid;
+                                                                }))
                         .orElseGet(() -> {
                             // Email is not an account linking credential, especially for funded
                             // exchange accounts.
@@ -61,6 +107,18 @@ public class GoogleLoginService {
                             identities.bind(profile.subject(), user.userId(), now);
                             return user.userId();
                         });
+        if (socialBindings != null) {
+            socialBindings.upsertBinding(
+                    userId,
+                    SocialProvider.GOOGLE,
+                    profile.subject(),
+                    null,
+                    profile.displayName(),
+                    null,
+                    null,
+                    null,
+                    now);
+        }
         userRows.updateNickname(userId, profile.displayName(), now);
         return auth.loginGoogle(userId, request);
     }

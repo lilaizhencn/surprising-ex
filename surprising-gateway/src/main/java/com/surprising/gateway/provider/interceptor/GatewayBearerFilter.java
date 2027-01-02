@@ -110,6 +110,7 @@ public final class GatewayBearerFilter extends OncePerRequestFilter {
                         || uri.equals("/api/v1/auth/reset-password")
                         || uri.startsWith("/api/v1/auth/google/")
                         || uri.startsWith("/api/v1/auth/telegram/")
+                        || uri.startsWith("/api/v1/auth/social/")
                         || uri.equals("/api/v1/legal/current")
                         || uri.startsWith("/api/v1/legal/documents/")
                         || uri.startsWith("/api/v1/legal/revisions/"));

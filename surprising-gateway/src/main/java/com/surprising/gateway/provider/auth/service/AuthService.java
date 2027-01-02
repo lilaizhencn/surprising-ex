@@ -161,6 +161,12 @@ public class AuthService {
         return loginIdentity(userId, request, "GOOGLE_LOGIN");
     }
 
+    /** Called only after a server-validated third-party OAuth identity has been consumed. */
+    @Transactional(noRollbackFor = LoginVerificationService.VerificationFailure.class)
+    public LoginResult loginSocial(long userId, String provider, AuthClientMetadata request) {
+        return loginIdentity(userId, request, provider + "_LOGIN");
+    }
+
     private LoginResult loginIdentity(long userId, AuthClientMetadata request, String source) {
         Instant now = Instant.now();
         var user = repository.user(userId).orElseThrow();

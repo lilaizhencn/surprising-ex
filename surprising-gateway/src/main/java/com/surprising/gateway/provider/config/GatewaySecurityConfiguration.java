@@ -134,6 +134,8 @@ public class GatewaySecurityConfiguration {
                                         "/api/v1/auth/google/config",
                                         "/api/v1/auth/telegram/config",
                                         "/api/v1/auth/telegram/callback",
+                                        "/api/v1/auth/social/providers",
+                                        "/api/v1/auth/social/{provider}/callback",
                                         "/api/v1/user/social-bindings/{provider}/callback",
                                         "/api/v1/time",
                                         "/api/v1/runtime",
@@ -166,6 +168,8 @@ public class GatewaySecurityConfiguration {
                                         "/api/v1/auth/telegram/start",
                                         "/api/v1/auth/telegram/complete",
                                         "/api/v1/auth/telegram/webapp/login",
+                                        "/api/v1/auth/social/{provider}/start",
+                                        "/api/v1/auth/social/{provider}/complete",
                                         "/api/v1/telegram/bot/webhook",
                                         "/api/v1/compliance/kyc/webhooks/{provider}",
                                         "/api/v1/internal/wallet/webhooks/custody")

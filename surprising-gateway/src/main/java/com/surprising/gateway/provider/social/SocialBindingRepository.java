@@ -70,6 +70,27 @@ public class SocialBindingRepository {
                             )
                             """)
                     .update();
+            jdbc.sql(
+                            """
+                            CREATE TABLE IF NOT EXISTS gateway_social_login_flows (
+                                flow_id       VARCHAR(128) PRIMARY KEY,
+                                verifier_hash VARCHAR(128) NOT NULL,
+                                provider      VARCHAR(32) NOT NULL,
+                                code_verifier VARCHAR(255),
+                                device_id     VARCHAR(128) NOT NULL,
+                                invite_code   VARCHAR(64),
+                                provider_uid  VARCHAR(255),
+                                username      VARCHAR(255),
+                                display_name  VARCHAR(255),
+                                avatar_url    VARCHAR(1024),
+                                failed        BOOLEAN NOT NULL DEFAULT FALSE,
+                                claimed_at    TIMESTAMPTZ,
+                                expires_at    TIMESTAMPTZ NOT NULL,
+                                consumed_at   TIMESTAMPTZ,
+                                created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            )
+                            """)
+                    .update();
         } catch (Exception ex) {
             log.warn("SocialBindingRepository.ensureSchema skipped: {}", ex.getMessage());
         }
@@ -307,5 +328,123 @@ public class SocialBindingRepository {
         } catch (Exception ignored) {
             return Optional.empty();
         }
+    }
+
+    public record LoginFlowRow(
+            String flowId,
+            String provider,
+            String codeVerifier,
+            String deviceId,
+            String inviteCode,
+            String providerUid,
+            String username,
+            String displayName,
+            String avatarUrl,
+            boolean failed) {}
+
+    @Transactional
+    public void createLoginFlow(
+            String flowId,
+            String verifierHash,
+            SocialProvider provider,
+            String codeVerifier,
+            String deviceId,
+            String inviteCode,
+            Instant expiresAt) {
+        jdbc.sql("DELETE FROM gateway_social_login_flows WHERE expires_at <= NOW()").update();
+        jdbc.sql(
+                        """
+                        INSERT INTO gateway_social_login_flows (
+                            flow_id, verifier_hash, provider, code_verifier, device_id, invite_code, expires_at
+                        ) VALUES (:flowId, :verifierHash, :provider, :codeVerifier, :deviceId, :inviteCode, :expiresAt)
+                        """)
+                .param("flowId", flowId)
+                .param("verifierHash", verifierHash)
+                .param("provider", provider.name())
+                .param("codeVerifier", codeVerifier)
+                .param("deviceId", deviceId)
+                .param("inviteCode", inviteCode)
+                .param("expiresAt", JdbcRows.timestamp(expiresAt))
+                .update();
+    }
+
+    @Transactional
+    public Optional<LoginFlowRow> claimLoginFlow(String flowId, SocialProvider provider) {
+        var found =
+                jdbc.sql(
+                                """
+                                SELECT flow_id, provider, code_verifier, device_id, invite_code,
+                                       provider_uid, username, display_name, avatar_url, failed
+                                FROM gateway_social_login_flows
+                                WHERE flow_id = ? AND provider = ? AND claimed_at IS NULL
+                                  AND consumed_at IS NULL AND expires_at > NOW()
+                                FOR UPDATE
+                                """)
+                        .param(flowId)
+                        .param(provider.name())
+                        .query(JdbcRows.mapperFor(LoginFlowRow.class))
+                        .optional();
+        if (found.isPresent()) {
+            jdbc.sql("UPDATE gateway_social_login_flows SET claimed_at = NOW() WHERE flow_id = ?")
+                    .param(flowId)
+                    .update();
+        }
+        return found;
+    }
+
+    @Transactional
+    public void markLoginFlowAuthorized(
+            String flowId,
+            String providerUid,
+            String username,
+            String displayName,
+            String avatarUrl) {
+        jdbc.sql(
+                        """
+                        UPDATE gateway_social_login_flows
+                        SET provider_uid = :uid, username = :username,
+                            display_name = :displayName, avatar_url = :avatarUrl, failed = FALSE
+                        WHERE flow_id = :flowId
+                        """)
+                .param("uid", providerUid)
+                .param("username", username)
+                .param("displayName", displayName)
+                .param("avatarUrl", avatarUrl)
+                .param("flowId", flowId)
+                .update();
+    }
+
+    @Transactional
+    public void markLoginFlowFailed(String flowId) {
+        jdbc.sql("UPDATE gateway_social_login_flows SET failed = TRUE WHERE flow_id = ?")
+                .param(flowId)
+                .update();
+    }
+
+    @Transactional
+    public Optional<LoginFlowRow> lockLoginFlowResult(
+            String flowId, String verifierHash, SocialProvider provider, String deviceId) {
+        return jdbc.sql(
+                        """
+                        SELECT flow_id, provider, code_verifier, device_id, invite_code,
+                               provider_uid, username, display_name, avatar_url, failed
+                        FROM gateway_social_login_flows
+                        WHERE flow_id = ? AND verifier_hash = ? AND provider = ? AND device_id = ?
+                          AND consumed_at IS NULL AND expires_at > NOW()
+                        FOR UPDATE
+                        """)
+                .param(flowId)
+                .param(verifierHash)
+                .param(provider.name())
+                .param(deviceId)
+                .query(JdbcRows.mapperFor(LoginFlowRow.class))
+                .optional();
+    }
+
+    @Transactional
+    public void consumeLoginFlow(String flowId) {
+        jdbc.sql("UPDATE gateway_social_login_flows SET consumed_at = NOW() WHERE flow_id = ?")
+                .param(flowId)
+                .update();
     }
 }

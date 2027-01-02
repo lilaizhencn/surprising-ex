@@ -5,6 +5,8 @@ import com.surprising.gateway.provider.auth.model.AuthModels.AuthClientMetadata;
 import com.surprising.gateway.provider.auth.model.LoginResult;
 import com.surprising.gateway.provider.auth.repository.*;
 import com.surprising.gateway.provider.auth.utils.AuthCodeFormats;
+import com.surprising.gateway.provider.social.SocialBindingRepository;
+import com.surprising.gateway.provider.social.SocialProvider;
 import com.surprising.trading.api.utils.Guards;
 import java.time.Instant;
 import java.util.Base64;
@@ -23,6 +25,7 @@ public class TelegramLoginService {
             webAppVerifier;
     private final com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties
             botProperties;
+    private final SocialBindingRepository socialBindings;
 
     public TelegramLoginService(
             TelegramLoginFlowRepository flows,
@@ -30,7 +33,7 @@ public class TelegramLoginService {
             GatewayUserRepository userRows,
             TelegramOidcClient oidc,
             AuthService auth) {
-        this(flows, identities, userRows, oidc, auth, null, null);
+        this(flows, identities, userRows, oidc, auth, null, null, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -46,7 +49,9 @@ public class TelegramLoginService {
                             webAppVerifier,
             @org.springframework.beans.factory.annotation.Autowired(required = false)
                     com.surprising.gateway.provider.telegram.bot.config.TelegramBotProperties
-                            botProperties) {
+                            botProperties,
+            @org.springframework.beans.factory.annotation.Autowired(required = false)
+                    SocialBindingRepository socialBindings) {
         this.flows = flows;
         this.identities = identities;
         this.userRows = userRows;
@@ -54,6 +59,7 @@ public class TelegramLoginService {
         this.auth = auth;
         this.webAppVerifier = webAppVerifier;
         this.botProperties = botProperties;
+        this.socialBindings = socialBindings;
     }
 
     public boolean enabled() {
@@ -118,8 +124,33 @@ public class TelegramLoginService {
         Guards.rejectIf(result.failed(), "Telegram authorization was not completed");
         if (result.subject() == null) return null;
         Instant now = Instant.now();
-        // No password, email, phone or nickname is used to identify or auto-link an account.
-        long userId = identities.registerOrLogin(result.subject(), null);
+        // Check unified social bindings first so users who bound Telegram in User Center don't get
+        // duplicate accounts.
+        long userId =
+                (socialBindings != null
+                                ? socialBindings.findOwnerByProviderUid(
+                                        SocialProvider.TELEGRAM, result.subject())
+                                : java.util.Optional.<Long>empty())
+                        .orElseGet(() -> identities.registerOrLogin(result.subject(), null));
+        if (socialBindings != null) {
+            Long chatId = null;
+            try {
+                long parsed = Long.parseLong(result.subject().trim());
+                if (parsed > 0) chatId = parsed;
+            } catch (Exception ignored) {
+                // non-numeric subject
+            }
+            socialBindings.upsertBinding(
+                    userId,
+                    SocialProvider.TELEGRAM,
+                    result.subject(),
+                    null,
+                    result.displayName(),
+                    null,
+                    null,
+                    chatId,
+                    now);
+        }
         userRows.updateNickname(userId, result.displayName(), now);
         var login = auth.loginTelegram(userId, request);
         flows.consume(key);
@@ -157,7 +188,24 @@ public class TelegramLoginService {
         var user = verifiedOpt.get();
         String subject = String.valueOf(user.telegramId());
         Instant now = Instant.now();
-        long userId = identities.registerOrLogin(subject, null);
+        long userId =
+                (socialBindings != null
+                                ? socialBindings.findOwnerByProviderUid(
+                                        SocialProvider.TELEGRAM, subject)
+                                : java.util.Optional.<Long>empty())
+                        .orElseGet(() -> identities.registerOrLogin(subject, null));
+        if (socialBindings != null) {
+            socialBindings.upsertBinding(
+                    userId,
+                    SocialProvider.TELEGRAM,
+                    subject,
+                    user.username(),
+                    user.getDisplayName(),
+                    null,
+                    null,
+                    user.telegramId() > 0 ? user.telegramId() : null,
+                    now);
+        }
         userRows.updateNickname(userId, user.getDisplayName(), now);
         return auth.loginTelegram(userId, request);
     }

@@ -364,8 +364,25 @@ public class SocialBindingService {
         }
     }
 
+    public OAuthProfile exchangeOAuthProfile(
+            SocialProvider provider, String code, String verifier, String redirectUriOverride)
+            throws Exception {
+        return switch (provider) {
+            case X -> exchangeXProfile(code, verifier, redirectUriOverride);
+            case INSTAGRAM -> exchangeInstagramProfile(code, redirectUriOverride);
+            default -> throw new IllegalArgumentException("unsupported OAuth provider");
+        };
+    }
+
     private OAuthProfile exchangeXProfile(String code, String verifier) throws Exception {
+        return exchangeXProfile(code, verifier, null);
+    }
+
+    private OAuthProfile exchangeXProfile(
+            String code, String verifier, String redirectUriOverride) throws Exception {
         var cfg = oauthProperties.getX();
+        String redirectUri =
+                Guards.hasText(redirectUriOverride) ? redirectUriOverride : cfg.getRedirectUri();
         String form =
                 "code="
                         + enc(code)
@@ -373,7 +390,7 @@ public class SocialBindingService {
                         + "&client_id="
                         + enc(cfg.getClientId())
                         + "&redirect_uri="
-                        + enc(cfg.getRedirectUri())
+                        + enc(redirectUri)
                         + "&code_verifier="
                         + enc(verifier == null ? "" : verifier);
         String basic =
@@ -413,7 +430,14 @@ public class SocialBindingService {
     }
 
     private OAuthProfile exchangeInstagramProfile(String code) throws Exception {
+        return exchangeInstagramProfile(code, null);
+    }
+
+    private OAuthProfile exchangeInstagramProfile(String code, String redirectUriOverride)
+            throws Exception {
         var cfg = oauthProperties.getInstagram();
+        String redirectUri =
+                Guards.hasText(redirectUriOverride) ? redirectUriOverride : cfg.getRedirectUri();
         String form =
                 "client_id="
                         + enc(cfg.getClientId())
@@ -421,7 +445,7 @@ public class SocialBindingService {
                         + enc(cfg.getClientSecret())
                         + "&grant_type=authorization_code"
                         + "&redirect_uri="
-                        + enc(cfg.getRedirectUri())
+                        + enc(redirectUri)
                         + "&code="
                         + enc(code);
         HttpRequest tokenReq =
@@ -454,7 +478,7 @@ public class SocialBindingService {
                 data.path("profile_picture_url").asString(null));
     }
 
-    private record OAuthProfile(
+    public record OAuthProfile(
             String id, String username, String displayName, String avatarUrl) {}
 
     private static Long parsePositiveLong(String raw) {
