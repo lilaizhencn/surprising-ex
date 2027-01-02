@@ -87,10 +87,12 @@ public class C2cConversationRepository {
                         )
                         SELECT page.*, last.message_id AS last_message_id, last.text AS last_text, last.author_kind AS last_kind,
                             last.attachment_id IS NOT NULL AS last_attachment, last.created_at AS last_created_at,
+                            last_ev.event_type AS last_ev_type, last_ev.created_at AS last_ev_at,
                             message_unread.total+event_unread.total AS unread_count,
                             o.order_id AS summary_order_id, o.status AS order_status, o.fiat_amount, o.price
                         FROM page
                         LEFT JOIN LATERAL(SELECT message_id, text, author_kind, attachment_id, created_at FROM c2c_messages WHERE conversation_id=page.conversation_id ORDER BY message_id DESC LIMIT 1) last ON true
+                        LEFT JOIN LATERAL(SELECT event_type, created_at FROM c2c_order_events WHERE order_id=page.order_id ORDER BY event_id DESC LIMIT 1) last_ev ON true
                         LEFT JOIN c2c_orders o ON o.order_id=page.order_id
                         LEFT JOIN c2c_message_reads r ON r.conversation_id=page.conversation_id AND r.user_id=?
                         LEFT JOIN LATERAL(SELECT count(*) AS total FROM c2c_messages m WHERE m.conversation_id=page.conversation_id AND m.sender_user_id IS DISTINCT FROM ? AND m.message_id>COALESCE(r.last_message_id,0)) message_unread ON true
@@ -133,6 +135,13 @@ public class C2cConversationRepository {
                                 r.getString("last_kind"),
                                 r.getBoolean("last_attachment"),
                                 JdbcRows.toInstant(r, "last_created_at"));
+        String lastEvType = r.getString("last_ev_type");
+        if (lastEvType != null) {
+            var lastEvAt = JdbcRows.toInstant(r, "last_ev_at");
+            if (last == null || (lastEvAt != null && lastEvAt.isAfter(last.createdAt()))) {
+                last = new LastMessage(0L, eventSummary(lastEvType), "SYSTEM", false, lastEvAt);
+            }
+        }
         var order =
                 r.getObject("summary_order_id") == null
                         ? null
@@ -143,5 +152,22 @@ public class C2cConversationRepository {
                                 r.getBigDecimal("price"));
         return new Inbox(
                 conv, r.getString("peer_nickname"), last, r.getLong("unread_count"), order);
+    }
+
+    private static String eventSummary(String eventType) {
+        return switch (eventType) {
+            case "ORDER_CREATED" -> "订单已创建，等待付款";
+            case "ESCROW_CONFIRMED" -> "资产已托管，等待付款";
+            case "BUYER_MARKED_PAID" -> "买家已标记付款，等待放币";
+            case "SELLER_CONFIRMED_RECEIPT" -> "卖家已确认收款并放币";
+            case "BUYER_CONFIRMED_RECEIPT" -> "买家已确认收到资产";
+            case "COMPLETED" -> "订单已完成放币";
+            case "CANCELED" -> "订单已取消";
+            case "EXPIRED" -> "订单已超时关闭";
+            case "APPEAL_OPENED" -> "订单已发起申诉";
+            case "APPEAL_RELEASE_APPROVED" -> "申诉裁决：已放币";
+            case "APPEAL_REFUND_APPROVED" -> "申诉裁决：已退款";
+            default -> "订单状态已更新";
+        };
     }
 }

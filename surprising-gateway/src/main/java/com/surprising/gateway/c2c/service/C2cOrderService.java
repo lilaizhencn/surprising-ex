@@ -9,6 +9,7 @@ import com.surprising.gateway.c2c.repository.*;
 import com.surprising.gateway.c2c.utils.C2cMoney;
 import com.surprising.gateway.provider.auth.model.AuthModels.JwtPrincipal;
 import com.surprising.gateway.provider.auth.repository.GatewayUserRepository;
+import com.surprising.gateway.provider.notification.service.PushDispatcher;
 import com.surprising.gateway.provider.support.Sha256Digests;
 import com.surprising.trading.api.utils.Guards;
 import java.math.BigDecimal;
@@ -37,6 +38,7 @@ public class C2cOrderService {
     private final C2cSubmissions submissions;
     private C2cProfileRepository profiles;
     private C2cNotificationRepository notifications;
+    private PushDispatcher pushDispatcher;
 
     @Autowired(required = false)
     void setProfiles(C2cProfileRepository profiles) {
@@ -46,6 +48,11 @@ public class C2cOrderService {
     @Autowired(required = false)
     void setNotifications(C2cNotificationRepository notifications) {
         this.notifications = notifications;
+    }
+
+    @Autowired(required = false)
+    void setPushDispatcher(PushDispatcher pushDispatcher) {
+        this.pushDispatcher = pushDispatcher;
     }
 
     public C2cOrderService(
@@ -426,8 +433,23 @@ public class C2cOrderService {
     }
 
     private void notifyOrder(long userId, UUID orderId, String status, String message) {
-        if (notifications != null && userId > 0)
+        if (userId <= 0) return;
+        if (notifications != null)
             notifications.insertOrderEvent(userId, orderId, status, message);
+        if (pushDispatcher != null) {
+            try {
+                pushDispatcher.publish(
+                        userId,
+                        "C2C",
+                        "C2C 订单动态",
+                        message,
+                        "/c2c/messages",
+                        "{\"orderId\":\"" + orderId + "\"}",
+                        "c2c:" + orderId + ":" + status + ":" + userId);
+            } catch (Exception ignored) {
+                // 站内推送失败不影响 C2C 核心交易事务
+            }
+        }
     }
 
     private C2cOrder lockForParticipant(long userId, UUID id) {
@@ -463,6 +485,11 @@ public class C2cOrderService {
                     market.asset(),
                     order.feeUnits());
         changeState(order, C2cOrderStatus.RELEASE_PENDING, null, null, actor, event);
+        notifyOrder(
+                order.buyerUserId(),
+                order.id(),
+                "RELEASE_PENDING",
+                "卖方已确认收款并放币，请核对资产到账并确认收到");
     }
 
     private void prepareCancellation(
