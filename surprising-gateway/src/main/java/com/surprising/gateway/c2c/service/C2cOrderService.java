@@ -440,7 +440,7 @@ public class C2cOrderService {
             try {
                 pushDispatcher.publish(
                         userId,
-                        "C2C",
+                        "TRADING",
                         "C2C 订单动态",
                         message,
                         "/c2c/messages",
