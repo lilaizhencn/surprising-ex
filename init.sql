@@ -2241,7 +2241,7 @@ CREATE TABLE IF NOT EXISTS gateway_user_notifications (
     read_at         TIMESTAMPTZ,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT gateway_user_notifications_category_check CHECK (
-        category IN ('SYSTEM', 'SECURITY', 'TRADING', 'FUNDING', 'ACCOUNT', 'COMPLIANCE', 'MARKET')
+        category IN ('SYSTEM', 'SECURITY', 'TRADING', 'FUNDING', 'ACCOUNT', 'COMPLIANCE', 'MARKET', 'C2C')
     )
 );
 
